@@ -5,7 +5,9 @@
  *
  *   pnpm merge:next [--dry-run]
  *
- * .github/workflows/merge-queue.yml runs it from main every ten minutes. It never runs a pull request's code.
+ * .github/workflows/merge-queue.yml runs it from main after each `ci` run and every ten minutes. It
+ * never runs a pull request's code. There it also labels approved pull requests, and has merge-prep.yml
+ * prepare those that conflict with main, once the merge App is set up.
  */
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +15,8 @@ import { z } from 'zod';
 import { changesBetween, fingerprint, git } from './diff.ts';
 import * as github from './github.ts';
 import { isGenerated } from './prep.ts';
-import { reviewsFor, testChangesReason, type Approval } from './review.ts';
+import { prepStopped } from './publish.ts';
+import { approvalFor, reviewsFor, testChangesReason, type Approval } from './review.ts';
 import { lockBetween } from './test-lock.ts';
 import * as train from './train.ts';
 
@@ -113,6 +116,11 @@ export interface Facts {
   readonly mainResult: string;
   /** It no longer merges into main without a decision. */
   readonly conflict: boolean;
+  /**
+   * `auto` when merge-prep.yml can take main into the branch, `stopped` when it tried on this commit
+   * and could not. Absent when only a session can do it.
+   */
+  readonly prep?: 'auto' | 'stopped';
   /** Undefined when the change needs no review. */
   readonly review: Approval | undefined;
   /** The test-lock job failed before the reason and the approval it wants were there. */
@@ -126,12 +134,22 @@ export type Decision =
   | { readonly do: 'merge' }
   | { readonly do: 'wait'; readonly why: string }
   | { readonly do: 'rerun'; readonly why: string }
+  /** merge-prep.yml takes main into the branch. */
+  | { readonly do: 'prep'; readonly why: string }
   /** The branch owner has something to do; the queue says so once per commit. */
   | { readonly do: 'tell'; readonly why: string };
 
 export function decide(f: Facts): Decision {
   if (!f.fromThisRepo) return { do: 'wait', why: 'comes from a fork' };
   if (f.draft) return { do: 'wait', why: 'is a draft' };
+  if (f.conflict && f.prep !== undefined) {
+    // Every push costs a full `ci` run, so an unreviewed one waits.
+    if (f.review?.ok === false)
+      return { do: 'wait', why: `${f.review.why}, and it conflicts with main` };
+    if (f.prep === 'stopped')
+      return { do: 'wait', why: 'its conflict with main needs a decision (see the comment there)' };
+    return { do: 'prep', why: 'it conflicts with main' };
+  }
   if (f.conflict)
     return {
       do: 'tell',
@@ -184,6 +202,7 @@ function factsOf(p: github.Pull, mainResult: string): Facts {
   const lock = lockBetween('origin/main', sha);
   const held = lock.held.length > 0;
   const print = ownWork(sha);
+  const comments = github.comments(p.number);
   const review = reviewsFor(
     {
       number: p.number,
@@ -202,13 +221,16 @@ function factsOf(p: github.Pull, mainResult: string): Facts {
     ),
     mainResult,
     conflict: conflictsWithMain(sha),
+    ...(github.mergeToken() === undefined
+      ? {}
+      : { prep: prepStopped(comments, sha) ? ('stopped' as const) : ('auto' as const) }),
     review,
     lockIsStale:
       held &&
       review?.ok === true &&
       testChangesReason(p.body) !== undefined &&
       github.checkResult(sha, 'test-lock') === 'failure',
-    rejected: github.comments(p.number).some((c) => c.includes(rejectMark(sha))),
+    rejected: comments.some((c) => c.includes(rejectMark(sha))),
   };
 }
 
@@ -220,6 +242,8 @@ function tell(p: github.Pull, why: string, mark = `<!-- merge-queue ${p.head.sha
   );
 }
 
+const inActions = process.env['GITHUB_ACTIONS'] === 'true';
+
 const log = (line: string): void => {
   console.log(line);
   const summary = process.env['GITHUB_STEP_SUMMARY'];
@@ -229,19 +253,40 @@ const log = (line: string): void => {
 const mainSha = (): string => git(['rev-parse', 'origin/main']).trim();
 const isRepair = (p: github.Pull): boolean => p.labels.includes(REPAIR_LABEL);
 
+/**
+ * Puts an approved pull request in the queue when its author did not. Only once: a label that someone
+ * took off stays off. One that needs no review is labelled by its author, because nobody else has said
+ * that it is finished.
+ */
+function enqueueApproved(pulls: readonly github.Pull[]): github.Pull[] {
+  const free = pulls.filter((p) => !p.draft && !p.labels.includes(QUEUE_LABEL));
+  if (free.length > 0) git(['fetch', '-q', 'origin', ...free.map((p) => p.head.sha)]);
+  return free.filter((p) => {
+    const print = ownWork(p.head.sha);
+    const approved = approvalFor(github.verdicts(p.number), (at) => ownWork(at) === print, false);
+    if (!approved.ok || github.wasLabelled(p.number, QUEUE_LABEL)) return false;
+    github.addLabel(p.number, QUEUE_LABEL);
+    log(`#${p.number} approved, so it joins the queue`);
+    return true;
+  });
+}
+
 /** The queued pull requests that may land, in order. Says what the others still need. */
 function readyPulls(dryRun: boolean): github.Pull[] {
   git(['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
-  const queue = github
-    .openPulls()
-    .filter((p) => p.labels.includes(QUEUE_LABEL) && github.fromThisRepo(p))
-    .sort((a, b) => Number(isRepair(b)) - Number(isRepair(a)) || a.number - b.number);
+  const pulls = github.openPulls().filter((p) => github.fromThisRepo(p));
+  const joined = inActions && !dryRun ? enqueueApproved(pulls) : [];
+  const queue = [...pulls.filter((p) => p.labels.includes(QUEUE_LABEL)), ...joined].sort(
+    (a, b) => Number(isRepair(b)) - Number(isRepair(a)) || a.number - b.number,
+  );
   if (queue.length > 0) git(['fetch', '-q', 'origin', ...queue.map((p) => p.head.sha)]);
   const mainResult = github.mainResult();
   return queue.filter((p) => {
     const d = decide(factsOf(p, mainResult));
     log(`#${p.number} ${d.do === 'merge' ? 'ready' : `${d.do}: ${d.why}`}`);
     if (d.do === 'tell' && !dryRun) tell(p, d.why);
+    if (d.do === 'prep' && !dryRun)
+      github.dispatch('merge-prep.yml', 'main', { pull: String(p.number) });
     if (d.do === 'rerun' && !dryRun && !github.rerunFailed(p.head.sha, 'test-lock'))
       tell(p, 'the test lock still fails after three re-runs. Read its log.');
     return d.do === 'merge';
@@ -274,10 +319,11 @@ function untouched(ready: readonly github.Pull[]): github.Pull[] {
   });
 }
 
-/** This token cannot put a workflow change on the train or on main, so such a change rides alone. */
-const inActions = process.env['GITHUB_ACTIONS'] === 'true';
+/** The workflow's own token cannot put a workflow change on the train or on main; the App's can. */
 const canRide = (p: github.Pull): boolean =>
-  !inActions || !changedBy(p.head.sha).some((f) => f.startsWith('.github/workflows/'));
+  !inActions ||
+  github.mergeToken() !== undefined ||
+  !changedBy(p.head.sha).some((f) => f.startsWith('.github/workflows/'));
 
 const carries = (t: train.Train, p: github.Pull): boolean =>
   t.cars.some((c) => c.number === p.number);
@@ -359,7 +405,8 @@ function main(): void {
   } finally {
     log(`merge queue: ${landed} landed`);
     // Merges made with the workflow's own token do not start push workflows, so start them here.
-    if (landed > 0 && inActions)
+    // The App's merges start them by themselves.
+    if (landed > 0 && inActions && github.mergeToken() === undefined)
       for (const w of ['ci.yml', 'codeql.yml', 'setup-cloud.yml']) github.dispatch(w);
   }
 }

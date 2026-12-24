@@ -6,13 +6,14 @@
  *
  * Generated files that conflict are rebuilt. A conflict in any other file stops the script with the
  * tree as it was: that one needs a person or a session to decide.
+ *
+ * .github/workflows/merge-prep.yml runs the same thing for an approved pull request that conflicts.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { z } from 'zod';
 import { git } from './diff.ts';
-import { api, fromThisRepo, openPulls } from './github.ts';
+import { addLabel, fromThisRepo, openPulls } from './github.ts';
 import { Journal, planMigrations, renameTags } from './renumber.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
@@ -168,12 +169,7 @@ function queue(): void {
     console.log('pushed. Open the pull request, then add the label `merge-queue`.');
     return;
   }
-  api(z.array(z.object({ name: z.string() })), `issues/${pull.number}/labels`, [
-    '-X',
-    'POST',
-    '-f',
-    'labels[]=merge-queue',
-  ]);
+  addLabel(pull.number, 'merge-queue');
   console.log(`#${pull.number} is in the merge queue.`);
 }
 

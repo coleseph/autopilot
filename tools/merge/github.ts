@@ -5,8 +5,30 @@ import { verdictsIn, type Verdict } from './review.ts';
 
 const REPO = process.env['GITHUB_REPOSITORY'] ?? 'coleseph/autopilot';
 
-export function api<T>(schema: z.ZodType<T>, path: string, extra: readonly string[] = []): T {
+/**
+ * The merge App's token (docs/runbooks/merge-queue.md). Unlike the workflow's own token it may land
+ * changes to workflow files, and what it pushes or merges starts CI by itself. Undefined in a
+ * session and before the App is set up.
+ */
+export const mergeToken = (): string | undefined => {
+  const t = process.env['MERGE_TOKEN'];
+  return t === '' ? undefined : t;
+};
+
+/** The environment for the calls that write code: the merge App when there is one. */
+export const writerEnv = (): NodeJS.ProcessEnv => {
+  const token = mergeToken();
+  return token === undefined ? process.env : { ...process.env, GH_TOKEN: token };
+};
+
+export function api<T>(
+  schema: z.ZodType<T>,
+  path: string,
+  extra: readonly string[] = [],
+  env: NodeJS.ProcessEnv = process.env,
+): T {
   const out = execFileSync('gh', ['api', `repos/${REPO}/${path}`, ...extra], {
+    env,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'inherit'],
@@ -34,7 +56,11 @@ const Pull = z.object({
     .transform((b) => b ?? ''),
   draft: z.boolean(),
   base: z.object({ ref: z.string() }),
-  head: z.object({ sha: z.string(), repo: z.object({ full_name: z.string() }).nullable() }),
+  head: z.object({
+    sha: z.string(),
+    ref: z.string(),
+    repo: z.object({ full_name: z.string() }).nullable(),
+  }),
   labels: z.array(z.object({ name: z.string() })).transform((l) => l.map((x) => x.name)),
 });
 export type Pull = z.infer<typeof Pull>;
@@ -136,16 +162,15 @@ export function squashMerge(p: Pull): void {
   // Right after another merge GitHub answers "Base branch was modified" for a few seconds.
   for (let tries = 1; ; tries += 1) {
     try {
-      api(z.object({ merged: z.literal(true) }), `pulls/${p.number}/merge`, [
-        '-X',
-        'PUT',
-        '-f',
-        'merge_method=squash',
-        '-f',
-        `sha=${p.head.sha}`,
-        '-f',
-        `commit_title=${p.title} (#${p.number})`,
-      ]);
+      api(
+        z.object({ merged: z.literal(true) }),
+        `pulls/${p.number}/merge`,
+        [
+          ...['-X', 'PUT', '-f', 'merge_method=squash', '-f', `sha=${p.head.sha}`],
+          ...['-f', `commit_title=${p.title} (#${p.number})`],
+        ],
+        writerEnv(),
+      );
       return;
     } catch (e) {
       if (tries === 3) throw e;
@@ -154,8 +179,15 @@ export function squashMerge(p: Pull): void {
   }
 }
 
-export function dispatch(workflow: string, ref = 'main'): void {
-  api(z.null(), `actions/workflows/${workflow}/dispatches`, ['-X', 'POST', '-f', `ref=${ref}`]);
+export function dispatch(
+  workflow: string,
+  ref = 'main',
+  inputs: Readonly<Record<string, string>> = {},
+): void {
+  api(z.null(), `actions/workflows/${workflow}/dispatches`, [
+    ...['-X', 'POST', '-f', `ref=${ref}`],
+    ...Object.entries(inputs).flatMap(([k, v]) => ['-f', `inputs[${k}]=${v}`]),
+  ]);
 }
 
 const Run = z.object({ id: z.number(), status: z.string(), conclusion: z.string().nullable() });
@@ -179,26 +211,30 @@ export function cancelRun(id: number): void {
 }
 
 export function createBranch(name: string, sha: string): void {
-  api(z.unknown(), 'git/refs', ['-X', 'POST', '-f', `ref=refs/heads/${name}`, '-f', `sha=${sha}`]);
+  api(
+    z.unknown(),
+    'git/refs',
+    ['-X', 'POST', '-f', `ref=refs/heads/${name}`, '-f', `sha=${sha}`],
+    writerEnv(),
+  );
 }
 
 export function deleteBranch(name: string): void {
-  api(z.unknown(), `git/refs/heads/${name}`, ['-X', 'DELETE']);
+  api(z.unknown(), `git/refs/heads/${name}`, ['-X', 'DELETE'], writerEnv());
 }
 
 /** Merges a commit into a branch on GitHub's side. The new commit, or undefined when it conflicts. */
 export function mergeInto(branch: string, sha: string, message: string): string | undefined {
   try {
-    return api(z.object({ sha: z.string() }), 'merges', [
-      '-X',
-      'POST',
-      '-f',
-      `base=${branch}`,
-      '-f',
-      `head=${sha}`,
-      '-f',
-      `commit_message=${message}`,
-    ]).sha;
+    return api(
+      z.object({ sha: z.string() }),
+      'merges',
+      [
+        ...['-X', 'POST', '-f', `base=${branch}`, '-f', `head=${sha}`],
+        ...['-f', `commit_message=${message}`],
+      ],
+      writerEnv(),
+    ).sha;
   } catch {
     return undefined;
   }
@@ -210,4 +246,16 @@ export function comments(n: number): string[] {
 
 export function comment(n: number, body: string): void {
   api(z.object({ id: z.number() }), `issues/${n}/comments`, ['-X', 'POST', '-f', `body=${body}`]);
+}
+
+export function addLabel(n: number, label: string): void {
+  api(z.unknown(), `issues/${n}/labels`, ['-X', 'POST', '-f', `labels[]=${label}`]);
+}
+
+/** Whether anyone ever put this label on it, so that taking it off again is respected. */
+export function wasLabelled(n: number, label: string): boolean {
+  const Event = z.object({ event: z.string(), label: z.object({ name: z.string() }).optional() });
+  return all(Event, `issues/${n}/events`).some(
+    (e) => e.event === 'labeled' && e.label?.name === label,
+  );
 }

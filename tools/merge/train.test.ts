@@ -113,11 +113,13 @@ const merged = (onto, sha, parents, msg) => {
   return git('-c', 'user.name=t', '-c', 'user.email=t@example.test', 'commit-tree', tree, ...parents.flatMap((p) => ['-p', p]), '-m', msg);
 };
 let m;
-if (path === 'pulls') out(s.pulls.filter((p) => p.open).map((p) => ({ number: p.number, title: 'T-1: x', body: '', draft: false, base: { ref: 'main' }, head: { sha: git('rev-parse', 'pr' + p.number), repo: { full_name: 'coleseph/autopilot' } }, labels: [{ name: 'merge-queue' }] })));
+if (path === 'pulls') out(s.pulls.filter((p) => p.open).map((p) => ({ number: p.number, title: 'T-1: x', body: '', draft: false, base: { ref: 'main' }, head: { sha: git('rev-parse', 'pr' + p.number), ref: 'pr' + p.number, repo: { full_name: 'coleseph/autopilot' } }, labels: p.labels === false ? [] : [{ name: 'merge-queue' }] })));
+if ((m = /^issues\/(\d+)\/events$/.exec(path))) out(s.pulls.find((x) => x.number === Number(m[1])).unlabelled ? [{ event: 'labeled', label: { name: 'merge-queue' } }] : [{ event: 'renamed' }]);
+if ((m = /^issues\/(\d+)\/labels$/.exec(path))) { s.pulls.find((x) => x.number === Number(m[1])).labels = field('labels[]'); out([]); }
 if ((m = /^issues\/(\d+)\/comments$/.exec(path))) {
   const p = s.pulls.find((x) => x.number === Number(m[1]));
   if (verb === 'POST') p.comments.push(field('body'));
-  out(verb === 'POST' ? { id: 1 } : p.comments.map((body) => ({ body, created_at: '2026-01-01T00:00:00Z', author_association: 'NONE' })));
+  out(verb === 'POST' ? { id: 1 } : p.comments.map((body) => ({ body, created_at: '2026-01-01T00:00:00Z', author_association: body.startsWith('Watchdog') ? 'OWNER' : 'NONE' })));
 }
 if (/^pulls\/\d+\/reviews$/.test(path)) out([]);
 if (/^commits\/\w+\/check-runs$/.test(path)) out({ check_runs: ['github-actions', 'github-advanced-security'].map((slug, id) => ({ id, name: q.get('check_name'), status: 'completed', conclusion: 'success', app: { slug }, details_url: null })) });
@@ -126,7 +128,7 @@ if ((m = /^actions\/workflows\/(.+)\/runs$/.exec(path))) {
   out({ workflow_runs: s.runs.filter((r) => r.workflow === m[1] && r.sha === q.get('head_sha')) });
 }
 if ((m = /^actions\/workflows\/(.+)\/dispatches$/.exec(path))) {
-  s.runs.push({ id: s.runs.length + 1, workflow: m[1], sha: git('rev-parse', field('ref')), status: 'queued', conclusion: null });
+  s.runs.push({ id: s.runs.length + 1, workflow: m[1], pull: field('inputs[pull]'), sha: git('rev-parse', field('ref')), status: 'queued', conclusion: null });
   out();
 }
 if ((m = /^actions\/runs\/(\d+)\/cancel$/.exec(path))) { Object.assign(s.runs[Number(m[1]) - 1], { status: 'completed', conclusion: 'cancelled' }); out({}); }
@@ -140,6 +142,8 @@ if (path === 'merges') {
 }
 if ((m = /^pulls\/(\d+)\/merge$/.exec(path))) {
   const main = git('rev-parse', 'main');
+  // Only the App's token may change workflow files.
+  if (process.env.GITHUB_ACTIONS === 'true' && process.env.GH_TOKEN !== 'app' && git('diff', '--name-only', main + '...' + field('sha')).includes('.github/workflows/')) fail('403');
   if (s.pulls.find((p) => p.number === Number(m[1])).open === false) fail('405 already merged');
   git('update-ref', 'refs/heads/main', merged(main, field('sha'), [main], 'landed #' + m[1]));
   s.pulls.find((p) => p.number === Number(m[1])).open = false;
@@ -170,8 +174,20 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
     git('commit', '-qm', 'x');
   };
   interface State {
-    pulls: { number: number; open: boolean; comments: string[] }[];
-    runs: { workflow: string; sha: string; status: string; conclusion: string | null }[];
+    pulls: {
+      number: number;
+      open: boolean;
+      comments: string[];
+      labels?: string | false;
+      unlabelled?: boolean;
+    }[];
+    runs: {
+      workflow: string;
+      pull?: string;
+      sha: string;
+      status: string;
+      conclusion: string | null;
+    }[];
   }
   const read = (): State => JSON.parse(readFileSync(state, 'utf8')) as State;
   /** Opens a pull request from main that writes one file. */
@@ -191,7 +207,7 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
       Object.assign(r, { status: 'completed', conclusion: conclusion(r.workflow) });
     writeFileSync(state, JSON.stringify(s));
   };
-  const next = (): string => {
+  const next = (env: Readonly<Record<string, string>> = {}): string => {
     const r = spawnSync(
       process.execPath,
       [
@@ -211,6 +227,7 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
           GITHUB_ACTIONS: '',
           GITHUB_STEP_SUMMARY: join(root, 'summary.md'),
           MERGE_RETRY_SECONDS: '0',
+          ...env,
         },
       },
     );
@@ -306,6 +323,56 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
     next();
     expect(landed()).toEqual(['landed #2', 'landed #4']);
     expect(read().pulls.find((p) => p.number === 6)?.comments[0]).toContain('conflicts with main');
+  });
+
+  const APP = { GITHUB_ACTIONS: 'true', GH_TOKEN: 'workflow', MERGE_TOKEN: 'app' };
+  const change = (number: number, to: Partial<State['pulls'][number]>): void => {
+    const s = read();
+    Object.assign(s.pulls.find((p) => p.number === number) ?? {}, to);
+    writeFileSync(state, JSON.stringify(s));
+  };
+  const approval = (number: number): string =>
+    `Watchdog Opus review: APPROVED at ${git('rev-parse', `pr${number}`)}\n\nTest changes: approved`;
+
+  it('lands a workflow change with the App, and leaves it to a session without', () => {
+    open(2, '.github/workflows/x.yml');
+    change(2, { comments: [approval(2)] });
+    expect(next({ ...APP, MERGE_TOKEN: '' })).toContain('from a session');
+    expect(landed()).toEqual([]);
+
+    next(APP);
+    expect(landed()).toEqual(['landed #2']);
+    // The App's push to main starts those by itself.
+    expect(read().runs).toEqual([]);
+  });
+
+  it('has a conflict prepared by the workflow, once it is approved and until that stops', () => {
+    open(2, 'infra/a.ts', 'two\n');
+    git('checkout', '-q', 'main');
+    put('infra/a.ts', 'main\n');
+    save();
+    git('push', '-q', 'origin', 'main');
+    expect(next(APP)).toContain('and it conflicts with main');
+    expect(read().runs).toEqual([]);
+
+    change(2, { comments: [approval(2)] });
+    next(APP);
+    expect(read().runs).toMatchObject([{ workflow: 'merge-prep.yml', pull: '2' }]);
+
+    const head = git('rev-parse', 'pr2');
+    change(2, { comments: [approval(2), `<!-- merge-prep stopped ${head} -->`] });
+    expect(next(APP)).toContain('needs a decision');
+    expect(read().runs).toHaveLength(1);
+  });
+
+  it('queues an approved pull request, but not one whose label was taken off', () => {
+    for (const n of [2, 4, 6]) open(n, `apps/web/n${n}.ts`);
+    change(2, { labels: false });
+    change(4, { labels: false, comments: [approval(4)] });
+    change(6, { labels: false, unlabelled: true, comments: [approval(6)] });
+    next(APP);
+    expect(landed()).toEqual(['landed #4']);
+    expect(read().pulls.map((p) => p.labels)).toEqual([false, 'merge-queue', false]);
   });
 
   it('tests again when a pull request on the train is pushed to', () => {
