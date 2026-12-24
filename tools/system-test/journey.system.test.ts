@@ -13,14 +13,14 @@ import {
   type BoardVendor,
   type SystemFixtures,
 } from '../../fixtures/system/src/index.js';
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createDataAccess } from '../../packages/db/src/index.js';
-import { migrateDatabase } from '../../packages/db/src/migrate.js';
-import { seedIntentCatalog } from '../../packages/intents/src/index.js';
+import { runMigrate } from '../../apps/api/src/migrate-main.js';
+import { createTestDatabase, type TestDatabase } from '../../packages/db/src/__tests__/db.js';
 import { importTitleCatalog } from '../../packages/db/src/seed/titles/import.js';
 import { makePdf, RESUME_LINES } from '../../apps/workers/src/resume/sandbox/__tests__/fixtures.js';
 import { API, signIn, WEB, type Api } from './session.js';
+import { egressSummary, s3LogFindings } from './steps/checks.js';
 import { closeJobByRemovingPosting, type ClosureDb } from './steps/closure.js';
 import { startSystemStack, type SystemStack } from './stack.js';
 import {
@@ -99,6 +99,7 @@ run('core journey (T-728)', () => {
   let browser: ExtensionBrowser | undefined;
   let stack: SystemStack | undefined;
   let pool: pg.Pool | undefined;
+  let tdb: TestDatabase | undefined;
   let api: Api;
   let objectDir: string;
   let extDir: string;
@@ -112,21 +113,24 @@ run('core journey (T-728)', () => {
   } = {};
 
   beforeAll(async () => {
-    const admin = new pg.Pool({ connectionString: BASE, max: 1 });
-    const name = `system_${String(Date.now())}`;
-    await admin.query(`CREATE DATABASE ${name}`);
-    await admin.end();
+    // A fresh database, migrated by the deploy's own migrate entry (drizzle, then the DBOS schema
+    // granted to autopilot_worker), as the admin login the migrate task uses. The services then
+    // connect only through deployed-shaped logins (design section 5, review condition 1).
+    tdb = await createTestDatabase({ migrate: false });
     const url = new URL(BASE ?? '');
-    url.pathname = `/${name}`;
+    url.pathname = `/${tdb.name}`;
     const databaseUrl = url.href;
-    await migrateDatabase(databaseUrl);
-    pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+    const migrated: string[] = [];
+    const code = await runMigrate({ DATABASE_URL: databaseUrl }, (l) => migrated.push(l));
+    if (code !== 0) throw new Error(`migrate failed: ${migrated.join('; ')}`);
+    pool = tdb.pool;
     await importTitleCatalog(pool, []);
-    // Nothing seeds the Question Intent Library after migrate (no deploy step yet), and without it
-    // even first name and email are `unknown_question` needs-you items.
-    const seedAccess = createDataAccess({ connectionString: databaseUrl, max: 1 });
-    await seedIntentCatalog(seedAccess, { traceId: 'system-test-seed' });
-    await seedAccess.close();
+    const logins = {
+      // Known gap (T-728 finding 5): the API stays on the admin URL until its system transactions
+      // stop setting role autopilot_worker, which the app login is not a member of.
+      general: await tdb.loginUrl('worker'),
+      privacy: await tdb.loginUrl('privacy'),
+    };
     objectDir = mkdtempSync(join(tmpdir(), 'system-objects-'));
     fixtures = await startSystemFixtures({
       objectDir: await openDevObjectDir(objectDir, 'http://127.0.0.1:0'),
@@ -136,9 +140,22 @@ run('core journey (T-728)', () => {
     extDir = mkdtempSync(join(tmpdir(), 'system-ext-'));
     stack = await startSystemStack({
       databaseUrl,
+      logins,
       fixtureOrigin: fixtures.origin,
       objectDir,
       extraEnv: { api: { EXTENSION_ORIGIN: `chrome-extension://${unpackedExtensionId(extDir)}` } },
+    });
+    // The Question Intent Library comes from the general worker's scheduled seed job (#496), not
+    // from the harness: without it even first name and email are `unknown_question` items.
+    const db = pool;
+    await waitFor('intent catalog seeded by the worker', {
+      pool: db,
+      timeoutMs: 120_000,
+      probe: async () => {
+        const r = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM question_intents');
+        const n = r.rows[0]?.n ?? 0;
+        return { done: n > 0, seen: `${String(n)} intents` };
+      },
     });
   }, 420_000);
 
@@ -162,7 +179,7 @@ run('core journey (T-728)', () => {
     await fixtures?.close();
     await ats?.close();
     rmSync(extDir, { recursive: true, force: true });
-    await pool?.end();
+    await tdb?.drop();
     rmSync(objectDir, { recursive: true, force: true });
     for (const t of timings) process.stdout.write(`[system] ${t.step}: ${String(t.ms)} ms\n`);
   }, 60_000);
@@ -436,5 +453,25 @@ run('core journey (T-728)', () => {
     // once it is acknowledged, T-706 leaves it alone.
     if (out.expected === 'unchanged') expect(out.after.state).toBe(out.before.state);
     else expect(out.after).toEqual({ state: 'needs_you', reason: 'job_closed' });
+  });
+  it('9. no process left loopback, no S3 field reached a log, and the sensitive actions are audited', async () => {
+    if (pool === undefined || stack === undefined || ctx.applicationId === undefined)
+      throw new Error('earlier steps did not run');
+    const db = pool;
+    const audit = await db.query<{ action: string }>(
+      'SELECT DISTINCT action FROM audit_events WHERE target_id = $1',
+      [ctx.applicationId],
+    );
+    const actions = audit.rows.map((r) => r.action);
+    expect(actions).toContain('application.approve');
+    expect(actions).toContain('application.submit.observed');
+    // The guard prints its count on exit, so the stack stops first (afterAll's stop is then a no-op).
+    await browser?.close();
+    browser = undefined;
+    await stack.stop();
+    const egress = egressSummary(stack.logs);
+    expect(egress.missing, 'every process printed the egress guard exit line').toEqual([]);
+    expect(egress.refused, 'no connection off loopback').toEqual({});
+    expect(s3LogFindings(stack.logs), 'no S3 field or value in any log').toEqual([]);
   });
 });
