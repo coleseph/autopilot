@@ -7,6 +7,8 @@
 import {
   createLogger,
   defineCounter,
+  defineHistogram,
+  DURATION_BUCKETS_MS,
   initWebMetrics,
   type Counter,
   setMetricsStrict,
@@ -35,6 +37,24 @@ export const webRequestErrors: Counter<'web_kind', never> = defineCounter({
   unit: '1',
   attributes: ['web_kind'],
   rollups: [[]],
+});
+
+export const webClientErrors = defineCounter({
+  name: 'web.client.errors',
+  description: 'Screens that failed in a browser and reported it (error class and route only)',
+  unit: '1',
+  attributes: [],
+  rollups: [],
+});
+
+const API_OUTCOMES = ['ok', 'client_error', 'server_error', 'failed'] as const;
+export const webApiDuration = defineHistogram({
+  name: 'web.api.duration',
+  description: 'Time the web server waited for an API call, by how it ended',
+  unit: 'ms',
+  attributes: ['outcome'],
+  outcomes: API_OUTCOMES,
+  boundaries: DURATION_BUCKETS_MS,
 });
 
 const KEY = Symbol.for('autopilot.web.logger');
@@ -132,7 +152,49 @@ export function startWebObservability(env: Readonly<Record<string, string | unde
   // Staging and prod drop a data point with a bad attribute instead of throwing (the API reads ENV).
   setMetricsStrict(!deployed);
   initWebMetrics(mode);
+  const api = env.API_INTERNAL_ORIGIN;
+  if (api !== undefined && api !== '') globalThis.fetch = timeApiCalls(globalThis.fetch, api);
   registerRequestCounter(() => {
     webRequests.add(1, {});
   });
+}
+
+/** One line for a screen that failed in a browser (the beacon route). */
+export function logClientError(report: { errorClass: string; route: string }): void {
+  webLogger().warn('web client error', {
+    event: 'web_client_error',
+    errorClass: report.errorClass,
+    route: report.route,
+  });
+  webClientErrors.add(1, {});
+}
+
+/**
+ * Times the calls to the API. Request duration as a whole cannot be seen from Next 16's hooks,
+ * but the part we own, the wait for the API, can. Other hosts are left alone.
+ */
+export function timeApiCalls(
+  inner: typeof fetch,
+  apiOrigin: string,
+  record: (ms: number, outcome: (typeof API_OUTCOMES)[number]) => void = (ms, outcome) => {
+    webApiDuration.record(ms, { outcome });
+  },
+  now: () => number = () => performance.now(),
+): typeof fetch {
+  return async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (!url.startsWith(`${apiOrigin}/`)) return inner(input, init);
+    const start = now();
+    try {
+      const res = await inner(input, init);
+      record(
+        now() - start,
+        res.status >= 500 ? 'server_error' : res.status >= 400 ? 'client_error' : 'ok',
+      );
+      return res;
+    } catch (err) {
+      record(now() - start, 'failed');
+      throw err;
+    }
+  };
 }
