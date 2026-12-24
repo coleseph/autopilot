@@ -923,5 +923,9 @@ CARRYOVERS = [
                 "retention of rows written before enqueueOutbox required it). One release after the carriers "
                 "ship, plus 7 days, make the read schema require it, drop the write/read split, and add the "
                 "NOT NULL checks on application_events and llm_calls (docs/design/T-805.md section 4). Watch "
-                "`outbox.trace_missing`: it must read zero first. The date is the latest it may slip to."},
+                "`outbox.trace_missing`: it must read zero first. Before VALIDATE of the W3C CHECKs "
+                "(application_events, audit_events, llm_calls) run a batched backfill that sets every legacy "
+                "non-W3C trace_id (`wf:` and uuid forms) to NULL, in small keyed batches that never hold "
+                "the table; that history is kept for ever, so the rows must be rewritten, not aged out. "
+                "The date is the latest it may slip to."},
 ]
