@@ -71,7 +71,8 @@ jobs:
           }
           common=(image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed)
           trivy "${common[@]}" --format sarif --output "trivy-${APP}.sarif" "autopilot-${APP}:ci"
-          trivy "${common[@]}" --format table --exit-code 1 "autopilot-${APP}:ci"
+          # The first run downloaded the database into the mounted cache; the gate reuses it.
+          trivy "${common[@]}" --skip-db-update --format table --exit-code 1 "autopilot-${APP}:ci"
       - name: Upload Trivy results
         if: ${{ !cancelled() && hashFiles(format('trivy-{0}.sarif', matrix.app)) != '' }}
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
