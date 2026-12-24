@@ -17,7 +17,7 @@ In flight when this was computed (excluded from lists, but still dependencies): 
 ## Merge rule (D-22, chosen by cole 2026-12-19: auto-merge when checks pass)
 
 - When a PR is done, the runner runs `pnpm merge:prep --queue` and moves on. The merge queue lands it (docs/runbooks/merge-queue.md); nobody merges by hand or renumbers a migration.
-- PRs for items marked "Opus review" in doc 08, and any PR touching an invariant carrier (doc 09 §3), also need the watchdog's approving review before merge. So does any change the test lock holds, with the line `Test changes: approved`.
+- PRs for items marked "Opus review" in doc 08, and any PR touching an invariant carrier (doc 09 §3), also need the watchdog's approving review before merge. So does any change the test lock holds, with the line `Test changes: approved`. An odd-numbered PR also needs the second reviewer's (`Second Opus review: APPROVED at <sha>`).
 - Until CI exists (T-003 merged), "checks pass" means the runner ran `pnpm verify` and the task's tests and pasted the result in the PR.
 - cole reviews after the fact; any merge can be reverted with a `T-xxx: revert` PR.
 - Pure `-design` PRs (docs only) merge without review.
