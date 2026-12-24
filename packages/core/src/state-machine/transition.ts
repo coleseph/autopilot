@@ -34,6 +34,8 @@ export interface TransitionInput {
   readonly undoTo?: ApplicationState;
   /** For undo_email_outcome: the state before the email's move (from application_events). */
   readonly revertTo?: ApplicationState;
+  /** T-728: the employer email behind an EMAIL_OUTCOME_ACTOR move; required for that actor only. */
+  readonly emailEventId?: string;
 }
 
 /**
@@ -160,6 +162,7 @@ function effectsFor(
   event: ApplicationEvent,
   to: ApplicationState,
   reason: TransitionReason | null,
+  emailEventId?: string,
 ): Effect[] {
   const ids = { applicationId: app.id, userId: app.userId };
   const effects: Effect[] = [];
@@ -179,7 +182,10 @@ function effectsFor(
   if (to === 'submitted') {
     effects.push({ topic: 'workflow.ghost_timer', payload: { ...ids, days: GHOST_AFTER_DAYS } });
   }
-  if (NOTIFY_ON.has(to))
+  // T-728 condition 2: every move an email makes is announced, with its undo; never silent.
+  if (emailEventId !== undefined)
+    effects.push({ topic: 'notify.status_change', payload: { ...ids, toState: to, emailEventId } });
+  else if (NOTIFY_ON.has(to))
     effects.push({ topic: 'notify.status_change', payload: { ...ids, toState: to } });
   return effects;
 }
@@ -242,6 +248,10 @@ export function transition(app: ApplicationRef, input: TransitionInput): Transit
       throw new InvalidTransitionError('actor_not_allowed', app.state, input.event);
     if (reason !== 'email_signal')
       throw new InvalidTransitionError('reason_required', app.state, input.event);
+    if (input.emailEventId === undefined)
+      throw new InvalidTransitionError('reason_required', app.state, input.event);
+  } else if (input.emailEventId !== undefined) {
+    throw new InvalidTransitionError('actor_not_allowed', app.state, input.event);
   }
   return {
     from: app.state,
@@ -249,6 +259,6 @@ export function transition(app: ApplicationRef, input: TransitionInput): Transit
     event: input.event,
     actor: input.actor,
     reason,
-    effects: effectsFor(app, input.event, to, reason),
+    effects: effectsFor(app, input.event, to, reason, input.emailEventId),
   };
 }

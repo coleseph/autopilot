@@ -44,6 +44,8 @@ export interface ApplyTransitionInput {
    * on a different event answers ClientKeyReusedError.
    */
   readonly clientKey?: string;
+  /** T-728: the employer email behind an email-outcome move (core requires it for that actor). */
+  readonly emailEventId?: string;
 }
 
 export interface AppliedTransition extends TransitionResult {
@@ -229,6 +231,7 @@ export async function applyTransition(
       ...(resumeTo ? { resumeTo } : {}),
       ...(undoTo ? { undoTo } : {}),
       ...(revertTo ? { revertTo } : {}),
+      ...(input.emailEventId ? { emailEventId: input.emailEventId } : {}),
     },
   );
 

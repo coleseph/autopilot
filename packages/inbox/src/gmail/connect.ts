@@ -19,6 +19,7 @@ import {
   insertGmailConnection,
   listEmailActivity,
   lockGmailConnects,
+  undoEmailOutcome,
   updateGmailConnection,
   type DataAccess,
   type EmailActivityRow,
@@ -221,8 +222,22 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
     /** Queues an undo for one applied action within 30 days. */
     async requestUndo(userId: string, emailEventId: string): Promise<void> {
       await deps.data.withUserTx(userId, async (tx) => {
+        // T-728: the application move an email made is undone here, in the user's own transaction.
+        const moved = await undoEmailOutcome(tx, {
+          userId,
+          emailEventId,
+          traceId: currentTraceId() ?? uuidv7(),
+        });
         const t = await getUndoTarget(tx, userId, emailEventId);
-        if (t === null) throw new AppError('not_found', 'Nothing to undo for that message.');
+        if (t === null) {
+          if (moved === 'undone') return;
+          if (moved === 'refused')
+            throw new AppError(
+              'conflict',
+              'The application has changed since; change it from its page.',
+            );
+          throw new AppError('not_found', 'Nothing to undo for that message.');
+        }
         if (t.undoneAt !== null) return;
         if (t.expiresAt.getTime() <= now().getTime())
           throw new AppError('conflict', 'This action is older than 30 days and cannot be undone.');

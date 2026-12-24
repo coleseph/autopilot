@@ -85,6 +85,13 @@ export function namesCompany(text: string, company: string): boolean {
   return c.trim() !== '' && tokens(text).includes(c);
 }
 
+/** The display-name part of a From header ("Acme Hiring" <a@b>), unquoted; '' when there is none. */
+export function displayNameOf(from: string): string {
+  const open = from.lastIndexOf('<');
+  if (open <= 0) return '';
+  return from.slice(0, open).trim().replace(/^"|"$/g, '').trim();
+}
+
 export function vendorOf(senderDomain: string | null): string | null {
   if (senderDomain === null) return null;
   for (const [vendor, domains] of Object.entries(VENDOR_SENDER_DOMAINS))
