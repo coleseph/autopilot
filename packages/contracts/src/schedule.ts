@@ -92,6 +92,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     staleAfterMs: 15 * MINUTE_MS,
     item: 'T-717',
   },
+  /**
+   * T-728 gap: seeds the Question Intent Library (question_intents, intent_lexicon) in the
+   * `intent_catalog` scope. Idempotent; the first run after a deploy fills an empty catalog.
+   */
+  'intents.seed_catalog': {
+    role: 'general',
+    everyMs: 15 * MINUTE_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-728',
+  },
   /** T-301/T-714: one discovery tick over due boards, under the shared per-host crawl budget. */
   'discovery.crawl': {
     role: 'general',
