@@ -1,0 +1,143 @@
+/**
+ * T-728 D1: boots the real processes for the system test, the way `pnpm dev:stack` does (same
+ * stackSpecs, so the wiring is the deployed wiring), plus the system-test settings:
+ *
+ * - FIXTURE_NETWORK_ORIGIN on the API and workers (D2), and the egress guard preloaded into every
+ *   process (review condition 2);
+ * - DEV_OBJECT_DIR shared by the API and workers (D4), RESUME_EXTRACT_LOCAL on the general worker
+ *   (D5), SCHEDULE_SCALE on both workers (D7), LLM_MODE=scripted on general (D12').
+ *
+ * Every output line is kept per process, for the step 9 checks (refusal count, error lines, the
+ * S3-field log patterns). Fresh secrets every run; nothing is written outside the run directory.
+ *
+ * Known gap: every process connects with the given DATABASE_URL, which in CI is the postgres
+ * image's superuser. That hides a failed `SET ROLE autopilot_app` and bypasses RLS for queries that
+ * do not set a role. Switch to the deployed non-superuser logins once S4's worker role fix lands
+ * (docs/design/T-728.md section 5).
+ */
+import type { ChildProcess } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { launch, mergeSecrets, stackSpecs, waitReady, type ProcessSpec } from '../dev/dev-stack.js';
+
+const GUARD = fileURLToPath(new URL('./egress-guard.mjs', import.meta.url));
+
+export interface SystemStackOptions {
+  readonly databaseUrl: string;
+  readonly fixtureOrigin: string;
+  readonly objectDir: string;
+  readonly scheduleScale?: number;
+  /** Leave out a process (for the AC 3 mutation run, or a partial journey). */
+  readonly skip?: readonly string[];
+  /** Extra env per process name (the mutation check turns a consumer off this way). */
+  readonly extraEnv?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+}
+
+export interface SystemStack {
+  readonly logs: ReadonlyMap<string, readonly string[]>;
+  /** Refusals the egress guard printed, by process. */
+  egressRefusals(): Record<string, number>;
+  stop(): Promise<void>;
+}
+
+/** Adds the system-test settings to the dev-stack specs. Pure, so it is unit-tested. */
+export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
+  const { secrets } = mergeSecrets('');
+  const scale = String(opts.scheduleScale ?? 600);
+  return stackSpecs(opts.databaseUrl, secrets)
+    .filter((s) => !(opts.skip ?? []).includes(s.name))
+    .map((spec) => {
+      const env: Record<string, string> = {
+        ...spec.env,
+        NODE_OPTIONS: `--import ${GUARD}`,
+        ...(opts.extraEnv?.[spec.name] ?? {}),
+      };
+      // Next dev asks the npm registry for its latest version at boot. A registry on a closed
+      // loopback port fails fast, stays inside the guard, and Next carries on (staleness unknown).
+      if (spec.name === 'web') env.npm_config_registry = 'http://127.0.0.1:9/';
+      if (spec.name !== 'web') {
+        env.ENV = 'test';
+        env.FIXTURE_NETWORK_ORIGIN = opts.fixtureOrigin;
+        env.DEV_OBJECT_DIR = opts.objectDir;
+      }
+      if (spec.name === 'general' || spec.name === 'privacy') env.SCHEDULE_SCALE = scale;
+      if (spec.name === 'general') {
+        env.RESUME_EXTRACT_LOCAL = '1';
+        // D12': deterministic responders instead of replay (fixtures/llm-script).
+        env.LLM_MODE = 'scripted';
+      }
+      return { ...spec, env };
+    });
+}
+
+export async function startSystemStack(opts: SystemStackOptions): Promise<SystemStack> {
+  const specs = systemSpecs(opts);
+  const logs = new Map<string, string[]>();
+  const children: ChildProcess[] = [];
+  const sink = (name: string, line: string) => {
+    let list = logs.get(name);
+    if (list === undefined) logs.set(name, (list = []));
+    list.push(line);
+    if (process.env['SYSTEM_TEST_VERBOSE'] === '1')
+      process.stdout.write(`${`[${name}]`.padEnd(10)}${line}\n`);
+  };
+  const stop = async () => {
+    await Promise.all(
+      children.map(
+        (child) =>
+          new Promise<void>((resolve) => {
+            if (child.exitCode !== null || child.pid === undefined) {
+              resolve();
+              return;
+            }
+            child.once('exit', () => {
+              resolve();
+            });
+            try {
+              process.kill(-child.pid, 'SIGTERM');
+            } catch {
+              resolve();
+            }
+            setTimeout(() => {
+              try {
+                if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL');
+              } catch {
+                // gone
+              }
+            }, 10_000).unref();
+          }),
+      ),
+    );
+  };
+  try {
+    // Same staging as dev:stack: DBOS on a fresh database deadlocks if two workers init at once.
+    for (const stage of [1, 2] as const)
+      await Promise.all(
+        specs
+          .filter((s) => s.stage === stage)
+          .map(async (spec) => {
+            const child = launch(spec, sink);
+            children.push(child);
+            await waitReady(spec.ready, child, 240_000).catch((err: unknown) => {
+              const tail = (logs.get(spec.name) ?? []).slice(-20).join('\n');
+              throw new Error(
+                `${spec.name} did not become ready: ${err instanceof Error ? err.message : 'failed'}\n${tail}`,
+              );
+            });
+          }),
+      );
+  } catch (err) {
+    await stop();
+    throw err;
+  }
+  return {
+    logs,
+    egressRefusals: () =>
+      Object.fromEntries(
+        [...logs].map(([name, lines]) => [
+          name,
+          lines.filter((l) => l.startsWith('[egress-guard] refused')).length,
+        ]),
+      ),
+    stop,
+  };
+}

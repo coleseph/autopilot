@@ -18,6 +18,7 @@ import {
   resources,
   RUNNER_CONTEXT,
   TEST_CONTEXT,
+  TEST_IMAGES,
   type CfnResource,
 } from './helpers.js';
 
@@ -33,6 +34,7 @@ type Statement = {
 };
 type Container = {
   Name: string;
+  Image: unknown;
   User: string;
   ReadonlyRootFilesystem: boolean;
   Environment: { Name: string; Value: string }[];
@@ -65,10 +67,22 @@ describe('auto runner task definition', () => {
 
   it('is locked down: read-only root, non-root, no capabilities, scratch only at /tmp', () => {
     expect(container.ReadonlyRootFilesystem).toBe(true);
-    expect(container.User).toBe('10001:10001');
+    expect(container.User).toBe('65532:65532');
     expect(container.LinuxParameters.Capabilities.Drop).toEqual(['ALL']);
     expect(container.LinuxParameters.InitProcessEnabled).toBe(true);
     expect(container.MountPoints.map((m) => m.ContainerPath)).toEqual(['/tmp']);
+  });
+
+  it('CO-17: runs the scanned runner image by digest from its own repository', () => {
+    const image = JSON.stringify(container.Image);
+    // `<runner repository uri>@<digest>`: the URI is a reference to the registry's runner repository.
+    expect(image).toContain(`@${TEST_IMAGES.runner}`);
+    expect(image).toMatch(/Registryrunner[0-9A-F]{8}/u);
+    expect(image).not.toMatch(/:(latest|bootstrap|not-deployed)/u);
+    const pull = statementsFor('AutoRunnerExecutionRole').find((s) =>
+      asArray(s.Action).includes('ecr:BatchGetImage'),
+    );
+    expect(JSON.stringify(pull?.Resource)).toMatch(/repository\/autopilot\/runner"?\]?$/u);
   });
 
   it('carries no token or secret in its definition, and runs as staging in dev', () => {

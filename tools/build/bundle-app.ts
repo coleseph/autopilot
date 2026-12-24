@@ -12,7 +12,7 @@
  * - `dist/healthcheck.mjs` (tools/build/healthcheck.mjs) is copied beside the bundle: the ECS container
  *   health check runs it with the URL to probe, because the runtime image has no shell or curl.
  *
- * Usage: tsx tools/build/bundle-app.ts <api|workers|admin> [--target dev|staging|prod]
+ * Usage: tsx tools/build/bundle-app.ts <api|workers|admin|runner> [--target dev|staging|prod]
  */
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -45,7 +45,21 @@ export const APPS = {
       { pkg: 'packages/llm-gateway', dir: 'prompts' },
     ],
   },
-} as const;
+  // CO-17: the Auto runner. Playwright is not bundled: it reads its own files (browsers.json, the
+  // injected scripts) at runtime, so the image ships it beside the bundle in /app/node_modules.
+  runner: {
+    entries: { main: 'apps/runner/src/main.ts' },
+    assets: [],
+    external: ['playwright', 'playwright-core'],
+  },
+} as const satisfies Record<
+  string,
+  {
+    entries: Record<string, string>;
+    assets: readonly { pkg: string; dir: string }[];
+    external?: readonly string[];
+  }
+>;
 export type AppName = keyof typeof APPS;
 
 const TARGETS = ['dev', 'staging', 'prod'] as const;
@@ -96,7 +110,12 @@ export async function bundleApp(app: AppName, target: (typeof TARGETS)[number]):
     // pg's optional native binding is never installed.
     // Optional requires that are never taken: pg's native binding, and DBOS's winston logger, which
     // it loads only with OTLP export on (we keep it off; logs go through packages/observability).
-    external: ['pg-native', 'winston', 'winston-transport'],
+    external: [
+      'pg-native',
+      'winston',
+      'winston-transport',
+      ...('external' in spec ? spec.external : []),
+    ],
     define: { __AUTOPILOT_BUILD_TARGET__: JSON.stringify(target) },
     // CommonJS dependencies inside an ESM bundle still call require().
     banner: {

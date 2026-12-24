@@ -17,7 +17,7 @@ REVIEW = {
         ],
     },
     "TM-RUN-02": {
-        # Stays Medium: a browser escape is the worst case here and the runner image is not built yet.
+        # Stays Medium: a browser escape is the worst case here and per-attempt egress pinning is not built yet.
         "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "auto-lane-on",
         "evidence": [
             "#252 infra/test/auto-runner.test.ts 'has no task role: the container holds no AWS "
@@ -28,9 +28,15 @@ REVIEW = {
             "#266 runner-network.test.ts 'is its own VPC, outside the main VPC range', 'allows "
             "exactly the shared domain list on SNI, default drop and alert', 'DNS Firewall ... fails "
             "closed'. The egress list is every supported ATS domain, not only the attempt's target host.",
-            "Not built: the runner image. images.yml builds and scans only the four service images, "
-            "so no patched-Chromium claim is made. Follow-up CO-17: build and scan the runner image "
-            "and pin egress per attempt to the target host. The Auto lane stays off until both exist.",
+            "CO-17 part 1: tools/build/dockerfiles.test.ts 'removes every shell, the package tools and "
+            "setuid bits before flattening', 'labels the Chromium revision the pinned Playwright "
+            "installs, so a bump cannot drift'; infra/test/auto-runner.test.ts 'CO-17: runs the "
+            "scanned runner image by digest from its own repository'. images.yml builds the runner "
+            "image, runs image-check.sh (Chromium renders under the hardening flags) and gates it "
+            "with Trivy; deploy pushes it through the ECR scan gate. Chromium runs without its own "
+            "sandbox (no unprivileged user namespaces on Fargate): the container is the boundary.",
+            "Not built: per-attempt egress pinning to the target host (CO-17 part 2). The Auto lane "
+            "stays off until it exists.",
         ],
     },
     "TM-RUN-03": {

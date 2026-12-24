@@ -1,5 +1,5 @@
 {
-  "id": "48a988d5-84e6-4818-8bea-32162f32552c",
+  "id": "182de9d3-dc9a-41a2-b1d8-8303c4d7a31f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6083,6 +6083,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "established_count": {
+          "name": "established_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "flagged_at": {
           "name": "flagged_at",
           "type": "timestamp with time zone",
@@ -6143,6 +6150,10 @@
         "posting_report_flags_count_ck": {
           "name": "posting_report_flags_count_ck",
           "value": "\"posting_report_flags\".\"report_count\" >= 1"
+        },
+        "posting_report_flags_established_ck": {
+          "name": "posting_report_flags_established_ck",
+          "value": "\"posting_report_flags\".\"established_count\" >= 0 and \"posting_report_flags\".\"established_count\" <= \"posting_report_flags\".\"report_count\""
         }
       },
       "isRLSEnabled": false
@@ -11364,6 +11375,187 @@
         "deletion_requests_status_ck": {
           "name": "deletion_requests_status_ck",
           "value": "\"deletion_requests\".\"status\" in ('scheduled', 'cancelled', 'running', 'completed', 'failed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.email_fingerprints": {
+      "name": "email_fingerprints",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "canon_hmac": {
+          "name": "canon_hmac",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_version": {
+          "name": "key_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "email_fingerprints_account_key": {
+          "name": "email_fingerprints_account_key",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "key_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"email_fingerprints\".\"kind\" = 'account'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "email_fingerprints_contact_key": {
+          "name": "email_fingerprints_contact_key",
+          "columns": [
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "key_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"email_fingerprints\".\"kind\" = 'contact'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "email_fingerprints_lookup_idx": {
+          "name": "email_fingerprints_lookup_idx",
+          "columns": [
+            {
+              "expression": "canon_hmac",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "key_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "email_fingerprints_user_idx": {
+          "name": "email_fingerprints_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "email_fingerprints_user_id_users_id_fk": {
+          "name": "email_fingerprints_user_id_users_id_fk",
+          "tableFrom": "email_fingerprints",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "email_fingerprints_source_id_profiles_id_fk": {
+          "name": "email_fingerprints_source_id_profiles_id_fk",
+          "tableFrom": "email_fingerprints",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "email_fingerprints_kind_ck": {
+          "name": "email_fingerprints_kind_ck",
+          "value": "\"email_fingerprints\".\"kind\" in ('account', 'contact')"
+        },
+        "email_fingerprints_source_ck": {
+          "name": "email_fingerprints_source_ck",
+          "value": "(\"email_fingerprints\".\"kind\" = 'contact') = (\"email_fingerprints\".\"source_id\" is not null)"
         }
       },
       "isRLSEnabled": false

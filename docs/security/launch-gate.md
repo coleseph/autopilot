@@ -92,5 +92,5 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-16: TM-DSC-02: a scam-posting heuristic and a user report button for postings.
 - CO-17: TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to the target ATS host (SNI). The Auto lane stays off until both are done.
 - CO-18: TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller alarm from #438 is the compensating control until then).
-- CO-24: AB-06: detect plus-address and contact-email reuse across accounts.
 - CO-26: TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same definition as the k >= 5 promotion rule.
+- CO-27: AB-06: act on the abuse.email_reuse signal (hold or cap an account that shares a mailbox); CO-24 only flags.
