@@ -95,15 +95,11 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
         // T-901 part 3: every phone pairing sends the new-device notice, queued in the same
         // transaction, so a pairing can never exist without its notice.
         if (audience === 'mobile') {
-          const trace = injectCarrier();
           await enqueueOutbox(tx, {
             userId: input.userId,
             topic: 'notify.new_phone',
-            payload: {
-              userId: input.userId,
-              pairedAtMs: at.getTime(),
-              ...(trace ? { trace } : {}),
-            },
+            payload: { userId: input.userId, pairedAtMs: at.getTime() },
+            trace: currentOrigin(),
             idempotencyKey: `new_phone:${made.pairingId}`,
           });
         }
