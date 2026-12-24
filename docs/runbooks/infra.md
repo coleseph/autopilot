@@ -80,7 +80,7 @@ When the API and worker entrypoints are composed:
 
 ## Deploys
 
-- `main` deploys **dev** automatically after `ci` passes (`.github/workflows/deploy.yml`, T-702), once `AWS_DEV_ACCOUNT_ID` is set; until then the job is skipped. `infra.yml` only checks. See docs/runbooks/deploy.md.
+- `main` deploys **dev** automatically after `ci` passes (`.github/workflows/deploy.yml`, T-702), once `AWS_DEV_ACCOUNT_ID` is set; until then the job is skipped. the `infra` job in ci.yml only checks. See docs/runbooks/deploy.md.
 - **staging** and **prod** follow in order, once their account variables are set: each promotes the previous environment's images by digest (no rebuild), redeploys and smoke-tests; `prod` waits for the required reviewers on its GitHub environment. See "Promotion" in docs/runbooks/deploy.md. Until an account is set the job is skipped and deploys for it are manual by an admin.
 
 ## Teardown

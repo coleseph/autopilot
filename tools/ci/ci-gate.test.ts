@@ -1,0 +1,150 @@
+/** T-809 (F-36): the merge gate. `ci-ok` is the single required check, so it must wait for every job. */
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const root = (p: string): string => fileURLToPath(new URL(`../../${p}`, import.meta.url));
+const read = (p: string): string => readFileSync(root(p), 'utf8');
+const ci = read('.github/workflows/ci.yml');
+
+const jobNames = (text: string): string[] => {
+  const body = text.slice(text.indexOf('\njobs:\n'));
+  return [...body.matchAll(/^ {2}([a-z0-9-]+):\s*$/gmu)].map((m) => m[1] as string);
+};
+
+const ciOkNeeds = (): string[] => {
+  const m = /\n {2}ci-ok:\n[\s\S]*?needs:\s*\[([^\]]+)\]/u.exec(ci);
+  expect(m).not.toBeNull();
+  return (m?.[1] ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s !== '');
+};
+
+describe('ci-ok needs list', () => {
+  it('pins the exact set of gate jobs, browser tests, system journey and infra included', () => {
+    expect([...ciOkNeeds()].sort()).toEqual(
+      [
+        'install',
+        'typecheck',
+        'lint',
+        'unit',
+        'integration',
+        'semgrep',
+        'gitleaks',
+        'deps',
+        'security-docs',
+        'workflow-lint',
+        'gates-selftest',
+        'rls-drift',
+        'authz-matrix',
+        'fixtures-e2e',
+        'system',
+        'infra',
+      ].sort(),
+    );
+  });
+
+  it('waits for every other job in ci.yml, so a new job cannot be forgotten', () => {
+    const others = jobNames(ci).filter((j) => j !== 'ci-ok');
+    expect([...ciOkNeeds()].sort()).toEqual([...others].sort());
+  });
+
+  it('runs always and fails on failure, cancelled or skipped', () => {
+    expect(ci).toMatch(/ci-ok:\n {4}if: \$\{\{ always\(\) \}\}/u);
+    expect(ci).toContain('grep -qE \'"(failure|cancelled|skipped)"\'');
+  });
+
+  it('calls the system test as a reusable workflow and no longer triggers it on pull_request', () => {
+    expect(ci).toMatch(/\n {2}system:\n {4}uses: \.\/\.github\/workflows\/system\.yml/u);
+    const system = read('.github/workflows/system.yml');
+    expect(system).toMatch(/\non:\n {2}workflow_call:/u);
+    expect(system).not.toMatch(/\n {2}pull_request:/u);
+  });
+
+  it('always runs the infra job and skips only its steps when nothing under infra changed', () => {
+    expect(existsInfraWorkflow()).toBe(false);
+    const infra = ci.slice(ci.indexOf('\n  infra:\n'), ci.indexOf('\n  ci-ok:\n'));
+    expect(infra).not.toMatch(/\n {4}if:/u);
+    expect(infra).toContain("steps.changed.outputs.run == 'true'");
+    expect(infra).toContain('pnpm --filter @autopilot/infra test');
+    expect(infra).toContain('checkov -d cdk.out');
+  });
+});
+
+function existsInfraWorkflow(): boolean {
+  return readdirSync(root('.github/workflows')).includes('infra.yml');
+}
+
+describe('scheduled workflows report failures', () => {
+  for (const [file, job] of [
+    ['.github/workflows/system.yml', 'system'],
+    ['.github/workflows/nightly-load.yml', 'load'],
+  ] as const) {
+    it(`${file} opens or closes one issue from a report job`, () => {
+      const text = read(file);
+      const report = text.slice(text.indexOf('\n  report:\n'));
+      expect(report).toContain(`needs: ${job}`);
+      expect(report).toContain('issues: write');
+      expect(report).toContain('if: ${{ always()');
+      expect(report).toContain(`RESULT: \${{ needs.${job}.result }}`);
+      expect(report).toContain('tools/ci/scheduled-issue.sh');
+    });
+  }
+
+  it('scheduled-security keeps its own per-breach issues', () => {
+    expect(read('.github/workflows/scheduled-security.yml')).toContain('gh issue create');
+  });
+});
+
+describe('scheduled-issue.sh', () => {
+  const run = (result: string, openIssue: string): string[] => {
+    const dir = mkdtempSync(join(tmpdir(), 'sched-'));
+    try {
+      const log = join(dir, 'calls.log');
+      writeFileSync(
+        join(dir, 'gh'),
+        `#!/usr/bin/env bash\necho "$*" >> "${log}"\nif [ "$1 $2" = "issue list" ]; then echo "${openIssue}"; fi\n`,
+      );
+      chmodSync(join(dir, 'gh'), 0o755);
+      const r = spawnSync('bash', [root('tools/ci/scheduled-issue.sh'), 'nightly x', result], {
+        env: {
+          ...process.env,
+          PATH: `${dir}:${process.env.PATH ?? ''}`,
+          GITHUB_REPOSITORY: 'o/r',
+          GITHUB_RUN_ID: '42',
+        },
+        encoding: 'utf8',
+      });
+      expect(r.status).toBe(0);
+      return readFileSync(log, 'utf8').trim().split('\n');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it('opens an issue with the run link on failure when none is open', () => {
+    const calls = run('failure', '');
+    const create = calls.find((c) => c.startsWith('issue create'));
+    expect(create).toContain('Scheduled run failed: nightly x');
+    expect(create).toContain('/actions/runs/42');
+  });
+
+  it('comments on the open issue instead of opening a second one', () => {
+    const calls = run('failure', '7');
+    expect(calls.some((c) => c.startsWith('issue create'))).toBe(false);
+    expect(calls.some((c) => c.startsWith('issue comment 7'))).toBe(true);
+  });
+
+  it('closes the open issue on success and does nothing when none is open', () => {
+    expect(run('success', '7').some((c) => c.startsWith('issue close 7'))).toBe(true);
+    expect(run('success', '').some((c) => /^issue (close|create|comment)/u.test(c))).toBe(false);
+  });
+
+  it('leaves the issue alone on cancelled or skipped', () => {
+    expect(run('cancelled', '7').some((c) => /^issue (close|create|comment)/u.test(c))).toBe(false);
+  });
+});
