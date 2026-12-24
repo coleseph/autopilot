@@ -1,3 +1,4 @@
+import { currentOrigin } from '@autopilot/observability';
 import { AppError, type OnboardingStepId, type OnboardingView } from '@autopilot/contracts';
 import {
   StepNotAllowedError,
@@ -93,7 +94,8 @@ export function createOnboardingService(deps: {
           set: { outcome, completedAt: new Date() },
         });
       // T-705 D2: the first results must not wait for the fan-out. Once per profile ever (key).
-      if (stepId === 'targets' && outcome === 'done') await enqueueOnboardingMatches(tx, userId);
+      if (stepId === 'targets' && outcome === 'done')
+        await enqueueOnboardingMatches(tx, userId, currentOrigin());
       return view(tx, userId);
     },
   };

@@ -4,6 +4,7 @@
  * commits. A rolled-back transition reports nothing; with no observer nothing is read. Also covers
  * the afterCommit hook itself.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { applyTransition } from './applications.js';
@@ -22,7 +23,7 @@ describe.skipIf(DATABASE_URL === undefined)('accept-to-review latency (T-718 §4
   let db: Database;
   const user = randomUUID();
   const actor = `user:${user}` as const;
-  const trace = { traceId: 'b'.repeat(32) };
+  const trace = testTraceOrigin('b'.repeat(32));
   const seen: { lane: ReviewReadyLane; seconds: number; inTx: boolean }[] = [];
   let inTx = false;
 

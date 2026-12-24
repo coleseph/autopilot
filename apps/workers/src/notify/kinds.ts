@@ -173,6 +173,9 @@ export function exportReadyContent(): NotificationContent {
 const SIGN_IN_ADVICE =
   'If this was you, there is nothing to do. If not, open Security settings to sign out that session and turn on a passkey. Autopilot will never ask for your password or a code by email.';
 
+const PHONE_ADVICE =
+  'If this was you, there is nothing to do. If not, open Security settings to remove that phone and turn on a passkey. Autopilot will never ask for your password or a code by email.';
+
 const othersPhrase = (others: number): string =>
   others === 0 ? '' : ` (and ${String(others)} other new ${others === 1 ? 'sign-in' : 'sign-ins'})`;
 
@@ -190,6 +193,19 @@ export function newSignInContent(
     kind: 'new_sign_in',
     title: 'New sign-in to your Autopilot account',
     body: `New sign-in to your Autopilot account. Someone signed in on ${DEVICE_BROWSER_NAMES[browser]} on ${DEVICE_OS_NAMES[os]}${othersPhrase(others)}. ${SIGN_IN_ADVICE}`,
+    link: '/settings/security',
+  };
+}
+
+/**
+ * T-901 part 3: a phone was paired (section 2.2). Same kind and channel as a new browser sign-in;
+ * no device label or install detail, only that it was a phone.
+ */
+export function newPhoneContent(): NotificationContent {
+  return {
+    kind: 'new_sign_in',
+    title: 'A phone was connected to your Autopilot account',
+    body: `A phone was connected to your Autopilot account. ${PHONE_ADVICE}`,
     link: '/settings/security',
   };
 }

@@ -6,5 +6,13 @@
   "T-807 AC 3": {
     "kind": "manual",
     "reason": "The existing suites pass unchanged in the same PRs; no test can assert the absence of a behaviour change"
+  },
+  "T-814 AC 2": {
+    "kind": "manual",
+    "reason": "A wall-time drop is measured, not asserted: the unit and integration job durations on the CI runner before and after, read from the Actions run pages and recorded in the PR body of the part that claims it"
+  },
+  "T-814 AC 3": {
+    "kind": "manual",
+    "reason": "Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body before the change merges"
   }
 }

@@ -110,7 +110,7 @@ describe('CO-19 subject binding of the KMS encryption context (TM-KEY-02)', () =
     const { keyring } = setup();
     await keyring.provision(A);
     await keyring.provision(B);
-    const tick = () => new Promise((r) => setTimeout(r, 1));
+    const tick = () => new Promise<void>((r) => setImmediate(r));
     await Promise.all([
       withSubject(A, async () => {
         await tick();
