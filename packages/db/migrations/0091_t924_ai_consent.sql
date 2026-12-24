@@ -2,9 +2,9 @@
 --
 -- The answer lives on the user row: `ai_consent` is `granted` or `declined` (null means never asked),
 -- `ai_consent_version` is the version of the disclosure it was given to, `ai_consent_at` is when. The
--- history of changes is the ai_consent.* rows in audit_events, so there is no second table and no new
--- policy: the existing users RLS (id = app_current_user_id()) covers the columns, and the roles that
--- already read and write users (app, worker) keep their table-level grants.
+-- history of changes is the ai_consent.* rows in audit_events, so there is no second table. The existing users RLS
+-- (id = app_current_user_id()) covers the columns for the roles that already read and write users
+-- (app, worker), which keep their table-level grants; the one new policy, for the Gmail role, is below.
 --
 -- The check keeps the three columns together: either none is set, or all three are.
 ALTER TABLE "users" ADD COLUMN "ai_consent" text;--> statement-breakpoint

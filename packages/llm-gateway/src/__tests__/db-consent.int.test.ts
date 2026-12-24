@@ -4,7 +4,6 @@
  * the second call would be a response-cache hit (the cache is behind the consent check).
  */
 import { randomUUID } from 'node:crypto';
-import { AI_CONSENT_VERSION } from '@autopilot/contracts';
 import { withdrawAiConsent, writeAiConsent } from '@autopilot/db';
 import {
   createTestDatabase,
@@ -19,6 +18,9 @@ import { isLlmError } from '../errors.js';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { fakeTransport, reply, userRoute } from './support.js';
+
+/** The port takes the current version from its caller; any positive integer exercises it. */
+const AI_CONSENT_VERSION = 2;
 
 describe.skipIf(DATABASE_URL === undefined)('consent port on the real database (T-924)', () => {
   let tdb: TestDatabase;
