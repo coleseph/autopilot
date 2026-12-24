@@ -9,8 +9,8 @@ import { type DataAccess, type Tx } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
-  type TestDatabase,
   loginDataAccess,
+  type TestDatabase,
 } from '@autopilot/db/testing';
 import type { Logger } from '@autopilot/observability';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -49,8 +49,6 @@ describe.skipIf(DATABASE_URL === undefined)('CO-24 shared mailbox signal (real P
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    const url = new URL(DATABASE_URL ?? '');
-    url.pathname = `/${tdb.name}`;
     data = await loginDataAccess(tdb, 'app');
     db = { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() };
     for (const [i, id] of [a, b, c].entries()) {
@@ -102,6 +100,20 @@ describe.skipIf(DATABASE_URL === undefined)('CO-24 shared mailbox signal (real P
     await reuse().account(a, 'Shared.Person@gmail.com');
     expect(await events(b)).toHaveLength(1);
     expect(await events(a)).toEqual([]); // the first account is not accused by a later arrival
+    // CO-27: only the account that arrived second is flagged, once, with an audit row and no detail.
+    const flagged = (u: string) =>
+      q<{ f: boolean }>('SELECT app_account_is_flagged($1) AS f', [u]).then(
+        (r) => r[0]?.f === true,
+      );
+    expect(await flagged(b)).toBe(true);
+    expect(await flagged(a)).toBe(false);
+    const audits = (u: string) =>
+      q<{ target_id: string | null }>(
+        "SELECT target_id FROM audit_events WHERE user_id = $1 AND action = 'abuse.account_flagged'",
+        [u],
+      );
+    expect(await audits(b)).toEqual([{ target_id: null }]);
+    expect(await audits(a)).toEqual([]);
   });
 
   it('matches a contact email against another account and clears when the override is removed', async () => {

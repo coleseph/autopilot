@@ -388,6 +388,32 @@ export const emailFingerprints = pgTable(
   ],
 );
 
+/**
+ * account_flags (system, CO-27 AB-06). Retention: with the user. One row per user and kind when the
+ * account's mailbox is held by another account (CO-24). No app, worker or analytics role can read or
+ * write it: only the owner's definer functions, behind the app.account_flags gate, so a user can
+ * never see their own flag. A flag only lowers abuse-sensitive weight; support clears it.
+ */
+export const accountFlags = pgTable(
+  'account_flags',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    kind: text('kind').notNull(), // S1
+    clearedAt: timestamp('cleared_at', TZ), // S1
+    clearedBy: uuid('cleared_by'), // S1
+    clearedRef: text('cleared_ref'), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('account_flags_user_kind_key').on(t.userId, t.kind),
+    check('account_flags_kind_ck', sql`${t.kind} in ('shared_mailbox')`),
+    check('account_flags_cleared_ck', sql`(${t.clearedAt} is null) = (${t.clearedRef} is null)`),
+  ],
+);
+
 /** T-508 part 2c: cards support cleared for one account after a duplicate-card block. */
 export const billingCardExceptions = pgTable(
   'billing_card_exceptions',
