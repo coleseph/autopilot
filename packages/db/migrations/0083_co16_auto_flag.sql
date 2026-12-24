@@ -34,6 +34,7 @@ ALTER TABLE "posting_report_flags" ADD CONSTRAINT "posting_report_flags_auto_ck"
 );--> statement-breakpoint
 ALTER TABLE "jobs" ADD COLUMN "scam_scored_hash" text;--> statement-breakpoint
 CREATE INDEX "jobs_scam_pending_idx" ON "jobs" USING btree ("first_seen_at") WHERE "jobs"."closed_at" IS NULL AND "jobs"."content_hash" IS NOT NULL AND "jobs"."scam_scored_hash" IS DISTINCT FROM "jobs"."content_hash";--> statement-breakpoint
+GRANT SELECT ("scam_scored_hash") ON "jobs" TO autopilot_analytics;--> statement-breakpoint
 CREATE FUNCTION app_posting_auto_flag(p_job uuid, p_hash text, p_signals text[]) RETURNS text
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
@@ -41,7 +42,7 @@ CREATE FUNCTION app_posting_auto_flag(p_job uuid, p_hash text, p_signals text[])
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
   SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
-  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = '' SET app.email_fingerprint = ''
 AS $$
 DECLARE
   flag "posting_report_flags"%ROWTYPE;
@@ -92,7 +93,7 @@ CREATE FUNCTION app_posting_auto_clear(p_job uuid) RETURNS boolean
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
   SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
-  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = '' SET app.email_fingerprint = ''
 AS $$
 DECLARE
   hit integer;
