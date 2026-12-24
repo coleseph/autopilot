@@ -77,6 +77,7 @@ run('core journey (T-728)', () => {
   }, 60_000);
 
   it('1. signs in and finishes onboarding', async () => {
+    if (pool === undefined) throw new Error('setup did not run');
     ({ api } = await step('sign in', signIn));
     const { rows } = await pool.query<{ id: string }>(
       `SELECT id FROM title_catalog WHERE lower(title) = 'software engineer' LIMIT 1`,
@@ -92,6 +93,8 @@ run('core journey (T-728)', () => {
   });
 
   it('2. imports a resume', async () => {
+    if (pool === undefined) throw new Error('setup did not run');
+    const db = pool;
     const pdf = makePdf([RESUME_LINES]);
     const up = await api.files.createUpload({
       body: {
@@ -101,11 +104,15 @@ run('core journey (T-728)', () => {
         sizeBytes: pdf.length,
       },
     });
-    const put = await fetch(up.uploadUrl, { method: 'PUT', headers: up.uploadHeaders, body: pdf });
+    const put = await fetch(up.uploadUrl, {
+      method: 'PUT',
+      headers: up.uploadHeaders,
+      body: new Uint8Array(pdf),
+    });
     expect(put.status).toBe(200);
     await api.files.complete({ params: { id: up.fileId } });
     await waitFor('upload scanned clean', {
-      pool,
+      pool: db,
       probe: async () => {
         const f = await api.files.get({ params: { id: up.fileId } });
         return { done: f.status === 'clean', seen: `scan ${f.status}` };
@@ -114,7 +121,7 @@ run('core journey (T-728)', () => {
     const imp = await api.experience.importsCreate({ body: { fileId: up.fileId } });
     ctx.importId = imp.id;
     await waitFor('resume import ready for review', {
-      pool,
+      pool: db,
       timeoutMs: 120_000,
       probe: async () => {
         const i = await api.experience.importsGet({ params: { importId: imp.id } });
@@ -172,14 +179,14 @@ run('core journey (T-728)', () => {
       pool: db,
       timeoutMs: 180_000,
       probe: async () => {
-        const q = await api.queue.list({ params: { profileId } });
+        const q = await api.queue.list({ params: { profileId }, query: {} });
         return { done: q.items.length > 0, seen: `queue ${String(q.items.length)}` };
       },
     });
-    const q = await api.queue.list({ params: { profileId } });
+    const q = await api.queue.list({ params: { profileId }, query: {} });
     const item = q.items.find((i) => i.title === 'Senior Software Engineer');
     expect(item, 'the fixture posting is in the queue').toBeDefined();
-    ctx.matchId = item?.matchId;
+    if (item !== undefined) ctx.matchId = item.matchId;
   });
   it('4. accepts the match and drafts materials that cite only real facts', async () => {
     if (pool === undefined || ctx.matchId === undefined)
