@@ -25,6 +25,25 @@ describe('systemSpecs (T-728)', () => {
     expect(env('web').FIXTURE_NETWORK_ORIGIN).toBeUndefined();
   });
 
+  it('connects each service with its own login when given one', () => {
+    const s = systemSpecs({
+      databaseUrl: 'postgres://super@127.0.0.1/y',
+      logins: {
+        api: 'postgres://app@127.0.0.1/y',
+        general: 'postgres://worker@127.0.0.1/y',
+        privacy: 'postgres://privacy@127.0.0.1/y',
+        gmail: 'postgres://gmail@127.0.0.1/y',
+      },
+      fixtureOrigin: 'http://127.0.0.1:1',
+      objectDir: '/tmp/o',
+    });
+    const url = (name: string) => s.find((x) => x.name === name)?.env.DATABASE_URL;
+    expect(url('api')).toBe('postgres://app@127.0.0.1/y');
+    expect(url('general')).toBe('postgres://worker@127.0.0.1/y');
+    expect(url('privacy')).toBe('postgres://privacy@127.0.0.1/y');
+    expect(url('gmail')).toBe('postgres://gmail@127.0.0.1/y');
+  });
+
   it('turns the Gmail group on only in the API and gmail worker, with fixture-only values', () => {
     expect(env('api').GMAIL_PUSH_SUBSCRIPTION).toBe(
       'projects/fixture-project/subscriptions/gmail-push',

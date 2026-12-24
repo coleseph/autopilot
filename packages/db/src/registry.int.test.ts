@@ -1,7 +1,7 @@
 /** T-304 integration tests (real Postgres 16): seeding, idempotence, quota counts, retirement. */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import {
   boardHealthCounts,
   countCompaniesAddedBy,
@@ -11,7 +11,12 @@ import {
   type BoardUpsert,
 } from './registry.js';
 import { withSystemTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 const board = (n: number, over: Partial<BoardUpsert> = {}): BoardUpsert => ({
   company: `Company ${String(n)}`,
@@ -30,7 +35,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry persistence', () => 
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'worker');
   });
   afterAll(async () => {
     await tdb.drop();

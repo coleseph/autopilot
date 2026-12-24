@@ -12,18 +12,26 @@ import { titleCandidates } from './match-repo.js';
 import { claimOutbox } from './outbox.js';
 import { loadQueueCandidates, QUEUE_WINDOW } from './queue.js';
 import { withSystemTx, withUserTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 import { seedHotPaths, type SeededIds } from './__tests__/seed-hot-paths.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-715 database hot paths', () => {
   let tdb: TestDatabase;
   let db: Database;
+  // System scopes run on the worker login: the app login cannot SET ROLE autopilot_worker.
+  let wdb: Database;
   let ids: SeededIds;
   const NOW = new Date();
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app', { max: 1 });
+    wdb = await loginDatabase(tdb, 'worker', { max: 1 });
     ids = await seedHotPaths(tdb.pool, {
       jobs: 6000,
       users: 3,
@@ -44,9 +52,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-715 database hot paths', () => {
     return Number(r.rows[0]?.n ?? 0);
   }
 
-  async function usesIndex(name: string, run: () => Promise<unknown>): Promise<boolean> {
+  /**
+   * The code under test runs on the logins' own single-connection pools, so its index-scan counters
+   * sit in that backend until it flushes. Flush from the same connection (`max: 1`), after the run.
+   */
+  async function flush(handle: Database): Promise<void> {
+    await handle.execute(sql`SELECT pg_stat_force_next_flush()`);
+    await handle.execute(sql`SELECT 1`);
+  }
+
+  async function usesIndex(
+    name: string,
+    run: () => Promise<unknown>,
+    handle: Database = db,
+  ): Promise<boolean> {
     const before = await indexScans(name);
     await run();
+    await flush(handle);
     return (await indexScans(name)) > before;
   }
 
@@ -83,7 +105,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-715 database hot paths', () => {
   it('a system transaction sets role, scope and user in one statement', async () => {
     const userId = ids.userIds[0] as string;
     const forUser = await withSystemTx(
-      db,
+      wdb,
       { scope: 'gmail_sync', userId, reason: 'test', traceId: randomUUID() },
       (tx) =>
         tx.execute<{ u: string; s: string; id: string }>(
@@ -92,7 +114,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-715 database hot paths', () => {
     );
     expect(forUser.rows[0]).toEqual({ u: 'autopilot_worker', s: 'gmail_sync', id: userId });
     const subjectless = await withSystemTx(
-      db,
+      wdb,
       { scope: 'outbox_drain', reason: 'test', traceId: randomUUID() },
       (tx) =>
         tx.execute<{ u: string; id: string }>(
@@ -157,9 +179,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-715 database hot paths', () => {
     await tdb.pool.query('ANALYZE outbox');
     const before =
       (await indexScans('outbox_claim_topic_idx')) + (await indexScans('outbox_pending_idx'));
-    await withSystemTx(db, { scope: 'outbox_drain', reason: 'test', traceId: randomUUID() }, (tx) =>
-      claimOutbox(tx, 20, [topic]),
+    await withSystemTx(
+      wdb,
+      { scope: 'outbox_drain', reason: 'test', traceId: randomUUID() },
+      (tx) => claimOutbox(tx, 20, [topic]),
     );
+    await flush(wdb);
     const after =
       (await indexScans('outbox_claim_topic_idx')) + (await indexScans('outbox_pending_idx'));
     expect(after).toBeGreaterThan(before);

@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import { withSystemTx } from './tx.js';
 import {
   acquireWorkerSlot,
@@ -20,6 +20,7 @@ import {
   DATABASE_URL,
   sqlState,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('worker slots (T-702)', () => {
@@ -52,7 +53,7 @@ describe.skipIf(DATABASE_URL === undefined)('worker slots (T-702)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'worker');
   });
   afterAll(async () => {
     await tdb.drop();

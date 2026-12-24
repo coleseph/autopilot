@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { OUTBOX_TOPICS } from '@autopilot/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import { readOpsSnapshot } from './ops-snapshot.js';
 import { withSystemTx } from './tx.js';
 import {
@@ -15,6 +15,7 @@ import {
   DATABASE_URL,
   sqlState,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('ops snapshot (T-718 D5)', () => {
@@ -39,7 +40,7 @@ describe.skipIf(DATABASE_URL === undefined)('ops snapshot (T-718 D5)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'worker');
     await q("INSERT INTO users (id, workos_user_id, email) VALUES ($1, 'w_ops', 'ops@x.test')", [
       user,
     ]);

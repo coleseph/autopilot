@@ -13,16 +13,21 @@ import {
   type BoardVendor,
   type SystemFixtures,
 } from '../../fixtures/system/src/index.js';
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createDataAccess } from '../../packages/db/src/index.js';
-import { migrateDatabase } from '../../packages/db/src/migrate.js';
-import { seedIntentCatalog } from '../../packages/intents/src/index.js';
+import { runMigrate } from '../../apps/api/src/migrate-main.js';
+import { createTestDatabase, type TestDatabase } from '../../packages/db/src/__tests__/db.js';
 import { importTitleCatalog } from '../../packages/db/src/seed/titles/import.js';
 import { makePdf, RESUME_LINES } from '../../apps/workers/src/resume/sandbox/__tests__/fixtures.js';
 import { API, signIn, WEB, type Api } from './session.js';
+import { egressSummary, s3LogFindings } from './steps/checks.js';
 import { closeJobByRemovingPosting, type ClosureDb } from './steps/closure.js';
-import { connectGmail, triageEmail } from './steps/gmail.js';
+import {
+  confirmationMovesApplication,
+  connectGmail,
+  triageEmail,
+  type OutcomeDb,
+} from './steps/gmail.js';
 import { startSystemStack, type SystemStack } from './stack.js';
 import {
   FIXTURE_BOARD,
@@ -45,6 +50,37 @@ if (BASE === undefined && process.env['CI'] === 'true')
 const run = describe.runIf(BASE !== undefined);
 
 /** Raw SQL seams for step 8 (semgrep allows SQL only in this file). */
+/** Step 7b's reads (raw SQL stays in this file: semgrep sql-raw-outside-db). */
+function outcomeDb(db: pg.Pool): OutcomeDb {
+  return {
+    pool: db,
+    application: async (id) => {
+      const r = await db.query<{ state: string; company: string; ats: string }>(
+        `SELECT a.state, coalesce(c.normalized_name, lower(c.name)) AS company, a.ats
+           FROM applications a JOIN jobs j ON j.id = a.job_id JOIN companies c ON c.id = j.company_id
+          WHERE a.id = $1`,
+        [id],
+      );
+      const row = r.rows[0];
+      if (row === undefined) throw new Error('the application has no job with a company');
+      return row;
+    },
+    makeMailboxDue: async () => {
+      await db.query("UPDATE gmail_connections SET last_sync_at = NULL WHERE status = 'active'");
+    },
+    notice: async (applicationId, emailEventId) => {
+      const r = await db.query<{ to_state: string }>(
+        `SELECT payload->>'toState' AS to_state FROM outbox
+          WHERE topic = 'notify.status_change' AND payload->>'applicationId' = $1
+            AND payload->>'emailEventId' = $2`,
+        [applicationId, emailEventId],
+      );
+      const row = r.rows[0];
+      return row === undefined ? null : { toState: row.to_state };
+    },
+  };
+}
+
 function closureDb(db: pg.Pool): ClosureDb {
   return {
     pool: db,
@@ -100,6 +136,7 @@ run('core journey (T-728)', () => {
   let browser: ExtensionBrowser | undefined;
   let stack: SystemStack | undefined;
   let pool: pg.Pool | undefined;
+  let tdb: TestDatabase | undefined;
   let api: Api;
   let objectDir: string;
   let extDir: string;
@@ -113,21 +150,25 @@ run('core journey (T-728)', () => {
   } = {};
 
   beforeAll(async () => {
-    const admin = new pg.Pool({ connectionString: BASE, max: 1 });
-    const name = `system_${String(Date.now())}`;
-    await admin.query(`CREATE DATABASE ${name}`);
-    await admin.end();
+    // A fresh database, migrated by the deploy's own migrate entry (drizzle, then the DBOS schema
+    // granted to autopilot_worker), as the admin login the migrate task uses. The services then
+    // connect only through deployed-shaped logins (design section 5, review condition 1).
+    tdb = await createTestDatabase({ migrate: false });
     const url = new URL(BASE ?? '');
-    url.pathname = `/${name}`;
+    url.pathname = `/${tdb.name}`;
     const databaseUrl = url.href;
-    await migrateDatabase(databaseUrl);
-    pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+    const migrated: string[] = [];
+    const code = await runMigrate({ DATABASE_URL: databaseUrl }, (l) => migrated.push(l));
+    if (code !== 0) throw new Error(`migrate failed: ${migrated.join('; ')}`);
+    pool = tdb.pool;
     await importTitleCatalog(pool, []);
-    // Nothing seeds the Question Intent Library after migrate (no deploy step yet), and without it
-    // even first name and email are `unknown_question` needs-you items.
-    const seedAccess = createDataAccess({ connectionString: databaseUrl, max: 1 });
-    await seedIntentCatalog(seedAccess, { traceId: 'system-test-seed' });
-    await seedAccess.close();
+    const logins = {
+      // Known gap (T-728 finding 5): the API stays on the admin URL until its system transactions
+      // stop setting role autopilot_worker, which the app login is not a member of.
+      general: await tdb.loginUrl('worker'),
+      privacy: await tdb.loginUrl('privacy'),
+      gmail: await tdb.loginUrl('gmail'),
+    };
     objectDir = mkdtempSync(join(tmpdir(), 'system-objects-'));
     fixtures = await startSystemFixtures({
       objectDir: await openDevObjectDir(objectDir, 'http://127.0.0.1:0'),
@@ -137,9 +178,22 @@ run('core journey (T-728)', () => {
     extDir = mkdtempSync(join(tmpdir(), 'system-ext-'));
     stack = await startSystemStack({
       databaseUrl,
+      logins,
       fixtureOrigin: fixtures.origin,
       objectDir,
       extraEnv: { api: { EXTENSION_ORIGIN: `chrome-extension://${unpackedExtensionId(extDir)}` } },
+    });
+    // The Question Intent Library comes from the general worker's scheduled seed job (#496), not
+    // from the harness: without it even first name and email are `unknown_question` items.
+    const db = pool;
+    await waitFor('intent catalog seeded by the worker', {
+      pool: db,
+      timeoutMs: 120_000,
+      probe: async () => {
+        const r = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM question_intents');
+        const n = r.rows[0]?.n ?? 0;
+        return { done: n > 0, seen: `${String(n)} intents` };
+      },
     });
   }, 420_000);
 
@@ -163,7 +217,7 @@ run('core journey (T-728)', () => {
     await fixtures?.close();
     await ats?.close();
     rmSync(extDir, { recursive: true, force: true });
-    await pool?.end();
+    await tdb?.drop();
     rmSync(objectDir, { recursive: true, force: true });
     for (const t of timings) process.stdout.write(`[system] ${t.step}: ${String(t.ms)} ms\n`);
   }, 60_000);
@@ -427,10 +481,29 @@ run('core journey (T-728)', () => {
     expect(triaged.actionTaken).toBe('label');
   });
 
-  // Nothing links an email to its application yet (gap found by this test); built per the design.
-  it.todo(
-    '7b. the confirmation email moves the application to acknowledged (docs/design/T-728-email-outcomes.md)',
-  );
+  it('7b. an authenticated confirmation moves the application to acknowledged, with an undo that works', async () => {
+    if (pool === undefined || fixtures === undefined || ctx.applicationId === undefined)
+      throw new Error('earlier steps did not run');
+    const db = outcomeDb(pool);
+    const gmail = fixtures.gmail;
+    // Step 7's mail named the same company but was not authenticated: it moved nothing.
+    expect((await db.application(ctx.applicationId)).state).toBe('submitted');
+    const out = await step('email outcome', () =>
+      confirmationMovesApplication({
+        api,
+        gmail,
+        db,
+        applicationId: ctx.applicationId ?? '',
+        companyName: 'Initrode',
+      }),
+    );
+    expect(out.triaged).toMatchObject({ category: 'auto_ack', actionTaken: 'label_archive' });
+    expect(out.moved).toBe('acknowledged');
+    // Condition 2: the move is announced, naming the email, so the notice carries the undo.
+    expect(out.notice).toEqual({ toState: 'acknowledged' });
+    expect(out.undo).toBe('reverted');
+    expect(out.afterUndo).toBe('submitted');
+  });
 
   it('8. closes the job when its posting leaves the board, and applies the closure rule', async () => {
     if (pool === undefined || fixtures === undefined || ctx.applicationId === undefined)
@@ -466,5 +539,29 @@ run('core journey (T-728)', () => {
     // once it is acknowledged, T-706 leaves it alone.
     if (out.expected === 'unchanged') expect(out.after.state).toBe(out.before.state);
     else expect(out.after).toEqual({ state: 'needs_you', reason: 'job_closed' });
+  });
+  it('9. no process left loopback, no S3 field reached a log, and the sensitive actions are audited', async () => {
+    if (pool === undefined || stack === undefined || ctx.applicationId === undefined)
+      throw new Error('earlier steps did not run');
+    const db = pool;
+    const audit = await db.query<{ action: string }>(
+      'SELECT DISTINCT action FROM audit_events WHERE target_id = $1',
+      [ctx.applicationId],
+    );
+    const actions = audit.rows.map((r) => r.action);
+    expect(actions).toContain('application.approve');
+    expect(actions).toContain('application.submit.observed');
+    const gmail = await db.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM audit_events WHERE action = 'gmail.connect'",
+    );
+    expect(gmail.rows[0]?.n, 'the Gmail connect is audited').toBe(1);
+    // The guard prints its count on exit, so the stack stops first (afterAll's stop is then a no-op).
+    await browser?.close();
+    browser = undefined;
+    await stack.stop();
+    const egress = egressSummary(stack.logs);
+    expect(egress.missing, 'every process printed the egress guard exit line').toEqual([]);
+    expect(egress.refused, 'no connection off loopback').toEqual({});
+    expect(s3LogFindings(stack.logs), 'no S3 field or value in any log').toEqual([]);
   });
 });

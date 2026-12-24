@@ -7,12 +7,13 @@
  *   BENCH_VECTOR_JOBS=500000 DATABASE_URL=... pnpm exec vitest run --project integration vector.bench
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDataAccess, type DataAccess } from './index.js';
+import { type DataAccess } from './index.js';
 import { recallJobs, toVectorLiteral } from './vector.js';
 import {
   TEST_TERMS_FLAGS,
   createTestDatabase,
   DATABASE_URL,
+  loginDataAccess,
   type TestDatabase,
 } from './__tests__/db.js';
 
@@ -54,10 +55,7 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
 
     beforeAll(async () => {
       tdb = await createTestDatabase();
-      data = createDataAccess({
-        connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-        max: 2,
-      });
+      data = await loginDataAccess(tdb, 'worker', { max: 2 });
       await tdb.pool.query(
         `INSERT INTO jobs (title, terms_flags, external_id, content_hash)
          SELECT 'Job ' || g, $1::jsonb, 'bench' || g, 'h' || g FROM generate_series(1, ${String(N)}) g`,

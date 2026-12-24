@@ -8,8 +8,9 @@
  * - Triage: the mailbox goes to active mode, one confirmation email lands in the fixture inbox,
  *   and the scheduled poll classifies it (rules or the scripted LLM) and labels it.
  *
- * Not here yet: "the email moves the application to acknowledged". Nothing on main links an email
- * to an application or fires `acknowledge` (reported 2026-12-24); that wait is added with the linker.
+ * - Outcome (7b, docs/design/T-728-email-outcomes.md): an authenticated confirmation from the
+ *   application's ATS, naming its company, moves it to acknowledged with a notice that offers the
+ *   undo; the user's undo from Inbox puts it back.
  */
 import type { Pool } from 'pg';
 import type { Api } from '../session.js';
@@ -46,7 +47,7 @@ export function parseConsentUrl(url: string): ConsentRequest {
 }
 
 export interface GmailFixture {
-  addMessage(input: { from: string; subject: string; text: string }): { id: string };
+  addMessage(input: FixtureEmail): { id: string };
   labelsOf(id: string): readonly string[];
   readonly grants: { readonly authorizationCode: number; readonly refresh: number };
 }
@@ -76,15 +77,29 @@ export async function connectGmail(api: Api, gmail: GmailFixture): Promise<Conne
   return { consent, status: view.status };
 }
 
+export interface FixtureEmail {
+  readonly from: string;
+  readonly subject: string;
+  readonly text: string;
+  readonly authenticated?: boolean;
+}
+
 export interface TriageInput {
   readonly api: Api;
   readonly gmail: GmailFixture;
   readonly pool: Pool;
-  readonly email: { readonly from: string; readonly subject: string; readonly text: string };
+  readonly email: FixtureEmail;
   readonly timeoutMs?: number;
+  /**
+   * Time travel for a second email: the poll fallback syncs a mailbox only after 15 quiet minutes
+   * (POLL_STALE_SECONDS, real SQL time), and the fixture sends no Pub/Sub push.
+   */
+  readonly makeMailboxDue?: () => Promise<void>;
 }
 
 export interface TriageResult {
+  /** The email event id (the activity row's id). */
+  readonly id: string;
   readonly category: string | null;
   readonly actionTaken: string | null;
   readonly senderDomain: string | null;
@@ -97,6 +112,7 @@ export async function triageEmail(input: TriageInput): Promise<TriageResult> {
   await api.inbox.gmail_mode_put({ body: { mode: 'active' } });
   const known = new Set((await api.inbox.gmail_activity({ query: {} })).items.map((i) => i.id));
   const added = gmail.addMessage(input.email);
+  await input.makeMailboxDue?.();
   const item = await waitFor('confirmation email triaged', {
     pool: input.pool,
     timeoutMs: input.timeoutMs ?? 120_000,
@@ -111,9 +127,83 @@ export async function triageEmail(input: TriageInput): Promise<TriageResult> {
   });
   if (item === undefined) throw new Error('the triage wait returned no item');
   return {
+    id: item.id,
     category: item.category,
     actionTaken: item.actionTaken,
     senderDomain: item.senderDomain,
     labels: gmail.labelsOf(added.id),
+  };
+}
+
+/** Sender domain the fixture ATS signs mail from, per vendor (packages/inbox VENDOR_SENDER_DOMAINS). */
+export const ATS_MAIL_DOMAIN: Readonly<Record<string, string>> = {
+  greenhouse: 'greenhouse.io',
+  lever: 'hire.lever.co',
+  ashby: 'ashbyhq.com',
+};
+
+/** The reads step 7b needs; the raw SQL lives in the journey file (semgrep sql-raw-outside-db). */
+export interface OutcomeDb {
+  readonly pool: Pool;
+  application(id: string): Promise<{ state: string; company: string; ats: string }>;
+  /** Marks the user's mailbox due for the poll fallback (last_sync_at cleared). */
+  makeMailboxDue(): Promise<void>;
+  /** The email-outcome notice queued for this application and email, if any. */
+  notice(applicationId: string, emailEventId: string): Promise<{ toState: string } | null>;
+}
+
+export interface OutcomeResult {
+  readonly triaged: TriageResult;
+  readonly moved: string;
+  readonly notice: { toState: string } | null;
+  readonly undo: string;
+  readonly afterUndo: string;
+}
+
+/**
+ * Delivers an authenticated confirmation from the application's own ATS naming its company, waits
+ * for the move to acknowledged, then undoes it from Inbox as the user would.
+ */
+export async function confirmationMovesApplication(input: {
+  readonly api: Api;
+  readonly gmail: GmailFixture;
+  readonly db: OutcomeDb;
+  readonly applicationId: string;
+  readonly companyName: string;
+  readonly timeoutMs?: number;
+}): Promise<OutcomeResult> {
+  const { api, db, applicationId } = input;
+  const app = await db.application(applicationId);
+  const domain = ATS_MAIL_DOMAIN[app.ats];
+  if (domain === undefined) throw new Error(`no fixture mail domain for ATS ${app.ats}`);
+  const triaged = await triageEmail({
+    api,
+    gmail: input.gmail,
+    pool: db.pool,
+    email: {
+      from: `${input.companyName} Recruiting <no-reply@${domain}>`,
+      subject: `Thank you for applying to ${input.companyName}`,
+      text: `Hi, thank you for applying to ${input.companyName}. We have received your application and will review it.`,
+      authenticated: true,
+    },
+    makeMailboxDue: () => db.makeMailboxDue(),
+  });
+  const moved = await waitFor('application moved to acknowledged by the email', {
+    pool: db.pool,
+    timeoutMs: input.timeoutMs ?? 60_000,
+    probe: async () => {
+      const { state } = await db.application(applicationId);
+      return { done: state === 'acknowledged', seen: state, value: state };
+    },
+  });
+  const notice = await db.notice(applicationId, triaged.id);
+  const undo = await api.inbox.gmail_undo({ params: { eventId: triaged.id } });
+  const after = await db.application(applicationId);
+  return {
+    triaged,
+    moved: moved ?? 'unknown',
+    notice,
+    undo: undo.application,
+    afterUndo: after.state,
   };
 }

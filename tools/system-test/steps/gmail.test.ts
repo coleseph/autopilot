@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Api } from '../session.js';
-import { connectGmail, GMAIL_MODIFY_SCOPE, parseConsentUrl, type GmailFixture } from './gmail.js';
+import { VENDOR_SENDER_DOMAINS } from '../../../packages/inbox/src/outcomes/match.js';
+import {
+  ATS_MAIL_DOMAIN,
+  connectGmail,
+  GMAIL_MODIFY_SCOPE,
+  parseConsentUrl,
+  type GmailFixture,
+} from './gmail.js';
 
 const consent = (over: Record<string, string> = {}): string => {
   const q = new URLSearchParams({
@@ -73,5 +80,13 @@ describe('T-728 step 7: connectGmail', () => {
   it('fails when a replayed state is accepted', async () => {
     const { api, gmail } = fakes({ exchanges: true, replayAccepted: true });
     await expect(connectGmail(api, gmail)).rejects.toThrow(/replayed/);
+  });
+});
+
+describe('step 7b mail domains', () => {
+  it('sends from a domain the linker trusts for each vendor we apply through', () => {
+    expect(Object.keys(ATS_MAIL_DOMAIN).sort()).toEqual(Object.keys(VENDOR_SENDER_DOMAINS).sort());
+    for (const [vendor, domain] of Object.entries(ATS_MAIL_DOMAIN))
+      expect(VENDOR_SENDER_DOMAINS[vendor]).toContain(domain);
   });
 });

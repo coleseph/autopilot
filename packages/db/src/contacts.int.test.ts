@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase } from './client.js';
+import { type Database } from './client.js';
 import {
   NEW_CONTACT_WEEKLY_CAP,
   USER_CONTACT_WEEKLY_CAP,
@@ -23,7 +23,13 @@ import {
   type ContactInput,
 } from './contacts.js';
 import { withUserTx } from './tx.js';
-import { asRole, createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  asRole,
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 const KEY = Buffer.from('k'.repeat(32));
 const KEY2 = Buffer.from('j'.repeat(32));
@@ -69,6 +75,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 contacts', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
+    appDb = await loginDatabase(tdb, 'app');
     for (const [id, n] of [
       [a, 'a'],
       [b, 'b'],
@@ -84,7 +91,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 contacts', () => {
     await tdb.drop();
   });
 
-  const db = () => createDatabase(tdb.pool);
+  let appDb: Database;
+  const db = () => appDb;
 
   it('isolates contacts per user (RLS)', async () => {
     await withUserTx(db(), a, (tx) => persistCandidates(tx, a, [candidate(1)]));

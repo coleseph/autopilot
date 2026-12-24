@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import {
   anySwitchOn,
   getExtensionMinVersion,
@@ -19,22 +19,28 @@ import {
   sqlState,
   DATABASE_URL,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => {
   let tdb: TestDatabase;
   let db: Database;
+  let odb: Database;
+  // System scopes run on the worker login: the app login cannot SET ROLE autopilot_worker.
+  let wdb: Database;
   const user = randomUUID();
   const staff = `support:${randomUUID()}`;
   const ops = { reason: 'incident', traceId: 'trace-ops' };
   const turn = (key: 'agents.kill.outreach' | 'auto.kill', on: boolean) =>
-    withOpsTx(db, ops, (tx) => setGlobalSwitch(tx, { key, on, actor: staff, traceId: 't1' }));
+    withOpsTx(odb, ops, (tx) => setGlobalSwitch(tx, { key, on, actor: staff, traceId: 't1' }));
   const read = (keys: Parameters<typeof anySwitchOn>[1]) =>
     withUserTx(db, user, (tx) => anySwitchOn(tx, keys));
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
+    odb = await loginDatabase(tdb, 'ops');
+    wdb = await loginDatabase(tdb, 'worker');
     await tdb.pool.query(
       "INSERT INTO users (id, workos_user_id, email) VALUES ($1, 'wos_u', 'u@x.test')",
       [user],
@@ -90,7 +96,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
       ),
     ).rejects.toThrow();
     await expect(
-      withOpsTx(db, ops, (tx) =>
+      withOpsTx(odb, ops, (tx) =>
         setGlobalSwitch(tx, {
           key: 'auto.kil' as 'auto.kill',
           on: true,
@@ -100,7 +106,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
       ),
     ).rejects.toThrow('unknown global switch');
     await expect(
-      withOpsTx(db, ops, (tx) =>
+      withOpsTx(odb, ops, (tx) =>
         setGlobalSwitch(tx, { key: 'auto.kill', on: false, actor: 'system:x', traceId: 't' }),
       ),
     ).rejects.toThrow('actor');
@@ -130,7 +136,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
     }
     // The worker's system transaction for the scope is no way in either.
     await expect(
-      withSystemTx(db, { scope: 'ops_switch', reason: 'r', traceId: 't' }, (tx) =>
+      withSystemTx(wdb, { scope: 'ops_switch', reason: 'r', traceId: 't' }, (tx) =>
         setGlobalSwitch(tx, { key: 'auto.kill', on: false, actor: staff, traceId: 't' }),
       ),
     ).rejects.toThrow();
@@ -189,7 +195,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
 
   it('stores the minimum extension version, readable by the app, audited, and clearable (CO-8 part 2)', async () => {
     const setMin = (version: string | null) =>
-      withOpsTx(db, ops, (tx) =>
+      withOpsTx(odb, ops, (tx) =>
         setExtensionMinVersion(tx, { version, actor: staff, traceId: 't2' }),
       );
     const readMin = () => withGlobalReadTx(db, (tx) => getExtensionMinVersion(tx));
@@ -200,7 +206,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
     expect(await readMin()).toBeNull();
     await expect(setMin('1.4.0; drop')).rejects.toThrow('dotted integers');
     await expect(
-      withOpsTx(db, ops, (tx) =>
+      withOpsTx(odb, ops, (tx) =>
         setExtensionMinVersion(tx, { version: '2.0.0', actor: 'bob', traceId: 't3' }),
       ),
     ).rejects.toThrow('actor');
