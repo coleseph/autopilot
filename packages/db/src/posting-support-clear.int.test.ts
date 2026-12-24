@@ -184,4 +184,26 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 support clears a posting flag
     expect((await row(left))?.auto_cleared_at).toBeNull();
     await expect(clear(left, 'SUP-RL', 'not_scam', staff)).resolves.toBe(true);
   });
+
+  it('the user-less audit policy needs its own gate: the migrator cannot insert the row without it (CO-16 follow-up)', async () => {
+    const insert = `INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason)
+      VALUES (NULL, 'support:${staff}', 'support.posting_flag_clear', 'job', 'x', 'r')`;
+    const attempt = async (open: boolean): Promise<string | null> => {
+      const c = await tdb.pool.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query('SET LOCAL ROLE autopilot_migrator');
+        if (open) await c.query("SELECT set_config('app.posting_clear', 'on', true)");
+        await c.query(insert);
+        return null;
+      } catch (e) {
+        return (e as Error).message;
+      } finally {
+        await c.query('ROLLBACK');
+        c.release();
+      }
+    };
+    expect(await attempt(false)).toContain('row-level security'); // the policy refuses it
+    expect(await attempt(true)).toBeNull(); // only a function that opens the gate can write it
+  });
 });

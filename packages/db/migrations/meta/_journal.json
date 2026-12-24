@@ -596,6 +596,13 @@
       "when": 1798098465315,
       "tag": "0088_co16_support_posting_clear",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798105513060,
+      "tag": "0089_co16_posting_clear_gate",
+      "breakpoints": true
     }
   ]
 }
