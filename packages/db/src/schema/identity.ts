@@ -14,6 +14,14 @@ import {
 } from 'drizzle-orm/pg-core';
 import { TZ, hmac, pk, timestamps, wrappedKey } from './columns.js';
 
+/** The public half of a device's P-256 key, as a JWK (RFC 7517). Never holds `d`. */
+export interface DevicePublicJwk {
+  readonly kty: 'EC';
+  readonly crv: 'P-256';
+  readonly x: string;
+  readonly y: string;
+}
+
 /** users (user, T-101). Retention: until the user deletes it or the account (crypto-shred, D-16). Contact fields are fill-plan inputs; tailoring prompts use placeholders, not values. */
 export const users = pgTable(
   'users',
@@ -83,12 +91,25 @@ export const extensionPairings = pgTable(
     deviceLabel: text('device_label'), // S2
     /** Random id of one extension install, sent at pairing; lets a re-pair replace the old pairing (T-726, D-24). Not a secret. */
     installationId: uuid('installation_id'), // S1
+    /** 'extension' or 'mobile' (T-901). */
     audience: text('audience').notNull(), // S1
     expiresAt: timestamp('expires_at', TZ).notNull(), // S1
     revokedAt: timestamp('revoked_at', TZ), // S1
+    /** Public P-256 JWK of the phone's non-exportable key; every mobile refresh carries a proof it signed (T-901 T2b). */
+    devicePublicJwk: jsonb('device_public_jwk').$type<DevicePublicJwk>(), // S2
+    /** RFC 7638 thumbprint of devicePublicJwk. */
+    deviceKeyThumbprint: text('device_key_thumbprint'), // S2
     ...timestamps(),
   },
   (t) => [
+    check(
+      'extension_pairings_mobile_key_ck',
+      sql`(${t.audience} = 'mobile') = (${t.devicePublicJwk} IS NOT NULL AND ${t.deviceKeyThumbprint} IS NOT NULL)`,
+    ),
+    check(
+      'extension_pairings_public_jwk_ck',
+      sql`${t.devicePublicJwk} IS NULL OR NOT (${t.devicePublicJwk} ? 'd')`,
+    ),
     index('extension_pairings_user_idx').on(t.userId),
     index('extension_pairings_family_idx').on(t.refreshFamilyId),
     index('extension_pairings_installation_idx').on(t.userId, t.installationId),
