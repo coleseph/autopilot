@@ -505,6 +505,13 @@
       "when": 1798068398069,
       "tag": "0075_co16_posting_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798070523761,
+      "tag": "0076_co24_email_fingerprints",
+      "breakpoints": true
     }
   ]
 }

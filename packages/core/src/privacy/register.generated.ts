@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '49cd63dc0365ce57a3fd5bd620901051f0de33ba8cdfa0f0c20c7ab0c42d538c';
+export const REGISTER_HASH = 'b157deb1616ac4db243db1434db11c72817ed643da99307955648eb90e362d8c';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -5883,6 +5883,53 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'enc_auth_secret',
         cls: 'S2',
         flags: 'K',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'email_fingerprints',
+    owner: 'user',
+    retention: 'with the user; a contact row with its profile',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'source_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'canon_hmac',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
       },
       {
         name: 'created_at',

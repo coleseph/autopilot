@@ -77,6 +77,8 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
     // T-702: the AUTH_* keys, the cookie password and the contact keys the API cannot boot without.
     'api-auth-keys',
     'contact-keys',
+    // CO-24: fingerprints of account and contact emails, for the shared-mailbox signal.
+    'email-fingerprint-key',
   ],
   // Model and embedding calls, Gmail sync, billing sync, meter reporter, reconcile (K_billing).
   workers: [

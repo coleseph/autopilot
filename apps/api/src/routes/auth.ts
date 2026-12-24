@@ -137,6 +137,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         providerUserId: result.user.id,
         email: result.user.email,
       });
+      // CO-24: the verified email may have changed at the provider; keep its fingerprint current.
+      await svc.emailReuse?.account(userId, result.user.email);
       const sid = result.session.sid;
       ctx.setCookie(COOKIE.session, result.sealedSession, { maxAgeSeconds: SESSION_ABSOLUTE_S });
       const linkPending = link.kind === 'pending_confirmation';

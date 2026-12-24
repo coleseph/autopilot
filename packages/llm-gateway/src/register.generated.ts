@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '8eb78dc46ce22b0b28828f550d9f64e5f44a93e9da5ef187741e9e5347af7ce4';
+export const REGISTER_HASH = 'f23275abf318fa3d6b8d7b6803d4d5ce0ac8a7621072af97a0d758f33ce57a38';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -263,6 +263,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'email_events.subject_hash': { cls: 'S2', flags: 'H' },
   'email_events.updated_at': { cls: 'S1', flags: '' },
   'email_events.user_id': { cls: 'S1', flags: '' },
+  'email_fingerprints.canon_hmac': { cls: 'S2', flags: 'H' },
+  'email_fingerprints.created_at': { cls: 'S1', flags: '' },
+  'email_fingerprints.id': { cls: 'S1', flags: '' },
+  'email_fingerprints.key_version': { cls: 'S0', flags: '' },
+  'email_fingerprints.kind': { cls: 'S1', flags: '' },
+  'email_fingerprints.source_id': { cls: 'S1', flags: '' },
+  'email_fingerprints.updated_at': { cls: 'S1', flags: '' },
+  'email_fingerprints.user_id': { cls: 'S1', flags: '' },
   'email_rules.action': { cls: 'S1', flags: '' },
   'email_rules.created_at': { cls: 'S1', flags: '' },
   'email_rules.id': { cls: 'S1', flags: '' },

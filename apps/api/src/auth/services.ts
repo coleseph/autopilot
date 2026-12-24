@@ -75,6 +75,8 @@ export interface AuthServices {
   readonly floors?: FloorGate;
   /** Minimum extension version (T-510 CO-8). Absent means no minimum is enforced. */
   readonly extensionVersion?: ExtensionVersionGate;
+  /** CO-24 (AB-06): fingerprints the verified sign-in email. Absent (tests, dev): no signal. */
+  readonly emailReuse?: { account(userId: string, email: string): Promise<void> };
 }
 
 export const EXTENSION_AUDIENCE = 'autopilot-extension';

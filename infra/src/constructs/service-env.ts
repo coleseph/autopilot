@@ -229,6 +229,7 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('contact-keys', 'CONTACT_KEYS'),
     // T-717: K_notify, so the public unsubscribe route can hash tokens; the API boot requires it outside dev.
     field('notify-hmac-key', 'NOTIFY_KEYS'),
+    field('email-fingerprint-key', 'EMAIL_FINGERPRINT_KEYS'),
     field('stripe-secret-key', 'STRIPE_SECRET_KEY'),
     field('stripe-webhook-secret', 'STRIPE_WEBHOOK_SECRETS'),
   ],

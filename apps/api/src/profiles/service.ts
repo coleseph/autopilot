@@ -15,6 +15,7 @@ import {
 } from '@autopilot/db';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { UserTx } from '../deps';
+import type { EmailReuse } from '../abuse/email-reuse.js';
 import { mapDbError } from './errors';
 import { resolvedView } from './resolved';
 import type {
@@ -383,7 +384,18 @@ async function guard<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-export function createProfilesService(): ProfilesService {
+export interface ProfilesServiceOptions {
+  /** CO-24 (AB-06): fingerprints a profile's contact email. Absent (tests): no signal. */
+  readonly emailReuse?: Pick<EmailReuse, 'contact'>;
+}
+
+export function createProfilesService(opts: ProfilesServiceOptions = {}): ProfilesService {
+  const reuse = opts.emailReuse;
+  /** After a save that set or cleared the contact email; a failure never fails the save. */
+  const fingerprint = async (tx: UserTx, userId: string, p: Profile): Promise<Profile> => {
+    await reuse?.contact(db(tx), userId, p.id, p.contactEmailOverride ?? null);
+    return p;
+  };
   return {
     owns: async (tx, userId, id) => {
       const rows = await db(tx)
@@ -405,9 +417,15 @@ export function createProfilesService(): ProfilesService {
       return Promise.all(rows.map((r) => toProfile(db(tx), r)));
     },
     get: async (tx, userId, id) => toProfile(db(tx), await loadRow(db(tx), userId, id)),
-    create: (tx, c, input) => guard(() => create(db(tx), c, input)),
-    update: (tx, c, id, input) => guard(() => update(db(tx), c, id, input)),
-    duplicate: (tx, c, id) => guard(() => duplicate(db(tx), c, id)),
+    create: (tx, c, input) =>
+      guard(async () => fingerprint(tx, c.userId, await create(db(tx), c, input))),
+    update: (tx, c, id, input) =>
+      guard(async () => {
+        const p = await update(db(tx), c, id, input);
+        return input.contactEmailOverride === undefined ? p : fingerprint(tx, c.userId, p);
+      }),
+    duplicate: (tx, c, id) =>
+      guard(async () => fingerprint(tx, c.userId, await duplicate(db(tx), c, id))),
     archive: (tx, c, id) => guard(() => archive(db(tx), c, id)),
     makeDefault: (tx, c, id) => guard(() => makeDefault(db(tx), c, id)),
     putTitles: (tx, c, id, titles) => guard(() => putTitles(db(tx), c, id, titles)),

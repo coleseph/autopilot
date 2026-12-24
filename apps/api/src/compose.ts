@@ -87,6 +87,7 @@ import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createCatalogService } from './catalog/service.js';
 import { createPrivacyService } from './privacy/service.js';
+import { createEmailReuse, type FingerprintKey } from './abuse/email-reuse.js';
 import { createProfilesService } from './profiles/service.js';
 import { createQueueService } from './queue/service.js';
 import { createNotificationsService } from './notifications/service.js';
@@ -275,6 +276,13 @@ function buildContactKeys(ctx: Ctx): readonly ContactKey[] {
   return [{ version: 1, key: new Uint8Array(randomBytes(32)) }];
 }
 
+/** CO-24: K_email_fp. Dev and test without it use a per-process key; the signal is still raised. */
+function buildEmailFingerprintKeys(ctx: Ctx): readonly FingerprintKey[] {
+  if (ctx.cfg.EMAIL_FINGERPRINT_KEYS !== undefined) return ctx.cfg.EMAIL_FINGERPRINT_KEYS;
+  localOnly(ctx, 'an ephemeral email fingerprint key', 'ephemeral-email-fingerprint-key');
+  return [{ version: 1, key: new Uint8Array(randomBytes(32)) }];
+}
+
 /** T-717: unsubscribe links must work wherever email is sent. Dev and test get a per-process key. */
 function buildNotifyKeys(ctx: Ctx) {
   if (ctx.cfg.NOTIFY_KEYS !== undefined) return ctx.cfg.NOTIFY_KEYS;
@@ -337,7 +345,13 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
   };
   const keys = buildKeys(ctx);
   const [{ keyring }, kv] = [keys, new MemoryKv()];
-  const auth = buildAuth(ctx, keyring, kv);
+  const baseAuth = buildAuth(ctx, keyring, kv);
+  const emailReuse = createEmailReuse({
+    keys: buildEmailFingerprintKeys(ctx),
+    db,
+    logger: obs,
+  });
+  const auth = { ...baseAuth, emailReuse };
   const { store, filesRepo, files } = buildStorage(ctx);
   const contactKeys = buildContactKeys(ctx);
   const flags = createFlagEvaluator(createInMemoryFlagStore([...DEFAULT_FLAGS]));
@@ -364,7 +378,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
         : { importKeys: new ImportKeyService(keys.kms, keys.importKeyId) }),
       logger: obs,
     }),
-    profiles: createProfilesService(),
+    profiles: createProfilesService({ emailReuse }),
     preferences: createPreferencesService(),
     catalog: createCatalogService(),
     support: createSupportService(),

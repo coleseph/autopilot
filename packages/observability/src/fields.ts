@@ -39,6 +39,9 @@ export const SAFE_KEYS = [
   // T-713 section 6: enrich.backlog (level: pending | basic) and llm.route.spend_forecast.
   'level',
   'forecastMicros',
+  // CO-24: email.reuse, a pair of kinds and a count bucket.
+  'pair',
+  'bucket',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 

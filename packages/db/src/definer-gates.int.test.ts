@@ -28,6 +28,7 @@ export const DEFINER_GATES = [
   'app.outbox_admin',
   'app.match_fanout',
   'app.ops_metrics',
+  'app.email_fingerprint',
 ] as const;
 
 /**

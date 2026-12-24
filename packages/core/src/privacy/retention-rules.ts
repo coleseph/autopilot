@@ -376,6 +376,15 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'opt-out proof' },
   },
   {
+    table: 'email_fingerprints',
+    register: 'with the user; a contact row with its profile',
+    rule: {
+      kind: 'on_event',
+      event:
+        'account deletion removes the row through the users foreign key; a profile deletion removes its contact row (cascade)',
+    },
+  },
+  {
     table: 'notification_unsubscribe_tokens',
     register: 'with the user (deleted with the account)',
     rule: {

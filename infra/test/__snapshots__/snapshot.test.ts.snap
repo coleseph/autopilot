@@ -2521,6 +2521,9 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Ref": "SecretscontactkeysFFADE77A",
                 },
                 {
+                  "Ref": "SecretsemailfingerprintkeyDB98AC17",
+                },
+                {
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
                 },
                 {
@@ -9392,6 +9395,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilityemailreuse7187376C",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityllmbudgetsettlefailedB2AED952",
                   "Arn",
                 ],
@@ -9620,7 +9630,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/a4e48795624c36a4a8ad81845007001adada6ef4ed05af93456ca4263a506213.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/06fc9b42a947de6c6561fc1bb26d0c10d8e3c9464809152f0e0af0e30050fa73.json",
             ],
           ],
         },
@@ -9795,6 +9805,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         ],
         "Threshold": 0.8,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityemailreuse7187376C": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "More than 5 accounts an hour share a mailbox with another account (AB-06)",
+        "AlarmName": "autopilot-dev-email-reuse",
+        "ComparisonOperator": "GreaterThanThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "EmailReuse",
+        "Namespace": "Autopilot/App",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 5,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -10980,6 +11020,32 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
         },
         "Name": "autopilot/dev/crawl-key-secret",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "SecretsemailfingerprintkeyDB98AC17": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: email-fingerprint-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/dev/email-fingerprint-key",
         "Tags": [
           {
             "Key": "app",
@@ -15823,6 +15889,9 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 },
                 {
                   "Ref": "SecretscontactkeysFFADE77A",
+                },
+                {
+                  "Ref": "SecretsemailfingerprintkeyDB98AC17",
                 },
                 {
                   "Ref": "Secretsgoogleoauthclient3E98DF68",
@@ -23000,6 +23069,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilityemailreuse7187376C",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityllmbudgetsettlefailedB2AED952",
                   "Arn",
                 ],
@@ -23228,7 +23304,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/cf9bf6c1170bd174e8a503cb776845cfaffd4cb20816fb094e30064425ac9acd.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/ed0b6e47369f9ab0a570b1199de1faab1a4ff6b422929bc62505c3f753119a8f.json",
             ],
           ],
         },
@@ -23403,6 +23479,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         ],
         "Threshold": 0.8,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityemailreuse7187376C": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "More than 5 accounts an hour share a mailbox with another account (AB-06)",
+        "AlarmName": "autopilot-prod-email-reuse",
+        "ComparisonOperator": "GreaterThanThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "EmailReuse",
+        "Namespace": "Autopilot/App",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 5,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -24593,6 +24699,32 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
         },
         "Name": "autopilot/prod/crawl-key-secret",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "SecretsemailfingerprintkeyDB98AC17": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: email-fingerprint-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/prod/email-fingerprint-key",
         "Tags": [
           {
             "Key": "app",
