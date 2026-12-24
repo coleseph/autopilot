@@ -1,3 +1,4 @@
+import datetime
 import sys
 from pathlib import Path
 
@@ -78,11 +79,10 @@ def test_a_criterion_resolves_to_a_test_a_reason_or_nothing():
     assert res[("T-902", 1)][0] == "none"
 
 
-def _problems(tests, states, baseline, reasons=None, committed=None):
+def _problems(tests, states, baseline, reasons=None, today=None):
     reasons = reasons or {}
     res = _resolved(tests, reasons)
-    expected = tr.render(ITEMS, res)
-    return tr.problems(ITEMS, tests, res, states, baseline, reasons, expected if committed is None else committed, expected)
+    return tr.problems(ITEMS, tests, res, states, baseline, reasons, today)
 
 
 FULL = [_test("T-901", 1), _test("T-901", 2), _test("T-902", 1), _test("T-902", 2), _test("T-902", 3)]
@@ -121,13 +121,12 @@ def test_fewer_untraced_earlier_criteria_is_a_note_to_lower_the_baseline():
     assert any("lower untracedEarlier" in n for n in notes)
 
 
-def test_a_stale_matrix_fails_after_a_traced_test_is_renamed():
-    """T-812 AC 4: renaming a test that carries an id fails until the matrix is regenerated."""
-    before = [_test("T-901", 1, "old title")] + FULL[1:]
-    after = [_test("T-901", 1, "renamed title")] + FULL[1:]
-    committed = tr.render(ITEMS, _resolved(before))
-    errors, _ = _problems(after, {}, {"untracedEarlier": 2}, committed=committed)
-    assert any("is stale" in e for e in errors)
+def test_the_printed_matrix_follows_a_renamed_test():
+    """The matrix is printed on demand, not committed, so a rename cannot make it stale."""
+    before = tr.render(ITEMS, _resolved([_test("T-901", 1, "old title")] + FULL[1:]))
+    after = tr.render(ITEMS, _resolved([_test("T-901", 1, "renamed title")] + FULL[1:]))
+    assert "old title" in before and "renamed title" not in before
+    assert "renamed title" in after and "old title" not in after
 
 
 def test_a_test_naming_a_criterion_that_does_not_exist_fails():
@@ -140,8 +139,52 @@ def test_a_later_part_reason_counts_as_resolved():
     res = _resolved([], {"T-901 AC 1": {"kind": "later-part", "reason": "part 2 delivers it"}})
     assert res[("T-901", 1)][0] == "reason"
     errors, _ = _problems(FULL[1:], {"T-901": "merged", "T-902": "merged"}, {"untracedEarlier": 2},
-                          {"T-901 AC 1": {"kind": "later-part", "reason": "part 2 delivers it"}})
+                          {"T-901 AC 1": {"kind": "later-part", "reason": "part 2 delivers it", "until": "2026-12-31"}}, TODAY)
     assert errors == []
+
+
+TODAY = datetime.date(2026, 12, 24)
+
+
+def _later(until):
+    reason = {"kind": "later-part", "reason": "part 2 delivers it"}
+    if until is not None:
+        reason["until"] = until
+    return {"T-901 AC 1": reason}
+
+
+def test_a_later_part_reason_needs_an_until_date_within_a_week():
+    """The reason is a promise: it needs a date, and the date cannot be far away."""
+    states = {"T-901": "merged", "T-902": "merged"}
+    ok, _ = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later("2026-12-31"), TODAY)
+    assert ok == []
+    none, _ = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later(None), TODAY)
+    assert any("needs an `until` date" in e for e in none)
+    far, _ = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later("2027-01-15"), TODAY)
+    assert any("more than 7 days away" in e for e in far)
+
+
+def test_a_later_part_reason_expires():
+    states = {"T-901": "merged", "T-902": "merged"}
+    errors, _ = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later("2026-12-23"), TODAY)
+    assert any("expired on 2026-12-23" in e for e in errors)
+    on_the_day, _ = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later("2026-12-24"), TODAY)
+    assert on_the_day == []
+
+
+def test_the_mobile_seed_may_be_added_once_and_then_only_shrinks():
+    base = {"untracedEarlier": 1, "grandfathered": {"T-801": [1]}}
+    seeded = {"untracedEarlier": 1, "grandfathered": {"T-801": [1]}, "grandfatheredMobile": {"T-901": [1, 2]}}
+    assert tr.baseline_regressions(base, seeded) == []  # the base has no mobile list yet
+    shrunk = {**seeded, "grandfatheredMobile": {"T-901": [1]}}
+    assert tr.baseline_regressions(seeded, shrunk) == []
+    grown = {**seeded, "grandfatheredMobile": {"T-901": [1, 2, 3]}}
+    assert "grandfathers T-901 AC 3" in tr.baseline_regressions(seeded, grown)[0]
+
+
+def test_the_mobile_plans_items_are_traced_too():
+    ids = {i["id"] for i in tr.load_items()}
+    assert "T-901" in ids and "T-001" in ids
 
 
 def test_a_reason_needs_a_kind_a_reason_and_a_real_criterion():
@@ -159,9 +202,17 @@ def test_the_baseline_may_be_lowered_but_not_raised_or_grown():
     assert "grandfathers T-801 AC 3" in grown[0]
 
 
-def test_the_committed_matrix_and_rules_hold_for_this_repository():
-    """T-812 AC 1: the matrix is generated, committed and fresh."""
+def test_the_rules_hold_for_this_repository():
     assert tr.main(["--check"]) in (0, 3)  # 3 on a shallow clone
+
+
+def test_the_matrix_prints_to_stdout_and_to_a_file(tmp_path, capsys):
+    assert tr.main(["--print"]) == 0
+    printed = capsys.readouterr().out
+    assert printed.startswith("# Acceptance criteria traced to tests")
+    out = tmp_path / "matrix.md"
+    assert tr.main(["--out", str(out)]) == 0
+    assert out.read_text(encoding="utf-8") == printed
 
 
 def test_a_skipped_or_todo_test_does_not_trace_a_criterion():
@@ -199,6 +250,12 @@ def test_a_skipped_python_test_does_not_trace_a_criterion():
         'def test_a():\n    """T-1 AC 1: skipped."""\n\n'
         "@pytest.mark.skipif(sys.platform == 'win32', reason='x')\n"
         'def test_b():\n    """T-1 AC 2: conditional skips still run elsewhere."""\n\n'
-        'def test_c():\n    """T-1 AC 3: runs."""\n'
+        'def test_c():\n    """T-1 AC 3: runs."""\n\n'
+        "@pytest.mark.skip(reason='later')\n"
+        "@pytest.mark.parametrize('n', [\n    1,\n    2,\n])\n"
+        'def test_d(n):\n    """T-1 AC 4: skipped under a stack."""\n\n'
+        "@pytest.mark.parametrize('n', [1])\n"
+        "@pytest.mark.skip(reason='later')\n"
+        'def test_e(n):\n    """T-1 AC 5: skipped below another decorator."""\n'
     )
     assert [t.title.split(":")[0] for t in tr.scan_py(text, "test_f.py")] == ["test_b", "test_c"]

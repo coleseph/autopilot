@@ -57,7 +57,7 @@ jobs:
         with:
           egress-policy: block
           allowed-endpoints: >-
-            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -76,13 +76,21 @@ jobs:
       - run: pnpm ci:dead-factories
       # T-819: a TODO must name an open roadmap item (needs full history: fetch-depth 0 above).
       - run: pnpm ci:todos
-      # T-812: every acceptance criterion of a merged wave 8 item points at a test, the matrix
-      # (docs/plan/16_TRACEABILITY.md) is fresh, and the untraced count only goes down.
+      # T-812: every acceptance criterion of a merged wave 8 item points at a test, a later-part
+      # reason has not expired, and the untraced count only goes down. The matrix is not committed
+      # (docs/plan/16_TRACEABILITY.md describes the rules): it is built here and uploaded.
       - run: pnpm ci:trace
       - if: ${{ github.event_name == 'pull_request' }}
         run: python3 tools/plan/trace.py --check --base "origin/${BASE_REF}"
         env:
           BASE_REF: ${{ github.base_ref }}
+      - run: python3 tools/plan/trace.py --out "${RUNNER_TEMP}/trace-matrix.md"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-matrix
+          path: ${{ runner.temp }}/trace-matrix.md
+          retention-days: 14
+          if-no-files-found: error
   unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

@@ -29,7 +29,7 @@
     "ci:pinned": "node --experimental-strip-types tools/ci/check-pinned-actions.ts .github",
     "ci:todos": "python3 tools/plan/check_todos.py",
     "ci:trace": "python3 tools/plan/trace.py --check",
-    "gen:trace": "python3 tools/plan/trace.py",
+    "gen:trace": "python3 tools/plan/trace.py --print",
     "ci:dead-factories": "node --experimental-strip-types tools/ci/dead-factories.ts",
     "test:e2e": "vitest run --project e2e",
     "test:system": "vitest run --project system",
