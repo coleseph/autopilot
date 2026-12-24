@@ -21,8 +21,10 @@ export default async function ApplicationPage({ params }: Props) {
   try {
     const app = await getPipelineSource().get(applicationId);
     if (app === null) notFound();
+    // CO-16: a posting under review is never opened for review, approval or fill.
     const reviewable =
-      app.state === 'awaiting_review' || app.state === 'approved' || app.state === 'needs_you';
+      !app.postingUnderReview &&
+      (app.state === 'awaiting_review' || app.state === 'approved' || app.state === 'needs_you');
     return (
       <>
         <PageHeader
@@ -34,7 +36,7 @@ export default async function ApplicationPage({ params }: Props) {
               <Button asChild>
                 <Link href={`/review/${app.id}`}>Open the review screen</Link>
               </Button>
-            ) : app.state === 'manual_prep' ? (
+            ) : app.state === 'manual_prep' && !app.postingUnderReview ? (
               <Button asChild>
                 <Link href={`/applications/${app.id}/copy`}>Open the copy sheet</Link>
               </Button>
@@ -42,6 +44,15 @@ export default async function ApplicationPage({ params }: Props) {
           }
         />
         <Stack gap="4">
+          {app.postingUnderReview ? (
+            <Card>
+              <p role="status">
+                <Badge tone="attention">Under review</Badge> This posting is being checked and
+                cannot be filled or approved right now. Nothing was sent to the employer. You can
+                skip or withdraw this application.
+              </p>
+            </Card>
+          ) : null}
           <p>
             <Badge tone={app.state === 'needs_you' ? 'attention' : 'neutral'}>
               {STATE_LABEL[app.state]}

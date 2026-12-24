@@ -6,6 +6,7 @@
  * millisecond Date would skip or repeat rows that share a millisecond. Results hold titles, state
  * names, scores and classifier labels: no answer, no self-ID value and no email subject or body.
  */
+import { notAutoFlagged } from './posting-auto-flag.js';
 import { ApplicationStateSchema, type ApplicationState, type Lane } from '@autopilot/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { APPROVAL_INPUTS } from './approval-inputs.js';
@@ -218,6 +219,8 @@ export interface ApplicationDetailRow extends ApplicationListRow {
     actor: 'user' | 'agent' | 'system';
   }[];
   readonly emails: readonly { id: string; category: string | null; receivedAt: Date | null }[];
+  /** CO-16: the posting is hidden by the automatic scam score, so the application cannot be filled. */
+  readonly postingUnderReview: boolean;
 }
 
 const COMPONENT_KEYS = [
@@ -250,8 +253,8 @@ export async function getApplicationDetail(
   userId: string,
   applicationId: string,
 ): Promise<ApplicationDetailRow | null> {
-  const found = await tx.execute<Raw & { components: unknown }>(sql`
-    SELECT ${COLUMNS}, m.components ${JOINS}
+  const found = await tx.execute<Raw & { components: unknown; under_review: boolean }>(sql`
+    SELECT ${COLUMNS}, m.components, NOT (${notAutoFlagged('j')}) AS under_review ${JOINS}
      WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
   const row = found.rows[0];
   if (row === undefined) return null;
@@ -279,6 +282,7 @@ export async function getApplicationDetail(
   return {
     ...toRow(row),
     strengthParts: strengthPartsOf(row.components),
+    postingUnderReview: row.under_review,
     timeline: events.rows.map((e) => ({
       at: new Date(e.created_at),
       fromState: e.from_state === null ? null : ApplicationStateSchema.parse(e.from_state),
