@@ -24,6 +24,7 @@ import {
   createTestDatabase,
   DATABASE_URL,
   insertTestSnapshot,
+  TEST_TERMS_FLAGS,
   type TestDatabase,
 } from './__tests__/db.js';
 
@@ -396,6 +397,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
           ans,
           `file:${f2}`,
         ]);
+        expect(await current()).toBe(false);
+      });
+
+      it('re-pointing the job at another form schema after approval (T-408 follow-up)', async () => {
+        const schema = (sig: string) =>
+          q(
+            "INSERT INTO form_schemas (ats, signature, schema, source, version) VALUES ('greenhouse', $1, '{}'::jsonb, 'api', 1) RETURNING id",
+            [sig],
+          );
+        const [s1, s2] = [await schema(`api:${randomUUID()}`), await schema(`api:${randomUUID()}`)];
+        const job = await q(
+          "INSERT INTO jobs (title, terms_flags, form_schema_id) VALUES ('Engineer', $1, $2) RETURNING id",
+          [JSON.stringify(TEST_TERMS_FLAGS), s1],
+        );
+        await tdb.pool.query('UPDATE applications SET job_id = $2 WHERE id = $1', [appId, job]);
+        await approveWith();
+        await tdb.pool.query('UPDATE jobs SET form_schema_id = $2 WHERE id = $1', [job, s2]);
         expect(await current()).toBe(false);
       });
 
