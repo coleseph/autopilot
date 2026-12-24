@@ -16,7 +16,7 @@ import {
   raiseApplicationNeedsYou,
   type DataAccess,
 } from '@autopilot/db';
-import { currentTraceId, injectCarrier } from '@autopilot/observability';
+import { currentOrigin, currentTraceId } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
 
 export const CLOSED_JOB_BATCH = 200;
@@ -57,7 +57,7 @@ export async function runClosedJobSweep(deps: {
             event: 'raise_needs_you',
             actor: 'worker:job_closure',
             reason: 'job_closed',
-            trace: { traceId, carrier: injectCarrier() },
+            trace: currentOrigin(),
           });
         } catch (err) {
           if (err instanceof InvalidTransitionError || err instanceof ApplicationNotFoundError)

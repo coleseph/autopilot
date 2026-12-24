@@ -6,16 +6,6 @@ import {
   clientBucket,
   authDevicesList,
   authDevicesRevoke,
-  authExtensionPair,
-  authExtensionRefresh,
-  EXTENSION_VERSION_HEADER,
-  authExtensionToken,
-  authMobilePairStart,
-  authMobileRefresh,
-  authMobileStepUp,
-  authMobileStepUpComplete,
-  authMobileStepUpStart,
-  authMobileToken,
   authLinkConfirm,
   authLinkDecline,
   authMe,
@@ -35,13 +25,6 @@ import type { FastifyInstance } from 'fastify';
 import { deviceLabel, ipPrefix } from '../auth/audit.js';
 import { COOKIE, hmac, safeEqual, signPayload, verifyPayload } from '../auth/cookies.js';
 import { revokeDevice } from '../auth/device-revoke.js';
-import { completePairing, refresh, startPairing } from '../auth/extension-tokens.js';
-import {
-  completeMobileStepUp,
-  exchangeMobileStepUp,
-  startMobileStepUp,
-} from '../auth/mobile-step-up.js';
-import { completeMobilePairing, refreshMobile, startMobilePairing } from '../auth/mobile-tokens.js';
 import { assertNotLocked, recordFailure, RULES } from '../auth/lockout.js';
 import {
   deviceBrowser,
@@ -63,6 +46,8 @@ import { clearSessionCookies, contextCookie, csrfCookie } from '../auth/web-sess
 import type { Principal } from '../deps';
 import { requireStepUp } from '../routing/authz';
 import { defineRoute } from '../routing/defineRoute';
+import { registerExtensionRoutes } from './extension-routes.js';
+import { mobileActor, registerMobileRoutes } from './mobile-routes.js';
 
 interface SignInState {
   readonly n: string;
@@ -399,74 +384,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   defineRoute(app, authLinkConfirm, { handler: resolveLink('confirmed') });
   defineRoute(app, authLinkDecline, { handler: resolveLink('declined') });
 
-  defineRoute(app, authExtensionPair, {
-    handler: (ctx) =>
-      startPairing(s(), {
-        userId: webActor(ctx.principal).userId,
-        codeChallenge: ctx.body.codeChallenge,
-        deviceLabel: ctx.body.deviceLabel,
-      }),
-  });
-  // An outdated extension build gets no new tokens (T-510 CO-8): it is told to update first.
-  const versionOk = (v: string | undefined) =>
-    s().extensionVersion?.check({ [EXTENSION_VERSION_HEADER]: v }) ?? Promise.resolve();
-  defineRoute(app, authExtensionToken, {
-    handler: async (ctx) => {
-      await versionOk(ctx.extensionVersion);
-      return completePairing(
-        s(),
-        ctx.body.code,
-        ctx.body.codeVerifier,
-        ctx.traceId,
-        ctx.body.installationId,
-      );
-    },
-  });
-  defineRoute(app, authExtensionRefresh, {
-    handler: async (ctx) => {
-      await versionOk(ctx.extensionVersion);
-      return refresh(s(), ctx.body.refreshToken, ctx.traceId);
-    },
-  });
-
-  // Mobile app pairing (T-901). pair/start is a web route; token and refresh are public, like the
-  // extension's: the code, the PKCE verifier and the device-key proof are the credentials.
-  defineRoute(app, authMobilePairStart, {
-    handler: (ctx) => {
-      const actor = webActor(ctx.principal);
-      return startMobilePairing(s(), actor, ctx.body);
-    },
-  });
-  defineRoute(app, authMobileToken, {
-    handler: (ctx) => completeMobilePairing(s(), ctx.body, ctx.traceId),
-  });
-  defineRoute(app, authMobileRefresh, {
-    handler: (ctx) => refreshMobile(s(), ctx.body.refreshToken, ctx.mobileProof, ctx.traceId),
-  });
-
-  // Mobile step-up through the system browser (T-901 section 2.1).
-  const mobileActor = (principal: Principal | null) => {
-    if (principal?.audience !== 'mobile' || !principal.pairingId)
-      throw new AppError('unauthenticated', 'Authentication required');
-    return { userId: principal.userId, pairingId: principal.pairingId };
-  };
-  defineRoute(app, authMobileStepUpStart, {
-    handler: (ctx) => startMobileStepUp(s(), mobileActor(ctx.principal), ctx.body.codeChallenge),
-  });
-  defineRoute(app, authMobileStepUpComplete, {
-    handler: (ctx) => {
-      const actor = webActor(ctx.principal);
-      return completeMobileStepUp(
-        s(),
-        { userId: actor.userId, authTime: actor.authTime, stepUp: ctx.principal?.stepUp },
-        ctx.body,
-        ctx.traceId,
-      );
-    },
-  });
-  defineRoute(app, authMobileStepUp, {
-    handler: (ctx) => exchangeMobileStepUp(s(), mobileActor(ctx.principal), ctx.body, ctx.traceId),
-  });
+  registerExtensionRoutes(app, s, webActor);
+  registerMobileRoutes(app, s, webActor);
 
   defineRoute(app, authDevicesList, {
     handler: async (ctx) => ({ items: await s().pairings.list(webActor(ctx.principal).userId) }),

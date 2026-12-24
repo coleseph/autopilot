@@ -7,6 +7,8 @@ import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
+import type { it as vitestIt } from 'vitest';
+import { withSystemTrace } from './origin.js';
 
 let installed: InMemorySpanExporter | undefined;
 
@@ -43,4 +45,40 @@ export function captureLogs(): {
         .filter(Boolean)
         .map((l) => JSON.parse(l) as Record<string, unknown>),
   };
+}
+
+/**
+ * Runs `fn` with a `system` origin in scope (T-805), for tests that call a service or workflow step
+ * directly instead of through the API or a workflow wrapper, which would have started one.
+ */
+export function withTestOrigin<T>(fn: () => Promise<T>): Promise<T> {
+  return withSystemTrace('ops_script', () => fn());
+}
+
+/**
+ * `it` that runs each test body under `withTestOrigin`: `const it = originIt(vitestIt)` in a test
+ * file whose subject needs an origin.
+ */
+export function originIt(base: typeof vitestIt) {
+  const wrapped = (name: string, fn: () => unknown, timeout?: number): void => {
+    base(
+      name,
+      () =>
+        withTestOrigin(async () => {
+          await fn();
+        }),
+      ...(timeout === undefined ? [] : [timeout]),
+    );
+  };
+  /** `it.each` over a list of single values. */
+  const each =
+    <C>(cases: readonly C[]) =>
+    (name: string, fn: (c: C) => unknown): void => {
+      base.each(cases)(name, (c) =>
+        withTestOrigin(async () => {
+          await fn(c);
+        }),
+      );
+    };
+  return Object.assign(wrapped, { each });
 }

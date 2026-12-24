@@ -6,6 +6,7 @@
  * checkpoints the step, and the parent SIGKILLs it. A second run without
  * CRASH recovers the workflow on launch.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { writeFileSync } from 'node:fs';
 import { createDataAccess, enqueueOutbox } from '@autopilot/db';
 import { initTracing } from '@autopilot/observability';
@@ -52,6 +53,7 @@ const workflow = defineWorkflow('test.crash_resume', Input, async (input) => {
         },
         (tx) =>
           enqueueOutbox(tx, {
+            trace: testTraceOrigin(),
             userId: input.userId,
             topic: 'notify.status_change',
             payload: {

@@ -1,4 +1,5 @@
 /** T-208 onboarding progress on real Postgres: ordering, preconditions, resume and isolation. */
+import { originIt } from '@autopilot/observability/testing';
 import { type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
@@ -7,10 +8,12 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { AI_CONSENT_VERSION } from '@autopilot/contracts';
 import { createAiConsentService } from '../ai-consent/service';
 import { createOnboardingService } from './service';
+
+const it = originIt(vitestIt);
 
 describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => {
   let tdb: TestDatabase;

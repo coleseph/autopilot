@@ -41,7 +41,7 @@ import {
   type Tx,
   userKnowsJob,
 } from '@autopilot/db';
-import { currentTraceId, injectCarrier, writeAudit } from '@autopilot/observability';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { assertCompanyCooldown } from '../profiles/usage';
 import type { UserTx } from '../deps';
 import type { QueueService, Window } from './types';
@@ -170,13 +170,11 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
           { path: 'cap', code: `${decision.reason}@limits-v${String(LIMITS_VERSION)}` },
         ]);
 
-      const traceId = currentTraceId() ?? null;
-      const carrier = injectCarrier();
       const applicationId = await reserveQueuedApplication(t, {
         userId,
         match,
         lane,
-        trace: { traceId, ...(carrier ? { carrier } : {}) },
+        trace: currentOrigin(),
       });
       return { applicationId, lane, created: true, remaining: decision.remaining };
     },

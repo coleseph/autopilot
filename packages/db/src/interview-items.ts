@@ -4,6 +4,7 @@
  * reply-by date); no email text is stored. Reads and updates run in the caller's RLS transaction
  * and name the user, so a guessed id from another account matches nothing.
  */
+import type { TraceOrigin } from '@autopilot/contracts';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { enqueuePrepPack } from './prep-packs.js';
 import { interviewItems } from './schema/coach.js';
@@ -33,6 +34,8 @@ export interface NewInterviewItem {
   readonly provider: InterviewProvider | null;
   readonly senderVerified: boolean;
   readonly replyBy: Date | null;
+  /** Where the item came from (T-805): the prep pack it queues joins this trace. */
+  readonly trace: TraceOrigin;
 }
 
 /**
@@ -59,7 +62,13 @@ export async function insertInterviewItem(tx: Tx, i: NewInterviewItem): Promise<
   if (id !== null && i.applicationId !== null)
     await enqueuePrepPack(
       tx,
-      { userId: i.userId, applicationId: i.applicationId, interviewItemId: id, stage: 'unknown' },
+      {
+        userId: i.userId,
+        applicationId: i.applicationId,
+        interviewItemId: id,
+        stage: 'unknown',
+        trace: i.trace,
+      },
       'auto',
     );
   return id;

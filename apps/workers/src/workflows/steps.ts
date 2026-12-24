@@ -14,7 +14,7 @@ import {
   readApplicationHead,
   type DataAccess,
 } from '@autopilot/db';
-import { currentTraceId, injectCarrier } from '@autopilot/observability';
+import { currentOrigin, currentTraceId } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 
 /** Default retry policy: 5 attempts, 2 s doubling, capped at 5 min. */
@@ -98,7 +98,7 @@ export function transitionStep(
               event: input.event,
               actor,
               ...(input.reason ? { reason: input.reason } : {}),
-              trace: { traceId: currentTraceId(), carrier: injectCarrier() },
+              trace: currentOrigin(),
             });
             return { kind: 'applied', to: applied.to };
           } catch (err) {
