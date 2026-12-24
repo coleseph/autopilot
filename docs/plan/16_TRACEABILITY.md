@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 18 | 2 | 54 |
-| all | 395 | 42 | 2 | 351 |
+| 8 | 74 | 22 | 2 | 50 |
+| all | 395 | 46 | 2 | 347 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -917,10 +917,10 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-804 AC 1 | Every web response in a production build carries Strict-Transport-Security (e2e against the production build) | **untraced** |
-| T-804 AC 2 | The CSP names the reporting endpoint and a violation planted in a test page is counted | **untraced** |
-| T-804 AC 3 | The report route stores no URL query, no cookie and no user id, and is on the public allow-list with its own rate class | **untraced** |
-| T-804 AC 4 | CSP tests still assert no 'unsafe-inline' or 'unsafe-eval' in production | **untraced** |
+| T-804 AC 1 | Every web response in a production build carries Strict-Transport-Security (e2e against the production build) | `apps/web/e2e/pages.test.ts` headers and CSP > T-804 AC 1: every response of the production build carries Strict-Transport-Security<br>`apps/web/src/lib/lib.test.ts` HSTS and violation reports (T-804) > sends Strict-Transport-Security on every path of a production build, and… |
+| T-804 AC 2 | The CSP names the reporting endpoint and a violation planted in a test page is counted | `apps/api/test/csp-report.test.ts` POST /v1/csp-report (T-804) > accepts a report-uri report with no session and keeps three closed fields (T-80…<br>`apps/web/e2e/pages.test.ts` CSP violation reports (T-804) > a third-party image planted in the page is blocked, and the browser sends the…<br>`apps/web/src/lib/lib.test.ts` HSTS and violation reports (T-804) > names the API report route in a production CSP, and not in development o… |
+| T-804 AC 3 | The report route stores no URL query, no cookie and no user id, and is on the public allow-list with its own rate class | `apps/api/test/csp-report.test.ts` POST /v1/csp-report (T-804) > accepts a report-uri report with no session and keeps three closed fields (T-80…<br>`apps/api/test/csp-report.test.ts` POST /v1/csp-report (T-804) > ignores a session: the same answer with a user header and cookies (T-804 AC 3)<br>`apps/api/test/csp-report.test.ts` POST /v1/csp-report (T-804) > is rate limited per address on its own class (T-804 AC 3) |
+| T-804 AC 4 | CSP tests still assert no 'unsafe-inline' or 'unsafe-eval' in production | `apps/web/src/lib/lib.test.ts` HSTS and violation reports (T-804) > keeps no unsafe-inline or unsafe-eval with the report directive added (T… |
 
 ## T-805 Trace ids from the click to the worker to the model call (wave 8)
 
