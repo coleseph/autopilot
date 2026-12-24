@@ -106,6 +106,12 @@ export const WorkerBootSchema = z.object({
    * cache, which the batch path needs. Off by default.
    */
   ENRICH_BATCH: optional(z.literal('1')),
+  /**
+   * "1": enrichment uses the combined extractJobFacts route, one model call per posting instead of
+   * two (T-713 AC 2). Off by default; turn it on only after the route's live eval passes both old
+   * routes' gates.
+   */
+  ENRICH_COMBINED_ROUTE: optional(z.literal('1')),
 
   CONTACT_KEYS: optional(VersionedKeys),
   OUTREACH_USER_AGENT: optional(UserAgent),

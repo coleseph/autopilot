@@ -295,7 +295,7 @@ export async function applyEnrichment(tx: Tx, w: EnrichedJobWrite): Promise<bool
         INSERT INTO job_requirements (job_id, kind, text, importance, route, prompt_version,
                                       required, years, content_hash)
         SELECT ${w.jobId}::uuid, kind, text, CASE WHEN required THEN 1 ELSE 0.5 END,
-               ${w.route.requirements}, ${enrichment.promptVersions['extractRequirements'] ?? null},
+               ${w.route.requirements}, ${enrichment.promptVersions[w.route.requirements] ?? null},
                required, years, ${w.contentHash}
           FROM jsonb_to_recordset(${JSON.stringify(enrichment.requirements)}::jsonb)
                AS x(kind text, text text, required boolean, years integer)`);

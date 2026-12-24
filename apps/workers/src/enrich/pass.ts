@@ -33,6 +33,7 @@ import {
 } from '@autopilot/db';
 import {
   ROUTING_TABLE,
+  extractJobFacts,
   extractKnockouts,
   extractRequirements,
   isLlmError,
@@ -53,6 +54,11 @@ import {
 export interface EnrichDeps {
   readonly data: DataAccess;
   readonly gateway: Gateway;
+  /**
+   * Use the combined extractJobFacts route: one call per posting instead of two (T-713 AC 2).
+   * Off by default; turn it on only after its live eval passes both old routes' gates.
+   */
+  readonly combinedRoute?: boolean;
   /**
    * Budget pacing and the backlog and forecast metrics (T-713 section 6). Without it the pass
    * claims its full limit and emits nothing (tests, one-off backfills).
@@ -97,7 +103,12 @@ const DEFAULT_LIMIT = 50;
 const DEFAULT_CONCURRENCY = 4;
 export const BUDGET_PAUSE_MS = 10 * 60_000;
 const ROUTE_NAMES = { requirements: 'extractRequirements', knockouts: 'extractKnockouts' } as const;
-const PACED_ROUTES = [ROUTE_NAMES.requirements, ROUTE_NAMES.knockouts] as const;
+const COMBINED_ROUTE_NAMES = {
+  requirements: 'extractJobFacts',
+  knockouts: 'extractJobFacts',
+} as const;
+const pacedRoutes = (combined: boolean): readonly string[] =>
+  combined ? ['extractJobFacts'] : [ROUTE_NAMES.requirements, ROUTE_NAMES.knockouts];
 
 function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return data.withSystemTx(
@@ -130,6 +141,7 @@ function emptyEnrichment(job: PendingJob): EnrichmentRow {
 async function callModel(
   gateway: Gateway,
   job: PendingJob,
+  combined: boolean,
 ): Promise<{ row: EnrichmentRow; calls: number }> {
   const description = job.descriptionText;
   if (description === null || description.trim() === '') {
@@ -137,6 +149,23 @@ async function callModel(
   }
   const input = { title: job.title.slice(0, 300), description };
   try {
+    if (combined) {
+      const res = await gateway.run(extractJobFacts, { userId: null }, input);
+      const reqs = validateRequirements(description, res.output.requirements);
+      const knockouts = validateKnockouts(description, res.output.knockouts);
+      return {
+        row: {
+          contentHash: job.contentHash,
+          enrichmentVersion: ENRICHMENT_VERSION,
+          requirements: reqs.requirements,
+          knockouts: knockouts.knockouts,
+          modelSeniority: res.output.seniority,
+          promptVersions: { [COMBINED_ROUTE_NAMES.requirements]: res.promptVersion },
+          costUsdMicros: res.costUsdMicros,
+        },
+        calls: res.cacheHit ? 0 : 1,
+      };
+    }
     const [req, ko] = await Promise.all([
       gateway.run(extractRequirements, { userId: null }, input),
       gateway.run(extractKnockouts, { userId: null }, input),
@@ -180,19 +209,20 @@ function shared<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>)
   );
 }
 
-const WORST_PER_JOB = worstCasePerJobMicros(
-  PACED_ROUTES.map((r) => ({
-    model: ROUTING_TABLE[r].model,
-    maxTokens: ROUTING_TABLE[r].maxTokens,
-  })),
-);
+const worstPerJob = (combined: boolean): number =>
+  worstCasePerJobMicros(
+    pacedRoutes(combined).map((r) => ({
+      model: ROUTING_TABLE[r as keyof typeof ROUTING_TABLE].model,
+      maxTokens: ROUTING_TABLE[r as keyof typeof ROUTING_TABLE].maxTokens,
+    })),
+  );
 
 /** What is left today on each paced route; the tightest one bounds the claim. */
 async function remainingByRoute(
   deps: EnrichDeps & { readonly pacing: NonNullable<EnrichDeps['pacing']> },
 ): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
-  for (const route of PACED_ROUTES)
+  for (const route of pacedRoutes(deps.combinedRoute === true))
     out[route] = await shared(deps.data, `read the remaining budget of ${route}`, (tx) =>
       routeBudgetRemaining(tx, {
         route,
@@ -229,12 +259,16 @@ async function reportMetrics(
     });
     if (mean === null) return; // nothing has cost anything yet, so there is nothing to forecast
     const share = demandShare(backlog.done, backlog.full);
-    for (const route of PACED_ROUTES) {
+    const worst = worstPerJob(deps.combinedRoute === true);
+    for (const route of pacedRoutes(deps.combinedRoute === true)) {
       const limit = routeLimitMicros(limits, route);
       const weight =
         worstCasePerJobMicros([
-          { model: ROUTING_TABLE[route].model, maxTokens: ROUTING_TABLE[route].maxTokens },
-        ]) / WORST_PER_JOB;
+          {
+            model: ROUTING_TABLE[route as keyof typeof ROUTING_TABLE].model,
+            maxTokens: ROUTING_TABLE[route as keyof typeof ROUTING_TABLE].maxTokens,
+          },
+        ]) / worst;
       const forecast = spendForecastMicros({
         settledTodayMicros: Math.max(0, limit - (remaining[route] ?? limit)),
         pending: backlog.pending,
@@ -285,7 +319,7 @@ export async function runEnrichPass(
     }
     limit = pacedClaimLimit({
       remainingMicros: Math.min(...Object.values(remaining)),
-      worstCasePerJobMicros: WORST_PER_JOB,
+      worstCasePerJobMicros: worstPerJob(deps.combinedRoute === true),
       requested: limit,
     });
     if (limit === 0) {
@@ -397,7 +431,7 @@ async function claimAndEnrich(
         let pending = inflight.get(job.contentHash);
         const first = pending === undefined;
         if (pending === undefined) {
-          pending = callModel(gateway, job);
+          pending = callModel(gateway, job, deps.combinedRoute === true);
           inflight.set(job.contentHash, pending);
         }
         const res = await pending;
@@ -436,7 +470,7 @@ async function claimAndEnrich(
         locations: norm.locations.map((l) => ({ ...l })),
         level: stored === null ? 'basic' : 'full',
         enrichment: stored,
-        route: ROUTE_NAMES,
+        route: deps.combinedRoute === true ? COMBINED_ROUTE_NAMES : ROUTE_NAMES,
       });
     });
     if (wrote) {
