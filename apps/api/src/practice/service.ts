@@ -105,11 +105,9 @@ export function createPracticeService(opts: PracticeServiceOptions): PracticeSer
   }
 
   async function voiceLeft(t: Tx, userId: string): Promise<VoiceStatus> {
-    const [ent, used, consented] = await Promise.all([
-      loadEntitlements(t, userId),
-      voiceSecondsUsed(t, now().toISOString().slice(0, 7)),
-      hasVoiceConsent(t),
-    ]);
+    const ent = await loadEntitlements(t, userId);
+    const used = await voiceSecondsUsed(t, now().toISOString().slice(0, 7));
+    const consented = await hasVoiceConsent(t);
     return {
       available: (await opts.voiceEnabled?.(userId)) ?? false,
       consented,

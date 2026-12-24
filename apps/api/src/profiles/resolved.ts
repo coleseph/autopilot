@@ -60,20 +60,17 @@ export async function resolvedView(
   profile: typeof profiles.$inferSelect,
   now: Date,
 ): Promise<ResolvedView> {
-  const [intentRows, overrideRows, answerRows, [user], [settings], usage, plan] = await Promise.all(
-    [
-      tx.select().from(questionIntents),
-      tx
-        .select()
-        .from(profileAnswerOverrides)
-        .where(eq(profileAnswerOverrides.profileId, profile.id)),
-      tx.select().from(answers).where(eq(answers.userId, userId)),
-      tx.select().from(users).where(eq(users.id, userId)),
-      tx.select().from(userSettings).where(eq(userSettings.userId, userId)),
-      loadCapUsage(tx, userId, profile.id, now),
-      loadEntitlements(tx, userId),
-    ],
-  );
+  // One query at a time: a transaction has one client (T-807).
+  const intentRows = await tx.select().from(questionIntents);
+  const overrideRows = await tx
+    .select()
+    .from(profileAnswerOverrides)
+    .where(eq(profileAnswerOverrides.profileId, profile.id));
+  const answerRows = await tx.select().from(answers).where(eq(answers.userId, userId));
+  const [user] = await tx.select().from(users).where(eq(users.id, userId));
+  const [settings] = await tx.select().from(userSettings).where(eq(userSettings.userId, userId));
+  const usage = await loadCapUsage(tx, userId, profile.id, now);
+  const plan = await loadEntitlements(tx, userId);
   const effective = resolveAllSettings(
     {
       autonomy: profile.autonomy as 'manual' | 'one_tap' | 'auto' | null,
