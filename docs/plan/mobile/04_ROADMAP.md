@@ -49,6 +49,8 @@ The API knows two callers, `web` and `extension` (`packages/contracts/src/route.
 - [ ] A replayed pairing code revokes the pairing it created; a reused refresh token revokes the family; both are audited
 - [ ] A step-up grant works only for the pairing that asked for it and expires after 5 minutes
 - [ ] Revoking the phone from the web device list stops its access token within 30 seconds
+- [ ] The refresh token is bound to the app installation, and signing in again on the same phone replaces the old pairing (ADR-0028's installation rule)
+- [ ] Reading an S3 value needs step-up on the phone, whatever app lock is set
 - [ ] An ADR amends ADR-0029 points 2 and 4 with what was chosen and why
 
 **Tests:** Auth integration tests mirroring apps/api/test/auth/extension.test.ts; Authorization matrix extended to three audiences; Expand-only migration test if the table changes.
@@ -108,6 +110,7 @@ Web keeps its data calls in `apps/web/src/lib/*-api.ts` and its wording, groupin
 **Acceptance**
 
 - [ ] The package imports only `packages/contracts` and `packages/core` (boundary rule)
+- [ ] The package holds no secrets, no cookie handling and no server-only code
 - [ ] The web Insights and Jobs screens run on it with no change in behaviour (existing tests stay green, unedited except import paths)
 - [ ] The same view-model tests run under Vitest and Hermes-compatible settings (no Node or DOM globals; a lint rule proves it)
 - [ ] ADR-0029's web boundary guard is updated with a reason
@@ -248,7 +251,7 @@ The only module that touches tokens. PKCE verifier and `state` made with the pla
 - **Hot area:** `apps/mobile/src/security`
 - **Why this model:** Security rules need judgement; the helpers are bounded.
 
-Opus writes the rules in docs/design/T-911.md, mapped to OWASP MASVS; Sonnet builds them as small helpers every screen uses. Server data is cached in memory only: nothing S2 or S3 is written to disk. Cover the screen in the app switcher; block screenshots on Android while an S3 value is shown, and hide it on iOS while the screen is captured. Copied S3 values expire from the clipboard after 2 minutes and do not sync to other devices. Backups exclude app data. HTTPS only on both platforms. Optional app lock with Face ID, Touch ID or fingerprint. A redacting logger; no `console` in release builds. Certificate pinning and root detection are out, with the reasons written down.
+Opus writes the rules in docs/design/T-911.md, mapped to OWASP MASVS; Sonnet builds them as small helpers every screen uses. Server data is cached in memory only: nothing S2 or S3 is written to disk. Cover the screen in the app switcher; block screenshots on Android while an S3 value is shown, and hide it on iOS while the screen is captured. Copied S3 values expire from the clipboard after 2 minutes and do not sync to other devices. Backups exclude app data. HTTPS only on both platforms. Optional app lock with Face ID, Touch ID or fingerprint. A redacting logger; no `console` in release builds. Certificate pinning and root detection are out (MD-11); record the remaining risk in the security register, and it must rate Low.
 
 **Acceptance**
 
@@ -522,6 +525,7 @@ Apple guideline 5.1.2(i) requires an app to say where personal data goes to thir
 **Acceptance**
 
 - [ ] With no consent recorded, no model call is made for that user (gateway test)
+- [ ] The check lives in the API and gateway, never only in a client
 - [ ] Withdrawing consent stops new calls at once and says what stops working
 - [ ] Consent text version, time and client are audited
 - [ ] Existing accounts are asked once at next sign-in
