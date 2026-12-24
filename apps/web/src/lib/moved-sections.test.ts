@@ -23,6 +23,7 @@ const STILL_ON_OLD_PATHS: readonly string[] = [
   'app/(app)/jobs/page.tsx',
   'app/(app)/page.tsx',
   'e2e-sources.ts',
+  'lib/moved-calls.test.ts',
   'today/insight-fixture.ts',
   'today/sections.tsx',
 ];
