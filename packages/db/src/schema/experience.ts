@@ -70,6 +70,8 @@ export const resumeImports = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('resume_imports_file_id_idx').on(t.fileId),
+
     index('resume_imports_user_idx').on(t.userId),
     uniqueIndex('resume_imports_user_file_key')
       .on(t.userId, t.fileId)
@@ -120,6 +122,9 @@ export const experienceItems = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('experience_items_source_file_id_idx').on(t.sourceFileId),
+    index('experience_items_source_import_id_idx').on(t.sourceImportId),
+
     index('experience_items_user_idx').on(t.userId),
     index('experience_items_user_match_idx').on(t.userId, t.matchKey),
     check('experience_items_kind_ck', sql`${t.kind} in ('role', 'education', 'volunteer')`),
@@ -166,6 +171,8 @@ export const experienceFacts = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('experience_facts_source_import_id_idx').on(t.sourceImportId),
+
     index('experience_facts_user_idx').on(t.userId),
     index('experience_facts_item_idx').on(t.experienceItemId),
     index('experience_facts_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
@@ -197,7 +204,10 @@ export const projects = pgTable(
     }), // S1
     ...timestamps(),
   },
-  (t) => [index('projects_user_idx').on(t.userId)],
+  (t) => [
+    index('projects_source_import_id_idx').on(t.sourceImportId),
+    index('projects_user_idx').on(t.userId),
+  ],
 );
 
 /** skills (user, T-203). Retention: until the user deletes it or the account (crypto-shred, D-16). */
@@ -218,6 +228,8 @@ export const skills = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('skills_source_import_id_idx').on(t.sourceImportId),
+
     index('skills_user_idx').on(t.userId),
     uniqueIndex('skills_user_name_key').on(t.userId, sql`lower(${t.name})`),
   ],

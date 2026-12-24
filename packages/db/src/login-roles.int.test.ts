@@ -102,8 +102,16 @@ describe.skipIf(DATABASE_URL === undefined)('service login roles (T-702)', () =>
     expect(cfg['autopilot_support_login']).toEqual(
       expect.arrayContaining(['statement_timeout=30s', 'idle_in_transaction_session_timeout=60s']),
     );
-    expect(cfg['autopilot_worker_login']).toEqual(['idle_in_transaction_session_timeout=300s']);
-    expect(cfg['autopilot_privacy_login']).toEqual(['idle_in_transaction_session_timeout=300s']);
+    // T-806: worker and privacy also carry a statement timeout (the gmail login keeps only the idle one).
+    for (const login of ['autopilot_worker_login', 'autopilot_privacy_login']) {
+      expect(cfg[login]).toEqual(
+        expect.arrayContaining([
+          'statement_timeout=600s',
+          'idle_in_transaction_session_timeout=300s',
+        ]),
+      );
+      expect(cfg[login]).toHaveLength(2);
+    }
     expect(cfg['autopilot_gmail_login']).toEqual(['idle_in_transaction_session_timeout=300s']);
   });
 

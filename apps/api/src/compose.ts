@@ -305,6 +305,7 @@ function context(cfg: BootConfig, clients: ApiClients): Ctx {
   const data = createDataAccess({
     connectionString: cfg.DATABASE_URL,
     max: cfg.DB_POOL_MAX,
+    acquireTimeoutMs: cfg.DB_ACQUIRE_TIMEOUT_MS,
     applicationName: 'autopilot-api',
     // The API login is not a worker member (T-702): system scopes run as the narrow API role.
     systemRole: 'autopilot_api_system',
