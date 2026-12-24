@@ -39,8 +39,18 @@ export const exportOutboxKey = (exportId: string): string => `export:${exportId}
 export interface PrivacyServiceOptions {
   data: DataAccess;
   now?: () => Date;
-  /** Revokes every web session of the user at the identity provider (T-103). */
-  revokeSessions?: (userId: string) => Promise<void>;
+  /**
+   * Revokes the user's web sessions at the identity provider, except `keepSessionId` (the one the
+   * request came from, which still needs the status and cancel screens), and denies the extension
+   * pairings the request just revoked so their access tokens stop at once (T-103, T-803). Required:
+   * an optional hook the composition root forgot to supply left every session live for the grace
+   * period (audit 2 F-28). Must be safe to repeat: a retried request calls it again.
+   */
+  revokeSessions: (input: {
+    readonly userId: string;
+    readonly keepSessionId: string | null;
+    readonly pairingIds: readonly string[];
+  }) => Promise<void>;
   /** Opens sealed archives for download. Without it the download route answers `unavailable`. */
   exports?: { keys: KeyProvider; store: ObjectStore };
 }
@@ -114,7 +124,8 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
     )[0];
 
   return {
-    async requestDeletion(userId) {
+    async requestDeletion(userId, keepSessionId = null) {
+      let pairingIds: readonly string[] = [];
       const status = await sys<DeletionStatus>(userId, 'request account deletion', async (tx) => {
         const current = await latest(tx, userId);
         if (current !== undefined && (ACTIVE as readonly string[]).includes(current.status))
@@ -132,10 +143,17 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
           .returning();
         await tx.update(users).set({ status: 'pending_deletion' }).where(eq(users.id, userId));
         // Immediate effects: no new automation, no live extension tokens.
-        await tx
-          .update(extensionPairings)
-          .set({ revokedAt: requestedAt })
-          .where(and(eq(extensionPairings.userId, userId), isNull(extensionPairings.revokedAt)));
+        pairingIds = (
+          await tx
+            .update(extensionPairings)
+            .set({ revokedAt: requestedAt })
+            .where(and(eq(extensionPairings.userId, userId), isNull(extensionPairings.revokedAt)))
+            .returning({ pairingId: extensionPairings.pairingId })
+        )
+          .map((p) => p.pairingId)
+          .filter((id): id is string => id !== null);
+        // Rotation leaves several refresh-token rows per device; the deny set is per device.
+        pairingIds = [...new Set(pairingIds)];
         await tx
           .update(profiles)
           .set({ autonomy: 'manual' })
@@ -150,7 +168,7 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
         });
         return view(row);
       });
-      await opts.revokeSessions?.(userId);
+      await opts.revokeSessions({ userId, keepSessionId, pairingIds });
       return status;
     },
 

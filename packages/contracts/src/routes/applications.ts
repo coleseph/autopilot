@@ -171,6 +171,11 @@ export const ApplicationDetailView = ApplicationListItem.extend({
       actor: z.enum(['user', 'agent', 'system']),
     }),
   ),
+  /**
+   * CO-16: the posting is under review, so it cannot be filled or approved. A flag only: no score,
+   * signal or posting text. The page shows a banner and the fill refuses with `posting_flagged`.
+   */
+  postingUnderReview: z.boolean(),
   /** Classifier label and date only: never a subject, sender or body (S2). */
   emails: z.array(
     z.object({ id: Id, category: z.string().nullable(), receivedAt: z.iso.datetime().nullable() }),

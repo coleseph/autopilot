@@ -12,7 +12,7 @@ describe('scheduled job catalog (T-703)', () => {
   it('every job has a role, a sane cadence, a timeout under its period and an owner item', () => {
     for (const [name, s] of Object.entries(SCHEDULED_JOBS)) {
       expect(name).toMatch(/^[a-z_]{1,32}\.[a-z_]{1,48}$/);
-      expect(['general', 'privacy']).toContain(s.role);
+      expect(['general', 'privacy', 'gmail']).toContain(s.role);
       // A long-poll job's period is only the pause between polls (at least 1 s); its timeout and
       // period are bounded by its stale limit instead.
       const staleAfterMs = 'staleAfterMs' in s ? s.staleAfterMs : undefined;

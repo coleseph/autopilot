@@ -48,6 +48,7 @@ describe.skipIf(DATABASE_URL === undefined)('privacy exports (T-210 part 6)', ()
     createPrivacyService({
       data,
       now: () => clock,
+      revokeSessions: () => Promise.resolve(),
       ...(withIo ? { exports: { keys: { get: (u) => Promise.resolve(keyFor(u)) }, store } } : {}),
     });
   const q = (text: string, params: unknown[] = []) => tdb.pool.query(text, params);

@@ -49,6 +49,10 @@ The API knows two callers, `web` and `extension` (`packages/contracts/src/route.
 - [ ] A replayed pairing code revokes the pairing it created; a reused refresh token revokes the family; both are audited
 - [ ] A step-up grant works only for the pairing that asked for it and expires after 5 minutes
 - [ ] Revoking the phone from the web device list stops its access token within 30 seconds
+- [ ] The refresh token is bound to the app installation, and signing in again on the same phone replaces the old pairing (ADR-0028's installation rule)
+- [ ] Mobile token refresh has its own rate budget and session lookup uses the class T-801 adds; neither shares the 10-a-minute sign-in limit (F-26)
+- [ ] Bulk revocation covers mobile pairings, including the revocation on account deletion that T-803 adds (F-28)
+- [ ] Reading an S3 value needs step-up on the phone, whatever app lock is set
 - [ ] An ADR amends ADR-0029 points 2 and 4 with what was chosen and why
 
 **Tests:** Auth integration tests mirroring apps/api/test/auth/extension.test.ts; Authorization matrix extended to three audiences; Expand-only migration test if the table changes.
@@ -70,6 +74,7 @@ The app never shows a login form or an embedded web view. Build the pages it ope
 - [ ] Codes and `state` never appear in logs, caches or the Referer header
 - [ ] Association files are valid for dev, staging and prod app ids and served as JSON with no redirect
 - [ ] Each page works at 390px and passes axe
+- [ ] Two people signing in at once do not share a rate limit or lockout: these pages go through the web server, so they need T-802's client address fix first (F-27)
 
 **Tests:** Unit tests like extension-pair.test.ts; Playwright flow with the fake provider.
 
@@ -103,11 +108,12 @@ Create `apps/mobile` (React Native, Expo, TypeScript strict, Expo Router) on the
 - **Hot area:** `packages/app-client`
 - **Why this model:** One good interface here decides whether parity stays cheap; Opus designs, Sonnet moves code.
 
-Web keeps its data calls in `apps/web/src/lib/*-api.ts` and its wording, grouping and form parsing in about 2,000 lines of `*-view.ts`. A second app would copy all of it and drift. Opus designs `packages/app-client`: a `Transport` port (web forwards cookies and CSRF, mobile sends a bearer token), one `Outcome` and failure-reason type (today in `support-api.ts`), step-up and rate-limit outcomes, file upload and scan-wait, and the rule for what counts as a view model (pure, no React, no platform API). Sonnet builds the core and moves two sections, Insights and Jobs, as the worked example. Web keeps its import paths through re-exports.
+Web keeps its data calls in `apps/web/src/lib/*-api.ts` and its wording, grouping and form parsing in about 2,000 lines of `*-view.ts`. A second app would copy all of it and drift. Opus designs `packages/app-client`: a `Transport` port (web forwards cookies and CSRF, mobile sends a bearer token), one `Outcome` and failure-reason type (today in `support-api.ts`), step-up and rate-limit outcomes, a `traceparent` header on every call (the API already accepts one, F-42), file upload and scan-wait, and the rule for what counts as a view model (pure, no React, no platform API). Sonnet builds the core and moves two sections, Insights and Jobs, as the worked example. Web keeps its import paths through re-exports.
 
 **Acceptance**
 
 - [ ] The package imports only `packages/contracts` and `packages/core` (boundary rule)
+- [ ] The package holds no secrets, no cookie handling and no server-only code
 - [ ] The web Insights and Jobs screens run on it with no change in behaviour (existing tests stay green, unedited except import paths)
 - [ ] The same view-model tests run under Vitest and Hermes-compatible settings (no Node or DOM globals; a lint rule proves it)
 - [ ] ADR-0029's web boundary guard is updated with a reason
@@ -236,6 +242,7 @@ The only module that touches tokens. PKCE verifier and `state` made with the pla
 - [ ] A revoked pairing returns the person to sign-in with a plain explanation
 - [ ] Sign-in works for a new account created on the phone and for an existing one
 - [ ] After a reinstall the old token is not reused
+- [ ] A 429 or a network error during refresh or session lookup waits and retries; only a definite refusal signs the person out
 
 **Tests:** State-machine unit tests including crash points; Integration against the real API auth module with the fake provider; Maestro sign-in flow on both platforms.
 
@@ -248,7 +255,7 @@ The only module that touches tokens. PKCE verifier and `state` made with the pla
 - **Hot area:** `apps/mobile/src/security`
 - **Why this model:** Security rules need judgement; the helpers are bounded.
 
-Opus writes the rules in docs/design/T-911.md, mapped to OWASP MASVS; Sonnet builds them as small helpers every screen uses. Server data is cached in memory only: nothing S2 or S3 is written to disk. Cover the screen in the app switcher; block screenshots on Android while an S3 value is shown, and hide it on iOS while the screen is captured. Copied S3 values expire from the clipboard after 2 minutes and do not sync to other devices. Backups exclude app data. HTTPS only on both platforms. Optional app lock with Face ID, Touch ID or fingerprint. A redacting logger; no `console` in release builds. Certificate pinning and root detection are out, with the reasons written down.
+Opus writes the rules in docs/design/T-911.md, mapped to OWASP MASVS; Sonnet builds them as small helpers every screen uses. Server data is cached in memory only: nothing S2 or S3 is written to disk. Cover the screen in the app switcher; block screenshots on Android while an S3 value is shown, and hide it on iOS while the screen is captured. Copied S3 values expire from the clipboard after 2 minutes and do not sync to other devices. Backups exclude app data. HTTPS only on both platforms. Optional app lock with Face ID, Touch ID or fingerprint. A redacting logger; no `console` in release builds. Certificate pinning and root detection are out (MD-11); record the remaining risk in the security register, and it must rate Low.
 
 **Acceptance**
 
@@ -522,6 +529,7 @@ Apple guideline 5.1.2(i) requires an app to say where personal data goes to thir
 **Acceptance**
 
 - [ ] With no consent recorded, no model call is made for that user (gateway test)
+- [ ] The check lives in the API and gateway, never only in a client
 - [ ] Withdrawing consent stops new calls at once and says what stops working
 - [ ] Consent text version, time and client are audited
 - [ ] Existing accounts are asked once at next sign-in

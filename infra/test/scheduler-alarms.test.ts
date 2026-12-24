@@ -9,7 +9,7 @@ import {
 } from '@autopilot/observability/alert-rules';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
-import { build, nestedStacks } from './helpers.js';
+import { build, nestedStacks, TEST_CONTEXT } from './helpers.js';
 
 type Props = Record<string, unknown>;
 
@@ -41,8 +41,10 @@ describe('scheduler alarms (T-703)', { timeout: 60_000 }, () => {
 
   it('alarms per role when no scheduler check arrives, breaching on missing data', () => {
     const found = byMetric('SchedulerCheck');
-    expect(found).toHaveLength(SCHEDULER_ROLES.length);
-    for (const role of SCHEDULER_ROLES) {
+    // This dev build has no Gmail settings, so it runs no gmail service and expects no gmail check.
+    const roles = SCHEDULER_ROLES.filter((r) => r !== 'gmail');
+    expect(found).toHaveLength(roles.length);
+    for (const role of roles) {
       const a = found.find((p) =>
         (p['Dimensions'] as { Name: string; Value: string }[] | undefined)?.some(
           (d) => d.Name === 'Role' && d.Value === role,
@@ -79,6 +81,32 @@ describe('scheduler alarms (T-703)', { timeout: 60_000 }, () => {
         event,
       ).toBe(true);
     }
+  });
+
+  it('CO-18: with Gmail configured, the gmail role gets its check alarm and the worker filters', () => {
+    const withGmail = build({
+      ...TEST_CONTEXT,
+      devGmailClientId: 'client-123456.apps.googleusercontent.com',
+      devGmailPushServiceAccount: 'push@autopilot-gmail.iam.gserviceaccount.com',
+      devGmailPushTopic: 'projects/autopilot-gmail/topics/gmail-changes',
+      devGmailPushSubscription: 'projects/autopilot-gmail/subscriptions/gmail-push',
+    }).stacks.dev.platform;
+    const tpl = Template.fromStack(withGmail);
+    const checks = Object.values(tpl.findResources('AWS::CloudWatch::Alarm'))
+      .map((a) => (a as { Properties: Props }).Properties)
+      .filter((p) => p['MetricName'] === 'SchedulerCheck');
+    expect(checks).toHaveLength(SCHEDULER_ROLES.length);
+    const filters = [tpl, ...nestedStacks(withGmail).map((n) => Template.fromStack(n))].flatMap(
+      (t) =>
+        Object.values(t.findResources('AWS::Logs::MetricFilter')).map(
+          (f) => (f as { Properties: Props }).Properties,
+        ),
+    );
+    const groups = filters
+      .filter((f) => String(f['FilterPattern']).includes('"scheduler.check"'))
+      .map((f) => JSON.stringify(f['LogGroupName']));
+    expect(groups).toHaveLength(3);
+    expect(groups.some((g) => g.includes('ComputeGmailWorkers'))).toBe(true);
   });
 
   it('puts worker-only filters on the two worker log groups alone (stack resource cap)', () => {

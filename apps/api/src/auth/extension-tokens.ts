@@ -238,6 +238,20 @@ export async function verifyAccessToken(
   return { sub: claims.sub, pid: claims.pid, fam: claims.fam, jti: claims.jti };
 }
 
+/**
+ * Pairings revoked in bulk by another module (a deletion request): puts them in the deny set so
+ * their access tokens stop at once instead of when the 30 s "active" cache lapses.
+ */
+export async function denyPairings(
+  s: Pick<AuthServices, 'kv'>,
+  pairingIds: readonly string[],
+): Promise<void> {
+  for (const id of pairingIds) {
+    await s.kv.set(`deny:pair:${id}`, '1', DENY_TTL_S);
+    await s.kv.delete(`act:pair:${id}`);
+  }
+}
+
 /** Revokes one device: the store row, then the deny set so access tokens stop at once. */
 export async function revokeDevice(
   s: AuthServices,

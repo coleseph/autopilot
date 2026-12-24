@@ -8,7 +8,7 @@ import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
-import { SERVICE_NAMESPACE, type ServiceName } from '../constructs/compute.js';
+import { SERVICE_NAMESPACE, forService, type ServiceName } from '../constructs/compute.js';
 import type { ImageDigests } from '../constructs/registry.js';
 import { enableServiceConnectTls } from '../constructs/service-connect-tls.js';
 import { emfMetric } from '../constructs/slo-alarms.js';
@@ -53,6 +53,7 @@ const SIZE: Record<ServiceName, Sizing> = {
   web: { cpu: 512, memoryMiB: 1024 },
   workers: { cpu: 1024, memoryMiB: 2048 },
   privacyWorkers: { cpu: 256, memoryMiB: 512 },
+  gmailWorkers: { cpu: 256, memoryMiB: 512 },
   admin: { cpu: 256, memoryMiB: 512 },
   scanner: { cpu: 512, memoryMiB: 2048 },
 };
@@ -62,15 +63,21 @@ const ARM64: ecs.RuntimePlatform = {
   operatingSystemFamily: ecs.OperatingSystemFamily.LINUX,
 };
 
+/** The gmail service exists only where Gmail is configured (CO-18); every other service always runs. */
+type Services<T> = Readonly<Record<Exclude<ServiceName, 'gmailWorkers'>, T> & { gmailWorkers?: T }>;
+
+/** The gmail workers' minimum running tasks: one, so mail sync never silently stops (CO-18). */
+export const GMAIL_WORKERS_MIN_TASKS = 1;
+
 /**
- * The running services (T-702 section 5): api, web, workers, privacy-workers and admin from our
- * images, plus the ClamAV `scanner`. Everything they need from the platform (roles, security groups,
+ * The running services (T-702 section 5): api, web, workers, privacy-workers, gmail-workers (when
+ * Gmail is configured, CO-18) and admin from our images, plus the ClamAV `scanner`. Everything they need from the platform (roles, security groups,
  * log groups, listeners, secrets) is read from `PlatformStack`; this stack adds no security group rule
  * and no IAM statement, so the network and the permissions are reviewed in one place.
  */
 export class ServicesStack extends Stack {
-  public readonly services: Record<ServiceName, ecs.FargateService>;
-  public readonly taskDefinitions: Record<ServiceName, ecs.TaskDefinition>;
+  public readonly services: Services<ecs.FargateService>;
+  public readonly taskDefinitions: Services<ecs.TaskDefinition>;
   private readonly platform: PlatformStack;
   private readonly cfg: EnvConfig;
   private readonly images: ImageDigests;
@@ -119,6 +126,12 @@ export class ServicesStack extends Stack {
     const web = this.appService('web', 'web', images.web);
     const workers = this.appService('workers', 'workers', images.workers);
     const privacyWorkers = this.appService('privacyWorkers', 'privacy-workers', images.workers);
+    // CO-18: mailbox sync runs only where Gmail is configured; without it nothing can connect a
+    // mailbox, so no gmail.* row is ever written and the service would have nothing to drain.
+    const gmailWorkers =
+      this.inputs.gmail === undefined
+        ? undefined
+        : this.appService('gmailWorkers', 'gmail-workers', images.workers);
     const admin = this.appService('admin', 'admin', images.admin);
     const scanner = this.scannerService();
     enableServiceConnectTls(scanner, platform.serviceConnectTls.block());
@@ -127,14 +140,24 @@ export class ServicesStack extends Stack {
       web: web.taskDefinition,
       workers: workers.taskDefinition,
       privacyWorkers: privacyWorkers.taskDefinition,
+      ...(gmailWorkers === undefined ? {} : { gmailWorkers: gmailWorkers.taskDefinition }),
       admin: admin.taskDefinition,
       scanner: scanner.taskDefinition,
     };
-    this.services = { api, web, workers, privacyWorkers, admin, scanner };
+    this.services = {
+      api,
+      web,
+      workers,
+      privacyWorkers,
+      ...(gmailWorkers === undefined ? {} : { gmailWorkers }),
+      admin,
+      scanner,
+    };
     this.route(api, web, admin);
     this.scale(api, web);
     this.scaleWorkers(workers);
     this.scannerAlarm(scanner);
+    if (gmailWorkers !== undefined) this.gmailWorkersAlarm(gmailWorkers);
   }
 
   private get prod(): boolean {
@@ -153,8 +176,11 @@ export class ServicesStack extends Stack {
       cpu: SIZE[service].cpu,
       memoryLimitMiB: SIZE[service].memoryMiB,
       runtimePlatform: arch,
-      executionRole: this.role(`${family}Exec`, compute.executionRoles[service].roleArn),
-      taskRole: this.role(`${family}Role`, compute.taskRoles[service].roleArn),
+      executionRole: this.role(
+        `${family}Exec`,
+        forService(compute.executionRoles, service).roleArn,
+      ),
+      taskRole: this.role(`${family}Role`, forService(compute.taskRoles, service).roleArn),
     });
   }
 
@@ -173,7 +199,8 @@ export class ServicesStack extends Stack {
         f.name,
       );
     }
-    const image = registry.imageRef(service === 'privacyWorkers' ? 'workers' : service, digest);
+    const workersImage = service === 'privacyWorkers' || service === 'gmailWorkers';
+    const image = registry.imageRef(workersImage ? 'workers' : service, digest);
     const linux = new ecs.LinuxParameters(this, `${family}Linux`, { initProcessEnabled: true });
     linux.dropCapabilities(ecs.Capability.ALL);
     const ports: Partial<Record<AppService, number>> = {
@@ -193,7 +220,7 @@ export class ServicesStack extends Stack {
       environment: plainEnvironment(service, this.inputs),
       secrets,
       logging: ecs.LogDrivers.awsLogs({
-        logGroup: compute.logGroups[service],
+        logGroup: forService(compute.logGroups, service),
         streamPrefix: family,
       }),
       healthCheck: {
@@ -233,7 +260,7 @@ export class ServicesStack extends Stack {
       circuitBreaker: { enable: true, rollback: true },
       minHealthyPercent: 100,
       maxHealthyPercent: 200,
-      securityGroups: [compute.securityGroups[service]],
+      securityGroups: [forService(compute.securityGroups, service)],
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
       assignPublicIp: false,
       propagateTags: ecs.PropagatedTagSource.SERVICE,
@@ -261,7 +288,7 @@ export class ServicesStack extends Stack {
         services: [{ portMappingName: family, dnsName: `api.${SERVICE_NAMESPACE}`, port }],
       };
     }
-    // web and workers call other services; admin and privacy workers call none.
+    // web and workers call other services; admin, privacy and gmail workers call none.
     if (service === 'web' || service === 'workers') return { namespace: SERVICE_NAMESPACE };
     return undefined;
   }
@@ -476,6 +503,34 @@ export class ServicesStack extends Stack {
     return group;
   }
 
+  /**
+   * The gmail workers alone sync mail and refresh tokens (CO-18): fewer than one running task for
+   * five minutes means no mailbox syncs and no disconnect is revoked, so page.
+   */
+  private gmailWorkersAlarm(service: ecs.FargateService): void {
+    const alarm = new cw.Alarm(this, 'GmailWorkersDown', {
+      alarmDescription:
+        'Fewer than one gmail worker task is running: mail sync, undo and disconnect revokes wait ' +
+        'until it is back (CO-18). Check the service events and the gmail-workers logs.',
+      metric: new cw.Metric({
+        namespace: 'ECS/ContainerInsights',
+        metricName: 'RunningTaskCount',
+        dimensionsMap: {
+          ClusterName: this.platform.compute.cluster.clusterName,
+          ServiceName: service.serviceName,
+        },
+        statistic: 'Minimum',
+        period: Duration.minutes(1),
+      }),
+      threshold: GMAIL_WORKERS_MIN_TASKS,
+      comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+      evaluationPeriods: 5,
+      datapointsToAlarm: 5,
+      treatMissingData: cw.TreatMissingData.BREACHING,
+    });
+    alarm.addAlarmAction(new SnsAction(this.platform.alarmTopic));
+  }
+
   /** A scanner that is not running leaves every upload pending: page, do not wait for a user. */
   private scannerAlarm(scanner: ecs.FargateService): void {
     const alarm = new cw.Alarm(this, 'ScannerDown', {
@@ -511,6 +566,7 @@ function healthProbe(service: AppService): string[] {
       return ['/app/healthcheck.mjs', `http://127.0.0.1:${String(WEB_PORT)}/healthz`];
     case 'workers':
     case 'privacyWorkers':
+    case 'gmailWorkers':
       return ['/app/healthcheck.mjs', `http://127.0.0.1:${String(WORKERS_HEALTH_PORT)}/readyz`];
     case 'admin':
       return [
