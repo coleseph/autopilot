@@ -121,6 +121,22 @@ describe('content (T-005 S1: no S2/S3 in bodies)', () => {
     expect(statusContent(APP, 'submitted').kind).toBe('status_change');
     expect(NOTIFY_STATES.has('queued')).toBe(false);
   });
+  it('says when an employer email made the move, and points to its undo (T-728 condition 2)', () => {
+    const EVENT = '0190a0b0-0000-7000-8000-0000000000e1';
+    for (const state of [
+      'acknowledged',
+      'assessment',
+      'interview_requested',
+      'rejected',
+    ] as const) {
+      const c = statusContent(APP, state, EVENT);
+      expect(c.body).toContain('email from the employer');
+      expect(c.body).toContain('undo');
+      expect(c.link).toBe('/inbox');
+      expect(c.body).not.toContain(EVENT);
+      expect(state === 'interview_requested' || NOTIFY_STATES.has(state)).toBe(true);
+    }
+  });
 });
 
 describe('message safety', () => {

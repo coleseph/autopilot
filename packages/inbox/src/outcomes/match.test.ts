@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { EmailClassification } from '../classifier/classify.js';
-import { matchOutcome, namesCompany, vendorOf, type OutcomeCandidateInput } from './match.js';
+import {
+  displayNameOf,
+  matchOutcome,
+  namesCompany,
+  vendorOf,
+  type OutcomeCandidateInput,
+} from './match.js';
 
 const cls = (over: Partial<EmailClassification> = {}): EmailClassification => ({
   category: 'auto_ack',
@@ -132,6 +138,13 @@ describe('T-728 email outcomes: company and vendor helpers', () => {
     expect(namesCompany('ACME', 'acme')).toBe(true);
     expect(namesCompany('Café Ñandú Hiring', 'cafe nandu')).toBe(true);
     expect(namesCompany('anything', '')).toBe(false);
+  });
+
+  it('reads the display name of a From header, quoted or not, and nothing from a bare address', () => {
+    expect(displayNameOf('Acme Hiring <no-reply@greenhouse.io>')).toBe('Acme Hiring');
+    expect(displayNameOf('"Acme, Inc." <a@ashbyhq.com>')).toBe('Acme, Inc.');
+    expect(displayNameOf('no-reply@greenhouse.io')).toBe('');
+    expect(displayNameOf('<no-reply@greenhouse.io>')).toBe('');
   });
 
   it('maps sender domains to the vendor, subdomains included, lookalikes not', () => {

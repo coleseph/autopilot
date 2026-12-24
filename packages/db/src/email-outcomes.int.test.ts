@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { EMAIL_OUTCOME_ACTOR, InvalidTransitionError } from '@autopilot/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyTransition } from './applications.js';
-import { listOutcomeCandidates } from './email-outcomes.js';
+import { listOutcomeCandidates, recordEmailOutcome } from './email-outcomes.js';
 import type { DataAccessHandle } from './access.js';
 import {
   createTestDatabase,
@@ -89,6 +89,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-728 email outcomes', () => {
         event,
         actor: EMAIL_OUTCOME_ACTOR,
         reason: 'email_signal',
+        emailEventId: randomUUID(),
         trace,
       }),
     );
@@ -190,6 +191,58 @@ describe.skipIf(DATABASE_URL === undefined)('T-728 email outcomes', () => {
     const fresh = await seed(user, 'acme', 'rejected', { actor: EMAIL_OUTCOME_ACTOR, daysAgo: 29 });
     await undo(fresh);
     expect(await stateOf(fresh)).toBe('submitted');
+  });
+
+  it('an undo back to submitted never restarts the 60-day window', async () => {
+    const id = await seed(user, 'acme', 'submitted', { daysAgo: 61 });
+    await tdb.pool.query(
+      "INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor) VALUES ($1, $2, 'rejected', 'submitted', 'undo_email_outcome', $3)",
+      [user, id, `user:${user}`],
+    );
+    const list = await worker.withUserTx(user, (tx) => listOutcomeCandidates(tx, user));
+    expect(list.map((c) => c.applicationId)).not.toContain(id);
+  });
+
+  it('records an outcome: dry run links only; a repeat or backwards move changes nothing', async () => {
+    const id = await seed(user, 'acme', 'submitted');
+    const email = () =>
+      one('INSERT INTO email_events (user_id, gmail_message_id) VALUES ($1, $2) RETURNING id', [
+        user,
+        randomUUID(),
+      ]);
+    const record = (
+      emailEventId: string,
+      event: 'acknowledge' | 'assessment_received',
+      live: boolean,
+    ) =>
+      worker.withUserTx(user, (tx) =>
+        recordEmailOutcome(tx, {
+          userId: user,
+          emailEventId,
+          applicationId: id,
+          event,
+          live,
+          traceId: trace.traceId,
+        }),
+      );
+    const dry = await email();
+    expect(await record(dry, 'acknowledge', false)).toBe('linked');
+    expect(await stateOf(id)).toBe('submitted');
+    const first = await email();
+    expect(await record(first, 'assessment_received', true)).toBe('moved');
+    const again = await email();
+    expect(await record(again, 'acknowledge', true)).toBe('not_applicable');
+    expect(await stateOf(id)).toBe('assessment');
+    const undoRows = await tdb.pool.query<{ email_event_id: string }>(
+      "SELECT email_event_id FROM undo_log WHERE action = 'application_transition' AND user_id = $1 AND email_event_id = ANY($2::uuid[])",
+      [user, [dry, first, again]],
+    );
+    expect(undoRows.rows).toEqual([{ email_event_id: first }]);
+    const links = await tdb.pool.query<{ n: string }>(
+      'SELECT count(*)::text AS n FROM email_events WHERE linked_application_id = $1',
+      [id],
+    );
+    expect(links.rows[0]?.n).toBe('3');
   });
 
   it('the email actor fires only its four events, with reason email_signal', async () => {
