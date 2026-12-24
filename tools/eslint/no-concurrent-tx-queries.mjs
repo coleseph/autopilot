@@ -5,14 +5,26 @@
  * after another (or write one statement). Separate transactions are fine: each has its own client.
  *
  * A transaction variable is a binding named `tx` or `trx`, a parameter annotated `Tx`, or the first
- * parameter of a withUserTx / withSystemTx callback. Two array elements that reference the same
+ * parameter of a callback to any `with*Tx` entry (TX_ENTRIES).
+ * Known limit (a lint guard, not a proof): a transaction that is aliased (`const t = tx`) or
+ * named something else and not annotated is not tracked, and neither is an array built in a
+ * variable and passed to Promise.all. Integration runs catch those, and pg 9 will make them errors. Two array elements that reference the same
  * such binding, a spread of one, or a `.map` callback that uses one declared outside it, are
  * reported. Arguments that are not array literals or `.map` calls cannot be analysed and pass.
  */
 const FUNCTIONS = new Set(['all', 'allSettled', 'race']);
 const TX_NAMES = new Set(['tx', 'trx']);
 const TX_TYPES = /^:?\s*Tx\b/u;
-const TX_ENTRIES = new Set(['withUserTx', 'withSystemTx']);
+/** Every `with*Tx` the db package exports; a test keeps this in step with packages/db/src. */
+export const TX_ENTRIES = new Set([
+  'withAnalyticsTx',
+  'withGlobalReadTx',
+  'withOpsTx',
+  'withStaffTx',
+  'withSupportTx',
+  'withSystemTx',
+  'withUserTx',
+]);
 
 function calleeName(callee) {
   if (callee.type === 'Identifier') return callee.name;

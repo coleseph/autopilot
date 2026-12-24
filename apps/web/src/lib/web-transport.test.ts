@@ -50,4 +50,13 @@ describe('the cookie transport', () => {
     expect(auth?.['x-csrf-token']).toBe('c5rf');
     expect(opts.validateResponses).toBeUndefined();
   });
+
+  it('passes the T-802 request signer through to the call', async () => {
+    const sign = (method: string, path: string): Record<string, string> => ({
+      'x-test-sig': `${method} ${path}`,
+    });
+    const t = webTransport({ apiOrigin: 'https://api.test', cookieHeader: COOKIES, sign });
+    const opts = await t.options();
+    expect(opts.signRequest?.('GET', '/v1/x')).toEqual({ 'x-test-sig': 'GET /v1/x' });
+  });
 });

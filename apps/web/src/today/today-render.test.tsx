@@ -7,6 +7,7 @@ import { renderToReadableStream } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers()),
   cookies: () =>
     Promise.resolve({
       getAll: () => [{ name: '__Host-ap_session', value: 'abc' }],

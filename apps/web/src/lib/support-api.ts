@@ -26,6 +26,8 @@ export interface SupportApiDeps {
   /** Raw Cookie header of the incoming request. */
   readonly cookieHeader: string;
   readonly fetch?: typeof fetch;
+  /** T-802: signs the visitor's address for the API; set by `serverDeps()`. */
+  readonly sign?: (method: string, path: string) => Record<string, string>;
 }
 
 export type { FailureReason, Outcome };
