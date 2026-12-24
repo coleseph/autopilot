@@ -245,13 +245,9 @@ function buildStorage(ctx: Ctx) {
   let store: ObjectStore;
   if (groupEnabled(cfg, 'storage')) {
     const s3 = ctx.clients.s3 ?? {
-      client: new S3Client(ctx.region),
-      // The files hostname serves the clean bucket only (TM-FIL-03).
-      downloadClient: new S3Client({
-        ...ctx.region,
-        ...(cfg.FILES_ENDPOINT === undefined ? {} : { endpoint: cfg.FILES_ENDPOINT }),
-        bucketEndpoint: true,
-      }),
+      // Virtual-hosted style on the regional endpoint: a download URL's host is the bucket's own
+      // `<bucket>.s3.<region>.amazonaws.com`, which is not our origin (TM-FIL-03, T-702 design section 15).
+      client: new S3Client({ ...ctx.region, forcePathStyle: false }),
     };
     store = createS3Store({
       ...s3,

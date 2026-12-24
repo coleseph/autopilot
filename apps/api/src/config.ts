@@ -107,8 +107,6 @@ export const BootSchema = ConfigSchema.extend({
   // Storage group.
   S3_QUARANTINE_BUCKET: optional(z.string().regex(/^[a-z0-9.-]{3,63}$/)),
   S3_DOCUMENTS_BUCKET: optional(z.string().regex(/^[a-z0-9.-]{3,63}$/)),
-  /** The separate files hostname downloads are signed for (TM-FIL-03). */
-  FILES_ENDPOINT: optional(z.url()),
 
   // Malware scanner group.
 
@@ -147,7 +145,7 @@ type Key = keyof z.input<typeof BootSchema>;
 /** All-or-nothing integration groups. */
 export const GROUPS = {
   workos: ['WORKOS_API_KEY', 'WORKOS_CLIENT_ID', 'WORKOS_COOKIE_PASSWORD'],
-  storage: ['S3_QUARANTINE_BUCKET', 'S3_DOCUMENTS_BUCKET', 'FILES_ENDPOINT'],
+  storage: ['S3_QUARANTINE_BUCKET', 'S3_DOCUMENTS_BUCKET'],
   gmail: [
     'GOOGLE_OAUTH_CLIENT_ID',
     'GOOGLE_OAUTH_CLIENT_SECRET',
