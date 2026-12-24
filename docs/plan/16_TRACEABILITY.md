@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 25 | 4 | 45 |
-| all | 395 | 49 | 4 | 342 |
+| 8 | 74 | 28 | 4 | 42 |
+| all | 395 | 52 | 4 | 339 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -997,9 +997,9 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-813 AC 1 | A route that exceeds its JavaScript budget fails the check (self-test with a planted import) | **untraced** |
-| T-813 AC 2 | Budgets are committed with today's values plus 10% and can only be raised with a reason in the file | **untraced** |
-| T-813 AC 3 | Server render of each core page makes no more API calls than its budget | **untraced** |
+| T-813 AC 1 | A route that exceeds its JavaScript budget fails the check (self-test with a planted import) | `apps/web/e2e/budget.test.ts` JavaScript per route group (production build) > T-813 AC 1: a planted import over the budget fails the check… |
+| T-813 AC 2 | Budgets are committed with today's values plus 10% and can only be raised with a reason in the file | `apps/web/e2e/budget.test.ts` the budget file > T-813 AC 2: %s: limits are within 10% of the baseline or say why<br>`apps/web/e2e/budget.test.ts` the budget file > T-813 AC 2: refuses a raised limit without a reason (self-test) |
+| T-813 AC 3 | Server render of each core page makes no more API calls than its budget | `apps/web/e2e/budget.test.ts` API calls per server render > T-813 AC 3: %s renders within its API call budget |
 
 ## T-814 Test suite speed and flake control (wave 8)
 

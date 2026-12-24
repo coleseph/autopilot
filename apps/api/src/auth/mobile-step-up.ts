@@ -171,7 +171,7 @@ export async function exchangeMobileStepUp(
 
 export type MobileStepUp =
   | { readonly kind: 'none' }
-  | { readonly kind: 'mismatch' }
+  | { readonly kind: 'mismatch'; readonly jti: string }
   | {
       readonly kind: 'ok';
       readonly authTime: number;
@@ -183,6 +183,16 @@ export type MobileStepUp =
  * expired or stale (the route then answers step_up_required). `mismatch`: a genuine grant of another
  * pairing or user. Never throws on attacker input.
  */
+/** How long one foreign grant is audited once: its whole possible lifetime. */
+const MISMATCH_AUDIT_TTL_S = STEP_UP_MAX_AGE_S;
+
+/**
+ * True the first time a foreign grant is seen on this pairing, so a stuck client that keeps
+ * resending it writes one audit row, not one per request (watchdog review of #574).
+ */
+export const firstMismatch = (s: AuthServices, pairingId: string, jti: string) =>
+  s.kv.setNx(`mstep:mm:${pairingId}:${jti}`, '1', MISMATCH_AUDIT_TTL_S);
+
 export function readMobileStepUp(
   s: AuthServices,
   grant: string | undefined,
@@ -203,6 +213,6 @@ export function readMobileStepUp(
   if (!method.success || typeof at !== 'number' || typeof auth !== 'number')
     return { kind: 'none' };
   if (claims['sub'] !== principal.userId || claims['pid'] !== principal.pairingId)
-    return { kind: 'mismatch' };
+    return { kind: 'mismatch', jti: typeof claims['jti'] === 'string' ? claims['jti'] : '' };
   return { kind: 'ok', authTime: auth, stepUp: { method: method.data, at } };
 }

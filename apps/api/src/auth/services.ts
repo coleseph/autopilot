@@ -92,7 +92,8 @@ export interface PairingStore {
    * other, since user transactions do not nest (T-728).
    */
   ownsInTx(tx: object, userId: string, pairingId: string): Promise<boolean>;
-  revoke(userId: string, pairingId: string): Promise<boolean>;
+  /** The revoked pairing's audience, so it is denied and audited as its own kind; null if none. */
+  revoke(userId: string, pairingId: string): Promise<PairingAudience | null>;
   isActive(userId: string, pairingId: string): Promise<boolean>;
 }
 
