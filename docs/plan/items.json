@@ -4037,7 +4037,7 @@
   "acc": [
    "No setTimeout-based sleep in unit tests outside the allow-list (lint)",
    "Unit wall time drops by at least 25% on the CI runner, integration by at least 40%",
-   "Three shuffled runs are green on main before the change is merged",
+   "Three shuffled runs are green on main before the change is merged (design decision 2026-12-24: unit tests shuffled one by one, integration files shuffled as whole files with each file's tests in order, per doc 06 section 2)",
    "The flake job reports a planted order-dependent test"
   ],
   "tests": [
