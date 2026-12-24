@@ -1,0 +1,86 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildReport, parseTimings, splitProcessLogs, summaryMarkdown } from './report.js';
+
+const SCRIPT = fileURLToPath(new URL('./report.ts', import.meta.url));
+
+// The shape the stack (padEnd(10)) and the journey's afterAll print, with vitest's own lines.
+const RUN = [
+  'stdout | tools/system-test/journey.system.test.ts > core journey (T-728)',
+  '[api]     {"level":30,"msg":"listening"}',
+  '[web]     \u001b[32m✓\u001b[39m Ready in 4.1s',
+  '[general] {"level":30,"msg":"worker ready"}',
+  '[privacy] {"level":30,"msg":"worker ready"}',
+  '[api]     [egress-guard] refusals=0',
+  '[egress-guard] refusals=0',
+  '[system] sign in: 812 ms',
+  '[system] import reaches review: 14210 ms',
+  ' ✓ tools/system-test/journey.system.test.ts (9 tests) 212345ms',
+].join('\n');
+
+describe('system test report (T-728 D11)', () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  it('reads the step timings the journey prints', () => {
+    expect(parseTimings(RUN)).toEqual([
+      { step: 'sign in', ms: 812 },
+      { step: 'import reaches review', ms: 14210 },
+    ]);
+  });
+
+  it('splits the process lines by process and keeps harness lines out', () => {
+    const logs = splitProcessLogs(RUN);
+    expect([...logs.keys()].sort()).toEqual(['api', 'general', 'privacy', 'web']);
+    expect(logs.get('api')).toEqual([
+      '{"level":30,"msg":"listening"}',
+      '[egress-guard] refusals=0',
+    ]);
+    expect(logs.get('web')).toEqual(['✓ Ready in 4.1s']);
+  });
+
+  it('flags a run over the 10 minute budget', () => {
+    expect(buildReport(RUN, 599_000).withinBudget).toBe(true);
+    expect(buildReport(RUN, 600_001).withinBudget).toBe(false);
+    expect(summaryMarkdown(buildReport(RUN, 600_001))).toContain('**over budget**');
+  });
+
+  it('writes a table row per step and escapes table syntax', () => {
+    const md = summaryMarkdown(buildReport('[system] a | b: 5 ms', 1000));
+    expect(md).toContain('| a \\| b | 0.0 s |');
+    expect(summaryMarkdown(buildReport('', 1000))).toContain('No step timings');
+  });
+
+  it('writes timings.json, per-process logs and the step summary, and fails over budget', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'system-report-'));
+    dirs.push(dir);
+    const log = join(dir, 'run.log');
+    const summary = join(dir, 'summary.md');
+    writeFileSync(log, RUN);
+    const run = (elapsed: string) =>
+      spawnSync(process.execPath, ['--experimental-strip-types', SCRIPT, log, dir, elapsed], {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH ?? '', GITHUB_STEP_SUMMARY: summary },
+        timeout: 20_000,
+      });
+    expect(run('212345').status).toBe(0);
+    const json = JSON.parse(readFileSync(join(dir, 'timings.json'), 'utf8')) as {
+      steps: unknown[];
+      withinBudget: boolean;
+    };
+    expect(json.steps).toHaveLength(2);
+    expect(json.withinBudget).toBe(true);
+    expect(readFileSync(join(dir, 'logs', 'general.log'), 'utf8')).toContain('worker ready');
+    expect(readFileSync(summary, 'utf8')).toContain('| import reaches review | 14.2 s |');
+    const over = run('700000');
+    expect(over.status).toBe(1);
+    expect(over.stderr).toContain('over the 600.0 s budget');
+    expect(run('soon').status).toBe(2);
+  });
+});

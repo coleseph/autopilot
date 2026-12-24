@@ -46,6 +46,9 @@ export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
         NODE_OPTIONS: `--import ${GUARD}`,
         ...(opts.extraEnv?.[spec.name] ?? {}),
       };
+      // Next dev asks the npm registry for its latest version at boot. A registry on a closed
+      // loopback port fails fast, stays inside the guard, and Next carries on (staleness unknown).
+      if (spec.name === 'web') env.npm_config_registry = 'http://127.0.0.1:9/';
       if (spec.name !== 'web') {
         env.ENV = 'test';
         env.FIXTURE_NETWORK_ORIGIN = opts.fixtureOrigin;
