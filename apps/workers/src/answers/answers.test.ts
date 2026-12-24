@@ -4,6 +4,7 @@
  * answer carries fact ids), retry with issue codes only, and a needs-you suggestion on failure.
  */
 import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   RiskyComposeError,
   type CitableFact,
@@ -83,7 +84,7 @@ function scripted(replies: unknown[]) {
   return {
     transport,
     requests,
-    gateway: createGateway({ transport, ledger: createMemoryLedger() }),
+    gateway: createGateway({ consent: allowAllConsent(), transport, ledger: createMemoryLedger() }),
   };
 }
 

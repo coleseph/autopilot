@@ -66,6 +66,7 @@ export class TenantScopeError extends Error {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const storage = new AsyncLocalStorage<DbScope>();
+const userTx = new AsyncLocalStorage<{ readonly userId: string; readonly tx: Tx }>();
 
 /**
  * Callbacks queued by `afterCommit` in the open transaction (T-718 §4.1). They run once the
@@ -151,10 +152,23 @@ export async function withUserTx<T>(
         await tx.execute(
           sql`SELECT set_config('role', ${role}, true), set_config('app.user_id', ${userId}, true)`,
         );
-        return fn(tx);
+        // The open transaction is kept apart from the public scope so a same-user reader (the AI
+        // consent check, T-924) can use it instead of taking a second connection. Only
+        // `currentUserTx` hands it out.
+        return userTx.run({ userId, tx }, () => fn(tx));
       }),
     ),
   );
+}
+
+/**
+ * The open user transaction of this async context, only when it belongs to `userId`. For a reader
+ * that must not take a second connection while the caller already holds one (T-924 consent check).
+ * Never returns another user's transaction, a system transaction or a closed one.
+ */
+export function currentUserTx(userId: string): Tx | undefined {
+  const open = userTx.getStore();
+  return open?.userId === userId && storage.getStore()?.kind === 'user' ? open.tx : undefined;
 }
 
 /**

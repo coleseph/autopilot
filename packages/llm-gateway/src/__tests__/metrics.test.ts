@@ -2,6 +2,7 @@
  * T-718 section 3.3: every gateway call is counted by model family and a closed outcome, and
  * timed. The full model id, the route input and the user never become attributes.
  */
+import { allowAllConsent } from '../testing.js';
 import {
   EmfMetricExporter,
   initMetrics,
@@ -42,6 +43,7 @@ describe('gateway call metrics (T-718 3.3)', () => {
   it('counts ok, refused and budget-refused calls and times each', async () => {
     const answers = [reply({ answer: 'a' }), reply({}, { stopReason: 'refusal' })];
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => answers.shift() ?? reply({ answer: 'a' })),
       ledger: createMemoryLedger(),
       limits: { userDailyMicros: 1e12, routeDailyMicros: {}, defaultRouteDailyMicros: 1e12 },
@@ -51,6 +53,7 @@ describe('gateway call metrics (T-718 3.3)', () => {
       gateway.run(userRoute, { userId: USER_A }, { question: 'q2', facts: [] }),
     ).rejects.toMatchObject({ code: 'refused' });
     const poor = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => reply({ answer: 'a' })),
       ledger: createMemoryLedger(),
       limits: { userDailyMicros: 1, routeDailyMicros: {}, defaultRouteDailyMicros: 1e12 },

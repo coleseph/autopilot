@@ -1,5 +1,5 @@
 {
-  "id": "0a4b2064-7e04-4b61-8da3-bb9615f5cbc8",
+  "id": "519491c0-5e93-4050-be70-fcf84e281dad",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -645,6 +645,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "ai_consent": {
+          "name": "ai_consent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_consent_version": {
+          "name": "ai_consent_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_consent_at": {
+          "name": "ai_consent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -700,6 +718,10 @@
         "users_status_ck": {
           "name": "users_status_ck",
           "value": "\"users\".\"status\" in ('active', 'disabled', 'pending_deletion')"
+        },
+        "users_ai_consent_ck": {
+          "name": "users_ai_consent_ck",
+          "value": "(\"users\".\"ai_consent\" is null and \"users\".\"ai_consent_version\" is null and \"users\".\"ai_consent_at\" is null) or (\"users\".\"ai_consent\" in ('granted', 'declined') and \"users\".\"ai_consent_version\" >= 1 and \"users\".\"ai_consent_at\" is not null)"
         }
       },
       "isRLSEnabled": false

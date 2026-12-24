@@ -5,6 +5,7 @@
  * model is a scripted transport behind the real gateway, so validation, quote location and the
  * deterministic detector run exactly as in production.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   ensureJobSources,
   importTitleCatalog,
@@ -193,7 +194,11 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
 
   it('enriches a new job with two model calls and normalizes it', async () => {
     const t = scripted(() => GOOD);
-    const gateway = createGateway({ transport: t, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: t,
+      ledger: createMemoryLedger(),
+    });
     const summary = await runEnrichPass({ data, gateway });
     expect(summary).toMatchObject({
       claimed: 1,
@@ -248,7 +253,11 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     const t = scripted(() => GOOD);
     const s = await runEnrichPass({
       data,
-      gateway: createGateway({ transport: t, ledger: createMemoryLedger() }),
+      gateway: createGateway({
+        consent: allowAllConsent(),
+        transport: t,
+        ledger: createMemoryLedger(),
+      }),
     });
     expect(s.claimed).toBe(0);
     expect(t.calls).toEqual({});
@@ -259,7 +268,11 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     const t = scripted(() => GOOD);
     const s = await runEnrichPass({
       data,
-      gateway: createGateway({ transport: t, ledger: createMemoryLedger() }),
+      gateway: createGateway({
+        consent: allowAllConsent(),
+        transport: t,
+        ledger: createMemoryLedger(),
+      }),
     });
     expect(s).toMatchObject({ claimed: 1, enriched: 1, cacheHits: 1, modelCalls: 0 });
     expect(t.calls).toEqual({});
@@ -284,7 +297,11 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     }));
     const s = await runEnrichPass({
       data,
-      gateway: createGateway({ transport: t, ledger: createMemoryLedger() }),
+      gateway: createGateway({
+        consent: allowAllConsent(),
+        transport: t,
+        ledger: createMemoryLedger(),
+      }),
     });
     expect(s).toMatchObject({ enriched: 1, modelCalls: 2 });
     const after = await row('j1');
@@ -310,7 +327,11 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     const t = scripted(() => GOOD);
     const s = await runEnrichPass({
       data,
-      gateway: createGateway({ transport: t, ledger: createMemoryLedger() }),
+      gateway: createGateway({
+        consent: allowAllConsent(),
+        transport: t,
+        ledger: createMemoryLedger(),
+      }),
     });
     expect(s).toMatchObject({ claimed: 1, cacheHits: 1, modelCalls: 0 });
     const after = await row('j2');
@@ -327,7 +348,11 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     await upsert(0, [job({ externalId: 'r1', descriptionText: text })]);
     await upsert(1, [job({ externalId: 'r2', descriptionText: text })]);
     const t = scripted(() => GOOD);
-    const gateway = createGateway({ transport: t, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: t,
+      ledger: createMemoryLedger(),
+    });
     const [a, b] = await Promise.all([
       runEnrichPass({ data, gateway }, { limit: 1 }),
       runEnrichPass({ data, gateway }, { limit: 1 }),
@@ -353,7 +378,11 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
           usage: USAGE,
         }),
     };
-    const gateway = createGateway({ transport: bad, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: bad,
+      ledger: createMemoryLedger(),
+    });
     const first = await runEnrichPass({ data, gateway });
     expect(first.retried).toEqual({ schema_invalid: 1 });
     let r = await row('f1');
@@ -368,6 +397,7 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     await upsert(0, [job({ externalId: 'b1', descriptionText: `${POSTING}\nBudget posting.` })]);
     const t = scripted(() => GOOD);
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: t,
       ledger: createMemoryLedger(),
       limits: {
@@ -389,11 +419,16 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     let budget = 0;
     const t = scripted(() => GOOD);
     const spent = createGateway({
+      consent: allowAllConsent(),
       transport: t,
       ledger: createMemoryLedger(),
       limits: { userDailyMicros: 1, routeDailyMicros: {}, defaultRouteDailyMicros: 1 },
     });
-    const open = createGateway({ transport: t, ledger: createMemoryLedger() });
+    const open = createGateway({
+      consent: allowAllConsent(),
+      transport: t,
+      ledger: createMemoryLedger(),
+    });
     const gateway = {
       run: (...a: Parameters<typeof open.run>) => (budget++ === 0 ? spent : open).run(...a),
     } as typeof open;
@@ -418,7 +453,11 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     const t = scripted(() => GOOD);
     await runEnrichPass({
       data,
-      gateway: createGateway({ transport: t, ledger: createMemoryLedger() }),
+      gateway: createGateway({
+        consent: allowAllConsent(),
+        transport: t,
+        ledger: createMemoryLedger(),
+      }),
     });
     expect((await row('c1'))['enrich_status']).toBe('skipped');
     expect(t.calls).toEqual({});
@@ -433,7 +472,11 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     }));
     await runEnrichPass({
       data,
-      gateway: createGateway({ transport: t, ledger: createMemoryLedger() }),
+      gateway: createGateway({
+        consent: allowAllConsent(),
+        transport: t,
+        ledger: createMemoryLedger(),
+      }),
     });
     const ko = await tdb.pool.query(
       "SELECT kind FROM job_knockouts k JOIN jobs j ON j.id = k.job_id WHERE j.external_id = 'i1'",
@@ -453,7 +496,11 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     const t = scripted(() => GOOD);
     const s = await runEnrichPass({
       data,
-      gateway: createGateway({ transport: t, ledger: createMemoryLedger() }),
+      gateway: createGateway({
+        consent: allowAllConsent(),
+        transport: t,
+        ledger: createMemoryLedger(),
+      }),
     });
     expect(s).toMatchObject({ enriched: 1, modelCalls: 0 });
     const r = await row('n1');
@@ -472,7 +519,11 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     const perJob = async (tag: string, combinedRoute: boolean) => {
       await upsert(1, corpus(tag));
       const t = scripted(() => GOOD);
-      const gateway = createGateway({ transport: t, ledger: createMemoryLedger() });
+      const gateway = createGateway({
+        consent: allowAllConsent(),
+        transport: t,
+        ledger: createMemoryLedger(),
+      });
       const summary = await runEnrichPass(
         { data, gateway, ...(combinedRoute ? { combinedRoute } : {}) },
         { enrichAll: true },

@@ -2,6 +2,7 @@
  * rerankMatches (T-309 part 3): routing entry, S1 per-user cache, injection set. Replay responses
  * come from the set's own `response` fields until T-113's nightly live eval records real ones.
  */
+import { allowAllConsent } from '../testing.js';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it as vitestIt } from 'vitest';
 import { createGateway } from '../gateway.js';
@@ -47,6 +48,7 @@ describe('rerankMatches route', () => {
   it.each(cases.map((c) => [c.name, c] as const))('%s', async (_, c) => {
     const seen: string[] = [];
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport((req) => {
         seen.push(req.user);
         return reply(c.response);
@@ -64,6 +66,7 @@ describe('rerankMatches route', () => {
   it('caches per user only', async () => {
     const t = fakeTransport(() => reply({ results: [] }));
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: t,
       ledger: createMemoryLedger(),
       cache: createMemoryCache(),

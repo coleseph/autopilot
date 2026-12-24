@@ -36,6 +36,7 @@ Every app and package, with what it may import. The table is generated from `too
 | `apps/admin` | Support console: audited, ticketed staff actions with no standing data access (T-512) | `ats-core`, `config`, `contracts`, `db`, `observability` |
 | `apps/api` | Fastify API: routes, services, repositories; the only writer of user data | `agents`, `ats-adapters`, `ats-core`, `billing`, `config`, `contracts`, `core`, `crypto`, `db`, `documents`, `files`, `inbox`, `intents`, `kv`, `observability` |
 | `apps/extension` | MV3 browser extension: content scripts per ATS and the review panel; never submits | `ats-adapters`, `ats-core`, `contracts` |
+| `apps/mobile` | Expo (React Native) phone app: a viewing and approving companion, never submits an application (T-903) | `app-client`, `contracts`, `core` |
 | `apps/runner` | Headless-browser runner for the Auto lane (off by default) and the soak harness | `ats-adapters`, `ats-core`, `contracts` |
 | `apps/web` | Next.js UI: renders and forwards to the API; no business logic (ADR-0029) | `app-client`, `contracts`, `core`, `db`, `llm-gateway`, `observability`, `ui` |
 | `apps/workers` | Worker processes per role: discovery, enrichment, matching, drafting, inbox, privacy, billing | `agents`, `ats-adapters`, `ats-core`, `billing`, `config`, `contracts`, `core`, `crypto`, `db`, `documents`, `evals`, `files`, `inbox`, `intents`, `kv`, `llm-gateway`, `observability`, `sources`, `speech` |

@@ -1,3 +1,4 @@
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -115,6 +116,7 @@ describe('gateway model (no tools, enum output)', () => {
 
   it('runs the classifyEmail route as the mailbox owner', async () => {
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: reply('{"category":"recruiter_outreach","confidence":0.9}'),
       ledger: createMemoryLedger(),
     });
@@ -125,6 +127,7 @@ describe('gateway model (no tools, enum output)', () => {
 
   it('an off-enum answer is a schema failure and leaves mail untouched', async () => {
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: reply('{"category":"delete","confidence":1}'),
       ledger: createMemoryLedger(),
     });

@@ -6,6 +6,7 @@
  */
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { originIt } from '@autopilot/observability/testing';
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { randomUUID } from 'node:crypto';
 import { insertInterviewItem, listStories, type DataAccess } from '@autopilot/db';
 import {
@@ -106,7 +107,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 prep pack workflow', () => {
     refusalCategory: null,
   });
   const gatewayWith = (reply: Reply) =>
-    createGateway({ transport: scripted(seen, reply), ledger: createMemoryLedger() });
+    createGateway({
+      consent: allowAllConsent(),
+      transport: scripted(seen, reply),
+      ledger: createMemoryLedger(),
+    });
 
   beforeAll(async () => {
     tdb = await createTestDatabase();

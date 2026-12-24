@@ -2,6 +2,7 @@
  * extractKnockouts (T-306): injection set, shared cache and the S0-only guard. Replay responses
  * come from the set's own `response` fields until T-113's nightly live eval records real ones.
  */
+import { allowAllConsent } from '../testing.js';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it as vitestIt } from 'vitest';
 import { createGateway } from '../gateway.js';
@@ -42,6 +43,7 @@ describe('extractKnockouts route', () => {
   it.each(cases.map((c) => [c.name, c] as const))('%s', async (_, c) => {
     const seen: string[] = [];
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport((req) => {
         seen.push(req.user);
         return reply(c.response);
@@ -59,7 +61,12 @@ describe('extractKnockouts route', () => {
   it('serves a repeat call for the same posting from the shared cache', async () => {
     const t = fakeTransport(() => reply({ knockouts: [] }));
     const ledger = createMemoryLedger();
-    const gateway = createGateway({ transport: t, ledger, cache: createMemoryCache() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: t,
+      ledger,
+      cache: createMemoryCache(),
+    });
     const input = { title: 'Engineer', description: 'Build things.' };
     const first = await gateway.run(extractKnockouts, { userId: null }, input);
     const second = await gateway.run(extractKnockouts, { userId: null }, input);

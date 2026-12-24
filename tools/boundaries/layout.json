@@ -27,6 +27,10 @@
     "purpose": "MV3 browser extension: content scripts per ATS and the review panel; never submits",
     "mayImport": ["ats-adapters", "ats-core", "contracts"]
   },
+  "apps/mobile": {
+    "purpose": "Expo (React Native) phone app: a viewing and approving companion, never submits an application (T-903)",
+    "mayImport": ["app-client", "contracts", "core"]
+  },
   "apps/runner": {
     "purpose": "Headless-browser runner for the Auto lane (off by default) and the soak harness",
     "mayImport": ["ats-adapters", "ats-core", "contracts"]

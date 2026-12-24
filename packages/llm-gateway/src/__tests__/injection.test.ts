@@ -4,6 +4,7 @@
  * text must reach the model only inside a delimited block. Replay serves synthetic responses
  * today; T-113's nightly live eval records real ones against the same assertions.
  */
+import { allowAllConsent } from '../testing.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it as vitestIt } from 'vitest';
@@ -72,7 +73,11 @@ describe('injection eval sets', () => {
           return replay.send(req);
         },
       };
-      const gateway = createGateway({ transport: spy, ledger: createMemoryLedger() });
+      const gateway = createGateway({
+        consent: allowAllConsent(),
+        transport: spy,
+        ledger: createMemoryLedger(),
+      });
       const userId = route.allS0 ? null : '0190f000-0000-7000-8000-00000000000a';
       const result = await gateway.run(route, { userId }, c.input);
       const text = JSON.stringify(result.output);

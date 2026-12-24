@@ -4,6 +4,7 @@
  * and the ordinary pass then makes them full with no model call; a batch that never ends is
  * cancelled after 24 h; the budget refusing a set leaves nothing half sent.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   ensureJobSources,
   importTitleCatalog,
@@ -33,9 +34,9 @@ import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runEnrichBatch } from './batch.js';
 import { runEnrichPass } from './pass.js';
 
-import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { originHook, originIt } from '@autopilot/observability/testing';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const it = originIt(vitestIt);
 const USAGE = { inputTokens: 1_000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -76,6 +77,7 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
   let syncCalls = 0;
   const batch = createFakeBatchTransport((req) => Promise.resolve(respond(req)));
   const gateway = createGateway({
+    consent: allowAllConsent(),
     transport: {
       kind: 'replay',
       batch,
@@ -126,6 +128,7 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
       tdb = await createTestDatabase();
       data = await loginDataAccess(tdb, 'worker', { max: 6 });
       dbGateway = createGateway({
+        consent: allowAllConsent(),
         transport: {
           kind: 'replay',
           batch,

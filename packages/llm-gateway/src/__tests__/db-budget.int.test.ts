@@ -3,6 +3,7 @@
  * processes. They share one atomic budget (AC 1, AC 2) and one shared response cache (AC 2),
  * and the shared cache holds only all-S0 route output (AC 4).
  */
+import { allowAllConsent } from '../testing.js';
 import { type DataAccessHandle } from '@autopilot/db';
 import {
   createTestDatabase,
@@ -50,6 +51,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-712 database budgets and shared c
     let worst = 0;
     const store = createMemoryBudget({ userSpent: () => Promise.resolve(0) });
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => ok),
       ledger: createMemoryLedger(),
       budget: {
@@ -82,6 +84,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-712 database budgets and shared c
     };
     const make = (data: DataAccessHandle): Gateway =>
       createGateway({
+        consent: allowAllConsent(),
         transport,
         ledger: createMemoryLedger(),
         budget: createDbBudget(data),
@@ -135,6 +138,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-712 database budgets and shared c
     const limits = { userDailyMicros: 1e6, routeDailyMicros: {}, defaultRouteDailyMicros: 1e9 };
     const make = (data: DataAccessHandle): Gateway =>
       createGateway({
+        consent: allowAllConsent(),
         transport,
         ledger: createMemoryLedger(),
         budget: createDbBudget(data),

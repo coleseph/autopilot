@@ -1,4 +1,5 @@
 /** Golden replay test (AC 3): replay serves committed fixtures deterministically, offline. */
+import { allowAllConsent } from '../testing.js';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,6 +20,7 @@ const FIXTURES = fileURLToPath(new URL('../../fixtures', import.meta.url));
 describe('replay mode', () => {
   it('serves the golden fixture for extractRequirements, identically on every run', async () => {
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: createReplayTransport(FIXTURES),
       ledger: createMemoryLedger(),
     });
@@ -31,7 +33,11 @@ describe('replay mode', () => {
 
   it('a missing fixture is a typed replay_miss, never a network call', async () => {
     const ledger = createMemoryLedger();
-    const gateway = createGateway({ transport: createReplayTransport(FIXTURES), ledger });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: createReplayTransport(FIXTURES),
+      ledger,
+    });
     const input = { ...GOLDEN_INPUT, title: 'Something not recorded' };
     await expect(gateway.run(extractRequirements, { userId: null }, input)).rejects.toMatchObject({
       code: 'replay_miss',
@@ -43,11 +49,13 @@ describe('replay mode', () => {
     const dir = mkdtempSync(join(tmpdir(), 'llm-fixtures-'));
     const live = fakeTransport(() => reply(GOLDEN_OUTPUT));
     const recorder = createGateway({
+      consent: allowAllConsent(),
       transport: createRecordTransport(dir, live),
       ledger: createMemoryLedger(),
     });
     const recorded = await recorder.run(extractRequirements, { userId: null }, GOLDEN_INPUT);
     const replayer = createGateway({
+      consent: allowAllConsent(),
       transport: createReplayTransport(dir),
       ledger: createMemoryLedger(),
     });

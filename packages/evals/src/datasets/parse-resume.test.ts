@@ -4,6 +4,7 @@
  * the validator keeps every role, date and fact of the ideal outputs, and nothing S3 or contact-shaped
  * from a resume reaches the gateway's request.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   normalizeLoose,
   validateProposal,
@@ -152,7 +153,11 @@ describe('model input carries no contact or S3 values (T-203 section 9)', () => 
         });
       },
     };
-    const gateway = createGateway({ transport, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createMemoryLedger(),
+    });
     await gateway.run(parseResume, { userId: USER }, { resume: c.redaction.text });
     expect(seen).toHaveLength(1);
     const payload = JSON.stringify(seen[0]);

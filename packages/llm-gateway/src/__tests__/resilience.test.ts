@@ -1,5 +1,6 @@
 /** T-712 AC 3: typed retries, Retry-After, the overload breaker and the concurrency limit. */
 import { describe, expect, it as vitestIt } from 'vitest';
+import { allowAllConsent } from '../testing.js';
 import { LlmGatewayError } from '../errors.js';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
@@ -31,6 +32,7 @@ function harness(fail: (n: number) => LlmGatewayError | null) {
   let clock = 0;
   const breaker = createBreaker({ threshold: 5, openMs: 30_000 }, () => clock);
   const gateway = createGateway({
+    consent: allowAllConsent(),
     transport,
     ledger,
     breaker,

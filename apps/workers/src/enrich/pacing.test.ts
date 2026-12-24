@@ -4,6 +4,7 @@
  * fixed usage and a fake clock. Pacing must keep the day under its limit, drain the in-demand
  * backlog, and never let an `over_budget` error reach the pass.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   ROUTING_TABLE,
   createGateway,
@@ -111,6 +112,7 @@ describe('AC 4 simulation: 14 days at $50 a day', () => {
       },
     };
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport,
       ledger,
       routeSpend,

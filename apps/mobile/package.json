@@ -1,0 +1,34 @@
+{
+  "name": "@autopilot/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "jest --passWithNoTests",
+    "export:check": "EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 expo export --platform android --output-dir /tmp/autopilot-mobile-export"
+  },
+  "dependencies": {
+    "@autopilot/contracts": "workspace:*",
+    "@autopilot/core": "workspace:*",
+    "expo": "~58.1.5",
+    "expo-constants": "~58.0.16",
+    "expo-linking": "~58.0.18",
+    "expo-router": "~58.1.2",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0"
+  },
+  "devDependencies": {
+    "@react-native/jest-preset": "~0.88.2",
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "^30.0.0",
+    "@types/react": "^19.2.0",
+    "jest": "^30.0.0",
+    "jest-expo": "~58.0.18",
+    "react-server-dom-webpack": "~19.3.0",
+    "test-renderer": "1.3.0"
+  }
+}

@@ -1,4 +1,5 @@
 /** T-713 part 3 over Postgres: a batch takes one 25-hour shared hold and settles at the batch price. */
+import { allowAllConsent } from '../testing.js';
 import { type DataAccessHandle } from '@autopilot/db';
 import {
   createTestDatabase,
@@ -35,6 +36,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 database batch holds', () => 
   it('holds once for 25 hours, caps open batches at two, and settles the batch-priced cost', async () => {
     const batch = createFakeBatchTransport(() => Promise.resolve(reply({ knockouts: ['x'] })));
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: { kind: 'replay', batch, send: () => Promise.reject(new Error('no')) },
       ledger: createMemoryLedger(),
       budget: createDbBudget(data),

@@ -37,7 +37,7 @@ describe('defineRoute registration rules', () => {
       reg((a) => {
         defineRoute(a, c, { handler: ok });
       }),
-    ).rejects.toThrow(/only the web audience/);
+    ).rejects.toThrow(/web audience and otherwise only mobile/);
   });
 
   it('rejects owner route without ownership fn', async () => {
