@@ -8,6 +8,7 @@ import {
   MIGRATOR_LOGIN,
   SECRETS_BY_SERVICE,
 } from '../src/constructs/compute.js';
+import { SECRET_ENV } from '../src/constructs/service-env.js';
 import { IMAGE_NAMES, parseImageDigests } from '../src/constructs/registry.js';
 import { asArray, build, GMAIL_CONTEXT, TEST_CONTEXT, TEST_IMAGES } from './helpers.js';
 
@@ -131,8 +132,8 @@ describe('one database login per task role (T-702 section 6)', () => {
 });
 
 describe('secrets by service (T-702 5.1)', () => {
-  it('web and the scanner inject none; admin only the staff sign-in and its session seal', () => {
-    expect(SECRETS_BY_SERVICE.web).toEqual([]);
+  it('web injects only the client-assertion key (T-802); the scanner none; admin only the staff sign-in and its session seal', () => {
+    expect(SECRETS_BY_SERVICE.web).toEqual(['client-assertion-key']);
     expect(SECRETS_BY_SERVICE.scanner).toEqual([]);
     expect([...SECRETS_BY_SERVICE.admin].sort()).toEqual([
       'admin-session-secret',
@@ -140,6 +141,47 @@ describe('secrets by service (T-702 5.1)', () => {
     ]);
     for (const s of ['api', 'workers', 'privacyWorkers'] as const)
       expect(SECRETS_BY_SERVICE[s]).not.toContain('admin-session-secret');
+  });
+});
+
+describe('client-assertion key (T-802 binding condition 1)', () => {
+  it('is its own secret, readable by the web and API execution roles only', () => {
+    const readers = (Object.keys(SECRETS_BY_SERVICE) as (keyof typeof SECRETS_BY_SERVICE)[]).filter(
+      (s) => SECRETS_BY_SERVICE[s].includes('client-assertion-key'),
+    );
+    expect(readers.sort()).toEqual(['api', 'web']);
+  });
+
+  it('is injected as nothing but CLIENT_ASSERTION_KEYS, and no other field shares its secret', () => {
+    for (const svc of ['api', 'web'] as const)
+      expect(
+        SECRET_ENV[svc].filter((f) => f.secret === 'client-assertion-key').map((f) => f.name),
+      ).toEqual(['CLIENT_ASSERTION_KEYS']);
+    for (const svc of ['workers', 'privacyWorkers', 'admin'] as const)
+      expect(SECRET_ENV[svc].some((f) => f.secret === 'client-assertion-key')).toBe(false);
+    for (const svc of ['api', 'web'] as const)
+      for (const f of SECRET_ENV[svc])
+        if (f.name === 'CLIENT_ASSERTION_KEYS') expect(f.secret).toBe('client-assertion-key');
+  });
+});
+
+describe('web task reachability (T-802 review condition 2)', () => {
+  it('the web security group takes ingress only from the load balancer group: the rightmost X-Forwarded-For entry is then the ALB', () => {
+    const webSg = (v: unknown): boolean => JSON.stringify(v).includes('ComputeWebSg');
+    const rules = Object.values(prod.findResources('AWS::EC2::SecurityGroupIngress')).map(
+      (r) => (r as { Properties: Record<string, unknown> }).Properties,
+    );
+    const toWeb = rules.filter((p) => webSg(p.GroupId));
+    expect(toWeb.length).toBeGreaterThan(0);
+    for (const p of toWeb) {
+      expect(p.CidrIp).toBeUndefined();
+      expect(p.CidrIpv6).toBeUndefined();
+      expect(JSON.stringify(p.SourceSecurityGroupId)).toContain('EdgeSg');
+    }
+    const sg = Object.entries(prod.findResources('AWS::EC2::SecurityGroup')).find(([id]) =>
+      id.startsWith('ComputeWebSg'),
+    )?.[1] as { Properties: { SecurityGroupIngress?: unknown } } | undefined;
+    expect(sg?.Properties.SecurityGroupIngress).toBeUndefined();
   });
 });
 

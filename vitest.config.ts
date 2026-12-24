@@ -38,7 +38,19 @@ export default defineConfig({
             'fixtures/**/test/e2e/**',
             'apps/web/e2e/**',
             '**/*.system.test.ts',
+            'packages/app-client/**',
           ],
+        },
+      },
+      {
+        // T-904: the shared client package must run on Hermes, which has no Node or DOM globals. Its
+        // tests run with those globals trapped (packages/app-client/test/hermes-trap.ts), and the
+        // same files are rerun under jest-expo by T-908.
+        test: {
+          name: 'app-client',
+          include: ['packages/app-client/**/*.test.ts'],
+          exclude,
+          setupFiles: ['packages/app-client/test/hermes-trap.ts'],
         },
       },
       {

@@ -33,7 +33,7 @@
   },
   "apps/web": {
     "purpose": "Next.js UI: renders and forwards to the API; no business logic (ADR-0029)",
-    "mayImport": ["contracts", "core", "db", "llm-gateway", "observability", "ui"]
+    "mayImport": ["app-client", "contracts", "core", "db", "llm-gateway", "observability", "ui"]
   },
   "apps/workers": {
     "purpose": "Worker processes per role: discovery, enrichment, matching, drafting, inbox, privacy, billing",
@@ -62,6 +62,10 @@
   "packages/agents": {
     "purpose": "Draft-only agents (outreach and others) with kill switches and per-run budgets",
     "mayImport": ["config", "core", "db", "llm-gateway", "observability", "sources"]
+  },
+  "packages/app-client": {
+    "purpose": "Platform-neutral client shared by web and mobile: transport port, outcomes, view models",
+    "mayImport": ["contracts", "core"]
   },
   "packages/ats-adapters": {
     "purpose": "Per-ATS adapters (Greenhouse, Lever, Ashby): form parsing and field mapping",
