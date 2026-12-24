@@ -3,14 +3,14 @@
 Every service connects to RDS as its own login role with a 15-minute IAM token instead of a password.
 Design: docs/design/T-702.md section 6.
 
-| Service           | Login role                 | Group role it inherits                                                   |
-| ----------------- | -------------------------- | ------------------------------------------------------------------------ |
-| api               | `autopilot_app_login`      | `autopilot_app`                                                          |
-| workers (general) | `autopilot_worker_login`   | `autopilot_worker`                                                       |
-| workers (privacy) | `autopilot_privacy_login`  | `autopilot_worker`                                                       |
-| workers (gmail)   | `autopilot_gmail_login`    | `autopilot_gmail` (and `autopilot_worker` until the CO-28 contract step) |
-| admin             | `autopilot_support_login`  | `autopilot_support`                                                      |
-| migrate task      | `autopilot_migrator_login` | `autopilot_migrator`                                                     |
+| Service           | Login role                 | Group role it inherits |
+| ----------------- | -------------------------- | ---------------------- |
+| api               | `autopilot_app_login`      | `autopilot_app`        |
+| workers (general) | `autopilot_worker_login`   | `autopilot_worker`     |
+| workers (privacy) | `autopilot_privacy_login`  | `autopilot_worker`     |
+| workers (gmail)   | `autopilot_gmail_login`    | `autopilot_gmail`      |
+| admin             | `autopilot_support_login`  | `autopilot_support`    |
+| migrate task      | `autopilot_migrator_login` | `autopilot_migrator`   |
 
 The api, general, privacy and admin logins are created by migration 0057, and the gmail login by the
 CO-18 migration (`co18_gmail_login`); each is given `rds_iam` where that role exists. The migrator
@@ -31,10 +31,12 @@ autopilot_app`, so the Gmail worker's per-user budget and ledger run as `autopil
 reaches its `dbos` schema through the login's own membership, so the migrate task runs `DBOS.migrate`
 for `autopilot_gmail` as well as `autopilot_worker`.
 
-Expand and contract. This step (expand) creates the role and adds the login to it while the login keeps
-`autopilot_worker`. The contract migration, after this has deployed and the Gmail fleet has run on it,
-drops `autopilot_worker` from the login (`REVOKE autopilot_worker FROM autopilot_gmail_login`), and the
-membership test above changes to `autopilot_gmail` only.
+Expand and contract. The expand migration (`co28_gmail_group`) created the role and added the login to it
+while the login kept `autopilot_worker`. The contract migration (`co28_gmail_contract`) revokes
+`autopilot_worker` from the login, after the expand has deployed and the Gmail fleet has run on it.
+The login is then in `autopilot_gmail` only, cannot `SET ROLE autopilot_worker`, and a test pins that
+what it holds directly equals the role's allowlist. To roll back the contract step, run
+`GRANT autopilot_worker TO autopilot_gmail_login`.
 
 ## Service settings
 
