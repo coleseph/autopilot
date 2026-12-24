@@ -4,6 +4,21 @@ const exclude = ['**/node_modules/**', '**/dist/**', 'tools/boundaries/fixtures/
 
 export default defineConfig({
   test: {
+    // T-808: `pnpm test:coverage` and `pnpm test:integration:coverage` write coverage-final.json per
+    // project; tools/ci/coverage.ts merges them and enforces the floors in coverage-floors.json.
+    coverage: {
+      provider: 'v8',
+      reporter: ['json'],
+      include: ['apps/*/src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
+      exclude: [
+        '**/*.test.{ts,tsx}',
+        '**/*.d.ts',
+        '**/__tests__/**',
+        '**/test/**',
+        '**/test-support/**',
+        '**/fixtures/**',
+      ],
+    },
     projects: [
       {
         // The web app's tsconfig keeps JSX for Next; tests render it with the automatic runtime.
