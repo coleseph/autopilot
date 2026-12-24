@@ -448,6 +448,27 @@ export const OUTBOX_PAYLOADS = {
 export type OutboxTopic = keyof typeof OUTBOX_PAYLOADS;
 export const OUTBOX_TOPICS = Object.keys(OUTBOX_PAYLOADS) as OutboxTopic[];
 export type OutboxPayload<T extends OutboxTopic> = z.infer<(typeof OUTBOX_PAYLOADS)[T]>;
+/** What a caller supplies: the topic's ids and enums. `enqueueOutbox` adds the trace carrier itself (T-805). */
+export type OutboxPayloadInput<T extends OutboxTopic> = Omit<OutboxPayload<T>, 'trace'>;
+
+/**
+ * The schemas `enqueueOutbox` writes with (T-805 section 4): the read schemas above, plus a trace
+ * carrier that must be present. Reads keep `trace` optional for the 7-day outbox retention window,
+ * because rows written before this change have none; a contract PR after one release plus 7 days
+ * folds the two together (tracked in the security register).
+ */
+export const OUTBOX_PAYLOADS_WRITE = Object.fromEntries(
+  OUTBOX_TOPICS.map((topic) => {
+    const read: z.ZodType<Record<string, unknown>> = OUTBOX_PAYLOADS[topic];
+    return [
+      topic,
+      read.refine((p) => p['trace'] !== undefined, {
+        error: 'trace is required',
+        path: ['trace'],
+      }),
+    ];
+  }),
+) as { [T in OutboxTopic]: z.ZodType<OutboxPayload<T>> };
 
 /** Days without any signal before a submitted application becomes `ghosted`. */
 export const GHOST_AFTER_DAYS = 30;

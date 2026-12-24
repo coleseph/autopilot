@@ -3,6 +3,7 @@
  * subscription's own context, skips what does not open, deletes subscriptions the push service
  * reports gone, and delivers a needs_you notification to every device once.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { LocalKms } from '@autopilot/crypto';
 import { enqueueOutbox, type DataAccess } from '@autopilot/db';
@@ -147,6 +148,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 push targets and delivery', (
     const key = `test:${randomUUID()}`;
     await data.withUserTx(user, (tx) =>
       enqueueOutbox(tx, {
+        trace: testTraceOrigin(),
         userId: user,
         topic: 'notify.needs_you',
         idempotencyKey: key,

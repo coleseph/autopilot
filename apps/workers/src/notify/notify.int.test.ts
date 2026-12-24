@@ -2,6 +2,7 @@
  * T-509 integration (real Postgres 16): AC 1 no duplicate notifications under retries and
  * outbox redelivery, quiet-hour deferral, digest, preferences, S2 hygiene.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { enqueueOutbox, type DataAccess } from '@autopilot/db';
 import {
@@ -37,10 +38,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-509 notifications', () => {
     const key = `test:${randomUUID()}`;
     await data.withUserTx(user, (tx) =>
       enqueueOutbox(tx, {
+        trace: testTraceOrigin(),
         userId: user,
         topic,
         idempotencyKey: key,
-        payload: { applicationId: appId, userId: user, ...extra } as never,
+        payload: { applicationId: appId, userId: user, ...extra },
       }),
     );
     return key;
@@ -118,6 +120,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-509 notifications', () => {
     const key = `export_ready:${exportId}`;
     await data.withUserTx(user, (tx) =>
       enqueueOutbox(tx, {
+        trace: testTraceOrigin(),
         userId: user,
         topic: 'notify.export_ready',
         idempotencyKey: key,

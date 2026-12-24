@@ -12,7 +12,14 @@
  * Every lease operation after the claim (extend, release, settle) is fenced on the claim's
  * `lease_id`; a stale claim's operations are no-ops and report that the lease was lost.
  */
-import { OUTBOX_PAYLOADS, type OutboxPayload, type OutboxTopic } from '@autopilot/contracts';
+import {
+  OUTBOX_PAYLOADS,
+  OUTBOX_PAYLOADS_WRITE,
+  type OutboxPayload,
+  type OutboxPayloadInput,
+  type OutboxTopic,
+  type TraceOrigin,
+} from '@autopilot/contracts';
 import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { outbox } from './schema/platform.js';
 import type { Tx } from './tx.js';
@@ -39,20 +46,26 @@ export const OUTBOX_MAX_ATTEMPTS = 8;
 
 /**
  * Insert one message. Payload is validated (ids and enums only); a repeated key is a no-op.
- * Returns whether a new row was written.
+ * Returns whether a new row was written. `trace` is required (T-805): its carrier is written to
+ * `payload.trace`, so the workflow this row starts joins the trace of the work that queued it. A
+ * caller never puts a carrier in the payload itself.
  */
 export async function enqueueOutbox<T extends OutboxTopic>(
   tx: Tx,
   message: {
     userId: string;
     topic: T;
-    payload: OutboxPayload<T>;
+    payload: OutboxPayloadInput<T>;
+    trace: TraceOrigin;
     idempotencyKey: string;
     /** Not claimable before this time (T-510 CO-21 held-notice summary). Absent means now. */
     availableAt?: Date;
   },
 ): Promise<boolean> {
-  const payload: unknown = OUTBOX_PAYLOADS[message.topic].parse(message.payload);
+  const payload: unknown = OUTBOX_PAYLOADS_WRITE[message.topic].parse({
+    ...message.payload,
+    trace: message.trace.carrier,
+  });
   const rows = await tx
     .insert(outbox)
     .values({
