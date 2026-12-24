@@ -28,6 +28,10 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      security-events: write
+    env:
+      # Pinned by version and digest (checked 2026-12-24, ghcr.io/aquasecurity/trivy 0.77.0 index).
+      TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
     strategy:
       fail-fast: false
       matrix:
@@ -50,3 +54,30 @@ jobs:
         env:
           APP: ${{ matrix.app }}
         run: tools/build/image-check.sh "autopilot-${APP}:ci" "${APP}"
+      # Design section 11: fail on CRITICAL or HIGH with a fix available; ECR scan-on-push is the second
+      # opinion. Trivy runs as a container pinned by digest (no third-party action), against the image
+      # the previous step built. The SARIF run shows everything (code scanning); the gate run skips only
+      # the findings listed, each with an expiry, in .trivyignore.yaml.
+      - name: Scan (Trivy)
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/trivy-cache"
+          trivy() {
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "${RUNNER_TEMP}/trivy-cache:/root/.cache" \
+              -v "${PWD}:/work" -w /work \
+              "${TRIVY_IMAGE}" "$@"
+          }
+          common=(image --scanners vuln --severity 'HIGH,CRITICAL' --ignore-unfixed)
+          trivy "${common[@]}" --format sarif --output "trivy-${APP}.sarif" "autopilot-${APP}:ci"
+          # The first run downloaded the database into the mounted cache; the gate reuses it.
+          trivy "${common[@]}" --skip-db-update --ignorefile .trivyignore.yaml --format table --exit-code 1 "autopilot-${APP}:ci"
+      - name: Upload Trivy results
+        if: ${{ !cancelled() && hashFiles(format('trivy-{0}.sarif', matrix.app)) != '' }}
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: trivy-${{ matrix.app }}.sarif
+          category: trivy-${{ matrix.app }}
