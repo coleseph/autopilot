@@ -9,9 +9,6 @@ import {
   authLinkConfirm,
   authLinkDecline,
   authMe,
-  authSessionsList,
-  authSessionsRevoke,
-  authSessionsRevokeOthers,
   authSignIn,
   authSignOut,
   authStepUpChallenge,
@@ -48,6 +45,7 @@ import { requireStepUp } from '../routing/authz';
 import { defineRoute } from '../routing/defineRoute';
 import { registerExtensionRoutes } from './extension-routes.js';
 import { mobileActor, registerMobileRoutes } from './mobile-routes.js';
+import { registerSessionRoutes } from './session-routes.js';
 
 interface SignInState {
   readonly n: string;
@@ -67,6 +65,11 @@ function webActor(principal: Principal | null): StepUpActor {
     idpUserId: principal.idpUserId,
     authTime: principal.authTime,
   };
+}
+
+function signedIn(principal: Principal | null): Principal {
+  if (principal === null) throw new AppError('unauthenticated', 'Authentication required');
+  return principal;
 }
 
 const methodLabel = (m: AuthMethod): AuthMethod => m;
@@ -277,63 +280,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     },
   });
 
-  defineRoute(app, authSessionsList, {
-    handler: async (ctx) => {
-      const actor = webActor(ctx.principal);
-      const sessions = await s().provider.listSessions(actor.idpUserId);
-      return {
-        items: sessions.map((x) => ({
-          id: x.sid,
-          current: x.sid === actor.sid,
-          createdAt: new Date(x.createdAt * 1000).toISOString(),
-          lastActiveAt: new Date(x.lastActiveAt * 1000).toISOString(),
-          authMethod: x.authMethod,
-          device: deviceLabel(x.userAgent),
-          ipPrefix: ipPrefix(x.ip),
-        })),
-      };
-    },
-  });
-
-  defineRoute(app, authSessionsRevoke, {
-    // Ownership is the provider's: only the caller's own sessions are revocable. Others are 404.
-    ownership: async (_tx, principal, id) =>
-      (await s().provider.listSessions(webActor(principal).idpUserId)).some((x) => x.sid === id),
-    handler: async (ctx) => {
-      const actor = webActor(ctx.principal);
-      await s().provider.revokeSession(ctx.params.sessionId);
-      if (ctx.params.sessionId === actor.sid)
-        for (const c of clearSessionCookies()) ctx.setCookie(c.name, c.value, c.options);
-      await s().audit.record({
-        name: 'auth.session.revoke',
-        userId: actor.userId,
-        traceId: ctx.traceId,
-        subjectId: ctx.params.sessionId,
-        outcome: 'ok',
-      });
-      return { ok: true as const };
-    },
-  });
-
-  defineRoute(app, authSessionsRevokeOthers, {
-    handler: async (ctx) => {
-      const actor = webActor(ctx.principal);
-      const others = (await s().provider.listSessions(actor.idpUserId)).filter(
-        (x) => x.sid !== actor.sid,
-      );
-      for (const x of others) {
-        await s().provider.revokeSession(x.sid);
-        await s().audit.record({
-          name: 'auth.session.revoke',
-          userId: actor.userId,
-          traceId: ctx.traceId,
-          subjectId: x.sid,
-          outcome: 'ok',
-        });
-      }
-      return { revoked: others.length };
-    },
-  });
+  registerSessionRoutes(app, s, webActor);
 
   defineRoute(app, authStepUpChallenge, {
     handler: async (ctx) => ({ challengeId: await startChallenge(s(), webActor(ctx.principal)) }),
@@ -388,7 +335,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   registerMobileRoutes(app, s, webActor);
 
   defineRoute(app, authDevicesList, {
-    handler: async (ctx) => ({ items: await s().pairings.list(webActor(ctx.principal).userId) }),
+    // Web and phone list the same devices; the route's audiences keep the extension out.
+    handler: async (ctx) => ({ items: await s().pairings.list(signedIn(ctx.principal).userId) }),
   });
   defineRoute(app, authDevicesRevoke, {
     ownership: (tx, principal, id) => s().pairings.ownsInTx(tx, principal.userId, id),

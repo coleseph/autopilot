@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract, type Audience, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type Audience, type AuthPolicy } from '../route';
 
 /** Profile (persona) contracts, docs/design/T-202.md section 9. Identity (legal name, phone, address) is never on a profile (S2, AB-07). */
 export const Autonomy = z.enum(['manual', 'one_tap', 'auto']);
@@ -57,7 +57,7 @@ export const profilesList = defineContract({
   path: '/v1/profiles',
   query: strict({ includeArchived: z.enum(['true', 'false']).optional() }),
   response: z.object({ items: z.array(Profile) }),
-  auth: { kind: 'authenticated', audiences: ['web', 'extension'] },
+  auth: withMobile({ kind: 'authenticated', audiences: ['web', 'extension'] }),
 });
 
 export const profilesCreate = defineContract({
@@ -75,7 +75,7 @@ export const profilesCreate = defineContract({
     titles: z.array(ProfileTitleInput).max(10).optional(),
   }),
   response: Profile,
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 export const profilesGet = defineContract({
@@ -84,7 +84,7 @@ export const profilesGet = defineContract({
   path: '/v1/profiles/:profileId',
   params: ProfileParams,
   response: Profile,
-  auth: owner(['web']),
+  auth: withMobile(owner(['web'])),
 });
 
 export const profilesUpdate = defineContract({
@@ -102,7 +102,7 @@ export const profilesUpdate = defineContract({
     contactEmailOverride: ContactEmail.nullable().optional(),
   }),
   response: Profile,
-  auth: owner(['web']),
+  auth: withMobile(owner(['web'])),
 });
 
 export const profilesDuplicate = defineContract({
@@ -111,7 +111,7 @@ export const profilesDuplicate = defineContract({
   path: '/v1/profiles/:profileId/duplicate',
   params: ProfileParams,
   response: Profile,
-  auth: owner(['web']),
+  auth: withMobile(owner(['web'])),
 });
 
 export const profilesArchive = defineContract({
@@ -120,7 +120,7 @@ export const profilesArchive = defineContract({
   path: '/v1/profiles/:profileId/archive',
   params: ProfileParams,
   response: Profile,
-  auth: owner(['web']),
+  auth: withMobile(owner(['web'])),
 });
 
 export const profilesMakeDefault = defineContract({
@@ -129,7 +129,7 @@ export const profilesMakeDefault = defineContract({
   path: '/v1/profiles/:profileId/make-default',
   params: ProfileParams,
   response: Profile,
-  auth: owner(['web']),
+  auth: withMobile(owner(['web'])),
 });
 
 export const profilesTitlesPut = defineContract({
@@ -139,7 +139,7 @@ export const profilesTitlesPut = defineContract({
   params: ProfileParams,
   body: strict({ titles: z.array(ProfileTitleInput).max(10) }),
   response: Profile,
-  auth: owner(['web']),
+  auth: withMobile(owner(['web'])),
 });
 
 const IntentKey = z
@@ -156,7 +156,7 @@ export const profilesOverridesPut = defineContract({
   params: OverrideParams,
   body: strict({ value: z.string().min(1).max(4000) }),
   response: z.object({ intentKey: IntentKey, confirmedAt: z.iso.datetime() }),
-  auth: owner(['web']),
+  auth: withMobile(owner(['web'])),
 });
 
 export const profilesOverridesDelete = defineContract({
@@ -165,7 +165,7 @@ export const profilesOverridesDelete = defineContract({
   path: '/v1/profiles/:profileId/overrides/:intentKey',
   params: OverrideParams,
   response: z.object({ deleted: z.boolean() }),
-  auth: owner(['web']),
+  auth: withMobile(owner(['web'])),
 });
 
 export const ResolutionKind = z.enum([
@@ -201,5 +201,5 @@ export const profilesResolved = defineContract({
     ),
     ignoredOverrides: z.array(z.string()),
   }),
-  auth: owner(['web', 'extension']),
+  auth: withMobile(owner(['web', 'extension'])),
 });
