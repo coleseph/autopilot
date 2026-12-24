@@ -113,6 +113,11 @@ export interface ResolveOutput {
 }
 
 /** Resolve the caller's web session from cookies. Pushes any cookie changes onto `out.cookies`. */
+/** The provider refreshed the sealed session: send the new one back. */
+function refreshedSessionCookie(sealed: string): ResolveOutput['cookies'][number] {
+  return { name: COOKIE.session, value: sealed, options: { maxAgeSeconds: SESSION_ABSOLUTE_S } };
+}
+
 export async function resolveWebSession(
   s: AuthServices,
   cookies: Record<string, string>,
@@ -149,13 +154,7 @@ export async function resolveWebSession(
     await s.provider.revokeSession(session.sid);
     return { kind: 'invalid', reason: 'idle' };
   }
-  if (loaded.refreshedSealed) {
-    out.cookies.push({
-      name: COOKIE.session,
-      value: loaded.refreshedSealed,
-      options: { maxAgeSeconds: SESSION_ABSOLUTE_S },
-    });
-  }
+  if (loaded.refreshedSealed) out.cookies.push(refreshedSessionCookie(loaded.refreshedSealed));
   if (nowS - ctx.seen > SEEN_REFRESH_S || cookies[COOKIE.context] === undefined) {
     ctx = { ...ctx, seen: nowS };
     out.cookies.push(contextCookie(s, ctx));

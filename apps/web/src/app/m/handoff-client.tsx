@@ -159,66 +159,15 @@ function StepUpCard({
   busy,
   run,
 }: CardProps & { readonly step: HandoffStep }) {
-  const [code, setCode] = useState('');
   return (
     <Card>
       <h1>Confirm it is you</h1>
       {error === null ? null : <p role="alert">{error}</p>}
       <p>The Autopilot app on your phone asked to confirm it is you before a sensitive change.</p>
       {step.status === 'code' ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(() => completeStepUpAction(params, step.challengeId, code));
-          }}
-        >
-          <label>
-            Code from your authenticator app{' '}
-            <input
-              name="code"
-              inputMode="numeric"
-              pattern="\d{6}"
-              maxLength={6}
-              autoComplete="one-time-code"
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value);
-              }}
-            />
-          </label>
-          <Button type="submit" disabled={busy}>
-            Confirm
-          </Button>
-        </form>
+        <CodeForm params={params} challengeId={step.challengeId} busy={busy} run={run} />
       ) : (
-        <>
-          <Button
-            disabled={busy}
-            onClick={() => {
-              run(() => completeStepUpAction(params));
-            }}
-          >
-            Continue
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              run(() => passkeyStepUpAction(params));
-            }}
-          >
-            Use a passkey
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              run(() => codeStepUpAction(params));
-            }}
-          >
-            Use an authenticator code
-          </Button>
-        </>
+        <StepUpChoices params={params} busy={busy} run={run} />
       )}
       <Button
         variant="secondary"
@@ -231,5 +180,70 @@ function StepUpCard({
       </Button>
       <SignOutButton />
     </Card>
+  );
+}
+
+type ActionProps = Omit<CardProps, 'error'>;
+
+function CodeForm({
+  params,
+  challengeId,
+  busy,
+  run,
+}: ActionProps & { readonly challengeId: string }) {
+  const [code, setCode] = useState('');
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() => completeStepUpAction(params, challengeId, code));
+      }}
+    >
+      <label>
+        Code from your authenticator app{' '}
+        <input
+          name="code"
+          inputMode="numeric"
+          pattern="\d{6}"
+          maxLength={6}
+          autoComplete="one-time-code"
+          value={code}
+          onChange={(e) => {
+            setCode(e.target.value);
+          }}
+        />
+      </label>
+      <Button type="submit" disabled={busy}>
+        Confirm
+      </Button>
+    </form>
+  );
+}
+
+function StepUpChoices({ params, busy, run }: ActionProps) {
+  const choices = [
+    { label: 'Continue', variant: undefined, act: () => completeStepUpAction(params) },
+    { label: 'Use a passkey', variant: 'secondary', act: () => passkeyStepUpAction(params) },
+    {
+      label: 'Use an authenticator code',
+      variant: 'secondary',
+      act: () => codeStepUpAction(params),
+    },
+  ] as const;
+  return (
+    <>
+      {choices.map((c) => (
+        <Button
+          key={c.label}
+          {...(c.variant === undefined ? {} : { variant: c.variant })}
+          disabled={busy}
+          onClick={() => {
+            run(c.act);
+          }}
+        >
+          {c.label}
+        </Button>
+      ))}
+    </>
   );
 }
