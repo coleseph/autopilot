@@ -11,7 +11,7 @@ import {
   secretEnvFor,
   serviceHosts,
 } from '../src/constructs/service-env.js';
-import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
+import { DB_LOGIN_BY_SERVICE, SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
 // Deploy-time contract test: the infra package is not a runtime package and reads the apps' own boot
 // validation (dependency-cruiser scans only apps/ and packages/).
 /* eslint-disable no-restricted-imports */
@@ -343,6 +343,15 @@ describe('services stack', { timeout: 60_000 }, () => {
     };
     it('api', () => {
       expect(() => loadBootConfig(envOf('api'))).not.toThrow();
+    });
+    it('each process connects as exactly its own database login (CO-18)', () => {
+      const user = (env: Record<string, string>): string =>
+        decodeURIComponent(new URL(env.DATABASE_URL ?? '').username);
+      expect(user(envOf('api'))).toBe(DB_LOGIN_BY_SERVICE.api);
+      expect(user(envOf('workers'))).toBe(DB_LOGIN_BY_SERVICE.workers);
+      expect(user(envOf('privacyWorkers'))).toBe(DB_LOGIN_BY_SERVICE.privacyWorkers);
+      expect(user(envOf('gmailWorkers', false, true))).toBe(DB_LOGIN_BY_SERVICE.gmailWorkers);
+      expect(user(envOf('admin'))).toBe(DB_LOGIN_BY_SERVICE.admin);
     });
     it('T-510: test for ASVS V3.7.2 web pins export download links to the files host the API signs for', () => {
       const web = plainEnvironment('web', inputs);

@@ -93,6 +93,7 @@ describe('one database login per task role (T-702 section 6)', () => {
       ['Api', DB_LOGIN_BY_SERVICE.api],
       ['Workers', DB_LOGIN_BY_SERVICE.workers],
       ['PrivacyWorkers', DB_LOGIN_BY_SERVICE.privacyWorkers],
+      ['GmailWorkers', DB_LOGIN_BY_SERVICE.gmailWorkers],
       ['Admin', DB_LOGIN_BY_SERVICE.admin],
       ['Migrate', MIGRATOR_LOGIN],
     ];
