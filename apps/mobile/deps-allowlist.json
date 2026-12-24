@@ -14,6 +14,7 @@
     "react-native-screens": "required by expo-router"
   },
   "devDependencies": {
+    "@babel/core": "pins the Babel 7 that jest-expo and babel-preset-expo are built for; without it pnpm resolves their auto-installed peer to the root's Babel 8 (StrykerJS, T-816)",
     "@react-native/jest-preset": "peer of jest-expo",
     "@testing-library/react-native": "component tests (MD-10)",
     "@types/jest": "Jest globals for TypeScript",
