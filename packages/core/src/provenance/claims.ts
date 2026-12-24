@@ -216,7 +216,8 @@ function isUnsupportedName(
 ): boolean {
   if (LINKISH.test(raw)) return true;
   if (/^[A-Z][A-Z0-9&]+s?$/u.test(word) && /[A-Z].*[A-Z]/u.test(word)) return true; // acronym
-  if (/^\p{L}[\p{L}\p{N}-]*\.\p{L}[\p{L}\p{N}.-]*$/u.test(word)) return true; // product.name or domain
+  // product.name or domain; a leading digit ("3d.js") is still a name
+  if (/^[\p{L}\p{N}][\p{L}\p{N}-]*\.\p{L}[\p{L}\p{N}.-]*$/u.test(word)) return true;
   if (!/^\p{Lu}/u.test(word)) return false;
   if (!startsSentence) return true;
   return !COMMON_INITIAL.has(lower) && !ORDINARY_SUFFIX.test(lower);
@@ -294,12 +295,32 @@ const IRREGULAR_PAST = new Set(
 );
 
 const PRESENT_HISTORY = new Set(['am', 'currently', 'join', 'joined']);
+
+/**
+ * Words ending in -ed that say how the writer feels, not what happened. One is not a past verb only
+ * when a preposition follows it ("excited to", "interested in"); "excited Globex engineers" still is.
+ */
+const ATTITUDE = new Set(
+  'excited interested thrilled delighted pleased inspired motivated impressed intrigued energized'.split(
+    ' ',
+  ),
+);
+const ATTITUDE_NEXT = new Set(['to', 'by', 'about', 'in', 'with', 'for', 'at']);
+/** Words ending in -ed that are never past tense. */
+const NOT_PAST = new Set(['hundred', 'speed', 'embed', 'exceed', 'proceed', 'succeed', 'indeed']);
+
+function pastByEnding(w: string, next: string | undefined): boolean {
+  if (!w.endsWith('ed') || w.length <= 4 || NOT_PAST.has(w)) return false;
+  return !(ATTITUDE.has(w) && next !== undefined && ATTITUDE_NEXT.has(next));
+}
 const WORKING = new Set(['work', 'works', 'working']);
 
 /**
  * An allowed entity (the posting's company or job title) may be named, but a claim of past or
  * present work there needs a fact that names it: "I worked at Globex" is invented unless a cited
- * fact says so. Any past-tense verb in a sentence that names an unsupported allowed entity blocks.
+ * fact says so. Any past-tense verb in a sentence that names an unsupported allowed entity blocks;
+ * an attitude word followed by a preposition ("excited to") and a few -ed words that are never past
+ * tense do not count.
  */
 function checkAllowedEntityUse(
   text: string,
@@ -315,7 +336,7 @@ function checkAllowedEntityUse(
   const history = words.some(
     (w, i) =>
       IRREGULAR_PAST.has(w) ||
-      (w.endsWith('ed') && w.length > 4) ||
+      pastByEnding(w, words[i + 1]) ||
       // Present-tense history ("I work at", "I am at", "currently") unless it is a wish ("to work").
       PRESENT_HISTORY.has(w) ||
       (WORKING.has(w) && words[i - 1] !== 'to'),
