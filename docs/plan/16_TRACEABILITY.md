@@ -25,8 +25,10 @@ A criterion id is `T-xxx AC n`: its position in the item's acceptance list in
   kind (`manual`, `provider`, `design-only`) and a reason.
 - A multi-part item whose first part has merged lists the criteria of its later parts with kind
   `later-part`, the part that delivers them and an `until` date (YYYY-MM-DD, at most 7 days from
-  today). The check fails when the date has passed, so the entry is replaced by a test id when the
-  part lands, or the date is extended on purpose.
+  today). When the date has passed, a PR that changes `trace-reasons.json` fails until the entry is
+  replaced by a test id (the part landed) or the date is extended on purpose; on every other run an
+  expired entry is a loud note, so one lane's lapse does not turn every PR red. A note also appears
+  two days before the date.
 
 ## What CI checks (`pnpm ci:trace`, and on a PR with `--base`)
 
@@ -37,4 +39,5 @@ A criterion id is `T-xxx AC n`: its position in the item's acceptance list in
 3. The count of untraced criteria in earlier waves does not exceed the baseline.
 4. On a PR, the baseline is not raised and no criterion is added to a grandfathered list (the mobile
    list was seeded once and may only shrink).
-5. Every `later-part` reason has a valid, unexpired `until` date.
+5. Every `later-part` reason has a valid `until` date no more than 7 days out, and none has expired in
+   a PR that changes `trace-reasons.json`.

@@ -79,10 +79,10 @@ def test_a_criterion_resolves_to_a_test_a_reason_or_nothing():
     assert res[("T-902", 1)][0] == "none"
 
 
-def _problems(tests, states, baseline, reasons=None, today=None):
+def _problems(tests, states, baseline, reasons=None, today=None, reasons_changed=False):
     reasons = reasons or {}
     res = _resolved(tests, reasons)
-    return tr.problems(ITEMS, tests, res, states, baseline, reasons, today)
+    return tr.problems(ITEMS, tests, res, states, baseline, reasons, today, reasons_changed)
 
 
 FULL = [_test("T-901", 1), _test("T-901", 2), _test("T-902", 1), _test("T-902", 2), _test("T-902", 3)]
@@ -164,12 +164,25 @@ def test_a_later_part_reason_needs_an_until_date_within_a_week():
     assert any("more than 7 days away" in e for e in far)
 
 
-def test_a_later_part_reason_expires():
+def test_an_expired_later_part_reason_fails_a_pr_that_changes_the_reasons():
     states = {"T-901": "merged", "T-902": "merged"}
-    errors, _ = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later("2026-12-23"), TODAY)
+    errors, _ = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later("2026-12-23"), TODAY, True)
     assert any("expired on 2026-12-23" in e for e in errors)
-    on_the_day, _ = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later("2026-12-24"), TODAY)
+    on_the_day, _ = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later("2026-12-24"), TODAY, True)
     assert on_the_day == []
+
+
+def test_an_expired_later_part_reason_is_a_note_elsewhere_so_one_lane_cannot_redden_every_pr():
+    states = {"T-901": "merged", "T-902": "merged"}
+    errors, notes = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later("2026-12-23"), TODAY)
+    assert errors == []
+    assert any("expired on 2026-12-23" in n for n in notes)
+
+
+def test_a_later_part_reason_two_days_from_its_date_warns():
+    states = {"T-901": "merged", "T-902": "merged"}
+    errors, notes = _problems(FULL[1:], states, {"untracedEarlier": 2}, _later("2026-12-26"), TODAY)
+    assert errors == [] and any("land the part or extend" in n for n in notes)
 
 
 def test_the_mobile_seed_may_be_added_once_and_then_only_shrinks():

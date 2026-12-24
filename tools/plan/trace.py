@@ -25,7 +25,9 @@ The matrix is not committed: it changed on every PR that renamed a test and conf
 docs/plan/16_TRACEABILITY.md is a hand-written description of the rules.
 
 Check mode fails when:
-  1. a `later-part` reason has no `until` date, one more than 7 days out, or one in the past;
+  1. a `later-part` reason has no `until` date or one more than 7 days out; or its date has passed
+     and the PR changes docs/plan/trace-reasons.json (anywhere else an expired entry is a loud note,
+     so one lane's lapse does not turn every PR red; a note also appears 2 days before the date);
   2. a test names a criterion that does not exist (a typo or a stale number);
   3. an item of wave 8 or later that has merged has a criterion with no test and no reason, unless
      the criterion is grandfathered in tools/plan/trace-baseline.json;
@@ -242,6 +244,7 @@ def problems(
     baseline: dict,
     reasons: dict[str, dict[str, str]],
     today: datetime.date | None = None,
+    reasons_changed: bool = False,
 ) -> tuple[list[str], list[str]]:
     """(errors, notes)."""
     errors: list[str] = []
@@ -263,7 +266,10 @@ def problems(
         if r.get("kind") not in REASON_KINDS or not str(r.get("reason", "")).strip():
             errors.append(f"trace-reasons.json: '{key}' needs a kind ({', '.join(REASON_KINDS)}) and a reason")
         if r.get("kind") == "later-part":
-            errors += later_part_findings(key, r, today)
+            bad, expired, soon = later_part_findings(key, r, today)
+            errors += bad
+            (errors if reasons_changed else notes).extend(expired)
+            notes.extend(soon)
     grandfathered = {k: set(v) for k, v in baseline.get("grandfathered", {}).items()}
     for k, v in baseline.get("grandfatheredMobile", {}).items():
         grandfathered.setdefault(k, set()).update(v)
@@ -293,20 +299,25 @@ def problems(
     return errors, notes
 
 
-def later_part_findings(key: str, reason: dict, today: datetime.date) -> list[str]:
-    """A later-part reason is a promise: it carries an `until` date within a week, and it expires."""
+def later_part_findings(
+    key: str, reason: dict, today: datetime.date
+) -> tuple[list[str], list[str], list[str]]:
+    """(always errors, expired, due soon). A later-part reason is a promise: it carries an `until` date
+    within a week, and it expires; the caller decides whether a lapse fails the run."""
     try:
         until = datetime.date.fromisoformat(str(reason.get("until", "")))
     except ValueError:
-        return [f"trace-reasons.json: '{key}' is later-part and needs an `until` date (YYYY-MM-DD)"]
+        return [f"trace-reasons.json: '{key}' is later-part and needs an `until` date (YYYY-MM-DD)"], [], []
+    if (until - today).days > MAX_LATER_PART_DAYS:
+        return [f"trace-reasons.json: '{key}' `until` {until} is more than {MAX_LATER_PART_DAYS} days away"], [], []
     if until < today:
-        return [
+        return [], [
             f"trace-reasons.json: '{key}' expired on {until}: land the part and replace it with a "
             f"test id, or extend `until` (at most {MAX_LATER_PART_DAYS} days from today)"
-        ]
-    if (until - today).days > MAX_LATER_PART_DAYS:
-        return [f"trace-reasons.json: '{key}' `until` {until} is more than {MAX_LATER_PART_DAYS} days away"]
-    return []
+        ], []
+    if (until - today).days <= 2:
+        return [], [], [f"'{key}' is later-part until {until}: land the part or extend the date soon"]
+    return [], [], []
 
 
 def baseline_regressions(base: dict, head: dict) -> list[str]:
@@ -326,6 +337,15 @@ def baseline_regressions(base: dict, head: dict) -> list[str]:
                 if (k, n) not in before:
                     out.append(f"trace-baseline.json grandfathers {k} AC {n}, which the base did not")
     return out
+
+
+def reasons_changed_vs(ref: str) -> bool:
+    """Does this branch change docs/plan/trace-reasons.json compared with REF?"""
+    done = subprocess.run(
+        ["git", "diff", "--quiet", ref, "--", str(REASONS.relative_to(ROOT))],
+        cwd=ROOT, capture_output=True,
+    )
+    return done.returncode == 1
 
 
 def load_items() -> list[dict]:
@@ -360,7 +380,8 @@ def main(argv: list[str]) -> int:
     ids = [i["id"] for i in items]
     states = {i: str(v["state"]) for i, v in status.classify(status.git_subjects(), ids).items()}
     baseline = load_json(BASELINE, {})
-    errors, notes = problems(items, tests, resolved, states, baseline, reasons)
+    changed = reasons_changed_vs(argv[argv.index("--base") + 1]) if "--base" in argv else False
+    errors, notes = problems(items, tests, resolved, states, baseline, reasons, reasons_changed=changed)
     if "--base" in argv:
         ref = argv[argv.index("--base") + 1]
         shown = subprocess.run(
