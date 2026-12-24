@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { ESTABLISHED_AFTER_DAYS, ESTABLISHED_MIN_OBSERVATIONS } from '../review.js';
 
 const sql = readFileSync(
-  new URL('../../../db/migrations/0080_co26_established_reporters.sql', import.meta.url),
+  new URL('../../../db/migrations/0081_co26_established_reporters.sql', import.meta.url),
   'utf8',
 );
 
