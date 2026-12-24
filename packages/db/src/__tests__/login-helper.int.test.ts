@@ -7,8 +7,8 @@ const SHAPES: readonly (readonly [LoginKind, string | readonly string[]])[] = [
   ['app', 'autopilot_app'],
   ['worker', 'autopilot_worker'],
   ['privacy', 'autopilot_worker'],
-  // The gmail login also joins its own group role (0089, CO-28), which its process SET ROLEs to.
-  ['gmail', ['autopilot_gmail', 'autopilot_worker']],
+  // CO-28: the gmail login is in its own narrow group only, which its process SET ROLEs to.
+  ['gmail', 'autopilot_gmail'],
 ];
 
 describe.skipIf(DATABASE_URL === undefined)('throwaway login roles', () => {

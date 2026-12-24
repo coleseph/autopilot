@@ -334,8 +334,8 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
            JOIN pg_roles g ON g.oid = m.roleid WHERE r.rolname = 'autopilot_gmail'`,
       );
       expect(up.rows).toEqual([]);
-      // Its only member is the Gmail service login (throwaway t_* logins of this suite aside), and the login is a member of it and (until the
-      // contract step) autopilot_worker, never of another group.
+      // Its only member is the Gmail service login (throwaway t_* logins of this suite aside), and the login is a member of it and of nothing
+      // else (the contract step revoked autopilot_worker).
       const members = await q(
         `SELECT r.rolname AS m FROM pg_auth_members am JOIN pg_roles r ON r.oid = am.member
            JOIN pg_roles g ON g.oid = am.roleid WHERE g.rolname = 'autopilot_gmail'
@@ -346,10 +346,10 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
         `SELECT g.rolname AS g FROM pg_auth_members am JOIN pg_roles r ON r.oid = am.member
            JOIN pg_roles g ON g.oid = am.roleid WHERE r.rolname = 'autopilot_gmail_login' ORDER BY 1`,
       );
-      expect(login.rows.map((r) => r['g'])).toEqual(['autopilot_gmail', 'autopilot_worker']);
+      expect(login.rows.map((r) => r['g'])).toEqual(['autopilot_gmail']);
     });
 
-    it('the login can become autopilot_gmail but no other group but autopilot_worker', async () => {
+    it('the login can become autopilot_gmail and no other group, autopilot_worker included', async () => {
       const c = await tdb.pool.connect();
       try {
         const attempt = async (role: string): Promise<string | null> => {
@@ -362,6 +362,7 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
         };
         expect(await attempt('autopilot_gmail')).toBeNull();
         for (const other of [
+          'autopilot_worker',
           'autopilot_app',
           'autopilot_ops',
           'autopilot_support',
@@ -374,6 +375,55 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
       } finally {
         c.release();
       }
+    });
+  });
+
+  // The contract step: the login has no route to autopilot_worker, so what it holds directly is the
+  // role's allowlist and nothing a worker-only policy or grant could add.
+  describe('the login holds exactly the role (contract)', () => {
+    const LOGIN = 'autopilot_gmail_login';
+
+    it('is not a member of autopilot_worker', async () => {
+      const { rows } = await q("SELECT pg_has_role($1, 'autopilot_worker', 'MEMBER') AS m", [
+        LOGIN,
+      ]);
+      expect(rows[0]?.['m']).toBe(false);
+    });
+
+    it('table privileges equal the role allowlist', async () => {
+      const { rows } = await q(
+        `SELECT c.relname AS t,
+                string_agg(v.verb, ',' ORDER BY v.verb) FILTER (
+                  WHERE has_table_privilege($1, c.oid, v.verb)) AS p
+           FROM pg_class c
+           JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+           CROSS JOIN (VALUES ('SELECT'),('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE'),('REFERENCES'),('TRIGGER')) v(verb)
+          WHERE c.relkind IN ('r','p','v','m','f')
+          GROUP BY c.relname HAVING bool_or(has_table_privilege($1, c.oid, v.verb))`,
+        [LOGIN],
+      );
+      expect(Object.fromEntries(rows.map((r) => [r['t'], r['p']]))).toEqual(TABLES);
+    });
+
+    it('may execute exactly the allowlisted definer functions', async () => {
+      const { rows } = await q(
+        `SELECT p.oid::regprocedure::text AS f
+           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
+          WHERE p.prosecdef AND has_function_privilege($1, p.oid, 'EXECUTE') ORDER BY 1`,
+        [LOGIN],
+      );
+      expect(rows.map((r) => r['f'])).toEqual([...FUNCTIONS].sort());
+    });
+
+    it('is subject to no policy but the role-or-public ones, so no worker-only scope policy applies', async () => {
+      const { rows } = await q(
+        `SELECT tablename || '.' || policyname || ' ' || cmd AS p FROM pg_policies pol
+          WHERE EXISTS (SELECT 1 FROM unnest(pol.roles) r
+                         WHERE r = 'public' OR pg_has_role($1, r::name, 'USAGE'))
+          ORDER BY 1`,
+        [LOGIN],
+      );
+      expect(rows.map((r) => r['p'])).toEqual(POLICIES);
     });
   });
 });

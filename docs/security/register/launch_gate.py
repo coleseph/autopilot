@@ -915,7 +915,7 @@ CARRYOVERS = [
      "summary": "AB-06: the account that arrives second on a shared mailbox is flagged; a flagged account "
                 "loses abuse-sensitive weight (posting reports, exemplar promotion), is invisible to "
                 "every user-facing role, and support can clear it with a grant and a ticket."},
-    {"id": "CO-28", "sourcePr": None, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
+    {"id": "CO-28", "sourcePr": None, "status": "done", "fixPr": 562, "owner": "O3", "dueOn": "gmail-ga",
      "summary": "TM-INB-01 / CO-18 follow-up: give autopilot_gmail_login its own narrow group role instead of "
                 "autopilot_worker (today the tokens are KMS-sealed and only GmailWorkers can open them)."},
 ]

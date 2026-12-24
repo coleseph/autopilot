@@ -11,8 +11,8 @@ const LOGINS = [
   ['autopilot_worker_login', 'autopilot_worker'],
   ['autopilot_privacy_login', 'autopilot_worker'],
   // CO-18: the gmail fleet's own login (migration co18_gmail_login).
-  // CO-28 expand: it is also a member of its own narrow group; the contract step drops autopilot_worker.
-  ['autopilot_gmail_login', ['autopilot_gmail', 'autopilot_worker']],
+  // CO-28: its own narrow group only (the contract step revoked autopilot_worker).
+  ['autopilot_gmail_login', 'autopilot_gmail'],
   ['autopilot_support_login', 'autopilot_support'],
 ] as const satisfies readonly (readonly [string, string | readonly string[]])[];
 const groupsOf = (g: string | readonly string[]): readonly string[] => [g].flat();
