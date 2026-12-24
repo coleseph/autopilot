@@ -46,6 +46,13 @@ class LintAdrsTest(unittest.TestCase):
     def test_repository_adrs_pass(self):
         self.assertEqual(lint_adrs.lint(), [])
 
+    def test_mobile_plan_items_are_known(self):
+        body = GOOD.replace("T-001", "T-901")
+        self.assertTrue(any("unknown item T-901" in p for p in self.run_lint(body)))
+        (self.tmp / "mobile").mkdir()
+        (self.tmp / "mobile" / "items.json").write_text(json.dumps([{"id": "T-901"}]))
+        self.assertEqual(self.run_lint(body), [])
+
     def test_good_adr_passes(self):
         self.assertEqual(self.run_lint(GOOD), [])
 

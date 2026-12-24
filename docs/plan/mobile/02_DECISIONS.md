@@ -1,0 +1,55 @@
+# 02 — Decisions
+
+MD-01 to MD-03 went to cole as decision cards on 2026-12-24. Until cole picks something else, work proceeds on the recommendation (D-22). MD-04 onwards are engineering choices made here; any item that finds a reason to differ writes an ADR.
+
+## For cole
+
+### MD-01 — How the app is built
+**Proceeding with React Native and Expo.** Recorded in [ADR-0030](../../adr/0030-mobile-app-react-native-expo.md).
+
+| Option | For | Against |
+|---|---|---|
+| **React Native with Expo** (recommended) | one TypeScript codebase, real native screens, reuses contracts, core rules and view models | new toolchain in the repo; Expo SDK upgrades several times a year |
+| Web app in a native shell | least work | web renders on a server with cookie sessions, so the shell would load a remote site: the case Apple 4.2 rejects. Sign-in, push, recording and storage still need native code |
+| Swift and Kotlin | best platform feel | every screen twice, nothing shared, about double the items |
+
+Changing later costs every screen item. Changing before T-907 merges costs almost nothing.
+
+### MD-02 — Paying for a plan in the app
+**Proceeding with a link to Stripe Checkout, US storefronts only.** Recorded in [ADR-0031](../../adr/0031-mobile-payments-link-out.md).
+
+| Option | For | Against |
+|---|---|---|
+| **Link out to Stripe, US only** (recommended) | same checkout as web, one billing system | Apple charges nothing on US links today, but [press reports](https://www.builtbyfoundry.io/blog/app-link-out-checkout-6-rates-2026) say it has asked a court to allow 5% to 15%. Google takes 10% of subscriptions. Some risk that Apple asks for in-app purchase as well (3.1.3(b)) |
+| Apple and Google in-app purchase | lowest rejection risk, works in every country | two more billing systems, refunds and plan changes outside our control, store fees |
+| No purchase in the app | least work | not 1:1, and Apple may still reject it |
+
+Changing later costs T-933 and adds one L item. The fallback is designed in T-933 so a rejection doesn't start from zero.
+
+### MD-03 — Store accounts
+**Recommended: company accounts for both stores.** A personal account shows cole's legal name in the store, and Google makes new personal accounts run a 14-day test with 12 people first. A company account needs a registered company and a D-U-N-S number. Building doesn't depend on this; T-939's real signing and T-942's upload do.
+
+## Engineering choices
+
+| Id | Choice | Why |
+|---|---|---|
+| MD-04 | Shared `packages/app-client` for calls and view models, used by web and mobile | parity stays cheap when both apps run the same code; two copies drift |
+| MD-05 | iOS 17.4 and Android 10 as the oldest supported versions | 17.4 is the first iOS that returns from sign-in over a claimed HTTPS link, so no weaker second path is needed. Expo itself supports iOS 16.4 and Android 7 |
+| MD-06 | Online-first, memory cache only | the data is resumes, email and identity answers; a disk cache would be the easiest thing to steal from a phone |
+| MD-07 | No over-the-air JavaScript updates at launch | a second release path that skips store review and our release checks. A bad build is stopped by the minimum-version switch (T-914). Revisit once releases are routine |
+| MD-08 | Builds and signing on GitHub Actions, not an outside build service | keys and source stay with the provider we already trust. macOS runners are free for public repositories and cost much more than Linux ones for private ones, so repo visibility affects the bill |
+| MD-09 | Direct APNs and FCM; no push relay, analytics, advertising or crash-reporting SDK | no new company receives user data |
+| MD-10 | jest-expo for `apps/mobile` only; Vitest stays everywhere else | it is the supported way to run React Native component tests. `packages/app-client` stays on Vitest |
+| MD-11 | No certificate pinning and no root detection at launch | pinning turns a certificate change into an outage for people who haven't updated, and detection is easy to bypass. T-911 writes down the reasoning |
+| MD-12 | Start on the Expo SDK that npm marks `latest` when T-903 begins | 58 on 2026-12-24. [59 is in beta](https://expo.dev/changelog/sdk-59-beta) with a stable release expected in early January; upgrade before the first store build |
+
+## Steps only cole can do
+
+None of these blocks building. They block the first store upload.
+
+1. Open the Apple Developer Program account ($99 a year) and the Google Play Console account ($25 once), after choosing MD-03. A D-U-N-S number can take weeks, so start there. [Estimate]
+2. Pick the app's store name. "Autopilot" is probably taken, so have a second choice.
+3. Create the App Store Connect and Play API keys and the Apple push key, and put them in the protected GitHub environment T-939 sets up.
+4. Create the Firebase project for Android push.
+5. Fill in tax and banking forms, and enrol in Google's external content links program.
+6. Approve store screenshots and text.

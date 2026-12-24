@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Prints each roadmap item's merged state from commit subjects (T-727, F-23).
 
-Item ids come from the `### T-xxx — title` headings in docs/plan/08_IMPLEMENTATION_ROADMAP.md.
+Item ids come from the `### T-xxx — title` headings in docs/plan/08_IMPLEMENTATION_ROADMAP.md
+and docs/plan/mobile/04_ROADMAP.md (the mobile plan, T-9xx).
 A commit subject `T-xxx: ...` (also `T-xxx part 2: ...`) counts as build work. A subject
 `T-xxx-design: ...` counts as design work and is kept apart, so an item whose design merged but
 whose build did not (how T-409 was missed) shows as `design only`. `merged` means at least one
@@ -21,6 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ROADMAP = ROOT / "docs/plan/08_IMPLEMENTATION_ROADMAP.md"
+MOBILE_ROADMAP = ROOT / "docs/plan/mobile/04_ROADMAP.md"
 HEADING = re.compile(r"^### (T-\d+) — (.+)$", re.M)
 SUBJECT = re.compile(r"^(T-\d+)(-design)?(?=[: ])")
 
@@ -55,7 +57,7 @@ def git_subjects(ref: str = "HEAD") -> list[str]:
 def main(argv: list[str]) -> int:
     as_json = "--json" in argv
     wanted = [a for a in argv if re.fullmatch(r"T-\d+", a)]
-    items = roadmap_items(ROADMAP.read_text(encoding="utf-8"))
+    items = [i for p in (ROADMAP, MOBILE_ROADMAP) for i in roadmap_items(p.read_text(encoding="utf-8"))]
     titles = dict(items)
     ids = [i for i, _ in items]
     states = classify(git_subjects(), ids)
