@@ -17,7 +17,7 @@
     "gen:layout:check": "tsx tools/boundaries/layout.ts --check",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm test:e2e && pnpm boundaries && pnpm gen:api:check && pnpm gen:privacy:check && pnpm gen:capacity:check && pnpm evals",
     "test:integration": "vitest run --project integration --passWithNoTests",
-    "test:coverage": "vitest run --project unit --passWithNoTests --coverage --coverage.reportsDirectory=coverage/unit",
+    "test:coverage": "vitest run --project unit --project app-client --passWithNoTests --coverage --coverage.reportsDirectory=coverage/unit",
     "test:integration:coverage": "vitest run --project integration --passWithNoTests --coverage --coverage.reportsDirectory=coverage/integration",
     "ci:coverage": "tsx tools/ci/coverage.ts",
     "setup:cloud": "bash scripts/setup-cloud.sh",

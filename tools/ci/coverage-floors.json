@@ -28,6 +28,10 @@
       "lines": 99,
       "branches": 90
     },
+    "packages/app-client": {
+      "lines": 95,
+      "branches": 75
+    },
     "packages/ats-adapters": {
       "lines": 28,
       "branches": 22
@@ -113,7 +117,12 @@
     "packages/core/src/policy",
     "packages/core/src/provenance",
     "packages/ats-core",
-    "apps/extension/src/background"
+    "apps/extension/src/background",
+    "packages/app-client/src/files.ts",
+    "packages/app-client/src/outcome.ts",
+    "packages/app-client/src/run.ts",
+    "packages/app-client/src/step-up.ts",
+    "packages/app-client/src/trace.ts"
   ],
   "carrierExceptions": [
     {
