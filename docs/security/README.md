@@ -2,9 +2,10 @@
 
 | File | What it is |
 |---|---|
-| [threat-model.md](threat-model.md) | Assets, data flows, 11 trust boundaries, external services, STRIDE threats per component with controls and owning items, OWASP LLM Top 10 mapping, business limits, residual risks |
+| [threat-model.md](threat-model.md) | Assets, data flows, 16 trust boundaries (web, extension and the mobile app), external services, STRIDE threats per component with controls and owning items, OWASP LLM Top 10 mapping, business limits, residual risks |
 | [data-classification.md](data-classification.md) | Every planned table and column with its class (S0–S3), handling flags, owner, RLS and retention |
 | [asvs-map.md](asvs-map.md) | All 253 OWASP ASVS 5.0.0 Level 1 + 2 requirements, each mapped to roadmap items or N/A with a reason |
+| [masvs-map.md](masvs-map.md) | All 24 OWASP MASVS 2.1.0 controls for the mobile app, each mapped to roadmap items or N/A with a reason (T-940) |
 | [casa/](casa/README.md) | Google OAuth restricted-scope verification and CASA evidence pack for Gmail (T-513) |
 | [abuse-cases.md](abuse-cases.md) | Product misuse (mass applying, spam outreach, scraping misuse and more), each with controls and owning items |
 | [launch-gate.md](launch-gate.md) | Launch go/no-go (T-510): gates G1–G12 evaluated from `register/launch_gate.py` by `tools/launch_gate.py`; `launch-gate.json` drives public sign-up |
@@ -14,10 +15,12 @@ The source of truth is the Python register in `register/`; the markdown above is
 ```
 register/classification.py   tables, columns, classes, flags, retention
 register/asvs_map.py         ASVS section/requirement -> items, or N/A reasons
+register/masvs_map.py        MASVS v2 control -> items, control and evidence, or N/A reason (mobile app)
 register/threats.py          components, trust boundaries, threats, abuse cases
 register/item_security.py    security acceptance criteria rendered into docs/plan/08 item blocks
 register/launch_gate.py      launch gate evidence, exceptions, drills, findings, terms, carry-overs (T-510)
 asvs/asvs-5.0.0-en.csv       official ASVS 5.0.0 export (OWASP, CC BY-SA 4.0), pinned by SHA-256
+masvs/masvs-2.1.0-en.csv     MASVS 2.1.0 control list from github.com/OWASP/masvs controls/ (CC BY-SA 4.0), pinned by SHA-256
 tools/gen.py                 regenerate the markdown in this folder
 tools/check.py               coverage and consistency checks (exit 1 on failure)
 tools/launch_gate.py         launch gate: write report; --verify (CI); --decide (deploy)
@@ -38,3 +41,4 @@ cd docs/plan/tools && python3 gen.py ../   # re-render the roadmap with security
 - **New table or column** (T-101 and later items): add it to `classification.py` in the same PR. T-101's schema test fails otherwise.
 - **New external service, route family or agent capability:** add threats and, if it is reachable by users at scale, an abuse case.
 - **Item split, renamed or removed:** `check.py` will name every register entry that points at it.
+- **Mobile items (T-9xx):** owners may come from either plan (`docs/plan/tools/items.py` or `docs/plan/mobile/tools/items_mobile.py`). A threat or abuse case owned only by mobile items is re-reviewed by the mobile launch gate (T-943), not by the public-beta G8. A new phone capability also updates `register/masvs_map.py`.

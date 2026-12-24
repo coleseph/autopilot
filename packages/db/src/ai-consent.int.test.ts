@@ -23,6 +23,7 @@ import {
   type TestDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe('aiConsentAllows', () => {
   const at = new Date();
   it('allows only a grant at the current version or later', () => {
@@ -124,7 +125,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-924 AI consent storage', () => {
     });
     expect(currentUserTx(a)).toBeUndefined();
     await worker.withSystemTx(
-      { scope: 'job_scheduler', reason: 'test', traceId: randomUUID() },
+      { scope: 'job_scheduler', reason: 'test', trace: testTraceOrigin() },
       () => {
         expect(currentUserTx(a)).toBeUndefined();
         return Promise.resolve();

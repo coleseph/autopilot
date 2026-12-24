@@ -82,6 +82,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-924 AI consent (real Postgres)', 
                     userId: h['x-test-user'],
                     audience: 'web',
                     csrfToken: 'csrf-1',
+                    sid: 'sid-consent',
                     authTime: Math.floor(Date.now() / 1000),
                   }
                 : null,
@@ -167,9 +168,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-924 AI consent (real Postgres)', 
       reason: 'client_ios',
     });
     // The API's request span (T-805) is the trace the audit row carries: a uuid, never null.
-    expect(rows[0]?.trace_id).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
-    );
+    expect(rows[0]?.trace_id).toMatch(/^[0-9a-f]{32}$/);
     // Never the disclosure text.
     for (const sentence of [...AI_DISCLOSURE.sent, ...AI_DISCLOSURE.neverSent])
       expect(JSON.stringify(rows)).not.toContain(sentence);

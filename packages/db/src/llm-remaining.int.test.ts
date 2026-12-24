@@ -17,10 +17,11 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('T-713 llm_budget_remaining', () => {
   let tdb: TestDatabase;
   let db: Database;
-  const shared = { scope: 'llm_ledger_shared' as const, reason: 'test', traceId: 'trace-713r' };
+  const shared = { scope: 'llm_ledger_shared' as const, reason: 'test', trace: testTraceOrigin() };
   const remaining = (route: string, limit: number) =>
     withSystemTx(db, shared, (tx) => routeBudgetRemaining(tx, { route, routeLimitMicros: limit }));
   const hold = (route: string, worst: number, limit = 1_000_000) =>

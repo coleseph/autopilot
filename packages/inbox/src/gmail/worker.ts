@@ -9,7 +9,6 @@
  * outside database transactions.
  */
 import type { FieldRef } from '@autopilot/crypto';
-import { uuidv7 } from '@autopilot/crypto';
 import {
   deleteGmailData,
   getGmailConnection,
@@ -27,7 +26,7 @@ import {
   type GmailConnectionRow,
   type Tx,
 } from '@autopilot/db';
-import { currentTraceId, withSpan, type Logger } from '@autopilot/observability';
+import { currentOrigin, withSpan, type Logger } from '@autopilot/observability';
 import { classifyMessage, type EmailModel } from '../classifier/classify.js';
 import { displayNameOf, matchOutcome } from '../outcomes/match.js';
 import { interviewFacts } from '../scheduling/facts.js';
@@ -79,10 +78,7 @@ function bigger(a: string, b: string): boolean {
 export function createGmailWorker(deps: GmailWorkerDeps) {
   const now = deps.now ?? (() => new Date());
   const asUser = <T>(userId: string, reason: string, fn: (tx: Tx) => Promise<T>) =>
-    deps.data.withSystemTx(
-      { scope: 'gmail_sync', userId, reason, traceId: currentTraceId() ?? uuidv7() },
-      fn,
-    );
+    deps.data.withSystemTx({ scope: 'gmail_sync', userId, reason, trace: currentOrigin() }, fn);
 
   async function accessToken(c: GmailConnectionRow): Promise<string | null> {
     if (c.encRefreshToken === null) return null;
@@ -188,7 +184,7 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
             applicationId: match.applicationId,
             event: match.event,
             live,
-            traceId: currentTraceId() ?? uuidv7(),
+            trace: currentOrigin(),
           });
           deps.logger?.info('gmail email outcome', { userId: c.userId, outcome });
         }
@@ -198,6 +194,7 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
             emailEventId: eventId,
             applicationId: match?.kind === 'transition' ? match.applicationId : null,
             ...interview,
+            trace: currentOrigin(),
           });
         if (eventId !== null && live && change.action !== 'none')
           await insertUndoEntry(tx, {
@@ -323,7 +320,7 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
     /** Polling fallback and watch renewal: syncs mailboxes with no recent sync. */
     async pollDue(limit = 50): Promise<number> {
       const due = await deps.data.withSystemTx(
-        { scope: 'gmail_scheduler', reason: 'gmail poll', traceId: currentTraceId() ?? uuidv7() },
+        { scope: 'gmail_scheduler', reason: 'gmail poll', trace: currentOrigin() },
         (tx) => gmailDueSyncs(tx, POLL_STALE_SECONDS, limit),
       );
       let n = 0;

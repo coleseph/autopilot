@@ -99,6 +99,8 @@ export async function signIn(
   authMethod: AuthMethod,
   opts: {
     stepUp?: boolean;
+    /** T-902: started from a phone hand-off page. */
+    flow?: 'mobile';
     linkedIdentity?: { provider: 'google'; sub: string; emailVerified: boolean };
     emailVerified?: boolean;
     firstName?: string;
@@ -121,7 +123,10 @@ export async function signIn(
     stack,
     jar,
     'GET',
-    `/v1/auth/sign-in${opts.stepUp ? '?stepUp=true' : ''}`,
+    `/v1/auth/sign-in?${new URLSearchParams({
+      ...(opts.stepUp ? { stepUp: 'true' } : {}),
+      ...(opts.flow ? { flow: opts.flow } : {}),
+    }).toString()}`,
   );
   if (start.statusCode !== 200) return start;
   const state =

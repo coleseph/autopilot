@@ -1,4 +1,5 @@
 /** T-411 on real Postgres: immutable snapshots, one per application, required before `submitted`. */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { UserKey } from '@autopilot/crypto';
 import { sql } from 'drizzle-orm';
@@ -51,7 +52,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-411 snapshots', () => {
   const other = randomUUID();
   const key = new UserKey(user, 1, new Uint8Array(32).fill(7));
   const actor = `user:${user}` as const;
-  const trace = { traceId: null };
+  const trace = testTraceOrigin();
 
   const newApp = async (u = user): Promise<string> =>
     (

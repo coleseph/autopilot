@@ -13,6 +13,7 @@
  * (vendor field name or a reviewed mapping). Otherwise the field gets no resolver input and
  * becomes needs-you. Nothing here reads or logs an answer value.
  */
+import type { TraceOrigin } from '@autopilot/contracts';
 import {
   FormSchemaSchema,
   fieldShapeOf,
@@ -59,7 +60,7 @@ const READY: ReadonlySet<string> = new Set(PREPARE_STATES);
 
 export async function prepareApplicationAnswers(
   deps: PrepareFlowDeps,
-  req: { readonly userId: string; readonly applicationId: string; readonly traceId: string },
+  req: { readonly userId: string; readonly applicationId: string; readonly trace: TraceOrigin },
 ): Promise<PrepareOutcome> {
   return withSpan(
     'answers.prepare_application',
@@ -104,11 +105,14 @@ async function load(
 
 async function run(
   deps: PrepareFlowDeps,
-  req: { readonly userId: string; readonly applicationId: string; readonly traceId: string },
+  req: { readonly userId: string; readonly applicationId: string; readonly trace: TraceOrigin },
 ): Promise<PrepareOutcome> {
   const loaded = await load(deps.data, req);
   if ('skip' in loaded) return { status: 'skipped', reason: loaded.skip };
-  const store = createFieldIntentStore(deps.data, { userId: req.userId, traceId: req.traceId });
+  const store = createFieldIntentStore(deps.data, {
+    userId: req.userId,
+    trace: req.trace,
+  });
   const intents = await resolveFieldIntents({ store, matcher: deps.matcher }, loaded.schema);
   const fields = prepFields(loaded.schema, intents, loaded.resolver);
   const summary = await prepareAnswers(
@@ -122,6 +126,7 @@ async function run(
     {
       userId: req.userId,
       applicationId: req.applicationId,
+      trace: req.trace,
       fields,
       ctx: prepContext(loaded.inputs, (deps.now ?? (() => new Date()))()),
     },

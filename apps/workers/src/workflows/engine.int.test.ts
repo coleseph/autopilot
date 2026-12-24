@@ -3,6 +3,7 @@
  * starts workflows exactly once, the ghost timer fires, and a human wait
  * (needs_you) resumes when the user answers.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { listOpenNeedsYou, resolveNeedsYouItem, type DataAccess } from '@autopilot/db';
 import {
@@ -13,7 +14,7 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { z } from 'zod';
 import { defineWorkflow, type WorkflowDefinition } from './define.js';
 import { drainOutboxOnce, forwardNeedsYouResolution, startsWorkflow } from './dispatcher.js';
@@ -21,6 +22,9 @@ import { configureEngine, launchEngine, shutdownEngine } from './engine.js';
 import { registerGhostTimer } from './ghost.js';
 import { NEEDS_YOU_TOPIC, transitionStep, waitForUser } from './steps.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-107 engine', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
@@ -48,7 +52,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 engine', () => {
           applicationId: id,
           event: event as never,
           actor,
-          trace: { traceId: null },
+          trace: testTraceOrigin(),
         }),
       );
     }
@@ -187,7 +191,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 engine', () => {
       resolveNeedsYouItem(tx, {
         itemId,
         actor,
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
         resolution: { action: 'done' },
       }),
     );

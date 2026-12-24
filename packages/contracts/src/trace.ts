@@ -18,7 +18,14 @@ export interface TraceCarrierRef {
 }
 
 /** Work with no upstream that is not a scheduled job: it starts a real root span and names why. */
-export const SYSTEM_TASKS = ['migrate', 'ops_script', 'deletion_ledger_reapply'] as const;
+export const SYSTEM_TASKS = [
+  'migrate',
+  'ops_script',
+  'deletion_ledger_reapply',
+  'worker_slots',
+  'job_scheduler',
+  'outbox_drain',
+] as const;
 export type SystemTask = (typeof SYSTEM_TASKS)[number];
 
 export type TraceOrigin =
@@ -28,7 +35,7 @@ export type TraceOrigin =
       readonly carrier: TraceCarrierRef;
       /** Null until the principal resolves, and on routes that have none (sign-in, webhooks). */
       readonly audience: Audience | null;
-      /** The provider session id for web, `pair:<id>` for a paired extension, otherwise null. */
+      /** The provider session id for web, `pair:<id>` for a paired extension or phone, otherwise null. */
       readonly sessionId: string | null;
     }
   | {

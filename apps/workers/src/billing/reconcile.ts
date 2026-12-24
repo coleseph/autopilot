@@ -13,11 +13,10 @@
  */
 import type { StripePort } from '@autopilot/billing';
 import { listBillingReconcileUsers, type DataAccess } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
 import type { WorkflowDefinition } from '../workflows/define.js';
 import type { BillingSyncInput } from './sync.js';
 
+import { currentOrigin } from '@autopilot/observability';
 const DAY_MS = 86_400_000;
 export const RECONCILE_LOOKBACK_DAYS = 40;
 export const STALE_SYNC_HOURS = 26;
@@ -66,7 +65,7 @@ export async function reconcileBilling(
     {
       scope: 'billing_reconcile',
       reason: 'nightly billing reconcile',
-      traceId: currentTraceId() ?? `billing-reconcile:${randomUUID()}`,
+      trace: currentOrigin(),
     },
     (tx) =>
       listBillingReconcileUsers(

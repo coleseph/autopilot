@@ -65,8 +65,10 @@ export async function startMobileStepUp(
   const ticket = randomBytes(32).toString('base64url');
   const record: TicketRecord = { u: actor.userId, p: actor.pairingId, c: codeChallenge };
   await s.kv.set(ticketKey(ticket), JSON.stringify(record), MOBILE_STEP_UP_TICKET_TTL_S);
+  // The ticket rides in the fragment, which the browser never sends to a server, so it stays out
+  // of web access logs, caches and Referer (T-902).
   const url = new URL('/m/step-up', s.redirectUri);
-  url.searchParams.set('t', ticket);
+  url.hash = new URLSearchParams({ t: ticket }).toString();
   return { url: url.href, expiresIn: MOBILE_STEP_UP_TICKET_TTL_S };
 }
 
@@ -171,7 +173,7 @@ export async function exchangeMobileStepUp(
 
 export type MobileStepUp =
   | { readonly kind: 'none' }
-  | { readonly kind: 'mismatch' }
+  | { readonly kind: 'mismatch'; readonly jti: string }
   | {
       readonly kind: 'ok';
       readonly authTime: number;
@@ -183,6 +185,16 @@ export type MobileStepUp =
  * expired or stale (the route then answers step_up_required). `mismatch`: a genuine grant of another
  * pairing or user. Never throws on attacker input.
  */
+/** How long one foreign grant is audited once: its whole possible lifetime. */
+const MISMATCH_AUDIT_TTL_S = STEP_UP_MAX_AGE_S;
+
+/**
+ * True the first time a foreign grant is seen on this pairing, so a stuck client that keeps
+ * resending it writes one audit row, not one per request (watchdog review of #574).
+ */
+export const firstMismatch = (s: AuthServices, pairingId: string, jti: string) =>
+  s.kv.setNx(`mstep:mm:${pairingId}:${jti}`, '1', MISMATCH_AUDIT_TTL_S);
+
 export function readMobileStepUp(
   s: AuthServices,
   grant: string | undefined,
@@ -203,6 +215,6 @@ export function readMobileStepUp(
   if (!method.success || typeof at !== 'number' || typeof auth !== 'number')
     return { kind: 'none' };
   if (claims['sub'] !== principal.userId || claims['pid'] !== principal.pairingId)
-    return { kind: 'mismatch' };
+    return { kind: 'mismatch', jti: typeof claims['jti'] === 'string' ? claims['jti'] : '' };
   return { kind: 'ok', authTime: auth, stepUp: { method: method.data, at } };
 }

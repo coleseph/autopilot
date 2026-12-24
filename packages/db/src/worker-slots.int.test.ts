@@ -23,12 +23,13 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('worker slots (T-702)', () => {
   let tdb: TestDatabase;
   let db: Database;
 
   const tx = <T>(fn: Parameters<typeof withSystemTx<T>>[2]): Promise<T> =>
-    withSystemTx(db, { scope: 'worker_slots', reason: 'test', traceId: randomUUID() }, fn);
+    withSystemTx(db, { scope: 'worker_slots', reason: 'test', trace: testTraceOrigin() }, fn);
   const acquire = (holder: string, maxSlots = 4, role = 'general') =>
     tx((t) => acquireWorkerSlot(t, { role, holder, maxSlots, leaseSeconds: 60 }));
   const need = (lease: SlotLease | undefined): SlotLease => {
@@ -184,8 +185,11 @@ describe.skipIf(DATABASE_URL === undefined)('worker slots (T-702)', () => {
     const call = 'SELECT * FROM app_worker_slot_acquire($1, $2, 2, 60)';
     it('needs scope worker_slots and no user; checks its arguments', async () => {
       await expect(
-        withSystemTx(db, { scope: 'job_scheduler', reason: 'test', traceId: randomUUID() }, (t) =>
-          acquireWorkerSlot(t, { role: 'general', holder: 'h', maxSlots: 1, leaseSeconds: 60 }),
+        withSystemTx(
+          db,
+          { scope: 'job_scheduler', reason: 'test', trace: testTraceOrigin() },
+          (t) =>
+            acquireWorkerSlot(t, { role: 'general', holder: 'h', maxSlots: 1, leaseSeconds: 60 }),
         ),
       ).rejects.toThrow();
       await asRole(tdb.pool, 'autopilot_app', randomUUID(), async (c) => {

@@ -1,9 +1,15 @@
-import { APP_ID_BASE, parseVariant, resolveVariant, VariantConfigError } from './variants';
+import {
+  APP_ID_BASE,
+  parseVariant,
+  resolveVariant,
+  returnLinkClaims,
+  VariantConfigError,
+} from './variants';
 import { readRuntimeConfig } from './runtime';
 
 describe('build variants (T-903)', () => {
   it('has separate app ids and names for dev, staging and prod', () => {
-    const base = { API_ORIGIN: 'https://api.example.test' };
+    const base = { API_ORIGIN: 'https://api.example.test', WEB_ORIGIN: 'https://app.example.test' };
     const ids = (['dev', 'staging', 'prod'] as const).map(
       (v) => resolveVariant({ ...base, APP_VARIANT: v }).appId,
     );
@@ -42,13 +48,55 @@ describe('build variants (T-903)', () => {
   });
 
   it('the run-time config reads only what the build baked in', () => {
-    expect(readRuntimeConfig({ variant: 'prod', apiOrigin: 'https://api.example.test' })).toEqual({
+    const baked = {
       variant: 'prod',
       apiOrigin: 'https://api.example.test',
-    });
+      webOrigin: 'https://app.example.test',
+    };
+    expect(readRuntimeConfig(baked)).toEqual(baked);
     expect(() => readRuntimeConfig(undefined)).toThrow(/without an API origin/u);
+    expect(() => readRuntimeConfig({ ...baked, webOrigin: undefined })).toThrow(
+      /without a web origin/u,
+    );
     expect(() => readRuntimeConfig({ variant: 'x', apiOrigin: 'https://a.test' })).toThrow(
       VariantConfigError,
     );
+  });
+
+  it('T-910: the web origin follows the API origin rules, and dev defaults to next dev', () => {
+    expect(resolveVariant({}).webOrigin).toBe('http://localhost:3000');
+    const api = { API_ORIGIN: 'https://api.example.test' };
+    expect(() => resolveVariant({ ...api, APP_VARIANT: 'prod' })).toThrow(
+      /WEB_ORIGIN is required/u,
+    );
+    for (const bad of [
+      'http://app.example.test',
+      'https://app.example.test/m',
+      'https://u@app.example.test',
+    ])
+      expect(() => resolveVariant({ ...api, APP_VARIANT: 'staging', WEB_ORIGIN: bad })).toThrow(
+        /web origin/u,
+      );
+    expect(
+      resolveVariant({ ...api, APP_VARIANT: 'prod', WEB_ORIGIN: 'https://app.example.test/' })
+        .webOrigin,
+    ).toBe('https://app.example.test');
+  });
+
+  it('T-910: the app claims exactly /m/callback on the web host, and nothing on plain http', () => {
+    const claims = returnLinkClaims('https://app.example.test');
+    expect(claims.associatedDomains).toEqual(['applinks:app.example.test']);
+    expect(claims.intentFilters).toEqual([
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: [{ scheme: 'https', host: 'app.example.test', path: '/m/callback' }],
+        category: ['BROWSABLE', 'DEFAULT'],
+      },
+    ]);
+    expect(returnLinkClaims('http://localhost:3000')).toEqual({
+      associatedDomains: [],
+      intentFilters: [],
+    });
   });
 });

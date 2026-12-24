@@ -112,5 +112,8 @@ export const undoLog = pgTable(
     expiresAt: timestamp('expires_at', TZ).notNull(), // S1
     ...timestamps(),
   },
-  (t) => [index('undo_log_user_idx').on(t.userId)],
+  (t) => [
+    index('undo_log_email_event_id_idx').on(t.emailEventId),
+    index('undo_log_user_idx').on(t.userId),
+  ],
 );

@@ -3,6 +3,7 @@
  * subscription's own context, skips what does not open, deletes subscriptions the push service
  * reports gone, and delivers a needs_you notification to every device once.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { LocalKms } from '@autopilot/crypto';
 import { enqueueOutbox, type DataAccess } from '@autopilot/db';
@@ -13,12 +14,15 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { drainOutboxOnce } from '../workflows/dispatcher.js';
 import { notifyHandlers, type NotifyDeps } from './deliver.js';
 import { createPushGone, createPushTargetLoader, createWebPushSender } from './push.js';
 import { MemoryEmailSender } from './senders.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const EP = (n: number) => `https://fcm.googleapis.com/fcm/send/device-${String(n)}`;
 
 describe.skipIf(DATABASE_URL === undefined)('T-717 push targets and delivery', () => {
@@ -147,6 +151,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 push targets and delivery', (
     const key = `test:${randomUUID()}`;
     await data.withUserTx(user, (tx) =>
       enqueueOutbox(tx, {
+        trace: testTraceOrigin(),
         userId: user,
         topic: 'notify.needs_you',
         idempotencyKey: key,

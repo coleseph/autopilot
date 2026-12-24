@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /** Voice profile contracts (T-209): optional writing samples, extracted style features, user banned phrases. */
 const AUTH_WEB: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
@@ -33,7 +33,7 @@ export const voiceGet = defineContract({
   method: 'GET',
   path: '/v1/voice',
   response: VoiceProfileOut,
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 export const voiceBannedPut = defineContract({
@@ -42,7 +42,7 @@ export const voiceBannedPut = defineContract({
   path: '/v1/voice/banned-phrases',
   body: strict({ phrases: z.array(z.string().max(200)).max(200) }),
   response: VoiceProfileOut,
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 /** Replaces the stored features with ones computed from these samples. The text itself is not kept. */
@@ -52,7 +52,7 @@ export const voiceSamplesPut = defineContract({
   path: '/v1/voice/samples',
   body: strict({ samples: z.array(z.string().min(50).max(20_000)).min(1).max(5) }),
   response: VoiceProfileOut,
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 export const voiceSamplesDelete = defineContract({
@@ -60,5 +60,5 @@ export const voiceSamplesDelete = defineContract({
   method: 'DELETE',
   path: '/v1/voice/samples',
   response: VoiceProfileOut,
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
 import { LaneSchema } from '../applications';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * Ranked queue (T-311): a profile's scored jobs in strength order, with their provisional lane,
@@ -88,7 +88,7 @@ export const queueList = defineContract({
     remaining: Window,
     held: z.array(z.object({ matchId: Id, reason: z.enum(QUEUE_HOLD_REASONS) })),
   }),
-  auth: profileOwner,
+  auth: withMobile(profileOwner),
 });
 
 export const queueAccept = defineContract({
@@ -103,7 +103,7 @@ export const queueAccept = defineContract({
     created: z.boolean(),
     remaining: Window,
   }),
-  auth: matchOwner,
+  auth: withMobile(matchOwner),
 });
 
 export const queueSkip = defineContract({
@@ -113,5 +113,5 @@ export const queueSkip = defineContract({
   params: strict({ matchId: Id }),
   body: strict({ reason: z.enum(QUEUE_SKIP_REASONS) }),
   response: z.object({ matchId: Id, skipped: z.literal(true) }),
-  auth: matchOwner,
+  auth: withMobile(matchOwner),
 });

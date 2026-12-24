@@ -12,10 +12,13 @@ import {
 import { createEicarScanner, EICAR, type Scanner } from '@autopilot/files';
 import { EmfMetricExporter, initMetrics } from '@autopilot/observability';
 import { createHash, randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { createLimiter, runFilesScan, type RunStep } from './scan.js';
 import type { ScanStore } from './scan-store.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 class MemoryScanStore implements ScanStore {
   readonly versions = new Map<string, Uint8Array>(); // `${key}@${versionId}`
   readonly clean = new Map<string, { bytes: Uint8Array; tags: Record<string, string> }>();

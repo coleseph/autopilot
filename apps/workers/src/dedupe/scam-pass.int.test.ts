@@ -12,9 +12,12 @@ import {
   type TestDatabase,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runScamPass } from './scam-pass.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const SCAM = 'Work from home. Pay a small fee to secure your spot, then start Monday.';
 const LEGIT = 'We build payment tools. You will work on our API and own its reliability.';
 

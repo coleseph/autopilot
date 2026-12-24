@@ -91,6 +91,80 @@ class GateTest(unittest.TestCase):
     def blocking(self, data, gate):
         return [b for b in data["blocking"] if b.startswith(gate + ":")]
 
+    # T-940: the mobile-only carve-out from G8 holds only while mobile pairing is provably off.
+    def mobile_root(self):
+        for rel, line in lg.MOBILE_PAIRING_DEFAULTS.items():
+            p = self.root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(line + "\n", encoding="utf-8")
+
+    def run_mobile(self, reg):
+        res = lg.evaluate(reg, lg.Ctx(self.root), AS_OF, na=[], threat_ids=THREATS | {"TM-APP-01"}, mapped=MAPPED,
+                          mobile_rows={"TM-APP-01"})
+        _md, js = lg.report(reg, res, AS_OF)
+        return res, json.loads(js)
+
+    def test_mobile_rows_left_to_t943_while_pairing_is_off(self):
+        self.mobile_root()
+        res, data = self.run_mobile(green_register())
+        self.assertFalse(self.blocking(data, "G8"))
+        self.assertIn("left to the mobile launch gate (T-943)", res["G8"]["detail"])
+
+    def test_mobile_rows_count_once_infra_sets_redirect_uris(self):
+        self.mobile_root()
+        p = self.root / "infra/src/constructs/service-env.ts"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("const env = { MOBILE_REDIRECT_URIS: 'https://app.example/m' };\n", encoding="utf-8")
+        res, data = self.run_mobile(green_register())
+        self.assertIn("G8: 1 threat(s) or abuse case(s) not re-reviewed", data["blocking"])
+        self.assertIn("infra/src/constructs/service-env.ts", res["G8"]["detail"])
+
+    def test_forwarding_the_context_value_alone_keeps_pairing_off(self):
+        self.mobile_root()
+        p = self.root / "infra/src/constructs/service-env.ts"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("  ...(services.mobileRedirectUris === undefined\n    ? {}\n"
+                     "    : { MOBILE_REDIRECT_URIS: services.mobileRedirectUris }),\n", encoding="utf-8")
+        (self.root / "infra/src/config.ts").write_text(
+            "mobileRedirectUris: lookup(`${name}MobileRedirectUris`),\n", encoding="utf-8")
+        (self.root / "infra/cdk.json").write_text('{ "context": { "prodMobileRedirectUris": "none" } }\n',
+                                                  encoding="utf-8")
+        self.assertEqual(lg.mobile_pairing_on(lg.Ctx(self.root)), [])
+
+    def test_mobile_rows_count_once_a_context_value_turns_pairing_on(self):
+        self.mobile_root()
+        (self.root / "infra/cdk.json").write_text(
+            '{ "context": { "prodMobileRedirectUris": "https://app.example/m/callback" } }\n', encoding="utf-8")
+        res, data = self.run_mobile(green_register())
+        self.assertTrue(self.blocking(data, "G8"))
+        self.assertIn("infra/cdk.json gives the MobileRedirectUris context", res["G8"]["detail"])
+        (self.root / ".github/workflows/deploy.yml").write_text(
+            "run: cdk deploy -c stagingMobileRedirectUris=https://x/m/callback\n", encoding="utf-8")
+        reasons = lg.mobile_pairing_on(lg.Ctx(self.root))
+        self.assertIn(".github/workflows/deploy.yml gives the MobileRedirectUris context a value other than none",
+                      reasons)
+
+    def test_mobile_rows_count_once_a_deploy_workflow_sets_them(self):
+        self.mobile_root()
+        (self.root / ".github/workflows/deploy.yml").write_text("env:\n  MOBILE_REDIRECT_URIS: x\n", encoding="utf-8")
+        self.assertTrue(self.blocking(self.run_mobile(green_register())[1], "G8"))
+
+    def test_mobile_rows_count_once_the_api_default_changes(self):
+        self.mobile_root()
+        (self.root / "apps/api/src/compose.ts").write_text("mobileRedirectUris: ['https://x'],\n", encoding="utf-8")
+        self.assertTrue(self.blocking(self.run_mobile(green_register())[1], "G8"))
+
+    def test_infra_tests_and_node_modules_do_not_count(self):
+        self.mobile_root()
+        for rel in ("infra/test/env.test.ts", "infra/node_modules/x/index.js"):
+            p = self.root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text("MOBILE_REDIRECT_URIS\n", encoding="utf-8")
+        self.assertEqual(lg.mobile_pairing_on(lg.Ctx(self.root)), [])
+
+    def test_real_repo_has_mobile_pairing_off(self):
+        self.assertEqual(lg.mobile_pairing_on(lg.Ctx(lg.secdocs.REPO)), [])
+
     def test_all_green_is_go(self):
         _res, data = self.run_gate(green_register())
         self.assertEqual(data["blocking"], [])

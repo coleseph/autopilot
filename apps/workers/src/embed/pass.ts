@@ -15,9 +15,8 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { EMBEDDING_MODEL, isLlmError, type Embedder } from '@autopilot/llm-gateway';
-import { currentTraceId } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
 
+import { currentOrigin } from '@autopilot/observability';
 export interface EmbedDeps {
   readonly data: DataAccess;
   readonly embedder: Embedder;
@@ -47,10 +46,7 @@ export function factEmbeddingText(text: string, tools: readonly string[]): strin
 }
 
 function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return data.withSystemTx(
-    { scope: 'discovery', reason, traceId: currentTraceId() ?? randomUUID() },
-    fn,
-  );
+  return data.withSystemTx({ scope: 'discovery', reason, trace: currentOrigin() }, fn);
 }
 
 const isBudget = (err: unknown): boolean =>

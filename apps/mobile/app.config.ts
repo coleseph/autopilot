@@ -1,11 +1,13 @@
 import type { ExpoConfig } from 'expo/config';
-import { resolveVariant } from './src/config/variants.ts';
+import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
 
 /**
- * Expo config for the three build variants (T-903). The API origin is baked into `extra` at build
+ * Expo config for the three build variants (T-903). The API and web origins are baked into `extra` at build
  * time; the app reads it from there and nowhere else (src/config/runtime.ts).
  */
 const v = resolveVariant(process.env);
+// The sign-in return link `${webOrigin}/m/callback`, claimed for this variant only (T-910).
+const claims = returnLinkClaims(v.webOrigin);
 
 const config: ExpoConfig = {
   name: v.name,
@@ -18,14 +20,20 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: v.appId,
     supportsTablet: false,
+    associatedDomains: [...claims.associatedDomains],
     // Oldest supported iOS is 17.4 (MD-05); applied by expo-build-properties in T-939.
   },
   android: {
     package: v.appId,
+    intentFilters: claims.intentFilters.map((f) => ({
+      ...f,
+      data: [...f.data],
+      category: [...f.category],
+    })),
   },
   plugins: ['expo-router'],
   experiments: { typedRoutes: true },
-  extra: { variant: v.variant, apiOrigin: v.apiOrigin },
+  extra: { variant: v.variant, apiOrigin: v.apiOrigin, webOrigin: v.webOrigin },
 };
 
 export default config;

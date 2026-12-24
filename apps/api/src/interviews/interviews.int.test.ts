@@ -1,4 +1,5 @@
 /** T-506 interview queue routes against real Postgres: list, moves, ownership (404, never 403). Skipped when DATABASE_URL is unset. */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { insertInterviewItem, type DataAccess } from '@autopilot/db';
 import {
@@ -52,6 +53,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview queue (real Postgre
     itemId =
       (await data.withUserTx(A, (tx) =>
         insertInterviewItem(tx, {
+          trace: testTraceOrigin(),
           userId: A,
           emailEventId: ev.rows[0]?.id ?? '',
           applicationId: null,
@@ -149,6 +151,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview queue (real Postgre
       );
       await data.withUserTx(B, (tx) =>
         insertInterviewItem(tx, {
+          trace: testTraceOrigin(),
           userId: B,
           emailEventId: ev.rows[0]?.id ?? '',
           applicationId: null,

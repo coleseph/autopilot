@@ -8,10 +8,13 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { MemoryKv } from '@autopilot/kv';
 import { createOutreachService, OPTOUT_DAILY_CAP } from './service';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('outreach service (T-604)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;

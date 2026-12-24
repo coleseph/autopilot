@@ -3,7 +3,7 @@
  * user is refused before the cache, the budget and the transport; withdrawal stops the next call
  * with no wait; the user-less exemption is only for all-S0 routes.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import type { BudgetStore } from '../budget.js';
 import { createMemoryCache } from '../cache.js';
 import { requireConsent, type ConsentPort } from '../consent.js';
@@ -19,6 +19,9 @@ import { createMemoryLedger } from '../ledger.js';
 import { createMemoryConsent, denyAllConsent } from '../testing.js';
 import { fakeTransport, publicRoute, reply, userRoute, USER_A, USER_B } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const answer = reply({ answer: 'a' });
 const input = { question: 'q', facts: [] };
 

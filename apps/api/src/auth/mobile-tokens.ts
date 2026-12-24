@@ -14,6 +14,7 @@ import {
   type ExtensionTokenPair,
 } from '@autopilot/contracts';
 import { isUsableP256Key, jwkThumbprint, verifyRefreshProof } from './dpop.js';
+import { MOBILE_LATE_RETRY } from './limits.js';
 import { assertNotLocked, recordFailure, RULES } from './lockout.js';
 import {
   exchangePairingCode,
@@ -41,7 +42,9 @@ export const MOBILE_KIND: PairingKind = {
     refreshReuse: 'auth.mobile.refresh_reuse',
     refreshed: 'auth.mobile_refresh',
     revoked: 'auth.mobile.revoked',
+    refreshRetry: 'auth.mobile.refresh_retry',
   },
+  lateRetry: MOBILE_LATE_RETRY,
 };
 
 /** The exact URL a refresh proof's `htu` must name: this API's own refresh endpoint. */
@@ -125,6 +128,7 @@ export function refreshMobile(
       htm: 'POST',
       htu: mobileRefreshUrl(s),
       nowSeconds: Math.floor(s.now() / 1000),
+      refreshToken,
     });
     if (verdict.ok) return undefined;
     await s.audit.record({

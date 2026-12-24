@@ -1,4 +1,5 @@
 /** T-732 copy sheet on real Postgres: manual lane only, S3 hidden on the sheet, one audited reveal per request, one shared hourly budget. */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { UserKey } from '@autopilot/crypto';
 import { applyTransition, saveApplicationDraft, type DataAccess } from '@autopilot/db';
@@ -10,7 +11,7 @@ import {
 } from '@autopilot/db/testing';
 import { KvUnavailableError, MemoryKv } from '@autopilot/kv';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { testDeps } from '../../test/helpers';
 import { createRevealBudget, REVEALS_PER_HOUR } from '../answers/reveal-budget';
 import { createAnswersService } from '../answers/service';
@@ -20,6 +21,9 @@ import type { Database } from '../deps';
 import type { AnswersService } from '../answers/types';
 import { createCopySheetService, type CopySheetService } from './service';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const TERMS = JSON.stringify({
   v: 1,
   source: 'test',
@@ -68,7 +72,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
           applicationId: id,
           event,
           actor: 'system',
-          trace: { traceId: null },
+          trace: testTraceOrigin(),
         });
       }
     });
@@ -156,6 +160,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
                         ? ('extension' as const)
                         : ('web' as const),
                     csrfToken: 'csrf-1',
+                    sid: 'sid-copy',
                     authTime: now,
                     ...(h['x-test-stepup']
                       ? { stepUp: { method: 'passkey' as const, at: now } }
@@ -180,6 +185,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
     for (const appId of [manual, queued]) {
       await data.withUserTx(A, (tx) =>
         saveApplicationDraft(tx, {
+          trace: testTraceOrigin(),
           userId: A,
           applicationId: appId,
           resume: { summary: null, sections: [], skills: [] },

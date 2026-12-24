@@ -5,6 +5,7 @@
  * as `approvalIsCurrent`, which the extension's fill uses). Manual and Auto never appear, nor does
  * another user's application. `applyUrl` is only an https posting one of the adapters knows.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import type { AtsAdapter } from '@autopilot/ats-core';
 import { applyTransition, approvalIsCurrent, type DataAccess } from '@autopilot/db';
@@ -66,7 +67,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 ready list', () => {
         applicationId: id,
         event,
         actor: USER_EVENTS.has(event) ? `user:${user}` : 'system',
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
         ...extra,
       }),
     );

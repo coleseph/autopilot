@@ -3,8 +3,8 @@
  * scripted answer costs. The transport itself lives with the system-test fixtures
  * (fixtures/llm-script), so this suite uses a capturing stand-in with kind `scripted`.
  */
+import { describe, expect, it as vitestIt } from 'vitest';
 import { allowAllConsent } from '../testing.js';
-import { describe, expect, it } from 'vitest';
 import * as z from 'zod/v4';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
@@ -14,6 +14,9 @@ import { defineLlmRoute } from '../route.js';
 import type { ModelTransport, TransportRequest } from '../transport.js';
 import { reply, USAGE, USER_A, userRoute } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 function scripted(answer: unknown): ModelTransport & { requests: TransportRequest[] } {
   const requests: TransportRequest[] = [];
   return {
