@@ -6,8 +6,13 @@
  * Real Postgres; the engine is a stand-in whose launch and shutdown the test releases.
  */
 import { createServer } from 'node:net';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import type { DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  loginDataAccess,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import { createLogger } from '@autopilot/observability';
 import { captureLogs } from '@autopilot/observability/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -53,10 +58,7 @@ describe.skipIf(DATABASE_URL === undefined)('worker readiness (T-718 AC 4)', () 
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 2,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 2 });
   });
   afterAll(async () => {
     await data.close();

@@ -5,8 +5,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { OUTBOX_TOPICS } from '@autopilot/contracts';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import type { DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  loginDataAccess,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import { EmfMetricExporter, initMetrics, type MetricsHandle } from '@autopilot/observability';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { runOpsSnapshot, setOpsGauges } from './snapshot.js';
@@ -23,10 +28,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-718 ops snapshot job', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 2,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 2 });
     await tdb.pool.query(
       "INSERT INTO users (id, workos_user_id, email) VALUES ($1, 'w_s', 's@x.test')",
       [user],

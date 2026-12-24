@@ -5,8 +5,13 @@
  * a closed error code, and DBOS's own tables never hold resume text (TM-DB-06).
  */
 import { randomUUID } from 'node:crypto';
-import { decryptField, createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { decryptField, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  loginDataAccess,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import { buildCase, sensitiveTokens } from '@autopilot/evals';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
@@ -66,7 +71,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import workflow', () =
       'INSERT INTO users (id, workos_user_id, email, legal_name) VALUES ($1, $2, $3, $4)',
       [user, `w_${user}`, 'e@x.test', 'Someone Else'],
     );
-    data = createDataAccess({ connectionString: url, max: 4 });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     configureEngine({ systemDatabaseUrl: url, logLevel: 'error' });
     harnesses['ok'] = harness(data, golden);
     harnesses['refuse'] = harness(data, refusedCase, { model: 'refuse' });
