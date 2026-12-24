@@ -76,7 +76,8 @@ describe('installCrashHandlers (T-710 F-10 a)', () => {
     await vi.waitFor(() => {
       expect(exit).toHaveBeenCalled();
     });
-    await new Promise((r) => setTimeout(r, 20));
+    await new Promise<void>((r) => setImmediate(r));
+    await new Promise<void>((r) => setImmediate(r));
     expect(exit).toHaveBeenCalledTimes(1);
   });
 

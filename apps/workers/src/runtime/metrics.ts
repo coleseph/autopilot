@@ -16,6 +16,18 @@ export const outboxDeliveries = defineCounter({
   rollups: [['outcome']],
 });
 
+/**
+ * A claimed row with no trace carrier (T-805 section 4): written before enqueueOutbox required one.
+ * Rows age out in 7 days; the contract step that makes the read schema require `trace` waits for
+ * this to stay at zero.
+ */
+export const outboxTraceMissing = defineCounter({
+  name: 'outbox.trace_missing',
+  description: 'Outbox rows claimed without a trace carrier, by topic',
+  unit: '1',
+  attributes: ['topic'],
+});
+
 /** T-810: per-topic dead hooks (a dead draft delivery raising needs-you) by outcome. */
 export const outboxDeadHooks = defineCounter({
   name: 'outbox.dead_hooks',

@@ -128,10 +128,10 @@ EVIDENCE = {
     ],
     "V8.2.1": [
         {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects a route with no auth declaration"},
-        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension, mobile} (real route table)"},
+        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension, mobile, mobile_other} (real route table)"},
     ],
     "V8.2.2": [
-        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension, mobile} (real route table)"},
+        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension, mobile, mobile_other} (real route table)"},
         {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects owner route without ownership fn"},
     ],
     "V13.4.4": [
@@ -372,7 +372,7 @@ EVIDENCE = {
         {"kind": "test", "path": "apps/api/test/auth/audit-and-boundary.test.ts", "name": "a sign-in, step-up and sign-out each record one event with a trace id and no secrets"},
     ],
     "V8.3.1": [
-        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension, mobile} (real route table)"},
+        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension, mobile, mobile_other} (real route table)"},
     ],
     "V15.3.3": [
         {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "unknown request key returns 400 without echoing input"},
@@ -918,4 +918,14 @@ CARRYOVERS = [
     {"id": "CO-28", "sourcePr": None, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
      "summary": "TM-INB-01 / CO-18 follow-up: give autopilot_gmail_login its own narrow group role instead of "
                 "autopilot_worker (today the tokens are KMS-sealed and only GmailWorkers can open them)."},
+    {"id": "CO-29", "sourcePr": 535, "status": "open", "fixPr": None, "owner": "S2", "dueOn": "2027-02-15",
+     "summary": "T-805 contract step: the outbox read schema still treats `trace` as optional (for the 7-day "
+                "retention of rows written before enqueueOutbox required it). One release after the carriers "
+                "ship, plus 7 days, make the read schema require it, drop the write/read split, and add the "
+                "NOT NULL checks on application_events and llm_calls (docs/design/T-805.md section 4). Watch "
+                "`outbox.trace_missing`: it must read zero first. Before VALIDATE of the W3C CHECKs "
+                "(application_events, audit_events, llm_calls) run a batched backfill that sets every legacy "
+                "non-W3C trace_id (`wf:` and uuid forms) to NULL, in small keyed batches that never hold "
+                "the table; that history is kept for ever, so the rows must be rewritten, not aged out. "
+                "The date is the latest it may slip to."},
 ]

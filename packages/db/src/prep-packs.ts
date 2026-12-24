@@ -4,7 +4,7 @@
  * user's id). Pure data access: nothing here calls a model.
  */
 import { sql } from 'drizzle-orm';
-import type { OutboxPayload, PrepStage } from '@autopilot/contracts';
+import type { PrepStage, TraceOrigin } from '@autopilot/contracts';
 import { enqueueOutbox } from './outbox.js';
 import { FAMILIES } from './seed/titles/families.js';
 import { uuidArray } from './sql-arrays.js';
@@ -208,8 +208,8 @@ export interface PrepPackRequest {
   readonly applicationId: string;
   readonly interviewItemId: string;
   readonly stage: PrepStage;
-  /** The caller's W3C trace carrier, so the build joins the request's trace. */
-  readonly trace?: OutboxPayload<'workflow.prep_pack'>['trace'];
+  /** Where the request came from (T-805), so the build joins its trace. */
+  readonly trace: TraceOrigin;
 }
 
 /**
@@ -226,8 +226,8 @@ export async function enqueuePrepPack(tx: Tx, req: PrepPackRequest, key: string)
       applicationId: req.applicationId,
       interviewItemId: req.interviewItemId,
       stage: req.stage,
-      ...(req.trace === undefined ? {} : { trace: req.trace }),
     },
+    trace: req.trace,
     idempotencyKey: `prep_pack:${req.interviewItemId}:${key}`,
   });
 }

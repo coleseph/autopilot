@@ -639,8 +639,18 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
         if (typeof user !== 'string') return Promise.resolve(null);
         const claimed = h['x-test-audience'];
         const audience = claimed === 'extension' || claimed === 'mobile' ? claimed : 'web';
-        // A paired device (extension, mobile) has no web session: no sid, CSRF token or step-up.
-        if (audience !== 'web') return Promise.resolve({ userId: user, audience, pairingId: R1 });
+        // A paired device has no web session: no sid or CSRF token. The extension never steps up;
+        // a phone here carries a valid step-up grant (T-901 2.1), as the real resolver sets it.
+        if (audience === 'extension')
+          return Promise.resolve({ userId: user, audience, pairingId: R1 });
+        if (audience === 'mobile')
+          return Promise.resolve({
+            userId: user,
+            audience,
+            pairingId: R1,
+            authTime: Math.floor(Date.now() / 1000),
+            stepUp: { method: 'passkey' as const, at: Math.floor(Date.now() / 1000) },
+          });
         return Promise.resolve({
           userId: user,
           audience,
@@ -671,7 +681,12 @@ export const widgetsGet = defineContract({
   path: '/v1/widgets/:widgetId',
   params: strict({ widgetId: Id }),
   response: Widget,
-  auth: { kind: 'owner', audiences: ['web', 'extension'], resource: 'widget', idParam: 'widgetId' },
+  auth: {
+    kind: 'owner',
+    audiences: ['web', 'extension', 'mobile'],
+    resource: 'widget',
+    idParam: 'widgetId',
+  },
 });
 export const widgetsCreate = defineContract({
   id: 'widgets.create',

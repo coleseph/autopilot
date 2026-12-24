@@ -1,4 +1,5 @@
 /** Draft step on real Postgres with scripted tailor and cover steps: what is stored, and when nothing is. */
+import { originIt } from '@autopilot/observability/testing';
 import { loadApplicationDraft, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
@@ -8,10 +9,12 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import type { CoverOutcome } from '../cover/cover.js';
 import type { TailorOutcome } from '../tailor/tailor.js';
 import { draftApplication, type DraftDeps } from './draft.js';
+
+const it = originIt(vitestIt);
 
 const F1 = '0190f000-0000-7000-8000-000000000001';
 

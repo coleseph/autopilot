@@ -35,7 +35,7 @@ import {
   type DataAccess,
   type Tx,
 } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
+import { currentOrigin, currentTraceId } from '@autopilot/observability';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { buildZip, type ZipEntry } from './zip.js';
@@ -315,6 +315,7 @@ export async function markExportReady(
         userId,
         topic: 'notify.export_ready',
         payload: { exportId, userId },
+        trace: currentOrigin(),
         idempotencyKey: `export_ready:${exportId}`,
       });
   });
