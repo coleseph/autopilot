@@ -14,7 +14,7 @@ describe('systemSpecs (T-728)', () => {
   });
 
   it('gives the API and workers the fixture network and the shared object directory', () => {
-    for (const name of ['api', 'general', 'privacy']) {
+    for (const name of ['api', 'general', 'privacy', 'gmail']) {
       expect(env(name).FIXTURE_NETWORK_ORIGIN).toBe('http://127.0.0.1:4100');
       expect(env(name).DEV_OBJECT_DIR).toBe('/tmp/system-objects');
       expect(env(name).ENV).toBe('test');
@@ -25,16 +25,28 @@ describe('systemSpecs (T-728)', () => {
     expect(env('web').FIXTURE_NETWORK_ORIGIN).toBeUndefined();
   });
 
-  it('turns the Gmail group on only in the API and general worker, with fixture-only values', () => {
+  it('turns the Gmail group on only in the API and gmail worker, with fixture-only values', () => {
     expect(env('api').GMAIL_PUSH_SUBSCRIPTION).toBe(
       'projects/fixture-project/subscriptions/gmail-push',
     );
-    expect(env('general').GMAIL_PUSH_TOPIC).toBe('projects/fixture-project/topics/gmail-push');
+    expect(env('gmail').GMAIL_PUSH_TOPIC).toBe('projects/fixture-project/topics/gmail-push');
+    // CO-18: the general worker refuses the Gmail group; only the gmail role holds it.
+    expect(env('general').GOOGLE_OAUTH_CLIENT_ID).toBeUndefined();
     expect(env('privacy').GOOGLE_OAUTH_CLIENT_ID).toBeUndefined();
     expect(env('web').GOOGLE_OAUTH_CLIENT_ID).toBeUndefined();
     // The client id is the fixture's own, never a real Google one.
-    for (const name of ['api', 'general'])
+    for (const name of ['api', 'gmail'])
       expect(env(name).GOOGLE_OAUTH_CLIENT_ID).toBe('fixture-client-id.apps.fixture.test');
+  });
+
+  it('adds a gmail worker (CO-18): role gmail on its own port, started after general', () => {
+    const gmail = specs.find((s) => s.name === 'gmail');
+    expect(gmail?.env.WORKER_ROLE).toBe('gmail');
+    expect(gmail?.env.HEALTH_PORT).toBe('8093');
+    expect(gmail?.ready).toBe('http://127.0.0.1:8093/readyz');
+    expect(gmail?.stage).toBe(2);
+    expect(env('gmail').LLM_MODE).toBe('scripted');
+    expect(env('general').WORKER_ROLE).toBe('general');
   });
 
   it('can leave a process out', () => {
