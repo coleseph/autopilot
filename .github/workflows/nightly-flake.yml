@@ -1,0 +1,124 @@
+name: nightly-flake
+# T-814 AC 3 and 4: the unit and integration suites run three times each with a shuffled order and
+# a different seed. tools/flake/report.ts reads every run and names each test that failed under
+# some seeds and passed under others (order dependent), or failed under all of them. Any finding
+# opens or updates one issue that names the tests and the seeds that replay them; a clean night
+# closes it.
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nightly-flake
+  cancel-in-progress: false
+
+jobs:
+  shuffled:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, integration]
+        run: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+        env:
+          POSTGRES_USER: autopilot
+          POSTGRES_PASSWORD: autopilot
+          POSTGRES_DB: autopilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U autopilot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      valkey:
+        image: ghcr.io/valkey-io/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 registry-1.docker.io:443 ghcr.io:443 pkg-containers.githubusercontent.com:443 production.cloudflare.docker.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # A failing test must not stop the job: the report job reads every run, red or green.
+      - name: Run the suite in a shuffled order
+        env:
+          CI: 'true'
+          SUITE: ${{ matrix.suite }}
+          SEED: ${{ github.run_id }}${{ matrix.run }}
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          VALKEY_URL: redis://localhost:6379/9
+        run: |
+          mkdir -p flake
+          projects="--project unit --project app-client"
+          if [ "$SUITE" = integration ]; then projects="--project integration"; fi
+          # shellcheck disable=SC2086
+          npx vitest run $projects --passWithNoTests --sequence.shuffle --sequence.seed="$SEED" \
+            --reporter=default --reporter=json --outputFile.json=flake/vitest.json || true
+          node --experimental-strip-types tools/flake/report.ts --wrap "$SEED" flake/vitest.json \
+            "flake/${SUITE}-${SEED}.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flake-${{ github.run_id }}-${{ matrix.suite }}-${{ matrix.run }}
+          path: flake/${{ matrix.suite }}-*.json
+          if-no-files-found: error
+          retention-days: 14
+
+  report:
+    if: ${{ always() }}
+    needs: shuffled
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: flake-${{ github.run_id }}-*
+          path: flake
+          merge-multiple: true
+      - name: Name the order-dependent and failing tests
+        id: flakes
+        run: |
+          status=0
+          node --experimental-strip-types tools/flake/report.ts flake/issue.md flake/*.json || status=$?
+          cat flake/issue.md >> "$GITHUB_STEP_SUMMARY"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          # 2 is a usage error (no runs at all): fail the job so it is not read as a clean night.
+          if [ "$status" = 2 ]; then exit 1; fi
+      - name: Open, update or close the flake issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS: ${{ steps.flakes.outputs.status }}
+        run: bash tools/flake/flake-issue.sh "$STATUS" flake/issue.md

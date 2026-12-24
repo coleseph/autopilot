@@ -11,6 +11,7 @@
  * group has any test.
  *
  *   node --experimental-strip-types tools/flake/report.ts <out.md> <run.json>...
+ *   node --experimental-strip-types tools/flake/report.ts --wrap <seed> <vitest.json> <run.json>
  *
  * Each run file is `{ seed, report }`, where report is vitest's `--reporter=json` output. That
  * keeps the seed beside the result, so the issue says how to replay the failing order.
@@ -107,13 +108,42 @@ export function issueBody(report: FlakeReport): string {
   return lines.join('\n') + '\n';
 }
 
+/** Pairs one vitest JSON report with the seed it ran under. A missing report is a run that died. */
+export function wrapRun(seed: number, reportText: string | undefined): Run {
+  if (reportText === undefined) throw new Error('no vitest report: the run did not finish');
+  const report = JSON.parse(reportText) as VitestJson;
+  if (!Array.isArray(report.testResults)) throw new Error('not a vitest JSON report');
+  return { seed, report };
+}
+
 function main(args: readonly string[]): number {
+  if (args[0] === '--wrap') {
+    const [, seedText, input, output] = args;
+    const seed = Number(seedText);
+    if (!Number.isSafeInteger(seed) || input === undefined || output === undefined) {
+      console.error('usage: report.ts --wrap <seed> <vitest.json> <run.json>');
+      return 2;
+    }
+    let text: string | undefined;
+    try {
+      text = readFileSync(input, 'utf8');
+    } catch {
+      text = undefined;
+    }
+    writeFileSync(output, JSON.stringify(wrapRun(seed, text)));
+    return 0;
+  }
   const [out, ...files] = args;
   if (out === undefined || files.length === 0) {
     console.error('usage: report.ts <out.md> <run.json>...');
     return 2;
   }
-  const runs = files.map((f) => JSON.parse(readFileSync(f, 'utf8')) as Run);
+  const runs = files.map((f) => {
+    const run = JSON.parse(readFileSync(f, 'utf8')) as Partial<Run>;
+    if (typeof run.seed !== 'number' || !Array.isArray(run.report?.testResults))
+      throw new Error(`${f} is not a run file: wrap vitest's report with --wrap first`);
+    return run as Run;
+  });
   const report = findFlakes(runs);
   writeFileSync(out, issueBody(report));
   for (const f of [...report.flaky, ...report.failing])

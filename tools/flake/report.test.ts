@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findFlakes, issueBody, type Run, type VitestJson } from './report.js';
+import { findFlakes, issueBody, wrapRun, type Run, type VitestJson } from './report.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SCRIPT = fileURLToPath(new URL('./report.ts', import.meta.url));
@@ -150,6 +150,24 @@ describe('flake reporter', () => {
     expect(listed).not.toContain('planted');
   }, 60_000);
 
+  it('wraps a vitest report with its seed, and refuses a run that left no report', () => {
+    const raw = JSON.stringify(report('a.test.ts', { ok: 'passed' }));
+    expect(wrapRun(42, raw).seed).toBe(42);
+    expect(() => wrapRun(42, undefined)).toThrow(/did not finish/);
+    expect(() => wrapRun(42, '{}')).toThrow(/not a vitest JSON report/);
+    const input = join(dir, 'raw.json');
+    const output = join(dir, 'wrapped.json');
+    writeFileSync(input, raw);
+    execFileSync(
+      process.execPath,
+      ['--experimental-strip-types', SCRIPT, '--wrap', '7', input, output],
+      {
+        cwd: ROOT,
+      },
+    );
+    expect((JSON.parse(readFileSync(output, 'utf8')) as Run).seed).toBe(7);
+  });
+
   it('the CLI exits 0 for runs where everything passed, and 2 with no runs', () => {
     const run = join(dir, 'clean.json');
     writeFileSync(run, JSON.stringify({ seed: 7, report: report('a.test.ts', { ok: 'passed' }) }));
@@ -161,5 +179,14 @@ describe('flake reporter', () => {
       encoding: 'utf8',
     });
     expect(none.status).toBe(2);
+    // A raw vitest report (not wrapped with its seed) is refused, not read as a clean run.
+    const raw = join(dir, 'raw-report.json');
+    writeFileSync(raw, JSON.stringify(report('a.test.ts', { ok: 'passed' })));
+    const refused = spawnSync(process.execPath, ['--experimental-strip-types', SCRIPT, md, raw], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toContain('is not a run file');
   });
 });
