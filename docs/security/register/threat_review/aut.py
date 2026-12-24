@@ -23,9 +23,15 @@ REVIEW = {
             "tokens, and keeps the requesting session'. Low residual: with WorkOS a revoked "
             "session's access token can still verify until it expires (minutes), because the API "
             "verifies the JWT locally and there is no per-user not-before (only the operator floor). "
-            "A pending_deletion user is limited to the status and cancel routes meanwhile "
-            "(apps/api/test/auth/pending-deletion.test.ts). A per-user floor needs a migration and "
-            "belongs with the T-901 floor work.",
+            "A pending_deletion user is limited to the status, cancel, step-up and sign-out routes "
+            "meanwhile (T-810; contracts PENDING_DELETION_ROUTE_IDS, enforced in defineRoute by route "
+            "id): apps/api/test/pending-deletion-routes.test.ts 'every other signed-in route refuses "
+            "with 403 pending_deletion, from web and extension'; apps/api/test/auth/account-status.test.ts "
+            "'reaches the status, cancel and auth routes, and nothing else (403 pending_deletion)'. "
+            "Once the account is gone a surviving web session gets a 401 and is revoked at the "
+            "provider: apps/api/test/auth/account-status.test.ts 'answers 401, revokes the provider "
+            "session and clears the cookies'. A per-user floor needs a migration and belongs with "
+            "the T-901 floor work.",
         ],
     },
     "TM-AUT-02": {
