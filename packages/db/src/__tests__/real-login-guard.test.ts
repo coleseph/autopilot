@@ -14,7 +14,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** Never raise this. Lower it as the list shrinks. */
-const GRANDFATHER_MAX = 87;
+const GRANDFATHER_MAX = 59;
 
 const ROOT = join(import.meta.dirname, '..', '..', '..', '..');
 const FACADE = /\b(createDataAccess|withUserTx|withSystemTx|withSystemTxIfAny|withGlobalReadTx)\(/;
