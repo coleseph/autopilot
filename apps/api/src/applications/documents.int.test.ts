@@ -6,18 +6,14 @@
  */
 import { AppError } from '@autopilot/contracts';
 import { UserKey } from '@autopilot/crypto';
-import {
-  APPROVAL_INPUTS,
-  approvalIsCurrent,
-  createDataAccess,
-  type DataAccess,
-} from '@autopilot/db';
+import { APPROVAL_INPUTS, approvalIsCurrent, type DataAccess } from '@autopilot/db';
 import { sql } from 'drizzle-orm';
 import {
   createTestDatabase,
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -96,7 +92,6 @@ describe.skipIf(DATABASE_URL === undefined)('T-704 part 2 rendered resume files'
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    const url = new URL(`/${tdb.name}`, DATABASE_URL).href;
     for (const [id, mail] of [
       [user, 'sam@example.test'],
       [other, 'o@example.test'],
@@ -124,7 +119,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-704 part 2 rendered resume files'
       'INSERT INTO answers (user_id, intent_id, value) VALUES ($1, $2, $3), ($1, $4, $5)',
       [user, emailIntent, 'sam@example.test', phoneIntent, '555-0100'],
     );
-    data = createDataAccess({ connectionString: url, max: 4 });
+    data = await loginDataAccess(tdb, 'app', { max: 4 });
     const db: Database = {
       withUserTx: (u, fn) => data.withUserTx(u, (tx) => fn(tx)),
       ping: () => Promise.resolve(),

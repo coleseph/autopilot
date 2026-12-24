@@ -1,7 +1,12 @@
 /** T-602 practice service on real Postgres (design sections 5, 8 and 11): the text flow, gates, limits and RLS. */
 import type { AppError } from '@autopilot/contracts';
-import { createDataAccess, upsertSchedule, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { upsertSchedule, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ANSWERS_PER_DAY, createPracticeService } from './service';
@@ -22,10 +27,7 @@ describe.skipIf(DATABASE_URL === undefined)('practice service (T-602)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'app', { max: 4 });
     for (const id of [a, b])
       await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [
         id,
