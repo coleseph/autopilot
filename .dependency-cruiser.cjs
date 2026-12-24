@@ -58,6 +58,28 @@ module.exports = {
       },
     },
     {
+      name: 'app-client-depends-only-on-contracts-and-core',
+      comment:
+        'packages/app-client (T-904) is the platform-neutral client shared by web and mobile: it may import only packages/contracts and packages/core, never db, crypto, llm-gateway or any server package.',
+      severity: 'error',
+      from: { path: `${PKG}app-client/` },
+      to: {
+        path: `${PKG}`,
+        pathNot: [`${PKG}app-client/`, `${PKG}contracts/`, `${PKG}core/`],
+      },
+    },
+    {
+      name: 'only-clients-import-app-client',
+      comment:
+        'Only the web and mobile apps may import packages/app-client (T-904), so a worker, the API or another package cannot pick up client code.',
+      severity: 'error',
+      from: {
+        path: '(^|/)(apps|packages)/',
+        pathNot: [`${PKG}app-client/`, '(^|/)apps/(web|mobile)/'],
+      },
+      to: { path: `${PKG}app-client/` },
+    },
+    {
       name: 'no-llm-gateway-internals',
       comment: 'Only the public entry (src/index.ts) of llm-gateway may be imported from outside.',
       severity: 'error',

@@ -44,6 +44,19 @@ describe('dev object dir (T-728 D4)', () => {
     expect(await s.head('quarantine', KEY)).toBeNull();
   });
 
+  it('two users writing at once both succeed (T-810: the folders are made by whoever comes first)', async () => {
+    const s = await openDevObjectDir(root, ORIGIN);
+    const keys = [1, 2, 3, 4].map(
+      (n) =>
+        `users/0190a0b0-0000-7000-8000-00000000000${String(n)}/resume/0190a0b0-0000-7000-8000-00000000001${String(n)}`,
+    );
+    const out = await Promise.allSettled(
+      keys.map((k) => s.put('clean', k, bytes(k), { contentType: 'application/pdf' })),
+    );
+    expect(out.map((o) => o.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled', 'fulfilled']);
+    for (const k of keys) expect(text(await s.get('clean', k))).toBe(k);
+  });
+
   it('copies a pinned version across buckets with replaced tags', async () => {
     const s = await openDevObjectDir(root, ORIGIN);
     await s.put('quarantine', KEY, bytes('pinned'), {

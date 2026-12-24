@@ -5,7 +5,6 @@
  * set of reasons so the page never shows an API message or a trace id.
  */
 import {
-  ApiError,
   authStepUpChallenge,
   authStepUpVerify,
   callRoute,
@@ -18,7 +17,9 @@ import {
   type SupportGrant,
   type SupportScope,
 } from '@autopilot/contracts';
+import { fail, ok, run, type FailureReason, type Outcome } from '@autopilot/app-client';
 import { forwardedCookies } from './api-session.js';
+import { cookieValue, webTransport } from './web-transport.js';
 
 export interface SupportApiDeps {
   readonly apiOrigin: string | undefined;
@@ -29,80 +30,18 @@ export interface SupportApiDeps {
   readonly sign?: (method: string, path: string) => Record<string, string>;
 }
 
-export type FailureReason =
-  | 'signed_out'
-  | 'step_up_required'
-  | 'enroll_factor'
-  | 'limit_reached'
-  | 'invalid'
-  | 'not_found'
-  | 'unavailable';
-export type Outcome<T> =
-  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: FailureReason };
+export type { FailureReason, Outcome };
 
-const ok = <T>(value: T): Outcome<T> => ({ ok: true, value });
-const fail = (reason: FailureReason): Outcome<never> => ({ ok: false, reason });
-
-export function cookieValue(header: string, name: string): string | undefined {
-  for (const part of header.split(';')) {
-    const [k, ...v] = part.trim().split('=');
-    if (k === name) {
-      try {
-        return decodeURIComponent(v.join('='));
-      } catch {
-        return undefined;
-      }
-    }
-  }
-  return undefined;
-}
-
-function reasonOf(err: unknown): FailureReason {
-  if (!(err instanceof ApiError)) return 'unavailable';
-  const { code, details } = err.body.error;
-  switch (code) {
-    case 'unauthenticated':
-      return 'signed_out';
-    case 'step_up_required':
-      return details?.some((d) => d.code === 'enroll_factor') === true
-        ? 'enroll_factor'
-        : 'step_up_required';
-    case 'rate_limited':
-    case 'conflict':
-      return 'limit_reached';
-    case 'invalid_request':
-      return 'invalid';
-    case 'not_found':
-    case 'forbidden':
-      return 'not_found';
-    default:
-      return 'unavailable';
-  }
-}
+export { cookieValue };
 
 /** Runs typed API calls with the visitor's own cookies and CSRF token; shared by other pages' clients. */
 export async function call<T>(
   deps: SupportApiDeps,
-  run: (opts: Parameters<typeof callRoute>[2]) => Promise<T>,
+  fn: (opts: Parameters<typeof callRoute>[2]) => Promise<T>,
   extraCookies = '',
 ): Promise<Outcome<T>> {
-  if (deps.apiOrigin === undefined) return fail('unavailable');
-  const own = forwardedCookies(deps.cookieHeader);
-  const cookie = [own, extraCookies].filter((c) => c !== '').join('; ');
-  if (cookie === '') return fail('signed_out');
-  const csrf = cookieValue(deps.cookieHeader, '__Host-ap_csrf');
-  try {
-    return ok(
-      await run({
-        baseUrl: deps.apiOrigin,
-        getAuth: () => ({ cookie, ...(csrf === undefined ? {} : { 'x-csrf-token': csrf }) }),
-        ...(deps.sign ? { signRequest: deps.sign } : {}),
-        ...(deps.fetch ? { fetch: deps.fetch } : {}),
-      }),
-    );
-  } catch (err) {
-    return fail(reasonOf(err));
-  }
+  const transport = webTransport(deps);
+  return run(transport, fn, extraCookies === '' ? undefined : transport.grant(extraCookies));
 }
 
 export interface SupportPageData {

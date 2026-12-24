@@ -11,7 +11,7 @@
     "lint": "tsx tools/ci/lint.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run --project unit --passWithNoTests",
+    "test": "vitest run --project unit --project app-client --passWithNoTests",
     "test:mobile": "pnpm --filter @autopilot/mobile test",
     "boundaries": "depcruise apps packages --config .dependency-cruiser.cjs",
     "gen:layout": "tsx tools/boundaries/layout.ts",

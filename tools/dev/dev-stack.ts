@@ -39,7 +39,7 @@ export const SECRET_NAMES = [
   'LOCAL_KMS_SEED',
   'CONTACT_KEYS',
 ] as const;
-type Secrets = Record<(typeof SECRET_NAMES)[number], string>;
+export type Secrets = Record<(typeof SECRET_NAMES)[number], string>;
 
 function freshSecret(name: (typeof SECRET_NAMES)[number]): string {
   if (name === 'LOCAL_KMS_SEED') return randomBytes(32).toString('base64');

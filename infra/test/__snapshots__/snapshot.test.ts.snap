@@ -2690,6 +2690,9 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Ref": "Secretsapiauthkeys139ED011",
                 },
                 {
+                  "Ref": "Secretsclientassertionkey0F7CF478",
+                },
+                {
                   "Ref": "SecretscontactkeysFFADE77A",
                 },
                 {
@@ -4957,6 +4960,31 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                     },
                     ":*",
                   ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "secretsmanager:DescribeSecret",
+                "secretsmanager:GetSecretValue",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Ref": "Secretsclientassertionkey0F7CF478",
+              },
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "secretsmanager.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysSecretsC2A8CD45",
+                  "Arn",
                 ],
               },
             },
@@ -11659,6 +11687,32 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Type": "AWS::SecretsManager::Secret",
       "UpdateReplacePolicy": "Delete",
     },
+    "Secretsclientassertionkey0F7CF478": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: client-assertion-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/dev/client-assertion-key",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
     "SecretscontactkeysFFADE77A": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -17215,6 +17269,9 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Ref": "Secretsapiauthkeys139ED011",
                 },
                 {
+                  "Ref": "Secretsclientassertionkey0F7CF478",
+                },
+                {
                   "Ref": "SecretscontactkeysFFADE77A",
                 },
                 {
@@ -19482,6 +19539,31 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                     },
                     ":*",
                   ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "secretsmanager:DescribeSecret",
+                "secretsmanager:GetSecretValue",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Ref": "Secretsclientassertionkey0F7CF478",
+              },
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "secretsmanager.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysSecretsC2A8CD45",
+                  "Arn",
                 ],
               },
             },
@@ -26479,6 +26561,32 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
         },
         "Name": "autopilot/prod/api-auth-keys",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "Secretsclientassertionkey0F7CF478": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: client-assertion-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/prod/client-assertion-key",
         "Tags": [
           {
             "Key": "app",

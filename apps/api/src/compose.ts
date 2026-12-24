@@ -203,7 +203,7 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
     provider =
       cfg.AUTH_DEV_EMAIL === undefined
         ? new FakeProvider()
-        : new DevSignInProvider(cfg.AUTH_DEV_EMAIL);
+        : new DevSignInProvider(cfg.AUTH_DEV_EMAIL, undefined, cfg.AUTH_DEV_USER_FILE);
   }
   // The KMS signer adapter is a follow-up item; until it exists prod cannot sign tokens.
   if (cfg.ENV === 'prod')
