@@ -42,6 +42,7 @@ const STAGING_ENV: Record<string, string> = {
   CONTACT_KEYS: CONTACT,
   NOTIFY_KEYS: CONTACT,
   EMAIL_FINGERPRINT_KEYS: CONTACT,
+  CLIENT_ASSERTION_KEYS: CONTACT,
 };
 
 /** Prod with everything staging has, minus the PEM signer (prod must sign with KMS). */

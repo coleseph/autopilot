@@ -19,6 +19,9 @@ export const APP_SECRET_NAMES = [
   'notify-hmac-key',
   // CO-24 (AB-06): K_email_fp, the HMAC key for email fingerprints (`1:<base64>`, 32+ random bytes).
   'email-fingerprint-key',
+  // T-802: signs the visitor address the web sends the API (`{"CLIENT_ASSERTION_KEYS":"1:<base64>"}`).
+  // Readable by the web and API tasks only; never shared with another key (docs/design/T-802.md).
+  'client-assertion-key',
   // T-714: HMAC key for the workers' crawl budget keys (32+ random bytes); never the auth key.
   'crawl-key-secret',
   // T-702: seals the admin console's session cookie (32+ random bytes, base64).

@@ -500,6 +500,7 @@ describe('T-005 security acceptance', () => {
       ['api', 'Api'],
       ['workers', 'Workers'],
       ['privacyWorkers', 'PrivacyWorkers'],
+      ['web', 'Web'],
     ] as const) {
       expect(readable(prefix)).toEqual([...SECRETS_BY_SERVICE[service]].sort());
     }

@@ -81,6 +81,8 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
     'contact-keys',
     // CO-24: fingerprints of account and contact emails, for the shared-mailbox signal.
     'email-fingerprint-key',
+    // T-802: verifies the web's signed client assertion (the web signs with the same secret).
+    'client-assertion-key',
   ],
   // Model and embedding calls, Gmail sync, billing sync, meter reporter, reconcile (K_billing).
   workers: [
@@ -97,8 +99,9 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
   ],
   // Account deletion hooks: WorkOS user, Google grant revoke, Stripe subscription cancel.
   privacyWorkers: ['workos-api-key', 'google-oauth-client', 'stripe-secret-key'],
-  // The web app is a thin client of the API: it holds no credential of its own (T-702 5.1).
-  web: [],
+  // The web app holds no credential of its own beyond the key that signs the visitor address for
+  // the API (T-802): the only secret it reads, and one only the API shares.
+  web: ['client-assertion-key'],
   // Staff sign-in through the WorkOS staff organization, and the session cookie seal (T-512).
   admin: ['workos-api-key', 'admin-session-secret'],
   // ClamAV needs nothing and is never handed a credential.

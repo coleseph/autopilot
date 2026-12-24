@@ -178,6 +178,8 @@ export const REQUIRED_OUTSIDE_DEV: readonly Key[] = [
   'CONTACT_KEYS',
   'NOTIFY_KEYS',
   'EMAIL_FINGERPRINT_KEYS',
+  // T-802: without it every visitor shares the web task's address (one rate and lockout bucket).
+  'CLIENT_ASSERTION_KEYS',
 ];
 
 export const isLocal = (env: Config['ENV']): boolean => env === 'dev' || env === 'test';

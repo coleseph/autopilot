@@ -410,6 +410,7 @@ describe('services stack', { timeout: 60_000 }, () => {
       SESSION_SECRET: b64,
       NOTIFY_KEYS: `1:${b64}`,
       EMAIL_FINGERPRINT_KEYS: `1:${b64}`,
+      CLIENT_ASSERTION_KEYS: `1:${b64}`,
       GOOGLE_OAUTH_CLIENT_SECRET: 'g'.repeat(24),
     };
     const gmail = {
