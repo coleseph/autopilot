@@ -2,10 +2,10 @@ import { AI_CONSENT_VERSION, currentDisclosure } from '@autopilot/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({
-  consent: null,
-  session: null,
-}));
+const state = vi.hoisted(() => {
+  const s: { consent: unknown; session: unknown } = { consent: null, session: null };
+  return s;
+});
 
 vi.mock('../lib/ai-consent-api.js', () => ({
   loadAiConsent: () => Promise.resolve(state.consent),
