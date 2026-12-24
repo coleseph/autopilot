@@ -1,4 +1,5 @@
 /** Generates packages/contracts/src/openapi.json and src/client/index.ts from routeTable. `--check` fails on any diff. */
+import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -144,7 +145,15 @@ async function fmt(file: string, source: string): Promise<string> {
 export async function generate(): Promise<Record<string, string>> {
   const openapi = path.join(outDir, 'openapi.json');
   const client = path.join(outDir, 'client/index.ts');
+  // Generated from the classification register by Python (T-108 rule 4); included so gen:api:check sees it drift.
+  const sensitive = path.join(outDir, 'generated/sensitive-fields.ts');
+  const sensitiveSource = execFileSync(
+    'python3',
+    ['-I', path.join(root, 'tools/api/gen-sensitive-fields.py'), '--stdout'],
+    { encoding: 'utf8' },
+  );
   return {
+    [sensitive]: await fmt(sensitive, sensitiveSource),
     [openapi]: await fmt(openapi, JSON.stringify(buildOpenApi())),
     [client]: await fmt(client, buildClient()),
   };
