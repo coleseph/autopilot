@@ -53,7 +53,8 @@ export const authMe = defineContract({
   }),
   auth: { kind: 'authenticated', audiences: ['web', 'extension'] },
   externalIo: true,
-  rateLimit: 'auth',
+  // Its own class (T-801): the web server looks the session up on every page render and action.
+  rateLimit: 'session',
 });
 
 export const authSignOut = defineContract({

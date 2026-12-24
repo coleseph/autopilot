@@ -7,7 +7,7 @@
 import { NextResponse } from 'next/server';
 import { sameOrigin } from '../../../../../../lib/api-origin.js';
 import { audioType } from '../../../../../../lib/practice-api.js';
-import { getSession } from '../../../../../../lib/session.js';
+import { getSession, SessionUnavailableError } from '../../../../../../lib/session.js';
 import {
   MAX_ANSWER_SECONDS,
   MAX_AUDIO_BYTES,
@@ -35,7 +35,14 @@ export async function POST(
   const fail = (status: number, reason: string) =>
     NextResponse.json({ ok: false, reason }, { status, headers: { 'cache-control': 'no-store' } });
   if (!sameOrigin(request)) return fail(403, 'forbidden');
-  const session = await getSession();
+  let session: Awaited<ReturnType<typeof getSession>>;
+  try {
+    session = await getSession();
+  } catch (err) {
+    // A rate limit or an outage on the lookup is a retryable 503, never a sign-out (T-801).
+    if (err instanceof SessionUnavailableError) return fail(503, 'unavailable');
+    throw err;
+  }
   if (!session || session.linkPending) return fail(401, 'signed_out');
   const { sessionId } = await ctx.params;
   if (!ID.test(sessionId)) return fail(404, 'not_found');
