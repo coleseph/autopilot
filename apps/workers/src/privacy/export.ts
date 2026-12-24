@@ -21,10 +21,12 @@ import {
   exportObjectKey,
   exportTempKey,
   fileObjectRef,
+  withheldFor,
   type ExportManifest,
   type ExportTablePlan,
+  type WithheldEntry,
 } from '@autopilot/core';
-import type { UserKey, UserKeyring } from '@autopilot/crypto';
+import { isStagingCiphertext, type UserKey, type UserKeyring } from '@autopilot/crypto';
 import {
   decryptField,
   enqueueOutbox,
@@ -106,11 +108,15 @@ function plainValue(v: unknown): unknown {
   return v;
 }
 
+/** Rows per withheld column, keyed `table.column`; filled while the tables are collected. */
+type WithheldCounts = Map<string, WithheldEntry>;
+
 async function collectTable(
   tx: Tx,
   key: UserKey,
   userId: string,
   t: ExportTablePlan,
+  withheld: WithheldCounts,
 ): Promise<ExportRow[]> {
   if (!IDENT.test(t.table)) throw new Error(`bad table name ${t.table}`);
   const kept = t.columns.filter((c) => c.treatment !== 'omit');
@@ -134,7 +140,24 @@ async function collectTable(
       const clean: ExportRow = {};
       for (const c of kept) {
         const v = row[c.name];
-        if (c.treatment === 'decrypt') {
+        const held = withheldFor(t.table, c.name);
+        if (
+          c.treatment === 'decrypt' &&
+          held !== undefined &&
+          v instanceof Uint8Array &&
+          isStagingCiphertext(v)
+        ) {
+          clean[c.name] = null;
+          const k = `${t.table}.${c.name}`;
+          const entry: WithheldEntry = withheld.get(k) ?? {
+            table: held.table,
+            column: held.column,
+            rows: 0,
+            reason: held.reason,
+            note: held.note,
+          };
+          withheld.set(k, { ...entry, rows: entry.rows + 1 });
+        } else if (c.treatment === 'decrypt') {
           clean[c.name] =
             v === null || v === undefined
               ? null
@@ -228,19 +251,20 @@ export async function collectExport(
   deps: ExportDeps,
   key: UserKey,
   userId: string,
-): Promise<Map<string, ExportRow[]>> {
+): Promise<{ tables: Map<string, ExportRow[]>; withheld: WithheldEntry[] }> {
   const plan = deps.plan ?? buildExportPlan();
   const tables = new Map<string, ExportRow[]>();
+  const withheld: WithheldCounts = new Map();
   for (const t of plan) {
     if (t.excluded !== undefined) continue;
     const rows = await deps.data.withSystemTx(scope(`export ${t.table}`, userId), async (tx) => {
-      const collected = await collectTable(tx, key, userId, t);
+      const collected = await collectTable(tx, key, userId, t, withheld);
       if (EXPORT_CONTEXT_TABLES.includes(t.table)) await addJobContext(tx, collected);
       return collected;
     });
     tables.set(t.table, rows);
   }
-  return tables;
+  return { tables, withheld: [...withheld.values()] };
 }
 
 export function buildExportArchive(args: {
@@ -250,6 +274,7 @@ export function buildExportArchive(args: {
   plan: readonly ExportTablePlan[];
   tables: ReadonlyMap<string, readonly ExportRow[]>;
   files?: readonly ExportFile[];
+  withheld?: readonly WithheldEntry[];
 }): { archive: Uint8Array; manifest: ExportManifest } {
   const rowCounts: Record<string, number> = {};
   const entries: ZipEntry[] = [];
@@ -265,6 +290,7 @@ export function buildExportArchive(args: {
     plan: args.plan,
     rowCounts,
     files: args.files?.length ?? 0,
+    ...(args.withheld === undefined ? {} : { withheld: args.withheld }),
   });
   for (const f of args.files ?? []) entries.push({ name: f.name, data: f.data });
   entries.unshift({ name: 'manifest.json', data: enc.encode(JSON.stringify(manifest, null, 2)) });
@@ -323,7 +349,7 @@ export async function runExport(
   await startExport(deps, userId, exportId);
   try {
     const key = await deps.keyring.get(userId);
-    const tables = await collectExport(deps, key, userId);
+    const { tables, withheld } = await collectExport(deps, key, userId);
     const exportFiles = await collectFiles(deps, key, userId);
     const { archive, manifest } = buildExportArchive({
       files: exportFiles,
@@ -332,6 +358,7 @@ export async function runExport(
       now: deps.now?.() ?? new Date(),
       plan: deps.plan ?? buildExportPlan(),
       tables,
+      withheld,
     });
     const sealed = key.encrypt(exportArchiveRef(userId, exportId), archive);
     const objectKey = exportObjectKey(userId, exportId);

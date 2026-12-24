@@ -41,7 +41,7 @@ export const SECRET_NAMES = [
   /** T-802: the web signs the visitor address with it and the API verifies (`1:<base64>`). */
   'CLIENT_ASSERTION_KEYS',
 ] as const;
-type Secrets = Record<(typeof SECRET_NAMES)[number], string>;
+export type Secrets = Record<(typeof SECRET_NAMES)[number], string>;
 
 function freshSecret(name: (typeof SECRET_NAMES)[number]): string {
   if (name === 'LOCAL_KMS_SEED') return randomBytes(32).toString('base64');
