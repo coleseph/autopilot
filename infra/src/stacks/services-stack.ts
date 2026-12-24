@@ -424,7 +424,7 @@ export class ServicesStack extends Stack {
    * which is the backlog the dispatcher cannot keep up with. +1 task when it has been over 120 s for 3
    * minutes; -1 when it has been under 30 s for 15 minutes. Each task takes an executor slot
    * (WORKER_MAX_SLOTS is twice the maximum, so a rolling deploy can start tasks before old ones stop).
-   * Missing data never scales in (a stopped snapshot job must not shrink the fleet).
+   * Missing data never scales in: it counts as not below 30 s, so a stopped snapshot job takes the scale-in alarm to OK rather than leaving it in ALARM (which would keep stepping the fleet down).
    */
   private scaleWorkers(workers: ecs.FargateService): void {
     if (!this.prod) return;
@@ -461,7 +461,7 @@ export class ServicesStack extends Stack {
       comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
       evaluationPeriods: 15,
       datapointsToAlarm: 15,
-      treatMissingData: cw.TreatMissingData.MISSING,
+      treatMissingData: cw.TreatMissingData.NOT_BREACHING,
     });
     inn.addAlarmAction(step('In', -1, Duration.seconds(300)));
   }

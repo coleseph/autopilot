@@ -127,8 +127,17 @@ describe('services stack', { timeout: 60_000 }, () => {
     const inn = alarms.find(
       (a) => a.MetricName === 'outbox.oldest_pending_seconds' && a.Threshold === 30,
     );
-    expect(out).toMatchObject({ EvaluationPeriods: 3, ComparisonOperator: 'GreaterThanThreshold' });
-    expect(inn).toMatchObject({ EvaluationPeriods: 15, ComparisonOperator: 'LessThanThreshold' });
+    expect(out).toMatchObject({
+      EvaluationPeriods: 3,
+      ComparisonOperator: 'GreaterThanThreshold',
+      TreatMissingData: 'notBreaching',
+    });
+    // A dead snapshot must take the scale-in alarm to OK, not leave it in ALARM stepping the fleet down.
+    expect(inn).toMatchObject({
+      EvaluationPeriods: 15,
+      ComparisonOperator: 'LessThanThreshold',
+      TreatMissingData: 'notBreaching',
+    });
     // dev keeps one task of each.
     expect(
       Object.keys(t.findResources('AWS::ApplicationAutoScaling::ScalableTarget')),
