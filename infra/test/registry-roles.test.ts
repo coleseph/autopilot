@@ -163,6 +163,26 @@ describe('client-assertion key (T-802 binding condition 1)', () => {
   });
 });
 
+describe('web task reachability (T-802 review condition 2)', () => {
+  it('the web security group takes ingress only from the load balancer group: the rightmost X-Forwarded-For entry is then the ALB', () => {
+    const webSg = (v: unknown): boolean => JSON.stringify(v).includes('ComputeWebSg');
+    const rules = Object.values(prod.findResources('AWS::EC2::SecurityGroupIngress')).map(
+      (r) => (r as { Properties: Record<string, unknown> }).Properties,
+    );
+    const toWeb = rules.filter((p) => webSg(p.GroupId));
+    expect(toWeb.length).toBeGreaterThan(0);
+    for (const p of toWeb) {
+      expect(p.CidrIp).toBeUndefined();
+      expect(p.CidrIpv6).toBeUndefined();
+      expect(JSON.stringify(p.SourceSecurityGroupId)).toContain('EdgeSg');
+    }
+    const sg = Object.entries(prod.findResources('AWS::EC2::SecurityGroup')).find(([id]) =>
+      id.startsWith('ComputeWebSg'),
+    )?.[1] as { Properties: { SecurityGroupIngress?: unknown } } | undefined;
+    expect(sg?.Properties.SecurityGroupIngress).toBeUndefined();
+  });
+});
+
 describe('database reachability (T-702 5.5)', () => {
   it('only the services that use Postgres can reach it: never web or the scanner', () => {
     const json = JSON.stringify(prod.toJSON());
