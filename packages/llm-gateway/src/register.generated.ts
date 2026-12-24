@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '4c5559d514015aed54c673af60a969e389cd8f679c8297444d139983b17893d2';
+export const REGISTER_HASH = '956d398d7ec32e84b501043379710fe86c251edc90fbaaf8c17fbe2d56bac76a';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -773,6 +773,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'portfolio_sites.updated_at': { cls: 'S1', flags: '' },
   'portfolio_sites.user_id': { cls: 'S1', flags: '' },
   'posting_report_flags.created_at': { cls: 'S0', flags: '' },
+  'posting_report_flags.established_count': { cls: 'S0', flags: '' },
   'posting_report_flags.flagged_at': { cls: 'S0', flags: '' },
   'posting_report_flags.id': { cls: 'S0', flags: '' },
   'posting_report_flags.job_id': { cls: 'S0', flags: '' },
