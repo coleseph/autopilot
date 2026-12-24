@@ -29,8 +29,8 @@ export function registerSessionSource(source: SessionSource): void {
 export const getSession = cache(async (): Promise<Session | null> => {
   const source = (globalThis as Holder)[KEY];
   if (source) return source();
-  const { apiOrigin, cookieHeader } = await serverDeps();
-  return fetchSession({ apiOrigin, cookieHeader });
+  const { apiOrigin, cookieHeader, sign } = await serverDeps();
+  return fetchSession({ apiOrigin, cookieHeader, ...(sign ? { sign } : {}) });
 });
 
 /** Redirects to /login when there is no session. Use in every authenticated layout and action. */

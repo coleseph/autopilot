@@ -29,6 +29,7 @@ export interface ApiSessionDeps {
   readonly apiOrigin: string | undefined;
   readonly cookieHeader: string;
   readonly fetch?: typeof fetch;
+  readonly sign?: (method: string, path: string) => Record<string, string>;
 }
 
 /** Only the app's own cookies are forwarded, not whatever else the browser sent. */
@@ -55,6 +56,7 @@ export async function fetchSession(deps: ApiSessionDeps): Promise<Session | null
     const me = await callRoute(authMe, undefined, {
       baseUrl: deps.apiOrigin,
       getAuth: () => ({ cookie }),
+      ...(deps.sign ? { signRequest: deps.sign } : {}),
       validateResponses: true,
       fetch: tracked,
     });

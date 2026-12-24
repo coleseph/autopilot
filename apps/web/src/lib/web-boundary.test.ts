@@ -28,6 +28,8 @@ export const ALLOWED_IMPORTS: readonly string[] = [
   '@autopilot/core',
   '@autopilot/observability/redact',
   '@autopilot/ui',
+  /** T-802: only `lib/client-assertion.ts` signs the visitor address with an HMAC (checked below). */
+  'node:crypto',
   'next',
   'react',
   'react-dom',
@@ -180,6 +182,14 @@ describe('apps/web stays a thin client (ADR-0029)', () => {
 
   it('T-733: web source imports only allowlisted modules', () => {
     const bad = files.flatMap((f) => importViolations(read(f)).map((s) => `${rel(f)}: ${s}`));
+    expect(bad).toEqual([]);
+  });
+
+  it('T-802: only the client-assertion module (and tests) imports node:crypto', () => {
+    const bad = files
+      .filter((f) => !/\.test\.tsx?$/u.test(f) && rel(f) !== 'src/lib/client-assertion.ts')
+      .filter((f) => /node:crypto/u.test(read(f)))
+      .map(rel);
     expect(bad).toEqual([]);
   });
 

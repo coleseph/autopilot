@@ -5,6 +5,7 @@
  */
 import { authCallback, authSignIn, WORKOS_AUTHORIZE_URL } from '@autopilot/contracts';
 import { forwardedCookies } from './api-session.js';
+import { signerFor } from './client-assertion.js';
 
 export interface AuthFlowDeps {
   readonly apiOrigin: string | undefined;
@@ -56,7 +57,12 @@ export async function startSignIn(request: Request, deps: AuthFlowDeps): Promise
   try {
     const res = await doFetch(
       `${deps.apiOrigin}${authSignIn.path}${stepUp ? '?stepUp=true' : ''}`,
-      { headers: { cookie: forwardedCookies(request.headers.get('cookie') ?? '') } },
+      {
+        headers: {
+          cookie: forwardedCookies(request.headers.get('cookie') ?? ''),
+          ...signerFor(request.headers)('GET', authSignIn.path),
+        },
+      },
     );
     if (!res.ok) return failed(request, 'unavailable');
     const parsed = authSignIn.response.safeParse(await res.json());
@@ -91,7 +97,10 @@ export async function completeSignIn(request: Request, deps: AuthFlowDeps): Prom
     api.searchParams.set('code', code);
     api.searchParams.set('state', state);
     const res = await doFetch(api, {
-      headers: { cookie: forwardedCookies(request.headers.get('cookie') ?? '') },
+      headers: {
+        cookie: forwardedCookies(request.headers.get('cookie') ?? ''),
+        ...signerFor(request.headers)('GET', authCallback.path),
+      },
       redirect: 'manual',
     });
     const cookies = res.headers.getSetCookie();
