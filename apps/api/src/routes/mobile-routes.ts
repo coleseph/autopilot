@@ -20,7 +20,7 @@ import type { StepUpActor } from '../auth/step-up.js';
 import type { Principal } from '../deps';
 import { defineRoute } from '../routing/defineRoute';
 
-const mobileActor = (principal: Principal | null) => {
+export const mobileActor = (principal: Principal | null) => {
   if (principal?.audience !== 'mobile' || !principal.pairingId)
     throw new AppError('unauthenticated', 'Authentication required');
   return { userId: principal.userId, pairingId: principal.pairingId };

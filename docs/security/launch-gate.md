@@ -57,7 +57,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G8 Threat model and abuse cases re-reviewed
 
-- Residuals: 0 High, 21 Medium, 69 Low. The 'each High has an owner and a date' condition holds trivially while there are no High rows; every Medium is held to the same rule. 27 rows owned only by mobile items are left to the mobile launch gate (T-943) while mobile pairing is off in every deployed environment. The carve-out ends, and G8 counts them, as soon as infra or a deploy workflow sets MOBILE_REDIRECT_URIS or the API's empty default changes.
+- Residuals: 0 High, 21 Medium, 71 Low. The 'each High has an owner and a date' condition holds trivially while there are no High rows; every Medium is held to the same rule. 27 rows owned only by mobile items are left to the mobile launch gate (T-943) while mobile pairing is off in every deployed environment. The carve-out ends, and G8 counts them, as soon as infra or a deploy workflow sets MOBILE_REDIRECT_URIS or the API's empty default changes.
 
 ### G9 ATS and aggregator terms reviewed
 

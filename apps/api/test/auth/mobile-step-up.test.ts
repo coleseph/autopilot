@@ -2,18 +2,26 @@
  * T-901 part 2: mobile step-up through the system browser (docs/design/T-901.md section 2.1).
  * AC 3: a step-up grant works only for the pairing that asked for it and expires after 5 minutes.
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { defineContract, MOBILE_STEP_UP_HEADER } from '@autopilot/contracts';
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
 import { defineRoute } from '../../src/routing/defineRoute';
-import { createTestAuth, MOBILE_REDIRECT_URI, realResolver } from '../auth-helpers';
+import { createTestAuth, realResolver } from '../auth-helpers';
 import { demoRoutes, testApp } from '../helpers';
-import { errorCode, Jar, person, request, signIn, type Person, type Stack } from './flow';
-import { audits, pairPhone, type Tokens } from './mobile-flow';
+import { errorCode, Jar, person, request, signIn, type Stack } from './flow';
+import {
+  audits,
+  completeInBrowser,
+  exchange,
+  pairPhone,
+  startTicket,
+  stepUpPhone,
+  stepUpWeb,
+  type Tokens,
+} from './mobile-flow';
 
 const b64u = (b: Buffer) => b.toString('base64url');
-const challengeOf = (v: string) => b64u(createHash('sha256').update(v).digest());
 
 /** A sensitive route open to web and mobile, as part 3's device revoke will be. */
 const sensitive = defineContract({
@@ -37,46 +45,6 @@ async function makeStepUpStack(): Promise<Stack> {
     },
   );
   return { app, auth };
-}
-
-const startTicket = async (stack: Stack, tokens: Tokens, verifier: string) => {
-  const res = await request(stack, new Jar(), 'POST', '/v1/auth/mobile/step-up/start', {
-    bearer: tokens.accessToken,
-    body: { codeChallenge: challengeOf(verifier) },
-  });
-  expect(res.statusCode).toBe(200);
-  const { url, expiresIn } = res.json<{ url: string; expiresIn: number }>();
-  expect(expiresIn).toBe(120);
-  const u = new URL(url);
-  expect(u.pathname).toBe('/m/step-up');
-  return u.searchParams.get('t') ?? '';
-};
-
-/** The browser part: step up on the web, then trade the ticket for a code. */
-const completeInBrowser = (stack: Stack, web: Jar, ticket: string) =>
-  request(stack, web, 'POST', '/v1/auth/mobile/step-up/complete', {
-    body: { ticket, redirectUri: MOBILE_REDIRECT_URI },
-  });
-
-const stepUpWeb = (stack: Stack, web: Jar, who: Person) =>
-  signIn(stack, web, who, 'passkey', { stepUp: true });
-
-const exchange = (stack: Stack, tokens: Tokens, code: string, codeVerifier: string) =>
-  request(stack, new Jar(), 'POST', '/v1/auth/mobile/step-up', {
-    bearer: tokens.accessToken,
-    body: { code, codeVerifier },
-  });
-
-/** The whole flow for one phone; returns the grant. */
-async function stepUpPhone(stack: Stack, who: Person, tokens: Tokens, web: Jar): Promise<string> {
-  const verifier = b64u(randomBytes(32));
-  const ticket = await startTicket(stack, tokens, verifier);
-  await stepUpWeb(stack, web, who);
-  const done = await completeInBrowser(stack, web, ticket);
-  expect(done.statusCode).toBe(200);
-  const res = await exchange(stack, tokens, done.json<{ code: string }>().code, verifier);
-  expect(res.statusCode).toBe(200);
-  return res.json<{ grant: string }>().grant;
 }
 
 const callSensitive = (stack: Stack, tokens: Tokens, grant?: string) =>
@@ -109,6 +77,8 @@ describe('T-901 mobile step-up (section 2.1)', () => {
     const res = await callSensitive(stack, phoneB.tokens, grantA);
     expect(res.statusCode).toBe(403);
     expect(errorCode(res)).toBe('step_up_required');
+    // A client that keeps resending the same foreign grant is audited once, not per request.
+    expect((await callSensitive(stack, phoneB.tokens, grantA)).statusCode).toBe(403);
     expect(audits(stack, 'auth.mobile.step_up_mismatch')).toEqual([
       expect.objectContaining({ outcome: 'denied', detail: 'grant' }),
     ]);
