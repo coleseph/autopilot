@@ -6,10 +6,12 @@
 import {
   EXTENSION_ACCESS_TTL_S,
   EXTENSION_PAIRING_CODE_TTL_S,
+  MOBILE_ACCESS_TTL_S,
   type ExtensionTokenPair,
 } from '@autopilot/contracts';
 import { RULES } from './lockout.js';
 import {
+  ACTIVE_CACHE_S,
   exchangePairingCode,
   refreshTokenUser as tokenUser,
   revokePairedDevice,
@@ -75,9 +77,13 @@ export async function verifyAccessToken(
   return r.kind === 'ok' ? r.claims : null;
 }
 
+/** Long enough to outlive any access token of either kind, plus the active cache. */
+const DENY_TTL_S = Math.max(EXTENSION_ACCESS_TTL_S, MOBILE_ACCESS_TTL_S) + ACTIVE_CACHE_S;
+
 /**
  * Pairings revoked in bulk by another module (a deletion request): puts them in the deny set so
  * their access tokens stop at once instead of when the 30 s "active" cache lapses.
+ * Covers mobile pairings too (T-901): they share the deny set.
  */
 export async function denyPairings(
   s: Pick<AuthServices, 'kv'>,
