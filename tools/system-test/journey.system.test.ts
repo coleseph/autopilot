@@ -7,7 +7,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDevObjectDir } from '../../packages/files/src/index.js';
-import { startSystemFixtures, type SystemFixtures } from '../../fixtures/system/src/index.js';
+import {
+  startSystemFixtures,
+  type BoardVendor,
+  type SystemFixtures,
+} from '../../fixtures/system/src/index.js';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { migrateDatabase } from '../../packages/db/src/migrate.js';
@@ -287,27 +291,28 @@ run('core journey (T-728)', () => {
     if (pool === undefined || fixtures === undefined || ctx.applicationId === undefined)
       throw new Error('earlier steps did not run');
     const db = pool;
-    const board = await db.query<{ id: string }>(
-      `SELECT id FROM company_boards WHERE ats = 'greenhouse' AND slug = 'initrode'`,
+    // The application's own job and board, so step 3 can move the posting to any fixture board.
+    const found = await db.query<{ job: string; board: string; ats: BoardVendor; slug: string }>(
+      `SELECT j.id AS job, b.id AS board, b.ats, b.slug
+         FROM applications a JOIN jobs j ON j.id = a.job_id
+         JOIN company_boards b ON b.id = j.board_id
+        WHERE a.id = $1`,
+      [ctx.applicationId],
     );
-    const job = await db.query<{ id: string }>(
-      `SELECT id FROM jobs WHERE title = 'Senior Software Engineer' AND closed_at IS NULL`,
-    );
-    const boardId = board.rows[0]?.id;
-    const jobId = job.rows[0]?.id;
-    if (boardId === undefined || jobId === undefined) throw new Error('board or job missing');
+    const row = found.rows[0];
+    if (row === undefined) throw new Error('the application has no job on a board');
     const out = await closeJobByRemovingPosting({
       db: closureDb(db),
       boards: fixtures.boards,
-      board: { id: boardId, vendor: 'greenhouse', token: 'initrode' },
-      jobId,
+      board: { id: row.board, vendor: row.ats, token: row.slug },
+      jobId: row.job,
       // A complete, non-empty listing: the board keeps an unrelated posting.
       remaining: [
         {
-          id: '4100002',
+          id: '9100002',
           title: 'Office Manager',
           description: 'Initrode is hiring an office manager for its Springfield office.',
-          applyUrl: 'https://127.0.0.1:4443/greenhouse/initrode/jobs/4100002',
+          applyUrl: `https://127.0.0.1:4443/${row.ats}/${row.slug}/jobs/9100002`,
         },
       ],
       applicationId: ctx.applicationId,
