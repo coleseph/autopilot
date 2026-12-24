@@ -10,6 +10,7 @@ import * as subs from 'aws-cdk-lib/aws-sns-subscriptions';
 import { Construct } from 'constructs';
 import {
   CRAWL_BUDGET_USED_ALARM_RATIO,
+  EMAIL_REUSE_ALARM_PER_HOUR,
   AUDIT_EXPORT_LAG_ALARM_SECONDS,
   SPEND_FORECAST_ALARM_RATIO,
   ERROR_RATE_THRESHOLD,
@@ -309,6 +310,16 @@ export class Observability extends Construct {
       'SpendForecastRatio',
       { metricValue: '$.ratio', dimensions: { Route: '$.route' }, workersOnly: true },
     );
+    // CO-24 (AB-06): one line per mailbox shared between accounts; a total for the alarm and a
+    // per-pair series for the dashboard.
+    filter('EmailReuse', metricFilterPattern(METRIC_EVENTS.emailReuse), NS.app, 'EmailReuse');
+    filter(
+      'EmailReusePair',
+      metricFilterPattern(METRIC_EVENTS.emailReuse),
+      NS.app,
+      'EmailReusePair',
+      { dimensions: { Pair: '$.pair' } },
+    );
     // CO-20: the audit export job logs its lag on every run (0 when idle), a failure, and the
     // daily reconciliation result, per stream.
     const streamDimension = { Stream: '$.stream' };
@@ -414,6 +425,22 @@ export class Observability extends Construct {
         },
       );
     }
+
+    // CO-24: more than five shared-mailbox hits in an hour. The audit events are the review signal.
+    alarm(
+      'email-reuse',
+      new cw.Metric({
+        namespace: NS.app,
+        metricName: 'EmailReuse',
+        statistic: 'Sum',
+        period: Duration.hours(1),
+      }),
+      {
+        threshold: EMAIL_REUSE_ALARM_PER_HOUR,
+        operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+        description: 'More than 5 accounts an hour share a mailbox with another account (AB-06)',
+      },
+    );
 
     // CO-20 (TM-OBS-02): the locked copy of the audit trail must keep up. Lag counts seconds past
     // the 15 minute window; a missing report means the job is not running, which also pages.

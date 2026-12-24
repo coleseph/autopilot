@@ -547,6 +547,13 @@
       "when": 1798077060472,
       "tag": "0081_co26_established_reporters",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798078880661,
+      "tag": "0082_co24_email_fingerprints",
+      "breakpoints": true
     }
   ]
 }

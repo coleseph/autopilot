@@ -96,6 +96,8 @@ export const METRIC_EVENTS = {
   kvUnavailable: 'kv.unavailable',
   /** A model budget hold could not be settled (T-712); its spend may be missing from the day. */
   llmBudgetSettleFailed: 'llm.budget_settle_failed',
+  /** CO-24 (AB-06): another account holds this mailbox; `pair` is `<own kind>~<other kind>`. */
+  emailReuse: 'email.reuse',
   /** T-714: the shared crawl budget did not answer; discovery fetches nothing (fail closed). */
   crawlBudgetUnavailable: 'crawl.budget_unavailable',
   /** T-714 §6.4: a host's use of its hourly cap (`ratio`, 0..1) by `hostClass`, after each start. */
@@ -116,6 +118,9 @@ export const METRIC_EVENTS = {
 export const AUDIT_EXPORT_LAG_ALARM_SECONDS = 900;
 
 /** T-713 section 6: alarm when a route's forecast stays above this share of its limit for 3 passes. */
+/** CO-24: matches an hour holding more than this many reuse hits is probably an attack, not drift. */
+export const EMAIL_REUSE_ALARM_PER_HOUR = 5;
+
 export const SPEND_FORECAST_ALARM_RATIO = 0.8;
 
 /**

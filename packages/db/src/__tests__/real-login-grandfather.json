@@ -1,4 +1,5 @@
 [
+  "apps/api/src/abuse/email-reuse.int.test.ts",
   "apps/api/src/agents/actions.int.test.ts",
   "apps/api/src/answers/answers.int.test.ts",
   "apps/api/src/applications/applications.int.test.ts",
@@ -50,6 +51,7 @@
   "packages/db/src/codecs/encrypted.int.test.ts",
   "packages/db/src/contacts.int.test.ts",
   "packages/db/src/discovery.int.test.ts",
+  "packages/db/src/email-fingerprints.int.test.ts",
   "packages/db/src/experience.int.test.ts",
   "packages/db/src/field-mappings.int.test.ts",
   "packages/db/src/files-sweep.int.test.ts",

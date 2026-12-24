@@ -1,6 +1,7 @@
 name: images
-# T-702 (docs/design/T-702.md section 11): builds the four service images on an arm64 runner and runs
-# tools/build/image-check.sh on each (non-root, no shell, read-only root, entry starts hardened).
+# T-702 (docs/design/T-702.md section 11): builds the four service images and the Auto runner image
+# (CO-17) on an arm64 runner and runs tools/build/image-check.sh on each (non-root, no shell,
+# read-only root, entry starts hardened).
 # Separate from `ci` so a registry outage cannot block unrelated work; it is not part of ci-ok yet.
 on:
   pull_request:
@@ -34,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [api, workers, web, admin]
+        app: [api, workers, web, admin, runner]
     steps:
       # Audit, not block: the build pulls from Docker Hub, gcr.io and their CDNs, whose host lists
       # change. Tighten to an allow-list once the first runs show the endpoints.
