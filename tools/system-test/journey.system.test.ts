@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { startFixtureServer, type FixtureServer } from '../../fixtures/ats/src/index.js';
 import { openDevObjectDir } from '../../packages/files/src/index.js';
 import {
   startSystemFixtures,
@@ -14,13 +15,27 @@ import {
 } from '../../fixtures/system/src/index.js';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createDataAccess } from '../../packages/db/src/index.js';
 import { migrateDatabase } from '../../packages/db/src/migrate.js';
+import { seedIntentCatalog } from '../../packages/intents/src/index.js';
 import { importTitleCatalog } from '../../packages/db/src/seed/titles/import.js';
 import { makePdf, RESUME_LINES } from '../../apps/workers/src/resume/sandbox/__tests__/fixtures.js';
-import { signIn, type Api } from './session.js';
+import { API, signIn, WEB, type Api } from './session.js';
 import { closeJobByRemovingPosting, type ClosureDb } from './steps/closure.js';
 import { connectGmail, triageEmail } from './steps/gmail.js';
 import { startSystemStack, type SystemStack } from './stack.js';
+import {
+  FIXTURE_BOARD,
+  FIXTURE_VARIANT,
+  fixtureJobId,
+  launchExtension,
+  openAndWaitForFill,
+  pairExtension,
+  pressSubmit,
+  signInExtension,
+  unpackedExtensionId,
+  type ExtensionBrowser,
+} from './steps/extension.js';
 import { step, timings, waitFor } from './wait.js';
 
 const BASE = process.env['DATABASE_URL'];
@@ -62,13 +77,32 @@ function closureDb(db: pg.Pool): ClosureDb {
   };
 }
 
+/** A Greenhouse Job Board API question, as both fixture servers write it. */
+type FixtureQuestion = {
+  readonly label: string;
+  readonly required: boolean;
+  readonly fields: readonly {
+    readonly name: string;
+    readonly type: string;
+    readonly values?: readonly { readonly label: string; readonly value: number | string }[];
+  }[];
+};
+
+function never(): never {
+  throw new Error('earlier steps did not run');
+}
+
 run('core journey (T-728)', () => {
   // Undefined when beforeAll fails part way; afterAll cleans up what exists.
   let fixtures: SystemFixtures | undefined;
+  // The fixture ATS (fixtures/ats): the hosted form the extension fills and the user submits.
+  let ats: FixtureServer | undefined;
+  let browser: ExtensionBrowser | undefined;
   let stack: SystemStack | undefined;
   let pool: pg.Pool | undefined;
   let api: Api;
   let objectDir: string;
+  let extDir: string;
   const ctx: {
     profileId?: string;
     importId?: string;
@@ -89,11 +123,24 @@ run('core journey (T-728)', () => {
     await migrateDatabase(databaseUrl);
     pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
     await importTitleCatalog(pool, []);
+    // Nothing seeds the Question Intent Library after migrate (no deploy step yet), and without it
+    // even first name and email are `unknown_question` needs-you items.
+    const seedAccess = createDataAccess({ connectionString: databaseUrl, max: 1 });
+    await seedIntentCatalog(seedAccess, { traceId: 'system-test-seed' });
+    await seedAccess.close();
     objectDir = mkdtempSync(join(tmpdir(), 'system-objects-'));
     fixtures = await startSystemFixtures({
       objectDir: await openDevObjectDir(objectDir, 'http://127.0.0.1:0'),
     });
-    stack = await startSystemStack({ databaseUrl, fixtureOrigin: fixtures.origin, objectDir });
+    ats = await startFixtureServer();
+    // The API allows the extension's origin, so the unpacked id is fixed by its directory up front.
+    extDir = mkdtempSync(join(tmpdir(), 'system-ext-'));
+    stack = await startSystemStack({
+      databaseUrl,
+      fixtureOrigin: fixtures.origin,
+      objectDir,
+      extraEnv: { api: { EXTENSION_ORIGIN: `chrome-extension://${unpackedExtensionId(extDir)}` } },
+    });
   }, 420_000);
 
   afterEach((t) => {
@@ -111,8 +158,11 @@ run('core journey (T-728)', () => {
   });
 
   afterAll(async () => {
+    await browser?.close();
     await stack?.stop();
     await fixtures?.close();
+    await ats?.close();
+    rmSync(extDir, { recursive: true, force: true });
     await pool?.end();
     rmSync(objectDir, { recursive: true, force: true });
     for (const t of timings) process.stdout.write(`[system] ${t.step}: ${String(t.ms)} ms\n`);
@@ -132,6 +182,9 @@ run('core journey (T-728)', () => {
       body: { name: 'Engineering', titles: [{ titleId: titleId ?? '' }], fitThreshold: 50 },
     });
     ctx.profileId = profile.id;
+    // Onboarding asks for the legal name; the fill plan answers name fields from the account.
+    await api.answers.put({ params: { intentKey: 'first_name' }, body: { value: 'Avery' } });
+    await api.answers.put({ params: { intentKey: 'last_name' }, body: { value: 'Example' } });
   });
 
   it('2. imports a resume', async () => {
@@ -181,22 +234,36 @@ run('core journey (T-728)', () => {
       await api.experience.factUpdate({ params: { factId: f.id }, body: { verified: true } });
   });
   it('3. discovers a fixture posting and queues it', async () => {
-    if (pool === undefined || fixtures === undefined || ctx.profileId === undefined)
+    if (
+      pool === undefined ||
+      fixtures === undefined ||
+      ats === undefined ||
+      ctx.profileId === undefined
+    )
       throw new Error('earlier steps did not run');
     const db = pool;
     const profileId = ctx.profileId;
-    fixtures.boards.set('greenhouse', 'initrode', [
+    // The posting is the fixture ATS's own job, with that form's questions, so the schema discovery
+    // stores is the form the extension later fills (step 6).
+    const jobId = fixtureJobId();
+    const detail = (await (
+      await fetch(
+        `${new URL(ats.applyUrl('greenhouse', FIXTURE_VARIANT)).origin}/greenhouse/boards-api/v1/boards/${FIXTURE_BOARD}/jobs/${jobId}?questions=true`,
+      )
+    ).json()) as { questions: FixtureQuestion[] };
+    fixtures.boards.set('greenhouse', FIXTURE_BOARD, [
       {
-        id: '4100001',
+        id: jobId,
         title: 'Senior Software Engineer',
         workplace: 'remote',
         description:
           'Initrode is hiring a senior software engineer to own latency and billing services. ' +
           'You will work in TypeScript and Postgres, and mentor engineers.',
         // Jobs keep https URLs (packages/sources JobRecord) and fixture postings keep loopback
-        // hosts, so https on loopback. No server-side step dials it; part 3 routes it to the
-        // fixture ATS inside the browser.
-        applyUrl: 'https://127.0.0.1:4443/greenhouse/initrode/jobs/4100001',
+        // hosts, so https on loopback. Nothing dials it: the fill session matches the page by
+        // board and job id, and step 6 opens the fixture ATS's own (http) page for this job.
+        applyUrl: `https://127.0.0.1:4443/greenhouse/${FIXTURE_BOARD}/jobs/${jobId}`,
+        questions: detail.questions,
       },
     ]);
     // The board is due now; the scheduler's next tick fetches it through the fixture network.
@@ -204,8 +271,8 @@ run('core journey (T-728)', () => {
       `INSERT INTO companies (name, normalized_name) VALUES ('Initrode', 'initrode') RETURNING id`,
     );
     await db.query(
-      `INSERT INTO company_boards (company_id, ats, slug, due_at) VALUES ($1, 'greenhouse', 'initrode', now())`,
-      [company.rows[0]?.id],
+      `INSERT INTO company_boards (company_id, ats, slug, due_at) VALUES ($1, 'greenhouse', $2, now())`,
+      [company.rows[0]?.id, FIXTURE_BOARD],
     );
     await waitFor('posting discovered', {
       pool: db,
@@ -286,6 +353,54 @@ run('core journey (T-728)', () => {
       [applicationId],
     );
     expect(audit.rows.map((r) => r.action)).toContain('application.approve');
+  });
+
+  it('6. the extension fills the approved application; the user submits and it is recorded', async () => {
+    if (pool === undefined || ats === undefined || ctx.applicationId === undefined)
+      throw new Error('earlier steps did not run');
+    const db = pool;
+    const applicationId = ctx.applicationId;
+    const tokens = await step('pair the extension', () => pairExtension(api, API, randomUUID()));
+    browser = await step('load the extension', () =>
+      launchExtension(extDir, { api: API, app: WEB, files: fixtures?.origin ?? '' }),
+    );
+    expect(browser.id, 'the API was booted with this extension origin').toBe(
+      unpackedExtensionId(extDir),
+    );
+    await signInExtension(browser.sw, tokens);
+    const page = await step('extension fills the form', () =>
+      openAndWaitForFill(
+        browser?.ctx ?? never(),
+        ats?.applyUrl('greenhouse', FIXTURE_VARIANT) ?? '',
+      ),
+    );
+    // The extension filled and stopped: nothing reached the fixture ATS yet.
+    expect(ats.store.list({ variantId: FIXTURE_VARIANT })).toEqual([]);
+    await pressSubmit(page);
+    await waitFor('submit observed', {
+      pool: db,
+      timeoutMs: 60_000,
+      probe: async () => {
+        const r = await db.query<{ state: string }>(
+          'SELECT state FROM applications WHERE id = $1',
+          [applicationId],
+        );
+        const state = r.rows[0]?.state ?? 'missing';
+        return { done: state === 'submitted', seen: `state ${state}` };
+      },
+    });
+    expect(ats.store.list({ variantId: FIXTURE_VARIANT })[0]?.outcome).toBe('accepted');
+    const ev = await db.query<{ event: string; reason: string | null }>(
+      `SELECT event, reason FROM application_events
+        WHERE application_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`,
+      [applicationId],
+    );
+    expect(ev.rows[0]).toEqual({ event: 'mark_submitted_manually', reason: 'extension_observed' });
+    const snap = await db.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM application_snapshots WHERE application_id = $1',
+      [applicationId],
+    );
+    expect(snap.rows[0]?.n, 'a submission snapshot was stored').toBe(1);
   });
 
   it('7. connects Gmail and triages a confirmation email, with the connect audited', async () => {
