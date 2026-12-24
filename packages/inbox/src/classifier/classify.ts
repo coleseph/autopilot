@@ -65,11 +65,8 @@ export interface ClassifierOptions {
 
 const UNTOUCHED = { category: 'other', confidence: 0, action: 'none' } as const;
 
-export async function classifyMessage(
-  raw: EmailMessage,
-  opts: ClassifierOptions = {},
-): Promise<EmailClassification> {
-  const msg = EmailMessage.parse(raw);
+/** Who sent it and whether that can be trusted; the signals are what the checks noticed. */
+function senderChecks(msg: EmailMessage, opts: ClassifierOptions) {
   const signals: Signal[] = [];
   const senderDomain = senderDomainOf(msg.from);
   if (senderDomain === null) signals.push('bad_sender');
@@ -83,6 +80,34 @@ export async function classifyMessage(
   const ats = senderDomain !== null && isAtsDomain(senderDomain);
   if (ats && !authenticated) signals.push('ats_unauthenticated');
   if (senderDomain !== null && isAtsLookalike(senderDomain)) signals.push('ats_lookalike');
+  return { senderDomain, authenticated, ats, signals };
+}
+
+/**
+ * The model can never hide mail that carries an interview, assessment or offer cue (AC 1),
+ * and never picks verification handling (rules own that category).
+ */
+function vetoVerdict(
+  verdict: ModelVerdict,
+  protectedCue: boolean,
+  signals: Signal[],
+): ModelVerdict {
+  let { category, confidence } = verdict;
+  if ((category === 'rejection' || category === 'auto_ack') && protectedCue) {
+    signals.push('veto_protected');
+    category = 'other';
+    confidence = 0;
+  }
+  if (category === 'verification_code') confidence = Math.min(confidence, 0.5);
+  return { ...verdict, category, confidence };
+}
+
+export async function classifyMessage(
+  raw: EmailMessage,
+  opts: ClassifierOptions = {},
+): Promise<EmailClassification> {
+  const msg = EmailMessage.parse(raw);
+  const { senderDomain, authenticated, ats, signals } = senderChecks(msg, opts);
 
   const text = normalizeForRules(`${msg.subject}\n${msg.text}`);
   const cues = findCues(text, linksIn(msg.text));
@@ -118,15 +143,7 @@ export async function classifyMessage(
     return { ...base, ...UNTOUCHED, method: 'none', ruleId: null, signals };
   }
 
-  let { category, confidence } = verdict;
-  // The model can never hide mail that carries an interview, assessment or offer cue (AC 1),
-  // and never picks verification handling (rules own that category).
-  if ((category === 'rejection' || category === 'auto_ack') && protectedCue) {
-    signals.push('veto_protected');
-    category = 'other';
-    confidence = 0;
-  }
-  if (category === 'verification_code') confidence = Math.min(confidence, 0.5);
+  const { category, confidence } = vetoVerdict(verdict, protectedCue, signals);
   return {
     ...base,
     category,
