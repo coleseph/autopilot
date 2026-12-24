@@ -5,12 +5,13 @@
  * user's application is skipped, and no fact or posting text reaches a DBOS checkpoint (TM-DB-06).
  */
 import { randomUUID } from 'node:crypto';
-import { createDataAccess, insertInterviewItem, listStories, type DataAccess } from '@autopilot/db';
+import { insertInterviewItem, listStories, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import {
   createGateway,
@@ -106,7 +107,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 prep pack workflow', () => {
   beforeAll(async () => {
     tdb = await createTestDatabase();
     const url = new URL(`/${tdb.name}`, DATABASE_URL).href;
-    data = createDataAccess({ connectionString: url, max: 4 });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     for (const [id, n] of [
       [A, 'a'],
       [B, 'b'],

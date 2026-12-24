@@ -5,8 +5,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { createSubmitGate } from '@autopilot/ats-core';
-import { createDataAccess, isAutoKilled, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { isAutoKilled, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDbAutoKill } from './auto-kill.js';
 
@@ -39,10 +44,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 auto.kill at SubmitGate', () 
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 2,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 2 });
     await tdb.pool.query(
       "INSERT INTO users (id, workos_user_id, email) VALUES ($1, 'wos_k', 'k@x.test')",
       [user],

@@ -74,7 +74,7 @@ export function createDataAccess(options: DataAccessOptions): DataAccessHandle {
     withUserTx: (userId, fn) => withUserTx(db, userId, fn, userRole),
     withSystemTx: (request, fn) => withSystemTx(db, request, fn),
     withSystemTxIfAny: (request, fn, count) => withSystemTxIfAny(db, request, fn, count),
-    withGlobalReadTx: (fn) => withGlobalReadTx(db, fn),
+    withGlobalReadTx: (fn) => withGlobalReadTx(db, fn, userRole),
     listenOutbox: (options) => listenOutboxOn(pool, options),
     close: () => pool.end(),
     ping: async () => {

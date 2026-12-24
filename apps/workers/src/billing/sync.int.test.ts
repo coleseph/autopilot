@@ -7,13 +7,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { StripeSubscriptionSnapshot } from '@autopilot/billing';
 import { FakeStripe } from '@autopilot/billing/testing';
+import { claimPaymentFingerprint, loadEntitlements, type DataAccess } from '@autopilot/db';
 import {
-  claimPaymentFingerprint,
-  createDataAccess,
-  loadEntitlements,
-  type DataAccess,
-} from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
 import { reconcileBilling } from './reconcile.js';
@@ -77,7 +77,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.sync workflow', () =>
   beforeAll(async () => {
     tdb = await createTestDatabase();
     const url = new URL(`/${tdb.name}`, DATABASE_URL).href;
-    data = createDataAccess({ connectionString: url, max: 6 });
+    data = await loginDataAccess(tdb, 'worker', { max: 6 });
     configureEngine({ systemDatabaseUrl: url, logLevel: 'error' });
     workflow = registerBillingSync(
       { data, stripe, fingerprintKeys: [{ version: 1, key: KEY }], now: () => NOW },

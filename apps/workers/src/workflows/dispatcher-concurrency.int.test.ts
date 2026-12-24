@@ -5,14 +5,18 @@
 import { randomUUID } from 'node:crypto';
 import {
   claimOutboxBatch,
-  createDataAccess,
   extendOutboxLease,
   markOutboxDelivered,
   markOutboxFailed,
   releaseOutbox,
   type DataAccess,
 } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createWake, runDrainLoop } from '../runtime/start.js';
 import { createOutboxDispatcher, type DrainLog, type OutboxHandlers } from './dispatcher.js';
@@ -63,10 +67,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-711 outbox dispatcher concurrency
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 8,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 8 });
     for (const u of [alice, bob])
       await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         u,

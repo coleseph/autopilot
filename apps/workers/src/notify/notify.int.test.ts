@@ -3,12 +3,13 @@
  * outbox redelivery, quiet-hour deferral, digest, preferences, S2 hygiene.
  */
 import { randomUUID } from 'node:crypto';
-import { createDataAccess, enqueueOutbox, type DataAccess } from '@autopilot/db';
+import { enqueueOutbox, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   seedApplication,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { drainOutboxOnce } from '../workflows/dispatcher.js';
@@ -60,8 +61,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-509 notifications', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    const url = new URL(`/${tdb.name}`, DATABASE_URL).href;
-    data = createDataAccess({ connectionString: url, max: 4 });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
       user,
       `w_${user}`,

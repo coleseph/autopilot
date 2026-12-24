@@ -3,12 +3,13 @@
  * roles, a fabricated bullet and a posting-only skill are removed, unverified facts never reach
  * the model, and every failure is needs_you rather than an unvalidated document.
  */
-import { createDataAccess, type DataAccess } from '@autopilot/db';
+import { type DataAccess } from '@autopilot/db';
 import {
   TEST_TERMS_FLAGS,
   createTestDatabase,
   DATABASE_URL,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import {
   createGateway,
@@ -53,10 +54,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-401 tailorResumeForJob', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     for (const [id, n] of [
       [user, 'u'],
       [empty, 'e'],

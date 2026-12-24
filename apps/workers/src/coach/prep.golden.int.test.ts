@@ -7,13 +7,14 @@
  * a source. Update a golden on purpose with `vitest -u` and review the diff.
  */
 import { randomUUID } from 'node:crypto';
-import { createDataAccess, listStories, type DataAccess } from '@autopilot/db';
+import { listStories, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   seedApplication,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import {
   createGateway,
@@ -234,8 +235,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 golden prep packs', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    const url = new URL(`/${tdb.name}`, DATABASE_URL).href;
-    data = createDataAccess({ connectionString: url, max: 4 });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
   });
   afterAll(async () => {
     await data.close();
