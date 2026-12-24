@@ -885,14 +885,15 @@ CARRYOVERS = [
     {"id": "CO-18", "sourcePr": 419, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
      "summary": "TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller "
                 "alarm from #438 is the compensating control until then)."},
-    {"id": "CO-19", "sourcePr": 421, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+    {"id": "CO-19", "sourcePr": 421, "status": "done", "fixPr": 459, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-KEY-02: a test that the user_id in every KMS encryption context on the request path equals "
-                "the authenticated subject."},
+                "the authenticated subject. Runtime binding in #459; site census and the attempt-token fix in "
+                "#461."},
     {"id": "CO-20", "sourcePr": 428, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-OBS-02: ship audit_events to the Object Lock store."},
     {"id": "CO-21", "sourcePr": 422, "status": "done", "fixPr": 452, "owner": "O2", "dueOn": "public-beta",
      "summary": "TM-AUT-01 / AB-15: notify the user of a sign-in from a new device."},
-    {"id": "CO-22", "sourcePr": 422, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+    {"id": "CO-22", "sourcePr": 422, "status": "done", "fixPr": 464, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per "
                 "session."},
     {"id": "CO-23", "sourcePr": 429, "status": "done", "fixPr": 446, "owner": "S5", "dueOn": "first-prod-deploy",

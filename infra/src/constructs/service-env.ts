@@ -124,8 +124,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         ...common,
         ...dbCommon(DB_LOGIN_BY_SERVICE.workers),
         WORKER_ROLE: 'general',
-        // Executor slots (T-702): twice the desired count, so a rolling deploy can start a task first.
-        WORKER_MAX_SLOTS: '4',
+        // Executor slots (T-702): twice the maximum of four tasks, so a rolling deploy can start tasks first.
+        WORKER_MAX_SLOTS: '8',
         WEB_ORIGIN: `https://${i.hosts.app}`,
         LLM_MODE: 'live',
         LLM_ALLOW_LIVE: '1',

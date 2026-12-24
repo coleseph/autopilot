@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { TZ, ciphertext, hmac, pk, timestamps } from './columns.js';
+import { TZ, ciphertext, hmac, pk, saltBytes, timestamps } from './columns.js';
 import { users } from './identity.js';
 import { files } from './storage.js';
 
@@ -71,9 +71,14 @@ export const auditEvents = pgTable(
     reason: text('reason'), // S1 F
     traceId: text('trace_id'), // S1
     ipHash: hmac('ip_hash'), // S2 H
+    /** Provider session id of the web request that acted (CO-22); NULL for system actors. */
+    sessionId: text('session_id'), // S1
     ...timestamps(),
   },
-  (t) => [index('audit_events_user_created_idx').on(t.userId, t.createdAt)],
+  (t) => [
+    index('audit_events_user_created_idx').on(t.userId, t.createdAt),
+    index('audit_events_export_idx').on(t.createdAt, t.id),
+  ],
 );
 
 /** llm_calls (user, T-106). Retention: 18 months. No prompt or completion text in prod. user_id NULL for shared job-enrichment calls. */
@@ -613,7 +618,47 @@ export const staffAuditEvents = pgTable(
     traceId: text('trace_id'), // S0
     ...timestamps(),
   },
-  (t) => [index('staff_audit_events_staff_idx').on(t.staffUserId, t.createdAt)],
+  (t) => [
+    index('staff_audit_events_staff_idx').on(t.staffUserId, t.createdAt),
+    index('staff_audit_events_export_idx').on(t.createdAt, t.id),
+  ],
+);
+
+/** user_audit_salts (system, CO-20). One random pseudonym salt per user for the audit export; no role but the export definer functions can read it. Deleted with the user. */
+export const userAuditSalts = pgTable('user_audit_salts', {
+  id: pk(),
+  userId: uuid('user_id')
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: 'cascade' }), // S1
+  salt: saltBytes('salt')
+    .notNull()
+    .default(sql`sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid()))`), // S2 N
+  ...timestamps(),
+});
+
+/** audit_export_cursor (system, CO-20). Where the audit export stopped, per stream; moved only by app_audit_export_advance. Kept. */
+export const auditExportCursor = pgTable('audit_export_cursor', {
+  id: pk(),
+  stream: text('stream').notNull().unique(), // S0
+  seq: bigint('seq', { mode: 'number' }).default(0).notNull(), // S0
+  afterCreatedAt: timestamp('after_created_at', TZ), // S0
+  afterId: uuid('after_id'), // S0
+  lastSha256: text('last_sha256'), // S0
+  ...timestamps(),
+});
+
+/** audit_export_days (system, CO-20). Exported row counts per stream and UTC day, for the daily reconciliation. Kept. */
+export const auditExportDays = pgTable(
+  'audit_export_days',
+  {
+    id: pk(),
+    stream: text('stream').notNull(), // S0
+    day: date('day', { mode: 'string' }).notNull(), // S0
+    rowCount: bigint('row_count', { mode: 'number' }).default(0).notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('audit_export_days_key').on(t.stream, t.day)],
 );
 
 /** support_access_grants (user, T-512). Retention: 3 years. */

@@ -15,6 +15,7 @@ import { clearCookie, parseCookies, type CookieOptions } from '../auth/cookies';
 import type { Principal, UserTx } from '../deps';
 import { logSecurityEvent, zodIssues } from '../plugins/error-handler';
 import { enforceAuthn } from './authz';
+import { SubjectMismatchError, withSubject } from './subject';
 
 export class RouteRegistrationError extends Error {
   constructor(contractId: string, reason: string) {
@@ -195,40 +196,60 @@ export function defineRoute<const C extends RouteContract>(
       },
       clearCookie: (name: string) => void req.pendingCookies.push(clearCookie(name)),
     } as unknown as Omit<HandlerContext<C>, 'tx'>;
-    let result: unknown;
-    if (principal && contract.auth.kind !== 'public' && contract.externalIo) {
-      // Ownership in a short transaction; the handler (external I/O) runs after it closes.
-      if (contract.auth.kind === 'owner') {
-        const id = (base.params as Record<string, string>)[contract.auth.idParam] ?? '';
-        const owned = await app.autopilot.db.withUserTx(
-          principal.userId,
-          (tx) => impl.ownership?.(tx, principal, id) ?? Promise.resolve(false),
-        );
-        if (!owned) {
-          logSecurityEvent(app, req, 'ownership_denied', { resourceKind: contract.auth.resource });
-          throw new AppError('not_found', 'Not found');
-        }
-      }
-      result = await impl.handler({ ...base, tx: null });
-    } else if (principal && contract.auth.kind !== 'public') {
-      result = await app.autopilot.db.withUserTx(principal.userId, async (tx) => {
+    const dispatch = async (): Promise<unknown> => {
+      let result: unknown;
+      if (principal && contract.auth.kind !== 'public' && contract.externalIo) {
+        // Ownership in a short transaction; the handler (external I/O) runs after it closes.
         if (contract.auth.kind === 'owner') {
           const id = (base.params as Record<string, string>)[contract.auth.idParam] ?? '';
-          // Missing and foreign resources are indistinguishable: 404, never 403.
-          if (!(await impl.ownership?.(tx, principal, id))) {
+          const owned = await app.autopilot.db.withUserTx(
+            principal.userId,
+            (tx) => impl.ownership?.(tx, principal, id) ?? Promise.resolve(false),
+          );
+          if (!owned) {
             logSecurityEvent(app, req, 'ownership_denied', {
               resourceKind: contract.auth.resource,
             });
             throw new AppError('not_found', 'Not found');
           }
         }
-        // T-705 D6: a signed-in web request marks the user active (at most one write per UTC day).
-        // Extension calls do not: an installed extension polling is not the user being active.
-        if (principal.audience === 'web') await app.autopilot.db.markActive?.(tx, principal.userId);
-        return impl.handler({ ...base, tx });
-      });
+        result = await impl.handler({ ...base, tx: null });
+      } else if (principal && contract.auth.kind !== 'public') {
+        result = await app.autopilot.db.withUserTx(principal.userId, async (tx) => {
+          if (contract.auth.kind === 'owner') {
+            const id = (base.params as Record<string, string>)[contract.auth.idParam] ?? '';
+            // Missing and foreign resources are indistinguishable: 404, never 403.
+            if (!(await impl.ownership?.(tx, principal, id))) {
+              logSecurityEvent(app, req, 'ownership_denied', {
+                resourceKind: contract.auth.resource,
+              });
+              throw new AppError('not_found', 'Not found');
+            }
+          }
+          // T-705 D6: a signed-in web request marks the user active (at most one write per UTC day).
+          // Extension calls do not: an installed extension polling is not the user being active.
+          if (principal.audience === 'web')
+            await app.autopilot.db.markActive?.(tx, principal.userId);
+          return impl.handler({ ...base, tx });
+        });
+      } else {
+        result = await impl.handler({ ...base, tx: null });
+      }
+      return result;
+    };
+    let result: unknown;
+    if (principal && contract.auth.kind !== 'public') {
+      // CO-19: every key operation in this request must be for the authenticated subject.
+      try {
+        result = await withSubject(principal.userId, dispatch);
+      } catch (err) {
+        if (err instanceof SubjectMismatchError) {
+          logSecurityEvent(app, req, 'subject_mismatch', { operation: err.operation });
+        }
+        throw err;
+      }
     } else {
-      result = await impl.handler({ ...base, tx: null });
+      result = await dispatch();
     }
     return contract.response.parse(result); // strips undeclared keys (S2)
   };

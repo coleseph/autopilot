@@ -21,13 +21,8 @@ import {
   createInMemoryFlagStore,
   type FlagDefinition,
 } from '@autopilot/config';
-import {
-  AwsKms,
-  ImportKeyService,
-  LocalKms,
-  UserKeyring,
-  type KeyManagementService,
-} from '@autopilot/crypto';
+import type { UserKeyring } from '@autopilot/crypto';
+import { AwsKms, ImportKeyService, LocalKms, type KeyManagementService } from '@autopilot/crypto';
 import {
   createDataAccess,
   createWrappedKeyStore,
@@ -94,6 +89,7 @@ import { createQueueService } from './queue/service.js';
 import { createNotificationsService } from './notifications/service.js';
 import { createSupportService } from './support/service.js';
 import { createVoiceService } from './voice/service.js';
+import { SubjectBoundKeyring, subjectBoundKms } from './routing/subject.js';
 
 export { CompositionError, type ApiClients, type Ctx, type Keys };
 
@@ -175,7 +171,9 @@ function buildKeys(ctx: Ctx): Keys {
     importKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'import');
     notifyKeyId ??= seed === undefined ? local.createKey() : local.deriveKey(seed, 'notify');
   }
-  const keyring = new UserKeyring({
+  // CO-19: inside a request, a key operation may only name the authenticated subject.
+  kms = subjectBoundKms(kms);
+  const keyring = new SubjectBoundKeyring({
     kms,
     wrappingKeyId: dataKeyId,
     store: createWrappedKeyStore(ctx.data),
