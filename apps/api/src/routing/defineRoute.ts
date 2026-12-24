@@ -271,9 +271,9 @@ export function defineRoute<const C extends RouteContract>(
                 keyGenerator: rateKey,
               },
       },
-      onRequest: (req, _reply, done) => {
+      onRequest: async (req) => {
+        const csrf = req.headers['x-csrf-token'];
         try {
-          const csrf = req.headers['x-csrf-token'];
           enforceAuthn(
             contract,
             req.principal,
@@ -281,9 +281,16 @@ export function defineRoute<const C extends RouteContract>(
             typeof csrf === 'string' ? csrf : undefined,
             Math.floor(Date.now() / 1000),
           );
-          done();
         } catch (err) {
-          done(err as Error);
+          if (err instanceof AppError && err.code === 'pending_deletion' && req.principal) {
+            // Audited at most once per session (T-810); a failed write never changes the answer.
+            await app.autopilot.principals
+              .pendingDeletionRefused?.(req.principal, { traceId: req.id })
+              .catch((auditErr: unknown) => {
+                app.autopilot.logger.error({ traceId: req.id, err: auditErr }, 'audit failed');
+              });
+          }
+          throw err;
         }
       },
       handler: run,

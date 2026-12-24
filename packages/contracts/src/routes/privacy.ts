@@ -103,3 +103,18 @@ export const privacyExportDownload = defineContract({
   stepUp: true,
   externalIo: true,
 });
+
+/**
+ * The only routes a user in the deletion grace period reaches (T-210 section 3.1, T-810): see the
+ * request, cancel it (with a step-up), and sign out. Closed on purpose: every other route answers
+ * 403 `pending_deletion`, enforced in defineRoute by route id. Adding a route here is a security
+ * review item.
+ */
+export const PENDING_DELETION_ROUTE_IDS: ReadonlySet<string> = new Set([
+  'auth.me',
+  'auth.sign_out',
+  'auth.step_up_challenge',
+  'auth.step_up_verify',
+  'privacy.deletionStatus',
+  'privacy.cancelDeletion',
+]);
