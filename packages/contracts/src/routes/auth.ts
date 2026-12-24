@@ -301,7 +301,8 @@ export const authDevicesRevoke = defineContract({
   path: '/v1/auth/devices/:pairingId',
   params: strict({ pairingId: Id }),
   response: ok,
-  auth: { kind: 'owner', audiences: WEB, resource: 'device', idParam: 'pairingId' },
+  // T-901 part 3: a phone may revoke itself; revoking another device needs its step-up grant.
+  auth: { kind: 'owner', audiences: ['web', 'mobile'], resource: 'device', idParam: 'pairingId' },
   externalIo: true,
   rateLimit: 'auth',
 });

@@ -9,7 +9,7 @@ import {
 } from 'node:crypto';
 import { expect } from 'vitest';
 import { MOBILE_REDIRECT_URI } from '../auth-helpers';
-import { Jar, person, request, signIn, type Stack } from './flow';
+import { Jar, person, request, signIn, type Person, type Stack } from './flow';
 
 export const b64u = (b: Buffer) => b.toString('base64url');
 export const enc = (o: unknown) => b64u(Buffer.from(JSON.stringify(o)));
@@ -95,3 +95,49 @@ export const me = (stack: Stack, bearer: string) =>
 
 export const audits = (stack: Stack, name: string) =>
   stack.auth.audit.events.filter((e) => e.name === name);
+
+/** T-901 part 2: the step-up flow, for the tests that need a grant. */
+export const startTicket = async (stack: Stack, tokens: Tokens, verifier: string) => {
+  const res = await request(stack, new Jar(), 'POST', '/v1/auth/mobile/step-up/start', {
+    bearer: tokens.accessToken,
+    body: { codeChallenge: challengeOf(verifier) },
+  });
+  expect(res.statusCode).toBe(200);
+  const { url, expiresIn } = res.json<{ url: string; expiresIn: number }>();
+  expect(expiresIn).toBe(120);
+  const u = new URL(url);
+  expect(u.pathname).toBe('/m/step-up');
+  return u.searchParams.get('t') ?? '';
+};
+
+/** The browser part: step up on the web, then trade the ticket for a code. */
+export const completeInBrowser = (stack: Stack, web: Jar, ticket: string) =>
+  request(stack, web, 'POST', '/v1/auth/mobile/step-up/complete', {
+    body: { ticket, redirectUri: MOBILE_REDIRECT_URI },
+  });
+
+export const stepUpWeb = (stack: Stack, web: Jar, who: Person) =>
+  signIn(stack, web, who, 'passkey', { stepUp: true });
+
+export const exchange = (stack: Stack, tokens: Tokens, code: string, codeVerifier: string) =>
+  request(stack, new Jar(), 'POST', '/v1/auth/mobile/step-up', {
+    bearer: tokens.accessToken,
+    body: { code, codeVerifier },
+  });
+
+/** The whole flow for one phone; returns the grant. */
+export async function stepUpPhone(
+  stack: Stack,
+  who: Person,
+  tokens: Tokens,
+  web: Jar,
+): Promise<string> {
+  const verifier = b64u(randomBytes(32));
+  const ticket = await startTicket(stack, tokens, verifier);
+  await stepUpWeb(stack, web, who);
+  const done = await completeInBrowser(stack, web, ticket);
+  expect(done.statusCode).toBe(200);
+  const res = await exchange(stack, tokens, done.json<{ code: string }>().code, verifier);
+  expect(res.statusCode).toBe(200);
+  return res.json<{ grant: string }>().grant;
+}

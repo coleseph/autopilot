@@ -370,6 +370,17 @@ export const OUTBOX_PAYLOADS = {
   'notify.new_sign_in_summary': z
     .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
+  /**
+   * T-901 part 3: a phone was paired to the account (docs/design/T-901.md section 2.2). Queued in
+   * the pairing's own transaction, for every pairing. No device label, install id, key or IP.
+   */
+  'notify.new_phone': z
+    .object({
+      userId: UUID,
+      pairedAtMs: z.int().nonnegative(),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
   'notify.billing_blocked': z
     .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),

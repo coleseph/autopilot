@@ -168,7 +168,9 @@ export const fixtures: Record<string, RouteFixture> = {
     },
   },
   'auth.devices_list': {},
-  'auth.devices_revoke': { params: { pairingId: R1 } },
+  // The web owner revokes R1 first, so the mobile caller then finds it gone: 404 once authz let it
+  // in. mobile-devices.test.ts covers the phone's own revoke and its step-up rule.
+  'auth.devices_revoke': { params: { pairingId: R1 }, passStatus: 404 },
   // Gmail routes run against fakeGmail (not configured): 404 is a pass once authz let them in.
   'inbox.gmail_status': {},
   'inbox.gmail_connect_start': { passStatus: 404 },

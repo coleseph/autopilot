@@ -57,6 +57,7 @@ describe('settings security (T-723)', () => {
         send(200, {
           items: devices.map((id) => ({
             pairingId: id,
+            kind: 'extension',
             deviceLabel: 'Chrome extension',
             pairedAt: '2026-12-18T00:00:00.000Z',
             lastRefreshAt: '2026-12-19T00:00:00.000Z',

@@ -33,7 +33,8 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { deviceLabel, ipPrefix } from '../auth/audit.js';
 import { COOKIE, hmac, safeEqual, signPayload, verifyPayload } from '../auth/cookies.js';
-import { completePairing, refresh, revokeDevice, startPairing } from '../auth/extension-tokens.js';
+import { revokeDevice } from '../auth/device-revoke.js';
+import { completePairing, refresh, startPairing } from '../auth/extension-tokens.js';
 import {
   completeMobileStepUp,
   exchangeMobileStepUp,
@@ -59,6 +60,7 @@ import {
 } from '../auth/step-up.js';
 import { clearSessionCookies, contextCookie, csrfCookie } from '../auth/web-session.js';
 import type { Principal } from '../deps';
+import { requireStepUp } from '../routing/authz';
 import { defineRoute } from '../routing/defineRoute';
 
 interface SignInState {
@@ -461,12 +463,18 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   defineRoute(app, authDevicesRevoke, {
     ownership: (tx, principal, id) => s().pairings.ownsInTx(tx, principal.userId, id),
     handler: async (ctx) => {
-      const ok = await revokeDevice(
-        s(),
-        webActor(ctx.principal).userId,
-        ctx.params.pairingId,
-        ctx.traceId,
-      );
+      const principal = ctx.principal;
+      if (principal?.audience === 'mobile') {
+        // T-901 section 8 point 2: a phone may revoke itself without step-up; revoking any other
+        // device needs a fresh step-up grant (X-AP-Step-Up), as a step-up route would.
+        const self = mobileActor(principal).pairingId === ctx.params.pairingId;
+        if (!self) requireStepUp(principal, Math.floor(s().now() / 1000));
+      }
+      const userId =
+        principal?.audience === 'mobile'
+          ? mobileActor(principal).userId
+          : webActor(principal).userId;
+      const ok = await revokeDevice(s(), userId, ctx.params.pairingId, ctx.traceId);
       if (!ok) throw new AppError('not_found', 'Not found');
       return { ok: true as const };
     },

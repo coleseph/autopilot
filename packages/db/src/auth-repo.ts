@@ -270,13 +270,16 @@ export async function revokeFamily(tx: Tx, familyId: string, now: Date): Promise
     );
 }
 
-/** Revoke every token of one device; false when the user has no such pairing. */
+/**
+ * Revoke every token of one device. Returns the pairing's audience, so the caller audits and
+ * denies it as that kind (T-901 part 3), or null when the user has no such active pairing.
+ */
 export async function revokePairing(
   tx: Tx,
   userId: string,
   pairingId: string,
   now: Date,
-): Promise<boolean> {
+): Promise<PairingAudience | null> {
   const rows = await tx
     .update(extensionPairings)
     .set({ revokedAt: now })
@@ -287,12 +290,18 @@ export async function revokePairing(
         isNull(extensionPairings.revokedAt),
       ),
     )
-    .returning({ id: extensionPairings.id });
-  return rows.length > 0;
+    .returning({ audience: extensionPairings.audience });
+  const audience = rows[0]?.audience;
+  if (audience === undefined) return null;
+  if (audience !== 'extension' && audience !== 'mobile') {
+    throw new Error(`unknown pairing audience ${audience}`);
+  }
+  return audience;
 }
 
 export interface DeviceSummary {
   readonly pairingId: string;
+  readonly audience: PairingAudience;
   readonly deviceLabel: string;
   readonly pairedAt: Date;
   readonly lastRefreshAt: Date;
@@ -304,6 +313,8 @@ export async function listDevices(tx: Tx, now: Date): Promise<DeviceSummary[]> {
     .select({
       pairingId: extensionPairings.pairingId,
       deviceLabel: sql<string>`max(${extensionPairings.deviceLabel})`,
+      // One pairing has one audience (createPairing never mixes them); max() only satisfies GROUP BY.
+      audience: sql<PairingAudience>`max(${extensionPairings.audience})`,
       pairedAt: sql<Date>`min(${extensionPairings.createdAt})`,
       lastRefreshAt: sql<Date>`max(${extensionPairings.createdAt})`,
     })
@@ -315,6 +326,7 @@ export async function listDevices(tx: Tx, now: Date): Promise<DeviceSummary[]> {
       ? [
           {
             pairingId: r.pairingId,
+            audience: r.audience,
             deviceLabel: r.deviceLabel,
             pairedAt: new Date(r.pairedAt),
             lastRefreshAt: new Date(r.lastRefreshAt),
