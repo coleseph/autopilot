@@ -3,6 +3,8 @@
  * refreshes them through @autopilot/sources outside any transaction, stores the
  * jobs with their terms flags, and records each board's outcome.
  */
+import { GreenhouseJobSchema, greenhouseApiToSchema } from '@autopilot/ats-adapters';
+import type { FormSchema } from '@autopilot/ats-core';
 import {
   claimDueBoards,
   ensureJobSources,
@@ -10,6 +12,7 @@ import {
   markPostingsSeen,
   reconcileBoardListing,
   recordBoardCheck,
+  recordPostingFormSchema,
   upsertDiscoveredJobs,
   type BoardCheck,
   type DataAccess,
@@ -28,7 +31,7 @@ import {
   type TickSummary,
   type UnchangedPosting,
 } from '@autopilot/sources';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return data.withSystemTx(
@@ -92,6 +95,35 @@ function toDiscovered(j: JobRecord): DiscoveredJob {
   };
 }
 
+/**
+ * The fill engine's form schema for a listed posting (T-408 §5). Only the ATS adapter converts a
+ * vendor payload, so the schema the worker stores is the one the extension's page and the API's
+ * fill plan agree on. A payload that does not parse is skipped: the job then has no schema, as
+ * before, and answer prep reports `no_schema`.
+ */
+const FORM_CONVERTERS: Readonly<Record<string, (json: unknown) => FormSchema | null>> = {
+  greenhouse: (json) => {
+    const parsed = GreenhouseJobSchema.safeParse(json);
+    if (!parsed.success) return null;
+    try {
+      return greenhouseApiToSchema(parsed.data);
+    } catch {
+      return null;
+    }
+  },
+};
+
+export function formSchemaOf(job: JobRecord): FormSchema | null {
+  const d = job.formDetail;
+  if (d === undefined || !Object.hasOwn(FORM_CONVERTERS, d.ats)) return null;
+  return FORM_CONVERTERS[d.ats]?.(d.json) ?? null;
+}
+
+/** Content address: the same form on many postings is one `form_schemas` row. */
+export function formSchemaSignature(schema: FormSchema): string {
+  return `api:${createHash('sha256').update(JSON.stringify(schema)).digest('hex')}`;
+}
+
 export function dbJobSink(data: DataAccess, sourceIds: ReadonlyMap<string, string>): JobSink {
   return {
     upsert: async (board, jobs, unchanged = []) => {
@@ -112,6 +144,17 @@ export function dbJobSink(data: DataAccess, sourceIds: ReadonlyMap<string, strin
             sourceId: sourceId(key),
             boardId: board.id,
             jobs: list.map(toDiscovered),
+          });
+        }
+        for (const j of jobs) {
+          const schema = formSchemaOf(j);
+          if (schema === null) continue;
+          await recordPostingFormSchema(tx, {
+            boardId: board.id,
+            externalId: j.externalId,
+            ats: schema.ats,
+            signature: formSchemaSignature(schema),
+            schema,
           });
         }
         // T-714 §4: postings listed again with the same list entry are only marked seen, in the

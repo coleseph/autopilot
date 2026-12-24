@@ -107,6 +107,8 @@ interface Payload {
   readonly slug: string;
   readonly job: z.infer<typeof ListJob>;
   readonly detail?: z.infer<typeof Detail>;
+  /** The detail body as served, for the fill adapter's own (fuller) form conversion. */
+  readonly raw?: unknown;
 }
 
 const FIELD_TYPES: Readonly<Record<string, FormField['type']>> = {
@@ -243,8 +245,9 @@ export const greenhouseConnector: SourceConnector = {
     const res = await client.fetch({ url, accept: 'application/json' }, signal);
     // The job can close between the list and the detail call; keep the list data.
     if (res.status === 404) return posting;
-    const detail = Detail.parse(jsonBody(res, 'greenhouse detail'));
-    return { ...posting, payload: { slug, job, detail } satisfies Payload };
+    const raw = jsonBody(res, 'greenhouse detail');
+    const detail = Detail.parse(raw);
+    return { ...posting, payload: { slug, job, detail, raw } satisfies Payload };
   },
 
   normalize(posting): NormalizedJob {
@@ -268,5 +271,10 @@ export const greenhouseConnector: SourceConnector = {
   formSchema(posting) {
     const { detail } = payload(posting);
     return detail === undefined ? null : toFormSchema(detail);
+  },
+
+  formDetail(posting) {
+    const { raw } = payload(posting);
+    return raw === undefined ? null : { ats: 'greenhouse', json: raw };
   },
 };

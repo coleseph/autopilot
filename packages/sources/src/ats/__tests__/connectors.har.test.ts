@@ -131,6 +131,22 @@ describe('Greenhouse', () => {
     expect(schema?.signature).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it('hands the fill adapter the detail body as served, and nothing before the detail call (T-408)', async () => {
+    const { client } = runtime('greenhouse');
+    const listed = await greenhouseConnector.list(board('greenhouse', 'acme'), client);
+    const posting = listed.postings[0];
+    if (!posting) throw new Error('no posting');
+    expect(greenhouseConnector.formDetail?.(posting)).toBeNull();
+    const full = await greenhouseConnector.fetchDetail?.(posting, client);
+    const d = full && greenhouseConnector.formDetail?.(full);
+    expect(d?.ats).toBe('greenhouse');
+    // Unparsed, so the adapter sees compliance and demographic questions the summary drops.
+    expect(Array.isArray((d?.json as { questions?: unknown }).questions)).toBe(true);
+    expect(Object.keys(d?.json as object)).toEqual(
+      expect.arrayContaining(['demographic_questions']),
+    );
+  });
+
   it('a form with a field type we do not know yields no schema rather than a partial one', async () => {
     const { client } = runtime('greenhouse');
     const listed = await greenhouseConnector.list(board('greenhouse', 'oddco'), client);

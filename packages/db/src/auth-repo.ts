@@ -256,6 +256,31 @@ export async function listDevices(tx: Tx, now: Date): Promise<DeviceSummary[]> {
   );
 }
 
+/**
+ * The owner check for a device route: an active pairing of this user. The user filter is explicit,
+ * not left to RLS alone, so a change to the transaction's role cannot make it a cross-user check.
+ */
+export async function ownsActivePairing(
+  tx: Tx,
+  userId: string,
+  pairingId: string,
+  now: Date,
+): Promise<boolean> {
+  const rows = await tx
+    .select({ pairingId: extensionPairings.pairingId })
+    .from(extensionPairings)
+    .where(
+      and(
+        eq(extensionPairings.userId, userId),
+        eq(extensionPairings.pairingId, pairingId),
+        isNull(extensionPairings.revokedAt),
+        gt(extensionPairings.expiresAt, now),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 /** True while the pairing exists, is not revoked and has an unexpired token. */
 export async function isPairingActive(tx: Tx, pairingId: string, now: Date): Promise<boolean> {
   const rows = await tx

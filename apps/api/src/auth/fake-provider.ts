@@ -159,6 +159,10 @@ export class DevSignInProvider extends FakeProvider {
     const id = `user_dev_${createHash('sha256').update(email).digest('hex').slice(0, 16)}`;
     this.devUser = { id, email, emailVerified: true };
     this.registerUser(this.devUser);
+    // One TOTP factor that accepts the fake provider's fixed code, so step-up routes (extension
+    // pairing, self-ID reads) can run locally and in the system test. Dev and test only, like the
+    // password-less sign-in above, so it opens nothing the dev sign-in did not already.
+    this.factors.set(id, [{ id: 'totp_dev' }]);
   }
 
   override authorizationUrl(input: {

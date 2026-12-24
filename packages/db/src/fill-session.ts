@@ -303,6 +303,38 @@ export async function recordFormSchema(
     LIMIT 1`);
   const id = res.rows[0]?.id;
   if (id === undefined) throw new Error('form_schemas upsert returned no row');
-  await tx.execute(sql`UPDATE jobs SET form_schema_id = ${id} WHERE id = ${input.jobId}`);
+  await tx.execute(
+    sql`UPDATE jobs SET form_schema_id = ${id} WHERE id = ${input.jobId} AND form_schema_id IS DISTINCT FROM ${id}`,
+  );
   return id;
+}
+
+/**
+ * Discovery's write (T-408 §5, found missing by T-728): the form schema a board listing carried,
+ * stored with `recordFormSchema` against the job that listing produced. Worker role, inside the
+ * listing's own transaction. Returns false when the board has no such job.
+ */
+export async function recordPostingFormSchema(
+  tx: Tx,
+  input: {
+    readonly boardId: string;
+    readonly externalId: string;
+    readonly ats: string;
+    readonly signature: string;
+    readonly schema: unknown;
+  },
+): Promise<boolean> {
+  const res = await tx.execute<{ id: string }>(
+    sql`SELECT id FROM jobs WHERE board_id = ${input.boardId} AND external_id = ${input.externalId}`,
+  );
+  const jobId = res.rows[0]?.id;
+  if (jobId === undefined) return false;
+  await recordFormSchema(tx, {
+    jobId,
+    ats: input.ats,
+    signature: input.signature,
+    source: 'api',
+    schema: input.schema,
+  });
+  return true;
 }
