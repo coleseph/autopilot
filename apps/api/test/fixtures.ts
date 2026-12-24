@@ -160,6 +160,13 @@ export const fixtures: Record<string, RouteFixture> = {
   'auth.extension_pair': {
     body: { codeChallenge: 'A'.repeat(43), deviceLabel: 'Test device' },
   },
+  'auth.mobile_pair_start': {
+    body: {
+      codeChallenge: 'A'.repeat(43),
+      redirectUri: 'https://app.autopilot.test/m/callback',
+      deviceLabel: 'Test phone',
+    },
+  },
   'auth.devices_list': {},
   'auth.devices_revoke': { params: { pairingId: R1 } },
   // Gmail routes run against fakeGmail (not configured): 404 is a pass once authz let them in.
@@ -189,6 +196,16 @@ export const fixtures: Record<string, RouteFixture> = {
     passStatus: 400,
   },
   'auth.extension_refresh': { body: { refreshToken: 'ap_rt_' + 'y'.repeat(40) }, passStatus: 401 },
+  'auth.mobile_token': {
+    body: {
+      code: 'x'.repeat(20),
+      codeVerifier: 'v'.repeat(43),
+      installationId: R1,
+      devicePublicJwk: { kty: 'EC', crv: 'P-256', x: 'A'.repeat(43), y: 'A'.repeat(43) },
+    },
+    passStatus: 400,
+  },
+  'auth.mobile_refresh': { body: { refreshToken: 'ap_mrt_' + 'y'.repeat(40) }, passStatus: 401 },
   'files.createUpload': {
     body: {
       purpose: 'resume',

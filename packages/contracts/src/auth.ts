@@ -11,6 +11,33 @@ export const EXTENSION_ACCESS_TTL_S = 15 * 60;
 export const EXTENSION_REFRESH_IDLE_S = 7 * 24 * 60 * 60;
 export const EXTENSION_REFRESH_ABSOLUTE_S = 30 * 24 * 60 * 60;
 export const EXTENSION_PAIRING_CODE_TTL_S = 60;
+/** Mobile app tokens (T-901 T1, T2; docs/design/T-901.md). */
+export const MOBILE_ACCESS_TTL_S = 15 * 60;
+export const MOBILE_REFRESH_IDLE_S = 30 * 24 * 60 * 60;
+export const MOBILE_REFRESH_ABSOLUTE_S = 180 * 24 * 60 * 60;
+export const MOBILE_PAIRING_CODE_TTL_S = 60;
+/** A mobile pairing needs a sign-in no older than this (T-901 section 2.2). */
+export const MOBILE_PAIRING_MAX_AUTH_AGE_S = 300;
+/** A refresh proof's `iat` must be within this many seconds of the server clock (T-901 T2b). */
+export const MOBILE_PROOF_MAX_SKEW_S = 60;
+/** The header that carries the refresh proof (a DPoP-style compact JWS, RFC 9449). */
+export const MOBILE_PROOF_HEADER = 'dpop';
+/** The only paths whose handler receives that header (T-901 T2b); every other route never sees it. */
+export const MOBILE_PROOF_PATHS = ['/v1/auth/mobile/refresh'] as const;
+
+const b64u = (len: number) => z.string().regex(new RegExp(`^[A-Za-z0-9_-]{${String(len)}}$`));
+
+/**
+ * The public half of the phone's non-exportable P-256 key (T-901 T2b). Strict: a private `d`, or
+ * any member other than these four, is refused, so a client can never hand us its private key.
+ */
+export const DevicePublicJwk = z.strictObject({
+  kty: z.literal('EC'),
+  crv: z.literal('P-256'),
+  x: b64u(43),
+  y: b64u(43),
+});
+export type DevicePublicJwk = z.infer<typeof DevicePublicJwk>;
 
 /**
  * Route contract ids that require fresh MFA (T-103 S3, AB-15). The contract test
