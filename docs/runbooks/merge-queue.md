@@ -25,6 +25,8 @@ A labelled pull request from this repository lands when:
 - the watchdog approved the change as it now stands, when it touches an invariant carrier (doc 09 section 3) or the test lock holds something. Taking main or renumbering a migration keeps the approval; any other edit voids it;
 - the last finished `ci` run on main passed. The pull request that repairs main carries `fixes-main`, which also puts it first.
 
+A check that is `missing` makes the pull request wait. Both `CodeQL` checks run on every pull request, docs-only ones included, so a missing one means the run did not start: look for a merge conflict first (GitHub starts no checks on a conflicted pull request), then run step 1 again.
+
 After landing something, the workflow starts `ci`, `CodeQL` and `setup-cloud` on main, because GitHub does not start push workflows for merges made with a workflow's token.
 
 A workflow's token may not change files under `.github/workflows`. The queue logs those pull requests, and the watchdog lands them with `pnpm merge:next` from a session: the same code and the same checks. `pnpm merge:next --dry-run` prints what the queue would do.
@@ -44,6 +46,8 @@ Watchdog Opus review: APPROVED (T-xxx, at 92f5169e)
 
 Test changes: approved
 ```
+
+A first line that is not a plain approval ("in substance", "but", a condition) counts as changes requested. Put remarks below it.
 
 `pnpm merge:lock` lists what would be held, before you push. When the approval arrives after the job failed, the queue re-runs the job; nobody has to push.
 

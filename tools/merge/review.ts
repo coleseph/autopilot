@@ -16,15 +16,23 @@ export interface Verdict {
   readonly testChanges: boolean;
 }
 
-const HEADER = /^\W*Watchdog Opus (?:\w+ )?review:\s*(approved|changes requested)\b(.*)$/iu;
+const HEADER = /^\W*Watchdog Opus (?:[a-z]+[ -])*(?:review|check):(.*)$/iu;
 
+/** Approved with nothing held back: "in substance", "but" or a condition is not a go-ahead. */
+const APPROVED = /^\W*approved\b(?!.*\b(?:in substance|but|conditions?)\b)/iu;
+
+/**
+ * The verdict in a comment's first line: "review", "re-review", "carrier review", "re-check". One that
+ * is not a plain approval counts as changes requested, so an unusual wording never lets a change in.
+ */
 export function parseVerdict(body: string): Verdict | undefined {
   const first = body.trimStart().split('\n')[0] ?? '';
   const m = HEADER.exec(first);
   if (m === null) return undefined;
+  const verdict = m[1] ?? '';
   return {
-    approved: (m[1] ?? '').toLowerCase() === 'approved',
-    sha: /\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b/u.exec(m[2] ?? '')?.[0],
+    approved: APPROVED.test(verdict),
+    sha: /\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b/u.exec(verdict)?.[0],
     testChanges: /^\W*Test changes:\s*approved\b/imu.test(body),
   };
 }
@@ -53,7 +61,7 @@ export function approvalFor(
 ): Approval {
   const last = verdicts.at(-1);
   if (last === undefined) return { ok: false, why: 'no watchdog review yet' };
-  if (!last.approved) return { ok: false, why: 'the last watchdog review asked for changes' };
+  if (!last.approved) return { ok: false, why: 'the last watchdog review is not a plain approval' };
   const same = (sha: string): boolean => {
     try {
       return sameChange(sha);

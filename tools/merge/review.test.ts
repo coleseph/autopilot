@@ -21,6 +21,26 @@ describe('parseVerdict', () => {
       false,
     );
   });
+  it('reads re-reviews and re-checks', () => {
+    for (const kind of ['re-review', 'carrier re-review', 're-check'])
+      expect(parseVerdict(`**Watchdog Opus ${kind}: APPROVED** at 47a6f583.`)).toMatchObject({
+        approved: true,
+        sha: '47a6f583',
+      });
+    expect(
+      parseVerdict('**Watchdog Opus re-review: changes requested** at a1f28e80.')?.approved,
+    ).toBe(false);
+  });
+  it('takes a qualified approval as not approved', () => {
+    for (const v of [
+      'code APPROVED at 04ca8e2a, number not yet.',
+      'APPROVED in substance** at bbac6051.',
+      'APPROVED, with a merge-order condition, at bbac6051',
+      'one fix requested, the rest approved',
+      'approved, but it needs a rebase. At bbac6051',
+    ])
+      expect(parseVerdict(`**Watchdog Opus re-review: ${v}`)?.approved).toBe(false);
+  });
   it('ignores other comments and a quoted verdict further down', () => {
     expect(parseVerdict('Thanks!\nWatchdog Opus review: APPROVED at 92f5169e')).toBeUndefined();
     expect(parseVerdict('Waiting for the Watchdog Opus review: APPROVED')).toBeUndefined();
