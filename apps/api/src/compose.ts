@@ -314,6 +314,8 @@ function context(cfg: BootConfig, clients: ApiClients): Ctx {
     connectionString: cfg.DATABASE_URL,
     max: cfg.DB_POOL_MAX,
     applicationName: 'autopilot-api',
+    // The API login is not a worker member (T-702): system scopes run as the narrow API role.
+    systemRole: 'autopilot_api_system',
     auth: poolAuthFromEnv(dbAuthEnv(cfg)),
     onIdleError: (code) => {
       logger.warn({ code: code ?? 'unknown' }, 'db idle client error');

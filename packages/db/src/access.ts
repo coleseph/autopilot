@@ -13,6 +13,7 @@ import {
   withOpsTx,
   type OpsTxRequest,
   type SystemTxRequest,
+  type SystemTxRole,
   type Tx,
   type UserTxRole,
 } from './tx.js';
@@ -64,16 +65,24 @@ export interface DataAccessOptions extends PoolOptions {
    * `autopilot_app` (the API).
    */
   readonly userRole?: UserTxRole;
+  /**
+   * The role system transactions run as. The API connects as a member of `autopilot_app` only and
+   * passes `autopilot_api_system` (migration 0083), which can use only API_SYSTEM_SCOPES. Default:
+   * `autopilot_worker`.
+   */
+  readonly systemRole?: SystemTxRole;
 }
 
 export function createDataAccess(options: DataAccessOptions): DataAccessHandle {
   const pool = createPool(options);
   const db = createDatabase(pool);
   const userRole = options.userRole ?? 'autopilot_app';
+  const systemRole = options.systemRole ?? 'autopilot_worker';
   return {
     withUserTx: (userId, fn) => withUserTx(db, userId, fn, userRole),
-    withSystemTx: (request, fn) => withSystemTx(db, request, fn),
-    withSystemTxIfAny: (request, fn, count) => withSystemTxIfAny(db, request, fn, count),
+    withSystemTx: (request, fn) => withSystemTx(db, request, fn, systemRole),
+    withSystemTxIfAny: (request, fn, count) =>
+      withSystemTxIfAny(db, request, fn, count, systemRole),
     withGlobalReadTx: (fn) => withGlobalReadTx(db, fn, userRole),
     listenOutbox: (options) => listenOutboxOn(pool, options),
     close: () => pool.end(),
