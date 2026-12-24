@@ -189,4 +189,27 @@ describe('flake reporter', () => {
     expect(refused.status).not.toBe(0);
     expect(refused.stderr).toContain('is not a run file');
   });
+
+  it('a night with fewer runs than planned exits 2, never 0, even when every run left passed', () => {
+    // A shuffled job that crashed or timed out uploads no run file. The rest may all pass, and
+    // reading them as a clean night would close an open flaky-test issue.
+    const runs = [1, 2, 3, 4, 5].map((n) => {
+      const f = join(dir, `short-${String(n)}.json`);
+      writeFileSync(f, JSON.stringify({ seed: n, report: report('a.test.ts', { ok: 'passed' }) }));
+      return f;
+    });
+    const md = join(dir, 'short.md');
+    const cli = (files: readonly string[]) =>
+      spawnSync(
+        process.execPath,
+        ['--experimental-strip-types', SCRIPT, '--expect', '6', md, ...files],
+        { cwd: ROOT, encoding: 'utf8' },
+      );
+    const short = cli(runs);
+    expect(short.status).toBe(2);
+    expect(short.stderr).toContain('only 5 of 6 shuffled runs left a report');
+    const six = join(dir, 'short-6.json');
+    writeFileSync(six, JSON.stringify({ seed: 6, report: report('a.test.ts', { ok: 'passed' }) }));
+    expect(cli([...runs, six]).status).toBe(0);
+  });
 });

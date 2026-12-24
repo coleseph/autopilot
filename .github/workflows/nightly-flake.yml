@@ -110,12 +110,22 @@ jobs:
           merge-multiple: true
       - name: Name the order-dependent and failing tests
         id: flakes
+        env:
+          SHUFFLED: ${{ needs.shuffled.result }}
         run: |
           status=0
-          node --experimental-strip-types tools/flake/report.ts flake/issue.md flake/*.json || status=$?
-          cat flake/issue.md >> "$GITHUB_STEP_SUMMARY"
+          # 6 = 2 suites x 3 runs. A run that died leaves no file; report.ts then exits 2.
+          node --experimental-strip-types tools/flake/report.ts --expect 6 flake/issue.md flake/*.json || status=$?
+          # A shuffled job that failed or was cancelled proves nothing either.
+          if [ "$SHUFFLED" != success ]; then
+            echo "shuffled jobs: ${SHUFFLED}, so this night proves nothing" >> flake/issue.md
+            echo "::error::shuffled jobs: ${SHUFFLED}, so this night proves nothing"
+            status=2
+          fi
+          cat flake/issue.md >> "$GITHUB_STEP_SUMMARY" || true
           echo "status=$status" >> "$GITHUB_OUTPUT"
-          # 2 is a usage error (no runs at all): fail the job so it is not read as a clean night.
+          # 2: a run died or there were none. Fail the job and leave the issue as it is (the next
+          # step skips), so it is never read as a clean night.
           if [ "$status" = 2 ]; then exit 1; fi
       - name: Open, update or close the flake issue
         env:

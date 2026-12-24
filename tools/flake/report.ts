@@ -133,9 +133,27 @@ function main(args: readonly string[]): number {
     writeFileSync(output, JSON.stringify(wrapRun(seed, text)));
     return 0;
   }
-  const [out, ...files] = args;
+  // --expect <n>: the number of runs the night planned. Fewer files means a run died before it
+  // wrote its report, and the passing rest must not read as a clean night (it would close the issue).
+  let expected: number | undefined;
+  let rest = args;
+  if (args[0] === '--expect') {
+    expected = Number(args[1]);
+    rest = args.slice(2);
+    if (!Number.isSafeInteger(expected) || expected < 1) {
+      console.error('usage: report.ts [--expect <n>] <out.md> <run.json>...');
+      return 2;
+    }
+  }
+  const [out, ...files] = rest;
   if (out === undefined || files.length === 0) {
-    console.error('usage: report.ts <out.md> <run.json>...');
+    console.error('usage: report.ts [--expect <n>] <out.md> <run.json>...');
+    return 2;
+  }
+  if (expected !== undefined && files.length !== expected) {
+    const msg = `only ${String(files.length)} of ${String(expected)} shuffled runs left a report: a run died, so this night proves nothing`;
+    writeFileSync(out, `${msg}\n`);
+    console.error(msg);
     return 2;
   }
   const runs = files.map((f) => {
