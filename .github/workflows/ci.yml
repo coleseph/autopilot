@@ -527,6 +527,17 @@ jobs:
       # A called workflow cannot hold more than its caller grants. The report job needs issues: write
       # for the nightly run; it is skipped on PRs, and fork PRs get a read-only token anyway.
       issues: write
+  # T-815: the previous release must run on the new schema (catalog diff, the old release's own
+  # tests, a rollback rehearsal). A reusable workflow so ci-ok waits for it; it does the work only
+  # when migrations changed and also runs nightly.
+  compat:
+    uses: ./.github/workflows/compat.yml
+    permissions:
+      contents: read
+      deployments: read
+      # A called workflow cannot hold more than its caller grants. The report job needs issues: write
+      # for the nightly run; it is skipped on PRs.
+      issues: write
   # T-809: the infrastructure checks (formerly infra.yml) run inside the gate. They do the work
   # when infra/, a workspace package it depends on (tools/ci/ci-gate.test.ts checks the list), the
   # lockfile or a workflow or action changed, and report success otherwise, so a
@@ -613,6 +624,7 @@ jobs:
         authz-matrix,
         fixtures-e2e,
         system,
+        compat,
         infra,
         mobile-changes,
         mobile-test,

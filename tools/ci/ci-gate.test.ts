@@ -44,6 +44,7 @@ describe('ci-ok needs list', () => {
         'authz-matrix',
         'fixtures-e2e',
         'system',
+        'compat',
         'infra',
         'mobile-changes',
         'mobile-test',
@@ -130,6 +131,7 @@ function existsInfraWorkflow(): boolean {
 describe('scheduled workflows report failures', () => {
   for (const [file, job] of [
     ['.github/workflows/system.yml', 'system'],
+    ['.github/workflows/compat.yml', 'compat'],
     ['.github/workflows/nightly-load.yml', 'load'],
   ] as const) {
     it(`${file} opens or closes one issue from a report job`, () => {
