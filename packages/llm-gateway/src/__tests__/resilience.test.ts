@@ -171,7 +171,7 @@ describe('concurrency limit', () => {
     expect(limiter.inFlight()).toBe(2);
     while (gates.length > 0 || limiter.inFlight() > 0) {
       gates.shift()?.();
-      await new Promise((r) => setTimeout(r, 0));
+      await new Promise<void>((r) => setImmediate(r));
     }
     await all;
     expect(peak).toBe(2);

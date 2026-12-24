@@ -94,7 +94,9 @@ Every alarm name is `autopilot-<env>-<id>`. Its description links to the line be
   treat it as an incident (`incident-response.md`). Our own origin or `inline` right after a deploy
   is a regression in the nonce or the new script: roll back. `browser-extension` blocks come from
   visitors' own extensions and are noise; one extension can raise the alarm on its own, so look at
-  the blocked column before paging anyone.
+  the blocked column before paging anyone. The route is public, so anyone can post forged
+  reports from many addresses and trip this alarm: check the directive mix and the blocked origins
+  against what a real violation would look like before acting.
 - `web-error-rate`: the web server answered 5% or more of its requests with an error in each of
   three 5-minute periods (`web.request.errors` over `web.requests`; fewer than 20 requests a period
   counts as 0). Each failure is one `web_request_error` log line in the web log group with the

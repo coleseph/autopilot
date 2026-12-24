@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 27 | 2 | 45 |
-| all | 395 | 51 | 2 | 342 |
+| 8 | 74 | 34 | 6 | 34 |
+| all | 395 | 58 | 6 | 331 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -692,7 +692,7 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-712 AC 1 | 50 concurrent calls against a budget with room for 10 make at most 10 model calls (integration) | `packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > fails closed when the budget store is down, and never calls the model<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > lets at most the calls that fit reach the model when 50 run at once<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > passes the user, route and limits to the store<br>and 5 more |
+| T-712 AC 1 | 50 concurrent calls against a budget with room for 10 make at most 10 model calls (integration) | `packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > fails closed when the budget store is down, and never calls the model<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > lets at most the calls that fit reach the model when 50 run at once<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > passes the user, route and limits to the store<br>and 6 more |
 | T-712 AC 2 | Route spend and shared cache survive a restart and are shared by two processes | **untraced** |
 | T-712 AC 3 | A 400 is not retried; a 429 is retried after Retry-After; five consecutive 529s open the breaker | **untraced** |
 | T-712 AC 4 | No S2/S3 value is written to the cache table (classification test) | **untraced** |
@@ -997,18 +997,18 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-813 AC 1 | A route that exceeds its JavaScript budget fails the check (self-test with a planted import) | **untraced** |
-| T-813 AC 2 | Budgets are committed with today's values plus 10% and can only be raised with a reason in the file | **untraced** |
-| T-813 AC 3 | Server render of each core page makes no more API calls than its budget | **untraced** |
+| T-813 AC 1 | A route that exceeds its JavaScript budget fails the check (self-test with a planted import) | `apps/web/e2e/budget.test.ts` JavaScript per route group (production build) > T-813 AC 1: a planted import over the budget fails the check… |
+| T-813 AC 2 | Budgets are committed with today's values plus 10% and can only be raised with a reason in the file | `apps/web/e2e/budget.test.ts` the budget file > T-813 AC 2: %s: limits are within 10% of the baseline or say why<br>`apps/web/e2e/budget.test.ts` the budget file > T-813 AC 2: refuses a raised limit without a reason (self-test) |
+| T-813 AC 3 | Server render of each core page makes no more API calls than its budget | `apps/web/e2e/budget.test.ts` API calls per server render > T-813 AC 3: %s renders within its API call budget |
 
 ## T-814 Test suite speed and flake control (wave 8)
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-814 AC 1 | No setTimeout-based sleep in unit tests outside the allow-list (lint) | **untraced** |
-| T-814 AC 2 | Unit wall time drops by at least 25% on the CI runner, integration by at least 40% | **untraced** |
-| T-814 AC 3 | Three shuffled runs are green on main before the change is merged | **untraced** |
-| T-814 AC 4 | The flake job reports a planted order-dependent test | **untraced** |
+| T-814 AC 1 | No setTimeout-based sleep in unit tests outside the allow-list (lint) | `tools/eslint/no-test-sleep.test.ts` no-test-sleep: no real-time sleep in a unit test (T-814 AC 1) |
+| T-814 AC 2 | Unit wall time drops by at least 25% on the CI runner, integration by at least 40% | manual: A wall-time drop is measured, not asserted: the unit and integration job durations on the CI runner before an… |
+| T-814 AC 3 | Three shuffled runs are green on main before the change is merged | manual: Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body… |
+| T-814 AC 4 | The flake job reports a planted order-dependent test | `tools/flake/report.test.ts` flake reporter > names the planted order-dependent test from real shuffled runs, and only it (T-814 AC 4) |
 
 ## T-815 Previous release runs on the new schema (wave 8)
 
@@ -1039,10 +1039,10 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-818 AC 1 | CI fails when the count of any tracked warning rises | **untraced** |
-| T-818 AC 2 | apps/admin/src/app.ts is under 400 lines and the admin test suite passes unchanged | **untraced** |
-| T-818 AC 3 | The warning total drops by at least 60 in this item | **untraced** |
-| T-818 AC 4 | The unused-export count is recorded and ratcheted | **untraced** |
+| T-818 AC 1 | CI fails when the count of any tracked warning rises | `tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > counts warnings per rule and ignores errors<br>`tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > fails on a warning from a rule that has no budget<br>`tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > fails when the count of any tracked rule rises<br>and 3 more |
+| T-818 AC 2 | apps/admin/src/app.ts is under 400 lines and the admin test suite passes unchanged | `apps/admin/src/app-size.unit.test.ts` admin app size (T-818 AC 2) > keeps app.ts under 400 lines, with the routes in their own modules |
+| T-818 AC 3 | The warning total drops by at least 60 in this item | later-part: Part 4 lowers the warning total by 60; the lint budget in tools/ci/lint-budget.json records it |
+| T-818 AC 4 | The unused-export count is recorded and ratcheted | later-part: Part 2 adds the unused-export report and its ratchet |
 
 ## T-819 Documentation and tooling drift (wave 8)
 

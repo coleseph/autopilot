@@ -22,7 +22,8 @@ describe('gracefulStop (T-710 e)', () => {
     );
     const done = vi.fn();
     const p = gracefulStop(app, 5_000).then(done);
-    await new Promise((r) => setTimeout(r, 30));
+    // The stop is waiting on the open request, not on a clock: one macrotask later it still waits.
+    await new Promise<void>((r) => setImmediate(r));
     expect(done).not.toHaveBeenCalled();
     finish();
     await p;

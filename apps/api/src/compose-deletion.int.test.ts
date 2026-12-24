@@ -80,7 +80,7 @@ describe.skipIf(DATABASE_URL === undefined)('deletion revokes access (T-803)', (
     // Warm the pairing cache: the token is live right now.
     expect(await verifyAccessToken(s, pair.accessToken)).not.toBeNull();
 
-    await composed.deps.privacy.requestDeletion(userId, a.session.sid);
+    await composed.deps.privacy.requestDeletion(userId, { sessionId: a.session.sid });
 
     // The requesting session still loads (it needs the status and cancel screens)...
     expect(await provider.loadSession(a.sealedSession)).not.toBeNull();
@@ -100,10 +100,46 @@ describe.skipIf(DATABASE_URL === undefined)('deletion revokes access (T-803)', (
     );
   });
 
+  it('T-906: a request from a paired phone keeps that pairing and revokes every other device', async () => {
+    const s = composed.deps.auth;
+    const idp = 'user_t906';
+    provider.registerUser({ id: idp, email: 't906@example.test', emailVerified: true });
+    const user = await s.identities.createUser({ providerUserId: idp, email: 't906@example.test' });
+    const pairDevice = async (label: string) => {
+      const verifier = randomBytes(32).toString('base64url');
+      const { code } = await startPairing(s, {
+        userId: user,
+        codeChallenge: createHash('sha256').update(verifier).digest('base64url'),
+        deviceLabel: label,
+      });
+      return completePairing(s, code, verifier, 'trace-t906');
+    };
+    const phone = await pairDevice('Phone');
+    const other = await pairDevice('Laptop');
+    const phonePid = (await verifyAccessToken(s, phone.accessToken))?.pid ?? '';
+    expect(phonePid).not.toBe('');
+    expect(await verifyAccessToken(s, other.accessToken)).not.toBeNull();
+
+    await composed.deps.privacy.requestDeletion(user, { pairingId: phonePid });
+
+    // The asking device still works: it needs the status and cancel screens.
+    expect(await verifyAccessToken(s, phone.accessToken)).not.toBeNull();
+    expect(
+      (
+        await q('SELECT 1 FROM extension_pairings WHERE pairing_id = $1 AND revoked_at IS NULL', [
+          phonePid,
+        ])
+      ).rows.length,
+    ).toBeGreaterThan(0);
+    // Every other device stops at once.
+    expect(await verifyAccessToken(s, other.accessToken)).toBeNull();
+    await expect(refresh(s, other.refreshToken, 'trace-t906')).rejects.toThrow();
+  });
+
   it('a repeated request revokes sessions signed in since, and is otherwise a no-op', async () => {
     const keep = (await provider.listSessions(IDP))[0];
     const late = await signIn(4);
-    await composed.deps.privacy.requestDeletion(userId, keep?.sid ?? null);
+    await composed.deps.privacy.requestDeletion(userId, { sessionId: keep?.sid ?? null });
     expect(await provider.loadSession(late.sealedSession)).toBeNull();
     expect(
       (await q('SELECT 1 FROM deletion_requests WHERE user_id = $1', [userId])).rows,

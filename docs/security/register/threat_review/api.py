@@ -9,7 +9,7 @@ REVIEW = {
         "evidence": [
             "#15 route-declared ownership with default deny, generated matrix over the real route "
             "table: apps/api/test/authz-matrix.test.ts 'every route x {owner, other, anonymous, "
-            "extension, mobile} (real route table)', 'fails when a non-public route has no fixture'",
+            "extension, mobile, mobile_other} (real route table)', 'fails when a non-public route has no fixture'",
             "RLS as the second wall: packages/db/src/security.int.test.ts 'no application role is "
             "superuser or bypasses RLS'; per-table isolation tests (e.g. contacts.int.test.ts "
             "'isolates contacts per user (RLS)')",

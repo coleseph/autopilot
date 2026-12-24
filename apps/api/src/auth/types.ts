@@ -94,6 +94,7 @@ export type AuthEventName =
   | 'auth.mobile.code_reuse'
   | 'auth.mobile.proof_invalid'
   | 'auth.mobile.proof_replay'
+  | 'auth.mobile.refresh_retry'
   | 'auth.mobile.revoked'
   | 'auth.mobile.step_up'
   | 'auth.mobile.step_up_mismatch';

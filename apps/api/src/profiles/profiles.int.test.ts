@@ -171,6 +171,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
             if (typeof user !== 'string') return Promise.resolve(null);
             const age = Number(h['x-test-auth-age'] ?? 0);
             const authTime = Math.floor(Date.now() / 1000) - age;
+            const pairing = h['x-test-pairing'];
+            // A phone (T-906): no web session; its step-up comes from a grant.
+            if (typeof pairing === 'string')
+              return Promise.resolve({
+                userId: user,
+                audience: 'mobile',
+                pairingId: pairing,
+                authTime,
+                stepUp: { at: authTime, method: 'passkey' },
+              });
             return Promise.resolve({
               userId: user,
               audience: 'web',
@@ -315,6 +325,28 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
       [p.id],
     );
     expect(rows.rows).toEqual([{ session_id: 'sid-1' }, { session_id: 'sid-1' }]);
+  });
+
+  it('T-906: from a phone, granting and revoking Auto audit the pairing as the session', async () => {
+    const p = await mk(B, 'Autonomy phone');
+    const pairing = '018f0000-0000-7000-8000-0000000000f1';
+    const fromPhone = (autonomy: string) =>
+      app.inject({
+        method: 'PATCH',
+        url: `/v1/profiles/${p.id}`,
+        headers: { 'x-test-user': B, 'x-test-pairing': pairing, 'x-test-auth-age': '10' },
+        payload: { autonomy },
+      });
+    expect((await fromPhone('auto')).statusCode).toBe(200);
+    expect((await fromPhone('one_tap')).statusCode).toBe(200);
+    const rows = await tdb.pool.query<{ session_id: string | null }>(
+      "SELECT session_id FROM audit_events WHERE target_id = $1 AND action = 'profile.autonomy_changed' ORDER BY created_at",
+      [p.id],
+    );
+    expect(rows.rows).toEqual([
+      { session_id: `pair:${pairing}` },
+      { session_id: `pair:${pairing}` },
+    ]);
   });
 
   it('override on an account_only intent is rejected; on an overridable one it resolves to the override', async () => {

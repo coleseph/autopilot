@@ -1,5 +1,6 @@
 /** Postgres-backed stores for the auth module (T-103), over @autopilot/db's tenant-scoped transactions. */
 import { randomUUID } from 'node:crypto';
+import { AppError } from '@autopilot/contracts';
 import { uuidv7 } from '@autopilot/crypto';
 import {
   auditEvents,
@@ -15,6 +16,7 @@ import {
   revokePairing,
   rotateRefreshToken,
   readAccountStatus,
+  readProviderUserId,
   setAuthLinkPending,
   findUserIdByWorkosId,
   getExtensionMinVersion,
@@ -32,6 +34,25 @@ import { createFloorGate, type FloorGate } from './not-before.js';
 import { createExtensionVersionGate, type ExtensionVersionGate } from './extension-version.js';
 
 const asHmac = (b: Uint8Array) => b as Hmac;
+
+/** Postgres aborted the transaction to break a deadlock (40P01) or a serialisation conflict (40001). */
+const LOCK_CONFLICTS = new Set(['40P01', '40001']);
+
+/**
+ * T-910: two concurrent late retries in one family can deadlock (each holds its own row, then
+ * wants the family). Postgres rolls one back, so nothing was rotated: answer 503 `unavailable`,
+ * which the phone treats as transient and retries, never a 500 or a sign-out.
+ */
+export function lockConflictIsTransient(err: unknown): never {
+  const code = (e: unknown): unknown =>
+    e !== null && typeof e === 'object' && 'code' in e ? e.code : undefined;
+  const cause = err !== null && typeof err === 'object' && 'cause' in err ? err.cause : undefined;
+  const found = [code(err), code(cause)].find(
+    (c) => typeof c === 'string' && LOCK_CONFLICTS.has(c),
+  );
+  if (found !== undefined) throw new AppError('unavailable', 'Try again shortly');
+  throw err;
+}
 
 export function createDbIdentityStore(access: DataAccess): IdentityStore {
   return {
@@ -54,6 +75,7 @@ export function createDbIdentityStore(access: DataAccess): IdentityStore {
     setLinkPending: (userId, pending) =>
       access.withUserTx(userId, (tx) => setAuthLinkPending(tx, userId, pending)),
     accountStatus: (userId) => access.withUserTx(userId, (tx) => readAccountStatus(tx, userId)),
+    providerUserIdOf: (userId) => access.withUserTx(userId, (tx) => readProviderUserId(tx, userId)),
   };
 }
 
@@ -61,31 +83,47 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
   return {
     create: (input) => {
       const audience = input.audience ?? 'extension';
-      return access.withUserTx(input.userId, (tx) =>
-        createPairing(tx, {
+      const at = new Date(now());
+      return access.withUserTx(input.userId, async (tx) => {
+        const made = await createPairing(tx, {
           userId: input.userId,
           audience,
           ...(input.deviceKey ? { deviceKey: input.deviceKey } : {}),
           deviceLabel: input.deviceLabel,
           installationId: input.installationId,
           tokenHash: asHmac(input.tokenHash),
-          now: new Date(now()),
+          now: at,
           absoluteMs: REFRESH_LIMITS_MS[audience].absoluteMs,
-        }),
-      );
+        });
+        // T-901 part 3: every phone pairing sends the new-device notice, queued in the same
+        // transaction, so a pairing can never exist without its notice.
+        if (audience === 'mobile') {
+          await enqueueOutbox(tx, {
+            userId: input.userId,
+            topic: 'notify.new_phone',
+            payload: { userId: input.userId, pairedAtMs: at.getTime() },
+            trace: currentOrigin(),
+            idempotencyKey: `new_phone:${made.pairingId}`,
+          });
+        }
+        return made;
+      });
     },
     rotate: (input) => {
       const audience = input.audience ?? 'extension';
-      return access.withUserTx(input.userId, (tx) =>
-        rotateRefreshToken(tx, {
-          audience,
-          presentedHash: asHmac(input.presentedHash),
-          nextHash: asHmac(input.nextHash),
-          now: new Date(now()),
-          ...REFRESH_LIMITS_MS[audience],
-          notBefore: input.notBefore ?? null,
-        }),
-      );
+      return access
+        .withUserTx(input.userId, (tx) =>
+          rotateRefreshToken(tx, {
+            audience,
+            presentedHash: asHmac(input.presentedHash),
+            nextHash: asHmac(input.nextHash),
+            now: new Date(now()),
+            ...REFRESH_LIMITS_MS[audience],
+            notBefore: input.notBefore ?? null,
+            ...(input.lateRetry ? { lateRetry: input.lateRetry } : {}),
+          }),
+        )
+        .catch(lockConflictIsTransient);
     },
     deviceKey: (input) =>
       access.withUserTx(input.userId, (tx) =>
@@ -95,6 +133,7 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
       const rows = await access.withUserTx(userId, (tx) => listDevices(tx, new Date(now())));
       return rows.map((r) => ({
         pairingId: r.pairingId,
+        kind: r.audience === 'mobile' ? ('phone' as const) : ('extension' as const),
         deviceLabel: r.deviceLabel,
         pairedAt: r.pairedAt.toISOString(),
         lastRefreshAt: r.lastRefreshAt.toISOString(),

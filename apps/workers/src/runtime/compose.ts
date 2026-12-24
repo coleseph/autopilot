@@ -278,6 +278,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'notify.export_ready': 'alarm_only',
     'notify.ready_on_computer': 'alarm_only',
     'notify.new_sign_in': 'alarm_only',
+    'notify.new_phone': 'alarm_only',
     'notify.new_sign_in_summary': 'alarm_only',
     'notify.billing_blocked': 'alarm_only',
     'notify.status_change': 'alarm_only',

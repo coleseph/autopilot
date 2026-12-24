@@ -507,6 +507,18 @@ describe('last active (T-705 D6)', () => {
     expect(r.calls).toEqual([USER_A]);
   });
 
+  it('T-906: marks a signed-in phone request active too', async () => {
+    const r = recording();
+    const app = await testApp({ db: r.db });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/v1/widgets/${R1}`,
+      headers: as(USER_A, { 'x-test-audience': 'mobile' }),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(r.calls).toEqual([USER_A]);
+  });
+
   it('does not mark extension, anonymous or refused requests', async () => {
     const r = recording();
     const app = await testApp({ db: r.db });

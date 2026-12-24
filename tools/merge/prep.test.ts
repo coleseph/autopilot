@@ -1,0 +1,148 @@
+/** T-809: `pnpm merge:prep` on throwaway repositories, with the generators stubbed. */
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+const M = 'packages/db/migrations';
+let root: string;
+let dir: string;
+const sh = (...args: string[]): string =>
+  execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+const put = (path: string, text: string): void => {
+  mkdirSync(dirname(join(dir, path)), { recursive: true });
+  writeFileSync(join(dir, path), text);
+};
+const save = (): void => {
+  sh('add', '-A');
+  sh('commit', '-qm', 'x');
+};
+const journal = (...tags: string[]): string =>
+  `${JSON.stringify({ version: '7', dialect: 'postgresql', entries: tags.map((tag, idx) => ({ idx, version: '7', when: idx + 1, tag, breakpoints: true })) }, null, 2)}\n`;
+const migration = (...tags: string[]): void => {
+  put(`${M}/${tags.at(-1) ?? ''}.sql`, `-- ${tags.at(-1) ?? ''}\n`);
+  put(`${M}/meta/_journal.json`, journal(...tags));
+};
+const prep = (): { status: number | null; err: string } => {
+  const r = spawnSync(
+    process.execPath,
+    [
+      '--experimental-strip-types',
+      '--no-warnings',
+      fileURLToPath(new URL('prep.ts', import.meta.url)),
+    ],
+    {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${root}/bin:${process.env['PATH'] ?? ''}` },
+    },
+  );
+  return { status: r.status, err: r.stderr };
+};
+const tags = (): string[] =>
+  (
+    JSON.parse(readFileSync(join(dir, M, 'meta/_journal.json'), 'utf8')) as {
+      entries: { tag: string }[];
+    }
+  ).entries.map((e) => e.tag);
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'prep-'));
+  mkdirSync(join(root, 'bin'));
+  for (const stub of ['node', 'pnpm']) {
+    writeFileSync(join(root, 'bin', stub), '#!/bin/sh\nexit 0\n');
+    chmodSync(join(root, 'bin', stub), 0o755);
+  }
+  dir = join(root, 'repo');
+  mkdirSync(dir);
+  sh('init', '-q', '-b', 'main');
+  sh('config', 'user.email', 't@example.test');
+  sh('config', 'user.name', 't');
+  put('pnpm-lock.yaml', 'x\n');
+  put('src.txt', 'one\n');
+  migration('0000_a');
+  save();
+  sh('remote', 'add', 'origin', dir);
+  sh('checkout', '-qb', 'pr');
+});
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+// Each test starts dozens of git processes, which can pass 5 s on a busy runner.
+describe('merge:prep', { timeout: 60_000 }, () => {
+  it('renumbers a migration main beat, with its mentions, and is idempotent', () => {
+    migration('0000_a', '0001_mine');
+    put('notes.txt', 'see 0001_mine.sql\n');
+    save();
+    sh('checkout', '-q', 'main');
+    migration('0000_a', '0001_theirs');
+    save();
+    sh('checkout', '-q', 'pr');
+
+    expect(prep()).toMatchObject({ status: 0 });
+    expect(tags()).toEqual(['0000_a', '0001_theirs', '0002_mine']);
+    expect(existsSync(join(dir, M, '0001_mine.sql'))).toBe(false);
+    expect(readFileSync(join(dir, 'notes.txt'), 'utf8')).toBe('see 0002_mine.sql\n');
+    expect(sh('status', '--porcelain')).toBe('');
+
+    const head = sh('rev-parse', 'HEAD');
+    put(`${M}/meta/0002_snapshot.json`, '{}\n');
+    save();
+    const again = sh('rev-parse', 'HEAD');
+    expect(prep()).toMatchObject({ status: 0 });
+    expect(sh('rev-parse', 'HEAD')).toBe(again);
+    expect(again).not.toBe(head);
+  });
+
+  it("keeps main's snapshot when the branch has main's schema", () => {
+    sh('checkout', '-q', 'main');
+    put(`${M}/meta/0000_snapshot.json`, '{"id":"main"}\n');
+    save();
+    sh('checkout', '-qB', 'pr');
+    put(`${M}/meta/0000_snapshot.json`, '{"id":"rebuilt"}\n');
+    put(`${M}/meta/0001_snapshot.json`, '{"id":"stray"}\n');
+    save();
+
+    expect(prep()).toMatchObject({ status: 0 });
+    expect(sh('diff', '--name-only', 'main', 'HEAD')).toBe('');
+  });
+
+  it('stops on a real conflict and leaves the branch as it was', () => {
+    put('src.txt', 'mine\n');
+    save();
+    const head = sh('rev-parse', 'HEAD');
+    sh('checkout', '-q', 'main');
+    put('src.txt', 'theirs\n');
+    save();
+    sh('checkout', '-q', 'pr');
+    const r = prep();
+    expect(r.status).toBe(1);
+    expect(r.err).toContain('src.txt');
+    expect(sh('rev-parse', 'HEAD')).toBe(head);
+    expect(sh('status', '--porcelain')).toBe('');
+  });
+
+  it('refuses a branch that edits a merged migration', () => {
+    put(`${M}/0000_a.sql`, '-- changed\n');
+    save();
+    const r = prep();
+    expect(r.status).toBe(1);
+    expect(r.err).toContain('already merged');
+  });
+
+  it('refuses uncommitted changes', () => {
+    put('src.txt', 'dirty\n');
+    expect(prep().status).toBe(1);
+  });
+});

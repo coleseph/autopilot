@@ -3,7 +3,7 @@ import { AppError, MOBILE_STEP_UP_HEADER } from '@autopilot/contracts';
 import type { Principal, PrincipalResolver, ResolveContext } from '../deps';
 import { clearCookie, COOKIE, parseCookies, type SetCookie } from './cookies.js';
 import { verifyAccessToken } from './extension-tokens.js';
-import { readMobileStepUp } from './mobile-step-up.js';
+import { firstMismatch, readMobileStepUp } from './mobile-step-up.js';
 import { verifyMobileAccess } from './mobile-tokens.js';
 import type { AuthServices } from './services.js';
 import { clearSessionCookies, resolveWebSession } from './web-session.js';
@@ -48,6 +48,47 @@ async function liveAccount(
   throw new AppError('unauthenticated', 'Authentication required');
 }
 
+type MobileClaims = Extract<
+  Awaited<ReturnType<typeof verifyMobileAccess>>,
+  { kind: 'ok' }
+>['claims'];
+
+/** A verified mobile access token, with its step-up grant when one is presented (T-901 2.1). */
+async function mobilePrincipal(
+  s: AuthServices,
+  headers: Record<string, string | string[] | undefined>,
+  claims: MobileClaims,
+  ctx?: ResolveContext,
+): Promise<Principal> {
+  const { sub: userId, pid: pairingId, jti } = claims;
+  // The account itself is checked on every request, as for the extension (T-810).
+  const status = await liveAccount(s, userId);
+  // A step-up grant counts only for the pairing and user it was minted for (T-901 2.1).
+  const grantHeader = headers[MOBILE_STEP_UP_HEADER];
+  const stepUp = readMobileStepUp(s, Array.isArray(grantHeader) ? grantHeader[0] : grantHeader, {
+    userId,
+    pairingId,
+  });
+  if (stepUp.kind === 'mismatch' && (await firstMismatch(s, pairingId, stepUp.jti))) {
+    await s.audit.record({
+      name: 'auth.mobile.step_up_mismatch',
+      userId,
+      traceId: ctx?.traceId ?? 'untraced',
+      subjectId: pairingId,
+      outcome: 'denied',
+      detail: 'grant',
+    });
+  }
+  return {
+    userId,
+    audience: 'mobile',
+    pairingId,
+    tokenId: jti,
+    ...(stepUp.kind === 'ok' ? { authTime: stepUp.authTime, stepUp: stepUp.stepUp } : {}),
+    ...(status === 'pending_deletion' ? { pendingDeletion: true } : {}),
+  };
+}
+
 export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
   return {
     async resolve(headers, out: SetCookie[] = [], ctx?: ResolveContext) {
@@ -55,46 +96,15 @@ export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
       const bearer = bearerOf(headers['authorization']);
       const hasSession = cookies[COOKIE.session] !== undefined;
       // Ambiguous credentials are never resolved by picking one.
-      if (bearer !== undefined && hasSession) {
+      if (bearer !== undefined && hasSession)
         throw new AppError('unauthenticated', 'Authentication required');
-      }
       if (bearer !== undefined) {
         // The audience comes from the token that verified, never from an unverified claim
         // (T-901 T4): a mobile token verifies only against the mobile `aud` and `iss`.
         const mobile = bearer ? await verifyMobileAccess(s, bearer) : { kind: 'none' as const };
-        if (mobile.kind === 'inactive') {
+        if (mobile.kind === 'inactive')
           throw new AppError('unauthenticated', 'Authentication required');
-        }
-        if (mobile.kind === 'ok') {
-          const { sub: userId, pid: pairingId, jti } = mobile.claims;
-          // The account itself is checked on every request, as for the extension (T-810).
-          const status = await liveAccount(s, userId);
-          // A step-up grant counts only for the pairing and user it was minted for (T-901 2.1).
-          const grantHeader = headers[MOBILE_STEP_UP_HEADER];
-          const stepUp = readMobileStepUp(
-            s,
-            Array.isArray(grantHeader) ? grantHeader[0] : grantHeader,
-            { userId, pairingId },
-          );
-          if (stepUp.kind === 'mismatch') {
-            await s.audit.record({
-              name: 'auth.mobile.step_up_mismatch',
-              userId,
-              traceId: ctx?.traceId ?? 'untraced',
-              subjectId: pairingId,
-              outcome: 'denied',
-              detail: 'grant',
-            });
-          }
-          return {
-            userId,
-            audience: 'mobile',
-            pairingId,
-            tokenId: jti,
-            ...(stepUp.kind === 'ok' ? { authTime: stepUp.authTime, stepUp: stepUp.stepUp } : {}),
-            ...(status === 'pending_deletion' ? { pendingDeletion: true } : {}),
-          };
-        }
+        if (mobile.kind === 'ok') return mobilePrincipal(s, headers, mobile.claims, ctx);
         // Checked before the token: an outdated build is told to update, not to re-pair.
         await s.extensionVersion?.check(headers);
         const claims = bearer ? await verifyAccessToken(s, bearer) : null;
