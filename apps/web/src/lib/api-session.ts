@@ -1,10 +1,20 @@
 /**
  * Session lookup through the API (T-103, T-110). The browser holds only HttpOnly cookies set by the
  * API; this server-side code forwards the session cookies to `GET /v1/auth/me` and never reads or
- * decodes a token itself. Any failure (no cookie, 401, API down, bad response) means "no session",
- * so the guard fails closed.
+ * decodes a token itself. No cookie, a 401 or any other refusal, and a malformed answer mean "no
+ * session", so the guard fails closed. A rate limit (429), an outage (5xx) or a network failure is
+ * not a statement about the session: it throws `SessionUnavailableError`, so the page shows a retry
+ * state and neither redirects a signed-in person to sign-in (T-801) nor grants access.
  */
 import { ApiError, authMe, callRoute } from '@autopilot/contracts';
+
+/** The lookup could not be answered (rate limited, API down): retry, do not sign the person out. */
+export class SessionUnavailableError extends Error {
+  constructor(readonly reason: 'rate_limited' | 'unavailable') {
+    super(`session lookup unavailable: ${reason}`);
+    this.name = 'SessionUnavailableError';
+  }
+}
 
 export interface Session {
   readonly userId: string;
@@ -33,12 +43,20 @@ export function forwardedCookies(header: string): string {
 export async function fetchSession(deps: ApiSessionDeps): Promise<Session | null> {
   const cookie = forwardedCookies(deps.cookieHeader);
   if (deps.apiOrigin === undefined || cookie === '') return null;
+  // The client treats a 503 answer as a body, not an error, so the status is read from the response.
+  const send = deps.fetch ?? fetch;
+  let status: number | undefined;
+  const tracked: typeof fetch = async (input, init) => {
+    const res = await send(input, init);
+    status = res.status;
+    return res;
+  };
   try {
     const me = await callRoute(authMe, undefined, {
       baseUrl: deps.apiOrigin,
       getAuth: () => ({ cookie }),
       validateResponses: true,
-      ...(deps.fetch ? { fetch: deps.fetch } : {}),
+      fetch: tracked,
     });
     return me.audience === 'web'
       ? {
@@ -48,8 +66,16 @@ export async function fetchSession(deps: ApiSessionDeps): Promise<Session | null
         }
       : null;
   } catch (err) {
-    // 401 is the normal "signed out"; anything else is an outage. Neither grants access.
-    if (!(err instanceof ApiError)) return null;
-    return null;
+    const code = err instanceof ApiError ? err.status : status;
+    if (code === 429) throw new SessionUnavailableError('rate_limited');
+    if (code !== undefined && code >= 500) throw new SessionUnavailableError('unavailable');
+    // 401 is the normal "signed out"; no other refusal and no malformed answer grants access.
+    if (err instanceof ApiError || isSchemaError(err)) return null;
+    // No answer at all (network failure, a body that is not JSON): an outage, so retry.
+    throw new SessionUnavailableError('unavailable');
   }
+}
+
+function isSchemaError(err: unknown): boolean {
+  return err instanceof Error && Array.isArray((err as { issues?: unknown }).issues);
 }
