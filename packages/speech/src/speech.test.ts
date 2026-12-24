@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { runSttContract } from './contract.js';
 import { FakeSpeechToText } from './fake.js';
 import { evaluateOptOutPolicy, verifyAiOptOut } from './opt-out.js';
-import { SttConsentError, SttInputError, jobUuid, newJobId, outputKeyFor } from './port.js';
+import {
+  SttConsentError,
+  SttInputError,
+  audioKeyUser,
+  jobUuid,
+  newJobId,
+  outputKeyFor,
+  requireSttConsent,
+} from './port.js';
 import { createTranscribeAdapter, parseTranscribeOutput } from './transcribe.js';
 
 const KEY = `users/${randomUUID()}/audio/${randomUUID()}`;
@@ -191,6 +199,28 @@ describe('Transcribe consent (T-924 D4)', () => {
     };
   };
   const owner = KEY.split('/')[1] ?? '';
+
+  it('names the owner only for one of our audio keys, and refuses any other key before asking', async () => {
+    expect(audioKeyUser(KEY)).toBe(owner);
+    for (const bad of [
+      '',
+      'audio/x',
+      `users/${owner}/other/${owner}`,
+      `users/not-a-uuid/audio/${owner}`,
+    ])
+      expect(audioKeyUser(bad)).toBeNull();
+    const asked: string[] = [];
+    const port = {
+      isGranted: (u: string) => {
+        asked.push(u);
+        return Promise.resolve(true);
+      },
+    };
+    await expect(requireSttConsent(port, 'audio/x')).rejects.toBeInstanceOf(SttInputError);
+    expect(asked).toEqual([]);
+    await expect(requireSttConsent(port, KEY)).resolves.toBeUndefined();
+    expect(asked).toEqual([owner]);
+  });
 
   it('refuses to start without a grant and sends nothing to Transcribe', async () => {
     const asked: string[] = [];

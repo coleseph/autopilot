@@ -21,6 +21,7 @@ import { checkMinCases, loadCases, validateAgainstRoute } from './dataset.js';
 import { summarize, writeSummary } from './history.js';
 import { parseManifest } from './manifest.js';
 import { buildGraders, runRoute } from './runner.js';
+import { syntheticDataConsent } from './synthetic-consent.js';
 import type { DatasetName, EvalCase } from './types.js';
 
 const ROOT = fileURLToPath(new URL('../../../fixtures/evals/', import.meta.url));
@@ -58,9 +59,7 @@ async function main(argv: string[]): Promise<number> {
       datasets[ds] = cases;
     }
     const gateway = createGateway({
-      // Eval cases are synthetic and answered from recordings: no real user's data reaches a model
-      // here, so there is no user whose consent could be missing (T-924).
-      consent: { isGranted: () => Promise.resolve(true) },
+      consent: syntheticDataConsent,
       transport: createReplayTransport(join(ROOT, name, 'recordings')),
       ledger: createMemoryLedger(),
     });
