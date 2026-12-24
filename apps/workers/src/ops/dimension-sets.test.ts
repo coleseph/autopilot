@@ -5,6 +5,7 @@
 import { EMF_DIMENSION_SETS } from '@autopilot/observability/alert-rules';
 import { metricDimensionSets } from '@autopilot/observability';
 import { describe, expect, it } from 'vitest';
+import '../files/metrics.js';
 import '../runtime/metrics.js';
 import './snapshot.js';
 
@@ -14,6 +15,8 @@ describe('worker EMF dimension sets for alarms (T-718)', () => {
     'outbox.oldest_pending_seconds',
     'discovery.boards_fresh_ratio',
     'review.backlog_oldest_seconds',
+    'files.scans',
+    'scanner.signature_age_seconds',
   ])('%s publishes its listed sets', (name) => {
     expect(metricDimensionSets(name)).toEqual(EMF_DIMENSION_SETS[name]);
   });

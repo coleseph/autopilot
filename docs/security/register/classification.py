@@ -70,6 +70,11 @@ table("user_settings", "Identity", "user", "T-101", KEEP, U(
 table("onboarding_steps", "Identity", "user", "T-208", KEEP, U(
     ("step", "S1", "", "closed enum of onboarding steps"), ("outcome", "S1", "", "done | skipped"),
     ("completed_at", "S1")))
+table("known_devices", "Identity", "user", "T-510", "400 days after last seen", U(
+    ("device_hash", "S1", "H", "HMAC of the user id and the __Host-ap_device cookie id; never the id itself"),
+    ("first_seen_at", "S1"), ("last_seen_at", "S1"),
+    ("notified_at", "S1", "", "NULL while a new-device notice is held back by the hourly cap")),
+    analytics=False, note="CO-21 new-device sign-in notice (TM-AUT-01, AB-15). No device label, IP or user agent.")
 table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke or expiry", U(
     ("token_hash", "S2", "H", "short-lived, audience 'extension'"),
     ("refresh_family_id", "S1", "", "refresh-token rotation family; reuse revokes the family"),

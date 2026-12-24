@@ -196,6 +196,11 @@ export const OPS_ALARMS = {
   workflowFailuresMinutes: 15,
   llmBudgetRefusals: 50,
   llmBudgetRefusalsMinutes: 60,
+  /** T-716 scanner: 3 failed scan attempts (clamd or object store) in 15 minutes. */
+  scanFailures: 3,
+  scanFailuresMinutes: 15,
+  /** T-716 scanner: clamd's signature database is older than a day (freshclam has stopped). */
+  scannerSignatureStaleSeconds: 86_400,
 } as const;
 
 /**
@@ -209,6 +214,8 @@ export const T718_ALARM_IDS = [
   'review-backlog-old',
   'workflow-failures',
   'llm-refusals-high',
+  'scan-failures',
+  'scanner-signature-stale',
   'api-latency-standard',
   'api-latency-llm',
   ...BURN_SLOS.flatMap((slo) => BURN_WINDOWS.map((w) => `slo-${slo}-burn-${w.severity}`)),
@@ -227,4 +234,6 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'review.backlog_oldest_seconds': [[]],
   'workflow.runs': [['outcome', 'workflow'], ['outcome']],
   'llm.calls': [['model', 'outcome'], ['outcome']],
+  'files.scans': [['outcome']],
+  'scanner.signature_age_seconds': [[]],
 };
