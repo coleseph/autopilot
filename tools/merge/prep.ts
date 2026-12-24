@@ -115,7 +115,8 @@ const schemaMoved = (ref: string): boolean =>
  */
 function refreshSnapshot(): void {
   if (!schemaMoved(MAIN)) {
-    git(['checkout', MAIN, '--', `${MIGRATIONS}/meta`]);
+    // `--no-overlay` also removes a snapshot that only the branch has, such as from an earlier prep.
+    git(['checkout', '--no-overlay', MAIN, '--', `${MIGRATIONS}/meta`]);
     return;
   }
   const last = Journal.parse(JSON.parse(readFileSync(JOURNAL, 'utf8'))).entries.length - 1;
