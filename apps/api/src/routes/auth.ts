@@ -9,9 +9,6 @@ import {
   authLinkConfirm,
   authLinkDecline,
   authMe,
-  authSessionsList,
-  authSessionsRevoke,
-  authSessionsRevokeOthers,
   authSignIn,
   authSignOut,
   authStepUpChallenge,
@@ -49,6 +46,7 @@ import { requireStepUp } from '../routing/authz';
 import { defineRoute } from '../routing/defineRoute';
 import { registerExtensionRoutes } from './extension-routes.js';
 import { mobileActor, registerMobileRoutes } from './mobile-routes.js';
+import { registerSessionRoutes } from './session-routes.js';
 
 interface SignInState {
   readonly n: string;
@@ -72,30 +70,6 @@ function webActor(principal: Principal | null): StepUpActor {
     idpUserId: principal.idpUserId,
     authTime: principal.authTime,
   };
-}
-
-/**
- * Who owns the web sessions a session route acts on (T-906). A web caller acts on its own provider
- * user and knows its current sid. A phone has no web session, so its provider user id is read from
- * the users row and no listed session is "current". The extension never reaches these routes.
- */
-interface SessionOwner {
-  readonly userId: string;
-  readonly idpUserId: string;
-  readonly sid: string | null;
-}
-
-async function sessionOwner(
-  services: AuthServices,
-  principal: Principal | null,
-): Promise<SessionOwner> {
-  if (principal?.audience === 'mobile') {
-    const idpUserId = await services.identities.providerUserIdOf(principal.userId);
-    if (idpUserId === null) throw new AppError('unauthenticated', 'Authentication required');
-    return { userId: principal.userId, idpUserId, sid: null };
-  }
-  const actor = webActor(principal);
-  return { userId: actor.userId, idpUserId: actor.idpUserId, sid: actor.sid };
 }
 
 function signedIn(principal: Principal | null): Principal {
@@ -328,70 +302,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     },
   });
 
-  defineRoute(app, authSessionsList, {
-    handler: async (ctx) => {
-      const actor = await sessionOwner(s(), ctx.principal);
-      const sessions = await s().provider.listSessions(actor.idpUserId);
-      return {
-        items: sessions.map((x) => ({
-          id: x.sid,
-          current: x.sid === actor.sid,
-          createdAt: new Date(x.createdAt * 1000).toISOString(),
-          lastActiveAt: new Date(x.lastActiveAt * 1000).toISOString(),
-          authMethod: x.authMethod,
-          device: deviceLabel(x.userAgent),
-          ipPrefix: ipPrefix(x.ip),
-        })),
-      };
-    },
-  });
-
-  defineRoute(app, authSessionsRevoke, {
-    // Ownership is the provider's: only the caller's own sessions are revocable. Others are 404.
-    ownership: async (_tx, principal, id) =>
-      (await s().provider.listSessions((await sessionOwner(s(), principal)).idpUserId)).some(
-        (x) => x.sid === id,
-      ),
-    handler: async (ctx) => {
-      // A phone signing the user out of the web must re-prove the user first, so a stolen phone
-      // token cannot lock the owner out (T-906). Web keeps its T-103 rule: no step-up for one session.
-      if (ctx.principal?.audience === 'mobile')
-        requireStepUp(ctx.principal, Math.floor(s().now() / 1000));
-      const actor = await sessionOwner(s(), ctx.principal);
-      await s().provider.revokeSession(ctx.params.sessionId);
-      if (ctx.params.sessionId === actor.sid)
-        for (const c of clearSessionCookies()) ctx.setCookie(c.name, c.value, c.options);
-      await s().audit.record({
-        name: 'auth.session.revoke',
-        userId: actor.userId,
-        traceId: ctx.traceId,
-        subjectId: ctx.params.sessionId,
-        outcome: 'ok',
-      });
-      return { ok: true as const };
-    },
-  });
-
-  defineRoute(app, authSessionsRevokeOthers, {
-    handler: async (ctx) => {
-      // From a phone every web session is "other": the phone has none of its own to keep.
-      const actor = await sessionOwner(s(), ctx.principal);
-      const others = (await s().provider.listSessions(actor.idpUserId)).filter(
-        (x) => x.sid !== actor.sid,
-      );
-      for (const x of others) {
-        await s().provider.revokeSession(x.sid);
-        await s().audit.record({
-          name: 'auth.session.revoke',
-          userId: actor.userId,
-          traceId: ctx.traceId,
-          subjectId: x.sid,
-          outcome: 'ok',
-        });
-      }
-      return { revoked: others.length };
-    },
-  });
+  registerSessionRoutes(app, s, webActor);
 
   defineRoute(app, authStepUpChallenge, {
     handler: async (ctx) => ({ challengeId: await startChallenge(s(), webActor(ctx.principal)) }),
