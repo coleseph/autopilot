@@ -1,5 +1,7 @@
 /** Typed helpers over the AuditSink (T-103 section 8, ASVS V16.3.1). */
 import type { AuditSink, AuthEvent } from './types.js';
+import { DEVICE_BROWSER_NAMES, DEVICE_OS_NAMES } from '@autopilot/contracts';
+import { deviceBrowser, deviceOs } from './devices.js';
 
 /** Collects events for tests and local dev. */
 export class MemoryAudit implements AuditSink {
@@ -32,27 +34,7 @@ export function ipPrefix(ip: string): string {
 
 /** "Chrome on macOS" style label; never the raw user agent. */
 export function deviceLabel(userAgent: string): string {
-  const browser = /Edg\//.test(userAgent)
-    ? 'Edge'
-    : /Firefox\//.test(userAgent)
-      ? 'Firefox'
-      : /Chrome\//.test(userAgent)
-        ? 'Chrome'
-        : /Safari\//.test(userAgent)
-          ? 'Safari'
-          : 'Browser';
-  const os = /Windows/.test(userAgent)
-    ? 'Windows'
-    : /Android/.test(userAgent)
-      ? 'Android'
-      : /iPhone|iPad/.test(userAgent)
-        ? 'iOS'
-        : /Mac OS X/.test(userAgent)
-          ? 'macOS'
-          : /Linux/.test(userAgent)
-            ? 'Linux'
-            : 'unknown OS';
-  return `${browser} on ${os}`;
+  return `${DEVICE_BROWSER_NAMES[deviceBrowser(userAgent)]} on ${DEVICE_OS_NAMES[deviceOs(userAgent)]}`;
 }
 
 export function userAgentFamily(userAgent: string): string {

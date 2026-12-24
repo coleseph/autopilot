@@ -24,6 +24,8 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runDedupePass: 'discovery.dedupe',
   runMatchFanout: 'match.fanout',
   runOpsSnapshot: 'ops.metrics_snapshot',
+  runAuditExport: 'audit.export',
+  runAuditExportReconcile: 'audit.export_reconcile',
   pollGmail: 'inbox.gmail_poll',
   reconcileBilling: 'billing.reconcile',
   reportMeterUsage: 'billing.meter_report',
@@ -62,6 +64,10 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
   runFilesScan: {
     reason: 'per-upload malware scan, run by the files.scan outbox workflow, not on a schedule',
     owner: 'T-716',
+  },
+  pollSignatureAge: {
+    reason: 'a gauge read every minute by a timer in each general task, not a job with a lease',
+    owner: 'T-718',
   },
   sendDigest: {
     reason: 'per user; needs a cross-user digest lister with the real senders',

@@ -3,7 +3,7 @@
  * keyword. A line mentioning "preferred" or "nice to have" is optional.
  */
 import type { ExtractRequirementsOutput } from '@autopilot/llm-gateway';
-import { clip, str, type Input } from './util.js';
+import { bulletText, clip, str, type Input } from './util.js';
 
 type Req = ExtractRequirementsOutput['requirements'][number];
 type Seniority = NonNullable<ExtractRequirementsOutput['seniority']>;
@@ -13,7 +13,7 @@ const KINDS: readonly (readonly [Req['kind'], RegExp])[] = [
   ['certification', /\b(certif\w+|licen[cs]e)\b/i],
   ['education', /\b(degree|bachelor|master|phd)\b/i],
   ['language', /\b(fluent|english|spanish|french|german)\b/i],
-  ['experience', /\b\d+\+?\s*years?\b/i],
+  ['experience', /\b\d{1,2}\+?\s*years?\b/i],
   ['skill', /./],
 ];
 const SENIORITY: readonly (readonly [Seniority, RegExp])[] = [
@@ -29,9 +29,8 @@ const SENIORITY: readonly (readonly [Seniority, RegExp])[] = [
 export function requirementsOf(description: string): Req[] {
   const out: Req[] = [];
   for (const raw of description.split('\n')) {
-    const m = /^\s*[-*•]\s+(.+)$/.exec(raw);
-    const line = m?.[1]?.trim();
-    if (line === undefined || line.length === 0) continue;
+    const line = bulletText(raw);
+    if (line === null) continue;
     const years = /(\d{1,2})\+?\s*years?/i.exec(line);
     out.push({
       text: clip(line, 200),

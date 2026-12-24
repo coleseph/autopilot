@@ -5,6 +5,8 @@ type UserTx = object;
 export interface ProfileCtx {
   userId: string;
   traceId: string;
+  /** Provider session id of the web request (CO-22); audited on autonomy changes. */
+  sessionId?: string;
 }
 
 export interface CreateProfileInput {

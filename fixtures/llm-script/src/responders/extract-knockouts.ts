@@ -1,6 +1,6 @@
 /** extractKnockouts: sentences that match a knockout phrase, quoted as they appear. */
 import type { ExtractKnockoutsOutput } from '@autopilot/llm-gateway';
-import { clip, str, type Input } from './util.js';
+import { bulletText, clip, str, type Input } from './util.js';
 
 type Knockout = ExtractKnockoutsOutput['knockouts'][number];
 
@@ -20,7 +20,7 @@ export function knockoutsOf(description: string): Knockout[] {
   const out: Knockout[] = [];
   const seen = new Set<string>();
   for (const raw of description.split(/(?<=[.!?])\s+|\n+/)) {
-    const quote = clip(raw.replace(/^\s*[-*•]\s+/, ''), 400);
+    const quote = clip(bulletText(raw) ?? raw, 400);
     if (quote.length < 3) continue;
     for (const [kind, re, detail] of RULES) {
       if (!re.test(quote) || seen.has(`${kind}|${quote}`)) continue;

@@ -245,6 +245,9 @@ describe('hostile input', () => {
     `${'no '.repeat(20_000)}sponsor`,
     '. '.repeat(30_000),
     `${'1'.repeat(60_000)}+ years`,
+    '1'.repeat(60_000),
+    `* ${'  '.repeat(30_000)}x`,
+    `- ${' '.repeat(60_000)}`,
     `j1 | ${'|'.repeat(60_000)}`,
     'a:'.repeat(30_000),
   ];

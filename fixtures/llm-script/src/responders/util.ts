@@ -39,3 +39,14 @@ export function clip(s: string, max: number): string {
 
 export const sentence = (s: string): string =>
   /[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`;
+
+/** The text of a bullet line (`- x`, `* x`, `• x`), or null. String ops only: no backtracking. */
+export function bulletText(line: string): string | null {
+  const t = line.trimStart();
+  const mark = t.charAt(0);
+  if ((mark !== '-' && mark !== '*' && mark !== '•') || t.length < 2 || t.charAt(1).trim() !== '') {
+    return null;
+  }
+  const rest = t.slice(1).trim();
+  return rest === '' ? null : rest;
+}

@@ -38,7 +38,12 @@ import { SQSClient } from '@aws-sdk/client-sqs';
 import { randomBytes } from 'node:crypto';
 import { registerAgentRun } from '../agents/workflow.js';
 import { createOutreachRecord } from '../agents/service-deps.js';
-import { createLimiter, createS3ScanStore, registerFilesScan } from '../files/index.js';
+import {
+  createLimiter,
+  createS3ScanStore,
+  registerFilesScan,
+  startSignatureMonitor,
+} from '../files/index.js';
 import { registerPrepareAnswers } from '../answers/workflow.js';
 import { registerDraftWorkflow } from '../draft/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
@@ -64,6 +69,7 @@ import {
   type NotifyDeps,
   type QueueLike,
 } from '../notify/index.js';
+import { createS3AuditSink } from '../audit/s3-sink.js';
 import { createS3AudioStore, registerPractice, type VoiceDeps } from '../practice/index.js';
 import { createLambdaExtractor, createS3ResumeReader } from '../resume/ports.js';
 import {
@@ -194,6 +200,13 @@ function buildFilesScan(ctx: WorkerCtx) {
   let scanner: Scanner;
   if (cfg.CLAMD_HOST !== undefined && cfg.CLAMD_PORT !== undefined) {
     scanner = clamdScanner({ host: cfg.CLAMD_HOST, port: cfg.CLAMD_PORT });
+    const stopMonitor = startSignatureMonitor(scanner, undefined, () => {
+      ctx.log.warn('clamd VERSION reply has no date', { event: 'scanner.signature_unreadable' });
+    });
+    ctx.closers.push(() => {
+      stopMonitor();
+      return Promise.resolve();
+    });
   } else if (isLocalEnv(cfg.ENV)) {
     localOnly(ctx, 'the EICAR-only scanner', 'eicar-scanner');
     scanner = createEicarScanner();
@@ -429,12 +442,31 @@ function buildResumeImport(ctx: WorkerCtx, gateway: Gateway) {
   });
 }
 
+/** The audit export (CO-20): wired only with its bucket and key; otherwise disabled by name. */
+function buildAuditExport(ctx: WorkerCtx): WorkerWiring['auditExport'] {
+  const { cfg } = ctx;
+  if (!workerGroupEnabled(cfg, 'auditExport')) {
+    ctx.disabled.push('audit.export', 'audit.export_reconcile');
+    return undefined;
+  }
+  return {
+    data: ctx.data,
+    log: ctx.log,
+    sink: createS3AuditSink({
+      client: s3Client(ctx),
+      bucket: cfg.AUDIT_EXPORT_BUCKET as string,
+      kmsKeyArn: cfg.KMS_AUDIT_EXPORT_KEY_ID as string,
+    }),
+  };
+}
+
 export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   // workflow.submit is in UNCONSUMED_TOPICS (T-409): no ECS runner launcher or autoAvailable yet.
   const { gateway, embedder } = buildModels(ctx);
   const { data } = ctx;
   // Batch enrichment is off unless ENRICH_BATCH=1; off means disabled by name, not left unwired.
   if (ctx.cfg.ENRICH_BATCH !== '1') ctx.disabled.push('discovery.enrich_batch');
+  const auditExport = buildAuditExport(ctx);
   const voice = buildVoice(ctx);
   const filesScan = buildFilesScan(ctx);
   const billing = buildBilling(ctx);
@@ -476,7 +508,12 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     // Scheduled work (T-703 part 2).
     ...(discovery ? { discovery } : {}),
     closedJobSweep: true,
-    enrich: { data, gateway, pacing: { limits: DEFAULT_LIMITS, log: ctx.log } },
+    enrich: {
+      data,
+      gateway,
+      ...(ctx.cfg.ENRICH_COMBINED_ROUTE === '1' ? { combinedRoute: true } : {}),
+      pacing: { limits: DEFAULT_LIMITS, log: ctx.log },
+    },
     // T-713 part 3b: off unless ENRICH_BATCH=1; the job is then registered with its 15-minute cadence.
     ...(ctx.cfg.ENRICH_BATCH === '1' ? { enrichBatch: { data, gateway } } : {}),
     embed: { data, embedder },
@@ -497,6 +534,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     },
     // T-718: the database gauges, read once a minute.
     opsSnapshot: { data },
+    ...(auditExport ? { auditExport } : {}),
     ...(billing ? { billingJobs: billing.jobs } : {}),
   };
 }

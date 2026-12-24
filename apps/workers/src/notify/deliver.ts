@@ -14,7 +14,9 @@
 import type { ApplicationState, OutboxPayload } from '@autopilot/contracts';
 import {
   applications,
+  countHeldDevices,
   countReadyApplications,
+  flushHeldDevices,
   isEmailSuppressed,
   notifications,
   registerUnsubToken,
@@ -33,6 +35,8 @@ import {
   billingBlockedContent,
   exportReadyContent,
   needsYouContent,
+  newSignInContent,
+  newSignInSummaryContent,
   NOTIFY_STATES,
   readyOnComputerContent,
   statusContent,
@@ -402,6 +406,25 @@ export async function sendReadyOnComputer(
   return 'sent';
 }
 
+/**
+ * T-510 CO-21 D6: the summary for new-device notices the hourly cap held back. It counts, sends,
+ * then marks, all up to the same instant: a failed send leaves the rows held for the retry, and a
+ * device held later keeps its own summary. Nothing is sent when a later notice already reported
+ * them, so the owner may get a device twice but never zero times.
+ */
+export async function sendNewSignInSummary(
+  deps: NotifyDeps,
+  userId: string,
+  baseKey: string,
+): Promise<'sent' | 'skipped'> {
+  const upTo = (deps.now ?? (() => new Date()))();
+  const count = await deps.data.withUserTx(userId, (tx) => countHeldDevices(tx, userId, upTo));
+  if (count === 0) return 'skipped';
+  await deliverNotification(deps, userId, baseKey, newSignInSummaryContent(count));
+  await deps.data.withUserTx(userId, (tx) => flushHeldDevices(tx, userId, upTo));
+  return 'sent';
+}
+
 /** Outbox handlers for the notify topics. Wire into `drainOutboxOnce`. */
 export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
   return {
@@ -428,6 +451,18 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
         message.idempotencyKey,
         billingBlockedContent(),
       ),
+    'notify.new_sign_in': (message: OutboxMessage<'notify.new_sign_in'>) => {
+      const p: OutboxPayload<'notify.new_sign_in'> = message.payload;
+      return deliverNotification(
+        deps,
+        p.userId,
+        message.idempotencyKey,
+        newSignInContent(p.browser, p.os, p.others),
+      );
+    },
+    'notify.new_sign_in_summary': async (message: OutboxMessage<'notify.new_sign_in_summary'>) => {
+      await sendNewSignInSummary(deps, message.payload.userId, message.idempotencyKey);
+    },
     'notify.ready_on_computer': async (message: OutboxMessage<'notify.ready_on_computer'>) => {
       await sendReadyOnComputer(deps, message.payload.userId, message.idempotencyKey);
     },

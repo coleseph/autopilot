@@ -17,13 +17,14 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-100 tables, 1112 columns: 5 S3, 73 S2, 640 S1, 394 S0.
+105 tables, 1149 columns: 5 S3, 74 S2, 650 S1, 420 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
 | [`users`](#users) | Identity | user | yes | S2 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`user_settings`](#user_settings) | Identity | user | yes | S1 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`onboarding_steps`](#onboarding_steps) | Identity | user | yes | S1 | T-208 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`known_devices`](#known_devices) | Identity | user | yes | S1 | T-510 | 400 days after last seen |
 | [`extension_pairings`](#extension_pairings) | Identity | user | yes | S2 | T-103 | 90 days after revoke or expiry |
 | [`consents`](#consents) | Identity | user | yes | S2 | T-210 | life of account + 3 years (legal proof), then deleted |
 | [`profiles`](#profiles) | Profiles | user | yes | S2 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -96,6 +97,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`audit_events`](#audit_events) | Platform | user | yes | S2 | T-105 | 3 years; user-subject rows deleted with the user except deletion proof |
 | [`llm_calls`](#llm_calls) | Platform | user | yes | S1 | T-106 | 18 months |
 | [`job_runs`](#job_runs) | Platform | system | yes | S0 | T-703 | kept (one row per scheduled job) |
+| [`worker_slots`](#worker_slots) | Platform | system | no | S0 | T-702 | kept (a handful of rows per worker role) |
 | [`llm_spend_days`](#llm_spend_days) | Platform | system | no | S1 | T-712 | 35 days (pruned by llm_budget_reserve) |
 | [`llm_reservations`](#llm_reservations) | Platform | system | no | S1 | T-712 | 2 days (pruned by llm_budget_reserve) |
 | [`llm_batches`](#llm_batches) | Platform | system | no | S0 | T-713 | 30 days |
@@ -120,6 +122,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`staff_security_keys`](#staff_security_keys) | Platform | system | no | S2 | T-512 | employment + 1 year |
 | [`staff_enrolments`](#staff_enrolments) | Platform | system | no | S2 | T-512 | 30 days after expiry |
 | [`staff_audit_events`](#staff_audit_events) | Platform | system | no | S1 | T-512 | 3 years |
+| [`user_audit_salts`](#user_audit_salts) | Platform | system | no | S2 | T-112 | deleted with the user (cascade) |
+| [`audit_export_cursor`](#audit_export_cursor) | Platform | system | no | S0 | T-112 | kept |
+| [`audit_export_days`](#audit_export_days) | Platform | system | no | S0 | T-112 | kept |
 | [`support_access_grants`](#support_access_grants) | Platform | user | yes | S1 | T-512 | 3 years |
 
 ## 3. Columns by table
@@ -178,6 +183,23 @@ Owner **user** · RLS **yes** · item T-208 · retention: until the user deletes
 | `step` | S1 |  | closed enum of onboarding steps |
 | `outcome` | S1 |  | done \| skipped |
 | `completed_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### known_devices
+
+Owner **user** · RLS **yes** · item T-510 · retention: 400 days after last seen
+
+CO-21 new-device sign-in notice (TM-AUT-01, AB-15). No device label, IP or user agent.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `device_hash` | S1 | H | HMAC of the user id and the __Host-ap_device cookie id; never the id itself |
+| `first_seen_at` | S1 |  |  |
+| `last_seen_at` | S1 |  |  |
+| `notified_at` | S1 |  | NULL while a new-device notice is held back by the hourly cap |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1566,6 +1588,7 @@ Append-only; users can read their own rows (T-512 transparency); no S2/S3 values
 | `reason` | S1 | F |  |
 | `trace_id` | S1 |  |  |
 | `ip_hash` | S2 | H |  |
+| `session_id` | S1 |  | provider session id of the acting web request (CO-22); NULL for system actors |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1609,6 +1632,24 @@ Scheduler leases (T-703): written only under system scope job_scheduler; no user
 | `last_started_at` | S0 |  |  |
 | `last_ok_at` | S0 |  |  |
 | `last_error_code` | S0 |  | error code token of the last failed run; never a message |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### worker_slots
+
+Owner **system** · RLS **no** · item T-702 · retention: kept (a handful of rows per worker role)
+
+Executor slots (T-702): no RLS and no privilege for the worker role; only the app_worker_slot_* SECURITY DEFINER functions under system scope worker_slots touch it. No user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role` | S0 |  | worker role token (general, privacy) |
+| `slot` | S0 |  |  |
+| `holder` | S0 |  | worker task id holding the lease |
+| `lease_id` | S0 |  | fencing token of the current lease |
+| `lease_until` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+| `swept_at` | S0 |  | when a sweep last recovered this slot's workflows |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -1999,6 +2040,52 @@ Owner **system** · RLS **no** · item T-512 · retention: 3 years
 | `action` | S0 |  |  |
 | `detail` | S1 |  | closed-list reasons and hashed identifiers only |
 | `trace_id` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### user_audit_salts
+
+Owner **system** · RLS **no** · item T-112 · retention: deleted with the user (cascade)
+
+Pseudonym salt for the audit export (CO-20). RLS opens only for the migrator role inside app_audit_export_*; erased with the account so the locked copy cannot be linked back.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `user_id` | S1 |  | FK users, ON DELETE CASCADE; no end-user policy: only the export definer functions read this table |
+| `salt` | S2 | N | random 32 bytes; keys the audit-export pseudonym; no role but the export definer functions can read it |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### audit_export_cursor
+
+Owner **system** · RLS **no** · item T-112 · retention: kept
+
+Position of the audit export per stream (CO-20). No user data; the worker moves it only through app_audit_export_advance.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `stream` | S0 |  | audit \| staff |
+| `seq` | S0 |  | fence: advance succeeds only from the expected value |
+| `after_created_at` | S0 |  |  |
+| `after_id` | S0 |  |  |
+| `last_sha256` | S0 |  | hash of the last exported object (the prev_sha256 chain) |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### audit_export_days
+
+Owner **system** · RLS **no** · item T-112 · retention: kept
+
+Exported row counts per day for the daily reconciliation (CO-20).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `stream` | S0 |  |  |
+| `day` | S0 |  | UTC day |
+| `row_count` | S0 |  | rows exported for the day |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

@@ -63,6 +63,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
   let matchId = '';
   const state = { killed: false, killThrows: false, available: true };
   const key = new UserKey(A, 1, randomBytes(32));
+  /** Every user id the service asked the key store (so KMS) for. */
+  const keyCalls: string[] = [];
 
   const q = async <T extends object>(sql: string, args: unknown[] = []): Promise<T[]> =>
     (await tdb.pool.query<T>(sql, args)).rows;
@@ -195,7 +197,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
     };
     const autoAttempt = createAutoAttemptService({
       db,
-      keys: { get: () => Promise.resolve(key) },
+      keys: {
+        get: (userId) => {
+          keyCalls.push(userId);
+          return Promise.resolve(key);
+        },
+      },
       adapters: [greenhouse],
       readFile: () => Promise.resolve(null),
       autoAvailable: () => Promise.resolve(state.available),
@@ -225,6 +232,30 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
       payload: {},
     });
     expect(noScheme.statusCode).toBe(401);
+  });
+
+  it('never asks KMS for a user key on the strength of an unverified token (CO-19, TM-KEY-02)', async () => {
+    // The token carries a user id as a claim only. Anyone can write `<victim>.<uuid>.<43 chars>`;
+    // before it is checked against the attempt row, no key for that user may be requested.
+    const forged = (user: string) =>
+      `${user}.${randomUUID()}.${randomBytes(32).toString('base64url')}`;
+    keyCalls.length = 0;
+    for (const path of ['bundle', 'submit-intent']) {
+      expect((await post(path, forged(B))).statusCode).toBe(401);
+    }
+    expect((await post('result', forged(B), RESULT)).statusCode).toBe(401);
+    expect(keyCalls).toEqual([]);
+    // A real token for a real attempt that is in the wrong state is refused the same way.
+    const { token } = await setup();
+    expect((await post('submit-intent', token)).statusCode).toBe(401);
+    expect((await post('result', token, RESULT)).statusCode).toBe(401);
+    expect(keyCalls).toEqual([]);
+    // A genuine token still gets exactly its own user's key, and only after it checked out.
+    await post('bundle', token);
+    await post('submit-intent', token);
+    await post('result', token, RESULT);
+    expect(new Set(keyCalls)).toEqual(new Set([A]));
+    keyCalls.length = 0;
   });
 
   it('serves the bundle once, with the plan values and no cache', async () => {

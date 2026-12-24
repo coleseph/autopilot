@@ -37,8 +37,10 @@ REVIEW = {
             "packages/agents agents.int.test.ts 'first approval in a session needs fresh MFA; then it "
             "approves, executes once and audits'",
             "Session id: agent approvals store approved_session_id on the action row "
-            "(packages/db/src/agents.ts). Not claimed: a session id on the autonomy audit event, "
-            "follow-up CO-22.",
+            "(packages/db/src/agents.ts); granting and revoking Auto write audit_events.session_id "
+            "(CO-22, migration 0074): apps/api/src/profiles/profiles.int.test.ts 'CO-22: granting and "
+            "revoking Auto audit the web session id, so both correlate per session'. Auto attempts "
+            "run without a web session and correlate by profile id.",
         ],
     },
 }
