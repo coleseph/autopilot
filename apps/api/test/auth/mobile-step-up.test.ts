@@ -77,6 +77,8 @@ describe('T-901 mobile step-up (section 2.1)', () => {
     const res = await callSensitive(stack, phoneB.tokens, grantA);
     expect(res.statusCode).toBe(403);
     expect(errorCode(res)).toBe('step_up_required');
+    // A client that keeps resending the same foreign grant is audited once, not per request.
+    expect((await callSensitive(stack, phoneB.tokens, grantA)).statusCode).toBe(403);
     expect(audits(stack, 'auth.mobile.step_up_mismatch')).toEqual([
       expect.objectContaining({ outcome: 'denied', detail: 'grant' }),
     ]);

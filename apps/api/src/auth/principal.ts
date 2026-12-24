@@ -3,7 +3,7 @@ import { AppError, MOBILE_STEP_UP_HEADER } from '@autopilot/contracts';
 import type { Principal, PrincipalResolver, ResolveContext } from '../deps';
 import { clearCookie, COOKIE, parseCookies, type SetCookie } from './cookies.js';
 import { verifyAccessToken } from './extension-tokens.js';
-import { readMobileStepUp } from './mobile-step-up.js';
+import { firstMismatch, readMobileStepUp } from './mobile-step-up.js';
 import { verifyMobileAccess } from './mobile-tokens.js';
 import type { AuthServices } from './services.js';
 import { clearSessionCookies, resolveWebSession } from './web-session.js';
@@ -76,7 +76,7 @@ export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
             Array.isArray(grantHeader) ? grantHeader[0] : grantHeader,
             { userId, pairingId },
           );
-          if (stepUp.kind === 'mismatch') {
+          if (stepUp.kind === 'mismatch' && (await firstMismatch(s, pairingId, stepUp.jti))) {
             await s.audit.record({
               name: 'auth.mobile.step_up_mismatch',
               userId,
