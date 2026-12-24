@@ -12,7 +12,7 @@ RuleTester.itOnly = it.only;
 const tester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
 const err = [{ messageId: 'sleep' }];
 
-tester.run('no-test-sleep', rule as never, {
+tester.run('no-test-sleep: no real-time sleep in a unit test (T-814 AC 1)', rule as never, {
   valid: [
     { code: 'await new Promise((r) => setImmediate(r));' },
     { code: 'vi.useFakeTimers(); await vi.advanceTimersByTimeAsync(50);' },
