@@ -47,7 +47,7 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
     const n =
       Object.keys(t.findResources('AWS::CloudWatch::Alarm')).length +
       Object.keys(t.findResources('AWS::CloudWatch::CompositeAlarm')).length;
-    expect(n).toBe(8 + BURN_SLOS.length * BURN_WINDOWS.length * 3);
+    expect(n).toBe(10 + BURN_SLOS.length * BURN_WINDOWS.length * 3);
   });
 
   it('has each §5.1 threshold alarm with its rule', () => {

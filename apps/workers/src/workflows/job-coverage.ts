@@ -65,6 +65,10 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
     reason: 'per-upload malware scan, run by the files.scan outbox workflow, not on a schedule',
     owner: 'T-716',
   },
+  pollSignatureAge: {
+    reason: 'a gauge read every minute by a timer in each general task, not a job with a lease',
+    owner: 'T-718',
+  },
   sendDigest: {
     reason: 'per user; needs a cross-user digest lister with the real senders',
     owner: 'T-717',

@@ -21,6 +21,7 @@ import { files, MAX_SCAN_ATTEMPTS, type DataAccess } from '@autopilot/db';
 import { writeAudit } from '@autopilot/observability';
 import { and, eq, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
+import { fileScans } from './metrics.js';
 import type { ScanStore } from './scan-store.js';
 
 export interface FilesScanRequest {
@@ -112,10 +113,42 @@ async function* counted(
   }
 }
 
+const OUTCOME_OF = {
+  gave_up: 'gave_up',
+  rejected: 'rejected',
+  quarantined: 'infected',
+  clean: 'clean',
+  stale: 'stale',
+} as const;
+
+/**
+ * Runs the scan and counts it (T-718): one `files.scans` count per finished scan, and one `error`
+ * for every step attempt that throws, so a clamd or S3 outage shows within a minute and not after
+ * the workflow's retries are spent. A recovered workflow counts again, as `workflow.runs` does.
+ */
 export async function runFilesScan(
   deps: FilesScanDeps,
   input: FilesScanRequest,
   run: RunStep = directStep,
+): Promise<FilesScanOutcome> {
+  const tracked: RunStep = (name, fn) =>
+    run(name, async () => {
+      try {
+        return await fn();
+      } catch (err) {
+        fileScans.add(1, { outcome: 'error' });
+        throw err;
+      }
+    });
+  const outcome = await scanOnce(deps, input, tracked);
+  if (outcome.kind !== 'skipped') fileScans.add(1, { outcome: OUTCOME_OF[outcome.kind] });
+  return outcome;
+}
+
+async function scanOnce(
+  deps: FilesScanDeps,
+  input: FilesScanRequest,
+  run: RunStep,
 ): Promise<FilesScanOutcome> {
   const { data, store, scanner } = deps;
   const limit: Limiter = deps.limit ?? ((fn) => fn());
