@@ -1,10 +1,11 @@
 /** Draft step on real Postgres with scripted tailor and cover steps: what is stored, and when nothing is. */
-import { createDataAccess, loadApplicationDraft, type DataAccess } from '@autopilot/db';
+import { loadApplicationDraft, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -85,10 +86,7 @@ describe.skipIf(DATABASE_URL === undefined)('draftApplication (T-412)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [
       user,
       'w_draft',

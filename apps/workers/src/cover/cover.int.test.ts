@@ -3,12 +3,13 @@
  * needs approval (AC 1), unsupported claims are rejected (AC 2), a retry carries codes only,
  * unverified facts never reach the model, and another user's profile is never used.
  */
-import { createDataAccess, type DataAccess } from '@autopilot/db';
+import { type DataAccess } from '@autopilot/db';
 import {
   TEST_TERMS_FLAGS,
   createTestDatabase,
   DATABASE_URL,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import {
   createGateway,
@@ -57,10 +58,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-403 composeCoverLetterForJob', ()
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     for (const [id, n] of [
       [user, 'u'],
       [other, 'o'],

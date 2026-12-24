@@ -3,8 +3,13 @@
  * user-owned table is empty for the user afterwards, the other user is untouched, the proof and
  * the audit row survive, and a failing hook leaves the account intact.
  */
-import { createDataAccess, createWrappedKeyStore, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { createWrappedKeyStore, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -71,10 +76,7 @@ describe.skipIf(DATABASE_URL === undefined)('account deletion (T-210)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'privacy', { max: 4 });
     for (const id of [a, b]) {
       await q(
         `INSERT INTO users (id, workos_user_id, email, wrapped_dek) VALUES ($1,$2,$3, decode('aa','hex'))`,
