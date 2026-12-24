@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'f23275abf318fa3d6b8d7b6803d4d5ce0ac8a7621072af97a0d758f33ce57a38';
+export const REGISTER_HASH = '5eea572979fc398cf76456df037dece187a3b81d3eb27a282c976419ed7b4b5e';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -588,6 +588,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.title_match_score': { cls: 'S0', flags: '' },
   'jobs.updated_at': { cls: 'S0', flags: '' },
   'jobs.version': { cls: 'S0', flags: '' },
+  'known_devices.created_at': { cls: 'S1', flags: '' },
+  'known_devices.device_hash': { cls: 'S1', flags: 'H' },
+  'known_devices.first_seen_at': { cls: 'S1', flags: '' },
+  'known_devices.id': { cls: 'S1', flags: '' },
+  'known_devices.last_seen_at': { cls: 'S1', flags: '' },
+  'known_devices.notified_at': { cls: 'S1', flags: '' },
+  'known_devices.updated_at': { cls: 'S1', flags: '' },
+  'known_devices.user_id': { cls: 'S1', flags: '' },
   'llm_batches.collected_at': { cls: 'S0', flags: '' },
   'llm_batches.created_at': { cls: 'S0', flags: '' },
   'llm_batches.group_id': { cls: 'S0', flags: '' },

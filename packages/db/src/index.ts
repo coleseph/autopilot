@@ -26,6 +26,16 @@ export {
 export { agentActionOwned, listAgentActions, type AgentActionRow } from './agent-actions.js';
 export { createPool, type PoolOptions } from './client.js';
 export {
+  flushHeldDevices,
+  KNOWN_DEVICES_CAP,
+  listKnownDevices,
+  NEW_DEVICE_NOTICES_PER_HOUR,
+  NEW_DEVICE_WINDOW_MS,
+  recordSignInDevice,
+  type SignInDevice,
+  type SignInDeviceOutcome,
+} from './known-devices.js';
+export {
   postingFlag,
   reportPosting,
   userKnowsJob,
