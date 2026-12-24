@@ -111,7 +111,7 @@ describe('step-up end to end', () => {
     attacker.cookies.set(COOKIE.stepUp, victim.get(COOKIE.stepUp) ?? '');
     const res = await request(stack, attacker, 'POST', REVOKE_OTHERS);
     expect(errorCode(res)).toBe('step_up_required');
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise<void>((r) => setImmediate(r));
     expect(stack.auth.audit.events.some((e) => e.name === 'auth.step_up.grant_mismatch')).toBe(
       true,
     );
