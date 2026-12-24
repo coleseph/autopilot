@@ -8,13 +8,14 @@ import { createDataAccess, type DataAccess } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDbDeviceStore } from './db-stores.js';
-import { deviceHash, deviceKey, newDeviceId } from './devices.js';
+import { deviceHash, newDeviceId } from './devices.js';
+import { deriveCounterSubkeys } from './subkeys.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-510 CO-21 DeviceStore on Postgres', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
   let user: string;
-  const key = deviceKey('counter-'.padEnd(32, 'x'));
+  const key = deriveCounterSubkeys('counter-'.padEnd(32, 'x')).device;
   const T0 = new Date('2026-12-19T12:00:00Z');
 
   beforeAll(async () => {

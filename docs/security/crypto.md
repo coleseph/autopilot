@@ -13,6 +13,7 @@ This document satisfies T-104 S1 (ASVS V11.1). The code is in `packages/crypto`,
 | `alias/autopilot/<env>/secrets`, `.../telemetry` | KMS, T-006 | Secrets Manager values; logs and alarms | Per T-006 | KMS automatic, yearly |
 | `alias/autopilot/<env>/cache` | KMS, T-709 | ElastiCache Serverless (Valkey) storage: rate-limit counters and auth state, keys stored as `ap:`+HMAC | Via ElastiCache only; its own key so the ElastiCache service never touches the data key's policy or grants | KMS automatic, yearly |
 | HMAC pepper (flag H) | Secrets Manager | Keyed hashes (`token_hash`, `ip_hash`, `subject_hash`, `email_hash`) | API, workers | Versioned in Secrets Manager; rehash on next write |
+| `AUTH_COUNTER_KEY` subkeys (T-510 CO-25) | Derived in memory with HKDF-SHA256 from the `api-auth-keys` secret (`apps/api/src/auth/subkeys.ts`) | `autopilot/lockout/v1`: lockout counter keys; `autopilot/audit-ip/v1`: `audit_events.ip_hash`; `autopilot/device/v1`: `known_devices.device_hash`. The raw key is read only in config and compose (a test enforces it) | API | Rotating the secret re-keys all three; see docs/runbooks/api-process.md |
 
 The data key and the credentials key are separate (TM-INB-01). A grant on one never opens the other, and `CredentialCipher` refuses a blob that another key wrapped (`KeyId` is pinned on Decrypt).
 
