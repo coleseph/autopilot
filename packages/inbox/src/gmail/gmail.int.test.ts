@@ -14,8 +14,10 @@ import {
 import {
   createTestDatabase,
   DATABASE_URL,
-  type TestDatabase,
+  insertTestSnapshot,
   loginDataAccess,
+  TEST_TERMS_FLAGS,
+  type TestDatabase,
 } from '@autopilot/db/testing';
 import {
   createDbLedger,
@@ -76,8 +78,8 @@ const MAIL = {
 describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake Google)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
-  const users = [randomUUID(), randomUUID(), randomUUID()] as const;
-  const [alice, bob, carol] = users;
+  const users = [randomUUID(), randomUUID(), randomUUID(), randomUUID()] as const;
+  const [alice, bob, carol, dana] = users;
   const google = new FakeGoogle();
   const kms = new LocalKms();
   const credentialsKey = kms.createKey();
@@ -418,6 +420,114 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
         if (email === 'bob@gmail.test') google.grants.delete(token);
       expect(await worker.sync(bob, null)).toMatchObject({ outcome: 'revoked' });
       expect((await svc.status(bob)).status).toBe('revoked');
+    });
+  });
+
+  describe('email outcomes (T-728, docs/design/T-728-email-outcomes.md)', () => {
+    const box = 'dana@gmail.test';
+    let appId = '';
+    /** A submitted Ashby application at "Initech Example" (test-only history, triggers off). */
+    async function submittedApplication(): Promise<string> {
+      const client = await tdb.pool.connect();
+      try {
+        await client.query('BEGIN');
+        const one = async (text: string, values: unknown[]) =>
+          (await client.query<{ id: string }>(text, values)).rows[0]?.id as string;
+        const company = await one(
+          'INSERT INTO companies (name, normalized_name) VALUES ($1, $2) RETURNING id',
+          ['Initech Example', 'initech example'],
+        );
+        const job = await one(
+          "INSERT INTO jobs (title, company_id, terms_flags, content_hash) VALUES ('Frontend Engineer', $1, $2::jsonb, 'h-t728') RETURNING id",
+          [company, JSON.stringify(TEST_TERMS_FLAGS)],
+        );
+        const id = await one(
+          "INSERT INTO applications (user_id, job_id, ats, state) VALUES ($1, $2, 'ashby', 'queued') RETURNING id",
+          [dana, job],
+        );
+        await insertTestSnapshot(client, dana, id);
+        await client.query('SET LOCAL session_replication_role = replica');
+        await client.query("UPDATE applications SET state = 'submitted' WHERE id = $1", [id]);
+        await client.query(
+          "INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor, created_at) VALUES ($1, $2, 'queued', 'submitted', 'test_seed', 'system', now() - interval '2 days')",
+          [dana, id],
+        );
+        await client.query('COMMIT');
+        return id;
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
+    const stateOf = async () =>
+      (
+        await tdb.pool.query<{ state: string }>('SELECT state FROM applications WHERE id = $1', [
+          appId,
+        ])
+      ).rows[0]?.state;
+    const eventCount = async () =>
+      (await tdb.pool.query('SELECT 1 FROM application_events WHERE application_id = $1', [appId]))
+        .rowCount;
+
+    it('an authenticated rejection moves its one application, links, audits and announces it with undo', async () => {
+      appId = await submittedApplication();
+      await connect(svc, dana, box);
+      await svc.setMode(dana, 'active');
+      const msg = google.deliver(box, MAIL.rejection);
+      await push(box);
+      await drain();
+      expect(await stateOf()).toBe('rejected');
+      const ev = (await events(dana)).find((e) => e.gmail_message_id === msg);
+      const link = await tdb.pool.query<{ linked_application_id: string }>(
+        'SELECT linked_application_id FROM email_events WHERE id = $1',
+        [ev?.id],
+      );
+      expect(link.rows[0]?.linked_application_id).toBe(appId);
+      const undo = await tdb.pool.query<{ action: string }>(
+        'SELECT action FROM undo_log WHERE email_event_id = $1 ORDER BY action',
+        [ev?.id],
+      );
+      expect(undo.rows.map((r) => r.action)).toEqual(['application_transition', 'label_archive']);
+      const audit = await tdb.pool.query<{ actor: string; target_type: string }>(
+        "SELECT actor, target_type FROM audit_events WHERE action = 'application.email_outcome' AND target_id = $1",
+        [ev?.id],
+      );
+      expect(audit.rows).toEqual([{ actor: 'system:email_outcome', target_type: 'email_event' }]);
+      // Condition 2: the notice names the email, so it carries the undo; never silent.
+      const notice = await tdb.pool.query<{ payload: { toState: string; emailEventId?: string } }>(
+        "SELECT payload FROM outbox WHERE topic = 'notify.status_change' AND payload->>'applicationId' = $1",
+        [appId],
+      );
+      expect(notice.rows.map((r) => r.payload)).toMatchObject([
+        { toState: 'rejected', emailEventId: ev?.id },
+      ]);
+      // A replay of the same history decides nothing twice.
+      const before = await eventCount();
+      await push(box);
+      await drain();
+      expect(await eventCount()).toBe(before);
+    });
+
+    it('undo from Inbox restores the application and the labels', async () => {
+      const ev = (await events(dana))[0];
+      await svc.requestUndo(dana, ev?.id ?? '');
+      expect(await stateOf()).toBe('submitted');
+      expect(await drain()).toEqual(['gmail.undo']);
+      expect(google.labelNames(box, ev?.gmail_message_id ?? '')).toContain('INBOX');
+      // The undo is used: asking again moves nothing.
+      const after = await eventCount();
+      await svc.requestUndo(dana, ev?.id ?? '');
+      expect(await eventCount()).toBe(after);
+    });
+
+    it('unauthenticated mail naming the company moves nothing', async () => {
+      const before = await stateOf();
+      google.deliver(box, { ...MAIL.rejection, auth: 'none' });
+      await push(box);
+      await drain();
+      expect(await stateOf()).toBe(before);
     });
   });
 
