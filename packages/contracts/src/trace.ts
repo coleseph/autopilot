@@ -28,7 +28,7 @@ export type TraceOrigin =
       readonly carrier: TraceCarrierRef;
       /** Null until the principal resolves, and on routes that have none (sign-in, webhooks). */
       readonly audience: Audience | null;
-      /** The provider session id for web, `pair:<id>` for a paired extension, otherwise null. */
+      /** The provider session id for web, `pair:<id>` for a paired extension or phone, otherwise null. */
       readonly sessionId: string | null;
     }
   | {
