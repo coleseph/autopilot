@@ -98,7 +98,8 @@ describe('ci-ok needs list', () => {
     expect(select).toContain("if: ${{ github.event_name == 'pull_request' }}");
     expect(select).toContain("grep -qx 'mutation-floor-override'");
     expect(select).toContain('tools/mutation/run.ts --ratchet "$BASE"');
-    const caller = ci.slice(ci.indexOf('\n  mutation:\n'), ci.indexOf('\n  # T-809'));
+    const start = ci.indexOf('\n  mutation:\n');
+    const caller = ci.slice(start, ci.indexOf('\n  infra:\n', start));
     expect(caller).toContain('pull-requests: read');
   });
 
