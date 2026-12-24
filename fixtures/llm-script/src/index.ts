@@ -15,6 +15,7 @@ import { tailorResume } from './responders/tailor-resume.js';
 import { createScriptedTransport, type Responders } from './transport.js';
 
 export { createScriptedTransport, type Responder, type Responders } from './transport.js';
+export { FIXTURE_FAIL_MODEL } from './responders/tailor-resume.js';
 
 export const RESPONDERS: Responders = {
   parseResume,

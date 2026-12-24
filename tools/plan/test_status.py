@@ -55,6 +55,7 @@ def _repo_with_history(tmp_path):
 
 
 def test_a_shallow_clone_is_refused_not_reported_as_not_started(tmp_path, monkeypatch, capsys):
+    """T-819 AC 2: a depth-1 clone gets a clear error, never `not started` for a merged item."""
     src = _repo_with_history(tmp_path)
     clone = tmp_path / "clone"
     _git(tmp_path, "clone", "-q", "--depth", "1", f"file://{src}", str(clone))

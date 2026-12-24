@@ -6,7 +6,10 @@ T-xxx: <title> (docs/plan/08_IMPLEMENTATION_ROADMAP.md)
 
 ## Acceptance criteria
 
-<!-- Copy from the item block and tick each. -->
+<!-- Copy from the item block and tick each. Name the criterion id and the test that checks it,
+     for example `T-812 AC 2: tools/plan/test_trace.py`. A test carries its id in its title
+     (`describe('rate limits (T-709 AC 2)', ...)`); CI fails a merged wave 8 criterion with no test.
+     A criterion no test can check goes in docs/plan/trace-reasons.json. -->
 
 - [ ]
 
