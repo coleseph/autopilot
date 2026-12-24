@@ -8,6 +8,8 @@ export {
   type Target,
 } from './table.js';
 export {
+  EMAIL_OUTCOME_ACTOR,
+  EMAIL_OUTCOME_EVENTS,
   InvalidTransitionError,
   transition,
   type ApplicationRef,

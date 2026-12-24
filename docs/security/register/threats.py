@@ -220,7 +220,7 @@ ABUSE = [
 ("AB-06", "Multi-accounting to evade caps or free tiers",
  "One person opens many accounts.",
  "Many emails or Google accounts, same device and payment method.",
- "Verified email or Google identity; one active subscription per payment fingerprint; Gmail connection unique per mailbox; signup rate limits. Plus-address and contact-email reuse across accounts is detected by keyed fingerprints and flagged for review (CO-24). Not built: acting on the flag (CO-27).",
+ "Verified email or Google identity; one active subscription per payment fingerprint; Gmail connection unique per mailbox; signup rate limits. Plus-address and contact-email reuse across accounts is detected by keyed fingerprints and flagged for review (CO-24). The flagged account loses abuse-sensitive weight only (posting reports, exemplar promotion; CO-27) and support can clear it. Not built: a cap shared across accounts that hold one mailbox.",
  ["T-103", "T-508", "T-504"], "Same mailbox, card or legal name across accounts."),
 ("AB-07", "Applying on behalf of other people (agency farms)",
  "A 'recruiter' runs many candidates through one account.",
@@ -271,4 +271,9 @@ ABUSE = [
  "Answers needs-you items with crafted mappings from many accounts.",
  "Per-user answers never change global mappings directly; global promotion needs review or k >= 5 distinct established accounts; risky intents never auto-promoted.",
  ["T-205", "T-405"], "Mapping proposals that contradict the lexicon."),
+("AB-17", "Moving someone's application with a same-vendor email",
+ "An attacker who can send authenticated mail from a real ATS vendor domain (their own Greenhouse, Lever or Ashby account) names the user's company to fake a rejection or an interview.",
+ "Sends a rejection from a trial ATS tenant with the target company in the display name.",
+ "Only one exact post-submit match moves anything (docs/design/T-728-email-outcomes.md); a company conflict between display name and subject is no match; every move notifies the user with a 30-day undo; nothing outward ever happens.",
+ ["T-728"], "Email-outcome moves the user undoes."),
 ]
