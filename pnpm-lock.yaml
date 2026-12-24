@@ -233,6 +233,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@autopilot/app-client':
+        specifier: workspace:*
+        version: link:../../packages/app-client
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -497,6 +500,15 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/app-client:
+    dependencies:
+      '@autopilot/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@autopilot/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/ats-adapters:
     dependencies:

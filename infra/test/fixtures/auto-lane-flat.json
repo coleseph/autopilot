@@ -1142,6 +1142,9 @@
                   "ref": "Secrets/api-auth-keys/Resource"
                 },
                 {
+                  "ref": "Secrets/client-assertion-key/Resource"
+                },
+                {
                   "ref": "Secrets/contact-keys/Resource"
                 },
                 {
@@ -3064,6 +3067,25 @@
                   ]
                 ]
               }
+            },
+            {
+              "Action": ["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue"],
+              "Effect": "Allow",
+              "Resource": {
+                "ref": "Secrets/client-assertion-key/Resource"
+              }
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "secretsmanager.us-east-1.amazonaws.com"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "getAtt": ["Keys/Secrets/Resource", "Arn"]
+              }
             }
           ],
           "Version": "2012-10-17"
@@ -4685,6 +4707,9 @@
                   },
                   {
                     "getAtt": ["Compute/PrivacyWorkersExecutionRole/Resource", "Arn"]
+                  },
+                  {
+                    "getAtt": ["Compute/WebExecutionRole/Resource", "Arn"]
                   },
                   {
                     "getAtt": ["Compute/WorkersExecutionRole/Resource", "Arn"]
@@ -6336,6 +6361,8 @@
     "Secrets/anthropic-api-key/Resource": "AWS::SecretsManager::Secret 148f2df2febd5b26",
     "Secrets/api-auth-keys/Policy/Resource": "AWS::SecretsManager::ResourcePolicy 2a3a25cedfe8604b",
     "Secrets/api-auth-keys/Resource": "AWS::SecretsManager::Secret 755f452775bc190b",
+    "Secrets/client-assertion-key/Policy/Resource": "AWS::SecretsManager::ResourcePolicy f26946c572412bf3",
+    "Secrets/client-assertion-key/Resource": "AWS::SecretsManager::Secret 85cfdeb0c6bfb12f",
     "Secrets/contact-keys/Policy/Resource": "AWS::SecretsManager::ResourcePolicy 35409e4d6476ea4b",
     "Secrets/contact-keys/Resource": "AWS::SecretsManager::Secret 440682dd62c9ee9d",
     "Secrets/crawl-key-secret/Resource": "AWS::SecretsManager::Secret 0951ae476a4be7bc",

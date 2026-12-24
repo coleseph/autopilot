@@ -42,6 +42,7 @@ const STAGING_ENV: Record<string, string> = {
   CONTACT_KEYS: CONTACT,
   NOTIFY_KEYS: CONTACT,
   EMAIL_FINGERPRINT_KEYS: CONTACT,
+  CLIENT_ASSERTION_KEYS: CONTACT,
 };
 
 /** Prod with everything staging has, minus the PEM signer (prod must sign with KMS). */
@@ -156,6 +157,21 @@ describe('loadBootConfig (T-701)', () => {
     }
     expect(paths({ ...STAGING_ENV, AUTH_PROVIDER: 'fake' })).toContain('AUTH_PROVIDER');
     expect(paths({ ...STAGING_ENV, AUTOPILOT_ENV: undefined })).toContain('AUTOPILOT_ENV');
+  });
+
+  it('refuses a CLIENT_ASSERTION_KEYS entry that does not parse, so a typo cannot leave prod unsigned (T-802)', () => {
+    const good = CONTACT;
+    expect(paths({ ...STAGING_ENV, CLIENT_ASSERTION_KEYS: good })).toEqual([]);
+    for (const bad of [
+      '1:c2hvcnQ=', // a short key
+      `10000:${good.split(':')[1] ?? ''}`, // a five-digit version
+      `x:${good.split(':')[1] ?? ''}`, // a non-numeric version
+      `${good},1:c2hvcnQ=`, // one good entry and one short one
+      '',
+    ])
+      expect(paths({ ...STAGING_ENV, CLIENT_ASSERTION_KEYS: bad }), bad).toContain(
+        'CLIENT_ASSERTION_KEYS',
+      );
   });
 
   it('requires ENV and AUTOPILOT_ENV to agree', () => {
