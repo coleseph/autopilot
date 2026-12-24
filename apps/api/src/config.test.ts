@@ -264,7 +264,7 @@ describe('T-810 shared KV store', () => {
     for (const name of ['KV_USER', 'KV_CACHE_NAME', 'AWS_REGION'])
       expect(issues({ ...STAGING_ENV, [name]: undefined })).toContainEqual({
         path: name,
-        message: name === 'AWS_REGION' ? expect.any(String) : 'is required with a rediss:// KV_URL',
+        message: 'is required with a rediss:// KV_URL',
       });
   });
 
