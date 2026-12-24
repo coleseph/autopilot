@@ -127,8 +127,7 @@ run('core journey (T-728)', () => {
     pool = tdb.pool;
     await importTitleCatalog(pool, []);
     const logins = {
-      // Known gap (T-728 finding 5): the API stays on the admin URL until its system transactions
-      // stop setting role autopilot_worker, which the app login is not a member of.
+      api: await tdb.loginUrl('app'),
       general: await tdb.loginUrl('worker'),
       privacy: await tdb.loginUrl('privacy'),
     };
