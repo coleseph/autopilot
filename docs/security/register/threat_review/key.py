@@ -29,8 +29,18 @@ REVIEW = {
             "with the user_id context'; the wrapped DEK is read under withUserTx(userId), so RLS returns "
             "only that user's row (packages/db/src/keys.ts)",
             "Residual: IAM requires a user_id context but cannot bind it to the caller's user; the "
-            "app layer must. No test yet asserts that the context user_id equals the authenticated "
-            "subject on the request path: follow-up CO-19.",
+            "app layer does (CO-19): defineRoute runs each request with a principal under its subject, "
+            "and the API's KMS client and keyring refuse any other user_id. "
+            "apps/api/test/subject-binding.test.ts 'refuses a KMS call whose context user_id is not "
+            "the subject of the request', 'refuses the key of another user even when it is already "
+            "in the keyring cache', 'a route handler that asks for another user key fails closed with 500 "
+            "and logs it', 'refuses a KMS call inside a request whose context has no user_id at all' "
+            "(#459). #461 adds a census of every KMS-reaching call site: apps/api/test/kms-subject.test.ts "
+            "'every call that reaches KMS or returns a user key is registered', 'a user id passed to a "
+            "KMS-reaching function is the principal, never the request body', and stops a forged attempt "
+            "token causing a key fetch: apps/api/src/auto-attempt/auto-attempt.int.test.ts 'never asks "
+            "KMS for a user key on the strength of an unverified token'. The workers have no request "
+            "subject and stay bound by RLS and IAM only (revisit with CO-18).",
         ],
     },
     "TM-KEY-03": {

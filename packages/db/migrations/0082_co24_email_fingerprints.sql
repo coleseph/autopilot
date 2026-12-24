@@ -47,7 +47,7 @@ CREATE FUNCTION app_email_fingerprint_elsewhere(p_hmac bytea, p_version integer,
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
   SET app.files_sweep = '' SET app.outbox_admin = '' SET app.match_fanout = '' SET app.enrich_demand = ''
-  SET app.ops_metrics = '' SET app.email_fingerprint = ''
+  SET app.ops_metrics = '' SET app.audit_export = '' SET app.email_fingerprint = ''
 AS $$
 #variable_conflict use_column
 BEGIN

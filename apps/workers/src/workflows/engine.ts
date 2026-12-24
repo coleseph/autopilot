@@ -49,3 +49,12 @@ export async function launchEngine(): Promise<void> {
 export async function shutdownEngine(): Promise<void> {
   await DBOS.shutdown();
 }
+
+/**
+ * Re-queues the unfinished workflows of other executors (a slot nobody holds any more) so this process
+ * runs them. Returns how many it took over.
+ */
+export async function recoverExecutors(executorIds: string[]): Promise<number> {
+  const handles = await DBOS.recoverWorkflows(executorIds);
+  return handles.length;
+}

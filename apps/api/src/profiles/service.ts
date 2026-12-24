@@ -33,7 +33,13 @@ const db = (tx: UserTx): Tx => tx as Tx;
 
 const field = (path: string, code: string) => [{ path, code }];
 
-async function audit(tx: Tx, c: ProfileCtx, action: string, profileId: string): Promise<void> {
+async function audit(
+  tx: Tx,
+  c: ProfileCtx,
+  action: string,
+  profileId: string,
+  opts: { session?: boolean } = {},
+): Promise<void> {
   await tx.insert(auditEvents).values({
     userId: c.userId,
     actor: `user:${c.userId}`,
@@ -41,6 +47,8 @@ async function audit(tx: Tx, c: ProfileCtx, action: string, profileId: string): 
     targetType: 'profile',
     targetId: profileId,
     traceId: c.traceId,
+    // CO-22: granting and revoking Auto carry the session, so both correlate per session.
+    ...(opts.session && c.sessionId !== undefined ? { sessionId: c.sessionId } : {}),
   });
 }
 
@@ -219,7 +227,7 @@ async function update(tx: Tx, c: ProfileCtx, id: string, input: UpdateProfileInp
   if (!row) throw new AppError('not_found', 'Not found');
   await audit(tx, c, 'profile.updated', id);
   if (input.autonomy !== undefined && input.autonomy !== before.autonomy)
-    await audit(tx, c, 'profile.autonomy_changed', id);
+    await audit(tx, c, 'profile.autonomy_changed', id, { session: true });
   return toProfile(tx, row);
 }
 

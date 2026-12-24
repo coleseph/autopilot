@@ -252,6 +252,21 @@ export class Observability extends Construct {
       'SchedulerStale',
       { workersOnly: true },
     );
+    // Worker slots (T-702): recoveries of slots nobody held, and tasks that lost their lease.
+    filter(
+      'WorkerSlotRecovered',
+      metricFilterPattern(METRIC_EVENTS.workerSlotRecovered),
+      NS.workers,
+      'WorkerSlotRecovered',
+      { workersOnly: true },
+    );
+    filter(
+      'WorkerSlotLost',
+      metricFilterPattern(METRIC_EVENTS.workerSlotLost),
+      NS.workers,
+      'WorkerSlotLost',
+      { workersOnly: true },
+    );
     filter(
       'NotifySenderUnavailable',
       metricFilterPattern(METRIC_EVENTS.notifySenderUnavailable),
@@ -423,16 +438,19 @@ export class Observability extends Construct {
     });
     alarm('alb-5xx', alb5xx, { threshold: 10, description: 'Load balancer is returning 5xx' });
 
-    const queueAge = new cw.Metric({
-      namespace: NS.workers,
-      metricName: 'OldestAgeSeconds',
+    // The oldest due outbox row, from ops.metrics_snapshot (EMF). The log-filter metric this alarm used
+    // to watch (queue.depth) is published by nothing, so it never fired. The snapshot always reports a
+    // value, so missing data means the job stopped and counts as breaching.
+    const queueAge = emfMetric('outbox.oldest_pending_seconds', {
       statistic: 'Maximum',
-      period: Duration.minutes(5),
+      minutes: 5,
     });
     alarm('queue-stuck', queueAge, {
       threshold: QUEUE_STUCK_SECONDS,
       periods: 2,
-      description: 'The oldest queued job has waited too long (queue stuck)',
+      missing: cw.TreatMissingData.BREACHING,
+      description:
+        'The oldest due outbox row has waited too long, or the snapshot stopped reporting (queue stuck)',
     });
 
     const outboxDead = new cw.Metric({
@@ -453,6 +471,34 @@ export class Observability extends Construct {
       {
         threshold: 1,
         description: 'A scheduled job has not completed in two periods; the log names it (T-703)',
+      },
+    );
+    // T-702: a recovery is normal after a scale-in or one crash; several in an hour mean tasks keep dying
+    // or losing their slots.
+    alarm(
+      'worker-slot-recoveries',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'WorkerSlotRecovered',
+        statistic: 'Sum',
+        period: Duration.hours(1),
+      }),
+      {
+        threshold: 3,
+        description: 'Worker slots were recovered three or more times in an hour (T-702)',
+      },
+    );
+    alarm(
+      'worker-slot-lost',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'WorkerSlotLost',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: 1,
+        description: 'A worker task lost its slot lease and stopped itself (T-702)',
       },
     );
     // A run ignored its timeout's abort: its task holds the job until the run settles (T-703).

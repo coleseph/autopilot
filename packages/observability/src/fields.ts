@@ -36,12 +36,16 @@ export const SAFE_KEYS = [
   'enqueued',
   'skippedInactive',
   'skippedBudget',
+  // T-702: the worker slot number (a small integer) on worker.slot.* lines.
+  'slot',
   // T-713 section 6: enrich.backlog (level: pending | basic) and llm.route.spend_forecast.
   'level',
   'forecastMicros',
   // CO-24: email.reuse, a pair of kinds and a count bucket.
   'pair',
   'bucket',
+  // CO-20: audit.export.* events carry the stream (audit | staff).
+  'stream',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 

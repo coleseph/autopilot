@@ -60,6 +60,7 @@ export interface AuthProvider {
 export type AuthEventName =
   | 'auth.sign_in.success'
   | 'auth.sign_in.failure'
+  | 'auth.device.new'
   | 'auth.sign_out'
   | 'auth.session.revoke'
   | 'auth.session.expired_idle'

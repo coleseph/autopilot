@@ -81,6 +81,10 @@ export const METRIC_EVENTS = {
   schedulerCheck: 'scheduler.check',
   /** A registered scheduled job has not succeeded in two periods (T-703 AC 2). */
   schedulerStale: 'scheduler.stale',
+  /** A task took over a worker slot nobody held and recovered its workflows (T-702); alarmed by rate. */
+  workerSlotRecovered: 'worker.slot.recovered',
+  /** A task lost its slot lease and stopped itself (T-702); alarms at the first one. */
+  workerSlotLost: 'worker.slot.lost',
   /** A deployed service turned one of its scheduled jobs off for missing config (T-703). */
   schedulerDisabled: 'scheduler.disabled',
   /**
@@ -102,6 +106,12 @@ export const METRIC_EVENTS = {
   enrichBacklog: 'enrich.backlog',
   /** T-713 section 6: a route's forecast daily spend (`forecastMicros`) and its share of the limit (`ratio`). */
   spendForecast: 'llm.route.spend_forecast',
+  /** CO-20: per run and stream, seconds the oldest exported-eligible audit row has waited (0 when none). */
+  auditExportLag: 'audit.export.lag',
+  /** CO-20: an audit export run could not write an object or move its cursor. */
+  auditExportFailed: 'audit.export.failed',
+  /** CO-20: per stream, the number of UTC days on which the table holds more audit rows than were exported. */
+  auditExportGap: 'audit.export.gap',
 } as const;
 
 /** T-713 section 6: alarm when a route's forecast stays above this share of its limit for 3 passes. */
