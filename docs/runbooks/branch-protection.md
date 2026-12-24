@@ -7,7 +7,7 @@ T-003 adds the workflows, but only the repository owner can change branch protec
 - Require a pull request before merging.
   - Required approving reviews: **0** while D-22 (runner self-merge) is in force. Doc 05 section 5 asks for 1; raise it to 1 before public launch (T-510 checks it).
   - Require review from Code Owners (see `.github/CODEOWNERS`; the security-sensitive paths are listed there).
-- Require status checks to pass: **`ci-ok`**, **`CodeQL`** and **`system`** (shown as "system / system"; T-728's full-stack run is its own workflow, so it is not under `ci-ok`). Require branches to be up to date (strict).
+- Require status checks to pass: **`ci-ok`** and **`CodeQL`** (CodeQL is its own workflow, so it cannot sit under `ci-ok`). Require branches to be up to date (strict). `ci-ok` is the only gate of `ci.yml`: since T-809 it waits for `fixtures-e2e`, the T-728 system test (`system`, a reusable-workflow job) and `infra` (which does its work only when `infra/`, the lockfile or `ci.yml` changed and reports success otherwise). A test in `tools/ci/ci-gate.test.ts` fails if any job in `ci.yml` is missing from its `needs`.
 - Require linear history (squash merges only).
 - Do not allow force pushes or deletions. Include administrators.
 - Secret scanning and push protection stay on (already enabled).
@@ -18,7 +18,7 @@ T-003 adds the workflows, but only the repository owner can change branch protec
 ```bash
 gh api -X PUT repos/coleseph/autopilot/branches/main/protection --input - <<'JSON'
 {
-  "required_status_checks": { "strict": true, "contexts": ["ci-ok", "CodeQL", "system"] },
+  "required_status_checks": { "strict": true, "contexts": ["ci-ok", "CodeQL"] },
   "enforce_admins": true,
   "required_pull_request_reviews": { "required_approving_review_count": 0, "require_code_owner_reviews": true },
   "restrictions": null,
@@ -34,7 +34,9 @@ JSON
 | Check            | Fails the PR when                                                                                       |
 | ---------------- | ------------------------------------------------------------------------------------------------------- |
 | `ci-ok`          | any job below is not successful                                                                         |
+| `fixtures-e2e`   | a Playwright journey against the ATS fixtures fails                                                     |
 | `system`         | the T-728 system test fails or takes longer than 10 minutes (`.github/workflows/system.yml`)            |
+| `infra`          | infra typecheck, synth snapshots, cdk-nag or Checkov fail (only when infra or the lockfile changed)     |
 | `install`        | the lockfile is not deduped or `--frozen-lockfile` fails                                                |
 | `typecheck`      | `pnpm typecheck` fails                                                                                  |
 | `lint`           | ESLint, Prettier or dependency-cruiser fails                                                            |
@@ -55,3 +57,7 @@ JSON
 - To bump an action, resolve the new tag to a commit SHA (`git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`) and keep the `# vX.Y.Z` comment. Dependabot does this weekly.
 - Custom Semgrep rules live in `.semgrep/<rule>.yml` with a sibling `<rule>.ts` of `// ruleid:` and `// ok:` cases. The S3 field rules are generated from the classification register: run `python3 tools/ci/gen-s3-fields.py` after the register changes.
 - Run all gate self-tests locally with `pnpm ci:selftest` (needs `gitleaks` and `semgrep` on PATH).
+
+## Scheduled workflows
+
+The nightly `system`, `nightly-load` and `scheduled-security` runs cannot block a PR, so a failure would only show on the Actions tab. `system` and `nightly-load` have a `report` job (`tools/ci/scheduled-issue.sh`) that opens one issue titled "Scheduled run failed: <name>" (label `scheduled-failure`) with the run link, comments on it for each further failed run, and closes it on the next green run. Cancelled runs change nothing. `scheduled-security` keeps its own per-breach issues.

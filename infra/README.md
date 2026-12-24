@@ -22,7 +22,7 @@ checkov -d cdk.out --config-file .checkov.yaml
 
 - **cdk-nag (AwsSolutions)** runs on every synth. Accepted findings live in `src/nag.ts`, one by one with a reason; IAM wildcards are acknowledged per resource, never per rule.
 - **test/policy.test.ts** enforces the T-006 acceptance criteria directly: no security group open to `0.0.0.0/0` or `::/0` except the ALB on 443; no wildcard actions in any identity policy; `kms:*` only for the account root; buckets private, versioned, encrypted and TLS-only; Postgres private, encrypted, TLS-forced, backed up; OIDC trust pinned to this repo and environment; no IAM users or access keys.
-- **Checkov** scans the synthesized templates in CI (`.github/workflows/infra.yml`); skips are listed with reasons in `.checkov.yaml`.
+- **Checkov** scans the synthesized templates in CI (the `infra` job in `.github/workflows/ci.yml`); skips are listed with reasons in `.checkov.yaml`.
 - **Snapshots** make every template change visible in review.
 
 ## T-005 security acceptance
