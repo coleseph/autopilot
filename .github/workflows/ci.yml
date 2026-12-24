@@ -69,6 +69,13 @@ jobs:
       - run: pnpm ci:dead-factories
       # T-819: a TODO must name an open roadmap item (needs full history: fetch-depth 0 above).
       - run: pnpm ci:todos
+      # T-812: every acceptance criterion of a merged wave 8 item points at a test, the matrix
+      # (docs/plan/16_TRACEABILITY.md) is fresh, and the untraced count only goes down.
+      - run: pnpm ci:trace
+      - if: ${{ github.event_name == 'pull_request' }}
+        run: python3 tools/plan/trace.py --check --base "origin/${BASE_REF}"
+        env:
+          BASE_REF: ${{ github.base_ref }}
   unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
