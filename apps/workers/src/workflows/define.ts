@@ -60,7 +60,7 @@ export function defineWorkflow<S extends z.ZodObject>(
   const registered = DBOS.registerWorkflow(
     async (envelope: Envelope<z.infer<S>>) => {
       const parsed = envelopeSchema.parse(envelope) as Envelope<z.infer<S>>;
-      return withWorkflowTrace(parsed.trace, `workflow ${name}`, DBOS.workflowID ?? name, () =>
+      return withWorkflowTrace(parsed.trace, `workflow ${name}`, DBOS.workflowID, () =>
         countedRun(name, () => body(parsed.input)),
       );
     },

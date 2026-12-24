@@ -120,9 +120,12 @@ export function bindRequestPrincipal(p: { audience: Audience; sessionId: string 
 export function withWorkflowTrace<T>(
   carrier: TraceCarrier | undefined,
   name: string,
-  workflowId: string,
+  workflowId: string | undefined,
   fn: () => Promise<T>,
 ): Promise<T> {
+  // A workflow always has an id; refusing here keeps a made-up one out of every row it writes.
+  if (workflowId === undefined)
+    return Promise.reject(new NoActiveSpanError('workflow without an id'));
   return withExtractedContext(carrier, name, () => {
     const l = live('workflow');
     const origin: TraceOrigin = {

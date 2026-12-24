@@ -111,4 +111,10 @@ describe('origin helpers (T-805)', () => {
     expect(origin).toMatchObject({ kind: 'system', job: JOB });
     expect(origin).not.toHaveProperty('audience');
   });
+
+  it('a workflow without an id is refused, not given a made-up one', async () => {
+    await expect(
+      withWorkflowTrace(undefined, 'workflow z', undefined, () => Promise.resolve(1)),
+    ).rejects.toThrow(NoActiveSpanError);
+  });
 });
