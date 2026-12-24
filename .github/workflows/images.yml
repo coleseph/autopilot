@@ -1,6 +1,9 @@
 name: images
-# T-702 (docs/design/T-702.md section 11): builds the four service images on an arm64 runner and runs
-# tools/build/image-check.sh on each (non-root, no shell, read-only root, entry starts hardened).
+# T-702 (docs/design/T-702.md section 11): builds the four service images and the Auto runner image
+# (CO-17) on an arm64 runner and runs tools/build/image-check.sh on each (non-root, no shell,
+# read-only root, entry starts hardened). Trivy then gates each image at PR time: a CRITICAL
+# finding with a fix available fails, HIGH findings are reported in the job summary. The deploy
+# gate stays the ECR registry scan (tools/deploy/lib.sh scan_gate).
 # Separate from `ci` so a registry outage cannot block unrelated work; it is not part of ci-ok yet.
 on:
   pull_request:
@@ -30,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [api, workers, web, admin]
+        app: [api, workers, web, admin, runner]
     steps:
       # Audit, not block: the build pulls from Docker Hub, gcr.io and their CDNs, whose host lists
       # change. Tighten to an allow-list once the first runs show the endpoints.
@@ -49,3 +52,26 @@ jobs:
         env:
           APP: ${{ matrix.app }}
         run: tools/build/image-check.sh "autopilot-${APP}:ci" "${APP}"
+      # Trivy from its Docker Hub image pinned by digest (not the action: its tags were rewritten in
+      # the March 2026 compromise), scanning the saved image offline from the daemon. The DB comes
+      # from ghcr.io (named, so the host is known). --ignore-unfixed: only findings with a fix fail.
+      - name: Scan (Trivy)
+        env:
+          APP: ${{ matrix.app }}
+          TRIVY: docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        run: |
+          docker save "autopilot-${APP}:ci" -o "${RUNNER_TEMP}/image.tar"
+          trivy() {
+            docker run --rm -v "${RUNNER_TEMP}:/work" -v trivy-cache:/root/.cache/trivy "$TRIVY" image \
+              --input /work/image.tar --scanners vuln --no-progress "$@"
+          }
+          trivy --db-repository ghcr.io/aquasecurity/trivy-db:2 --severity HIGH --format table \
+            --output /work/high.txt --exit-code 0
+          {
+            echo "### Trivy: ${APP} (HIGH, report only)"
+            echo
+            echo '```'
+            cat "${RUNNER_TEMP}/high.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          trivy --skip-db-update --severity CRITICAL --ignore-unfixed --exit-code 1

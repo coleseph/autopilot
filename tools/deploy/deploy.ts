@@ -29,11 +29,14 @@ export const ImagesSchema = z.strictObject({
   web: Digest,
   admin: Digest,
   clamav: Digest,
+  // CO-17: the Auto runner image. Its task definition lives in the platform stack, not services.
+  runner: Digest,
 });
 export type Images = z.infer<typeof ImagesSchema>;
 
 export const LastGoodSchema = z.strictObject({
-  images: ImagesSchema,
+  // A record written before CO-17 has no runner digest; a rollback fills it from this deploy.
+  images: ImagesSchema.partial({ runner: true }),
   commit: z.string().regex(/^[0-9a-f]{7,40}$/u),
   at: z.iso.datetime(),
 });
@@ -285,7 +288,12 @@ export async function deploy(input: DeployInput): Promise<void> {
     if (previous === undefined)
       throw new DeployError('smoke', 'failed and there is no last good release to roll back to');
     steps(`smoke failed: rolling services back to ${previous.commit.slice(0, 7)}`);
-    await cdkDeploy(input, servicesStackName(env), previous.images);
+    // Only the services stack moves back. The runner digest is used only by the platform stack,
+    // which keeps this deploy's image, so an old record without one takes the current digest.
+    await cdkDeploy(input, servicesStackName(env), {
+      ...previous.images,
+      runner: previous.images.runner ?? images.runner,
+    });
     throw new DeployError(
       'smoke',
       `failed; services rolled back to ${previous.commit.slice(0, 7)}`,

@@ -5,7 +5,7 @@
 # JSON on stdout, like push-images.sh.
 #
 #   SRC_ACCOUNT    AWS account id of the previous environment's registry (same region)
-#   SRC_IMAGES     JSON of that environment's digests ({api,workers,web,admin,clamav} -> sha256:...)
+#   SRC_IMAGES     JSON of that environment's digests ({api,workers,web,admin,clamav,runner} -> sha256:...)
 #   REGISTRY       this environment's registry (docker login not needed; skopeo logs in itself)
 #   GIT_SHA        full commit sha, used as the immutable tag
 #   ATTEST_REPO    owner/name of the repository whose workflow signed the images (CO-23)
@@ -13,7 +13,7 @@
 #                  tip at dispatch and not GIT_SHA when an older commit is redeployed
 #   GH_TOKEN       token for `gh attestation verify` (attestations: read)
 #
-# Before anything is copied, every image this repository built (api, workers, web, admin) must carry a
+# Before anything is copied, every image this repository built (api, workers, web, admin, runner) must carry a
 # build provenance attestation signed by this repository's deploy workflow on main for this run
 # (`gh attestation verify`). Any failure, or a missing `gh`, stops the promotion with nothing copied.
 # clamav is a pinned third-party mirror (deploy/clamav.ref), so it has no attestation to check.
@@ -41,7 +41,7 @@ aws ecr get-authorization-token --region "$AWS_REGION" --registry-ids "$SRC_ACCO
 command -v gh >/dev/null || { log "gh is required to verify provenance; nothing was promoted"; exit 1; }
 
 # Verify first, copy after: a bad image never reaches this registry.
-for repo in api workers web admin; do
+for repo in api workers web admin runner; do
   src=$(jq -r --arg r "$repo" '.[$r] // empty' <<<"$SRC_IMAGES")
   [[ "$src" =~ ^sha256:[0-9a-f]{64}$ ]] || { log "SRC_IMAGES.$repo must be a sha256 digest"; exit 1; }
   if ! gh attestation verify "oci://$SRC_REGISTRY/autopilot/$repo@$src" --repo "$ATTEST_REPO" \
@@ -53,7 +53,7 @@ for repo in api workers web admin; do
 done
 
 declare -A DIGESTS
-for repo in api workers web admin clamav; do
+for repo in api workers web admin clamav runner; do
   src=$(jq -r --arg r "$repo" '.[$r] // empty' <<<"$SRC_IMAGES")
   [[ "$src" =~ ^sha256:[0-9a-f]{64}$ ]] || { log "SRC_IMAGES.$repo must be a sha256 digest"; exit 1; }
   existing=$(digest_of "$repo" "$GIT_SHA")
@@ -72,5 +72,5 @@ for repo in api workers web admin clamav; do
 done
 
 jq -n --arg api "${DIGESTS[api]}" --arg workers "${DIGESTS[workers]}" --arg web "${DIGESTS[web]}" \
-  --arg admin "${DIGESTS[admin]}" --arg clamav "${DIGESTS[clamav]}" \
-  '{api:$api, workers:$workers, web:$web, admin:$admin, clamav:$clamav}'
+  --arg admin "${DIGESTS[admin]}" --arg clamav "${DIGESTS[clamav]}" --arg runner "${DIGESTS[runner]}" \
+  '{api:$api, workers:$workers, web:$web, admin:$admin, clamav:$clamav, runner:$runner}'

@@ -60,7 +60,7 @@ describe('deploy workflow', () => {
     expect(attest).not.toMatch(
       /environment:|role-to-assume|configure-aws-credentials|actions\/checkout|pnpm|run:/u,
     );
-    expect(attest).toContain('app: [api, workers, web, admin]');
+    expect(attest).toContain('app: [api, workers, web, admin, runner]');
     expect(attest).not.toContain('clamav');
     expect(attest).toContain('actions/attest-build-provenance@');
     expect(attest).toContain(

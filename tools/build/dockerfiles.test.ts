@@ -3,6 +3,7 @@
  * is tools/build/image-check.sh (the `images` workflow).
  */
 import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -19,7 +20,9 @@ const lines = (app: string): string[] =>
 
 describe('service Dockerfiles (T-702)', () => {
   it('there is one Dockerfile per service and nothing else', () => {
-    expect(readdirSync(DIR).sort()).toEqual(APPS.map((a) => `${a}.Dockerfile`));
+    expect(readdirSync(DIR).sort()).toEqual(
+      [...APPS, 'runner'].sort().map((a) => `${a}.Dockerfile`),
+    );
   });
 
   it.each(APPS)('%s: every base image is pinned by digest, none by tag alone', (app) => {
@@ -71,5 +74,63 @@ describe('service Dockerfiles (T-702)', () => {
     const text = read('web');
     expect(text).toContain('NEXT_OUTPUT=standalone');
     expect(text).not.toContain('AUTOPILOT_E2E_BUILD=1');
+  });
+});
+
+describe('runner Dockerfile (CO-17, TM-RUN-02)', () => {
+  const l = lines('runner');
+  const text = read('runner');
+  const finalStage = l.slice(l.findLastIndex((x) => x.startsWith('FROM ')));
+
+  it('pins both base images by digest and flattens onto scratch', () => {
+    const froms = l.filter((x) => x.startsWith('FROM '));
+    expect(froms).toHaveLength(3);
+    for (const f of froms.slice(0, 2)) expect(f).toMatch(/^FROM \S+@sha256:[0-9a-f]{64} AS \w+$/u);
+    expect(froms[2]).toBe('FROM scratch');
+    expect(finalStage.filter((x) => x.startsWith('COPY '))).toEqual([
+      'COPY --from=runtime --chown=0:0 / /',
+    ]);
+  });
+
+  it('runs as 65532 with an exec-form ENTRYPOINT (there is no shell) and a prod build', () => {
+    expect(finalStage).toContain('USER 65532:65532');
+    expect(l.filter((x) => x.startsWith('CMD '))).toHaveLength(0);
+    expect(finalStage.filter((x) => x.startsWith('ENTRYPOINT '))).toEqual([
+      'ENTRYPOINT ["/usr/local/bin/node", "/app/main.js"]',
+    ]);
+    expect(text).toContain('ARG BUILD_TARGET=prod');
+  });
+
+  it('removes every shell, the package tools and setuid bits before flattening', () => {
+    const run = l.filter((x) => x.startsWith('RUN ')).join('\n');
+    for (const bin of ['sh', 'dash', 'bash', 'rbash', 'perl', 'apt-get', 'dpkg', 'su'])
+      expect(run).toContain(`/usr/bin/${bin} `);
+    expect(run).toContain('-perm /6000 -exec chmod a-s');
+  });
+
+  it('downloads nothing itself and takes no secret build args', () => {
+    expect(text).not.toMatch(/\bADD\b/u);
+    expect(text).not.toMatch(/curl|wget/u);
+    for (const arg of l.filter((x) => x.startsWith('ARG ')))
+      expect(arg).toMatch(/^ARG (BUILD_TARGET|GIT_SHA)(=\S+)?$/u);
+  });
+
+  it('labels the Chromium revision the pinned Playwright installs, so a bump cannot drift', () => {
+    const req = createRequire(new URL('../../apps/runner/package.json', import.meta.url));
+    const core = createRequire(req.resolve('playwright'));
+    const pkg = core.resolve('playwright-core/package.json');
+    const browsers = JSON.parse(
+      readFileSync(pkg.replace(/package\.json$/u, 'browsers.json'), 'utf8'),
+    ) as { browsers: { name: string; revision: string }[] };
+    const shell = browsers.browsers.find((b) => b.name === 'chromium-headless-shell');
+    expect(shell).toBeDefined();
+    expect(text).toContain(`autopilot.chromium.revision="${shell?.revision ?? ''}"`);
+    expect(text).toContain('install chromium-headless-shell');
+  });
+
+  it('documents why string eval stays on and why Chromium runs without its own sandbox', () => {
+    expect(lines('runner').join('\n')).not.toContain('--disallow-code-generation-from-strings');
+    expect(text).toContain('Playwright');
+    expect(text).toContain('chromiumSandbox false');
   });
 });
