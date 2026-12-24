@@ -5,12 +5,13 @@
  * (AC 2). Skipped when DATABASE_URL is unset.
  */
 import { randomUUID } from 'node:crypto';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
+import { type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -84,7 +85,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    data = createDataAccess({ connectionString: url.href, max: 12 });
+    data = await loginDataAccess(tdb, 'app', { max: 12 });
     for (const [id, n] of [
       [A, 'a'],
       [B, 'b'],

@@ -6,7 +6,6 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
-  createDataAccess,
   gateAutoLaneOnCover,
   loadApplicationDraft,
   resolveNeedsYouItem,
@@ -17,6 +16,7 @@ import {
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CoverOutcome } from '../cover/cover.js';
@@ -152,7 +152,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
       )
     )[0]?.id as string;
 
-    data = createDataAccess({ connectionString: url, max: 4 });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     const deps: DraftDeps = {
       data,
       gateway: {} as never,

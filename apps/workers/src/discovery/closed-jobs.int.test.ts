@@ -4,8 +4,13 @@
  * are finished, on open jobs, or already in needs_you are left alone; a second run does nothing.
  */
 import { InvalidTransitionError } from '@autopilot/core';
-import { applyTransition, createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { applyTransition, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -71,10 +76,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-706 applications on a closed job'
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     for (const [id, n] of [
       [a, 'a'],
       [b, 'b'],

@@ -5,7 +5,6 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
-  createDataAccess,
   enqueueMatchRefresh,
   enqueueOnboardingMatches,
   listMatches,
@@ -17,6 +16,7 @@ import {
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import {
   createEmbedder,
@@ -127,7 +127,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
   beforeAll(async () => {
     tdb = await createTestDatabase();
     const url = new URL(`/${tdb.name}`, DATABASE_URL).href;
-    data = createDataAccess({ connectionString: url, max: 4 });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     for (const [id, n] of [
       [A, 'a'],
       [B, 'b'],

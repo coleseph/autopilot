@@ -1,10 +1,11 @@
 /** T-307 on real Postgres: fingerprinting, duplicate links, reposts, ghost scores and closed detection. */
-import { createDataAccess, type DataAccess } from '@autopilot/db';
+import { type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -71,10 +72,7 @@ describe.skipIf(DATABASE_URL === undefined)('dedupe pass (T-307)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     company = (
       (
         await q(

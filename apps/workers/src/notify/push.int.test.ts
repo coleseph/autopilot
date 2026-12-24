@@ -5,12 +5,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { LocalKms } from '@autopilot/crypto';
-import { createDataAccess, enqueueOutbox, type DataAccess } from '@autopilot/db';
+import { enqueueOutbox, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   seedApplication,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { drainOutboxOnce } from '../workflows/dispatcher.js';
@@ -60,10 +61,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 push targets and delivery', (
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     for (const id of [user, other]) {
       await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,

@@ -81,6 +81,11 @@ export async function createTestDatabase(
         await pool.query(
           `CREATE ROLE ${role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT IN ROLE ${LOGIN_GROUP[kind]} PASSWORD '${password}'`,
         );
+        // The deployed app login carries these limits (0057); a suite should trip them as RDS would.
+        if (kind === 'app') {
+          await pool.query(`ALTER ROLE ${role} SET statement_timeout = '30s'`);
+          await pool.query(`ALTER ROLE ${role} SET idle_in_transaction_session_timeout = '60s'`);
+        }
         logins.set(kind, role);
       }
       const u = new URL(withDatabase(DATABASE_URL, name));
