@@ -6,6 +6,7 @@
  * outbox side effects. Migration 0005's triggers reject any other write.
  */
 import {
+  type TraceOrigin,
   ActorSchema,
   ApplicationEventSchema,
   LaneSchema,
@@ -25,19 +26,13 @@ import { hasSnapshot, SnapshotRequiredError } from './snapshots.js';
 import { reviewReadyObserver, type ReviewReadyLane } from './review-ready.js';
 import { afterCommit, type Tx } from './tx.js';
 
-export interface TraceRef {
-  /** OpenTelemetry trace id (observability `currentTraceId()`), stored on the event. */
-  readonly traceId: string | null;
-  /** W3C carrier copied into outbox payloads so workflows join the trace. */
-  readonly carrier?: { traceparent: string; tracestate?: string | undefined } | undefined;
-}
-
 export interface ApplyTransitionInput {
   readonly applicationId: string;
   readonly event: ApplicationEvent;
   readonly actor: Actor;
   readonly reason?: TransitionReason;
-  readonly trace: TraceRef;
+  /** Where this transition came from (T-805): its trace id is stored on the event and its carrier rides to the effects. */
+  readonly trace: TraceOrigin;
   /**
    * T-708: the request's client key (a random UUID). When an event with this key already exists
    * for the application, nothing is written and that event is returned (`replayed`); a key stored
@@ -268,10 +263,8 @@ export async function applyTransition(
     await enqueueOutbox(tx, {
       userId: row.userId,
       topic: effect.topic,
-      payload: {
-        ...effect.payload,
-        ...(input.trace.carrier ? { trace: input.trace.carrier } : {}),
-      },
+      payload: effect.payload,
+      trace: input.trace,
       idempotencyKey: `${eventId}:${effect.topic}`,
     });
   }

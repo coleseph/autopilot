@@ -28,7 +28,11 @@ import {
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { WorkflowDefinition } from './define.js';
 import { NEEDS_YOU_TOPIC } from './steps.js';
-import { outboxDeliveries, outboxDeliveryDuration } from '../runtime/metrics.js';
+import {
+  outboxDeliveries,
+  outboxDeliveryDuration,
+  outboxTraceMissing,
+} from '../runtime/metrics.js';
 
 export type OutboxHandler<T extends OutboxTopic> = (message: OutboxMessage<T>) => Promise<void>;
 export type OutboxHandlers = { [T in OutboxTopic]?: OutboxHandler<T> };
@@ -222,6 +226,7 @@ export function createOutboxDispatcher(
 
   async function run(message: OutboxMessage): Promise<void> {
     const handler = handlers[message.topic] as OutboxHandler<OutboxTopic> | undefined;
+    if (message.payload.trace === undefined) outboxTraceMissing.add(1, { topic: message.topic });
     const every = Math.max(250, Math.floor((leaseSeconds * 1000) / 3));
     const lease = { lost: false };
     const heartbeat = setInterval(() => {

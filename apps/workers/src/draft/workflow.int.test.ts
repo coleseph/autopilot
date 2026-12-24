@@ -4,6 +4,7 @@
  * fix starting a new run, a withdraw before or during the draft, a replayed run writing nothing
  * twice, and no draft, fact or posting text in any DBOS table (AC 4).
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import {
   gateAutoLaneOnCover,
@@ -260,7 +261,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
       resolveNeedsYouItem(tx, {
         itemId: items[0]?.id as string,
         actor: `user:${user}`,
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
         resolution: { action: 'done' },
       }),
     );

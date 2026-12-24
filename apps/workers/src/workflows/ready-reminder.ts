@@ -6,7 +6,7 @@
  * however many jobs a user approves in a day they get at most one reminder. Nothing here submits.
  */
 import { enqueueOutbox, isReadyForComputer, type DataAccess } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
+import { currentOrigin, currentTraceId } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 import { defineWorkflow } from './define.js';
@@ -45,6 +45,7 @@ export function registerReadyReminder(
             userId: input.userId,
             topic: 'notify.ready_on_computer',
             payload: { userId: input.userId },
+            trace: currentOrigin(),
             idempotencyKey: readyReminderKey(input.userId, now()),
           });
           return queued ? ('queued' as const) : ('already_today' as const);

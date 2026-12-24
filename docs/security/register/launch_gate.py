@@ -918,4 +918,10 @@ CARRYOVERS = [
     {"id": "CO-28", "sourcePr": None, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
      "summary": "TM-INB-01 / CO-18 follow-up: give autopilot_gmail_login its own narrow group role instead of "
                 "autopilot_worker (today the tokens are KMS-sealed and only GmailWorkers can open them)."},
+    {"id": "CO-29", "sourcePr": 535, "status": "open", "fixPr": None, "owner": "S2", "dueOn": "2027-02-15",
+     "summary": "T-805 contract step: the outbox read schema still treats `trace` as optional (for the 7-day "
+                "retention of rows written before enqueueOutbox required it). One release after the carriers "
+                "ship, plus 7 days, make the read schema require it, drop the write/read split, and add the "
+                "NOT NULL checks on application_events and llm_calls (docs/design/T-805.md section 4). Watch "
+                "`outbox.trace_missing`: it must read zero first. The date is the latest it may slip to."},
 ]

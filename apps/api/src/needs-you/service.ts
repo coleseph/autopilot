@@ -13,7 +13,7 @@ import {
   type NeedsYouAction as DbAction,
   type Tx,
 } from '@autopilot/db';
-import { currentTraceId, injectCarrier } from '@autopilot/observability';
+import { currentOrigin } from '@autopilot/observability';
 import type { AnswersService } from '../answers/types';
 import type { UserTx } from '../deps';
 import type { NeedsYouService, ResolveBody } from './types';
@@ -77,7 +77,7 @@ export function createNeedsYouService(opts: { answers: AnswersService }): NeedsY
         const out = await resolveNeedsYouItem(db(tx), {
           itemId,
           actor: `user:${userId}`,
-          trace: { traceId: currentTraceId(), carrier: injectCarrier() },
+          trace: currentOrigin(),
           resolution,
         });
         if (out.intentKey !== null && resolution.action === 'answer')

@@ -36,7 +36,7 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { applications, jobs } from '@autopilot/db';
-import { writeAudit } from '@autopilot/observability';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
 import type { UserTx } from '../deps';
 import { assertPostingNotFlagged } from '../applications/posting-flagged';
@@ -111,7 +111,7 @@ async function recordObservedSubmit(
       event: 'mark_submitted_manually',
       actor: `user:${userId}`,
       reason: 'extension_observed',
-      trace: { traceId: null },
+      trace: currentOrigin(),
     });
     await writeAudit(tx, {
       userId,
@@ -215,7 +215,7 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
             applicationId: found.id,
             actor: `user:${userId}`,
             reason: 'answers_changed',
-            trace: { traceId: null },
+            trace: currentOrigin(),
           });
         });
         if (revised) throw notReady('awaiting_review', found.id);
@@ -299,7 +299,7 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
           event: 'undo_observed_submit',
           actor: `user:${userId}`,
           reason: 'user_action',
-          trace: { traceId: null },
+          trace: currentOrigin(),
         });
         await writeAudit(tx, {
           userId,

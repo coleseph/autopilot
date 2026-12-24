@@ -23,7 +23,7 @@ import {
   type Hmac,
   type Tx,
 } from '@autopilot/db';
-import { injectCarrier } from '@autopilot/observability';
+import { currentOrigin } from '@autopilot/observability';
 import type { DeviceStore } from './devices.js';
 import { REFRESH_LIMITS_MS } from './limits.js';
 import type { AuditSink, AuthEvent, Clock } from './types.js';
@@ -169,7 +169,7 @@ export function createDbDeviceStore(access: DataAccess): DeviceStore {
           signUp: input.signUp,
           now: input.now,
         });
-        const trace = injectCarrier();
+        const trace = currentOrigin();
         if (outcome.kind === 'notify')
           await enqueueOutbox(tx, {
             userId: input.userId,
@@ -180,8 +180,8 @@ export function createDbDeviceStore(access: DataAccess): DeviceStore {
               os: input.os,
               signedInAtMs: input.now.getTime(),
               others: outcome.others,
-              ...(trace ? { trace } : {}),
             },
+            trace,
             idempotencyKey: `new_sign_in:${input.userId}:${randomUUID()}`,
           });
         if (outcome.kind === 'held')
@@ -189,7 +189,8 @@ export function createDbDeviceStore(access: DataAccess): DeviceStore {
           await enqueueOutbox(tx, {
             userId: input.userId,
             topic: 'notify.new_sign_in_summary',
-            payload: { userId: input.userId, ...(trace ? { trace } : {}) },
+            payload: { userId: input.userId },
+            trace,
             idempotencyKey: `new_sign_in:summary:${input.userId}:${String(outcome.windowEndsAt.getTime())}`,
             availableAt: outcome.windowEndsAt,
           });

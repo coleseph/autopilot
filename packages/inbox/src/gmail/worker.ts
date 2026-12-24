@@ -27,7 +27,7 @@ import {
   type GmailConnectionRow,
   type Tx,
 } from '@autopilot/db';
-import { currentTraceId, withSpan, type Logger } from '@autopilot/observability';
+import { currentOrigin, currentTraceId, withSpan, type Logger } from '@autopilot/observability';
 import { classifyMessage, type EmailModel } from '../classifier/classify.js';
 import { displayNameOf, matchOutcome } from '../outcomes/match.js';
 import { interviewFacts } from '../scheduling/facts.js';
@@ -188,7 +188,7 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
             applicationId: match.applicationId,
             event: match.event,
             live,
-            traceId: currentTraceId() ?? uuidv7(),
+            trace: currentOrigin(),
           });
           deps.logger?.info('gmail email outcome', { userId: c.userId, outcome });
         }
@@ -198,6 +198,7 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
             emailEventId: eventId,
             applicationId: match?.kind === 'transition' ? match.applicationId : null,
             ...interview,
+            trace: currentOrigin(),
           });
         if (eventId !== null && live && change.action !== 'none')
           await insertUndoEntry(tx, {

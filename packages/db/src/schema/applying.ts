@@ -120,6 +120,11 @@ export const applicationEvents = pgTable(
       'application_events_to_state_ck',
       sql`${t.toState} in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'approved', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')`,
     ),
+    // T-805: a W3C trace id or NULL (added NOT VALID in 0091, so rows from before are not checked).
+    check(
+      'application_events_trace_id_w3c',
+      sql`${t.traceId} IS NULL OR ${t.traceId} ~ '^[0-9a-f]{32}$'`,
+    ),
   ],
 );
 

@@ -54,7 +54,7 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { isLlmError, parseResume, type Gateway } from '@autopilot/llm-gateway';
-import { currentTraceId, writeAudit } from '@autopilot/observability';
+import { currentOrigin, currentTraceId, writeAudit } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 import { defineWorkflow } from '../workflows/define.js';
@@ -190,14 +190,19 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
               findResumeName(text),
               await loadAccountNames(tx, input.userId),
             );
-            await storeImportText(tx, input.importId, {
-              encExtractedText: encryptField(key, TEXT_REF(input.userId, input.importId), text),
-              wrappedKey: wrapped,
-              textSha256: hash,
-              textLength: text.length,
-              nameCheck,
-              extractorVersion: `${result.extractorVersion}/${NORMALIZER_VERSION}`,
-            });
+            await storeImportText(
+              tx,
+              input.importId,
+              {
+                encExtractedText: encryptField(key, TEXT_REF(input.userId, input.importId), text),
+                wrappedKey: wrapped,
+                textSha256: hash,
+                textLength: text.length,
+                nameCheck,
+                extractorVersion: `${result.extractorVersion}/${NORMALIZER_VERSION}`,
+              },
+              currentOrigin(),
+            );
             if (nameCheck === 'mismatch') {
               await writeAudit(tx, {
                 userId: input.userId,

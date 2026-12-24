@@ -3,6 +3,7 @@
  * transport. Covers AC 1 layer 3 (a risky intent makes zero gateway calls), AC 2 (a ready composed
  * answer carries fact ids), retry with issue codes only, and a needs-you suggestion on failure.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import {
   RiskyComposeError,
   type CitableFact,
@@ -249,7 +250,7 @@ describe('prepareAnswers', () => {
         save: (r) => Promise.resolve(void rows.push(r)),
         raise: (i) => Promise.resolve(void raised.push(i)),
       },
-      { userId: 'u1', applicationId: 'a1', fields, ctx: CTX },
+      { userId: 'u1', applicationId: 'a1', trace: testTraceOrigin(), fields, ctx: CTX },
     );
     expect(summary).toEqual({
       fields: 5,

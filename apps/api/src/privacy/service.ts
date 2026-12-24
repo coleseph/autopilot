@@ -19,7 +19,7 @@ import {
   type DataAccess,
   type Tx,
 } from '@autopilot/db';
-import { writeAudit } from '@autopilot/observability';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import type { UserTx } from '../deps';
@@ -235,6 +235,7 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
           userId,
           topic: 'workflow.export',
           payload: { exportId: row.id, userId },
+          trace: currentOrigin(),
           idempotencyKey: exportOutboxKey(row.id),
         });
         await writeAudit(tx, {
@@ -304,6 +305,7 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
             nonce,
             deleteAfterMs: linkExpiresAt.getTime() + EXPORT_DOWNLOAD_CLEANUP_GRACE_SECONDS * 1000,
           },
+          trace: currentOrigin(),
           idempotencyKey: `export-dl:${exportId}:${nonce}`,
         });
         await writeAudit(tx, {

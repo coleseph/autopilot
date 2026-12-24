@@ -4,6 +4,8 @@
  * backed brief, a re-delivered outbox row runs once, a brief failure gives `partial`, another
  * user's application is skipped, and no fact or posting text reaches a DBOS checkpoint (TM-DB-06).
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
 import { randomUUID } from 'node:crypto';
 import { insertInterviewItem, listStories, type DataAccess } from '@autopilot/db';
 import {
@@ -20,12 +22,14 @@ import {
   type TransportRequest,
   type TransportResponse,
 } from '@autopilot/llm-gateway';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { drainOutboxOnce } from '../workflows/dispatcher.js';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
 import { uuidv5 } from './ids.js';
 import { buildPrepPack } from './prep.js';
 import { prepPackHandler, registerPrepPack } from './workflow.js';
+
+const it = originIt(vitestIt);
 
 const A = randomUUID();
 const B = randomUUID();
@@ -175,6 +179,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 prep pack workflow', () => {
     );
     return data.withUserTx(user, (tx) =>
       insertInterviewItem(tx, {
+        trace: testTraceOrigin(),
         userId: user,
         emailEventId: event,
         applicationId,
@@ -217,6 +222,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 prep pack workflow', () => {
       applicationId: application,
       interviewItemId: itemId,
       stage: 'unknown',
+      trace: {
+        traceparent: expect.stringMatching(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/) as string,
+      },
     });
     expect(await drain()).toEqual({ delivered: 1, failed: 0 });
     expect(await waitForPack(application)).toBe('ready');

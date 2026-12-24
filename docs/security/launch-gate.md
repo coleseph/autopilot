@@ -17,7 +17,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
-| G12 | Review carry-overs closed | blocking | 8 |
+| G12 | Review carry-overs closed | blocking | 9 |
 
 ## Open items
 
@@ -92,3 +92,4 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-16: TM-DSC-02: a scam-posting heuristic and a user report button for postings. Built: the user report (part 1), the automatic score that hides a flagged posting and queues it for review (part 2, app_posting_auto_flag). Built: support_clear_posting_flag, the support-only staff action (staff id, ticket, closed-list reason, audit row, advisory lock, 20 an hour per staff member) that is the only way to run app_posting_auto_clear. Left: the admin console screen that calls it, and per-title pay bands for the pay signal.
 - CO-26: TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same definition as the k >= 5 promotion rule.
 - CO-28: TM-INB-01 / CO-18 follow-up: give autopilot_gmail_login its own narrow group role instead of autopilot_worker (today the tokens are KMS-sealed and only GmailWorkers can open them).
+- CO-29: T-805 contract step: the outbox read schema still treats `trace` as optional (for the 7-day retention of rows written before enqueueOutbox required it). One release after the carriers ship, plus 7 days, make the read schema require it, drop the write/read split, and add the NOT NULL checks on application_events and llm_calls (docs/design/T-805.md section 4). Watch `outbox.trace_missing`: it must read zero first. The date is the latest it may slip to.

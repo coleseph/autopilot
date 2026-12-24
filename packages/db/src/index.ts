@@ -133,7 +133,6 @@ export {
   type ApplicationHead,
   type AppliedTransition,
   type ApplyTransitionInput,
-  type TraceRef,
 } from './applications.js';
 export {
   approvalIsCurrent,
