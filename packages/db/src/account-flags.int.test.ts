@@ -7,22 +7,25 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { flagSharedMailbox } from './account-flags.js';
+import type { DataAccessHandle } from './access.js';
 import { createDatabase } from './client.js';
 import { insertIntentVersion, listExemplarCandidates } from './intents.js';
 import { withSupportTx } from './support.js';
 import { reportPosting } from './posting-reports.js';
-import { withSystemTx, withUserTx } from './tx.js';
 import {
   asRole,
   createTestDatabase,
   DATABASE_URL,
   sqlState,
   TEST_TERMS_FLAGS,
+  loginDataAccess,
   type TestDatabase,
 } from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('CO-27 account flags', () => {
   let tdb: TestDatabase;
+  let data: DataAccessHandle;
+  let dataW: DataAccessHandle;
   const users = Array.from({ length: 8 }, () => randomUUID());
   const [a, b, c, d, e, f, g, h] = users as [
     string,
@@ -37,7 +40,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-27 account flags', () => {
   const db = () => createDatabase(tdb.pool);
   const q = async <T extends Record<string, unknown>>(text: string, values: unknown[] = []) =>
     (await tdb.pool.query<T>(text, values)).rows;
-  const flag = (u: string) => withUserTx(db(), u, (tx) => flagSharedMailbox(tx, u));
+  const flag = (u: string) => data.withUserTx(u, (tx) => flagSharedMailbox(tx, u));
   const isFlagged = async (u: string) =>
     (await q<{ f: boolean }>('SELECT app_account_is_flagged($1) AS f', [u]))[0]?.f === true;
 
@@ -51,6 +54,8 @@ describe.skipIf(DATABASE_URL === undefined)('CO-27 account flags', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
+    data = await loginDataAccess(tdb, 'app');
+    dataW = await loginDataAccess(tdb, 'worker');
     for (const [i, id] of users.entries()) {
       await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,
@@ -67,6 +72,8 @@ describe.skipIf(DATABASE_URL === undefined)('CO-27 account flags', () => {
     }
   });
   afterAll(async () => {
+    await data.close();
+    await dataW.close();
     await tdb.drop();
   });
 
@@ -105,7 +112,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-27 account flags', () => {
     await flag(c);
     const j = await job('Flagged reporters');
     for (const u of [c, d, e])
-      await withUserTx(db(), u, (tx) =>
+      await data.withUserTx(u, (tx) =>
         reportPosting(tx, { userId: u, jobId: j, reason: 'scam', note: null }),
       );
     const row = (
@@ -119,7 +126,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-27 account flags', () => {
 
   it('a flagged account does not count toward the k>=5 promotion', async () => {
     const sys = { scope: 'intent_catalog', reason: 'policy', traceId: 't-co27' } as const;
-    await withSystemTx(db(), sys, (tx) =>
+    await dataW.withSystemTx(sys, (tx) =>
       insertIntentVersion(tx, {
         key: 'why_flag',
         version: 1,
@@ -143,7 +150,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-27 account flags', () => {
         [u, intent],
       );
     const ask = () =>
-      withSystemTx(db(), sys, (tx) =>
+      dataW.withSystemTx(sys, (tx) =>
         listExemplarCandidates(tx, {
           establishedBefore: new Date(Date.now() - 14 * 86_400_000),
           minObservations: 10,

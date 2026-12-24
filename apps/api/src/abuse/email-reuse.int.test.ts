@@ -5,8 +5,13 @@
  * and neither the address, its canonical form nor its hash reaches a log line or an audit row.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import { createDataAccess, type DataAccess, type Tx } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccess, type Tx } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  loginDataAccess,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import type { Logger } from '@autopilot/observability';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../deps';
@@ -44,9 +49,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-24 shared mailbox signal (real P
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    const url = new URL(DATABASE_URL ?? '');
-    url.pathname = `/${tdb.name}`;
-    data = createDataAccess({ connectionString: url.href });
+    data = await loginDataAccess(tdb, 'app');
     db = { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() };
     for (const [i, id] of [a, b, c].entries()) {
       await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
