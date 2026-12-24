@@ -32,6 +32,10 @@ export const INBOX_NOTICES = {
     'Gmail is connected. Autopilot starts in preview mode: it only shows what it would do.',
   mode_saved: 'Mode saved.',
   undone: 'Undo queued. The message goes back where it was.',
+  undone_application:
+    'Undone. The application is back to its earlier status, and the message goes back where it was.',
+  undone_kept:
+    'The message goes back where it was. The application has changed since this email, so its status stays as it is; change it from its page if you need to.',
   disconnecting: 'Disconnecting. Access is being revoked and your sorting history deleted.',
   declined: 'Gmail was not connected. You can try again any time.',
 } as const;
