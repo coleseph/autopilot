@@ -96,5 +96,5 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-20: TM-OBS-02: ship audit_events to the Object Lock store.
 - CO-21: TM-AUT-01 / AB-15: notify the user of a sign-in from a new device.
 - CO-22: TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per session.
-- CO-24: AB-06: detect plus-address and contact-email reuse across accounts.
+- CO-27: AB-06: act on the abuse.email_reuse signal (hold or cap an account that shares a mailbox); CO-24 only flags.
 - CO-26: TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same definition as the k >= 5 promotion rule.
