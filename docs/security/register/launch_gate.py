@@ -880,7 +880,7 @@ CARRYOVERS = [
     # G8 follow-ups (watchdog on #432): launch-gate work under T-510, each with an owner and dueOn
     # (a DUE_MILESTONES value or an ISO date).
     {"id": "CO-16", "sourcePr": 414, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
-     "summary": "TM-DSC-02: a scam-posting heuristic and a user report button for postings. Built: the user report (part 1), the automatic score that hides a flagged posting and queues it for review (part 2, app_posting_auto_flag). Left: a support-only staff action (staff id, ticket, audit row, per-staff limit, like support_clear_account_flag) to run app_posting_auto_clear, which no role can execute yet, and per-title pay bands for the pay signal."},
+     "summary": "TM-DSC-02: a scam-posting heuristic and a user report button for postings. Built: the user report (part 1), the automatic score that hides a flagged posting and queues it for review (part 2, app_posting_auto_flag). Built: support_clear_posting_flag, the support-only staff action (staff id, ticket, closed-list reason, audit row, advisory lock, 20 an hour per staff member) that is the only way to run app_posting_auto_clear. Left: the admin console screen that calls it, and per-title pay bands for the pay signal."},
     {"id": "CO-17", "sourcePr": 418, "status": "done", "fixPr": 476, "owner": "O3", "dueOn": "auto-lane-on",
      "summary": "TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to "
                 "the target ATS host (SNI). The Auto lane stays off until both are done. Image in #475; the SNI "

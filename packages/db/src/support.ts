@@ -72,6 +72,14 @@ export const SUPPORT_SCOPE_FUNCTIONS: Record<SupportScope, string> = {
   profile_structure: 'support_read_profile_structure',
 };
 
+/** The closed list of reasons a posting's automatic scam flag may be cleared for (support_clear_posting_flag). */
+export const POSTING_CLEAR_REASONS = [
+  'not_scam',
+  'legitimate_employer',
+  'false_signal',
+  'duplicate_review',
+] as const;
+
 export type RevokeReason = 'user_request' | 'suspected_compromise' | 'abuse';
 
 export interface SupportGrantRef {
@@ -114,6 +122,14 @@ export interface SupportTx {
    * ticket reference.
    */
   clearAccountFlag(userId: string, grantId: string, ticketRef: string): Promise<boolean>;
+  /**
+   * CO-16: clears the automatic scam flag on a posting. Needs an active staff member (support or
+   * admin), a ticket reference and a reason from POSTING_CLEAR_REASONS; audited as
+   * support.posting_flag_clear (no subject user); at most 20 clears an hour per staff member. Returns
+   * false when no flag was standing. Throws 42501 for an unknown staff member or over the limit, 23514
+   * for a bad ticket or reason.
+   */
+  clearPostingFlag(jobId: string, ticketRef: string, reason: string): Promise<boolean>;
   /**
    * T-711, admin role only: the newest dead outbox rows (ids, topic, attempts, error code; never the
    * payload or the user). Throws 42501 for anyone but an active admin.
@@ -178,6 +194,12 @@ function wrap(tx: SupportDbTx): SupportTx {
         sql`select support_billing_allow_card(${userId}::uuid, ${grantId}::uuid, ${ticketRef}) as n`,
       );
       return res.rows[0]?.n ?? 0;
+    },
+    async clearPostingFlag(jobId, ticketRef, reason) {
+      const res = await tx.execute<{ cleared: boolean }>(
+        sql`select support_clear_posting_flag(${jobId}::uuid, ${ticketRef}, ${reason}) as cleared`,
+      );
+      return res.rows[0]?.cleared === true;
     },
     async clearAccountFlag(userId, grantId, ticketRef) {
       const res = await tx.execute<{ cleared: boolean }>(
