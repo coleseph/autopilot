@@ -13,13 +13,14 @@ import {
   recordOptOut,
   runAgent,
 } from '@autopilot/agents';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
+import { type DataAccess } from '@autopilot/db';
 import {
   TEST_TERMS_FLAGS,
   createTestDatabase,
   DATABASE_URL,
   seedApplication,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import type { Gateway, LlmResult } from '@autopilot/llm-gateway';
 import type { Clock, Resolver, Transport } from '@autopilot/sources';
@@ -74,10 +75,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 outreach run with real depend
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await tdb.pool.query(
       `INSERT INTO users (id, workos_user_id, email, display_name) VALUES
          ($1, 'wos_u', 'sam@example.test', 'Sam Rivera'), ($2, 'wos_o', 'o@example.test', 'Other')`,

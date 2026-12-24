@@ -8,7 +8,13 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as nfw from 'aws-cdk-lib/aws-networkfirewall';
 import * as r53r from 'aws-cdk-lib/aws-route53resolver';
 import { Construct } from 'constructs';
-import { AUTO_EGRESS_DOMAINS } from '@autopilot/contracts/auto-egress';
+import {
+  AUTO_ASSET_DOMAINS,
+  AUTO_EGRESS_DOMAINS,
+  AUTO_VENDOR_EGRESS,
+  AUTO_VENDORS,
+  type AutoVendor,
+} from '@autopilot/contracts/auto-egress';
 import type { EnvConfig } from '../config.js';
 
 /** Drops per 5 minutes above which the alarm fires (a healthy runner makes none). */
@@ -38,6 +44,47 @@ export interface RunnerNetworkProps {
 export const firewallTargets = (domains: readonly string[]): string[] =>
   domains.map((d) => `.${d}`);
 
+/** The runner subnet group of one vendor (CO-17): tasks of that vendor's attempts run only there. */
+export const vendorSubnetGroup = (vendor: AutoVendor): string => `runner-${vendor}`;
+
+/** The Suricata IP set variable naming one vendor's runner subnets. */
+export const vendorNetVar = (vendor: AutoVendor): string => `${vendor.toUpperCase()}_NET`;
+
+/** Prefix length of each vendor runner subnet: 27 usable addresses per AZ (AWS keeps 5). */
+export const VENDOR_SUBNET_MASK = 27;
+
+const plainHost = (host: string): string => {
+  if (!/^[a-z0-9.-]+$/u.test(host)) throw new Error(`not a plain host name: ${host}`);
+  return host;
+};
+
+/**
+ * CO-17 per-attempt egress pin: one pass rule per (vendor, host). An exact host is anchored at
+ * both ends (`startswith; endswith`), so `evilboards.greenhouse.io` and
+ * `boards.greenhouse.io.evil.com` never match; the shared asset domains are intended wildcards
+ * (`dotprefix` + `.domain` + `endswith`: the domain itself and its subdomains only). A flow from a
+ * vendor's subnets matches only that vendor's rules; anything else, including TLS with no SNI,
+ * falls to the policy's default drop and alert.
+ */
+export function vendorPinRules(): string {
+  const rules: string[] = [];
+  let sid = 2000;
+  for (const vendor of AUTO_VENDORS) {
+    const net = `$${vendorNetVar(vendor)}`;
+    const pass = (match: string, msg: string): void => {
+      sid += 1;
+      rules.push(
+        `pass tls ${net} any -> $EXTERNAL_NET 443 (tls.sni; ${match} nocase; flow:to_server, established; msg:"${msg}"; sid:${String(sid)}; rev:1;)`,
+      );
+    };
+    for (const host of AUTO_VENDOR_EGRESS[vendor].hosts)
+      pass(`content:"${plainHost(host)}"; startswith; endswith;`, `${vendor} ${host}`);
+    for (const domain of AUTO_ASSET_DOMAINS)
+      pass(`dotprefix; content:".${plainHost(domain)}"; endswith;`, `${vendor} asset ${domain}`);
+  }
+  return rules.join('\n');
+}
+
 /** The DNS Firewall allow list: each domain and its subdomains, plus the AWS endpoint names. */
 export function dnsAllowList(
   domains: readonly string[],
@@ -57,11 +104,13 @@ export function dnsAllowList(
 
 /**
  * The Auto runner's own VPC (T-409 design 3b, option B, watchdog-approved):
- * - `runner` subnets have NO internet gateway route and no route to the main VPC; their only
- *   default route is the Network Firewall endpoint of the same AZ;
+ * - one `runner-<vendor>` subnet group per Auto vendor (CO-17) with NO internet gateway route and
+ *   no route to the main VPC; their only default route is the Network Firewall endpoint of the
+ *   same AZ. Interface endpoints live in `endpoints` (VPC-local, never through the firewall);
  * - `firewall` subnets hold the endpoints and route onward to the NAT in `public`;
  * - `public` holds only the NAT gateways and routes return traffic back through the firewall;
- * - Network Firewall: strict order, TLS SNI and HTTP Host allowlist of `AUTO_EGRESS_DOMAINS`,
+ * - Network Firewall: strict order; each vendor's subnets may open TLS only to that vendor's
+ *   exact hosts (SNI anchored at both ends) and the shared asset domains (`vendorPinRules`);
  *   default action drop and alert, alert and flow logs to CloudWatch (KMS);
  * - DNS Firewall: allow the same domains plus the AWS endpoint names, block everything else with
  *   NODATA, fail closed, every query logged.
@@ -75,6 +124,8 @@ export class RunnerNetwork extends Construct {
   /** The runner task security group: 443 out only (firewall-forced) and to the endpoint SG. */
   public readonly runnerSg: ec2.SecurityGroup;
   public readonly allowedDomains: readonly string[];
+  /** Each vendor's runner subnets (CO-17): the launcher starts a vendor's attempts only there. */
+  public readonly vendorSubnets: Readonly<Record<AutoVendor, readonly ec2.ISubnet[]>>;
   /** Fires when the firewall drops more than the baseline in 5 minutes; platform adds the action. */
   public dropAlarm!: cw.Alarm;
 
@@ -91,13 +142,26 @@ export class RunnerNetwork extends Construct {
       natGateways: config.natGateways,
       restrictDefaultSecurityGroup: true,
       createInternetGateway: true,
+      // The /27 groups come first so every block stays aligned inside the /23.
       subnetConfiguration: [
+        ...AUTO_VENDORS.map((vendor) => ({
+          name: vendorSubnetGroup(vendor),
+          subnetType: ec2.SubnetType.PRIVATE_ISOLATED,
+          cidrMask: VENDOR_SUBNET_MASK,
+        })),
+        { name: 'endpoints', subnetType: ec2.SubnetType.PRIVATE_ISOLATED, cidrMask: 28 },
         { name: 'public', subnetType: ec2.SubnetType.PUBLIC, cidrMask: 28 },
         { name: 'firewall', subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS, cidrMask: 28 },
-        { name: 'runner', subnetType: ec2.SubnetType.PRIVATE_ISOLATED, cidrMask: 26 },
       ],
       gatewayEndpoints: { S3: { service: ec2.GatewayVpcEndpointAwsService.S3 } },
     });
+    const select = (v: AutoVendor): ec2.ISubnet[] =>
+      this.vpc.selectSubnets({ subnetGroupName: vendorSubnetGroup(v) }).subnets;
+    this.vendorSubnets = {
+      greenhouse: select('greenhouse'),
+      lever: select('lever'),
+      ashby: select('ashby'),
+    };
 
     this.endpointSg = new ec2.SecurityGroup(this, 'EndpointSg', {
       vpc: this.vpc,
@@ -122,7 +186,7 @@ export class RunnerNetwork extends Construct {
       this.vpc.addInterfaceEndpoint(name, {
         service,
         securityGroups: [this.endpointSg],
-        subnets: { subnetGroupName: 'runner' },
+        subnets: { subnetGroupName: 'endpoints' },
         privateDnsEnabled: true,
         open: false,
       });
@@ -144,18 +208,20 @@ export class RunnerNetwork extends Construct {
   }
 
   private buildNetworkFirewall(props: RunnerNetworkProps, removalPolicy: RemovalPolicy) {
-    const domains = new nfw.CfnRuleGroup(this, 'DomainAllow', {
-      ruleGroupName: `${props.config.name}-auto-runner-domains`,
+    // CO-17: each vendor's subnets reach only that vendor's exact hosts and the shared assets.
+    const ipSets = Object.fromEntries(
+      AUTO_VENDORS.map((v) => [
+        vendorNetVar(v),
+        { definition: this.vendorSubnets[v].map((sn) => sn.ipv4CidrBlock) },
+      ]),
+    );
+    const domains = new nfw.CfnRuleGroup(this, 'VendorPin', {
+      ruleGroupName: `${props.config.name}-auto-runner-vendor-pin`,
       type: 'STATEFUL',
       capacity: 100,
       ruleGroup: {
-        rulesSource: {
-          rulesSourceList: {
-            generatedRulesType: 'ALLOWLIST',
-            targetTypes: ['TLS_SNI'],
-            targets: firewallTargets(AUTO_EGRESS_DOMAINS),
-          },
-        },
+        ruleVariables: { ipSets },
+        rulesSource: { rulesString: vendorPinRules() },
         statefulRuleOptions: { ruleOrder: 'STRICT_ORDER' },
       },
     });
@@ -262,11 +328,9 @@ export class RunnerNetwork extends Construct {
    * AZ order, so the endpoint of each AZ is read from `DescribeFirewall` `SyncStates[az]`.
    */
   private routeThroughFirewall(): void {
-    const runnerSubnets = this.vpc.selectSubnets({ subnetGroupName: 'runner' }).subnets;
     const publicSubnets = this.vpc.selectSubnets({ subnetGroupName: 'public' }).subnets;
-    runnerSubnets.forEach((runner, i) => {
-      const pub = publicSubnets[i] as ec2.ISubnet;
-      const az = runner.availabilityZone;
+    publicSubnets.forEach((pub, i) => {
+      const az = pub.availabilityZone;
       const lookup = new cr.AwsCustomResource(this, `EndpointOf${i}`, {
         onUpdate: {
           service: 'NetworkFirewall',
@@ -283,16 +347,23 @@ export class RunnerNetwork extends Construct {
         installLatestAwsSdk: false,
       });
       const vpce = lookup.getResponseField(`FirewallStatus.SyncStates.${az}.Attachment.EndpointId`);
-      new ec2.CfnRoute(this, `RunnerDefault${i}`, {
-        routeTableId: runner.routeTable.routeTableId,
-        destinationCidrBlock: '0.0.0.0/0',
-        vpcEndpointId: vpce,
-      });
-      new ec2.CfnRoute(this, `NatReturn${i}`, {
-        routeTableId: pub.routeTable.routeTableId,
-        destinationCidrBlock: runner.ipv4CidrBlock,
-        vpcEndpointId: vpce,
-      });
+      // Every vendor's runner subnet in this AZ: default route to this AZ's endpoint, and the
+      // NAT side returns its traffic through the same endpoint.
+      for (const vendor of AUTO_VENDORS) {
+        const runner = this.vendorSubnets[vendor].find((sn) => sn.availabilityZone === az);
+        if (runner === undefined) throw new Error(`no ${vendor} runner subnet in ${az}`);
+        const id = `${vendor.charAt(0).toUpperCase()}${vendor.slice(1)}${String(i)}`;
+        new ec2.CfnRoute(this, `RunnerDefault${id}`, {
+          routeTableId: runner.routeTable.routeTableId,
+          destinationCidrBlock: '0.0.0.0/0',
+          vpcEndpointId: vpce,
+        });
+        new ec2.CfnRoute(this, `NatReturn${id}`, {
+          routeTableId: pub.routeTable.routeTableId,
+          destinationCidrBlock: runner.ipv4CidrBlock,
+          vpcEndpointId: vpce,
+        });
+      }
     });
   }
 

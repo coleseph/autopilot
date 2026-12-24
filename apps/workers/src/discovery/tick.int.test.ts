@@ -4,8 +4,13 @@
  * and records the board's ETag; the next tick sends it and stores nothing new.
  */
 import { Readable } from 'node:stream';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import {
   ConnectorRegistry,
   createDiscoveryRuntime,
@@ -77,10 +82,7 @@ describe.skipIf(DATABASE_URL === undefined)('discovery tick (T-301)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await tdb.pool.query("INSERT INTO company_boards (ats, slug) VALUES ('fixture', 'acme')");
   });
   afterAll(async () => {

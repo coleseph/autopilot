@@ -143,7 +143,7 @@ export class AttemptApiEndpoint extends Construct {
     const endpoint = new ec2.InterfaceVpcEndpoint(this, 'Endpoint', {
       vpc: props.runnerVpc,
       service: new ec2.InterfaceVpcEndpointService(service.vpcEndpointServiceName, 443),
-      subnets: { subnetGroupName: 'runner' },
+      subnets: { subnetGroupName: 'endpoints' },
       securityGroups: [this.endpointSg],
       privateDnsEnabled: false,
       open: false,

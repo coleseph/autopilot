@@ -2,8 +2,13 @@
  * Break-glass review on real Postgres (T-512 part 2c-2c): users named in the login's pgaudit lines get a
  * `breakglass.use` row in their own audit log; bulk reads, writes and unparsed lines page; stale logs fail.
  */
-import { createDataAccess, recordBreakglassUse, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { recordBreakglassUse, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reviewBreakglassSession, type PgauditSource } from './review.js';
@@ -43,10 +48,7 @@ describe.skipIf(DATABASE_URL === undefined)('break-glass review (T-512 2c-2c)', 
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     for (const id of [alice, bob])
       await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [
         id,

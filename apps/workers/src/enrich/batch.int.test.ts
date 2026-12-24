@@ -5,7 +5,6 @@
  * cancelled after 24 h; the budget refusing a set leaves nothing half sent.
  */
 import {
-  createDataAccess,
   ensureJobSources,
   importTitleCatalog,
   upsertDiscoveredJobs,
@@ -18,6 +17,7 @@ import {
   createTestDatabase,
   DATABASE_URL,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import {
   createDbBudget,
@@ -119,10 +119,7 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 6,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 6 });
     dbGateway = createGateway({
       transport: {
         kind: 'replay',
