@@ -4,8 +4,13 @@
  * per window, and a failed outbox write rolls the device row back so the notice is never lost.
  */
 import { randomUUID } from 'node:crypto';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDbDeviceStore } from './db-stores.js';
 import { deviceHash, newDeviceId } from './devices.js';
@@ -20,10 +25,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-21 DeviceStore on Postgres
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'app', { max: 4 });
   });
   afterAll(async () => {
     await data.close();

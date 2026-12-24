@@ -1,6 +1,7 @@
-import { CfnOutput, Stack, type StackProps } from 'aws-cdk-lib';
+import { CfnOutput, NestedStack, Stack, type StackProps } from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
+import type * as iam from 'aws-cdk-lib/aws-iam';
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import type * as logs from 'aws-cdk-lib/aws-logs';
 import type * as sns from 'aws-cdk-lib/aws-sns';
@@ -30,6 +31,7 @@ import { ResumeSandbox } from '../constructs/resume-sandbox.js';
 import { deployRoleName, migrateFamily } from '../names.js';
 import { Observability } from '../constructs/observability.js';
 import { AppSecrets } from '../constructs/secrets.js';
+import { ServiceConnectTls } from '../constructs/service-connect-tls.js';
 import { Storage } from '../constructs/storage.js';
 
 export interface PlatformStackProps extends StackProps {
@@ -53,6 +55,9 @@ export class PlatformStack extends Stack {
   public readonly edge: Edge;
   public readonly registry: Registry;
   public readonly breakglass: Breakglass;
+  /** Service Connect TLS for the workers to clamd link (ASVS V12.3.3). */
+  public readonly serviceConnectTls: ServiceConnectTls;
+  public readonly serviceConnectTlsStack: NestedStack;
   public readonly adminEndpoint: AdminEndpoint | undefined;
   public readonly attemptApi: AttemptApiEndpoint | undefined;
   public readonly cache: Cache;
@@ -125,10 +130,8 @@ export class PlatformStack extends Stack {
       this.compute.securityGroups.privacyWorkers,
       'Postgres from privacy workers',
     );
-    this.database.allowFrom(
-      this.compute.securityGroups.gmailWorkers,
-      'Postgres from gmail workers',
-    );
+    const gmailSg = this.compute.securityGroups.gmailWorkers;
+    if (gmailSg !== undefined) this.database.allowFrom(gmailSg, 'Postgres from gmail workers');
     this.database.allowFrom(this.compute.securityGroups.admin, 'Postgres from the admin console');
     this.database.allowFrom(this.compute.migrate.securityGroup, 'Postgres from the migrate task');
     // Only the services that use the database get a route to it: never web or the scanner.
@@ -137,7 +140,7 @@ export class PlatformStack extends Stack {
       sgs.api,
       sgs.workers,
       sgs.privacyWorkers,
-      sgs.gmailWorkers,
+      ...(sgs.gmailWorkers === undefined ? [] : [sgs.gmailWorkers]),
       sgs.admin,
       this.compute.migrate.securityGroup,
     ]) {
@@ -242,16 +245,16 @@ export class PlatformStack extends Stack {
       key: this.keys.telemetry,
       // The scanner logs clamd's plain text, not JSON lines, so no metric filter applies to it (and each
       // filter is one resource per group, against the 500-resource stack limit).
-      // The gmail workers' group is left out where Gmail is not configured: no task writes to it.
+      // The gmail workers' group exists only where Gmail is configured (CO-18).
       logGroups: Object.entries(this.compute.logGroups)
         .filter(([name]) => name !== 'scanner')
-        .filter(([name]) => name !== 'gmailWorkers' || config.services.gmail !== undefined)
         .map(([, group]) => group),
-      // The gmail workers run only where Gmail is configured (CO-18); their filters cost resources.
       workerLogGroups: [
         this.compute.logGroups.workers,
         this.compute.logGroups.privacyWorkers,
-        ...(config.services.gmail === undefined ? [] : [this.compute.logGroups.gmailWorkers]),
+        ...(this.compute.logGroups.gmailWorkers === undefined
+          ? []
+          : [this.compute.logGroups.gmailWorkers]),
       ],
       loadBalancer: this.edge.loadBalancer,
     });
@@ -274,6 +277,34 @@ export class PlatformStack extends Stack {
       databaseSecurityGroup: this.database.securityGroup,
     });
     this.database.allowFrom(bastion.securityGroup, 'Postgres from the break-glass bastion');
+    // V12.3.3: TLS between the workers and clamd. No role but ECS's own may read the proxies' private keys.
+    // A nested stack keeps the CA, role, key and alarm out of this stack's resource count (the 450 limit).
+    this.serviceConnectTlsStack = new NestedStack(this, 'ServiceConnectTlsStack');
+    this.serviceConnectTls = new ServiceConnectTls(
+      this.serviceConnectTlsStack,
+      'ServiceConnectTls',
+      {
+        envName: config.name,
+        retainData,
+        trailLogGroup: audit.trailLogGroup,
+        topic: observability.topic,
+      },
+    );
+    ServiceConnectTls.denySecretRead(
+      this,
+      'DenyServiceConnectTlsKeys',
+      ...Object.values(this.compute.taskRoles),
+      ...Object.values(this.compute.executionRoles),
+      this.compute.migrate.executionRole,
+      this.compute.migrate.taskRole,
+      breakglass.role,
+      breakglass.consoleRole,
+      breakglass.reviewer.role as iam.IRole,
+      breakglass.broker.role as iam.IRole,
+      this.storage.auditVerifier,
+      this.storage.restoreOperator,
+      bastion.role,
+    );
     this.breakglass = breakglass;
     const { services } = config;
     if (services.adminCertificateArn !== undefined) {
@@ -458,7 +489,12 @@ export class PlatformStack extends Stack {
       ...common,
       dataKey: this.keys.credentials,
       name: 'CredentialsKeyOtherCaller',
-      exceptRoles: [this.compute.taskRoles.gmailWorkers, this.compute.taskRoles.privacyWorkers],
+      exceptRoles: [
+        ...(this.compute.taskRoles.gmailWorkers === undefined
+          ? []
+          : [this.compute.taskRoles.gmailWorkers]),
+        this.compute.taskRoles.privacyWorkers,
+      ],
       threshold: 1,
       description:
         'Something other than the gmail workers or privacy workers role called Decrypt on the ' +

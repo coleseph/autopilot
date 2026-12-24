@@ -390,6 +390,14 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'account_flags',
+    register: 'with the user',
+    rule: {
+      kind: 'on_event',
+      event: 'account deletion removes the row through the users foreign key (cascade)',
+    },
+  },
+  {
     table: 'notification_unsubscribe_tokens',
     register: 'with the user (deleted with the account)',
     rule: {

@@ -59,6 +59,7 @@ const full: WorkerWiring = {
   },
   retentionPurge: true,
   closedJobSweep: true,
+  intentSeed: true,
   practiceAudio: {
     store: {
       deleteEverywhere: () => Promise.resolve(),
@@ -104,6 +105,7 @@ const GMAIL_JOBS = ['inbox.gmail_poll'];
 const GENERAL_JOBS = [
   'discovery.closed_job_sweep',
   'notify.ses_events',
+  'intents.seed_catalog',
   'discovery.crawl',
   'discovery.registry_health',
   'discovery.enrich',

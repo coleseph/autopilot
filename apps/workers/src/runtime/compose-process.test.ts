@@ -66,6 +66,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'discovery.dedupe',
       'discovery.embed_jobs',
       'discovery.enrich',
+      'intents.seed_catalog',
       'match.fanout',
       'notify.ses_events',
       'ops.metrics_snapshot',

@@ -10,6 +10,7 @@ import {
   isPairingActive,
   keyedHash,
   listDevices,
+  ownsActivePairing,
   revokePairing,
   rotateRefreshToken,
   setAuthLinkPending,
@@ -18,6 +19,7 @@ import {
   getNotBeforeFloors,
   type DataAccess,
   type Hmac,
+  type Tx,
 } from '@autopilot/db';
 import { injectCarrier } from '@autopilot/observability';
 import type { DeviceStore } from './devices.js';
@@ -82,6 +84,8 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
         lastRefreshAt: r.lastRefreshAt.toISOString(),
       }));
     },
+    ownsInTx: (tx, userId, pairingId) =>
+      ownsActivePairing(tx as Tx, userId, pairingId, new Date(now())),
     revoke: (userId, pairingId) =>
       access.withUserTx(userId, (tx) => revokePairing(tx, userId, pairingId, new Date(now()))),
     isActive: (userId, pairingId) =>

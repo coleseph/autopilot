@@ -4,12 +4,13 @@
  * none when the application left the ready list first. The payload holds the user id only.
  */
 import { randomUUID } from 'node:crypto';
-import { applyTransition, createDataAccess, type DataAccess } from '@autopilot/db';
+import { applyTransition, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   insertTestSnapshot,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -79,7 +80,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 ready-on-computer reminder', 
   beforeAll(async () => {
     tdb = await createTestDatabase();
     const url = new URL(`/${tdb.name}`, DATABASE_URL).href;
-    data = createDataAccess({ connectionString: url, max: 4 });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     configureEngine({ systemDatabaseUrl: url, logLevel: 'error' });
     reminder = registerReadyReminder(data, { delayMs: 5, now: () => DAY });
     await launchEngine();

@@ -185,16 +185,20 @@ jobs:
       - uses: ./.github/actions/tools
         with:
           tools: gitleaks
-      - name: Scan the PR commit range (full history on main)
+      - name: Scan the PR commit range (the pushed commit's whole history on main)
         env:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_SHA: ${{ github.sha }}
         run: |
           if [ "$EVENT" = "pull_request" ]; then
             gitleaks detect --config .gitleaks.toml --no-banner --redact --log-opts "$BASE_SHA..$HEAD_SHA"
           else
-            gitleaks detect --config .gitleaks.toml --no-banner --redact
+            # Without --log-opts gitleaks uses `git log --all`, and with fetch-depth 0 that walks every
+            # remote branch, so an unmerged or stale branch would fail a push to main. Scan only what the
+            # pushed commit reaches (tools/ci/gitleaks-scope.test.ts pins this).
+            gitleaks detect --config .gitleaks.toml --no-banner --redact --log-opts "$PUSH_SHA"
           fi
   deps:
     runs-on: ubuntu-24.04

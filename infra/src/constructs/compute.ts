@@ -145,13 +145,28 @@ const pushContext = {
   },
 };
 
+/** The services every environment runs; the gmail workers exist only where Gmail is configured. */
+export type CoreService = Exclude<ServiceName, 'gmailWorkers'>;
+/**
+ * One value per service. `gmailWorkers` is present only where Gmail is configured (CO-18): its roles,
+ * security group and log group do nothing without the service, and cost platform-stack resources.
+ */
+export type ServiceMap<T> = Readonly<Record<CoreService, T>> & { readonly gmailWorkers?: T };
+
+/** The value for a service, or a clear error when the service is not built in this environment. */
+export function forService<T>(map: ServiceMap<T>, service: ServiceName): T {
+  const v = (map as Partial<Record<ServiceName, T>>)[service];
+  if (v === undefined) throw new Error(`${service} is not built in this environment`);
+  return v;
+}
+
 export class Compute extends Construct {
   public readonly cluster: ecs.Cluster;
   /** One execution role per service, so each injects only its own secrets. */
-  public readonly executionRoles: Record<ServiceName, iam.Role>;
-  public readonly taskRoles: Record<ServiceName, iam.Role>;
-  public readonly securityGroups: Record<ServiceName, ec2.SecurityGroup>;
-  public readonly logGroups: Record<ServiceName, logs.LogGroup>;
+  public readonly executionRoles: ServiceMap<iam.Role>;
+  public readonly taskRoles: ServiceMap<iam.Role>;
+  public readonly securityGroups: ServiceMap<ec2.SecurityGroup>;
+  public readonly logGroups: ServiceMap<logs.LogGroup>;
   /** The one-off migrate task (T-702 section 7): its own roles, log group and security group. */
   public readonly migrate: {
     readonly executionRole: iam.Role;
@@ -166,6 +181,7 @@ export class Compute extends Construct {
   constructor(scope: Construct, id: string, props: ComputeProps) {
     super(scope, id);
     this.envName = props.config.name;
+    const gmail = props.config.services.gmail !== undefined;
     const removalPolicy = props.config.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
     this.cluster = this.createCluster(props, removalPolicy);
 
@@ -179,7 +195,7 @@ export class Compute extends Construct {
       api: mkLogs('Api'),
       workers: mkLogs('Workers'),
       privacyWorkers: mkLogs('PrivacyWorkers'),
-      gmailWorkers: mkLogs('GmailWorkers'),
+      ...(gmail ? { gmailWorkers: mkLogs('GmailWorkers') } : {}),
       web: mkLogs('Web'),
       admin: mkLogs('Admin'),
       scanner: mkLogs('Scanner'),
@@ -196,13 +212,17 @@ export class Compute extends Construct {
       api: this.createExecutionRole('Api', 'api', ecsTasks, props),
       workers: this.createExecutionRole('Workers', 'workers', ecsTasks, props),
       privacyWorkers: this.createExecutionRole('PrivacyWorkers', 'privacyWorkers', ecsTasks, props),
-      gmailWorkers: this.createExecutionRole('GmailWorkers', 'gmailWorkers', ecsTasks, props),
+      ...(gmail
+        ? {
+            gmailWorkers: this.createExecutionRole('GmailWorkers', 'gmailWorkers', ecsTasks, props),
+          }
+        : {}),
       web: this.createExecutionRole('Web', 'web', ecsTasks, props),
       admin: this.createExecutionRole('Admin', 'admin', ecsTasks, props),
       scanner: this.createExecutionRole('Scanner', 'scanner', ecsTasks, props),
     };
     this.taskRoles = this.createTaskRoles(ecsTasks, props);
-    this.securityGroups = this.createSecurityGroups(props.vpc);
+    this.securityGroups = this.createSecurityGroups(props.vpc, gmail);
     this.migrate = this.createMigrate(ecsTasks, props, removalPolicy);
   }
 
@@ -259,7 +279,7 @@ export class Compute extends Construct {
     role.addToPolicy(
       new iam.PolicyStatement({
         actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
-        resources: [`${this.logGroups[service].logGroupArn}:*`],
+        resources: [`${forService(this.logGroups, service).logGroupArn}:*`],
       }),
     );
     const secrets = SECRETS_BY_SERVICE[service].map((n) => {
@@ -271,10 +291,7 @@ export class Compute extends Construct {
     return role;
   }
 
-  private createTaskRoles(
-    assumedBy: iam.IPrincipal,
-    props: ComputeProps,
-  ): Record<ServiceName, iam.Role> {
+  private createTaskRoles(assumedBy: iam.IPrincipal, props: ComputeProps): ServiceMap<iam.Role> {
     const { keys, buckets } = props;
     const { account, region } = Stack.of(this);
     const objectRw = ['s3:GetObject', 's3:GetObjectVersion', 's3:PutObject', 's3:DeleteObject'];
@@ -448,13 +465,17 @@ export class Compute extends Construct {
     // Gmail workers (CO-18, TM-INB-01): mailbox sync, undo, disconnect and the poll. The only role
     // that opens a Gmail token in normal operation; no bucket, no other key, no user DEK. The mail
     // classifier reaches the model through the gateway with the API key secret, not through AWS.
-    const gmailWorkers = this.mkTaskRole(
-      'GmailWorkers',
-      assumedBy,
-      'Gmail workers: mailbox sync, undo, disconnect; opens Gmail refresh tokens only',
-    );
-    gmailWorkers.addToPolicy(dbConnect(DB_LOGIN_BY_SERVICE.gmailWorkers));
-    gmailWorkers.addToPolicy(
+    // Built only where Gmail is configured, like the service itself.
+    const gmailWorkers =
+      props.config.services.gmail === undefined
+        ? undefined
+        : this.mkTaskRole(
+            'GmailWorkers',
+            assumedBy,
+            'Gmail workers: mailbox sync, undo, disconnect; opens Gmail refresh tokens only',
+          );
+    gmailWorkers?.addToPolicy(dbConnect(DB_LOGIN_BY_SERVICE.gmailWorkers));
+    gmailWorkers?.addToPolicy(
       new iam.PolicyStatement({
         sid: 'GmailTokenOpen',
         actions: ['kms:Decrypt'],
@@ -480,8 +501,16 @@ export class Compute extends Construct {
     // ClamAV makes outbound signature fetches only (freshclam); it needs no AWS permission.
     const scanner = this.mkTaskRole('Scanner', assumedBy, 'ClamAV scanner: no AWS permissions');
     for (const role of [api, workers, privacyWorkers, gmailWorkers, web, admin, scanner])
-      role.addToPolicy(this.denyLogTampering(props));
-    return { api, workers, privacyWorkers, gmailWorkers, web, admin, scanner };
+      role?.addToPolicy(this.denyLogTampering(props));
+    return {
+      api,
+      workers,
+      privacyWorkers,
+      ...(gmailWorkers === undefined ? {} : { gmailWorkers }),
+      web,
+      admin,
+      scanner,
+    };
   }
 
   /**
@@ -754,14 +783,14 @@ export class Compute extends Construct {
     });
   }
 
-  private createSecurityGroups(vpc: ec2.IVpc): Record<ServiceName, ec2.SecurityGroup> {
+  private createSecurityGroups(vpc: ec2.IVpc, gmail: boolean): ServiceMap<ec2.SecurityGroup> {
     const mkSg = (name: string, description: string): ec2.SecurityGroup =>
       new ec2.SecurityGroup(this, `${name}Sg`, { vpc, description, allowAllOutbound: false });
     const sgs = {
       api: mkSg('Api', 'API tasks: ingress from the load balancer only'),
       workers: mkSg('Workers', 'Workers: no ingress'),
       privacyWorkers: mkSg('PrivacyWorkers', 'Privacy workers: no ingress'),
-      gmailWorkers: mkSg('GmailWorkers', 'Gmail workers: no ingress'),
+      ...(gmail ? { gmailWorkers: mkSg('GmailWorkers', 'Gmail workers: no ingress') } : {}),
       web: mkSg('Web', 'Web tasks: ingress from the load balancer only'),
       admin: mkSg('Admin', 'Admin console: ingress from the internal load balancer only'),
       scanner: mkSg('Scanner', 'ClamAV: ingress from the services that scan, on 3310 only'),

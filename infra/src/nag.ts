@@ -38,6 +38,14 @@ const RESOURCE_SCOPED =
  */
 export const ACKNOWLEDGEMENTS: readonly Ack[] = [
   {
+    path: 'ServiceConnectTlsStack/ServiceConnectTls/InfrastructureRole',
+    ids: () => [res('arn:aws:secretsmanager:*:*:secret:ecs-sc!*')],
+    reason:
+      'ECS names the Service Connect TLS key secrets itself (ecs-sc!<generated>), so the prefix is the narrowest ' +
+      "resource there is. AWS's own managed policy for this role scopes them the same way and adds tag and account " +
+      'conditions, which are kept; acm-pca actions are narrowed to the one CA.',
+  },
+  {
     path: 'Edge/Sg',
     ids: () => ['AwsSolutions::AwsSolutions-EC23'],
     reason: 'Public load balancer: TCP 443 from the internet is its purpose; WAF is attached.',

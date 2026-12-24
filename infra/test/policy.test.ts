@@ -6,7 +6,15 @@ import { RETENTION, loadConfig } from '../src/config.js';
 import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
 import { USER_OBJECT_PREFIXES } from '../src/constructs/storage.js';
 import { APP_SECRET_NAMES } from '../src/constructs/secrets.js';
-import { allStacks, asArray, build, nestedStacks, resources } from './helpers.js';
+import {
+  allStacks,
+  asArray,
+  build,
+  GMAIL_CONTEXT,
+  nestedStacks,
+  resources,
+  TEST_CONTEXT,
+} from './helpers.js';
 
 const built = build();
 const stacks = allStacks(built);
@@ -1029,7 +1037,8 @@ describe('T-112 follow-up: alarms can publish to the encrypted topic', () => {
 });
 
 describe('TM-INB-01: Gmail tokens use a dedicated key; the API can seal but never open them', () => {
-  const platform = built.stacks.prod.platform;
+  // With Gmail configured, so the gmail workers' role exists (CO-18).
+  const platform = build({ ...TEST_CONTEXT, ...GMAIL_CONTEXT }).stacks.prod.platform;
   const policies = [...resources(platform)]
     .filter(([, r]) => r.Type === 'AWS::IAM::Policy')
     .map(([id, r]) => ({ id, statements: statementsOf(r.Properties ?? {}) }));
@@ -1429,8 +1438,22 @@ describe('T-717: push secrets use a dedicated key; the API seals, the workers op
     });
   });
 
-  it('TM-INB-01: alarms on a Decrypt of the credentials key by any caller but the gmail and privacy workers', () => {
+  it('CO-18: without Gmail configured there is no gmail workers role, and only the privacy workers are excepted', () => {
     const t = Template.fromStack(platform);
+    expect(
+      Object.keys(t.toJSON().Resources as object).filter((id) => /GmailWorkers/.test(id)),
+    ).toEqual([]);
+    const filters = Object.values(t.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+      JSON.stringify(f).includes('CredentialsKeyOtherCaller'),
+    );
+    expect(filters).toHaveLength(1);
+    const pattern = JSON.stringify(filters[0]);
+    expect(pattern.match(/sessionIssuer\.arn\s*!=/g)).toHaveLength(1);
+    expect(pattern).toContain('ComputePrivacyWorkersTaskRole');
+  });
+
+  it('TM-INB-01: alarms on a Decrypt of the credentials key by any caller but the gmail and privacy workers', () => {
+    const t = Template.fromStack(build({ ...TEST_CONTEXT, ...GMAIL_CONTEXT }).stacks.prod.platform);
     const filters = Object.values(t.findResources('AWS::Logs::MetricFilter')).filter((f) =>
       JSON.stringify(f).includes('CredentialsKeyOtherCaller'),
     );

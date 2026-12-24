@@ -58,6 +58,11 @@ export interface PairingStore {
     notBefore?: Date | null;
   }): Promise<RotateOutcome>;
   list(userId: string): Promise<DeviceSummary[]>;
+  /**
+   * The owner check for a device route, inside the route's own user transaction (`tx`): opens no
+   * other, since user transactions do not nest (T-728).
+   */
+  ownsInTx(tx: object, userId: string, pairingId: string): Promise<boolean>;
   revoke(userId: string, pairingId: string): Promise<boolean>;
   isActive(userId: string, pairingId: string): Promise<boolean>;
 }

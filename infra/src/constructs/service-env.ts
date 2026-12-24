@@ -19,7 +19,6 @@ export interface ServiceHosts {
   readonly app: string;
   readonly api: string;
   readonly admin: string;
-  readonly files: string;
 }
 
 export function serviceHosts(domain: string): ServiceHosts {
@@ -27,8 +26,12 @@ export function serviceHosts(domain: string): ServiceHosts {
     app: `app.${domain}`,
     api: `api.${domain}`,
     admin: `admin.${domain}`,
-    files: `files.${domain}`,
   };
+}
+
+/** The host the API's signed download URLs name: the clean bucket, virtual-hosted, in this region. */
+export function documentsHost(i: Pick<EnvInputs, 'documentsBucket' | 'region'>): string {
+  return `${i.documentsBucket}.s3.${i.region}.amazonaws.com`;
 }
 
 /** Everything the plain (non-secret) environment is built from; all of it is stack outputs. */
@@ -107,7 +110,6 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         KMS_IMPORT_KEY_ID: i.importKeyArn,
         S3_QUARANTINE_BUCKET: i.quarantineBucket,
         S3_DOCUMENTS_BUCKET: i.documentsBucket,
-        FILES_ENDPOINT: `https://${i.hosts.files}`,
         ...(i.gmail === undefined
           ? {}
           : {
@@ -209,8 +211,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         API_INTERNAL_ORIGIN: `http://${API_INTERNAL_HOST}:${String(API_PORT)}`,
         NEXT_PUBLIC_API_ORIGIN: `https://${i.hosts.api}`,
         // The only host an export download link may send the browser to (ASVS V3.7.2): the API signs
-        // those links through FILES_ENDPOINT, so this must be the same files hostname.
-        EXPORTS_DOWNLOAD_HOST: i.hosts.files,
+        // those links against the clean bucket's regional host (docs/design/T-702.md section 15).
+        EXPORTS_DOWNLOAD_HOST: documentsHost(i),
         ...(services.extensionRedirectUris === undefined
           ? {}
           : { EXTENSION_REDIRECT_URIS: services.extensionRedirectUris }),

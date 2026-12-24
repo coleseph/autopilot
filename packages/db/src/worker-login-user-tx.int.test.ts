@@ -12,7 +12,7 @@ import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, createPool } from './client.js';
-import { withSystemTx, withUserTx } from './tx.js';
+import { withGlobalReadTx, withSystemTx, withUserTx } from './tx.js';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
 
 /** The deployed worker logins (migration 0057); each is a member of autopilot_worker only. */
@@ -96,6 +96,23 @@ describe.skipIf(DATABASE_URL === undefined)(
                 'autopilot_support' as never,
               ),
             ).rejects.toThrow(/not a user transaction role/);
+          } finally {
+            await pool.end();
+          }
+        });
+
+        it('runs a read-only global read transaction as the worker role', async () => {
+          const pool = asLogin(login);
+          try {
+            const rows = await withGlobalReadTx(
+              createDatabase(pool),
+              async (tx) => (await tx.execute(sql`SELECT key FROM feature_flags`)).rows,
+              'autopilot_worker',
+            );
+            expect(Array.isArray(rows)).toBe(true);
+            await expect(
+              withGlobalReadTx(createDatabase(pool), () => Promise.resolve(1)),
+            ).rejects.toMatchObject({ cause: { code: '42501' } });
           } finally {
             await pool.end();
           }

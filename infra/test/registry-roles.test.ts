@@ -9,9 +9,10 @@ import {
   SECRETS_BY_SERVICE,
 } from '../src/constructs/compute.js';
 import { IMAGE_NAMES, parseImageDigests } from '../src/constructs/registry.js';
-import { asArray, build, TEST_CONTEXT, TEST_IMAGES } from './helpers.js';
+import { asArray, build, GMAIL_CONTEXT, TEST_CONTEXT, TEST_IMAGES } from './helpers.js';
 
-const built = build();
+// With Gmail configured, so every task role, the gmail workers' included, is built (CO-18).
+const built = build({ ...TEST_CONTEXT, ...GMAIL_CONTEXT });
 const dev = Template.fromStack(built.stacks.dev.platform);
 const prod = Template.fromStack(built.stacks.prod.platform);
 

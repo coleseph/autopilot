@@ -8,8 +8,9 @@ import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
-import { SERVICE_NAMESPACE, type ServiceName } from '../constructs/compute.js';
+import { SERVICE_NAMESPACE, forService, type ServiceName } from '../constructs/compute.js';
 import type { ImageDigests } from '../constructs/registry.js';
+import { enableServiceConnectTls } from '../constructs/service-connect-tls.js';
 import { emfMetric } from '../constructs/slo-alarms.js';
 import {
   ADMIN_PORT,
@@ -133,6 +134,7 @@ export class ServicesStack extends Stack {
         : this.appService('gmailWorkers', 'gmail-workers', images.workers);
     const admin = this.appService('admin', 'admin', images.admin);
     const scanner = this.scannerService();
+    enableServiceConnectTls(scanner, platform.serviceConnectTls.block());
     this.taskDefinitions = {
       api: api.taskDefinition,
       web: web.taskDefinition,
@@ -174,8 +176,11 @@ export class ServicesStack extends Stack {
       cpu: SIZE[service].cpu,
       memoryLimitMiB: SIZE[service].memoryMiB,
       runtimePlatform: arch,
-      executionRole: this.role(`${family}Exec`, compute.executionRoles[service].roleArn),
-      taskRole: this.role(`${family}Role`, compute.taskRoles[service].roleArn),
+      executionRole: this.role(
+        `${family}Exec`,
+        forService(compute.executionRoles, service).roleArn,
+      ),
+      taskRole: this.role(`${family}Role`, forService(compute.taskRoles, service).roleArn),
     });
   }
 
@@ -215,7 +220,7 @@ export class ServicesStack extends Stack {
       environment: plainEnvironment(service, this.inputs),
       secrets,
       logging: ecs.LogDrivers.awsLogs({
-        logGroup: compute.logGroups[service],
+        logGroup: forService(compute.logGroups, service),
         streamPrefix: family,
       }),
       healthCheck: {
@@ -255,7 +260,7 @@ export class ServicesStack extends Stack {
       circuitBreaker: { enable: true, rollback: true },
       minHealthyPercent: 100,
       maxHealthyPercent: 200,
-      securityGroups: [compute.securityGroups[service]],
+      securityGroups: [forService(compute.securityGroups, service)],
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
       assignPublicIp: false,
       propagateTags: ecs.PropagatedTagSource.SERVICE,
