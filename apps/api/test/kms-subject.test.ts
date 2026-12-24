@@ -195,7 +195,7 @@ describe('CO-19: KMS encryption contexts carry the authenticated subject (TM-KEY
     const found = census().map((s) => s.key);
     expect(found.filter((k) => !(k in REGISTRY))).toEqual([]);
     expect(Object.keys(REGISTRY).filter((k) => !found.includes(k))).toEqual([]);
-  }, 180_000);
+  }, 600_000); // slower under the coverage run (T-808)
 
   it('a user id passed to a KMS-reaching function is the principal, never the request body', () => {
     const bad: string[] = [];
@@ -212,7 +212,7 @@ describe('CO-19: KMS encryption contexts carry the authenticated subject (TM-KEY
           bad.push(`${s.key}: ${c.where} passes \`${c.arg}\``);
     }
     expect(bad).toEqual([]);
-  }, 180_000);
+  }, 600_000); // slower under the coverage run (T-808)
 
   it('a user id read from a token is used only after the attempt row confirmed it', () => {
     for (const s of census().filter((x) => REGISTRY[x.key]?.source === 'verified')) {
@@ -223,7 +223,7 @@ describe('CO-19: KMS encryption contexts carry the authenticated subject (TM-KEY
         s.origin.kind === 'prop' ? s.origin.object : s.origin.kind === 'other' ? s.origin.text : '';
       expect(text, s.key).not.toMatch(/^token\b/);
     }
-  }, 180_000);
+  }, 600_000); // slower under the coverage run (T-808)
 });
 
 describe('CO-19: recording KMS sees the subject in every context', () => {
