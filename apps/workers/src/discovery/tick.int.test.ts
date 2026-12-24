@@ -4,6 +4,8 @@
  * and records the board's ETag; the next tick sends it and stores nothing new.
  */
 import { Readable } from 'node:stream';
+import { GreenhouseJobSchema, greenhouseApiToSchema } from '@autopilot/ats-adapters';
+import type { FormSchema } from '@autopilot/ats-core';
 import { createDataAccess, type DataAccess } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import {
@@ -160,5 +162,60 @@ describe.skipIf(DATABASE_URL === undefined)('discovery tick (T-301)', () => {
     expect(await open()).toEqual(['Platform Engineer']);
     await rerun([]);
     expect(await open()).toEqual(['Platform Engineer']);
+  });
+
+  it('stores the form schema a posting detail carries and links the job to it (T-408, found by T-728)', async () => {
+    // Without a stored schema, answer prep skips (no_schema) and the extension's fill session
+    // answers 409 for every discovered job.
+    // A Greenhouse detail body as the Job Board API serves it (questions=true).
+    const detail = {
+      id: 7,
+      title: 'Platform Engineer',
+      questions: [
+        {
+          label: 'Email',
+          required: true,
+          fields: [{ name: 'email', type: 'input_text', values: [] }],
+        },
+      ],
+    };
+    const schema = greenhouseApiToSchema(GreenhouseJobSchema.parse(detail));
+    expect(schema.fields.map((f) => f.key)).toEqual(['email']);
+    const withForm: SourceConnector = {
+      ...connector,
+      ats: 'withform',
+      source: {
+        ...connector.source,
+        key: 'withform_ats',
+        terms: { ...connector.source.terms, source: 'withform_ats' },
+      },
+      formDetail: () => ({ ats: 'greenhouse', json: detail }),
+    };
+    await tdb.pool.query("INSERT INTO company_boards (ats, slug) VALUES ('withform', 'formco')");
+    const runtime = createDiscoveryRuntime({
+      userAgent: 'AutopilotBot/0.1 (+https://autopilot.example/bot)',
+      transport,
+      resolve: () => Promise.resolve([{ address: '93.184.216.34', family: 4 }]),
+    });
+    const registry = new ConnectorRegistry([withForm]);
+    for (let i = 0; i < 2; i += 1) {
+      // The second run lists the same posting again: the schema row is reused, not duplicated.
+      await tdb.pool.query(
+        "UPDATE company_boards SET last_checked_at = NULL, due_at = NULL, etag = NULL, listing_hash = NULL WHERE slug = 'formco'",
+      );
+      expect(await runDiscovery(data, registry, runtime)).toMatchObject({ ok: 1, jobs: 1 });
+    }
+    const rows = await tdb.pool.query<{ ats: string; source: string; schema: FormSchema }>(
+      `SELECT fs.ats, fs.source, fs.schema
+         FROM jobs j
+         JOIN company_boards b ON b.id = j.board_id
+         JOIN form_schemas fs ON fs.id = j.form_schema_id
+        WHERE b.slug = 'formco'`,
+    );
+    expect(rows.rows).toEqual([{ ats: 'greenhouse', source: 'api', schema }]);
+    const count = await tdb.pool.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM form_schemas WHERE ats = 'greenhouse'",
+    );
+    expect(count.rows[0]?.n).toBe(1);
   });
 });
