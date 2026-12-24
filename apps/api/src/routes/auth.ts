@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import {
   authCallback,
+  clientBucket,
   authDevicesList,
   authDevicesRevoke,
   authExtensionPair,
@@ -152,7 +153,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
           outcome: 'denied',
           detail,
         });
-        await recordFailure(svc, RULES.callbackFailure, ctx.ip, (seconds) =>
+        await recordFailure(svc, RULES.callbackFailure, clientBucket(ctx.ip), (seconds) =>
           svc.audit.record({
             name: 'auth.lockout',
             userId: null,
@@ -164,7 +165,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         );
         throw new AppError('invalid_request', 'Sign-in failed');
       };
-      await assertNotLocked(svc, RULES.callbackFailure, ctx.ip);
+      await assertNotLocked(svc, RULES.callbackFailure, clientBucket(ctx.ip));
       if (!state || state.exp < nowS || !safeEqual(state.n, ctx.query.state))
         return failure('bad_state');
       ctx.clearCookie(COOKIE.state);
