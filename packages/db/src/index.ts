@@ -221,6 +221,13 @@ export {
   type ReviewReadyLane,
   type ReviewReadyObserver,
 } from './review-ready.js';
+export {
+  DEFAULT_ACQUIRE_TIMEOUT_MS,
+  observePoolWait,
+  poolExhausted,
+  type PoolWaitObserver,
+  type PoolWaitOutcome,
+} from './pool-wait.js';
 export * from './application-drafts.js';
 export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export * from './experience-bank.js';
