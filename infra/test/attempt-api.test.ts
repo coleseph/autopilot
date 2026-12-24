@@ -6,9 +6,9 @@
  * `/v1/internal/`, and a firewall drop alarm exists.
  */
 import { describe, expect, it } from 'vitest';
-import { build, resources, RUNNER_CONTEXT, TEST_CONTEXT } from './helpers.js';
+import { build, allResources, RUNNER_CONTEXT, TEST_CONTEXT } from './helpers.js';
 
-const all = resources(build(RUNNER_CONTEXT).stacks.dev.platform);
+const all = allResources(build(RUNNER_CONTEXT).stacks.dev.platform);
 const ofType = (t: string, prefix = ''): Record<string, any>[] =>
   all.filter(([id, r]) => r.Type === t && id.startsWith(prefix)).map(([, r]) => r.Properties ?? {});
 

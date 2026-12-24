@@ -15,7 +15,7 @@ import { AutoRunner } from '../src/constructs/auto-runner.js';
 import {
   asArray,
   build,
-  resources,
+  allResources,
   RUNNER_CONTEXT,
   TEST_CONTEXT,
   TEST_IMAGES,
@@ -23,7 +23,7 @@ import {
 } from './helpers.js';
 
 const built = build(RUNNER_CONTEXT);
-const all = resources(built.stacks.dev.platform);
+const all = allResources(built.stacks.dev.platform);
 
 type Statement = {
   Sid?: string;
@@ -217,7 +217,7 @@ describe('auto runner is opt-in', () => {
   });
 
   it('builds for prod only with the runner VPC, both firewalls and the private path', () => {
-    const prod = resources(
+    const prod = allResources(
       build({ ...RUNNER_CONTEXT, prodAutoRunnerApiUrl: 'https://api.internal.example' }).stacks.prod
         .platform,
     );
@@ -232,7 +232,7 @@ describe('auto runner is opt-in', () => {
 
   it('is not deployed without its private attempt API URL', () => {
     const plain = build();
-    const names = resources(plain.stacks.dev.platform).map(([id]) => id);
+    const names = allResources(plain.stacks.dev.platform).map(([id]) => id);
     expect(names.some((id) => id.startsWith('AutoRunner'))).toBe(false);
   });
 });
