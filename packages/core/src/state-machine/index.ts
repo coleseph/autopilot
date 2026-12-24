@@ -8,9 +8,11 @@ export {
   type Target,
 } from './table.js';
 export {
+  DRAFT_START,
   EMAIL_OUTCOME_ACTOR,
   EMAIL_OUTCOME_EVENTS,
   InvalidTransitionError,
+  startsDraft,
   transition,
   type ApplicationRef,
   type Effect,
