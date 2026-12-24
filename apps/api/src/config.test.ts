@@ -97,6 +97,11 @@ describe('loadBootConfig (T-701)', () => {
     expect(loadBootConfig({ ...DEV_ENV, LOCAL_KMS_SEED: seed }).LOCAL_KMS_SEED).toHaveLength(32);
     expect(paths({ ...DEV_ENV, LOCAL_KMS_SEED: 'short' })).toEqual(['LOCAL_KMS_SEED']);
     expect(paths({ ...STAGING_ENV, LOCAL_KMS_SEED: seed })).toEqual(['LOCAL_KMS_SEED']);
+    // T-810: the system test's user file is local only, and only with the dev sign-in.
+    expect(paths({ ...STAGING_ENV, AUTH_DEV_USER_FILE: '/tmp/user' })).toContain(
+      'AUTH_DEV_USER_FILE',
+    );
+    expect(paths({ ...DEV_ENV, AUTH_DEV_USER_FILE: '/tmp/user' })).toContain('AUTH_DEV_USER_FILE');
   });
 
   it('treats an empty string as unset', () => {

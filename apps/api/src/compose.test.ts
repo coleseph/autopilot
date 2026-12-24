@@ -1,4 +1,7 @@
 /** T-701: the composition root fails closed in prod even if a config slipped past validation. */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { composeApi, CompositionError } from './compose';
 import { loadBootConfig, type BootConfig } from './config';
@@ -74,6 +77,39 @@ describe('composeApi guards (T-701)', () => {
       userAgent: 'test',
     });
     expect(signIn.user).toMatchObject({ email: 'dev@example.test', emailVerified: true });
+    return composed.close();
+  });
+
+  it('with AUTH_DEV_USER_FILE, each sign-in is the user the file names, else AUTH_DEV_EMAIL (T-810)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dev-user-'));
+    const file = join(dir, 'user');
+    const composed = composeApi({
+      ...LOCAL,
+      AUTH_DEV_EMAIL: 'dev@example.test',
+      AUTH_DEV_USER_FILE: file,
+    });
+    const { provider, redirectUri } = composed.deps.auth;
+    const signInNow = async () => {
+      const url = new URL(
+        provider.authorizationUrl({ state: 's', redirectUri, maxAgeZero: false }),
+      );
+      return (
+        await provider.authenticateWithCode(url.searchParams.get('code') ?? '', {
+          ip: '127.0.0.1',
+          userAgent: 'test',
+        })
+      ).user;
+    };
+    // No file yet: the default user.
+    expect((await signInNow()).email).toBe('dev@example.test');
+    writeFileSync(file, 'Second@Example.test\n');
+    const second = await signInNow();
+    expect(second).toMatchObject({ email: 'second@example.test', emailVerified: true });
+    // The same address is the same provider user every time.
+    expect((await signInNow()).id).toBe(second.id);
+    writeFileSync(file, 'not an address');
+    expect((await signInNow()).email).toBe('dev@example.test');
+    rmSync(dir, { recursive: true, force: true });
     return composed.close();
   });
 });
