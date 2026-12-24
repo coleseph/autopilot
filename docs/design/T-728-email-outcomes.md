@@ -1,6 +1,6 @@
 # T-728 gap: employer email moves the application (email outcomes)
 
-Status: design for watchdog review. Found by the T-728 system test (journey step 7). Filed under T-728, not as a new roadmap item. Implementation: Opus 5.5 (lane O2).
+Status: approved by the watchdog on 2026-12-24 (#491), with the four conditions in section 8. Found by the T-728 system test (journey step 7). Filed under T-728, not as a new roadmap item. Implementation: Opus 5.5 (lane O2).
 Depends on T-502 (classifier), T-504 (Gmail worker) and T-107 (state machine), all merged. Collision group: `packages/inbox/src/outcomes`, `packages/core/src/state-machine`.
 
 ## 1. Today
@@ -76,3 +76,10 @@ Recommendation: build A. List B for cole as "per-application plus tags for exact
 - D-16: no new text column, and the matcher's inputs are dropped after the call.
 - RLS: the candidates are read under the user's own transaction, so no cross-user read is possible.
 - S3: none involved.
+
+## 8. Approval conditions (watchdog, #491)
+
+1. **Same-vendor spoofing.** Any employer on Greenhouse can send mail through Greenhouse with aligned DKIM. A hostile poster could send a "rejection from Acme" that moves the user's real Acme application. Exactly-one-match plus the vendor match limits this but does not stop it. Part 1 records this as an abuse case in the register, rated Low, with undo plus a notice as the control. **A company-name conflict is no match:** when the From display name names one company and the subject names another, the matcher returns `none` (`why: 'company_conflict'`), with a test.
+2. **Every automatic transition notifies the user, with an undo action.** `rejected` above all is never silent. The existing status notifications (`acknowledged`, `assessment`, `rejected`) carry an undo link for transitions made by `system:email_outcome`. `interview_requested` uses the interview kind. If a new kind is needed, it follows the checklist for adding a notification kind.
+3. **Everything downstream is undoable for 30 days.** Nothing irreversible may hang off a `system:email_outcome` transition: no ghost timer, follow-up reminder, retention clock or draft cleanup that cannot be put back. E7's undo restores the earlier state and its reminders, and a test pins this.
+4. **ghosted as a from-state.** The state machine allows `interview_requested`, `rejected` and `withdraw` from `ghosted`. It does not allow `acknowledge`, `assessment_received` or `offer_received`. So a late `auto_ack` on a ghosted application links the message and changes nothing (E6), and a late interview or rejection email does move it. Tests pin both.
