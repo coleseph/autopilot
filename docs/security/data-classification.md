@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-107 tables, 1171 columns: 5 S3, 75 S2, 664 S1, 427 S0.
+107 tables, 1174 columns: 5 S3, 75 S2, 667 S1, 427 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -61,7 +61,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`saved_links`](#saved_links) | Discovery | user | yes | S1 | T-408 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`matches`](#matches) | Matching | user | yes | S1 | T-309 | until job closes + 1 year |
 | [`posting_reports`](#posting_reports) | Matching | user | yes | S1 | T-301 | with the job |
-| [`posting_report_flags`](#posting_report_flags) | Matching | global | no | S0 | T-301 | with the job |
+| [`posting_report_flags`](#posting_report_flags) | Matching | global | no | S1 | T-301 | with the job |
 | [`applications`](#applications) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_events`](#application_events) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`artifacts`](#artifacts) | Applying | user | yes | S2 | T-411 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -936,6 +936,9 @@ CO-16 part 1 counter; holds no user id.
 | `auto_flagged_at` | S0 |  | set when the automatic score flags the posting; the feed hides it until cleared |
 | `auto_cleared_at` | S0 |  | set when a reviewer clears the automatic flag; the same content is not flagged again |
 | `auto_content_hash` | S0 |  | the posting content hash that was flagged |
+| `auto_cleared_by` | S1 |  | staff member who cleared the automatic flag (support_clear_posting_flag); meaningful only while auto_cleared_at is set |
+| `auto_cleared_ref` | S1 |  | support ticket reference of that clear |
+| `auto_cleared_reason` | S1 |  | closed-list reason code of that clear |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

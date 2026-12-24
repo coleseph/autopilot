@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'f600cb347dddcaef37fee0cfad998c2d1f0bf1186047a0bcacb620293d5094b1';
+export const REGISTER_HASH = 'ba6ba3489daa3bc5c63cc65cd6a57aee47d0159f47d0f780fbf3faa707810a99';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -790,6 +790,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'portfolio_sites.updated_at': { cls: 'S1', flags: '' },
   'portfolio_sites.user_id': { cls: 'S1', flags: '' },
   'posting_report_flags.auto_cleared_at': { cls: 'S0', flags: '' },
+  'posting_report_flags.auto_cleared_by': { cls: 'S1', flags: '' },
+  'posting_report_flags.auto_cleared_reason': { cls: 'S1', flags: '' },
+  'posting_report_flags.auto_cleared_ref': { cls: 'S1', flags: '' },
   'posting_report_flags.auto_content_hash': { cls: 'S0', flags: '' },
   'posting_report_flags.auto_flagged_at': { cls: 'S0', flags: '' },
   'posting_report_flags.auto_signals': { cls: 'S0', flags: '' },

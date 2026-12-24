@@ -1,13 +1,9 @@
 'use server';
 
+import { signerFor } from '../../../lib/client-assertion.js';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import {
-  clientIpOf,
-  kindFromQuery,
-  sendUnsubscribe,
-  TOKEN_PATTERN,
-} from '../../../lib/notify-api.js';
+import { kindFromQuery, sendUnsubscribe, TOKEN_PATTERN } from '../../../lib/notify-api.js';
 
 /**
  * Public. POST only (a server action): a mail client that prefetches the link cannot unsubscribe
@@ -22,7 +18,7 @@ export async function unsubscribeAction(form: FormData): Promise<void> {
     token,
     kind,
     undefined,
-    clientIpOf(await headers()),
+    signerFor(await headers()),
   );
   redirect(`/u/${token}?k=${kind}&result=${res}`);
 }

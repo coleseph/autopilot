@@ -1,0 +1,146 @@
+{
+  "apps/admin": {
+    "purpose": "Support console: audited, ticketed staff actions with no standing data access (T-512)",
+    "mayImport": ["ats-core", "config", "contracts", "db", "observability"]
+  },
+  "apps/api": {
+    "purpose": "Fastify API: routes, services, repositories; the only writer of user data",
+    "mayImport": [
+      "agents",
+      "ats-adapters",
+      "ats-core",
+      "billing",
+      "config",
+      "contracts",
+      "core",
+      "crypto",
+      "db",
+      "documents",
+      "files",
+      "inbox",
+      "intents",
+      "kv",
+      "observability"
+    ]
+  },
+  "apps/extension": {
+    "purpose": "MV3 browser extension: content scripts per ATS and the review panel; never submits",
+    "mayImport": ["ats-adapters", "ats-core", "contracts"]
+  },
+  "apps/mobile": {
+    "purpose": "Expo (React Native) phone app: a viewing and approving companion, never submits an application (T-903)",
+    "mayImport": ["contracts", "core"]
+  },
+  "apps/runner": {
+    "purpose": "Headless-browser runner for the Auto lane (off by default) and the soak harness",
+    "mayImport": ["ats-adapters", "ats-core", "contracts"]
+  },
+  "apps/web": {
+    "purpose": "Next.js UI: renders and forwards to the API; no business logic (ADR-0029)",
+    "mayImport": ["contracts", "core", "db", "llm-gateway", "observability", "ui"]
+  },
+  "apps/workers": {
+    "purpose": "Worker processes per role: discovery, enrichment, matching, drafting, inbox, privacy, billing",
+    "mayImport": [
+      "agents",
+      "ats-adapters",
+      "ats-core",
+      "billing",
+      "config",
+      "contracts",
+      "core",
+      "crypto",
+      "db",
+      "documents",
+      "evals",
+      "files",
+      "inbox",
+      "intents",
+      "kv",
+      "llm-gateway",
+      "observability",
+      "sources",
+      "speech"
+    ]
+  },
+  "packages/agents": {
+    "purpose": "Draft-only agents (outreach and others) with kill switches and per-run budgets",
+    "mayImport": ["config", "core", "db", "llm-gateway", "observability", "sources"]
+  },
+  "packages/ats-adapters": {
+    "purpose": "Per-ATS adapters (Greenhouse, Lever, Ashby): form parsing and field mapping",
+    "mayImport": ["ats-core", "core"]
+  },
+  "packages/ats-core": {
+    "purpose": "Adapter interface, FormSchema, field mapping and the runtime-agnostic fill plan",
+    "mayImport": ["core"]
+  },
+  "packages/billing": {
+    "purpose": "Plans, entitlements, usage metering and Stripe event handling",
+    "mayImport": []
+  },
+  "packages/config": {
+    "purpose": "Environment parsing and the shared boot configuration schema",
+    "mayImport": []
+  },
+  "packages/contracts": {
+    "purpose": "Zod schemas, generated OpenAPI and the typed client: the shared language",
+    "mayImport": []
+  },
+  "packages/core": {
+    "purpose": "Pure domain logic: state machine, policy engine, scoring, provenance validator",
+    "mayImport": ["contracts"]
+  },
+  "packages/crypto": {
+    "purpose": "Envelope encryption, the KMS client, key rings and redaction",
+    "mayImport": []
+  },
+  "packages/db": {
+    "purpose": "Drizzle schema per domain, migrations, RLS policies, transactions and repositories",
+    "mayImport": ["contracts", "core", "crypto"]
+  },
+  "packages/documents": {
+    "purpose": "Deterministic resume and cover-letter rendering from approved facts",
+    "mayImport": ["core"]
+  },
+  "packages/evals": {
+    "purpose": "Offline evaluation harness and golden sets for the model routes",
+    "mayImport": ["agents", "core", "llm-gateway"]
+  },
+  "packages/files": {
+    "purpose": "Upload handling: type sniffing, scanning and bounded text extraction",
+    "mayImport": ["ats-core"]
+  },
+  "packages/inbox": {
+    "purpose": "Email triage: classifier, rules, linking to applications and undo",
+    "mayImport": ["contracts", "crypto", "db", "llm-gateway", "observability"]
+  },
+  "packages/intents": {
+    "purpose": "Question Intent Library: taxonomy, lexicon and matcher",
+    "mayImport": ["core", "db", "llm-gateway"]
+  },
+  "packages/kv": {
+    "purpose": "Shared key-value store (Valkey) for auth state and rate limits, fail-closed",
+    "mayImport": ["contracts"]
+  },
+  "packages/llm-gateway": {
+    "purpose": "The only path to any model: routing, prompts, caching, budgets, ledger, replay",
+    "mayImport": ["db", "observability"]
+  },
+  "packages/observability": {
+    "purpose": "OpenTelemetry setup, the redacting logger and the audit writer",
+    "mayImport": ["contracts", "db"]
+  },
+  "packages/sources": {
+    "purpose": "Discovery connectors, the crawler policy and the job resolver",
+    "mayImport": ["contracts", "kv"]
+  },
+  "packages/speech": {
+    "purpose": "Speech-to-text and text-to-speech ports for interview practice",
+    "mayImport": []
+  },
+  "packages/ui": {
+    "purpose": "Design-system components",
+    "mayImport": []
+  }
+}

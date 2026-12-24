@@ -67,18 +67,17 @@ async function loadRow(tx: Tx, userId: string, id: string): Promise<ProfileRow> 
 }
 
 async function toProfile(tx: Tx, row: ProfileRow): Promise<Profile> {
-  const [titles, variants] = await Promise.all([
-    tx
-      .select()
-      .from(profileTitles)
-      .where(eq(profileTitles.profileId, row.id))
-      .orderBy(asc(profileTitles.priority), asc(profileTitles.createdAt)),
-    tx
-      .select()
-      .from(profileResumeVariants)
-      .where(eq(profileResumeVariants.profileId, row.id))
-      .orderBy(asc(profileResumeVariants.createdAt)),
-  ]);
+  // One query at a time: a transaction has one client (T-807).
+  const titles = await tx
+    .select()
+    .from(profileTitles)
+    .where(eq(profileTitles.profileId, row.id))
+    .orderBy(asc(profileTitles.priority), asc(profileTitles.createdAt));
+  const variants = await tx
+    .select()
+    .from(profileResumeVariants)
+    .where(eq(profileResumeVariants.profileId, row.id))
+    .orderBy(asc(profileResumeVariants.createdAt));
   const ids = titles.flatMap((t) => (t.titleId ? [t.titleId] : []));
   const names = new Map<string, string>();
   if (ids.length > 0) {
@@ -258,12 +257,20 @@ async function duplicate(tx: Tx, c: ProfileCtx, id: string): Promise<Profile> {
 }
 
 async function copyChildren(tx: Tx, userId: string, from: string, to: string): Promise<void> {
-  const [titles, variants, prefs, overrides] = await Promise.all([
-    tx.select().from(profileTitles).where(eq(profileTitles.profileId, from)),
-    tx.select().from(profileResumeVariants).where(eq(profileResumeVariants.profileId, from)),
-    tx.select().from(profilePreferences).where(eq(profilePreferences.profileId, from)),
-    tx.select().from(profileAnswerOverrides).where(eq(profileAnswerOverrides.profileId, from)),
-  ]);
+  // One query at a time: a transaction has one client (T-807).
+  const titles = await tx.select().from(profileTitles).where(eq(profileTitles.profileId, from));
+  const variants = await tx
+    .select()
+    .from(profileResumeVariants)
+    .where(eq(profileResumeVariants.profileId, from));
+  const prefs = await tx
+    .select()
+    .from(profilePreferences)
+    .where(eq(profilePreferences.profileId, from));
+  const overrides = await tx
+    .select()
+    .from(profileAnswerOverrides)
+    .where(eq(profileAnswerOverrides.profileId, from));
   if (titles.length)
     await tx.insert(profileTitles).values(
       titles.map((t) => ({
@@ -422,7 +429,9 @@ export function createProfilesService(opts: ProfilesServiceOptions = {}): Profil
             : and(eq(profiles.userId, userId), isNull(profiles.archivedAt)),
         )
         .orderBy(asc(profiles.createdAt), asc(profiles.id));
-      return Promise.all(rows.map((r) => toProfile(db(tx), r)));
+      const out: Profile[] = [];
+      for (const r of rows) out.push(await toProfile(db(tx), r)); // one at a time (T-807)
+      return out;
     },
     get: async (tx, userId, id) => toProfile(db(tx), await loadRow(db(tx), userId, id)),
     create: (tx, c, input) =>

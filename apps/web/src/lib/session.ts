@@ -29,8 +29,8 @@ export function registerSessionSource(source: SessionSource): void {
 export const getSession = cache(async (): Promise<Session | null> => {
   const source = (globalThis as Holder)[KEY];
   if (source) return source();
-  const { apiOrigin, cookieHeader } = await serverDeps();
-  return fetchSession({ apiOrigin, cookieHeader });
+  const { apiOrigin, cookieHeader, sign } = await serverDeps();
+  return fetchSession({ apiOrigin, cookieHeader, ...(sign ? { sign } : {}) });
 });
 
 /** Redirects to /login when there is no session. Use in every authenticated layout and action. */
@@ -42,13 +42,4 @@ export async function requireSession(): Promise<Session> {
   return session;
 }
 
-/**
- * Test sessions for browser tests only. Needs both the opt-in flag and an explicit non-prod
- * environment name; an unset or unknown AUTOPILOT_ENV never enables it.
- */
-export function e2eSessionAllowed(env: Readonly<Record<string, string | undefined>>): boolean {
-  return (
-    env.AUTOPILOT_E2E_SESSION === '1' &&
-    (env.AUTOPILOT_ENV === 'test' || env.AUTOPILOT_ENV === 'local')
-  );
-}
+export { e2eSessionAllowed } from './e2e-session.js';
