@@ -49,7 +49,20 @@ export default defineConfig({
             'apps/web/e2e/**',
             '**/*.system.test.ts',
             'packages/app-client/**',
+            'infra/**',
           ],
+        },
+      },
+      {
+        // The infra tests synthesise the whole CDK app, often inside a test, which takes seconds on
+        // a busy runner: the same 60 s bound as infra/vitest.config.ts, which the infra job uses.
+        test: {
+          name: 'infra',
+          setupFiles: ['tools/test/otel-setup.ts'],
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
+          include: ['infra/**/*.test.ts'],
+          exclude,
         },
       },
       {

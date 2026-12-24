@@ -36,6 +36,8 @@ export interface IdentityStore {
    * Null when the user row is gone or marked deleted.
    */
   accountStatus(userId: string): Promise<AccountStatus | null>;
+  /** The provider user id of our user, or null when the row is gone (T-906: phone session routes). */
+  providerUserIdOf(userId: string): Promise<string | null>;
 }
 
 export type RotateOutcome =

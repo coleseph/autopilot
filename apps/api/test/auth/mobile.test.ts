@@ -309,7 +309,8 @@ describe('T-901 audience separation and revoke (T4, T5)', () => {
   it('a mobile token is refused on routes that do not list mobile', async () => {
     const stack = await makeStack();
     const { tokens } = await pairPhone(stack);
-    const web = await request(stack, new Jar(), 'GET', '/v1/auth/devices', {
+    // Web Push stays web only (T-934 adds the app's own push route).
+    const web = await request(stack, new Jar(), 'GET', '/v1/notifications/vapid-public-key', {
       bearer: tokens.accessToken,
     });
     expect(web.statusCode).toBe(403);
