@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import {
   KNOWN_GAPS,
+  KNOWN_UNWIRED_HOOKS,
   checkFactories,
+  checkHooks,
   factoriesIn,
   findDeadFactories,
+  findUnwiredHooks,
   isTestFile,
   loadSources,
 } from './dead-factories.ts';
@@ -47,5 +50,62 @@ describe('dead-factory check (T-701 AC 4)', () => {
     const dead = findDeadFactories(repo).map((d) => d.name);
     expect(dead).toEqual(expect.arrayContaining(Object.keys(KNOWN_GAPS)));
     expect(checkFactories(findDeadFactories(repo))).toEqual([]);
+  });
+});
+
+describe('unwired optional hooks (T-803 AC 3)', () => {
+  const service = `export interface PrivacyServiceOptions {
+  data: unknown;
+  /** Revokes every web session of the user. */
+  revokeSessions?: (userId: string) => Promise<void>;
+  readonly onStale?: (count: number) => void;
+  now?: () => Date;
+}`;
+  const planted = new Map([
+    ['apps/api/src/privacy/service.ts', service],
+    ['apps/api/src/compose.ts', 'createPrivacyService({ data, now });'],
+  ]);
+
+  it('finds an optional function hook that no composition root supplies (the F-28 shape)', () => {
+    expect(findUnwiredHooks(planted).map((h) => h.key)).toEqual([
+      'PrivacyServiceOptions.now',
+      'PrivacyServiceOptions.onStale',
+      'PrivacyServiceOptions.revokeSessions',
+    ]);
+    expect(checkHooks(findUnwiredHooks(planted), {})).toEqual([
+      expect.stringContaining('PrivacyServiceOptions.now is optional'),
+      expect.stringContaining('PrivacyServiceOptions.onStale is optional'),
+      expect.stringContaining('PrivacyServiceOptions.revokeSessions is optional'),
+    ]);
+  });
+
+  it('passes once a root supplies the hook, or the member is required, and ignores test files', () => {
+    const wired = new Map(planted);
+    wired.set(
+      'apps/api/src/compose.ts',
+      'createPrivacyService({ data, now, revokeSessions: revoker, onStale, });',
+    );
+    expect(findUnwiredHooks(wired)).toEqual([]);
+    const required = new Map(planted);
+    required.set(
+      'apps/api/src/privacy/service.ts',
+      'export interface PrivacyServiceOptions {\n  revokeSessions: (userId: string) => Promise<void>;\n}',
+    );
+    expect(findUnwiredHooks(required)).toEqual([]);
+    const test = new Map([['apps/api/src/privacy/service.test.ts', service]]);
+    expect(findUnwiredHooks(test)).toEqual([]);
+  });
+
+  it('fails on a waiver whose hook is wired or gone, so the list only shrinks', () => {
+    expect(checkHooks([], { 'PrivacyServiceOptions.revokeSessions': 'T-803' })).toEqual([
+      'PrivacyServiceOptions.revokeSessions is wired or gone: remove it from KNOWN_UNWIRED_HOOKS',
+    ]);
+  });
+
+  it('passes on this repository: every optional hook is supplied or waived with a reason', () => {
+    const repo = loadSources(fileURLToPath(new URL('../../', import.meta.url)));
+    expect(checkHooks(findUnwiredHooks(repo))).toEqual([]);
+    for (const reason of Object.values(KNOWN_UNWIRED_HOOKS))
+      expect(reason.length).toBeGreaterThan(10);
   });
 });

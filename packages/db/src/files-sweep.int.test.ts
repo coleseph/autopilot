@@ -13,8 +13,14 @@ import {
   listStalledScans,
   requeueStalledScans,
 } from './files-sweep.js';
-import { createDataAccess, type DataAccess } from './index.js';
-import { asRole, createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import { type DataAccess } from './index.js';
+import {
+  asRole,
+  createTestDatabase,
+  DATABASE_URL,
+  loginDataAccess,
+  type TestDatabase,
+} from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-716 files sweep storage', () => {
   let tdb: TestDatabase;
@@ -48,10 +54,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-716 files sweep storage', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
       user,
       'wos_fs',

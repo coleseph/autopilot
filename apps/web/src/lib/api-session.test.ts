@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apiOrigin, sameOrigin } from './api-origin.js';
-import { fetchSession, forwardedCookies } from './api-session.js';
+import { fetchSession, forwardedCookies, SessionUnavailableError } from './api-session.js';
 
 const ID = '0190f000-0000-7000-8000-00000000000a';
 const json = (body: unknown, status = 200) =>
@@ -71,15 +71,12 @@ describe('fetchSession', () => {
     expect(session?.linkPending).toBe(true);
   });
 
-  it('fails closed: no API, no cookie, 401, outage, bad body and extension audience all mean no session', async () => {
+  it('fails closed: no API, no cookie, 401, bad body and extension audience all mean no session', async () => {
     const base = { apiOrigin: 'http://api.test', cookieHeader };
     const unauth = { error: { code: 'unauthenticated', message: 'no', requestId: 'r' } };
     expect(await fetchSession({ ...base, apiOrigin: undefined })).toBeNull();
     expect(await fetchSession({ ...base, cookieHeader: 'other=1' })).toBeNull();
     expect(await fetchSession({ ...base, fetch: () => json(unauth, 401) })).toBeNull();
-    expect(
-      await fetchSession({ ...base, fetch: () => Promise.reject(new Error('down')) }),
-    ).toBeNull();
     expect(await fetchSession({ ...base, fetch: () => json({ nope: true }) })).toBeNull();
     expect(
       await fetchSession({
@@ -88,6 +85,38 @@ describe('fetchSession', () => {
           json({ userId: ID, audience: 'extension', stepUpFresh: false, linkPending: false }),
       }),
     ).toBeNull();
+  });
+
+  it('tells "rate limited" and "API unavailable" apart from "signed out" (T-801)', async () => {
+    const base = { apiOrigin: 'http://api.test', cookieHeader };
+    const body = (code: string) => ({ error: { code, message: 'x', traceId: 'r' } });
+    // Signed out stays null: 401, and any other client error grants nothing either.
+    expect(
+      await fetchSession({ ...base, fetch: () => json(body('unauthenticated'), 401) }),
+    ).toBeNull();
+    expect(await fetchSession({ ...base, fetch: () => json(body('forbidden'), 403) })).toBeNull();
+    // A limit, an outage or a network failure is not a statement about the session: it throws,
+    // so the caller shows a retry state and neither redirects to sign-in nor grants access.
+    for (const res of [
+      () => json(body('rate_limited'), 429),
+      () => json(body('internal'), 500),
+      () => json(body('unavailable'), 503),
+    ]) {
+      await expect(fetchSession({ ...base, fetch: res })).rejects.toBeInstanceOf(
+        SessionUnavailableError,
+      );
+    }
+    await expect(
+      fetchSession({ ...base, fetch: () => Promise.reject(new Error('down')) }),
+    ).rejects.toBeInstanceOf(SessionUnavailableError);
+    // A load balancer's own 429 or 502 page is not JSON; it is still a limit or an outage.
+    const html = (status: number) => () => Promise.resolve(new Response('<html>', { status }));
+    await expect(fetchSession({ ...base, fetch: html(429) })).rejects.toMatchObject({
+      reason: 'rate_limited',
+    });
+    await expect(fetchSession({ ...base, fetch: html(502) })).rejects.toMatchObject({
+      reason: 'unavailable',
+    });
   });
 
   it('forwardedCookies drops everything that is not an app cookie', () => {

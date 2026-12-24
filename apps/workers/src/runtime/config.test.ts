@@ -1,7 +1,7 @@
 /** T-701 part 1b worker boot config: role requirements, groups, prod refusal, value-free errors. */
 import { ConfigError, formatConfigError } from '@autopilot/config';
 import { describe, expect, it } from 'vitest';
-import { devEnv, fakeStripeKey, stagingEnv } from './__fixtures__/env.js';
+import { devEnv, fakeStripeKey, GMAIL_ENV, stagingEnv } from './__fixtures__/env.js';
 import { loadWorkerConfig, ROLE_REQUIRED_OUTSIDE_DEV, WORKER_GROUPS } from './config.js';
 
 const issuesOf = (env: Record<string, string | undefined>) => {
@@ -40,9 +40,10 @@ describe('worker boot config (T-701 AC 3)', () => {
   it('a complete staging environment passes for each role', () => {
     expect(issuesOf(stagingEnv('general'))).toEqual([]);
     expect(issuesOf(stagingEnv('privacy'))).toEqual([]);
+    expect(issuesOf(stagingEnv('gmail'))).toEqual([]);
   });
 
-  it.each(['general', 'privacy'] as const)(
+  it.each(['general', 'privacy', 'gmail'] as const)(
     'staging %s refuses every missing role requirement, by name',
     (role) => {
       for (const k of ROLE_REQUIRED_OUTSIDE_DEV[role]) {
@@ -63,12 +64,14 @@ describe('worker boot config (T-701 AC 3)', () => {
   it('groups are all-or-nothing', () => {
     const full = stagingEnv('general');
     const privacy = stagingEnv('privacy');
+    const gmail = stagingEnv('gmail');
     // The staging fixture leaves board crawling off; give the crawl group a value here.
     const crawl: Record<string, string> = { CRAWL_KV_URL: 'redis://127.0.0.1:6379' };
-    for (const [, keys] of Object.entries(WORKER_GROUPS)) {
+    for (const [group, keys] of Object.entries(WORKER_GROUPS)) {
       const [first, ...rest] = keys;
-      const value = full[first] ?? privacy[first] ?? crawl[first];
-      const out = paths({ ...devEnv('general'), AWS_REGION: 'us-east-1', [first]: value });
+      const value = full[first] ?? privacy[first] ?? gmail[first] ?? crawl[first];
+      const role = group === 'gmail' ? 'gmail' : 'general';
+      const out = paths({ ...devEnv(role), AWS_REGION: 'us-east-1', [first]: value });
       for (const k of rest) expect(out).toContain(k);
     }
   });
@@ -114,6 +117,21 @@ describe('worker boot config (T-701 AC 3)', () => {
   it('the privacy role is not held to the Gmail sync or Stripe billing groups', () => {
     const env = { ...stagingEnv('privacy'), STRIPE_BILLING_HMAC_KEYS: undefined };
     expect(issuesOf({ ...env, GOOGLE_OAUTH_CLIENT_ID: 'client-0123456789' })).toEqual([]);
+  });
+
+  it('the Gmail settings and the credentials key belong to the gmail role only (CO-18)', () => {
+    const general = { ...stagingEnv('general'), ...GMAIL_ENV };
+    expect(paths(general).sort()).toEqual(Object.keys(GMAIL_ENV).sort());
+    for (const k of Object.keys(GMAIL_ENV))
+      expect(issuesOf(general).find((i) => i.path === k)?.message).toBe(
+        'is for the gmail role only (CO-18)',
+      );
+    // The gmail role calls the classifier and embeds nothing: no Voyage key, but live outside dev.
+    expect(issuesOf(stagingEnv('gmail'))).toEqual([]);
+    expect(paths({ ...stagingEnv('gmail'), LLM_MODE: 'replay' })).toContain('LLM_MODE');
+    expect(paths({ ...stagingEnv('gmail'), ANTHROPIC_API_KEY: undefined })).toContain(
+      'ANTHROPIC_API_KEY',
+    );
   });
 
   it('live Stripe keys only in prod; AUTOPILOT_ENV must equal ENV', () => {

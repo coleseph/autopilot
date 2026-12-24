@@ -7,10 +7,15 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { applyTransition } from './applications.js';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import { observeReviewReady, type ReviewReadyLane } from './review-ready.js';
 import { afterCommit, withUserTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('accept-to-review latency (T-718 §4.1)', () => {
   let tdb: TestDatabase;
@@ -45,7 +50,7 @@ describe.skipIf(DATABASE_URL === undefined)('accept-to-review latency (T-718 §4
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
     await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
       user,
       `w_${user}`,

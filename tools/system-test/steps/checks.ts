@@ -52,12 +52,15 @@ const IDENTITY_TERMS = [
   'passport',
 ];
 
-/** S3 value columns (enc_*) from the register, plus the identity terms. */
+/**
+ * The register's S3 value columns, plus the identity terms. A pointer column (flag `P`, such as
+ * `file_id`) holds an id, not the value, so it is left out, as gen-s3-fields.py does.
+ */
 export function s3FieldNames(): readonly string[] {
   const cols = Object.entries(COLUMNS)
-    .filter(([, c]) => c.cls === 'S3')
+    .filter(([, c]) => c.cls === 'S3' && !c.flags.includes('P'))
     .map(([key]) => key.split('.')[1] ?? '')
-    .filter((name) => name.startsWith('enc_'));
+    .filter((name) => name !== '');
   return [...new Set([...cols, ...IDENTITY_TERMS])].sort();
 }
 

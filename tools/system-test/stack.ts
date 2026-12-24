@@ -13,7 +13,7 @@
  * Database logins (T-728 part 3, design section 5): `logins` gives each service its own
  * deployed-shaped login (NOSUPERUSER, NOBYPASSRLS, a member of its group role only), as the
  * runbook db-iam.md table assigns them: api the app login, the general worker the worker login,
- * the privacy worker the privacy login. A superuser connection would hide a failed
+ * the privacy worker the privacy login, the gmail worker the gmail login (CO-18). A superuser connection would hide a failed
  * `SET ROLE autopilot_app` and bypass RLS for any query that sets no role. `databaseUrl` stays
  * the fallback for a process the map leaves out.
  */
@@ -53,7 +53,8 @@ export const GMAIL_ENV = {
     GMAIL_PUSH_SERVICE_ACCOUNT: 'gmail-push@fixture-project.iam.gserviceaccount.com',
     GMAIL_PUSH_SUBSCRIPTION: 'projects/fixture-project/subscriptions/gmail-push',
   },
-  general: {
+  // CO-18: only the gmail worker role holds the Gmail group; the general worker refuses it.
+  gmail: {
     GOOGLE_OAUTH_CLIENT_ID: 'fixture-client-id.apps.fixture.test',
     GOOGLE_OAUTH_CLIENT_SECRET: 'fixture-client-secret-0001',
     GMAIL_REDIRECT_URI: 'http://localhost:3000/settings/inbox/callback',
@@ -61,11 +62,32 @@ export const GMAIL_ENV = {
   },
 } as const;
 
+/** The gmail worker's health port: next to the dev stack's two workers. */
+export const GMAIL_HEALTH_PORT = 8093;
+
+/**
+ * The dev stack runs no gmail worker (it has no Gmail settings, and the gmail role refuses to boot
+ * without them). The system test turns Gmail on, so it adds one: the general worker's command and
+ * base env as role gmail, started with the privacy worker once general has set up DBOS (CO-18).
+ */
+function withGmailWorker(specs: ProcessSpec[]): ProcessSpec[] {
+  const general = specs.find((s) => s.name === 'general');
+  if (general === undefined) return specs;
+  const gmail: ProcessSpec = {
+    ...general,
+    name: 'gmail',
+    env: { ...general.env, WORKER_ROLE: 'gmail', HEALTH_PORT: String(GMAIL_HEALTH_PORT) },
+    ready: `http://127.0.0.1:${String(GMAIL_HEALTH_PORT)}/readyz`,
+    stage: 2,
+  };
+  return [...specs, gmail];
+}
+
 /** Adds the system-test settings to the dev-stack specs. Pure, so it is unit-tested. */
 export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
   const { secrets } = mergeSecrets('');
   const scale = String(opts.scheduleScale ?? 600);
-  return stackSpecs(opts.databaseUrl, secrets)
+  return withGmailWorker(stackSpecs(opts.databaseUrl, secrets))
     .filter((s) => !(opts.skip ?? []).includes(s.name))
     .map((spec) => {
       const env: Record<string, string> = {
@@ -82,9 +104,12 @@ export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
         env.FIXTURE_NETWORK_ORIGIN = opts.fixtureOrigin;
         env.DEV_OBJECT_DIR = opts.objectDir;
       }
-      if (spec.name === 'general' || spec.name === 'privacy') env.SCHEDULE_SCALE = scale;
+      if (spec.name === 'general' || spec.name === 'privacy' || spec.name === 'gmail')
+        env.SCHEDULE_SCALE = scale;
       // D8: the Gmail group on, pointed at the fixture Google (FIXTURE_NETWORK_ORIGIN routes it).
-      if (spec.name === 'api' || spec.name === 'general') Object.assign(env, GMAIL_ENV[spec.name]);
+      if (spec.name === 'api' || spec.name === 'gmail') Object.assign(env, GMAIL_ENV[spec.name]);
+      // D12': the gmail worker's mail classifier uses the same deterministic responders.
+      if (spec.name === 'gmail') env.LLM_MODE = 'scripted';
       if (spec.name === 'general') {
         env.RESUME_EXTRACT_LOCAL = '1';
         // D12': deterministic responders instead of replay (fixtures/llm-script).

@@ -52,12 +52,14 @@ export function fromListItem(a: ApplicationListItem): PipelineApplication {
     strengthParts: [],
     timeline: [],
     emails: [],
+    postingUnderReview: false,
   };
 }
 
 export function fromDetail(d: ApplicationDetailView): PipelineApplication {
   return {
     ...fromListItem(d),
+    postingUnderReview: d.postingUnderReview,
     strengthParts: d.strengthParts.map((p) => ({ label: PART_LABEL[p.key], score: p.score })),
     timeline: d.timeline.map((e) => ({
       at: e.at,

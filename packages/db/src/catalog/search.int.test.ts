@@ -5,11 +5,16 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from '../client.js';
+import type { Database } from '../client.js';
 import { importTitleCatalog } from '../seed/titles/import.js';
 import { readOnetTitles } from '../seed/titles/onet.js';
 import { withUserTx } from '../tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '../__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from '../__tests__/db.js';
 import { searchTitles } from './search.js';
 
 /** A small O*NET sample so ranking is exercised against mixed sources. */
@@ -92,7 +97,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-201 title catalog (Postgres)', ()
 
   beforeAll(async () => {
     db = await createTestDatabase();
-    drizzleDb = createDatabase(db.pool);
+    drizzleDb = await loginDatabase(db, 'app');
     const onet = readOnetTitles({ occupations: OCCUPATIONS, alternate: ALTERNATE });
     await importTitleCatalog(db.pool, onet);
   });

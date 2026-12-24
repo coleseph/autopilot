@@ -14,10 +14,15 @@ import {
 } from '@autopilot/crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDataAccess, type DataAccess } from '../access.js';
+import { type DataAccess } from '../access.js';
 import { createWrappedKeyStore } from '../keys.js';
 import { answers } from '../schema/answers.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '../__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  loginDataAccess,
+  type TestDatabase,
+} from '../__tests__/db.js';
 import { decryptField, encryptField } from './encrypted.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-104 field-level encryption in Postgres', () => {
@@ -40,10 +45,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-104 field-level encryption in Pos
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    access = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 2,
-    });
+    access = await loginDataAccess(tdb, 'worker', { max: 2 });
     kms = new LocalKms();
     wrappingKeyId = kms.createKey();
     ring = newRing();

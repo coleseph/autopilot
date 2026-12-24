@@ -17,7 +17,7 @@ import {
 import { loadApplicationDraft, saveApplicationDraft } from './application-drafts.js';
 import { recordUsage } from './billing.js';
 import { saveDraftEdit } from './review-actions.js';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import { claimOutbox, enqueueOutbox, markOutboxDelivered, markOutboxFailed } from './outbox.js';
 import { withSystemTx, withUserTx } from './tx.js';
 import {
@@ -26,6 +26,7 @@ import {
   insertTestSnapshot,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 function code(err: unknown): string | undefined {
@@ -36,6 +37,8 @@ function code(err: unknown): string | undefined {
 describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', () => {
   let tdb: TestDatabase;
   let db: Database;
+  // System scopes run on the worker login: the app login cannot SET ROLE autopilot_worker.
+  let wdb: Database;
   const user = randomUUID();
   const actor = `user:${user}` as const;
   const trace = { traceId: 'a'.repeat(32) };
@@ -58,7 +61,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
+    wdb = await loginDatabase(tdb, 'worker');
     await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
       user,
       `w_${user}`,
@@ -628,7 +632,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
 
   describe('outbox', () => {
     const drain = <T>(fn: Parameters<typeof withSystemTx<T>>[2]) =>
-      withSystemTx(db, { scope: 'outbox_drain', reason: 'test', traceId: 't' }, fn);
+      withSystemTx(wdb, { scope: 'outbox_drain', reason: 'test', traceId: 't' }, fn);
 
     it('dedupes on the idempotency key and rejects non-id payload fields', async () => {
       const key = `k-${randomUUID()}`;

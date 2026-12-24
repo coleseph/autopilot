@@ -12,7 +12,7 @@ import {
   reconcileAuditExport,
   type AuditExportStream,
 } from './audit-export.js';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import { withSystemTx } from './tx.js';
 import {
   asRole,
@@ -20,6 +20,7 @@ import {
   DATABASE_URL,
   sqlState,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 const SHA = 'a'.repeat(64);
@@ -87,7 +88,7 @@ describe.skipIf(DATABASE_URL === undefined)('audit export (CO-20)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'worker');
     for (const [i, id] of [alice, bob].entries())
       await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,

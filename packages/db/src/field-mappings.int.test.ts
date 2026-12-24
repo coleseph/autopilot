@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase } from './client.js';
+import {} from './client.js';
 import { lookupFieldMappings, recordFieldMapping } from './field-mappings.js';
 import { withSystemTx } from './tx.js';
 import {
@@ -13,6 +13,7 @@ import {
   sqlState,
   DATABASE_URL,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-405 field_mappings', () => {
@@ -41,9 +42,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-405 field_mappings', () => {
   });
 
   it('records once per signature and never overwrites', async () => {
-    const db = createDatabase(tdb.pool);
+    const wdb = await loginDatabase(tdb, 'worker');
     const sig = 'greenhouse:v1:single:how did you hear about us:abcd1234';
-    await withSystemTx(db, req, async (tx) => {
+    await withSystemTx(wdb, req, async (tx) => {
       expect(
         await recordFieldMapping(tx, {
           signature: sig,
@@ -82,9 +83,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-405 field_mappings', () => {
   });
 
   it('rejects out-of-range confidence', async () => {
-    const db = createDatabase(tdb.pool);
+    const wdb = await loginDatabase(tdb, 'worker');
     await expect(
-      withSystemTx(db, req, (tx) =>
+      withSystemTx(wdb, req, (tx) =>
         recordFieldMapping(tx, {
           signature: 's',
           intentKey: 'how_did_you_hear',

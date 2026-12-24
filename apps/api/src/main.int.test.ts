@@ -40,7 +40,8 @@ describe.skipIf(DATABASE_URL === undefined)('API process boot (T-701)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    started = await main(bootEnv(new URL(`/${tdb.name}`, DATABASE_URL).href));
+    // The process boots on a login shaped like the deployed API's, not the superuser (T-702).
+    started = await main(bootEnv(await tdb.loginUrl('app')));
     const addr = started?.app.server.address();
     if (addr === null || addr === undefined || typeof addr === 'string') throw new Error('no port');
     base = `http://127.0.0.1:${String(addr.port)}`;
@@ -213,7 +214,7 @@ describe.skipIf(DATABASE_URL === undefined)('bundled API entry (T-701 AC 1)', ()
     expect(built.status).toBe(0);
     const port = await freePort();
     const env = {
-      ...bootEnv(new URL(`/${tdb.name}`, DATABASE_URL).href),
+      ...bootEnv(await tdb.loginUrl('app')),
       PORT: String(port),
       PATH: process.env['PATH'] ?? '',
     };

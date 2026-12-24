@@ -7,6 +7,7 @@ const SHAPES: readonly (readonly [LoginKind, string])[] = [
   ['app', 'autopilot_app'],
   ['worker', 'autopilot_worker'],
   ['privacy', 'autopilot_worker'],
+  ['gmail', 'autopilot_worker'],
 ];
 
 describe.skipIf(DATABASE_URL === undefined)('throwaway login roles', () => {

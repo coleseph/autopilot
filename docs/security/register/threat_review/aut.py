@@ -17,6 +17,15 @@ REVIEW = {
             "Open: the WorkOS tenant settings (passkeys first, bot protection) are unverified until "
             "cole runs docs/runbooks/auth-staging.md on a real tenant (CO-3). Not claimed: the "
             "new-device sign-in notice, follow-up CO-21.",
+            "T-803 (#519): a deletion request revokes every other web session at the provider, keeps "
+            "the requesting one for status and cancel, and denies the extension pairings it revoked: "
+            "apps/api/src/compose-deletion.int.test.ts 'revokes the other sessions and the extension "
+            "tokens, and keeps the requesting session'. Low residual: with WorkOS a revoked "
+            "session's access token can still verify until it expires (minutes), because the API "
+            "verifies the JWT locally and there is no per-user not-before (only the operator floor). "
+            "A pending_deletion user is limited to the status and cancel routes meanwhile "
+            "(apps/api/test/auth/pending-deletion.test.ts). A per-user floor needs a migration and "
+            "belongs with the T-901 floor work.",
         ],
     },
     "TM-AUT-02": {

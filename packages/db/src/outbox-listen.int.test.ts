@@ -1,8 +1,13 @@
 /** T-711 part 3: enqueueing an outbox row wakes a listening worker; the listener survives a drop. */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDataAccess, type DataAccessHandle } from './access.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import { type DataAccessHandle } from './access.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  loginDataAccess,
+  type TestDatabase,
+} from './__tests__/db.js';
 
 const until = async (check: () => boolean, ms = 5000) => {
   const end = Date.now() + ms;
@@ -19,10 +24,7 @@ describe.skipIf(DATABASE_URL === undefined)('outbox LISTEN/NOTIFY wake (T-711)',
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 3,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 3 });
     await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
       user,
       `w_${user}`,

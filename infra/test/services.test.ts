@@ -3,7 +3,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import {
   SECRET_ENV,
@@ -11,7 +11,8 @@ import {
   secretEnvFor,
   serviceHosts,
 } from '../src/constructs/service-env.js';
-import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
+import { DB_LOGIN_BY_SERVICE, SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
+import { GMAIL_WORKERS_MIN_TASKS } from '../src/stacks/services-stack.js';
 // Deploy-time contract test: the infra package is not a runtime package and reads the apps' own boot
 // validation (dependency-cruiser scans only apps/ and packages/).
 /* eslint-disable no-restricted-imports */
@@ -21,7 +22,14 @@ import { loadWorkerConfig } from '../../apps/workers/src/runtime/config.js';
 import { loadConfig as loadEnvConfig } from '../src/config.js';
 import { SYSTEM_TEST_KEYS } from '../../packages/config/src/system-test.js';
 /* eslint-enable no-restricted-imports */
-import { allStacks, build, RUNNER_CONTEXT, SERVICES_CONTEXT, TEST_CONTEXT } from './helpers.js';
+import {
+  allStacks,
+  build,
+  GMAIL_CONTEXT,
+  RUNNER_CONTEXT,
+  SERVICES_CONTEXT,
+  TEST_CONTEXT,
+} from './helpers.js';
 
 const built = build(SERVICES_CONTEXT);
 const services = built.stacks.dev.services;
@@ -419,7 +427,7 @@ describe('services stack', { timeout: 60_000 }, () => {
       pushSubscription: 'projects/autopilot-gmail/subscriptions/gmail-push',
     };
     const envOf = (
-      svc: 'api' | 'workers' | 'privacyWorkers' | 'admin',
+      svc: 'api' | 'workers' | 'privacyWorkers' | 'gmailWorkers' | 'admin',
       withNotify = false,
       withGmail = false,
     ): Record<string, string> => {
@@ -440,6 +448,25 @@ describe('services stack', { timeout: 60_000 }, () => {
     };
     it('api', () => {
       expect(() => loadBootConfig(envOf('api'))).not.toThrow();
+    });
+    it('each worker role leases twice its most tasks in executor slots (T-702, CO-18)', () => {
+      expect(envOf('workers').WORKER_MAX_SLOTS).toBe('8');
+      expect(envOf('privacyWorkers').WORKER_MAX_SLOTS).toBe('2');
+      expect(envOf('gmailWorkers', false, true).WORKER_MAX_SLOTS).toBe(
+        String(2 * GMAIL_WORKERS_MIN_TASKS),
+      );
+      for (const svc of ['workers', 'privacyWorkers'] as const)
+        expect(() => loadWorkerConfig(envOf(svc))).not.toThrow();
+      expect(() => loadWorkerConfig(envOf('gmailWorkers', false, true))).not.toThrow();
+    });
+    it('each process connects as exactly its own database login (CO-18)', () => {
+      const user = (env: Record<string, string>): string =>
+        decodeURIComponent(new URL(env.DATABASE_URL ?? '').username);
+      expect(user(envOf('api'))).toBe(DB_LOGIN_BY_SERVICE.api);
+      expect(user(envOf('workers'))).toBe(DB_LOGIN_BY_SERVICE.workers);
+      expect(user(envOf('privacyWorkers'))).toBe(DB_LOGIN_BY_SERVICE.privacyWorkers);
+      expect(user(envOf('gmailWorkers', false, true))).toBe(DB_LOGIN_BY_SERVICE.gmailWorkers);
+      expect(user(envOf('admin'))).toBe(DB_LOGIN_BY_SERVICE.admin);
     });
     it('T-510: test for ASVS V3.7.2 web pins export download links to the bucket host the API signs for', () => {
       const web = plainEnvironment('web', inputs);
@@ -478,27 +505,42 @@ describe('services stack', { timeout: 60_000 }, () => {
       expect(env.VAPID_PUBLIC_KEY).toBe(vapid);
       expect(plainEnvironment('api', inputs).KMS_NOTIFY_KEY_ID).toBeUndefined();
     });
-    it('api and workers boot with the Gmail group set, and it is all or nothing', () => {
+    it('api and gmail workers boot with the Gmail group set, and it is all or nothing (CO-18)', () => {
       const api = envOf('api', false, true);
-      const workers = envOf('workers', false, true);
+      const gmailWorkers = envOf('gmailWorkers', false, true);
       expect(() => loadBootConfig(api)).not.toThrow();
-      expect(() => loadWorkerConfig(workers)).not.toThrow();
+      expect(() => loadWorkerConfig(gmailWorkers)).not.toThrow();
+      expect(gmailWorkers.WORKER_ROLE).toBe('gmail');
       expect(api.GMAIL_REDIRECT_URI).toBe('https://api.dev.example.test/v1/inbox/gmail/callback');
       expect(api.GMAIL_PUSH_AUDIENCE).toBe('https://api.dev.example.test/v1/webhooks/gmail');
-      expect(workers.GMAIL_PUSH_TOPIC).toBe(gmail.pushTopic);
+      expect(gmailWorkers.GMAIL_PUSH_TOPIC).toBe(gmail.pushTopic);
+      expect(gmailWorkers.DATABASE_URL).toContain('autopilot_gmail_login@');
       for (const name of [
         'GOOGLE_OAUTH_CLIENT_ID',
         'GOOGLE_OAUTH_CLIENT_SECRET',
         'GMAIL_REDIRECT_URI',
-      ])
+      ]) {
         expect(api[name], name).toBeDefined();
-      // Off: no variable of the group reaches either service.
-      for (const svc of ['api', 'workers'] as const) {
-        const off = envOf(svc);
-        expect(Object.keys(off).filter((k) => /^(GMAIL_|GOOGLE_)/u.test(k))).toEqual([]);
+        expect(gmailWorkers[name], name).toBeDefined();
       }
+      // The gmail workers embed nothing: no Voyage key, no bucket, no other KMS key.
+      expect(Object.keys(gmailWorkers).filter((k) => /^(VOYAGE_|S3_|KMS_)/u.test(k))).toEqual([
+        'KMS_CREDENTIALS_KEY_ID',
+      ]);
+      // The general workers never get the Gmail group or the credentials key, configured or not.
+      for (const withGmail of [false, true]) {
+        const workers = envOf('workers', false, withGmail);
+        expect(() => loadWorkerConfig(workers)).not.toThrow();
+        expect(
+          Object.keys(workers).filter((k) => /^(GMAIL_|GOOGLE_)|KMS_CREDENTIALS/u.test(k)),
+        ).toEqual([]);
+      }
+      // Off: no variable of the group reaches the API, and the gmail workers are not built.
+      const off = envOf('api');
+      expect(Object.keys(off).filter((k) => /^(GMAIL_|GOOGLE_)/u.test(k))).toEqual([]);
+      expect(() => plainEnvironment('gmailWorkers', inputs)).toThrow(/Gmail settings/);
       // The other services never see the Google client secret.
-      for (const svc of ['privacyWorkers', 'admin', 'web'] as const)
+      for (const svc of ['workers', 'privacyWorkers', 'admin', 'web'] as const)
         expect(secretEnvFor(svc, { notify: true, gmail: true }).map((f) => f.name)).not.toContain(
           'GOOGLE_OAUTH_CLIENT_SECRET',
         );
@@ -525,13 +567,67 @@ describe('Gmail wiring in the deployed task definitions', { timeout: 60_000 }, (
     devGmailPushTopic: 'projects/autopilot-gmail/topics/gmail-changes',
     devGmailPushSubscription: 'projects/autopilot-gmail/subscriptions/gmail-push',
   }).stacks.dev.services;
-  it('only api and workers get the Google client secret, and only when configured', () => {
-    const on = taskDefs(Template.fromStack(withGmail as NonNullable<typeof withGmail>));
+  const onTemplate = Template.fromStack(withGmail as NonNullable<typeof withGmail>);
+  it('only api and gmail workers get the Google client secret, and only when configured', () => {
+    const on = taskDefs(onTemplate);
     const off = taskDefs(t);
     const holders = (defs: typeof on): string[] =>
       defs.filter((d) => d.Container.includes('GOOGLE_OAUTH_CLIENT_SECRET')).map((d) => d.Family);
-    expect(holders(on).sort()).toEqual(['autopilot-dev-api', 'autopilot-dev-workers']);
+    expect(holders(on).sort()).toEqual(['autopilot-dev-api', 'autopilot-dev-gmail-workers']);
     expect(holders(off)).toEqual([]);
+  });
+
+  it('CO-18: the gmail workers run only with Gmail configured, on the workers image, as role gmail', () => {
+    const families = (tpl: Template) => taskDefs(tpl).map((d) => d.Family);
+    expect(families(t)).not.toContain('autopilot-dev-gmail-workers');
+    type Def = {
+      Properties: {
+        Family: string;
+        TaskRoleArn: unknown;
+        ContainerDefinitions: {
+          Image: unknown;
+          Environment?: { Name: string; Value: unknown }[];
+        }[];
+      };
+    };
+    const defs = Object.values(onTemplate.findResources('AWS::ECS::TaskDefinition')).map(
+      (r) => (r as Def).Properties,
+    );
+    const of = (family: string) => defs.find((d) => d.Family === `autopilot-dev-${family}`);
+    const def = of('gmail-workers');
+    expect(def).toBeDefined();
+    // The same workers image (one build, one scan), with its own task role.
+    expect(JSON.stringify(def?.ContainerDefinitions[0]?.Image)).toBe(
+      JSON.stringify(of('workers')?.ContainerDefinitions[0]?.Image),
+    );
+    expect(JSON.stringify(def?.TaskRoleArn)).toContain('GmailWorkers');
+    expect(
+      def?.ContainerDefinitions[0]?.Environment?.find((e) => e.Name === 'WORKER_ROLE')?.Value,
+    ).toBe('gmail');
+    onTemplate.hasResourceProperties('AWS::ECS::Service', {
+      ServiceName: 'autopilot-dev-gmail-workers',
+      DesiredCount: 1,
+    });
+  });
+
+  it('CO-18: pages when fewer than one gmail worker task runs for five minutes', () => {
+    onTemplate.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      MetricName: 'RunningTaskCount',
+      Threshold: 1,
+      ComparisonOperator: 'LessThanThreshold',
+      EvaluationPeriods: 5,
+      DatapointsToAlarm: 5,
+      TreatMissingData: 'breaching',
+      Dimensions: Match.arrayWith([
+        Match.objectLike({ Name: 'ServiceName', Value: Match.anyValue() }),
+      ]),
+      AlarmDescription: Match.stringLikeRegexp('gmail worker'),
+    });
+    expect(
+      Object.values(t.findResources('AWS::CloudWatch::Alarm')).filter((a) =>
+        JSON.stringify(a).includes('gmail worker'),
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -543,6 +639,8 @@ describe('stack size', { timeout: 60_000 }, () => {
     plain: TEST_CONTEXT,
     services: SERVICES_CONTEXT,
     'runner and services': { ...RUNNER_CONTEXT, ...SERVICES_CONTEXT },
+    // CO-18 added the gmail workers; the Auto lane's nested stack (T-409 follow-up) made room for them.
+    'runner, services and gmail': { ...RUNNER_CONTEXT, ...SERVICES_CONTEXT, ...GMAIL_CONTEXT },
   };
   it.each(Object.entries(contexts))('%s: no stack is over 450 resources', (_name, context) => {
     for (const stack of allStacks(build(context))) {

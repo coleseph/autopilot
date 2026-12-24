@@ -13,6 +13,7 @@ import {
   type WorkerCtx,
 } from './boot-context.js';
 import { buildGeneral } from './boot-general.js';
+import { buildGmailRole } from './boot-gmail.js';
 import { buildPrivacy } from './boot-privacy.js';
 import { disabledJobNames, type WorkerWiring } from './compose.js';
 import type { WorkerBootConfig } from './config.js';
@@ -36,7 +37,12 @@ export function composeWorker(cfg: WorkerBootConfig, clients: WorkerClients = {}
     build(role) {
       if (role !== cfg.WORKER_ROLE)
         throw new WorkerCompositionError('role does not match the config');
-      const wiring = role === 'privacy' ? buildPrivacy(ctx) : buildGeneral(ctx);
+      const wiring =
+        role === 'privacy'
+          ? buildPrivacy(ctx)
+          : role === 'gmail'
+            ? buildGmailRole(ctx)
+            : buildGeneral(ctx);
       for (const what of ctx.disabled)
         ctx.log.warn('worker integration not configured', { component: what, outcome: 'off' });
       const scale = cfg.SCHEDULE_SCALE;

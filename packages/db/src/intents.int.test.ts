@@ -1,7 +1,7 @@
 /** Intent catalog and observations (T-205): versioned catalog, user-scoped observations, review queue. */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import {
   appendIntentExemplar,
   insertIntentVersion,
@@ -11,7 +11,12 @@ import {
   type IntentVersionRow,
 } from './intents.js';
 import { withSystemTx, withUserTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 const sys = { scope: 'intent_catalog', reason: 'policy', traceId: 'trace-t205' } as const;
 const WHY: IntentVersionRow = {
@@ -29,13 +34,16 @@ const WHY: IntentVersionRow = {
 describe.skipIf(DATABASE_URL === undefined)('intent catalog repository', () => {
   let tdb: TestDatabase;
   let db: Database;
+  // System scopes run on the worker login: the app login cannot SET ROLE autopilot_worker.
+  let wdb: Database;
   const users = Array.from({ length: 6 }, () => randomUUID());
   const fresh = randomUUID();
   let whyId = '';
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
+    wdb = await loginDatabase(tdb, 'worker');
     for (const [i, id] of [...users, fresh].entries()) {
       await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,
@@ -50,9 +58,9 @@ describe.skipIf(DATABASE_URL === undefined)('intent catalog repository', () => {
   });
 
   it('inserts a version once and lists the latest', async () => {
-    expect(await withSystemTx(db, sys, (tx) => insertIntentVersion(tx, WHY))).toBe(true);
-    expect(await withSystemTx(db, sys, (tx) => insertIntentVersion(tx, WHY))).toBe(false);
-    const latest = await withSystemTx(db, sys, (tx) => latestIntents(tx));
+    expect(await withSystemTx(wdb, sys, (tx) => insertIntentVersion(tx, WHY))).toBe(true);
+    expect(await withSystemTx(wdb, sys, (tx) => insertIntentVersion(tx, WHY))).toBe(false);
+    const latest = await withSystemTx(wdb, sys, (tx) => latestIntents(tx));
     expect(latest).toHaveLength(1);
     whyId = latest[0]?.id ?? '';
     expect(latest[0]).toMatchObject({ key: 'why_this_role', version: 1 });
@@ -121,7 +129,7 @@ describe.skipIf(DATABASE_URL === undefined)('intent catalog repository', () => {
       minAccounts: 2,
       limit: 10,
     };
-    const rows = await withSystemTx(db, sys, (tx) => listExemplarCandidates(tx, q));
+    const rows = await withSystemTx(wdb, sys, (tx) => listExemplarCandidates(tx, q));
     const top = rows.find((r) => r.normalizedText === 'what made you apply');
     expect(top).toEqual({
       intentId: whyId,
@@ -129,14 +137,14 @@ describe.skipIf(DATABASE_URL === undefined)('intent catalog repository', () => {
       establishedAccounts: 6,
     });
     // One-off texts (a single account) are never surfaced, even with a floor of 1 requested.
-    const all = await withSystemTx(db, sys, (tx) =>
+    const all = await withSystemTx(wdb, sys, (tx) =>
       listExemplarCandidates(tx, { ...q, minAccounts: 1, limit: 100 }),
     );
     expect(all.every((r) => r.establishedAccounts >= 2)).toBe(true);
     expect(all.some((r) => r.normalizedText.startsWith('filler'))).toBe(false);
     // Outside the scope the function refuses.
     const refused = await withSystemTx(
-      db,
+      wdb,
       { scope: 'outbox_drain', reason: 'policy', traceId: 't' },
       (tx) => listExemplarCandidates(tx, q),
     ).catch((e: unknown) => (e as { cause?: { message?: string } }).cause?.message ?? String(e));
@@ -144,7 +152,7 @@ describe.skipIf(DATABASE_URL === undefined)('intent catalog repository', () => {
   });
 
   it("the intent_catalog scope cannot read other users' observation rows (user_id, application_id)", async () => {
-    const rows = await withSystemTx(db, sys, (tx) =>
+    const rows = await withSystemTx(wdb, sys, (tx) =>
       tx.execute('SELECT user_id, application_id FROM question_observations'),
     );
     expect(rows.rows).toEqual([]);
@@ -165,15 +173,15 @@ describe.skipIf(DATABASE_URL === undefined)('intent catalog repository', () => {
   });
 
   it('appending an exemplar writes the next version with the lexicon copied', async () => {
-    const v = await withSystemTx(db, sys, (tx) =>
+    const v = await withSystemTx(wdb, sys, (tx) =>
       appendIntentExemplar(tx, 'why_this_role', 'what made you apply'),
     );
     expect(v).toBe(2);
-    const again = await withSystemTx(db, sys, (tx) =>
+    const again = await withSystemTx(wdb, sys, (tx) =>
       appendIntentExemplar(tx, 'why_this_role', 'what made you apply'),
     );
     expect(again).toBeNull();
-    const latest = await withSystemTx(db, sys, (tx) => latestIntents(tx));
+    const latest = await withSystemTx(wdb, sys, (tx) => latestIntents(tx));
     expect(latest[0]).toMatchObject({
       version: 2,
       exemplars: ['why do you want to work here', 'what made you apply'],
@@ -182,6 +190,6 @@ describe.skipIf(DATABASE_URL === undefined)('intent catalog repository', () => {
       'SELECT l.version, l.pattern FROM intent_lexicon l JOIN question_intents q ON q.id = l.intent_id WHERE q.version = 2',
     );
     expect(rows).toEqual([{ version: 2, pattern: '\\bwhy us\\b' }]);
-    expect(await withSystemTx(db, sys, (tx) => appendIntentExemplar(tx, 'nope', 'x'))).toBeNull();
+    expect(await withSystemTx(wdb, sys, (tx) => appendIntentExemplar(tx, 'nope', 'x'))).toBeNull();
   });
 });

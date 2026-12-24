@@ -4,7 +4,7 @@ import { UserKey } from '@autopilot/crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyTransition } from './applications.js';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import {
   answersDigest,
   InvalidSnapshotReferenceError,
@@ -17,7 +17,12 @@ import {
   type SnapshotAnswer,
 } from './snapshots.js';
 import { withUserTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 const answers: SnapshotAnswer[] = [
   {
@@ -74,7 +79,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-411 snapshots', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
     for (const [id, n] of [
       [user, 'a'],
       [other, 'b'],

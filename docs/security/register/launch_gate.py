@@ -885,7 +885,7 @@ CARRYOVERS = [
      "summary": "TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to "
                 "the target ATS host (SNI). The Auto lane stays off until both are done. Image in #475; the SNI "
                 "pin is per vendor (exact hosts per vendor subnet) in #476."},
-    {"id": "CO-18", "sourcePr": 419, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
+    {"id": "CO-18", "sourcePr": 419, "status": "done", "fixPr": 472, "owner": "O3", "dueOn": "gmail-ga",
      "summary": "TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller "
                 "alarm from #438 is the compensating control until then)."},
     {"id": "CO-19", "sourcePr": 421, "status": "done", "fixPr": 459, "owner": "O3", "dueOn": "public-beta",
@@ -915,4 +915,7 @@ CARRYOVERS = [
      "summary": "AB-06: the account that arrives second on a shared mailbox is flagged; a flagged account "
                 "loses abuse-sensitive weight (posting reports, exemplar promotion), is invisible to "
                 "every user-facing role, and support can clear it with a grant and a ticket."},
+    {"id": "CO-28", "sourcePr": None, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
+     "summary": "TM-INB-01 / CO-18 follow-up: give autopilot_gmail_login its own narrow group role instead of "
+                "autopilot_worker (today the tokens are KMS-sealed and only GmailWorkers can open them)."},
 ]

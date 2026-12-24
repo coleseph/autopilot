@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase } from './client.js';
+import { type Database } from './client.js';
 import {
   acceptPracticeAnswer,
   answersSince,
@@ -20,7 +20,13 @@ import {
   upsertSchedule,
 } from './practice.js';
 import { withUserTx } from './tx.js';
-import { asRole, createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  asRole,
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 const Q = 'pack:abc-123';
 
@@ -28,10 +34,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 practice storage', () => {
   let tdb: TestDatabase;
   const a = randomUUID();
   const b = randomUUID();
-  const db = () => createDatabase(tdb.pool);
+  let appDb: Database;
+  const db = () => appDb;
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
+    appDb = await loginDatabase(tdb, 'app');
     for (const [id, n] of [
       [a, 'a'],
       [b, 'b'],

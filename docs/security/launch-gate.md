@@ -57,7 +57,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G8 Threat model and abuse cases re-reviewed
 
-- Residuals: 0 High, 22 Medium, 68 Low. The 'each High has an owner and a date' condition holds trivially while there are no High rows; every Medium is held to the same rule.
+- Residuals: 0 High, 21 Medium, 69 Low. The 'each High has an owner and a date' condition holds trivially while there are no High rows; every Medium is held to the same rule.
 
 ### G9 ATS and aggregator terms reviewed
 
@@ -90,5 +90,5 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-6: ATS fixture selectors verified read-only against real public pages.
 - CO-15: T-512: prod break-glass stays disabled until the review job runs. Code side done: the review function, the hourly privacy.breakglass_review job wired in the privacy worker (createReviewWiring), the privacy task's BREAKGLASS_* settings and grants, the page and heartbeat alarms, the bastion port forward, the SCP document (infra/org), and the <env>BreakglassReview=live switch that alone lets the admin task invoke the broker (infra/test/breakglass-wiring.test.ts). Left for cole: attach the SCP in the AWS organization, deploy, see the review job run green, then set BreakglassReview=live.
 - CO-16: TM-DSC-02: a scam-posting heuristic and a user report button for postings. Built: the user report (part 1), the automatic score that hides a flagged posting and queues it for review (part 2, app_posting_auto_flag). Built: support_clear_posting_flag, the support-only staff action (staff id, ticket, closed-list reason, audit row, advisory lock, 20 an hour per staff member) that is the only way to run app_posting_auto_clear. Left: the admin console screen that calls it, and per-title pay bands for the pay signal.
-- CO-18: TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller alarm from #438 is the compensating control until then).
 - CO-26: TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same definition as the k >= 5 promotion rule.
+- CO-28: TM-INB-01 / CO-18 follow-up: give autopilot_gmail_login its own narrow group role instead of autopilot_worker (today the tokens are KMS-sealed and only GmailWorkers can open them).

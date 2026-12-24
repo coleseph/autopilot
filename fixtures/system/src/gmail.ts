@@ -18,6 +18,11 @@ export interface FixtureMessageInput {
   readonly labels?: readonly string[];
   /** RFC 5322 Date header; a fixed date by default, so replays are stable. */
   readonly date?: string;
+  /**
+   * Adds Gmail's own `Authentication-Results: mx.google.com; dmarc=pass` for the From domain, as
+   * Gmail does for mail from an ATS that signs its mail. Unauthenticated by default.
+   */
+  readonly authenticated?: boolean;
 }
 
 export interface AddedMessage {
@@ -244,7 +249,13 @@ export function createFakeGoogle(opts: { address: string }): FakeGoogle {
       const id = (next++).toString(16).padStart(16, '0');
       const messageId = `<${id}.${randomBytes(4).toString('hex')}@mail.fixture.test>`;
       history += 1;
+      const fromDomain = /@([a-z0-9.-]+)>?\s*$/i.exec(from)?.[1] ?? '';
+      const auth: [string, string][] =
+        input.authenticated === true && fromDomain !== ''
+          ? [['Authentication-Results', `mx.google.com; dmarc=pass header.from=${fromDomain}`]]
+          : [];
       const headers = [
+        ...auth.map(([name, value]) => ({ name, value })),
         { name: 'From', value: from },
         { name: 'To', value: address },
         { name: 'Subject', value: subject },
@@ -256,6 +267,7 @@ export function createFakeGoogle(opts: { address: string }): FakeGoogle {
       const data = Buffer.from(input.text, 'utf8').toString('base64url');
       const raw = rfc822(
         [
+          ...auth,
           ['From', encodedWord(from)],
           ['To', address],
           ['Subject', encodedWord(subject)],
