@@ -33,8 +33,11 @@ FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e79042
 COPY --from=build --chown=0:0 /usr/local/bin/node /usr/local/bin/node
 COPY --from=build --chown=0:0 /out/app/ /app/
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-# Playwright's dependency list for this OS (no recommends), then the pinned headless shell.
-RUN node /app/node_modules/playwright-core/cli.js install-deps chromium-headless-shell \
+# Security updates for the pinned base first (the Trivy gate fails on a fixed HIGH or CRITICAL),
+# then Playwright's dependency list for this OS (no recommends), then the pinned headless shell.
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends upgrade \
+ && node /app/node_modules/playwright-core/cli.js install-deps chromium-headless-shell \
  && node /app/node_modules/playwright-core/cli.js install chromium-headless-shell \
  && rm -rf /var/lib/apt/lists/* /var/cache/apt /var/log/* /root/.cache /tmp/* \
  && find / -xdev -type f -perm /6000 -exec chmod a-s {} + \

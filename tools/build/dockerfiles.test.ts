@@ -108,6 +108,13 @@ describe('runner Dockerfile (CO-17, TM-RUN-02)', () => {
     expect(run).toContain('-perm /6000 -exec chmod a-s');
   });
 
+  it('applies the base OS security updates before installing the browser dependencies', () => {
+    const run = l.filter((x) => x.startsWith('RUN ')).join('\n');
+    expect(run).toMatch(
+      /apt-get -y --no-install-recommends upgrade[\s\S]*install-deps chromium-headless-shell/,
+    );
+  });
+
   it('downloads nothing itself and takes no secret build args', () => {
     expect(text).not.toMatch(/\bADD\b/u);
     expect(text).not.toMatch(/curl|wget/u);
