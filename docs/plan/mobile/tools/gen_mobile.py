@@ -13,6 +13,10 @@ sys.path.insert(0, str(HERE))
 from items_mobile import I  # noqa: E402
 from parity import P, WEB_ONLY_ROUTES  # noqa: E402
 
+# Security acceptance lines for T-9xx items live in the security register (docs/security/register/item_security.py);
+# TM-* and AB-* ids point to docs/security/threat-model.md and abuse-cases.md.
+SEC = runpy.run_path(str(ROOT / "docs/security/register/item_security.py"))["SEC"]
+
 NO, NS = (sys.argv[1], sys.argv[2]) if len(sys.argv) > 2 else ("3", "5")
 PHASES = {0: "M0 — Foundations", 1: "M1 — Session and shell", 2: "M2 — The core journey", 3: "M3 — The rest of web",
           4: "M4 — Native quality", 5: "M5 — Release"}
@@ -145,6 +149,9 @@ for w, name in PHASES.items():
             o.append("**Parity rows:** " + "; ".join(r["feature"] for r in P if r["item"] == i["id"]) + ".\n")
         o.append("**Acceptance**\n")
         o += [f"- [ ] {x}" for x in i["acc"]]
+        if SEC.get(i["id"]):
+            o.append("\n**Security acceptance (T-940)**\n")
+            o += [f"- [ ] {x}" for x in SEC[i["id"]]]
         if i["tests"]:
             o.append("\n**Tests:** " + "; ".join(i["tests"]) + ".")
         elif i["screen"]:

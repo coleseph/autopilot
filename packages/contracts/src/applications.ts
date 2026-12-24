@@ -171,6 +171,25 @@ export const SkipReasonSchema = z.enum(SKIP_REASONS);
 export type TransitionReason = (typeof TRANSITION_REASONS)[number];
 export const TransitionReasonSchema = z.enum(TRANSITION_REASONS);
 
+/**
+ * Why a draft needs the user (T-704, T-810): the needs-you item an application in needs_you
+ * (`draft_failed`) carries. A closed set, so the web has words for each and no free text is stored.
+ * `delivery_failed`: the draft never started because its outbox delivery went dead; the user's
+ * "done" starts a new draft.
+ */
+export const DRAFT_ITEM_REASONS = [
+  'application_not_found',
+  'no_job',
+  'job_not_found',
+  'no_citable_facts',
+  'model_refused',
+  'over_budget',
+  'model_failed',
+  'delivery_failed',
+  'ai_consent_required',
+] as const;
+export type DraftItemReason = (typeof DRAFT_ITEM_REASONS)[number];
+
 /** Trace carrier (T-105 design section 3.3): W3C headers only. */
 export const TraceCarrierPayloadSchema = z
   .object({
