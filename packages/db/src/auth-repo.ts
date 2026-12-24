@@ -206,7 +206,8 @@ export async function rotateRefreshToken(tx: Tx, input: RotateInput): Promise<Ro
   if (row.audience !== (input.audience ?? 'extension')) return { kind: 'invalid' };
   if (row.revokedAt) {
     // T-910: a successor that a late retry revoked was never used by the device that retried, so
-    // someone else holds it. Every other revocation covers the whole family.
+    // someone else holds it. Every other revocation covers the whole family. A grace sibling that
+    // simply expired is not here: expiry never sets revoked_at, so it falls to the expiry check.
     if (input.lateRetry && !row.usedAt && (await familyLive(tx, row.refreshFamilyId))) {
       await revokeFamily(tx, row.refreshFamilyId, input.now);
       return { kind: 'reuse', userId: row.userId, pairingId: row.pairingId };
