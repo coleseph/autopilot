@@ -63,11 +63,12 @@ describe('step-up route list', () => {
     stepUp?: boolean;
     auth: { audiences?: readonly string[] };
   }[];
-  it('every listed id is a stepUp route allowing only web, and no other auth route is stepUp', () => {
+  it('every listed id is a stepUp route for web, or web and the app, never the extension; no other auth route is stepUp', () => {
     for (const id of STEP_UP_ROUTE_IDS) {
       const c = contracts.find((x) => x.id === id);
       expect(c?.stepUp, id).toBe(true);
-      expect(c?.auth.audiences).toEqual(['web']);
+      // Rule 8 (T-901): the app proves step-up with a grant; the extension can never reach one.
+      expect([['web'], ['web', 'mobile']], id).toContainEqual(c?.auth.audiences);
     }
     const flagged = contracts.filter((c) => c.id.startsWith('auth.') && c.stepUp).map((c) => c.id);
     expect(flagged.sort()).toEqual([...STEP_UP_ROUTE_IDS].sort());

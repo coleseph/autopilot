@@ -10,9 +10,14 @@ import {
   type CapUsage,
   type QueueCandidate,
 } from '@autopilot/core';
-import { LaneSchema, type Lane, type QueueSkipReason } from '@autopilot/contracts';
+import {
+  LaneSchema,
+  type Lane,
+  type QueueSkipReason,
+  type TraceOrigin,
+} from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
-import { applyTransition, type TraceRef } from './applications.js';
+import { applyTransition } from './applications.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
 import type { Tx } from './tx.js';
 
@@ -284,7 +289,7 @@ export async function reserveQueuedApplication(
     readonly userId: string;
     readonly match: QueueMatch;
     readonly lane: Lane;
-    readonly trace: TraceRef;
+    readonly trace: TraceOrigin;
   },
 ): Promise<string> {
   const { userId, match } = input;

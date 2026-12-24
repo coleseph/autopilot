@@ -3,6 +3,7 @@
  * suggestion provenance, resolving an item fills the field and resumes the paused application
  * (AC 1), a saved answer records a user observation (AC 2), and RLS keeps users apart.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadReadyAnswers } from './application-answers.js';
@@ -43,7 +44,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-410 needs-you queue', () => {
   const b = randomUUID();
   let jobId = '';
   let factId = '';
-  const trace = { traceId: null };
+  const trace = testTraceOrigin();
   const actor = `user:${a}` as const;
 
   const one = async (text: string, values: unknown[] = []): Promise<string> => {

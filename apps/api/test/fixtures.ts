@@ -154,7 +154,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'auth.me': {},
   'auth.sign_out': {},
   'auth.sessions_list': {},
-  'auth.sessions_revoke': { params: { sessionId: R1 } },
+  'auth.sessions_revoke': { params: { sessionId: R1 }, passStatusFor: { mobile: 404 } },
   'auth.sessions_revoke_others': {},
   'auth.step_up_challenge': {},
   'auth.step_up_verify': { body: { challengeId: 'c', code: '123456' }, passStatus: 400 },
@@ -173,7 +173,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'auth.devices_list': {},
   // The web owner revokes R1 first, so the mobile caller then finds it gone: 404 once authz let it
   // in. mobile-devices.test.ts covers the phone's own revoke and its step-up rule.
-  'auth.devices_revoke': { params: { pairingId: R1 }, passStatus: 404 },
+  'auth.devices_revoke': { params: { pairingId: R1 }, passStatusFor: { mobile: 404 } },
   // Gmail routes run against fakeGmail (not configured): 404 is a pass once authz let them in.
   'inbox.gmail_status': {},
   'inbox.gmail_connect_start': { passStatus: 404 },

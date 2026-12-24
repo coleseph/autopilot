@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * Experience bank contracts (docs/design/T-203.md section 3.2). The import routes start and report
@@ -66,7 +66,7 @@ export const experienceImportsCreate = defineContract({
   path: '/v1/experience/imports',
   body: strict({ fileId: Id }),
   response: ResumeImport,
-  auth: { kind: 'authenticated', audiences: ['web'] },
+  auth: withMobile({ kind: 'authenticated', audiences: ['web'] }),
   // Each new import ends in one model call; the per-user LLM bucket bounds it.
   rateLimit: 'llm',
 });
@@ -77,7 +77,12 @@ export const experienceImportsGet = defineContract({
   path: '/v1/experience/imports/:importId',
   params: strict({ importId: Id }),
   response: ResumeImport,
-  auth: { kind: 'owner', audiences: ['web'], resource: 'resume_import', idParam: 'importId' },
+  auth: withMobile({
+    kind: 'owner',
+    audiences: ['web'],
+    resource: 'resume_import',
+    idParam: 'importId',
+  }),
 });
 
 // ---------------------------------------------------------------- bank (part 5)
@@ -178,7 +183,7 @@ export const experienceGet = defineContract({
   method: 'GET',
   path: '/v1/experience',
   response: ExperienceBank,
-  auth: WEB_AUTH,
+  auth: withMobile(WEB_AUTH),
 });
 
 export const experienceFactSource = defineContract({
@@ -201,7 +206,7 @@ export const experienceFactSource = defineContract({
     }),
     z.object({ status: z.literal('expired'), importId: Id }),
   ]),
-  auth: factOwner,
+  auth: withMobile(factOwner),
   // Opens the import's staging key (KMS) before decrypting: no I/O inside the request transaction.
   externalIo: true,
 });
@@ -218,7 +223,7 @@ export const experienceFactUpdate = defineContract({
     isPublic: z.boolean().optional(),
   }).refine((b) => Object.keys(b).length > 0, { error: 'empty patch' }),
   response: ExperienceFact,
-  auth: factOwner,
+  auth: withMobile(factOwner),
 });
 
 export const experienceFactDelete = defineContract({
@@ -227,7 +232,7 @@ export const experienceFactDelete = defineContract({
   path: '/v1/experience/facts/:factId',
   params: FactParams,
   response: z.object({ deleted: z.literal(true) }),
-  auth: factOwner,
+  auth: withMobile(factOwner),
 });
 
 export const experienceFactCreate = defineContract({
@@ -241,7 +246,7 @@ export const experienceFactCreate = defineContract({
     tools: Tools.optional(),
   }),
   response: ExperienceFact,
-  auth: WEB_AUTH,
+  auth: withMobile(WEB_AUTH),
 });
 
 const ItemBody = {
@@ -261,7 +266,7 @@ export const experienceItemCreate = defineContract({
   path: '/v1/experience/items',
   body: strict({ ...ItemBody, title: ItemTitle }),
   response: ExperienceItem,
-  auth: WEB_AUTH,
+  auth: withMobile(WEB_AUTH),
 });
 
 export const experienceItemUpdate = defineContract({
@@ -274,7 +279,7 @@ export const experienceItemUpdate = defineContract({
     { error: 'empty patch' },
   ),
   response: ExperienceItem,
-  auth: itemOwner,
+  auth: withMobile(itemOwner),
 });
 
 export const experienceItemDelete = defineContract({
@@ -283,5 +288,5 @@ export const experienceItemDelete = defineContract({
   path: '/v1/experience/items/:itemId',
   params: ItemParams,
   response: z.object({ deleted: z.literal(true) }),
-  auth: itemOwner,
+  auth: withMobile(itemOwner),
 });

@@ -43,6 +43,12 @@ export class MemoryIdentities implements IdentityStore {
     if (this.deleted.has(userId)) return Promise.resolve(null);
     return Promise.resolve(this.status.get(userId) ?? 'active');
   }
+
+  providerUserIdOf(userId: string): Promise<string | null> {
+    if (this.deleted.has(userId)) return Promise.resolve(null);
+    for (const [idp, id] of this.byProvider) if (id === userId) return Promise.resolve(idp);
+    return Promise.resolve(null);
+  }
 }
 
 interface Row {

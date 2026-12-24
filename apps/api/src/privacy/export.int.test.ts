@@ -1,4 +1,5 @@
 /** T-210 part 6: export request, status and download on real Postgres (design 2.1). */
+import { originIt } from '@autopilot/observability/testing';
 import { exportArchiveRef, exportObjectKey } from '@autopilot/core';
 import { UserKey } from '@autopilot/crypto';
 import { type DataAccess } from '@autopilot/db';
@@ -9,9 +10,11 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import type { Bucket, ObjectStore } from '../files/ports';
 import { createPrivacyService, EXPORT_REQUEST_WINDOW_HOURS, exportOutboxKey } from './service';
+
+const it = originIt(vitestIt);
 
 describe.skipIf(DATABASE_URL === undefined)('privacy exports (T-210 part 6)', () => {
   let tdb: TestDatabase;
@@ -83,7 +86,13 @@ describe.skipIf(DATABASE_URL === undefined)('privacy exports (T-210 part 6)', ()
     expect(outbox.rows).toEqual([
       {
         topic: 'workflow.export',
-        payload: { exportId: job.exportId, userId: a },
+        payload: {
+          exportId: job.exportId,
+          userId: a,
+          trace: {
+            traceparent: expect.stringMatching(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/) as string,
+          },
+        },
         idempotency_key: exportOutboxKey(job.exportId),
       },
     ]);
@@ -176,6 +185,9 @@ describe.skipIf(DATABASE_URL === undefined)('privacy exports (T-210 part 6)', ()
           exportId: id,
           nonce,
           deleteAfterMs: clock.getTime() + 900_000,
+          trace: {
+            traceparent: expect.stringMatching(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/) as string,
+          },
         },
       },
     ]);

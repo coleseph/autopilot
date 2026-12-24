@@ -19,9 +19,9 @@ import {
   type DataAccess,
   type Tx,
 } from '@autopilot/db';
-import { writeAudit } from '@autopilot/observability';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { UserTx } from '../deps';
 import type { KeyProvider } from '../experience/types';
 import type { ObjectStore } from '../files/ports';
@@ -41,8 +41,8 @@ export interface PrivacyServiceOptions {
   now?: () => Date;
   /**
    * Revokes the user's web sessions at the identity provider, except `keepSessionId` (the one the
-   * request came from, which still needs the status and cancel screens), and denies the extension
-   * pairings the request just revoked so their access tokens stop at once (T-103, T-803). Required:
+   * request came from, which still needs the status and cancel screens), and denies the paired
+   * devices the request just revoked (a phone that asked is not among them, T-906) so their access tokens stop at once (T-103, T-803). Required:
    * an optional hook the composition root forgot to supply left every session live for the grace
    * period (audit 2 F-28). Must be safe to repeat: a retried request calls it again.
    */
@@ -124,7 +124,9 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
     )[0];
 
   return {
-    async requestDeletion(userId, keepSessionId = null) {
+    async requestDeletion(userId, keep = {}) {
+      const keepSessionId = keep.sessionId ?? null;
+      const keepPairingId = keep.pairingId ?? null;
       let pairingIds: readonly string[] = [];
       const status = await sys<DeletionStatus>(userId, 'request account deletion', async (tx) => {
         const current = await latest(tx, userId);
@@ -147,7 +149,20 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
           await tx
             .update(extensionPairings)
             .set({ revokedAt: requestedAt })
-            .where(and(eq(extensionPairings.userId, userId), isNull(extensionPairings.revokedAt)))
+            .where(
+              and(
+                eq(extensionPairings.userId, userId),
+                isNull(extensionPairings.revokedAt),
+                // The phone the request came from stays paired (T-906). A NULL pairing_id never
+                // matches ne(), so it is kept in the revoke set explicitly.
+                keepPairingId === null
+                  ? undefined
+                  : or(
+                      isNull(extensionPairings.pairingId),
+                      ne(extensionPairings.pairingId, keepPairingId),
+                    ),
+              ),
+            )
             .returning({ pairingId: extensionPairings.pairingId })
         )
           .map((p) => p.pairingId)
@@ -235,6 +250,7 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
           userId,
           topic: 'workflow.export',
           payload: { exportId: row.id, userId },
+          trace: currentOrigin(),
           idempotencyKey: exportOutboxKey(row.id),
         });
         await writeAudit(tx, {
@@ -304,6 +320,7 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
             nonce,
             deleteAfterMs: linkExpiresAt.getTime() + EXPORT_DOWNLOAD_CLEANUP_GRACE_SECONDS * 1000,
           },
+          trace: currentOrigin(),
           idempotencyKey: `export-dl:${exportId}:${nonce}`,
         });
         await writeAudit(tx, {

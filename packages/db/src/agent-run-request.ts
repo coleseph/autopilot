@@ -4,6 +4,7 @@
  * the `agent.run.request` audit event beside it. At most one request per agent type per user per
  * UTC day (the outbox key), and none while a run of that type is still running.
  */
+import type { TraceOrigin } from '@autopilot/contracts';
 import { and, eq, gte } from 'drizzle-orm';
 import { enqueueOutbox } from './outbox.js';
 import { agentRuns, auditEvents } from './schema/index.js';
@@ -19,9 +20,8 @@ export type AgentRunRequestResult = 'queued' | 'busy' | 'daily_limit';
 export interface AgentRunRequest {
   readonly agentType: AgentRunType;
   readonly now: Date;
-  readonly trace?: { traceparent: string; tracestate?: string | undefined } | undefined;
-  /** The request's trace id, for the audit row. */
-  readonly traceId?: string | undefined;
+  /** Where the request came from (T-805): its carrier rides in the payload, its trace id on the audit row. */
+  readonly trace: TraceOrigin;
 }
 
 /** The outbox key and workflow id: one per agent type, user and UTC day. */
@@ -55,8 +55,8 @@ export async function requestAgentRun(
       userId,
       agentType: req.agentType,
       requestedAtMs: req.now.getTime(),
-      ...(req.trace ? { trace: req.trace } : {}),
     },
+    trace: req.trace,
     idempotencyKey: key,
   });
   if (!inserted) return 'daily_limit';
@@ -68,7 +68,7 @@ export async function requestAgentRun(
     // The workflow id the run will carry; the run row does not exist yet.
     targetId: key,
     reason: 'user_request',
-    traceId: req.traceId ?? null,
+    traceId: req.trace.traceId,
   });
   return 'queued';
 }

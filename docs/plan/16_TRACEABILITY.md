@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 26 | 2 | 46 |
-| all | 395 | 50 | 2 | 343 |
+| 8 | 74 | 29 | 7 | 38 |
+| all | 395 | 53 | 7 | 335 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -1005,10 +1005,10 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-814 AC 1 | No setTimeout-based sleep in unit tests outside the allow-list (lint) | **untraced** |
-| T-814 AC 2 | Unit wall time drops by at least 25% on the CI runner, integration by at least 40% | **untraced** |
-| T-814 AC 3 | Three shuffled runs are green on main before the change is merged | **untraced** |
-| T-814 AC 4 | The flake job reports a planted order-dependent test | **untraced** |
+| T-814 AC 1 | No setTimeout-based sleep in unit tests outside the allow-list (lint) | `tools/eslint/no-test-sleep.test.ts` no-test-sleep: no real-time sleep in a unit test (T-814 AC 1) |
+| T-814 AC 2 | Unit wall time drops by at least 25% on the CI runner, integration by at least 40% | manual: A wall-time drop is measured, not asserted: the unit and integration job durations on the CI runner before an… |
+| T-814 AC 3 | Three shuffled runs are green on main before the change is merged | manual: Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body… |
+| T-814 AC 4 | The flake job reports a planted order-dependent test | `tools/flake/report.test.ts` flake reporter > names the planted order-dependent test from real shuffled runs, and only it (T-814 AC 4) |
 
 ## T-815 Previous release runs on the new schema (wave 8)
 
@@ -1039,10 +1039,10 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-818 AC 1 | CI fails when the count of any tracked warning rises | **untraced** |
-| T-818 AC 2 | apps/admin/src/app.ts is under 400 lines and the admin test suite passes unchanged | **untraced** |
-| T-818 AC 3 | The warning total drops by at least 60 in this item | **untraced** |
-| T-818 AC 4 | The unused-export count is recorded and ratcheted | **untraced** |
+| T-818 AC 1 | CI fails when the count of any tracked warning rises | `tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > counts warnings per rule and ignores errors<br>`tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > fails on a warning from a rule that has no budget<br>`tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > fails when the count of any tracked rule rises<br>and 3 more |
+| T-818 AC 2 | apps/admin/src/app.ts is under 400 lines and the admin test suite passes unchanged | later-part: Part 3 splits apps/admin/src/app.ts; the check is the line count and the unchanged admin suites |
+| T-818 AC 3 | The warning total drops by at least 60 in this item | later-part: Part 4 lowers the warning total by 60; the lint budget in tools/ci/lint-budget.json records it |
+| T-818 AC 4 | The unused-export count is recorded and ratcheted | later-part: Part 2 adds the unused-export report and its ratchet |
 
 ## T-819 Documentation and tooling drift (wave 8)
 

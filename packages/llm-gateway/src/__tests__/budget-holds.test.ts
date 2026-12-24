@@ -1,6 +1,6 @@
 /** T-712 part 2: budget holds are taken before the call and settled or released after it. */
 import { allowAllConsent } from '../testing.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createMemoryBudget,
   type BudgetHold,
@@ -90,8 +90,18 @@ describe('gateway: budget holds (T-712 AC 1)', () => {
         { description: `job ${String(i).padStart(2, '0')}` },
       ),
     );
+    let done = 0;
+    for (const c of calls)
+      void c.then(
+        () => (done += 1),
+        () => (done += 1),
+      );
     const settled = Promise.allSettled(calls);
-    await new Promise((r) => setTimeout(r, 20));
+    // At most 10 fit, so while the model is held at least 40 must already be refused. Waiting for
+    // that event, not a clock (T-814): if more were admitted, this never holds and the test fails.
+    await vi.waitFor(() => {
+      expect(done).toBeGreaterThanOrEqual(calls.length - 10);
+    });
     release();
     const results = await settled;
     expect(transport.requests.length).toBeLessThanOrEqual(10);
@@ -262,7 +272,7 @@ describe('gateway: budget holds (T-712 AC 1)', () => {
       { fields: { event: 'llm.budget_settle_failed', route: userRoute.name, attempt: 1 } },
     ]);
     wake();
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise<void>((r) => setImmediate(r));
     expect(settles).toBe(2);
     expect(errors).toHaveLength(1);
   });

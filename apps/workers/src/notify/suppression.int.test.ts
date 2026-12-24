@@ -3,6 +3,7 @@
  * unsubscribe token on each email, "within one send" after a redeem (AC 2), and the SES event
  * loop (AC 3).
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   enqueueOutbox,
@@ -46,6 +47,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 suppression and unsubscribe',
   async function enqueue(): Promise<void> {
     await data.withUserTx(user, (tx) =>
       enqueueOutbox(tx, {
+        trace: testTraceOrigin(),
         userId: user,
         topic: 'notify.needs_you',
         idempotencyKey: `test:${randomUUID()}`,
