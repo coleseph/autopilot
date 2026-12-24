@@ -1,5 +1,5 @@
 /**
- * T-702 part 2: the four service logins exist, inherit exactly their group role, can never become
+ * T-702 part 2 and CO-18: the service logins exist, inherit exactly their group role, can never become
  * another group, hold no password, and carry the session safety settings.
  */
 import type pg from 'pg';
@@ -10,6 +10,8 @@ const LOGINS = [
   ['autopilot_app_login', 'autopilot_app'],
   ['autopilot_worker_login', 'autopilot_worker'],
   ['autopilot_privacy_login', 'autopilot_worker'],
+  // CO-18: the gmail fleet's own login (migration co18_gmail_login).
+  ['autopilot_gmail_login', 'autopilot_worker'],
   ['autopilot_support_login', 'autopilot_support'],
 ] as const;
 const GROUPS = [
@@ -99,6 +101,7 @@ describe.skipIf(DATABASE_URL === undefined)('service login roles (T-702)', () =>
     );
     expect(cfg['autopilot_worker_login']).toEqual(['idle_in_transaction_session_timeout=300s']);
     expect(cfg['autopilot_privacy_login']).toEqual(['idle_in_transaction_session_timeout=300s']);
+    expect(cfg['autopilot_gmail_login']).toEqual(['idle_in_transaction_session_timeout=300s']);
   });
 
   it('the app login reaches app tables only through its group grants', async () => {

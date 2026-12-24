@@ -315,6 +315,28 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     expect(all).not.toContain('Female');
   });
 
+  it('CO-16: an auto-flagged posting is never filled; a reviewer clear lifts it', async () => {
+    const [{ job_id: jobId } = { job_id: '' }] = await q<{ job_id: string }>(
+      'SELECT job_id FROM applications WHERE id = $1',
+      [appA],
+    );
+    await q(
+      `INSERT INTO posting_report_flags (job_id, report_count, auto_signals, auto_flagged_at, auto_content_hash)
+       VALUES ($1, 0, ARRAY['payment_request'], now(), 'h1')`,
+      [jobId],
+    );
+    const refused = await call(A, '/v1/extension/fill-session', { url: URL_OK });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json<{ error: { details: unknown } }>().error.details).toEqual([
+      { path: 'job', code: 'posting_flagged' },
+    ]);
+    // The refusal reads nothing S3 and plans nothing.
+    expect(JSON.stringify(refused.json())).not.toContain('Female');
+    await q('UPDATE posting_report_flags SET auto_cleared_at = now() WHERE job_id = $1', [jobId]);
+    expect((await call(A, '/v1/extension/fill-session', { url: URL_OK })).statusCode).toBe(200);
+    await q('DELETE FROM posting_report_flags WHERE job_id = $1', [jobId]);
+  });
+
   it('an embedded fill is audited with ids only; the embedder host is display data and not stored (T-726)', async () => {
     const res = await call(A, '/v1/extension/fill-session', {
       url: `${URL_OK}?embed=1`,

@@ -22,6 +22,7 @@ function app(
     strengthParts: [],
     timeline: [],
     emails: [],
+    postingUnderReview: false,
   };
 }
 

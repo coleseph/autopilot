@@ -60,6 +60,10 @@ describe('dependency-cruiser boundary rules', () => {
     expect(cruise('bad').out).toContain('copy-sheet-never-reaches-a-model');
   });
 
+  it('fails when the gmail role composition reaches crawler or sources code, even through another module (CO-18)', () => {
+    expect(cruise('bad').out).toContain('gmail-role-imports-no-hostile-web-parsers');
+  });
+
   it('fails when the extension reaches the submit step or server packages (T-408)', () => {
     expect(cruise('bad').out).toContain('extension-never-submits');
   });

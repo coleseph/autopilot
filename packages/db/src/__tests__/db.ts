@@ -9,11 +9,11 @@ export const DATABASE_URL = process.env['DATABASE_URL'];
 
 /**
  * The deployed logins (migration 0057): `app` is autopilot_app_login (a member of autopilot_app),
- * `worker` is autopilot_worker_login and `privacy` is autopilot_privacy_login (both members of
- * autopilot_worker), `ops` is autopilot_ops_login and `support` is autopilot_support_login. CI's DATABASE_URL is a superuser, which may SET ROLE to anything and bypasses
+ * `worker` is autopilot_worker_login, `privacy` is autopilot_privacy_login and `gmail` is
+ * autopilot_gmail_login (all members of autopilot_worker; CO-18 added the gmail one), `ops` is autopilot_ops_login and `support` is autopilot_support_login. CI's DATABASE_URL is a superuser, which may SET ROLE to anything and bypasses
  * RLS, so a suite that only uses it cannot see a role or policy bug that RDS would hit (T-702).
  */
-export type LoginKind = 'app' | 'worker' | 'privacy' | 'ops' | 'support';
+export type LoginKind = 'app' | 'worker' | 'privacy' | 'gmail' | 'ops' | 'support';
 
 const LOGIN_GROUP: Record<
   LoginKind,
@@ -22,6 +22,7 @@ const LOGIN_GROUP: Record<
   app: 'autopilot_app',
   worker: 'autopilot_worker',
   privacy: 'autopilot_worker',
+  gmail: 'autopilot_worker',
   ops: 'autopilot_ops',
   support: 'autopilot_support',
 };

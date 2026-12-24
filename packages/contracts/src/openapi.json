@@ -489,6 +489,7 @@
                         "additionalProperties": false
                       }
                     },
+                    "postingUnderReview": { "type": "boolean" },
                     "emails": {
                       "type": "array",
                       "items": {
@@ -528,6 +529,7 @@
                     "ready",
                     "strengthParts",
                     "timeline",
+                    "postingUnderReview",
                     "emails"
                   ],
                   "additionalProperties": false

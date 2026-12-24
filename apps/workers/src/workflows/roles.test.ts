@@ -1,15 +1,21 @@
-import { OUTBOX_TOPICS } from '@autopilot/contracts';
+import { OUTBOX_TOPICS, SCHEDULED_JOB_NAMES } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import type { OutboxHandlers } from './dispatcher.js';
 import {
   executorIdFor,
+  GMAIL_TOPICS,
   handlersForRole,
+  jobAllowed,
   PRIVACY_TOPICS,
   topicAllowed,
   workerRoleFromEnv,
   workflowAllowed,
+  WorkerRole,
   WorkerRoleError,
 } from './roles.js';
+
+const ROLES = WorkerRole.options;
+const owners = (allowed: (role: WorkerRole) => boolean): WorkerRole[] => ROLES.filter(allowed);
 
 const noop = async (): Promise<void> => {};
 
@@ -19,12 +25,41 @@ describe('worker roles (T-510 G11, ADR-0026)', () => {
     expect(() => workerRoleFromEnv({ WORKER_ROLE: 'admin' })).toThrow(WorkerRoleError);
     expect(workerRoleFromEnv({ WORKER_ROLE: 'privacy' })).toBe('privacy');
     expect(workerRoleFromEnv({ WORKER_ROLE: 'general' })).toBe('general');
+    expect(workerRoleFromEnv({ WORKER_ROLE: 'gmail' })).toBe('gmail');
   });
 
-  it('splits every outbox topic between exactly one role', () => {
+  it('splits every outbox topic and scheduled job between exactly one role', () => {
     for (const topic of OUTBOX_TOPICS)
-      expect(topicAllowed('general', topic) !== topicAllowed('privacy', topic), topic).toBe(true);
-    for (const topic of PRIVACY_TOPICS) expect(OUTBOX_TOPICS).toContain(topic);
+      expect(
+        owners((r) => topicAllowed(r, topic)),
+        topic,
+      ).toHaveLength(1);
+    for (const job of SCHEDULED_JOB_NAMES)
+      expect(
+        owners((r) => jobAllowed(r, job)),
+        job,
+      ).toHaveLength(1);
+    for (const topic of [...PRIVACY_TOPICS, ...GMAIL_TOPICS])
+      expect(OUTBOX_TOPICS).toContain(topic);
+  });
+
+  it('only the gmail role claims the Gmail topics and runs the Gmail poll (CO-18)', () => {
+    for (const topic of GMAIL_TOPICS)
+      expect(owners((r) => topicAllowed(r, topic))).toEqual(['gmail']);
+    expect(owners((r) => jobAllowed(r, 'inbox.gmail_poll'))).toEqual(['gmail']);
+    expect(() =>
+      handlersForRole('general', { 'workflow.draft': noop, 'gmail.sync': noop }),
+    ).toThrow(/gmail\.sync/);
+    expect(() => handlersForRole('gmail', { 'gmail.sync': noop, 'workflow.draft': noop })).toThrow(
+      /workflow\.draft/,
+    );
+    const ok: OutboxHandlers = { 'gmail.sync': noop, 'gmail.undo': noop, 'gmail.disconnect': noop };
+    expect(handlersForRole('gmail', ok)).toBe(ok);
+    for (const name of ['gmail.sync', 'inbox.gmail_poll'])
+      expect(
+        owners((r) => workflowAllowed(r, name)),
+        name,
+      ).toEqual(['gmail']);
   });
 
   it('the general role cannot claim an export topic', () => {
@@ -54,14 +89,16 @@ describe('worker roles (T-510 G11, ADR-0026)', () => {
       'privacy.export_download_cleanup',
       'privacy.export.test',
     ]) {
-      expect(workflowAllowed('privacy', name), name).toBe(true);
-      expect(workflowAllowed('general', name), name).toBe(false);
+      expect(
+        owners((r) => workflowAllowed(r, name)),
+        name,
+      ).toEqual(['privacy']);
     }
     expect(workflowAllowed('general', 'application.ghost_timer')).toBe(true);
     expect(workflowAllowed('privacy', 'application.ghost_timer')).toBe(false);
   });
 
   it('gives each role its own DBOS executor id', () => {
-    expect(executorIdFor('general')).not.toBe(executorIdFor('privacy'));
+    expect(new Set(ROLES.map(executorIdFor)).size).toBe(ROLES.length);
   });
 });

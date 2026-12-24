@@ -294,6 +294,7 @@ export const fakeApplications: ApplicationsService = {
             strengthParts: [],
             timeline: [],
             emails: [],
+            postingUnderReview: false,
           }
         : null,
     ),
