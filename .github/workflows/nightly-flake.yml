@@ -1,6 +1,6 @@
 name: nightly-flake
 # T-814 AC 3 and 4: the unit and integration suites run three times each with a shuffled order and
-# a different seed. tools/flake/report.ts reads every run and names each test that failed under
+# a different seed (unit: test order; integration: file order). tools/flake/report.ts reads every run and names each test that failed under
 # some seeds and passed under others (order dependent), or failed under all of them. Any finding
 # opens or updates one issue that names the tests and the seeds that replay them; a clean night
 # closes it.
@@ -69,10 +69,17 @@ jobs:
           VALKEY_URL: redis://localhost:6379/9
         run: |
           mkdir -p flake
+          # Unit tests are shuffled one by one. Integration files are shuffled as whole files: a test
+          # in an int file may build on the ones before it in that file, never on another file
+          # (T-814 AC 3, watchdog decision 2026-12-24; docs/plan/06 section 2).
           projects="--project unit --project app-client --project infra"
-          if [ "$SUITE" = integration ]; then projects="--project integration"; fi
+          shuffle="--sequence.shuffle"
+          if [ "$SUITE" = integration ]; then
+            projects="--project integration"
+            shuffle="--sequence.shuffle.files"
+          fi
           # shellcheck disable=SC2086
-          npx vitest run $projects --passWithNoTests --sequence.shuffle --sequence.seed="$SEED" \
+          npx vitest run $projects --passWithNoTests $shuffle --sequence.seed="$SEED" \
             --reporter=default --reporter=json --outputFile.json=flake/vitest.json || true
           node --experimental-strip-types tools/flake/report.ts --wrap "$SEED" flake/vitest.json \
             "flake/${SUITE}-${SEED}.json"
