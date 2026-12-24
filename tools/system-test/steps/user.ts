@@ -141,7 +141,11 @@ export async function queued(api: Api, pool: pg.Pool, profileId: string, count: 
     timeoutMs: 150_000,
     probe: async () => {
       const q = await api.queue.list({ params: { profileId }, query: {} });
-      return { done: q.items.length >= count, seen: `queue ${String(q.items.length)}, held ${JSON.stringify(q.held)}`, value: q };
+      return {
+        done: q.items.length >= count,
+        seen: `queue ${String(q.items.length)}, held ${JSON.stringify(q.held)}`,
+        value: q,
+      };
     },
   });
   if (items === undefined) throw new Error('queue probe returned nothing');
