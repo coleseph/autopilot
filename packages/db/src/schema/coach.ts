@@ -42,6 +42,9 @@ export const interviewItems = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('interview_items_application_id_idx').on(t.applicationId),
+    index('interview_items_email_event_id_idx').on(t.emailEventId),
+
     index('interview_items_user_idx').on(t.userId),
     uniqueIndex('interview_items_user_event_key')
       .on(t.userId, t.emailEventId)
@@ -85,6 +88,9 @@ export const prepPacks = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('prep_packs_application_id_idx').on(t.applicationId),
+    index('prep_packs_interview_item_id_idx').on(t.interviewItemId),
+
     index('prep_packs_user_idx').on(t.userId),
     uniqueIndex('prep_packs_user_application_key')
       .on(t.userId, t.applicationId)
@@ -124,6 +130,8 @@ export const storyBank = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('story_bank_item_id_idx').on(t.itemId),
+
     index('story_bank_user_idx').on(t.userId),
     uniqueIndex('story_bank_user_story_key')
       .on(t.userId, t.storyKey)
@@ -166,6 +174,9 @@ export const practiceSessions = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('practice_sessions_audio_file_id_idx').on(t.audioFileId),
+    index('practice_sessions_prep_pack_id_idx').on(t.prepPackId),
+
     index('practice_sessions_user_idx').on(t.userId),
     index('practice_sessions_score_key_idx').on(t.userId, t.scoreKey, t.rubricVersion),
     uniqueIndex('practice_sessions_audio_file_key')
@@ -213,6 +224,8 @@ export const practiceSchedule = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('practice_schedule_last_session_id_idx').on(t.lastSessionId),
+
     uniqueIndex('practice_schedule_user_question_key').on(t.userId, t.questionKey),
     index('practice_schedule_due_idx').on(t.userId, t.dueAt),
     check('practice_schedule_box_ck', sql`${t.box} BETWEEN 1 AND 5`),
@@ -317,7 +330,10 @@ export const outboundDrafts = pgTable(
     factIds: uuid('fact_ids').array(), // S1
     ...timestamps(),
   },
-  (t) => [index('outbound_drafts_user_idx').on(t.userId)],
+  (t) => [
+    index('outbound_drafts_action_id_idx').on(t.actionId),
+    index('outbound_drafts_user_idx').on(t.userId),
+  ],
 );
 
 /** contacts (user, T-604). Retention: 1 year after last use; deleted with the user. Data about people who are not users: minimised, never shared across users, no bulk export (AB-14). */
@@ -342,6 +358,9 @@ export const contacts = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('contacts_company_id_idx').on(t.companyId),
+    index('contacts_job_id_idx').on(t.jobId),
+
     index('contacts_user_idx').on(t.userId),
     uniqueIndex('contacts_user_email_hash_key')
       .on(t.userId, t.emailHash)
@@ -372,6 +391,8 @@ export const outreachCrawls = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('outreach_crawls_company_id_idx').on(t.companyId),
+
     uniqueIndex('outreach_crawls_user_company_key').on(t.userId, t.companyId),
     check('outreach_crawls_pages_ck', sql`${t.pagesRead} >= 1`),
     check('outreach_crawls_found_ck', sql`${t.found} >= 0`),

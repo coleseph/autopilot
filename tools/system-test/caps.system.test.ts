@@ -30,6 +30,7 @@ import type { Api } from './session.js';
 import { onboard, postJobs, queued, type Onboarded } from './steps/user.js';
 import { waitFor } from './wait.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const run = describe.runIf(haveDatabase());
 
 const FREE = PLAN_CATALOG.plans.free;
@@ -157,7 +158,12 @@ run('journey 3: application caps (T-810)', () => {
         blockedReason,
       };
       await worker.withSystemTx(
-        { scope: 'billing_sync', userId, reason: 'system test: billing sync', traceId: 'systest' },
+        {
+          scope: 'billing_sync',
+          userId,
+          reason: 'system test: billing sync',
+          trace: testTraceOrigin(),
+        },
         (tx) =>
           saveBillingState(tx, userId, {
             subscriptions: [sub],

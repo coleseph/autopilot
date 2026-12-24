@@ -16,12 +16,15 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { MemoryObjectStore } from '../../test/files-doubles';
 import type { Database } from '../deps';
 import { createExtensionService } from '../extension/service';
 import { createDocumentsService, type DocumentsService } from './documents';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-704 part 2 rendered resume files', () => {
   let tdb: TestDatabase;
   let data: DataAccess;

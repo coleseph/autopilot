@@ -14,13 +14,16 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { testDeps } from '../../test/helpers';
 import { buildApp } from '../app';
 import type { Database } from '../deps';
 import { createBillingService } from './service';
 
-const TRACE = 'b'.repeat(32);
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const ORIGIN = 'https://app.autopilot.test';
 const T0 = new Date('2026-12-19T12:00:30Z');
 
@@ -96,6 +99,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 checkout and portal (real Pos
                 ? {
                     userId: h['x-test-user'],
                     audience: 'web' as const,
+                    sid: 'sid-checkout',
                     csrfToken: 'csrf-1',
                     authTime: now,
                     ...(h['x-test-stepup'] === '1'
@@ -157,7 +161,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 checkout and portal (real Pos
   it('refuses checkout for an account that already has a paid plan (409)', async () => {
     const u = await addUser();
     await worker.withSystemTx(
-      { scope: 'billing_sync', userId: u, reason: 'test sync', traceId: TRACE },
+      { scope: 'billing_sync', userId: u, reason: 'test sync', trace: testTraceOrigin() },
       (tx) => {
         const subs = [
           {

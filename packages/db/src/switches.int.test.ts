@@ -22,6 +22,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => {
   let tdb: TestDatabase;
   let db: Database;
@@ -30,9 +31,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
   let wdb: Database;
   const user = randomUUID();
   const staff = `support:${randomUUID()}`;
-  const ops = { reason: 'incident', traceId: 'trace-ops' };
+  const ops = { reason: 'incident', trace: testTraceOrigin() };
   const turn = (key: 'agents.kill.outreach' | 'auto.kill', on: boolean) =>
-    withOpsTx(odb, ops, (tx) => setGlobalSwitch(tx, { key, on, actor: staff, traceId: 't1' }));
+    withOpsTx(odb, ops, (tx) =>
+      setGlobalSwitch(tx, { key, on, actor: staff, traceId: testTraceOrigin().traceId }),
+    );
   const read = (keys: Parameters<typeof anySwitchOn>[1]) =>
     withUserTx(db, user, (tx) => anySwitchOn(tx, keys));
 
@@ -107,7 +110,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
     ).rejects.toThrow('unknown global switch');
     await expect(
       withOpsTx(odb, ops, (tx) =>
-        setGlobalSwitch(tx, { key: 'auto.kill', on: false, actor: 'system:x', traceId: 't' }),
+        setGlobalSwitch(tx, {
+          key: 'auto.kill',
+          on: false,
+          actor: 'system:x',
+          traceId: testTraceOrigin().traceId,
+        }),
       ),
     ).rejects.toThrow('actor');
     expect(await read(['auto.kill'])).toBe(true);
@@ -136,8 +144,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
     }
     // The worker's system transaction for the scope is no way in either.
     await expect(
-      withSystemTx(wdb, { scope: 'ops_switch', reason: 'r', traceId: 't' }, (tx) =>
-        setGlobalSwitch(tx, { key: 'auto.kill', on: false, actor: staff, traceId: 't' }),
+      withSystemTx(wdb, { scope: 'ops_switch', reason: 'r', trace: testTraceOrigin() }, (tx) =>
+        setGlobalSwitch(tx, {
+          key: 'auto.kill',
+          on: false,
+          actor: staff,
+          traceId: testTraceOrigin().traceId,
+        }),
       ),
     ).rejects.toThrow();
     expect(await read(['auto.kill'])).toBe(true);
@@ -196,7 +209,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
   it('stores the minimum extension version, readable by the app, audited, and clearable (CO-8 part 2)', async () => {
     const setMin = (version: string | null) =>
       withOpsTx(odb, ops, (tx) =>
-        setExtensionMinVersion(tx, { version, actor: staff, traceId: 't2' }),
+        setExtensionMinVersion(tx, { version, actor: staff, traceId: testTraceOrigin().traceId }),
       );
     const readMin = () => withGlobalReadTx(db, (tx) => getExtensionMinVersion(tx));
     expect(await readMin()).toBeNull();
@@ -207,7 +220,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
     await expect(setMin('1.4.0; drop')).rejects.toThrow('dotted integers');
     await expect(
       withOpsTx(odb, ops, (tx) =>
-        setExtensionMinVersion(tx, { version: '2.0.0', actor: 'bob', traceId: 't3' }),
+        setExtensionMinVersion(tx, {
+          version: '2.0.0',
+          actor: 'bob',
+          traceId: testTraceOrigin().traceId,
+        }),
       ),
     ).rejects.toThrow('actor');
     const rows = await tdb.pool.query(

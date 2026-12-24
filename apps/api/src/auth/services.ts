@@ -36,6 +36,8 @@ export interface IdentityStore {
    * Null when the user row is gone or marked deleted.
    */
   accountStatus(userId: string): Promise<AccountStatus | null>;
+  /** The provider user id of our user, or null when the row is gone (T-906: phone session routes). */
+  providerUserIdOf(userId: string): Promise<string | null>;
 }
 
 export type RotateOutcome =
@@ -44,6 +46,8 @@ export type RotateOutcome =
       readonly userId: string;
       readonly pairingId: string;
       readonly familyId: string;
+      /** A T-910 late retry: ms since the presented token was first used. */
+      readonly lateRetryGapMs?: number;
     }
   | { readonly kind: 'reuse'; readonly userId: string; readonly pairingId: string }
   | { readonly kind: 'invalid' };
@@ -77,6 +81,8 @@ export interface PairingStore {
     nextHash: Uint8Array;
     /** Bulk revocation floor: a pairing created before it cannot refresh (T-510 CO-8). */
     notBefore?: Date | null;
+    /** T-910 section 5.3: device-bound tokens only, after the proof passed. */
+    lateRetry?: { readonly windowMs: number; readonly maxPerWindow: number };
   }): Promise<RotateOutcome>;
   /**
    * The device key a mobile refresh token is bound to, or null. Reads only: no lock, no write, so
@@ -92,7 +98,8 @@ export interface PairingStore {
    * other, since user transactions do not nest (T-728).
    */
   ownsInTx(tx: object, userId: string, pairingId: string): Promise<boolean>;
-  revoke(userId: string, pairingId: string): Promise<boolean>;
+  /** The revoked pairing's audience, so it is denied and audited as its own kind; null if none. */
+  revoke(userId: string, pairingId: string): Promise<PairingAudience | null>;
   isActive(userId: string, pairingId: string): Promise<boolean>;
 }
 

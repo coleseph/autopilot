@@ -19,7 +19,7 @@ import { runMigrate } from '../../apps/api/src/migrate-main.js';
 import { createTestDatabase, type TestDatabase } from '../../packages/db/src/__tests__/db.js';
 import { importTitleCatalog } from '../../packages/db/src/seed/titles/import.js';
 import { makePdf, RESUME_LINES } from '../../apps/workers/src/resume/sandbox/__tests__/fixtures.js';
-import { API, signIn, WEB, type Api } from './session.js';
+import { API, grantAi, signIn, WEB, type Api } from './session.js';
 import { egressSummary, s3LogFindings } from './steps/checks.js';
 import { closeJobByRemovingPosting, type ClosureDb } from './steps/closure.js';
 import {
@@ -224,7 +224,14 @@ run('core journey (T-728)', () => {
 
   it('1. signs in and finishes onboarding', async () => {
     if (pool === undefined) throw new Error('setup did not run');
-    ({ api } = await step('sign in', signIn));
+    ({ api } = await step('sign in', () => signIn({ grantAi: false })));
+    // T-924 test 8: a new user is asked, and AI stays off until they answer. The journey answers
+    // "Allow AI" at the consent step, before the resume import needs a model.
+    const before = await api.auth.me({});
+    expect(before.aiAllowed, 'AI is off before the user answers').toBe(false);
+    expect(before.aiConsent.ask).toBe(true);
+    await step('allow AI', () => grantAi(api));
+    expect((await api.auth.me({})).aiAllowed, 'AI is on after Allow AI').toBe(true);
     const { rows } = await pool.query<{ id: string }>(
       `SELECT id FROM title_catalog WHERE lower(title) = 'software engineer' LIMIT 1`,
     );

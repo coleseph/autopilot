@@ -6,6 +6,7 @@
  * outbox side effects. Migration 0005's triggers reject any other write.
  */
 import {
+  type TraceOrigin,
   ActorSchema,
   ApplicationEventSchema,
   LaneSchema,
@@ -14,8 +15,13 @@ import {
   type ApplicationState,
   type TransitionReason,
 } from '@autopilot/contracts';
-import { EMAIL_OUTCOME_ACTOR, transition, type TransitionResult } from '@autopilot/core';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import {
+  DRAFT_START,
+  EMAIL_OUTCOME_ACTOR,
+  transition,
+  type TransitionResult,
+} from '@autopilot/core';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { APPROVAL_INPUTS } from './approval-inputs.js';
 import { cancelOpenUsageCredit, recordUsage, voidUsage } from './billing.js';
 import { enqueueOutbox } from './outbox.js';
@@ -25,19 +31,13 @@ import { hasSnapshot, SnapshotRequiredError } from './snapshots.js';
 import { reviewReadyObserver, type ReviewReadyLane } from './review-ready.js';
 import { afterCommit, type Tx } from './tx.js';
 
-export interface TraceRef {
-  /** OpenTelemetry trace id (observability `currentTraceId()`), stored on the event. */
-  readonly traceId: string | null;
-  /** W3C carrier copied into outbox payloads so workflows join the trace. */
-  readonly carrier?: { traceparent: string; tracestate?: string | undefined } | undefined;
-}
-
 export interface ApplyTransitionInput {
   readonly applicationId: string;
   readonly event: ApplicationEvent;
   readonly actor: Actor;
   readonly reason?: TransitionReason;
-  readonly trace: TraceRef;
+  /** Where this transition came from (T-805): its trace id is stored on the event and its carrier rides to the effects. */
+  readonly trace: TraceOrigin;
   /**
    * T-708: the request's client key (a random UUID). When an event with this key already exists
    * for the application, nothing is written and that event is returned (`replayed`); a key stored
@@ -268,10 +268,8 @@ export async function applyTransition(
     await enqueueOutbox(tx, {
       userId: row.userId,
       topic: effect.topic,
-      payload: {
-        ...effect.payload,
-        ...(input.trace.carrier ? { trace: input.trace.carrier } : {}),
-      },
+      payload: effect.payload,
+      trace: input.trace,
       idempotencyKey: `${eventId}:${effect.topic}`,
     });
   }
@@ -361,6 +359,35 @@ export interface ApplicationHead {
   readonly state: ApplicationState;
   /** The most recent application_events row, if any. */
   readonly lastEvent: { readonly event: string; readonly actor: string } | null;
+}
+
+/**
+ * T-810: the event behind the application's current draft attempt, the latest event that wrote a
+ * `workflow.draft` row, derived from core's DRAFT_START (the rule effectsFor applies). A
+ * draft run started for any older event is stale: the user or a later move superseded it, so it
+ * must not draft. Null when no such event exists.
+ */
+export async function latestDraftStartEventId(
+  tx: Tx,
+  applicationId: string,
+): Promise<string | null> {
+  const [row] = await tx
+    .select({ id: applicationEvents.id })
+    .from(applicationEvents)
+    .where(
+      and(
+        eq(applicationEvents.applicationId, applicationId),
+        or(
+          inArray(applicationEvents.toState, [...DRAFT_START.anyEventTo]),
+          ...DRAFT_START.eventTo.map((e) =>
+            and(eq(applicationEvents.event, e.event), eq(applicationEvents.toState, e.to)),
+          ),
+        ),
+      ),
+    )
+    .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id))
+    .limit(1);
+  return row?.id ?? null;
 }
 
 /** Current state and latest event of one application (idempotent workflow steps use this). */

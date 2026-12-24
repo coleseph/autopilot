@@ -23,9 +23,12 @@ import {
   type ModelTransport,
   type TransportResponse,
 } from '@autopilot/llm-gateway';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { buildPrepPack } from './prep.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const NOW = new Date('2026-12-19T12:00:00Z');
 const USAGE = { inputTokens: 100, outputTokens: 50, cacheReadTokens: 0, cacheWriteTokens: 0 };
 

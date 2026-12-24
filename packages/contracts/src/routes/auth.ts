@@ -7,7 +7,7 @@ import {
   StepUpMethod,
 } from '../auth';
 import { Id, strict } from '../common';
-import { defineContract, type Audience } from '../route';
+import { defineContract, withMobile, type Audience } from '../route';
 
 const WEB = ['web'] as Audience[];
 // Every signed-in auth route is `externalIo`: its handler calls the identity provider and writes
@@ -27,7 +27,14 @@ export const authSignIn = defineContract({
   id: 'auth.sign_in',
   method: 'GET',
   path: '/v1/auth/sign-in',
-  query: strict({ stepUp: z.enum(['true']).optional() }),
+  query: strict({
+    stepUp: z.enum(['true']).optional(),
+    /**
+     * T-902: the sign-in starts from a phone hand-off page (/m/pair, /m/step-up) with no web session,
+     * so the web ends the session it creates once the code is issued (T-901 section 2.3).
+     */
+    flow: z.enum(['mobile']).optional(),
+  }),
   response: z.object({ authorizationUrl: z.string() }),
   auth: { kind: 'public' },
   rateLimit: 'auth',
@@ -91,7 +98,7 @@ export const authSessionsList = defineContract({
   method: 'GET',
   path: '/v1/auth/sessions',
   response: z.object({ items: z.array(SessionSummary) }),
-  auth: { kind: 'authenticated', audiences: WEB },
+  auth: withMobile({ kind: 'authenticated', audiences: WEB }),
   externalIo: true,
 });
 
@@ -101,7 +108,7 @@ export const authSessionsRevoke = defineContract({
   path: '/v1/auth/sessions/:sessionId',
   params: strict({ sessionId: z.string().min(1).max(128) }),
   response: ok,
-  auth: { kind: 'owner', audiences: WEB, resource: 'session', idParam: 'sessionId' },
+  auth: withMobile({ kind: 'owner', audiences: WEB, resource: 'session', idParam: 'sessionId' }),
   externalIo: true,
   rateLimit: 'auth',
 });
@@ -111,7 +118,7 @@ export const authSessionsRevokeOthers = defineContract({
   method: 'POST',
   path: '/v1/auth/sessions/revoke-others',
   response: z.object({ revoked: z.number().int() }),
-  auth: { kind: 'authenticated', audiences: WEB },
+  auth: withMobile({ kind: 'authenticated', audiences: WEB }),
   externalIo: true,
   stepUp: true,
   rateLimit: 'auth',
@@ -304,7 +311,7 @@ export const authDevicesList = defineContract({
   method: 'GET',
   path: '/v1/auth/devices',
   response: z.object({ items: z.array(DeviceSummary) }),
-  auth: { kind: 'authenticated', audiences: WEB },
+  auth: withMobile({ kind: 'authenticated', audiences: WEB }),
   externalIo: true,
 });
 
@@ -314,7 +321,8 @@ export const authDevicesRevoke = defineContract({
   path: '/v1/auth/devices/:pairingId',
   params: strict({ pairingId: Id }),
   response: ok,
-  auth: { kind: 'owner', audiences: WEB, resource: 'device', idParam: 'pairingId' },
+  // T-901 part 3: a phone may revoke itself; revoking another device needs its step-up grant.
+  auth: { kind: 'owner', audiences: ['web', 'mobile'], resource: 'device', idParam: 'pairingId' },
   externalIo: true,
   rateLimit: 'auth',
 });

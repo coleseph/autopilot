@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import type { OutboxTopic } from '@autopilot/contracts';
 import { createPool, poolAuthFromEnv } from '@autopilot/db';
+import { withSystemTrace } from '@autopilot/observability';
 import { restrictWorkflowRegistration } from '../workflows/define.js';
 import {
   createOutboxDispatcher,
@@ -45,7 +46,12 @@ import {
   type ScheduledJobs,
   type SchedulerLog,
 } from '../workflows/scheduled.js';
-import { workerOutboxHandlers, workerScheduledJobs, type WorkerWiring } from './compose.js';
+import {
+  workerOutboxDeadHooks,
+  workerOutboxHandlers,
+  workerScheduledJobs,
+  type WorkerWiring,
+} from './compose.js';
 import {
   acquireSlot,
   dbSlotStore,
@@ -211,7 +217,10 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
           ...(opts.slots?.timers === undefined ? {} : { timers: opts.slots.timers }),
         });
   const wake = createWake();
-  const dispatcher = createOutboxDispatcher(wiring.data, handlers, { onSlotFree: wake.notify });
+  const dispatcher = createOutboxDispatcher(wiring.data, handlers, {
+    onSlotFree: wake.notify,
+    deadHooks: workerOutboxDeadHooks(wiring),
+  });
   // LISTEN on one pooled connection; without it (or while it reconnects) the loop polls.
   const listener =
     Object.keys(handlers).length === 0
@@ -297,7 +306,9 @@ export async function runDrainLoop(
   idleMs = 2000,
 ): Promise<void> {
   while (!signal.aborted) {
-    const r = await worker.drainOnce();
+    // Each pass is a root span: the drain's own claims and releases are system work, apart from the
+    // per-message traces its handlers continue.
+    const r = await withSystemTrace('outbox_drain', () => worker.drainOnce());
     if (r.delivered + r.failed === 0)
       await (worker.waitForWork ? worker.waitForWork(idleMs, signal) : idle(idleMs, signal));
   }

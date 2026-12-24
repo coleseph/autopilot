@@ -3,6 +3,7 @@
  * the Stripe Meter once, with identifier = usage_ledger.id and one call in flight per customer;
  * free-plan and non-billed meters stay local; rows older than 30 days are alerted, never sent.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { FakeStripe } from '@autopilot/billing/testing';
 import { applyTransition, recordUsage, type DataAccess, type UsageMeter } from '@autopilot/db';
@@ -14,9 +15,12 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { METER_EVENT_NAME, reportMeterUsage } from './meter.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const NOW = new Date('2026-12-19T12:00:00Z');
 const DAY = 86_400_000;
 
@@ -143,7 +147,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.meter_report', () => 
           applicationId: app,
           event,
           actor: `user:${u}`,
-          trace: { traceId: 'c'.repeat(32) },
+          trace: testTraceOrigin(),
           ...extra,
         }),
       );

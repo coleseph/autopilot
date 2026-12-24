@@ -17,6 +17,7 @@ import {
   type TestDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const N = Number(process.env['BENCH_VECTOR_JOBS'] ?? 0);
 const DIMS = 1024;
 const CLUSTERS = 200;
@@ -91,7 +92,7 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
       for (const q of queries) {
         const t0 = performance.now();
         const got = await data.withSystemTx(
-          { scope: 'discovery', reason: 'benchmark', traceId: 'bench' },
+          { scope: 'discovery', reason: 'benchmark', trace: testTraceOrigin() },
           (tx) => recallJobs(tx, q, { model: 'bench', limit: 50 }),
         );
         times.push(performance.now() - t0);

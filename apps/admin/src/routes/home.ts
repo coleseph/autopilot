@@ -1,0 +1,38 @@
+/** Support console routes: home. Split out of app.ts (T-818); behaviour is unchanged. */
+import { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { html, raw } from '../html.js';
+import type { AdminEnv } from './env.js';
+import { layout } from './views.js';
+
+export function registerHome(app: FastifyInstance, env: AdminEnv): void {
+  app.get('/', (req, reply) => getHome(env, req, reply));
+}
+
+async function getHome(env: AdminEnv, req: FastifyRequest, reply: FastifyReply) {
+  const { deps, send, refresh, context } = env;
+
+  const ctx = await context(req, 'full');
+  if (ctx === null) return reply.redirect('/auth/login', 303);
+  refresh(reply, ctx.session);
+  return send(
+    reply,
+    200,
+    layout(
+      ctx,
+      'Support console',
+      html`<h1>Support console</h1>
+        <ul>
+          <li><a href="/grants">Access grants</a></li>
+          <li><a href="/sessions">End a user's sessions</a></li>
+          <li><a href="/billing">Allow a blocked card</a></li>
+          ${deps.breakglass === undefined ? raw('') : html`<li><a href="/breakglass">Break-glass access</a></li>`}
+          ${ctx.staff.role === 'admin' ? html`<li><a href="/staff">Staff</a></li>` : raw('')}
+          ${ctx.staff.role === 'admin' ? html`<li><a href="/outbox">Dead background tasks</a></li>` : raw('')}
+        </ul>
+        <form method="post" action="/signout-all">
+          <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />
+          <button>Sign out of every session</button>
+        </form>`,
+    ),
+  );
+}

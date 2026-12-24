@@ -22,9 +22,11 @@ import {
   claimsAt,
   proof,
   refresh,
+  refreshWith,
   startCode,
   pairPhone,
   me,
+  athOf,
   audits,
   type Tokens,
 } from './mobile-flow';
@@ -89,7 +91,7 @@ describe('T-901 mobile pairing (PKCE, single use, fresh sign-in)', () => {
     });
     expect(replay.statusCode).toBe(400);
     expect((await me(stack, tokens.accessToken)).statusCode).toBe(401);
-    expect((await refresh(stack, tokens.refreshToken, proof(stack, device))).statusCode).toBe(401);
+    expect((await refreshWith(stack, device, tokens.refreshToken)).statusCode).toBe(401);
     expect(audits(stack, 'auth.mobile.code_reuse')).toEqual([
       expect.objectContaining({ outcome: 'denied', detail: 'warning' }),
     ]);
@@ -170,34 +172,37 @@ describe('T-901 device-bound refresh (T2b)', () => {
   it('a proof from the device key rotates; a late reuse of the old token revokes the family', async () => {
     const stack = await makeStack();
     const { tokens, device } = await pairPhone(stack);
-    const r1 = await refresh(stack, tokens.refreshToken, proof(stack, device));
+    const r1 = await refreshWith(stack, device, tokens.refreshToken);
     expect(r1.statusCode).toBe(200);
     const next = r1.json<Tokens>();
     expect(audits(stack, 'auth.mobile_refresh')).toHaveLength(1);
+    // The successor is used, so the family has two holders once the old token comes back (T-910:
+    // with the successor unused, it would be a late retry instead).
+    const r2 = await refreshWith(stack, device, next.refreshToken);
+    expect(r2.statusCode).toBe(200);
+    const latest = r2.json<Tokens>();
     stack.auth.advance(11_000);
-    const reuse = await refresh(stack, tokens.refreshToken, proof(stack, device));
+    const reuse = await refreshWith(stack, device, tokens.refreshToken);
     expect(reuse.statusCode).toBe(401);
     expect(audits(stack, 'auth.mobile.refresh_reuse')).toEqual([
       expect.objectContaining({ outcome: 'denied', detail: 'warning' }),
     ]);
-    expect((await refresh(stack, next.refreshToken, proof(stack, device))).statusCode).toBe(401);
-    expect((await me(stack, next.accessToken)).statusCode).toBe(401);
+    expect((await refreshWith(stack, device, latest.refreshToken)).statusCode).toBe(401);
+    expect((await me(stack, latest.accessToken)).statusCode).toBe(401);
   });
 
   it('a stolen refresh token with no proof, or a proof from another key, is refused and the token survives', async () => {
     const stack = await makeStack();
     const { tokens, device } = await pairPhone(stack);
     expect((await refresh(stack, tokens.refreshToken)).statusCode).toBe(401);
-    expect((await refresh(stack, tokens.refreshToken, proof(stack, newDevice()))).statusCode).toBe(
-      401,
-    );
+    expect((await refreshWith(stack, newDevice(), tokens.refreshToken)).statusCode).toBe(401);
     expect(audits(stack, 'auth.mobile.proof_invalid').map((e) => e.detail)).toEqual([
       'malformed',
       'signature',
     ]);
     // Neither attempt consumed or rotated anything: the phone's own refresh still works.
     expect(audits(stack, 'auth.mobile.refresh_reuse')).toEqual([]);
-    expect((await refresh(stack, tokens.refreshToken, proof(stack, device))).statusCode).toBe(200);
+    expect((await refreshWith(stack, device, tokens.refreshToken)).statusCode).toBe(200);
   });
 
   it('refuses the wrong htm or htu, an iat 61 s off either way, and a header naming a key', async () => {
@@ -205,21 +210,38 @@ describe('T-901 device-bound refresh (T2b)', () => {
     const { tokens, device } = await pairPhone(stack);
     const nowS = Math.floor(stack.auth.now() / 1000);
     const cases: [string, string][] = [
-      [proof(stack, device, { htm: 'GET' }), 'htm'],
-      [proof(stack, device, { htu: `${HTU}?x=1` }), 'htu'],
-      [proof(stack, device, { htu: 'https://evil.test/v1/auth/mobile/refresh' }), 'htu'],
-      [proof(stack, device, { iat: nowS - 61 }), 'iat'],
-      [proof(stack, device, { iat: nowS + 61 }), 'iat'],
+      [proof(stack, device, tokens.refreshToken, { htm: 'GET' }), 'htm'],
+      [proof(stack, device, tokens.refreshToken, { htu: `${HTU}?x=1` }), 'htu'],
       [
-        proofWith(device.privateKey, claimsAt(stack), {
+        proof(stack, device, tokens.refreshToken, {
+          htu: 'https://evil.test/v1/auth/mobile/refresh',
+        }),
+        'htu',
+      ],
+      [proof(stack, device, tokens.refreshToken, { iat: nowS - 61 }), 'iat'],
+      [proof(stack, device, tokens.refreshToken, { iat: nowS + 61 }), 'iat'],
+      [
+        proofWith(device.privateKey, claimsAt(stack, { ath: athOf(tokens.refreshToken) }), {
           typ: 'dpop+jwt',
           alg: 'ES256',
           jwk: newDevice().jwk,
         }),
         'header',
       ],
-      [proofWith(device.privateKey, claimsAt(stack), { typ: 'JWT', alg: 'ES256' }), 'header'],
-      [proofWith(device.privateKey, claimsAt(stack), { typ: 'dpop+jwt', alg: 'none' }), 'header'],
+      [
+        proofWith(device.privateKey, claimsAt(stack, { ath: athOf(tokens.refreshToken) }), {
+          typ: 'JWT',
+          alg: 'ES256',
+        }),
+        'header',
+      ],
+      [
+        proofWith(device.privateKey, claimsAt(stack, { ath: athOf(tokens.refreshToken) }), {
+          typ: 'dpop+jwt',
+          alg: 'none',
+        }),
+        'header',
+      ],
     ];
     for (const [p] of cases)
       expect((await refresh(stack, tokens.refreshToken, p)).statusCode).toBe(401);
@@ -228,23 +250,33 @@ describe('T-901 device-bound refresh (T2b)', () => {
     );
     // iat 60 s off is still inside the window.
     expect(
-      (await refresh(stack, tokens.refreshToken, proof(stack, device, { iat: nowS - 60 })))
-        .statusCode,
+      (
+        await refresh(
+          stack,
+          tokens.refreshToken,
+          proof(stack, device, tokens.refreshToken, { iat: nowS - 60 }),
+        )
+      ).statusCode,
     ).toBe(200);
   });
 
   it('a replayed proof jti is refused and audited, and the token survives', async () => {
     const stack = await makeStack();
     const { tokens, device } = await pairPhone(stack);
-    const p = proof(stack, device);
-    const r1 = await refresh(stack, tokens.refreshToken, p);
+    const jti = b64u(randomBytes(16));
+    const r1 = await refresh(
+      stack,
+      tokens.refreshToken,
+      proof(stack, device, tokens.refreshToken, { jti }),
+    );
     expect(r1.statusCode).toBe(200);
     const next = r1.json<Tokens>();
-    expect((await refresh(stack, next.refreshToken, p)).statusCode).toBe(401);
+    const again = proof(stack, device, next.refreshToken, { jti });
+    expect((await refresh(stack, next.refreshToken, again)).statusCode).toBe(401);
     expect(audits(stack, 'auth.mobile.proof_replay')).toEqual([
       expect.objectContaining({ outcome: 'denied', detail: 'replay' }),
     ]);
-    expect((await refresh(stack, next.refreshToken, proof(stack, device))).statusCode).toBe(200);
+    expect((await refreshWith(stack, device, next.refreshToken)).statusCode).toBe(200);
   });
 
   it('bad proofs are counted per pairing: past ten, even a good proof waits', async () => {
@@ -257,7 +289,7 @@ describe('T-901 device-bound refresh (T2b)', () => {
         code: 'unauthenticated',
       });
     await expect(
-      refreshMobile(s, tokens.refreshToken, proof(stack, device), 't'),
+      refreshMobile(s, tokens.refreshToken, proof(stack, device, tokens.refreshToken), 't'),
     ).rejects.toMatchObject({ code: 'rate_limited' });
     expect(
       stack.auth.audit.events.some(
@@ -273,18 +305,18 @@ describe('T-901 device-bound refresh (T2b)', () => {
     const real = stack.auth.kv.setNx.bind(stack.auth.kv);
     stack.auth.kv.setNx = (key, value, ttl) =>
       key.startsWith('dpop:') ? Promise.reject(new Error('kv down')) : real(key, value, ttl);
-    await expect(refreshMobile(s, tokens.refreshToken, proof(stack, device), 't')).rejects.toThrow(
-      'kv down',
-    );
+    await expect(
+      refreshMobile(s, tokens.refreshToken, proof(stack, device, tokens.refreshToken), 't'),
+    ).rejects.toThrow('kv down');
     expect(audits(stack, 'auth.mobile_refresh')).toEqual([]);
     stack.auth.kv.setNx = real;
-    expect((await refresh(stack, tokens.refreshToken, proof(stack, device))).statusCode).toBe(200);
+    expect((await refreshWith(stack, device, tokens.refreshToken)).statusCode).toBe(200);
   });
 
   it('audits by reason only: no token, proof or key reaches an audit event', async () => {
     const stack = await makeStack();
     const { tokens, device } = await pairPhone(stack);
-    const p = proof(stack, newDevice());
+    const p = proof(stack, newDevice(), tokens.refreshToken);
     await refresh(stack, tokens.refreshToken, p);
     const all = JSON.stringify(stack.auth.audit.events);
     for (const secret of [tokens.refreshToken, tokens.accessToken, p, device.jwk.x])
@@ -300,8 +332,8 @@ describe('T-901 device-bound refresh (T2b)', () => {
     expect(atExtension.statusCode).toBe(401);
     // An extension-shaped token at the mobile endpoint never reaches the store.
     const extShaped = tokens.refreshToken.replace('ap_mrt_', 'ap_rt_');
-    expect((await refresh(stack, extShaped, proof(stack, device))).statusCode).toBe(401);
-    expect((await refresh(stack, tokens.refreshToken, proof(stack, device))).statusCode).toBe(200);
+    expect((await refreshWith(stack, device, extShaped)).statusCode).toBe(401);
+    expect((await refreshWith(stack, device, tokens.refreshToken)).statusCode).toBe(200);
   });
 });
 
@@ -309,7 +341,8 @@ describe('T-901 audience separation and revoke (T4, T5)', () => {
   it('a mobile token is refused on routes that do not list mobile', async () => {
     const stack = await makeStack();
     const { tokens } = await pairPhone(stack);
-    const web = await request(stack, new Jar(), 'GET', '/v1/auth/devices', {
+    // Web Push stays web only (T-934 adds the app's own push route).
+    const web = await request(stack, new Jar(), 'GET', '/v1/notifications/vapid-public-key', {
       bearer: tokens.accessToken,
     });
     expect(web.statusCode).toBe(403);
@@ -353,7 +386,9 @@ describe('T-901 audience separation and revoke (T4, T5)', () => {
       ) as { pid: string }
     ).pid;
     const userId = (await me(stack, tokens.accessToken)).json<{ userId: string }>().userId;
-    expect(await revokePairedDevice(stack.auth.services, MOBILE_KIND, userId, pid, 't')).toBe(true);
+    expect(await revokePairedDevice(stack.auth.services, [MOBILE_KIND], userId, pid, 't')).toBe(
+      true,
+    );
     stack.auth.advance(1_000);
     expect((await me(stack, tokens.accessToken)).statusCode).toBe(401);
     expect(audits(stack, 'auth.mobile.revoked')).toHaveLength(1);
@@ -377,6 +412,6 @@ describe('T-901 audience separation and revoke (T4, T5)', () => {
     stack.auth.advance(2_000);
     floors = { ...NO_FLOORS, pairings: Math.floor(stack.auth.now() / 1000) };
     expect((await me(stack, tokens.accessToken)).statusCode).toBe(401);
-    expect((await refresh(stack, tokens.refreshToken, proof(stack, device))).statusCode).toBe(401);
+    expect((await refreshWith(stack, device, tokens.refreshToken)).statusCode).toBe(401);
   });
 });

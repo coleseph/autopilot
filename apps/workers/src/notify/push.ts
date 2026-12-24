@@ -15,11 +15,11 @@
 import { parsePushEndpoint } from '@autopilot/contracts';
 import type { KeyManagementService } from '@autopilot/crypto';
 import { pushSubscriptions, type DataAccess } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
 import { and, asc, eq } from 'drizzle-orm';
 import { sendNotification, WebPushError } from 'web-push';
 import type { PushResult, PushSender, PushTarget } from './senders.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export interface VapidConfig {
   /** `mailto:` or https contact the push services can reach. */
   readonly subject: string;
@@ -105,7 +105,7 @@ const request = (userId: string, reason: string) =>
     scope: 'notification_send' as const,
     userId,
     reason,
-    traceId: currentTraceId() ?? 'notify',
+    trace: currentOrigin(),
   }) as const;
 
 export interface PushTargetLoaderOptions {
