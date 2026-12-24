@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { decideInsight, loadInsights } from './insights/index.js';
+import { acceptMatch, loadFeed, loadProfiles, reportJob, skipMatch } from './jobs/index.js';
+import { run } from './run.js';
+import type { Call } from './call.js';
+import { createFakeApi } from './testing/index.js';
+import type { Transport } from './transport.js';
+
+const ID = '018f0000-0000-7000-8000-0000000000a1';
+
+function setup() {
+  const api = createFakeApi();
+  const transport: Transport = {
+    kind: 'bearer',
+    preflight: () => null,
+    options: () => Promise.resolve({ baseUrl: 'https://api.test', fetch: api.fetch }),
+    randomBytes: (n) => Uint8Array.from({ length: n }, (_, i) => i + 1),
+  };
+  const call: Call = (fn) => run(transport, fn);
+  return { api, call };
+}
+
+describe('Insights through a Call (T-904 part 2)', () => {
+  it('loads the list and decides one insight', async () => {
+    const { api, call } = setup();
+    expect(await loadInsights(call)).toMatchObject({ ok: true, value: { minSample: 5 } });
+    expect(await decideInsight(call, ID, 'accept')).toEqual({ ok: true, value: true });
+    expect(await decideInsight(call, ID, 'dismiss')).toEqual({ ok: true, value: true });
+    expect(api.seen).toEqual([
+      'GET /v1/insights',
+      `POST /v1/insights/${ID}/accept`,
+      `POST /v1/insights/${ID}/dismiss`,
+    ]);
+  });
+});
+
+describe('Jobs through a Call (T-904 part 2)', () => {
+  it('loads profiles and the feed, with the held count', async () => {
+    const { api, call } = setup();
+    expect(await loadProfiles(call)).toEqual({ ok: true, value: [] });
+    expect(await loadFeed(call, ID)).toEqual({
+      ok: true,
+      value: { items: [], remaining: { day: 3, week: 9 }, heldCount: 1 },
+    });
+    expect(api.seen).toEqual(['GET /v1/profiles', `GET /v1/profiles/${ID}/queue`]);
+  });
+
+  it('accepts, skips and reports a match or posting', async () => {
+    const { api, call } = setup();
+    expect(await acceptMatch(call, ID)).toMatchObject({ ok: true });
+    expect(await skipMatch(call, ID, 'not_interested')).toMatchObject({ ok: true });
+    expect(await reportJob(call, ID, 'scam', undefined)).toMatchObject({ ok: true });
+    expect(await reportJob(call, ID, 'scam', 'closed last week')).toMatchObject({ ok: true });
+    expect(api.seen).toEqual([
+      `POST /v1/queue/${ID}/accept`,
+      `POST /v1/queue/${ID}/skip`,
+      `POST /v1/jobs/${ID}/report`,
+      `POST /v1/jobs/${ID}/report`,
+    ]);
+    expect(api.bodies.at(-1)).toContain('closed last week');
+    expect(api.bodies.at(-2)).not.toContain('note');
+  });
+});

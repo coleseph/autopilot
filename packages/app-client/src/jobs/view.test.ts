@@ -17,7 +17,7 @@ import {
   reasonText,
   SKIP_LABEL,
   splitByLane,
-} from './jobs-view.js';
+} from './view.js';
 
 const item = (over: Partial<QueueItem>): QueueItem => ({
   matchId: 'm',

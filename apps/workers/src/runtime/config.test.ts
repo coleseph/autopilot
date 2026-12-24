@@ -212,6 +212,26 @@ describe('T-728 dev object directory and local extraction', () => {
     });
     expect(cfg.RESUME_EXTRACT_LOCAL).toBe('1');
   });
+
+  it('the privacy role takes the directory in dev and is refused it in a deployed process (T-810)', () => {
+    const dir = { DEV_OBJECT_DIR: '/tmp/objs', FIXTURE_NETWORK_ORIGIN: origin };
+    expect(loadWorkerConfig({ ...devEnv('privacy'), ...dir }).DEV_OBJECT_DIR).toBe('/tmp/objs');
+    expect(paths({ ...stagingEnv('privacy'), ...dir })).toContain('FIXTURE_NETWORK_ORIGIN');
+    expect(paths({ ...stagingEnv('privacy'), DEV_OBJECT_DIR: '/tmp/objs' })).toContain(
+      'FIXTURE_NETWORK_ORIGIN',
+    );
+    expect(paths({ ...devEnv('privacy'), ...dir, AWS_EXECUTION_ENV: 'AWS_ECS_FARGATE' })).toContain(
+      'FIXTURE_NETWORK_ORIGIN',
+    );
+    const prod = {
+      ...stagingEnv('privacy'),
+      ENV: 'prod',
+      AUTOPILOT_ENV: 'prod',
+      STRIPE_SECRET_KEY: fakeStripeKey('live'),
+    };
+    expect(issuesOf(prod)).toEqual([]);
+    expect(paths({ ...prod, ...dir })).toContain('FIXTURE_NETWORK_ORIGIN');
+  });
 });
 
 describe('T-728 scripted model answers (LLM_MODE=scripted)', () => {
