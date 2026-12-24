@@ -29,29 +29,31 @@ const need = (name: string): string => {
   return v;
 };
 
+const Sha = z.string().regex(/^[0-9a-f]{40}$/u);
+
+/** A fetcher that holds the token itself, so nothing derived from the response carries it. */
+function githubFetcher(token: string): (path: string) => Promise<unknown> {
+  return async (path) => {
+    const res = await fetch(`https://api.github.com${path}`, {
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: 'application/vnd.github+json',
+        'x-github-api-version': '2022-11-28',
+      },
+    });
+    if (!res.ok) throw new Error(`GitHub ${path}: ${String(res.status)}`);
+    return res.json();
+  };
+}
+
 async function targets(): Promise<number> {
-  const env = z
-    .object({
-      BASE_SHA: z.string().regex(/^[0-9a-f]{40}$/u),
-      GITHUB_REPOSITORY: z.string().regex(/^[\w.-]+\/[\w.-]+$/u),
-      GH_TOKEN: z.string().min(1),
-    })
-    .parse(process.env);
-  const list = await resolveTargets({
-    base: env.BASE_SHA,
-    repo: env.GITHUB_REPOSITORY,
-    fetchJson: async (path) => {
-      const res = await fetch(`https://api.github.com${path}`, {
-        headers: {
-          authorization: `Bearer ${env.GH_TOKEN}`,
-          accept: 'application/vnd.github+json',
-          'x-github-api-version': '2022-11-28',
-        },
-      });
-      if (!res.ok) throw new Error(`GitHub ${path}: ${String(res.status)}`);
-      return res.json();
-    },
-  });
+  const base = Sha.parse(process.env['BASE_SHA']);
+  const repo = z
+    .string()
+    .regex(/^[\w.-]+\/[\w.-]+$/u)
+    .parse(process.env['GITHUB_REPOSITORY']);
+  const fetchJson = githubFetcher(z.string().min(1).parse(process.env['GH_TOKEN']));
+  const list = (await resolveTargets({ base, repo, fetchJson })).map((sha) => Sha.parse(sha));
   console.log(JSON.stringify(list));
   return 0;
 }
