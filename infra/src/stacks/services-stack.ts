@@ -10,6 +10,7 @@ import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import { SERVICE_NAMESPACE, type ServiceName } from '../constructs/compute.js';
 import type { ImageDigests } from '../constructs/registry.js';
+import { enableServiceConnectTls } from '../constructs/service-connect-tls.js';
 import { emfMetric } from '../constructs/slo-alarms.js';
 import {
   ADMIN_PORT,
@@ -120,6 +121,7 @@ export class ServicesStack extends Stack {
     const privacyWorkers = this.appService('privacyWorkers', 'privacy-workers', images.workers);
     const admin = this.appService('admin', 'admin', images.admin);
     const scanner = this.scannerService();
+    enableServiceConnectTls(scanner, platform.serviceConnectTls.block());
     this.taskDefinitions = {
       api: api.taskDefinition,
       web: web.taskDefinition,

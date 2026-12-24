@@ -48,7 +48,9 @@ describe.each(platforms.map((p) => [p.stackName, p] as const))('%s bastion', (_n
           r.Type === 'AWS::IAM::Policy' &&
           JSON.stringify(r.Properties?.['Roles']).includes(`"${roleId}"`),
       )
-      .flatMap(([, r]) => policyStatements(r));
+      .flatMap(([, r]) => policyStatements(r))
+      // The deny every role carries (V12.3.3); a Deny can only narrow what these tests pin.
+      .filter((s) => s.Sid !== 'DenyServiceConnectTlsKeys');
 
   it('takes no inbound traffic and reaches only the VPC endpoints and Postgres', () => {
     const [sgId, sg] = one('BastionSg', 'AWS::EC2::SecurityGroup');

@@ -214,7 +214,7 @@ describe('data stores', () => {
 
   it('every KMS key rotates', () => {
     const keys = Object.values(platform.findResources('AWS::KMS::Key'));
-    expect(keys).toHaveLength(10); // break-glass, cache (T-709), notify (T-717), import (T-203) and audit export (CO-20)
+    expect(keys).toHaveLength(11); // break-glass, cache (T-709), notify (T-717), import (T-203), audit export (CO-20) and Service Connect TLS (V12.3.3)
     for (const k of keys)
       expect(
         (k as { Properties: { EnableKeyRotation: boolean } }).Properties.EnableKeyRotation,
@@ -348,7 +348,9 @@ describe('T-005 security acceptance', () => {
     expect(verifier).toHaveLength(1);
     const verActions = (
       verifier[0]?.[1] as { Properties: { PolicyDocument: Doc } }
-    ).Properties.PolicyDocument.Statement.flatMap((st) => asArray(st.Action)).sort();
+    ).Properties.PolicyDocument.Statement.filter((st) => st.Effect === 'Allow')
+      .flatMap((st) => asArray(st.Action))
+      .sort();
     expect(verActions).toEqual([
       'kms:Decrypt',
       's3:GetObject',
@@ -429,7 +431,9 @@ describe('T-005 security acceptance', () => {
     expect(operator).toHaveLength(1);
     const opActions = (
       operator[0]?.[1] as { Properties: { PolicyDocument: Doc } }
-    ).Properties.PolicyDocument.Statement.flatMap((st) => asArray(st.Action)).sort();
+    ).Properties.PolicyDocument.Statement.filter((st) => st.Effect === 'Allow')
+      .flatMap((st) => asArray(st.Action))
+      .sort();
     expect(opActions).toEqual(['kms:Decrypt', 's3:GetObject', 's3:ListBucket']);
     prod.hasResourceProperties('AWS::IAM::Role', {
       Description: Match.stringLikeRegexp('deletion ledger'),

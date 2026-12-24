@@ -94,6 +94,8 @@ EVIDENCE = {
     ],
     "V12.3.3": [
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "Postgres 16 is private, encrypted, TLS-only, backed up and protected"},
+        {"kind": "policy", "path": "infra/test/service-connect-tls.test.ts", "name": "puts the exact tls block on the scanner entry and on no other service"},
+        {"kind": "doc", "path": "docs/design/V12.3.3.md", "heading": "What is not proven"},
     ],
     "V4.2.1": [
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "the load balancer rejects ambiguous requests and invalid headers (ASVS V4.2.1)"},
