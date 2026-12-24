@@ -129,6 +129,7 @@ export {
   applyTransition,
   ApplicationNotFoundError,
   ClientKeyReusedError,
+  latestDraftStartEventId,
   readApplicationHead,
   type ApplicationHead,
   type AppliedTransition,

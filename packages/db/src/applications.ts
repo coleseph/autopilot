@@ -15,7 +15,7 @@ import {
   type TransitionReason,
 } from '@autopilot/contracts';
 import { EMAIL_OUTCOME_ACTOR, transition, type TransitionResult } from '@autopilot/core';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { APPROVAL_INPUTS } from './approval-inputs.js';
 import { cancelOpenUsageCredit, recordUsage, voidUsage } from './billing.js';
 import { enqueueOutbox } from './outbox.js';
@@ -364,6 +364,36 @@ export interface ApplicationHead {
 }
 
 /** Current state and latest event of one application (idempotent workflow steps use this). */
+/**
+ * T-810: the event behind the application's current draft attempt, the latest event that wrote a
+ * `workflow.draft` row (core: entering `queued`, or `resolve_needs_you` back to `drafting`). A
+ * draft run started for any older event is stale: the user or a later move superseded it, so it
+ * must not draft. Null when no such event exists.
+ */
+export async function latestDraftStartEventId(
+  tx: Tx,
+  applicationId: string,
+): Promise<string | null> {
+  const [row] = await tx
+    .select({ id: applicationEvents.id })
+    .from(applicationEvents)
+    .where(
+      and(
+        eq(applicationEvents.applicationId, applicationId),
+        or(
+          eq(applicationEvents.toState, 'queued'),
+          and(
+            eq(applicationEvents.event, 'resolve_needs_you'),
+            eq(applicationEvents.toState, 'drafting'),
+          ),
+        ),
+      ),
+    )
+    .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id))
+    .limit(1);
+  return row?.id ?? null;
+}
+
 export async function readApplicationHead(
   tx: Tx,
   applicationId: string,
