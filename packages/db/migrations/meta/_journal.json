@@ -589,6 +589,13 @@
       "when": 1798093511703,
       "tag": "0087_t728_form_schemas_insert_only",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798098465315,
+      "tag": "0088_co16_support_posting_clear",
+      "breakpoints": true
     }
   ]
 }
