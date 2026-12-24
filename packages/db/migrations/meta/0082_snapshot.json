@@ -1,5 +1,5 @@
 {
-  "id": "3bd49b92-160a-450b-a0d9-e63f3a107d5c",
+  "id": "56e4193c-020a-44ec-af71-0f9b00cdd1a2",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5339,6 +5339,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "scam_scored_hash": {
+          "name": "scam_scored_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5412,6 +5418,22 @@
           "with": {},
           "method": "btree",
           "where": "enrich_batch_id is not null",
+          "concurrently": false
+        },
+        "jobs_scam_pending_idx": {
+          "name": "jobs_scam_pending_idx",
+          "columns": [
+            {
+              "expression": "first_seen_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "closed_at IS NULL AND content_hash IS NOT NULL AND scam_scored_hash IS DISTINCT FROM content_hash",
           "concurrently": false
         },
         "jobs_company_idx": {
@@ -6096,6 +6118,30 @@
           "primaryKey": false,
           "notNull": false
         },
+        "auto_signals": {
+          "name": "auto_signals",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auto_flagged_at": {
+          "name": "auto_flagged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auto_cleared_at": {
+          "name": "auto_cleared_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auto_content_hash": {
+          "name": "auto_content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6149,7 +6195,11 @@
       "checkConstraints": {
         "posting_report_flags_count_ck": {
           "name": "posting_report_flags_count_ck",
-          "value": "\"posting_report_flags\".\"report_count\" >= 1"
+          "value": "\"posting_report_flags\".\"report_count\" >= 1 OR \"posting_report_flags\".\"auto_flagged_at\" IS NOT NULL"
+        },
+        "posting_report_flags_auto_ck": {
+          "name": "posting_report_flags_auto_ck",
+          "value": "(\"posting_report_flags\".\"auto_flagged_at\" IS NULL AND \"posting_report_flags\".\"auto_signals\" IS NULL AND \"posting_report_flags\".\"auto_cleared_at\" IS NULL AND \"posting_report_flags\".\"auto_content_hash\" IS NULL) OR (\"posting_report_flags\".\"auto_flagged_at\" IS NOT NULL AND \"posting_report_flags\".\"auto_content_hash\" IS NOT NULL AND cardinality(\"posting_report_flags\".\"auto_signals\") BETWEEN 1 AND 5 AND \"posting_report_flags\".\"auto_signals\" <@ ARRAY['payment_request', 'off_platform_contact', 'apply_host_mismatch', 'pay_above_band', 'free_mail_contact']::text[])"
         },
         "posting_report_flags_established_ck": {
           "name": "posting_report_flags_established_ck",

@@ -19,7 +19,9 @@ import {
   insertEmailEvent,
   insertInterviewItem,
   insertUndoEntry,
+  listOutcomeCandidates,
   markUndone,
+  recordEmailOutcome,
   updateGmailConnection,
   type DataAccess,
   type GmailConnectionRow,
@@ -27,6 +29,7 @@ import {
 } from '@autopilot/db';
 import { currentTraceId, withSpan, type Logger } from '@autopilot/observability';
 import { classifyMessage, type EmailModel } from '../classifier/classify.js';
+import { displayNameOf, matchOutcome } from '../outcomes/match.js';
 import { interviewFacts } from '../scheduling/facts.js';
 import { refreshTokenRef } from './connect.js';
 import { GoogleHttpError } from './google-http.js';
@@ -147,6 +150,8 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
         cls.category === 'interview_scheduling'
           ? interviewFacts(email.text, cls.authenticated, now())
           : null;
+      // T-728 email outcomes: the display name and subject are read in memory only, never stored.
+      const outcomeHeaders = { fromName: displayNameOf(email.from), subject: email.subject };
       const labelName = CATEGORY_LABELS[cls.category];
       const live = c.mode === 'active';
       let change = NO_CHANGE;
@@ -171,11 +176,27 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
           dryRun: !live,
           receivedAt: receivedMs === null ? null : new Date(receivedMs),
         });
+        // Only on a new insert (design E4): a replayed message is never matched twice.
+        const match =
+          eventId === null
+            ? null
+            : matchOutcome(cls, outcomeHeaders, await listOutcomeCandidates(tx, c.userId));
+        if (eventId !== null && match?.kind === 'transition') {
+          const outcome = await recordEmailOutcome(tx, {
+            userId: c.userId,
+            emailEventId: eventId,
+            applicationId: match.applicationId,
+            event: match.event,
+            live,
+            traceId: currentTraceId() ?? uuidv7(),
+          });
+          deps.logger?.info('gmail email outcome', { userId: c.userId, outcome });
+        }
         if (eventId !== null && interview !== null)
           await insertInterviewItem(tx, {
             userId: c.userId,
             emailEventId: eventId,
-            applicationId: null,
+            applicationId: match?.kind === 'transition' ? match.applicationId : null,
             ...interview,
           });
         if (eventId !== null && live && change.action !== 'none')

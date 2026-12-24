@@ -155,9 +155,44 @@ export async function withUserTx<T>(
   );
 }
 
-function validateSystemRequest(request: SystemTxRequest): string | null {
+/**
+ * The roles a system transaction may run as, a closed list. Workers run as `autopilot_worker`. The
+ * API login is not a member of it (`app.system_scope` is caller-settable, so membership would
+ * hand the API every worker scope); it holds `autopilot_api_system` instead (migration 0084), a
+ * role whose policies name only API_SYSTEM_SCOPES.
+ */
+export const SYSTEM_TX_ROLES = ['autopilot_worker', 'autopilot_api_system'] as const;
+export type SystemTxRole = (typeof SYSTEM_TX_ROLES)[number];
+
+/**
+ * The scopes the API process uses, a closed tuple. `withSystemTx` refuses any other scope for
+ * `autopilot_api_system` before touching the database, and every policy `TO autopilot_api_system`
+ * must name only these (catalog test). Adding a scope is a reviewed edit here and in a migration.
+ */
+export const API_SYSTEM_SCOPES = [
+  'account_deletion',
+  'audit_auth_anon',
+  'auth_identity',
+  'billing_customer_lookup',
+  'billing_sync',
+  'contact_optout',
+  'gmail_mailbox_lookup',
+  'gmail_sync',
+  'notification_unsubscribe',
+] as const satisfies readonly SystemScope[];
+
+/** Per-role scope allow-lists; a role not listed may use every scope. */
+export const SYSTEM_ROLE_SCOPES: Readonly<Record<SystemTxRole, readonly SystemScope[] | null>> = {
+  autopilot_worker: null,
+  autopilot_api_system: API_SYSTEM_SCOPES,
+};
+
+function validateSystemRequest(request: SystemTxRequest, role: SystemTxRole): string | null {
   const { scope } = request as { scope: string };
   if (!isSystemScope(scope)) throw new TenantScopeError(`unknown system scope ${scope}`);
+  const allowed = SYSTEM_ROLE_SCOPES[role];
+  if (allowed !== null && !allowed.includes(scope))
+    throw new TenantScopeError(`scope ${scope} is not allowed for role ${role}`);
   if (request.reason.trim() === '')
     throw new TenantScopeError('a system transaction needs a reason');
   if (request.traceId.trim() === '')
@@ -175,8 +210,9 @@ export async function withSystemTx<T>(
   db: Database,
   request: SystemTxRequest,
   fn: (tx: Tx) => Promise<T>,
+  role: SystemTxRole = 'autopilot_worker',
 ): Promise<T> {
-  return runSystemTx(db, request, fn, null);
+  return runSystemTx(db, request, fn, null, role);
 }
 
 /**
@@ -199,10 +235,11 @@ export async function withSystemTxIfAny<T>(
   request: PollingTxRequest,
   fn: (tx: Tx) => Promise<T>,
   count: (result: T) => number,
+  role: SystemTxRole = 'autopilot_worker',
 ): Promise<T> {
   if (!(POLLING_SCOPES as readonly string[]).includes(request.scope))
     throw new TenantScopeError(`scope ${request.scope} is not a polling scope; use withSystemTx`);
-  return runSystemTx(db, request, fn, count);
+  return runSystemTx(db, request, fn, count, role);
 }
 
 async function runSystemTx<T>(
@@ -210,8 +247,11 @@ async function runSystemTx<T>(
   request: SystemTxRequest,
   fn: (tx: Tx) => Promise<T>,
   count: ((result: T) => number) | null,
+  role: SystemTxRole,
 ): Promise<T> {
-  const userId = validateSystemRequest(request);
+  if (!(SYSTEM_TX_ROLES as readonly string[]).includes(role))
+    throw new TenantScopeError(`${role} is not a system transaction role`);
+  const userId = validateSystemRequest(request, role);
   assertNotNested();
   const { scope } = request;
   const audit = (tx: Tx, reason: string) =>
@@ -230,8 +270,8 @@ async function runSystemTx<T>(
         // One round trip (T-715); a subjectless scope sets no user id.
         await tx.execute(
           userId === null
-            ? sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true)`
-            : sql`SELECT set_config('role', 'autopilot_worker', true), set_config('app.system_scope', ${scope}, true), set_config('app.user_id', ${userId}, true)`,
+            ? sql`SELECT set_config('role', ${role}, true), set_config('app.system_scope', ${scope}, true)`
+            : sql`SELECT set_config('role', ${role}, true), set_config('app.system_scope', ${scope}, true), set_config('app.user_id', ${userId}, true)`,
         );
         if (count === null) {
           await audit(tx, request.reason);

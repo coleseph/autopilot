@@ -17,6 +17,11 @@
  * content. A cited fact edited or deleted after the approval changes the digest; a fact the draft
  * does not cite does not.
  *
+ * T-408 follow-up (found by T-728): the form the extension fills is the job's stored form schema
+ * (`jobs.form_schema_id`). Discovery re-points it when a posting's form changes, and the answers
+ * were prepared for the old form, so a re-pointed schema voids the approval. Schema rows are
+ * versioned and never edited in place, so the id is enough.
+ *
  * The fragment is correlated: the caller supplies `applications a` in its FROM clause.
  */
 import { sql, type SQL } from 'drizzle-orm';
@@ -50,6 +55,7 @@ const citedFacts = sql`SELECT string_agg(e.id::text || '@' || md5(concat_ws(chr(
 /** The fingerprint of application `a`'s fill inputs, as bytea. */
 export const APPROVAL_INPUTS: SQL = sql`sha256(convert_to(concat_ws('|',
   'profile:' || coalesce(a.profile_id::text, ''),
+  'form_schema:' || coalesce((SELECT j.form_schema_id::text FROM jobs j WHERE j.id = a.job_id), ''),
   'resume_files:' || coalesce((SELECT string_agg(DISTINCT r.answer_ref, ',' ORDER BY r.answer_ref)
                                  FROM application_answers r
                                 WHERE r.application_id = a.id AND r.answer_ref LIKE 'file:%'), ''),

@@ -153,6 +153,8 @@ export const jobs = pgTable(
     ghostReasons: text('ghost_reasons').array(), // S0
     /** T-714 §4: hash of the list entry the stored detail was built from. */
     listingHash: text('listing_hash'), // S0
+    /** CO-16 part 2: the content hash the scam score was last computed for. */
+    scamScoredHash: text('scam_scored_hash'), // S0
     ...timestamps(),
   },
   (t) => [
@@ -171,6 +173,11 @@ export const jobs = pgTable(
     index('jobs_enrich_batch_idx')
       .on(t.enrichBatchId)
       .where(sql`enrich_batch_id is not null`),
+    index('jobs_scam_pending_idx')
+      .on(t.firstSeenAt)
+      .where(
+        sql`closed_at IS NULL AND content_hash IS NOT NULL AND scam_scored_hash IS DISTINCT FROM content_hash`,
+      ),
     index('jobs_company_idx').on(t.companyId),
     index('jobs_board_idx').on(t.boardId),
     index('jobs_dedupe_idx').on(t.dedupeFingerprint),

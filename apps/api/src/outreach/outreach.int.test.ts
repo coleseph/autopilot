@@ -1,7 +1,12 @@
 /** T-604 contacts and public opt-out on real Postgres (design sections 6, 7 and 10). */
 import type { AppError } from '@autopilot/contracts';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MemoryKv } from '@autopilot/kv';
@@ -25,10 +30,7 @@ describe.skipIf(DATABASE_URL === undefined)('outreach service (T-604)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'app', { max: 4 });
     for (const id of [a, b])
       await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [
         id,

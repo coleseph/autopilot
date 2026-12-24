@@ -219,6 +219,17 @@ export const SYSTEM_SCOPES = {
     subject: 'none',
     description: 'Turn a global incident switch or revocation floor on or off',
   },
+  /**
+   * Clearing an automatic scam flag on a posting (CO-16 part 2): a reviewer who decides a flagged
+   * posting is fine. Calls only app_posting_auto_clear() (a SECURITY DEFINER function); the scope
+   * reads and writes no table rows. No role can execute that function yet: the scope GUC is
+   * caller-settable, so it waits for a support-only staff action (staff id, ticket, audit row,
+   * per-staff limit). The automatic flag itself is set under `discovery`.
+   */
+  posting_review: {
+    subject: 'none',
+    description: 'Clear an automatic scam flag on a posting after human review',
+  },
   /** Ledger rows for shared, user-less model calls (T-106). Policy: llm_calls_shared_insert. */
   llm_ledger_shared: { subject: 'none', description: 'Record shared job-enrichment model calls' },
 } as const;

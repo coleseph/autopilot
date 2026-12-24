@@ -147,6 +147,13 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 10 * MINUTE_MS,
     item: 'T-307',
   },
+  /** CO-16 part 2: scores new and edited postings for scam signals; a flagged posting leaves every feed. */
+  'discovery.scam_score': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-307',
+  },
   /**
    * T-705: turns requested profiles and profiles with a newly enriched job on one of their titles
    * into match runs (app_match_fanout): per profile and database hour, at most one edit run and
