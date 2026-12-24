@@ -5,10 +5,13 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { buildCsp, newNonce, securityHeaders } from './lib/csp.js';
+import { countRequest } from './lib/request-count.js';
 
 const NO_STORE_PAGES = /^\/(applications\/[^/]+\/copy|answers\/self-id)(\/|$)/;
 
 export function proxy(request: NextRequest): NextResponse {
+  // T-817: the denominator of the web error rate.
+  countRequest();
   const nonce = newNonce();
   const csp = buildCsp({
     nonce,

@@ -228,6 +228,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         NODE_ENV: 'production',
         // Web boot refuses a deployed environment without EXPORTS_DOWNLOAD_HOST (privacy-view.ts).
         AUTOPILOT_ENV: env,
+        // T-817: the version on every web log line, as on the API's.
+        SERVICE_VERSION: i.version,
         API_INTERNAL_ORIGIN: `http://${API_INTERNAL_HOST}:${String(API_PORT)}`,
         // T-802: the entry the load balancer appended to X-Forwarded-For is the visitor.
         WEB_TRUST_PROXY_HOPS: '1',
