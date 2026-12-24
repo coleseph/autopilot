@@ -21,6 +21,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'known_devices',
+    register: '400 days after last seen',
+    rule: { kind: 'age', column: 'last_seen_at', duration: { amount: 400, unit: 'days' } },
+  },
+  {
     table: 'extension_pairings',
     register: '90 days after revoke or expiry',
     rule: {
@@ -525,6 +530,14 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'job_runs',
     register: 'kept (one row per scheduled job)',
     rule: { kind: 'keep', reason: 'one scheduler lease row per job name; no user data' },
+  },
+  {
+    table: 'worker_slots',
+    register: 'kept (a handful of rows per worker role)',
+    rule: {
+      kind: 'keep',
+      reason: 'one executor slot lease row per worker role and slot; no user data',
+    },
   },
   {
     table: 'feature_flag_overrides',

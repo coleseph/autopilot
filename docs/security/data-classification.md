@@ -17,13 +17,14 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-103 tables, 1131 columns: 5 S3, 74 S2, 641 S1, 411 S0.
+105 tables, 1148 columns: 5 S3, 74 S2, 649 S1, 420 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
 | [`users`](#users) | Identity | user | yes | S2 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`user_settings`](#user_settings) | Identity | user | yes | S1 | T-101 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`onboarding_steps`](#onboarding_steps) | Identity | user | yes | S1 | T-208 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`known_devices`](#known_devices) | Identity | user | yes | S1 | T-510 | 400 days after last seen |
 | [`extension_pairings`](#extension_pairings) | Identity | user | yes | S2 | T-103 | 90 days after revoke or expiry |
 | [`consents`](#consents) | Identity | user | yes | S2 | T-210 | life of account + 3 years (legal proof), then deleted |
 | [`profiles`](#profiles) | Profiles | user | yes | S2 | T-202 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -96,6 +97,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`audit_events`](#audit_events) | Platform | user | yes | S2 | T-105 | 3 years; user-subject rows deleted with the user except deletion proof |
 | [`llm_calls`](#llm_calls) | Platform | user | yes | S1 | T-106 | 18 months |
 | [`job_runs`](#job_runs) | Platform | system | yes | S0 | T-703 | kept (one row per scheduled job) |
+| [`worker_slots`](#worker_slots) | Platform | system | no | S0 | T-702 | kept (a handful of rows per worker role) |
 | [`llm_spend_days`](#llm_spend_days) | Platform | system | no | S1 | T-712 | 35 days (pruned by llm_budget_reserve) |
 | [`llm_reservations`](#llm_reservations) | Platform | system | no | S1 | T-712 | 2 days (pruned by llm_budget_reserve) |
 | [`llm_batches`](#llm_batches) | Platform | system | no | S0 | T-713 | 30 days |
@@ -181,6 +183,23 @@ Owner **user** · RLS **yes** · item T-208 · retention: until the user deletes
 | `step` | S1 |  | closed enum of onboarding steps |
 | `outcome` | S1 |  | done \| skipped |
 | `completed_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### known_devices
+
+Owner **user** · RLS **yes** · item T-510 · retention: 400 days after last seen
+
+CO-21 new-device sign-in notice (TM-AUT-01, AB-15). No device label, IP or user agent.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `device_hash` | S1 | H | HMAC of the user id and the __Host-ap_device cookie id; never the id itself |
+| `first_seen_at` | S1 |  |  |
+| `last_seen_at` | S1 |  |  |
+| `notified_at` | S1 |  | NULL while a new-device notice is held back by the hourly cap |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1612,6 +1631,24 @@ Scheduler leases (T-703): written only under system scope job_scheduler; no user
 | `last_started_at` | S0 |  |  |
 | `last_ok_at` | S0 |  |  |
 | `last_error_code` | S0 |  | error code token of the last failed run; never a message |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### worker_slots
+
+Owner **system** · RLS **no** · item T-702 · retention: kept (a handful of rows per worker role)
+
+Executor slots (T-702): no RLS and no privilege for the worker role; only the app_worker_slot_* SECURITY DEFINER functions under system scope worker_slots touch it. No user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role` | S0 |  | worker role token (general, privacy) |
+| `slot` | S0 |  |  |
+| `holder` | S0 |  | worker task id holding the lease |
+| `lease_id` | S0 |  | fencing token of the current lease |
+| `lease_until` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+| `swept_at` | S0 |  | when a sweep last recovered this slot's workflows |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

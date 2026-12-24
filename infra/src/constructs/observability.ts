@@ -252,6 +252,21 @@ export class Observability extends Construct {
       'SchedulerStale',
       { workersOnly: true },
     );
+    // Worker slots (T-702): recoveries of slots nobody held, and tasks that lost their lease.
+    filter(
+      'WorkerSlotRecovered',
+      metricFilterPattern(METRIC_EVENTS.workerSlotRecovered),
+      NS.workers,
+      'WorkerSlotRecovered',
+      { workersOnly: true },
+    );
+    filter(
+      'WorkerSlotLost',
+      metricFilterPattern(METRIC_EVENTS.workerSlotLost),
+      NS.workers,
+      'WorkerSlotLost',
+      { workersOnly: true },
+    );
     filter(
       'NotifySenderUnavailable',
       metricFilterPattern(METRIC_EVENTS.notifySenderUnavailable),
@@ -500,6 +515,34 @@ export class Observability extends Construct {
       {
         threshold: 1,
         description: 'A scheduled job has not completed in two periods; the log names it (T-703)',
+      },
+    );
+    // T-702: a recovery is normal after a scale-in or one crash; several in an hour mean tasks keep dying
+    // or losing their slots.
+    alarm(
+      'worker-slot-recoveries',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'WorkerSlotRecovered',
+        statistic: 'Sum',
+        period: Duration.hours(1),
+      }),
+      {
+        threshold: 3,
+        description: 'Worker slots were recovered three or more times in an hour (T-702)',
+      },
+    );
+    alarm(
+      'worker-slot-lost',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'WorkerSlotLost',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: 1,
+        description: 'A worker task lost its slot lease and stopped itself (T-702)',
       },
     );
     // A run ignored its timeout's abort: its task holds the job until the run settles (T-703).

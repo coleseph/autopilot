@@ -96,6 +96,32 @@ export const extensionPairings = pgTable(
   ],
 );
 
+/**
+ * known_devices (user, T-510 CO-21, docs/design/T-510-new-device.md). Retention: 400 days after last
+ * seen. One row per browser the user has signed in from: `device_hash` is HMAC(K_device, user id and
+ * the `__Host-ap_device` cookie id), never the id itself. `notified_at` is NULL while a new-device
+ * notice for the row is suppressed by the hourly cap.
+ */
+export const knownDevices = pgTable(
+  'known_devices',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    deviceHash: hmac('device_hash').notNull(), // S1 H
+    firstSeenAt: timestamp('first_seen_at', TZ).notNull(), // S1
+    lastSeenAt: timestamp('last_seen_at', TZ).notNull(), // S1
+    notifiedAt: timestamp('notified_at', TZ), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('known_devices_user_device_key').on(t.userId, t.deviceHash),
+    index('known_devices_user_seen_idx').on(t.userId, t.lastSeenAt),
+    check('known_devices_hash_len_ck', sql`octet_length(${t.deviceHash}) = 32`),
+  ],
+);
+
 /** consents (user, T-210). Retention: life of account + 3 years (legal proof), then deleted. Append-only (new row per change). */
 export const consents = pgTable(
   'consents',

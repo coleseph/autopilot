@@ -26,6 +26,17 @@ export {
 export { agentActionOwned, listAgentActions, type AgentActionRow } from './agent-actions.js';
 export { createPool, type PoolOptions } from './client.js';
 export {
+  flushHeldDevices,
+  KNOWN_DEVICES_CAP,
+  countHeldDevices,
+  listKnownDevices,
+  NEW_DEVICE_NOTICES_PER_HOUR,
+  NEW_DEVICE_WINDOW_MS,
+  recordSignInDevice,
+  type SignInDevice,
+  type SignInDeviceOutcome,
+} from './known-devices.js';
+export {
   postingFlag,
   reportPosting,
   userKnowsJob,
@@ -228,6 +239,16 @@ export {
   type StaleJob,
   type StaleJobSpec,
 } from './job-runs.js';
+export {
+  acquireWorkerSlot,
+  claimOrphanSlot,
+  finishOrphanSweep,
+  releaseWorkerSlot,
+  renewWorkerSlot,
+  SLOT_HOLDER_MARGIN_SECONDS,
+  SLOT_TAKEOVER_GRACE_SECONDS,
+  type SlotLease,
+} from './worker-slots.js';
 export {
   DEFAULT_RDS_CA_FILE,
   iamConnectionString,

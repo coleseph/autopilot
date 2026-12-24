@@ -9724,6 +9724,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilityworkerslotrecoveries07C54C57",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityworkerslotlostDB21A302",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "Observabilityschedulerabandoned6D88431E",
                   "Arn",
                 ],
@@ -9810,6 +9824,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsllmrefusalshighA37C2405Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsscanfailuresD2712379Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsscannersignaturestale0B6188EBArn",
                 ],
               },
               "","",
@@ -9924,7 +9952,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/bcf7feb93398eb5e95d9664c43127992d8710ebf329542ee678c30b7c741259b.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/8dbc6caecbc676f65d52fde2cad7869aa9af0c791a9abc2ce99480d563211d95.json",
             ],
           ],
         },
@@ -9958,7 +9986,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/abb9a3de68fd580f668d62b97d96912b1e328a24bd7d3f80868c9b93520e1bd1.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/1cc03d33307d7c31cb7ee681c609e50083b7e69f80cba8d4c76ac5f664a116e9.json",
             ],
           ],
         },
@@ -10867,6 +10895,66 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         ],
         "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityworkerslotlostDB21A302": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A worker task lost its slot lease and stopped itself (T-702)",
+        "AlarmName": "autopilot-dev-worker-slot-lost",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "WorkerSlotLost",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityworkerslotrecoveries07C54C57": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Worker slots were recovered three or more times in an hour (T-702)",
+        "AlarmName": "autopilot-dev-worker-slot-recoveries",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "WorkerSlotRecovered",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 3,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -24251,6 +24339,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilityworkerslotrecoveries07C54C57",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilityworkerslotlostDB21A302",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "Observabilityschedulerabandoned6D88431E",
                   "Arn",
                 ],
@@ -24337,6 +24439,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsllmrefusalshigh6BBDF425Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsscanfailuresF928504AArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsscannersignaturestaleCDD1FD63Arn",
                 ],
               },
               "","",
@@ -24451,7 +24567,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/cee85249ae11e8fe8a8ae902a5f34aebab1b304c5f71fff8b74bb5f93c6c2557.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/076d1bf2a884ca3eec5986e04570d4282a39f2a6181b4e25554a16d6a66f81dc.json",
             ],
           ],
         },
@@ -24485,7 +24601,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/a30e8ed4d1469a94b089e96b4849a764c8970feed99307cd65806e131ae55894.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/b62bd29696658077150dba348a3e4ea667a2ca6db76af01f65813f4542cee798.json",
             ],
           ],
         },
@@ -25394,6 +25510,66 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         ],
         "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityworkerslotlostDB21A302": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A worker task lost its slot lease and stopped itself (T-702)",
+        "AlarmName": "autopilot-prod-worker-slot-lost",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "WorkerSlotLost",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityworkerslotrecoveries07C54C57": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Worker slots were recovered three or more times in an hour (T-702)",
+        "AlarmName": "autopilot-prod-worker-slot-recoveries",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "WorkerSlotRecovered",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 3,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",

@@ -43,7 +43,14 @@ export const OUTBOX_MAX_ATTEMPTS = 8;
  */
 export async function enqueueOutbox<T extends OutboxTopic>(
   tx: Tx,
-  message: { userId: string; topic: T; payload: OutboxPayload<T>; idempotencyKey: string },
+  message: {
+    userId: string;
+    topic: T;
+    payload: OutboxPayload<T>;
+    idempotencyKey: string;
+    /** Not claimable before this time (T-510 CO-21 held-notice summary). Absent means now. */
+    availableAt?: Date;
+  },
 ): Promise<boolean> {
   const payload: unknown = OUTBOX_PAYLOADS[message.topic].parse(message.payload);
   const rows = await tx
@@ -54,6 +61,7 @@ export async function enqueueOutbox<T extends OutboxTopic>(
       payload,
       idempotencyKey: message.idempotencyKey,
       status: 'pending',
+      ...(message.availableAt === undefined ? {} : { availableAt: message.availableAt }),
     })
     .onConflictDoNothing({ target: outbox.idempotencyKey })
     .returning({ id: outbox.id });

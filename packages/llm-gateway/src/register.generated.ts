@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '956ee16ee9657b5efe301b87a619bb289c5b3c417269d67064fb651132099da0';
+export const REGISTER_HASH = 'f86b8aff3d8715e14a8cd0fd425071d726136d6767e8ec5824e1f346f6fd8c67';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -594,6 +594,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.title_match_score': { cls: 'S0', flags: '' },
   'jobs.updated_at': { cls: 'S0', flags: '' },
   'jobs.version': { cls: 'S0', flags: '' },
+  'known_devices.created_at': { cls: 'S1', flags: '' },
+  'known_devices.device_hash': { cls: 'S1', flags: 'H' },
+  'known_devices.first_seen_at': { cls: 'S1', flags: '' },
+  'known_devices.id': { cls: 'S1', flags: '' },
+  'known_devices.last_seen_at': { cls: 'S1', flags: '' },
+  'known_devices.notified_at': { cls: 'S1', flags: '' },
+  'known_devices.updated_at': { cls: 'S1', flags: '' },
+  'known_devices.user_id': { cls: 'S1', flags: '' },
   'llm_batches.collected_at': { cls: 'S0', flags: '' },
   'llm_batches.created_at': { cls: 'S0', flags: '' },
   'llm_batches.group_id': { cls: 'S0', flags: '' },
@@ -1142,4 +1150,13 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'voice_profile.style_features': { cls: 'S1', flags: 'F' },
   'voice_profile.updated_at': { cls: 'S1', flags: '' },
   'voice_profile.user_id': { cls: 'S1', flags: '' },
+  'worker_slots.created_at': { cls: 'S0', flags: '' },
+  'worker_slots.holder': { cls: 'S0', flags: '' },
+  'worker_slots.last_seen_at': { cls: 'S0', flags: '' },
+  'worker_slots.lease_id': { cls: 'S0', flags: '' },
+  'worker_slots.lease_until': { cls: 'S0', flags: '' },
+  'worker_slots.role': { cls: 'S0', flags: '' },
+  'worker_slots.slot': { cls: 'S0', flags: '' },
+  'worker_slots.swept_at': { cls: 'S0', flags: '' },
+  'worker_slots.updated_at': { cls: 'S0', flags: '' },
 };

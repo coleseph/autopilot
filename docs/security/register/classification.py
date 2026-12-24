@@ -70,6 +70,11 @@ table("user_settings", "Identity", "user", "T-101", KEEP, U(
 table("onboarding_steps", "Identity", "user", "T-208", KEEP, U(
     ("step", "S1", "", "closed enum of onboarding steps"), ("outcome", "S1", "", "done | skipped"),
     ("completed_at", "S1")))
+table("known_devices", "Identity", "user", "T-510", "400 days after last seen", U(
+    ("device_hash", "S1", "H", "HMAC of the user id and the __Host-ap_device cookie id; never the id itself"),
+    ("first_seen_at", "S1"), ("last_seen_at", "S1"),
+    ("notified_at", "S1", "", "NULL while a new-device notice is held back by the hourly cap")),
+    analytics=False, note="CO-21 new-device sign-in notice (TM-AUT-01, AB-15). No device label, IP or user agent.")
 table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke or expiry", U(
     ("token_hash", "S2", "H", "short-lived, audience 'extension'"),
     ("refresh_family_id", "S1", "", "refresh-token rotation family; reuse revokes the family"),
@@ -460,6 +465,12 @@ table("job_runs", "Platform", "system", "T-703", "kept (one row per scheduled jo
     ("last_error_code", "S0", "", "error code token of the last failed run; never a message"),
     ("created_at", "S0"), ("updated_at", "S0")],
     rls=True, note="Scheduler leases (T-703): written only under system scope job_scheduler; no user data.")
+table("worker_slots", "Platform", "system", "T-702", "kept (a handful of rows per worker role)", [
+    ("role", "S0", "", "worker role token (general, privacy)"), ("slot", "S0"),
+    ("holder", "S0", "", "worker task id holding the lease"), ("lease_id", "S0", "", "fencing token of the current lease"),
+    ("lease_until", "S0"), ("last_seen_at", "S0"), ("swept_at", "S0", "", "when a sweep last recovered this slot's workflows"),
+    ("created_at", "S0"), ("updated_at", "S0")],
+    rls=False, note="Executor slots (T-702): no RLS and no privilege for the worker role; only the app_worker_slot_* SECURITY DEFINER functions under system scope worker_slots touch it. No user data.")
 table("llm_spend_days", "Platform", "system", "T-712", "35 days (pruned by llm_budget_reserve)", G(
     ("user_id", "S1", "", "set for a user's daily total; NULL for a route's total"),
     ("route", "S0", "", "set for a route's daily total; NULL for a user's total"), ("day", "S0"),

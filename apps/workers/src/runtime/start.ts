@@ -4,7 +4,9 @@
  * 1. `WORKER_ROLE` is read with no default, so a task started without it fails at boot.
  * 2. Workflow registration is restricted to the role before any workflow is defined: `build`
  *    defines the process's workflows, and a name the role may not run throws there.
- * 3. DBOS gets the role's executor id, so each service recovers only its own workflows.
+ * 3. DBOS gets the executor id of the slot this task leased (T-702, `WORKER_MAX_SLOTS`; without it the
+ *    role's fixed id), so a task recovers only the workflows of its own slot; a task that loses its
+ *    lease stops the engine and the process, and a sweep recovers slots nobody holds.
  * 4. The handler map is cut to the role's topics (`handlersForRole` throws on a stray one), and
  *    that map is the only list of topics the outbox dispatcher claims.
  * 5. The scheduled jobs are cut to the role the same way (`jobsForRole`, launch gate CO-13): every
@@ -20,7 +22,12 @@ import {
   type DrainResult,
   type OutboxHandlers,
 } from '../workflows/dispatcher.js';
-import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
+import {
+  configureEngine,
+  launchEngine,
+  recoverExecutors,
+  shutdownEngine,
+} from '../workflows/engine.js';
 import {
   executorIdFor,
   handlersForRole,
@@ -39,6 +46,15 @@ import {
   type SchedulerLog,
 } from '../workflows/scheduled.js';
 import { workerOutboxHandlers, workerScheduledJobs, type WorkerWiring } from './compose.js';
+import {
+  acquireSlot,
+  dbSlotStore,
+  startSlotSweeper,
+  type HeldSlot,
+  type SlotLog,
+  type SlotStore,
+  type Timers,
+} from './slots.js';
 
 export interface StartWorkerOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -49,6 +65,18 @@ export interface StartWorkerOptions {
     readonly configure: typeof configureEngine;
     readonly launch: typeof launchEngine;
     readonly shutdown: typeof shutdownEngine;
+    /** Re-queues other executors' unfinished workflows here (the slot sweep). */
+    readonly recover?: typeof recoverExecutors;
+  };
+  /** Where slot events go; defaults to the console-less no-op of a test. */
+  readonly log?: SlotLog;
+  /** Test seams for the slot lease: the store, the clock and what "stop the process" means. */
+  readonly slots?: {
+    readonly store?: SlotStore;
+    readonly timers?: Timers;
+    readonly exit?: (code: number) => void;
+    readonly sweepEveryMs?: number;
+    readonly waitMs?: number;
   };
 }
 
@@ -92,6 +120,16 @@ export function roleHandlers(role: WorkerRole, all: OutboxHandlers): OutboxHandl
   return handlersForRole(role, mine);
 }
 
+const QUIET: SlotLog = { info: () => undefined, warn: () => undefined, error: () => undefined };
+
+/** `WORKER_MAX_SLOTS` as a count, or undefined when slots are off (dev, tests). */
+function slotCount(raw: string | undefined): number | undefined {
+  if (raw === undefined || raw === '') return undefined;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1 || n > 64) throw new Error('WORKER_MAX_SLOTS must be 1..64');
+  return n;
+}
+
 /** The role's slice of the scheduled jobs, checked like `roleHandlers` (CO-13). */
 export function roleJobs(role: WorkerRole, all: ScheduledJobs): ScheduledJobs {
   const mine = Object.fromEntries(
@@ -122,15 +160,56 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
           applicationName: `autopilot-dbos-${role}`,
           auth,
         });
+  const wiring = await opts.build(role);
+  const log = opts.log ?? QUIET;
+  const maxSlots = slotCount(opts.env['WORKER_MAX_SLOTS']);
+  let held: HeldSlot | undefined;
+  const engineRecover = engine.recover ?? recoverExecutors;
+  const stopEngineAndExit = async (reason: string): Promise<void> => {
+    // The lease is gone or about to be: stop DBOS (bounded, it may hang with the database), then the process.
+    log.error('worker slot lost, stopping', { event: 'worker.slot.exit', role, outcome: reason });
+    try {
+      await Promise.race([engine.shutdown(), new Promise((r) => setTimeout(r, 5_000))]);
+    } finally {
+      (opts.slots?.exit ?? process.exit)(1);
+    }
+  };
+  if (maxSlots !== undefined) {
+    const store =
+      opts.slots?.store ??
+      dbSlotStore(wiring.data, { role, holder: schedulerOwner(role), maxSlots });
+    held = await acquireSlot({
+      store,
+      log,
+      onLost: (reason) => {
+        stopEngineAndExit(reason).catch(() => {
+          // exit() has run or is running; nothing is left to report to.
+        });
+      },
+      ...(opts.slots?.timers === undefined ? {} : { timers: opts.slots.timers }),
+      ...(opts.slots?.waitMs === undefined ? {} : { waitMs: opts.slots.waitMs }),
+    });
+  }
   engine.configure({
     systemDatabaseUrl,
-    executorId: executorIdFor(role),
+    executorId: executorIdFor(role, held?.slot ?? 0),
     ...(dbosPool === undefined ? {} : { systemDatabasePool: dbosPool, runMigrations: false }),
   });
-  const wiring = await opts.build(role);
   const handlers = roleHandlers(role, workerOutboxHandlers(wiring));
   const jobs = roleJobs(role, workerScheduledJobs(wiring));
   await engine.launch();
+  const sweeper =
+    maxSlots === undefined
+      ? undefined
+      : startSlotSweeper({
+          store:
+            opts.slots?.store ??
+            dbSlotStore(wiring.data, { role, holder: schedulerOwner(role), maxSlots }),
+          log,
+          recover: (slot) => engineRecover([executorIdFor(role, slot)]),
+          ...(opts.slots?.sweepEveryMs === undefined ? {} : { everyMs: opts.slots.sweepEveryMs }),
+          ...(opts.slots?.timers === undefined ? {} : { timers: opts.slots.timers }),
+        });
   const wake = createWake();
   const dispatcher = createOutboxDispatcher(wiring.data, handlers, { onSlotFree: wake.notify });
   // LISTEN on one pooled connection; without it (or while it reconnects) the loop polls.
@@ -158,9 +237,12 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
       }).run(signal),
     // Running handlers finish (and settle) before the engine stops.
     stop: async () => {
+      await sweeper?.stop();
       await listener?.close();
       await dispatcher.settled();
       await engine.shutdown();
+      // Only after the engine has stopped: a successor then finds nothing of ours still running.
+      await held?.release();
       await dbosPool?.end();
     },
   };

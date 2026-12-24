@@ -5,6 +5,7 @@
 import { createDataAccess, type DataAccess } from '@autopilot/db';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
 import { createEicarScanner, EICAR, type Scanner } from '@autopilot/files';
+import { EmfMetricExporter, initMetrics } from '@autopilot/observability';
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLimiter, runFilesScan, type RunStep } from './scan.js';
@@ -264,6 +265,40 @@ describe.skipIf(DATABASE_URL === undefined)('T-716 runFilesScan', () => {
       kind: 'stale',
     });
     expect((await state(f.id))?.scan_status).toBe('pending');
+  });
+  it('counts each finished scan by outcome, and every failed attempt as error (T-718)', async () => {
+    const docs: Record<string, unknown>[] = [];
+    const meters = initMetrics({
+      mode: 'emf',
+      service: 'workers',
+      intervalMs: 3_600_000,
+      exporter: new EmfMetricExporter({
+        write: (l) => docs.push(JSON.parse(l) as Record<string, unknown>),
+      }),
+    });
+    const down: Scanner = {
+      scan: () => Promise.reject(new Error('clamd down')),
+      scanStream: () => Promise.reject(new Error('clamd down')),
+    };
+    const go = async (name: string, content: Uint8Array, sc: Scanner = scanner) => {
+      const store = new MemoryScanStore();
+      const f = await row('resume', name);
+      store.put(f.key, 'v1', content);
+      return runFilesScan({ data, store, scanner: sc }, { fileId: f.id, userId: user }).catch(
+        () => null,
+      );
+    };
+    await go('a.pdf', pdf);
+    await go('b.pdf', eicarPdf);
+    await go('c.pdf', new TextEncoder().encode('not a pdf'));
+    await go('d.pdf', pdf, down);
+    await meters.shutdown();
+    const by = Object.fromEntries(
+      docs.filter((d) => 'files.scans' in d).map((d) => [String(d['outcome']), d['files.scans']]),
+    );
+    expect(by).toEqual({ clean: 1, infected: 1, rejected: 1, error: 1 });
+    for (const d of docs.filter((x) => 'files.scans' in x))
+      expect(Object.keys(d).sort()).toEqual(['_aws', 'files.scans', 'outcome']);
   });
 });
 

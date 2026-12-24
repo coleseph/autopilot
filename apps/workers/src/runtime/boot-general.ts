@@ -38,7 +38,12 @@ import { SQSClient } from '@aws-sdk/client-sqs';
 import { randomBytes } from 'node:crypto';
 import { registerAgentRun } from '../agents/workflow.js';
 import { createOutreachRecord } from '../agents/service-deps.js';
-import { createLimiter, createS3ScanStore, registerFilesScan } from '../files/index.js';
+import {
+  createLimiter,
+  createS3ScanStore,
+  registerFilesScan,
+  startSignatureMonitor,
+} from '../files/index.js';
 import { registerPrepareAnswers } from '../answers/workflow.js';
 import { registerDraftWorkflow } from '../draft/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
@@ -195,6 +200,13 @@ function buildFilesScan(ctx: WorkerCtx) {
   let scanner: Scanner;
   if (cfg.CLAMD_HOST !== undefined && cfg.CLAMD_PORT !== undefined) {
     scanner = clamdScanner({ host: cfg.CLAMD_HOST, port: cfg.CLAMD_PORT });
+    const stopMonitor = startSignatureMonitor(scanner, undefined, () => {
+      ctx.log.warn('clamd VERSION reply has no date', { event: 'scanner.signature_unreadable' });
+    });
+    ctx.closers.push(() => {
+      stopMonitor();
+      return Promise.resolve();
+    });
   } else if (isLocalEnv(cfg.ENV)) {
     localOnly(ctx, 'the EICAR-only scanner', 'eicar-scanner');
     scanner = createEicarScanner();
@@ -496,7 +508,12 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     // Scheduled work (T-703 part 2).
     ...(discovery ? { discovery } : {}),
     closedJobSweep: true,
-    enrich: { data, gateway, pacing: { limits: DEFAULT_LIMITS, log: ctx.log } },
+    enrich: {
+      data,
+      gateway,
+      ...(ctx.cfg.ENRICH_COMBINED_ROUTE === '1' ? { combinedRoute: true } : {}),
+      pacing: { limits: DEFAULT_LIMITS, log: ctx.log },
+    },
     // T-713 part 3b: off unless ENRICH_BATCH=1; the job is then registered with its 15-minute cadence.
     ...(ctx.cfg.ENRICH_BATCH === '1' ? { enrichBatch: { data, gateway } } : {}),
     embed: { data, embedder },

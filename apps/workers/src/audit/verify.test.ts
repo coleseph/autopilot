@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { verifyAuditChain, type ChainObject } from './verify.ts';
+import { verifyAuditChain, type ChainObject } from './verify.js';
 
 const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
 const obj = (key: string, seq: number, prev: string | null, body = ''): ChainObject => ({

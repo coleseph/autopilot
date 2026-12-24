@@ -2,6 +2,8 @@
 import { randomUUID } from 'node:crypto';
 import type { DeviceSummary } from '@autopilot/contracts';
 import { uuidv7 } from '@autopilot/crypto';
+import { NEW_DEVICE_NOTICES_PER_HOUR, NEW_DEVICE_WINDOW_MS } from '@autopilot/db';
+import type { DeviceStore, SignInDeviceKind } from './devices.js';
 import type { Clock } from './types.js';
 import type { IdentityStore, PairingStore, RotateOutcome } from './services.js';
 
@@ -165,5 +167,70 @@ export class MemoryPairings implements PairingStore {
           r.expiresAt > t,
       ),
     );
+  }
+}
+
+interface DeviceRow {
+  readonly hash: string;
+  lastSeen: number;
+  notifiedAt: number | null;
+}
+
+/**
+ * In-memory DeviceStore for tests and local development. It follows `recordSignInDevice`'s rules
+ * (sign-up silent, 5 notices per rolling hour, held rows reported as `others`) and keeps the queued
+ * messages in `outbox` instead of writing them.
+ */
+export class MemoryDevices implements DeviceStore {
+  readonly rows = new Map<string, DeviceRow[]>();
+  readonly outbox: {
+    topic: 'notify.new_sign_in' | 'notify.new_sign_in_summary';
+    payload: unknown;
+    availableAt?: Date;
+  }[] = [];
+
+  recordSignIn(input: Parameters<DeviceStore['recordSignIn']>[0]): Promise<SignInDeviceKind> {
+    const now = input.now.getTime();
+    const hash = Buffer.from(input.deviceHash).toString('hex');
+    const rows = this.rows.get(input.userId) ?? [];
+    this.rows.set(input.userId, rows);
+    const seen = rows.find((r) => r.hash === hash);
+    if (seen) {
+      seen.lastSeen = now;
+      return Promise.resolve('known');
+    }
+    if (input.signUp) {
+      rows.push({ hash, lastSeen: now, notifiedAt: now });
+      return Promise.resolve('sign_up');
+    }
+    const windowStart = now - NEW_DEVICE_WINDOW_MS;
+    const recent = rows
+      .map((r) => r.notifiedAt)
+      .filter((t): t is number => t !== null && t > windowStart)
+      .sort((a, b) => a - b);
+    const row: DeviceRow = { hash, lastSeen: now, notifiedAt: null };
+    rows.push(row);
+    if (recent.length >= NEW_DEVICE_NOTICES_PER_HOUR) {
+      const windowEndsAt = new Date((recent[0] ?? now) + NEW_DEVICE_WINDOW_MS);
+      this.outbox.push({
+        topic: 'notify.new_sign_in_summary',
+        payload: { userId: input.userId },
+        availableAt: windowEndsAt,
+      });
+      return Promise.resolve('held');
+    }
+    const held = rows.filter((r) => r !== row && r.notifiedAt === null);
+    for (const r of [...held, row]) r.notifiedAt = now;
+    this.outbox.push({
+      topic: 'notify.new_sign_in',
+      payload: {
+        userId: input.userId,
+        browser: input.browser,
+        os: input.os,
+        signedInAtMs: now,
+        others: held.length,
+      },
+    });
+    return Promise.resolve('notify');
   }
 }
