@@ -104,7 +104,7 @@ describe('infra change filter', () => {
   it('re-checks infra when any workspace package it depends on changes', () => {
     const m = /grep -qE '(\^\([^']+\))'/u.exec(ci);
     expect(m).not.toBeNull();
-    const filter = new RegExp((m?.[1] ?? '').replace(/\\\./gu, '\\.'), 'u');
+    const filter = new RegExp(m?.[1] ?? '', 'u');
     expect(closure().length).toBeGreaterThan(0);
     for (const dir of closure()) expect(filter.test(`packages/${dir}/src/x.ts`)).toBe(true);
     for (const p of [
