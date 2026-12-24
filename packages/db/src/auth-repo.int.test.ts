@@ -3,8 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createPairing,
+  findRefreshDeviceKey,
   keyedHash,
   listDevices,
+  readAccountStatus,
   REFRESH_GRACE_MS,
   revokePairing,
   rotateRefreshToken,
@@ -151,6 +153,100 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
     expect((await rotate(b, 'b1', 'b2', at(4000))).kind).toBe('invalid');
   });
 
+  describe('T-901 mobile pairings', () => {
+    const jwk = { kty: 'EC', crv: 'P-256', x: 'x-coordinate', y: 'y-coordinate' } as const;
+    const deviceKey = { jwk, thumbprint: 'thumb-1' };
+    const pairMobile = (user: string, tag: string, installationId?: string) =>
+      withUserTx(db, user, (tx) =>
+        createPairing(tx, {
+          userId: user,
+          audience: 'mobile',
+          deviceKey,
+          deviceLabel: 'iPhone',
+          ...(installationId ? { installationId } : {}),
+          tokenHash: h(tag),
+          now: t0,
+          absoluteMs: lim.absoluteMs,
+        }),
+      );
+    const rotateAs = (audience: 'extension' | 'mobile', from: string, to: string, now: Date) =>
+      withUserTx(db, a, (tx) =>
+        rotateRefreshToken(tx, { audience, presentedHash: h(from), nextHash: h(to), now, ...lim }),
+      );
+    const keyOf = (tag: string, audience: 'extension' | 'mobile') =>
+      withUserTx(db, a, (tx) => findRefreshDeviceKey(tx, h(tag), audience));
+
+    it('stores the device key, carries it to every rotated row, and finds it without writing', async () => {
+      const ref = await pairMobile(a, 'm1');
+      expect(await keyOf('m1', 'mobile')).toEqual({ pairingId: ref.pairingId, ...deviceKey });
+      expect((await rotateAs('mobile', 'm1', 'm2', at(1000))).kind).toBe('ok');
+      expect(await keyOf('m2', 'mobile')).toEqual({ pairingId: ref.pairingId, ...deviceKey });
+      // A used row still answers: rotation, after the proof, decides that it is reuse.
+      expect(await keyOf('m1', 'mobile')).toEqual({ pairingId: ref.pairingId, ...deviceKey });
+      await withUserTx(db, a, (tx) => revokePairing(tx, a, ref.pairingId, at(2000)));
+    });
+
+    it('a token only refreshes at its own audience', async () => {
+      const ref = await pairMobile(a, 'x1');
+      expect((await rotateAs('extension', 'x1', 'x2', at(1000))).kind).toBe('invalid');
+      expect(await keyOf('x1', 'extension')).toBeNull();
+      await pair(a, 'x3');
+      expect((await rotateAs('mobile', 'x3', 'x4', at(1000))).kind).toBe('invalid');
+      // An extension row has no key to find.
+      expect(await keyOf('x3', 'mobile')).toBeNull();
+      // Neither refused attempt consumed anything.
+      expect((await rotateAs('mobile', 'x1', 'x5', at(2000))).kind).toBe('ok');
+      expect((await rotateAs('extension', 'x3', 'x6', at(2000))).kind).toBe('ok');
+      await withUserTx(db, a, (tx) => revokePairing(tx, a, ref.pairingId, at(3000)));
+    });
+
+    it('a re-pair replaces only the same install of the same audience', async () => {
+      const install = randomUUID();
+      const ext = await pairFrom(a, 'r1', install);
+      const phone = await pairMobile(a, 'r2', install);
+      expect(phone.replaced).toEqual([]);
+      const phone2 = await pairMobile(a, 'r3', install);
+      expect(phone2.replaced).toEqual([phone.pairingId]);
+      for (const p of [ext.pairingId, phone2.pairingId])
+        await withUserTx(db, a, (tx) => revokePairing(tx, a, p, at(3000)));
+    });
+
+    it('the database refuses a mobile row without a key, and the repository refuses a mismatch', async () => {
+      const err = await tdb.pool
+        .query(
+          "INSERT INTO extension_pairings (user_id, token_hash, audience, expires_at) VALUES ($1, $2, 'mobile', now())",
+          [a, h('k1')],
+        )
+        .catch((e: unknown) => e);
+      expect(err).toMatchObject({ code: '23514', constraint: 'extension_pairings_mobile_key_ck' });
+      // Two-way: an extension row cannot carry a key, and no row can hold a private `d`.
+      const insert = (audience: string, jwk: object, tag: string) =>
+        tdb.pool
+          .query(
+            "INSERT INTO extension_pairings (user_id, token_hash, audience, expires_at, device_public_jwk, device_key_thumbprint) VALUES ($1, $2, $3, now(), $4, 't')",
+            [a, h(tag), audience, JSON.stringify(jwk)],
+          )
+          .catch((e: unknown) => e);
+      expect(await insert('extension', jwk, 'k4')).toMatchObject({
+        code: '23514',
+        constraint: 'extension_pairings_mobile_key_ck',
+      });
+      expect(await insert('mobile', { ...jwk, d: 'private' }, 'k5')).toMatchObject({
+        code: '23514',
+        constraint: 'extension_pairings_public_jwk_ck',
+      });
+      const base = { userId: a, deviceLabel: 'x', now: t0, absoluteMs: lim.absoluteMs };
+      await expect(
+        withUserTx(db, a, (tx) =>
+          createPairing(tx, { ...base, audience: 'mobile', tokenHash: h('k2') }),
+        ),
+      ).rejects.toThrow(/device key/);
+      await expect(
+        withUserTx(db, a, (tx) => createPairing(tx, { ...base, deviceKey, tokenHash: h('k3') })),
+      ).rejects.toThrow(/device key/);
+    });
+  });
+
   it('stores only the keyed hash', async () => {
     const r = await tdb.pool.query<{ token_hash: Buffer }>(
       'SELECT token_hash FROM extension_pairings',
@@ -198,5 +294,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
       (tx) => findUserIdByWorkosId(tx, 'w_a'),
     );
     expect(found).toBe(a);
+  });
+
+  describe('T-810 readAccountStatus (app login, own row only)', () => {
+    it('reads active, pending_deletion and a gone or deleted row as null', async () => {
+      const c = randomUUID();
+      await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+        c,
+        'w_c',
+        'c@x.test',
+      ]);
+      const read = (id: string) => withUserTx(db, id, (tx) => readAccountStatus(tx, id));
+      expect(await read(c)).toBe('active');
+      await tdb.pool.query("UPDATE users SET status = 'pending_deletion' WHERE id = $1", [c]);
+      expect(await read(c)).toBe('pending_deletion');
+      await tdb.pool.query("UPDATE users SET status = 'disabled' WHERE id = $1", [c]);
+      expect(await read(c)).toBe('disabled');
+      await tdb.pool.query("UPDATE users SET status = 'active', deleted_at = now() WHERE id = $1", [
+        c,
+      ]);
+      expect(await read(c)).toBeNull();
+      expect(await read(randomUUID())).toBeNull();
+    });
+
+    it("another user's row is invisible, so it reads as gone", async () => {
+      expect(await withUserTx(db, a, (tx) => readAccountStatus(tx, b))).toBeNull();
+    });
   });
 });

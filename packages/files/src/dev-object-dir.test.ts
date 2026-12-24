@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, symlinkSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -42,6 +42,19 @@ describe('dev object dir (T-728 D4)', () => {
     expect((await s.head('quarantine', KEY))?.versionId).toBe('v1');
     await s.delete('quarantine', KEY);
     expect(await s.head('quarantine', KEY)).toBeNull();
+  });
+
+  it('two users writing at once both succeed (T-810: the folders are made by whoever comes first)', async () => {
+    const s = await openDevObjectDir(root, ORIGIN);
+    const keys = [1, 2, 3, 4].map(
+      (n) =>
+        `users/0190a0b0-0000-7000-8000-00000000000${String(n)}/resume/0190a0b0-0000-7000-8000-00000000001${String(n)}`,
+    );
+    const out = await Promise.allSettled(
+      keys.map((k) => s.put('clean', k, bytes(k), { contentType: 'application/pdf' })),
+    );
+    expect(out.map((o) => o.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled', 'fulfilled']);
+    for (const k of keys) expect(text(await s.get('clean', k))).toBe(k);
   });
 
   it('copies a pinned version across buckets with replaced tags', async () => {
@@ -88,6 +101,40 @@ describe('dev object dir (T-728 D4)', () => {
     'x/m2.json',
   ])('refuses the key %j', (key) => {
     expect(() => checkDevObjectKey(key)).toThrow(DevObjectError);
+  });
+
+  it('deletes every version under a prefix and nothing else (T-810: account deletion)', async () => {
+    const s = await openDevObjectDir(root, ORIGIN);
+    const mine = 'users/11111111-1111-4111-8111-111111111111';
+    const theirs = 'users/22222222-2222-4222-8222-222222222222';
+    await s.put('clean', `${mine}/files/a/resume.pdf`, bytes('a1'));
+    await s.put('clean', `${mine}/files/a/resume.pdf`, bytes('a2'));
+    await s.put('clean', `${mine}/files/b/cover.pdf`, bytes('b'));
+    await s.put('clean', `${theirs}/files/c/resume.pdf`, bytes('c'));
+    await s.put('quarantine', `${mine}/files/a/resume.pdf`, bytes('q'));
+    expect(await s.deletePrefix('clean', `${mine}/`)).toBe(3);
+    expect(await s.get('clean', `${mine}/files/a/resume.pdf`)).toBeNull();
+    expect(await s.get('clean', `${mine}/files/b/cover.pdf`)).toBeNull();
+    expect(text(await s.get('clean', `${theirs}/files/c/resume.pdf`))).toBe('c');
+    expect(text(await s.get('quarantine', `${mine}/files/a/resume.pdf`))).toBe('q');
+    expect(await s.deletePrefix('clean', `${mine}/`), 'a repeat finds nothing').toBe(0);
+    for (const bad of ['', '/', 'users', '../users/', 'users//', 'users/x/../'])
+      await expect(s.deletePrefix('clean', bad), bad).rejects.toMatchObject({ code: 'bad_key' });
+  });
+
+  it('refuses to delete a prefix with a symlink anywhere under it, and deletes nothing', async () => {
+    const s = await openDevObjectDir(root, ORIGIN);
+    const outside = mkdtempSync(join(tmpdir(), 'devobj-out-'));
+    try {
+      writeFileSync(join(outside, 'keep'), 'keep');
+      await s.put('clean', 'users/u1/files/a/x.pdf', bytes('x'));
+      symlinkSync(outside, join(root, 'clean', 'users', 'u1', 'files', 'link'));
+      await expect(s.deletePrefix('clean', 'users/u1/')).rejects.toMatchObject({ code: 'symlink' });
+      expect(text(await s.get('clean', 'users/u1/files/a/x.pdf'))).toBe('x');
+      expect(readFileSync(join(outside, 'keep'), 'utf8')).toBe('keep');
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   it('refuses a planted symlink on the way to an object, and a symlinked version file', async () => {

@@ -1,15 +1,35 @@
 import { defineConfig } from 'vitest/config';
 
+// Coverage instrumentation slows the compiler-based tests several times over (T-808).
+const coverageRun = process.argv.includes('--coverage');
+
 const exclude = ['**/node_modules/**', '**/dist/**', 'tools/boundaries/fixtures/**'];
 
 export default defineConfig({
   test: {
+    // T-808: `pnpm test:coverage` and `pnpm test:integration:coverage` write coverage-final.json per
+    // project; tools/ci/coverage.ts merges them and enforces the floors in coverage-floors.json.
+    coverage: {
+      provider: 'v8',
+      reporter: ['json'],
+      include: ['apps/*/src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
+      exclude: [
+        '**/*.test.{ts,tsx}',
+        '**/*.d.ts',
+        '**/__tests__/**',
+        '**/test/**',
+        '**/test-support/**',
+        '**/fixtures/**',
+      ],
+    },
     projects: [
       {
         // The web app's tsconfig keeps JSX for Next; tests render it with the automatic runtime.
         oxc: { jsx: { runtime: 'automatic' } },
         test: {
           name: 'unit',
+          setupFiles: ['tools/test/otel-setup.ts'],
+          testTimeout: coverageRun ? 60_000 : 5_000,
           include: ['**/*.test.{ts,tsx}'],
           exclude: [
             ...exclude,
@@ -18,7 +38,19 @@ export default defineConfig({
             'fixtures/**/test/e2e/**',
             'apps/web/e2e/**',
             '**/*.system.test.ts',
+            'packages/app-client/**',
           ],
+        },
+      },
+      {
+        // T-904: the shared client package must run on Hermes, which has no Node or DOM globals. Its
+        // tests run with those globals trapped (packages/app-client/test/hermes-trap.ts), and the
+        // same files are rerun under jest-expo by T-908.
+        test: {
+          name: 'app-client',
+          include: ['packages/app-client/**/*.test.ts'],
+          exclude,
+          setupFiles: ['packages/app-client/test/hermes-trap.ts'],
         },
       },
       {
@@ -58,6 +90,7 @@ export default defineConfig({
         // Real Postgres 16 + pgvector via DATABASE_URL (docs/design/T-003.md section 7).
         test: {
           name: 'integration',
+          setupFiles: ['tools/test/otel-setup.ts'],
           include: ['**/*.int.test.ts'],
           exclude,
           pool: 'forks',

@@ -59,6 +59,11 @@ export interface EnvInputs {
   readonly dbAuditLogGroup: string;
   readonly notifyKeyArn: string;
   /**
+   * The shared KV store (T-709 cache, wired into the API by T-810): its TLS endpoint, the cache name
+   * IAM tokens are minted for, and the API's own cache user (limited to `ap:` keys).
+   */
+  readonly kv: { readonly endpoint: string; readonly cacheName: string; readonly apiUser: string };
+  /**
    * Notification email and push (T-717 part 5c): `NotifyMail.workerEnvironment()`, present only when
    * the environment has a mail stack. The workers' notify settings are all or nothing (a partial
    * group refuses to boot), so every one of them keys off this.
@@ -110,6 +115,10 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         KMS_IMPORT_KEY_ID: i.importKeyArn,
         S3_QUARANTINE_BUCKET: i.quarantineBucket,
         S3_DOCUMENTS_BUCKET: i.documentsBucket,
+        // T-810: rate limits, lockout and OAuth state shared by every API task, IAM over TLS.
+        KV_URL: `rediss://${i.kv.endpoint}`,
+        KV_USER: i.kv.apiUser,
+        KV_CACHE_NAME: i.kv.cacheName,
         ...(i.gmail === undefined
           ? {}
           : {
@@ -209,6 +218,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         // Web boot refuses a deployed environment without EXPORTS_DOWNLOAD_HOST (privacy-view.ts).
         AUTOPILOT_ENV: env,
         API_INTERNAL_ORIGIN: `http://${API_INTERNAL_HOST}:${String(API_PORT)}`,
+        // T-802: the entry the load balancer appended to X-Forwarded-For is the visitor.
+        WEB_TRUST_PROXY_HOPS: '1',
         NEXT_PUBLIC_API_ORIGIN: `https://${i.hosts.api}`,
         // The only host an export download link may send the browser to (ASVS V3.7.2): the API signs
         // those links against the clean bucket's regional host (docs/design/T-702.md section 15).
@@ -251,6 +262,9 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     // T-717: K_notify, so the public unsubscribe route can hash tokens; the API boot requires it outside dev.
     field('notify-hmac-key', 'NOTIFY_KEYS'),
     field('email-fingerprint-key', 'EMAIL_FINGERPRINT_KEYS'),
+    field('client-assertion-key', 'CLIENT_ASSERTION_KEYS'),
+    // T-810: the shared KV store's key HMAC (API only; the workers' crawl budget has its own).
+    field('kv-key-secret', 'KV_KEY_SECRET'),
     field('stripe-secret-key', 'STRIPE_SECRET_KEY'),
     field('stripe-webhook-secret', 'STRIPE_WEBHOOK_SECRETS'),
   ],
@@ -273,7 +287,7 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('workos-api-key', 'WORKOS_API_KEY'),
     field('admin-session-secret', 'SESSION_SECRET'),
   ],
-  web: [],
+  web: [field('client-assertion-key', 'CLIENT_ASSERTION_KEYS')],
 };
 
 /**

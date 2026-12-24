@@ -46,6 +46,11 @@ export interface Principal {
   stepUp?: { method: 'passkey' | 'totp'; at: number };
   /** An identity link awaits confirmation: only /v1/auth/* routes are reachable. */
   linkPending?: boolean;
+  /**
+   * The account is in its deletion grace period (T-810): only PENDING_DELETION_ROUTE_IDS are
+   * reachable. Set by the resolver from the users row read in the same step.
+   */
+  pendingDeletion?: boolean;
   /** The profile first name for the shell label. Returned by auth.me only; never log it. */
   displayName?: string;
   /** Extension pairing and token ids (T-103). */
@@ -71,6 +76,11 @@ export interface PrincipalResolver {
     cookies?: SetCookie[],
     ctx?: ResolveContext,
   ): Promise<Principal | null>;
+  /**
+   * Called when defineRoute refused a pending_deletion principal (T-810). Records the audit event
+   * at most once per session or pairing.
+   */
+  pendingDeletionRefused?(principal: Principal, ctx: ResolveContext): Promise<void>;
 }
 
 /** Transaction handle; T-102 replaces this with the RLS-scoped `withUserTx` handle. */

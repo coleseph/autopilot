@@ -20,6 +20,9 @@ export interface S3ExportStoreOptions {
 
 const DELETABLE = /^exports(-tmp)?\//u;
 
+/** The only keys an export store may delete: archives and download copies. */
+export const isExportObjectKey = (key: string): boolean => DELETABLE.test(key);
+
 export function createS3ExportStore({ client, bucket }: S3ExportStoreOptions): ExportStore {
   return {
     async get(objectKey) {
@@ -45,7 +48,7 @@ export function createS3ExportStore({ client, bucket }: S3ExportStoreOptions): E
     },
     async delete(objectKey) {
       // Defence in depth next to the IAM scope: this store never deletes a user's documents.
-      if (!DELETABLE.test(objectKey))
+      if (!isExportObjectKey(objectKey))
         throw new Error('export store may only delete export objects');
       // S3 DeleteObject succeeds for a missing key, so a retried delete is harmless.
       await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: objectKey }));

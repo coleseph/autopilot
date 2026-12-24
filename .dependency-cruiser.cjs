@@ -1,7 +1,23 @@
 /** Boundary rules from docs/plan/04_ARCHITECTURE.md section 2. Paths are unanchored so the self-test fixtures exercise the same rules. */
 const PKG = '(^|/)packages/';
+
+// T-819: one rule per app and package from tools/boundaries/layout.json (also the source of the
+// table in doc 04 section 2): a unit may import only the workspace packages it lists.
+const layout = require('./tools/boundaries/layout.json');
+const layoutRules = Object.entries(layout).map(([unit, { mayImport }]) => ({
+  name: `allowed-imports-${unit.replace('/', '-')}`,
+  comment: `${unit} may import only: ${mayImport.join(', ') || 'no workspace package'} (tools/boundaries/layout.json).`,
+  severity: 'error',
+  from: { path: `(^|/)${unit}/` },
+  to: {
+    path: PKG,
+    pathNot: [`(^|/)${unit}/`, ...mayImport.map((p) => `${PKG}${p}/`)],
+  },
+}));
+
 module.exports = {
   forbidden: [
+    ...layoutRules,
     {
       name: 'no-package-imports-apps',
       comment: 'Packages never import from apps/*.',
@@ -40,6 +56,28 @@ module.exports = {
         path: `${PKG}`,
         pathNot: [`${PKG}documents/`, `${PKG}contracts/`, `${PKG}core/`],
       },
+    },
+    {
+      name: 'app-client-depends-only-on-contracts-and-core',
+      comment:
+        'packages/app-client (T-904) is the platform-neutral client shared by web and mobile: it may import only packages/contracts and packages/core, never db, crypto, llm-gateway or any server package.',
+      severity: 'error',
+      from: { path: `${PKG}app-client/` },
+      to: {
+        path: `${PKG}`,
+        pathNot: [`${PKG}app-client/`, `${PKG}contracts/`, `${PKG}core/`],
+      },
+    },
+    {
+      name: 'only-clients-import-app-client',
+      comment:
+        'Only the web and mobile apps may import packages/app-client (T-904), so a worker, the API or another package cannot pick up client code.',
+      severity: 'error',
+      from: {
+        path: '(^|/)(apps|packages)/',
+        pathNot: [`${PKG}app-client/`, '(^|/)apps/(web|mobile)/'],
+      },
+      to: { path: `${PKG}app-client/` },
     },
     {
       name: 'no-llm-gateway-internals',

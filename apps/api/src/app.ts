@@ -2,6 +2,7 @@ import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { EXTERNAL_BEARER_PATHS } from '@autopilot/contracts';
+import { bindRequestPrincipal, startRequestTrace } from '@autopilot/observability';
 import { serializeCookie, type SetCookie } from './auth/cookies';
 import type { AppDeps } from './deps';
 import { registerErrorHandling } from './plugins/error-handler';
@@ -10,6 +11,7 @@ import { parseQuery } from './plugins/query';
 import { genRequestId } from './plugins/request-id';
 import { registerSecurityHeaders } from './plugins/security';
 import { registerRoutes } from './routes/index';
+import { registerClientResolution } from './routing/client';
 import { kvRateLimitStore } from './routing/rate-limit-store';
 
 export interface BuildOptions {
@@ -40,6 +42,7 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
   });
   app.decorate('autopilot', { ...deps, draining: false });
   app.decorateRequest('principal', null);
+  app.decorateRequest('requestTrace', null);
   app.decorateRequest('pendingCookies', null as unknown as SetCookie[]); // set per request in onRequest
   app.removeContentTypeParser('text/plain'); // JSON bodies only: anything else is 415
 
@@ -53,6 +56,23 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
     }
   });
 
+  // T-805: the request's span, started before every other hook so each one (principal, rate limit,
+  // handler, audit) runs inside it. Its trace id is `req.id`, which adopted a valid `traceparent`.
+  app.addHook('onRequest', (req, _reply, done) => {
+    const t = startRequestTrace({ traceId: req.id, name: 'request' });
+    req.requestTrace = t;
+    t.enter(done);
+  });
+  app.addHook('onResponse', (req, reply, done) => {
+    req.requestTrace?.end(reply.statusCode >= 500);
+    done();
+  });
+  app.addHook('onRequestAbort', (req, done) => {
+    req.requestTrace?.end(true);
+    done();
+  });
+
+  registerClientResolution(app, config.CLIENT_ASSERTION_KEYS ?? []);
   registerSecurityHeaders(app, config);
   registerErrorHandling(app);
   registerRequestMetrics(app);
@@ -89,6 +109,13 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
         app.autopilot.logger.error({ traceId: req.id, err }, 'auth side effect failed');
       },
     });
+    if (req.principal !== null) {
+      const { audience, sid, pairingId } = req.principal;
+      bindRequestPrincipal({
+        audience,
+        sessionId: sid ?? (pairingId === undefined ? null : `pair:${pairingId}`),
+      });
+    }
   });
   app.addHook('onSend', (req, reply, payload, done) => {
     const cookies = (req.pendingCookies as typeof req.pendingCookies | null) ?? [];

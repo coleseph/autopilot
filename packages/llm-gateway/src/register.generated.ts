@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'b5dd969b14809338038f8bb5b73d858761badbfe2b6140e3c2feed65ad1f4282';
+export const REGISTER_HASH = 'c1097f8d47b540ccd9b996165f4e56cac43dedbd63db556001f4c4dc4ee0db0d';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -378,7 +378,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'export_jobs.user_id': { cls: 'S1', flags: '' },
   'extension_pairings.audience': { cls: 'S1', flags: '' },
   'extension_pairings.created_at': { cls: 'S1', flags: '' },
+  'extension_pairings.device_key_thumbprint': { cls: 'S2', flags: '' },
   'extension_pairings.device_label': { cls: 'S2', flags: '' },
+  'extension_pairings.device_public_jwk': { cls: 'S2', flags: '' },
   'extension_pairings.expires_at': { cls: 'S1', flags: '' },
   'extension_pairings.id': { cls: 'S1', flags: '' },
   'extension_pairings.installation_id': { cls: 'S1', flags: '' },
@@ -790,6 +792,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'portfolio_sites.updated_at': { cls: 'S1', flags: '' },
   'portfolio_sites.user_id': { cls: 'S1', flags: '' },
   'posting_report_flags.auto_cleared_at': { cls: 'S0', flags: '' },
+  'posting_report_flags.auto_cleared_by': { cls: 'S1', flags: '' },
+  'posting_report_flags.auto_cleared_reason': { cls: 'S1', flags: '' },
+  'posting_report_flags.auto_cleared_ref': { cls: 'S1', flags: '' },
   'posting_report_flags.auto_content_hash': { cls: 'S0', flags: '' },
   'posting_report_flags.auto_flagged_at': { cls: 'S0', flags: '' },
   'posting_report_flags.auto_signals': { cls: 'S0', flags: '' },

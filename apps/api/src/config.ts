@@ -20,6 +20,11 @@ export const ConfigSchema = z.object({
   /** Number of proxy hops to trust: 1 behind the ALB, 0 in dev. Never "true" (T-108 S4). */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
+  /**
+   * T-802: the web task's client-assertion keys (`1:<base64 32 bytes>,2:...`, the first signs, all verify).
+   * Without them every assertion is ignored and the visitor is whoever the load balancer saw.
+   */
+  CLIENT_ASSERTION_KEYS: VersionedKeys.optional(),
   EXTENSION_ORIGIN: z
     .string()
     .regex(/^chrome-extension:\/\/[a-p]{32}$/)
@@ -81,6 +86,8 @@ export const BootSchema = ConfigSchema.extend({
   AUTH_PROVIDER: z.enum(['workos', 'fake']).default('workos'),
   /** Dev and test only, with AUTH_PROVIDER=fake: sign in as this user with no hosted page (dev:stack). */
   AUTH_DEV_EMAIL: optional(z.email()),
+  /** Local only, with AUTH_DEV_EMAIL: a file holding the email to sign in as next (system test, T-810). */
+  AUTH_DEV_USER_FILE: optional(z.string().min(1).max(4096)),
   WORKOS_API_KEY: optional(secret(16)),
   WORKOS_CLIENT_ID: optional(z.string().min(8)),
   WORKOS_COOKIE_PASSWORD: optional(secret(32)),
@@ -141,6 +148,18 @@ export const BootSchema = ConfigSchema.extend({
   NOTIFY_KEYS: optional(VersionedKeys),
   /** K_email_fp (CO-24): fingerprints of account and contact emails, every retained version. */
   EMAIL_FINGERPRINT_KEYS: optional(VersionedKeys),
+
+  /**
+   * The shared KV store (T-709, ADR-0027; wired by T-810): rate limits, lockout, OAuth state and the
+   * reveal budget, shared by every API task. `rediss://` with IAM auth outside dev and test; a plain
+   * local Valkey only in dev and test. Unset in dev and test: a per-process memory store.
+   */
+  KV_URL: optional(z.string().regex(/^rediss?:\/\/[^\s]+$/)),
+  /** HMAC key for stored keys (T-709 AC 5), its own secret. */
+  KV_KEY_SECRET: optional(secret(32)),
+  /** The API's IAM-enabled cache user (user id = user name). */
+  KV_USER: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
+  KV_CACHE_NAME: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
 });
 export type BootConfig = Readonly<z.output<typeof BootSchema>>;
 
@@ -159,6 +178,7 @@ export const GROUPS = {
     'GMAIL_PUSH_SUBSCRIPTION',
   ],
   stripe: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRETS'],
+  kv: ['KV_URL', 'KV_KEY_SECRET'],
 } as const satisfies Record<string, readonly Key[]>;
 export type Group = keyof typeof GROUPS;
 
@@ -173,6 +193,11 @@ export const REQUIRED_OUTSIDE_DEV: readonly Key[] = [
   'CONTACT_KEYS',
   'NOTIFY_KEYS',
   'EMAIL_FINGERPRINT_KEYS',
+  // T-802: without it every visitor shares the web task's address (one rate and lockout bucket).
+  'CLIENT_ASSERTION_KEYS',
+  // T-810: without it each API task keeps its own rate limits, lockout and OAuth state.
+  'KV_URL',
+  'KV_KEY_SECRET',
 ];
 
 export const isLocal = (env: Config['ENV']): boolean => env === 'dev' || env === 'test';
@@ -181,13 +206,32 @@ export function groupEnabled(cfg: BootConfig, group: Group): boolean {
   return GROUPS[group].every((k) => cfg[k as keyof BootConfig] !== undefined);
 }
 
+/** The shared KV store: IAM over TLS outside dev and test; a plain local Valkey only in dev and test. */
+function kvIssues(cfg: BootConfig, has: (k: Key) => boolean): Issue[] {
+  const url = cfg.KV_URL;
+  if (url === undefined) return [];
+  if (!url.startsWith('rediss://')) {
+    return isLocal(cfg.ENV)
+      ? []
+      : [{ path: 'KV_URL', message: 'must be rediss:// (IAM over TLS) outside dev and test' }];
+  }
+  const issues: Issue[] = [];
+  for (const k of ['KV_USER', 'KV_CACHE_NAME'] as const)
+    if (!has(k)) issues.push({ path: k, message: 'is required with a rediss:// KV_URL' });
+  if (!has('AWS_REGION'))
+    issues.push({ path: 'AWS_REGION', message: 'is required with a rediss:// KV_URL' });
+  return issues;
+}
+
 function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
   const issues: Issue[] = [
     ...groupIssues(raw, GROUPS),
     ...deploymentIssues(cfg.ENV, cfg.AUTOPILOT_ENV),
-    ...localOnlyIssues(cfg.ENV, raw, ['LOCAL_KMS_SEED', 'AUTH_DEV_EMAIL']),
+    ...localOnlyIssues(cfg.ENV, raw, ['LOCAL_KMS_SEED', 'AUTH_DEV_EMAIL', 'AUTH_DEV_USER_FILE']),
   ];
   const has = (k: Key) => raw[k] !== undefined && raw[k] !== '';
+  if (has('AUTH_DEV_USER_FILE') && !has('AUTH_DEV_EMAIL'))
+    issues.push({ path: 'AUTH_DEV_USER_FILE', message: 'needs AUTH_DEV_EMAIL' });
   if (has('DEV_OBJECT_DIR') && !has('FIXTURE_NETWORK_ORIGIN'))
     issues.push({ path: 'FIXTURE_NETWORK_ORIGIN', message: 'is required with DEV_OBJECT_DIR' });
   if (!isLocal(cfg.ENV)) {
@@ -215,6 +259,7 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
     for (const k of GROUPS.workos)
       if (!has(k)) issues.push({ path: k, message: 'is required when AUTH_PROVIDER=workos' });
   }
+  issues.push(...kvIssues(cfg, has));
   if (cfg.DB_IAM_AUTH !== undefined && !has('AWS_REGION'))
     issues.push({ path: 'AWS_REGION', message: 'is required with DB_IAM_AUTH' });
   const usesAws =
@@ -260,7 +305,7 @@ export function loadBootConfig(env: RawEnv = process.env): BootConfig {
 
 /** The HTTP subset buildApp needs. */
 export function httpConfig(cfg: BootConfig): Config {
-  return ConfigSchema.parse({
+  const http = ConfigSchema.parse({
     ENV: cfg.ENV,
     HOST: cfg.HOST,
     PORT: String(cfg.PORT),
@@ -268,4 +313,8 @@ export function httpConfig(cfg: BootConfig): Config {
     WEB_ORIGIN: cfg.WEB_ORIGIN,
     EXTENSION_ORIGIN: cfg.EXTENSION_ORIGIN,
   });
+  // Already parsed by the boot config; the HTTP app verifies the web's client assertions with them (T-802).
+  return cfg.CLIENT_ASSERTION_KEYS === undefined
+    ? http
+    : { ...http, CLIENT_ASSERTION_KEYS: cfg.CLIENT_ASSERTION_KEYS };
 }

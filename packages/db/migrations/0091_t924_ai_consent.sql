@@ -12,6 +12,11 @@ ALTER TABLE "users" ADD COLUMN "ai_consent_version" smallint;--> statement-break
 ALTER TABLE "users" ADD COLUMN "ai_consent_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "users" ADD CONSTRAINT "users_ai_consent_ck" CHECK (("users"."ai_consent" is null and "users"."ai_consent_version" is null and "users"."ai_consent_at" is null) or ("users"."ai_consent" in ('granted', 'declined') and "users"."ai_consent_version" >= 1 and "users"."ai_consent_at" is not null));--> statement-breakpoint
 GRANT SELECT ("ai_consent", "ai_consent_version", "ai_consent_at") ON "users" TO autopilot_analytics;--> statement-breakpoint
+-- The Gmail fleet (autopilot_gmail, CO-28) calls the gateway for a user, and the gateway reads this
+-- answer first, so the role gets SELECT on exactly the answer columns and the id it filters by, and a
+-- policy that shows only the transaction's own user row. It reads nothing else on users.
+GRANT SELECT ("id", "ai_consent", "ai_consent_version", "ai_consent_at") ON "users" TO autopilot_gmail;--> statement-breakpoint
+CREATE POLICY "users_ai_consent_gmail" ON "users" AS PERMISSIVE FOR SELECT TO autopilot_gmail USING ("id" = app_current_user_id());--> statement-breakpoint
 COMMENT ON COLUMN "users"."ai_consent" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "users"."ai_consent_version" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "users"."ai_consent_at" IS 'class=S1 flags=';

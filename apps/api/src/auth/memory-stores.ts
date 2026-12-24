@@ -1,6 +1,7 @@
 /** In-memory IdentityStore and PairingStore for tests and local development. Semantics match packages/db auth-repo. */
 import { randomUUID } from 'node:crypto';
 import type { DeviceSummary } from '@autopilot/contracts';
+import type { AccountStatus } from '@autopilot/db';
 import { uuidv7 } from '@autopilot/crypto';
 import { NEW_DEVICE_NOTICES_PER_HOUR, NEW_DEVICE_WINDOW_MS } from '@autopilot/db';
 import type { DeviceStore, SignInDeviceKind } from './devices.js';
@@ -10,6 +11,10 @@ import type { IdentityStore, PairingStore, RotateOutcome } from './services.js';
 export class MemoryIdentities implements IdentityStore {
   readonly byProvider = new Map<string, string>();
   readonly pending = new Set<string>();
+  /** Status overrides; a user not listed is 'active'. */
+  readonly status = new Map<string, AccountStatus>();
+  /** Users whose row is gone (the deletion engine ran). */
+  readonly deleted = new Set<string>();
 
   findUserId(providerUserId: string): Promise<string | null> {
     return Promise.resolve(this.byProvider.get(providerUserId) ?? null);
@@ -25,6 +30,11 @@ export class MemoryIdentities implements IdentityStore {
     if (pending) this.pending.add(userId);
     else this.pending.delete(userId);
     return Promise.resolve();
+  }
+
+  accountStatus(userId: string): Promise<AccountStatus | null> {
+    if (this.deleted.has(userId)) return Promise.resolve(null);
+    return Promise.resolve(this.status.get(userId) ?? 'active');
   }
 }
 

@@ -15,6 +15,11 @@ export const ERROR_CODES = [
   'unavailable',
   /** The browser extension is older than the server's minimum version (T-510 CO-8). */
   'upgrade_required',
+  /**
+   * The account is in its deletion grace period (T-210 section 3.1): only the routes on
+   * PENDING_DELETION_ROUTE_IDS answer. Carries no detail.
+   */
+  'pending_deletion',
 ] as const;
 export const ErrorCode = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof ErrorCode>;
@@ -69,6 +74,7 @@ export const STATUS_BY_CODE: Record<ErrorCode, number> = {
   internal: 500,
   unavailable: 503,
   upgrade_required: 426,
+  pending_deletion: 403,
 };
 
 /**
@@ -91,3 +97,16 @@ export function compareExtensionVersions(a: string, b: string): number {
   }
   return 0;
 }
+
+/**
+ * Every `code` a warn-level security event may log (T-805 follow-up): the API error codes plus the
+ * denials that never reach a client as their own code. A closed set, so the logger can keep the
+ * field without trusting free text.
+ */
+export const SECURITY_EVENT_CODES = [
+  ...ERROR_CODES,
+  'ownership_denied',
+  'subject_mismatch',
+  'client_assertion_rejected',
+] as const;
+export type SecurityEventCode = (typeof SECURITY_EVENT_CODES)[number];

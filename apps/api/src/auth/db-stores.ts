@@ -13,6 +13,7 @@ import {
   ownsActivePairing,
   revokePairing,
   rotateRefreshToken,
+  readAccountStatus,
   setAuthLinkPending,
   findUserIdByWorkosId,
   getExtensionMinVersion,
@@ -48,6 +49,7 @@ export function createDbIdentityStore(access: DataAccess): IdentityStore {
     },
     setLinkPending: (userId, pending) =>
       access.withUserTx(userId, (tx) => setAuthLinkPending(tx, userId, pending)),
+    accountStatus: (userId) => access.withUserTx(userId, (tx) => readAccountStatus(tx, userId)),
   };
 }
 
@@ -104,7 +106,7 @@ export function createDbAuditSink(access: DataAccess, pepper: Uint8Array | strin
     reason: [e.outcome, e.detail].filter(Boolean).join(':'),
     traceId: e.traceId,
     /** `e.ip` is already a coarse prefix (S2); only its keyed hash is stored. */
-    ipHash: e.ip ? keyedHash(pepper, e.ip) : null,
+    ipHash: e.ip && e.ip !== 'unknown' ? keyedHash(pepper, e.ip) : null,
   });
   return {
     async record(event) {

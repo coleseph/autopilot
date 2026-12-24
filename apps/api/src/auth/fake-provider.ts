@@ -3,6 +3,7 @@
  * No test calls WorkOS: this implements the same interface with in-memory state.
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { AuthMethod } from '@autopilot/contracts';
 import type {
   AuthProvider,
@@ -96,7 +97,7 @@ export class FakeProvider implements AuthProvider {
     if (s) this.sessions.set(sid, { ...s, ...patch });
   }
 
-  private users = new Map<string, ProviderUser>();
+  protected readonly users = new Map<string, ProviderUser>();
   registerUser(user: ProviderUser): void {
     this.users.set(user.id, user);
   }
@@ -154,15 +155,42 @@ export class FakeProvider implements AuthProvider {
 export class DevSignInProvider extends FakeProvider {
   private readonly devUser: ProviderUser;
 
-  constructor(email: string, now?: () => number) {
+  /**
+   * `userFile` (AUTH_DEV_USER_FILE, local only): when set, each authorization reads the email to
+   * sign in as from that file, so the system test can sign in as more than one user (T-810). A
+   * missing, empty or invalid file falls back to `email`.
+   */
+  constructor(
+    email: string,
+    now?: () => number,
+    private readonly userFile?: string,
+  ) {
     super(now);
+    this.devUser = this.devUserFor(email);
+  }
+
+  private devUserFor(email: string): ProviderUser {
     const id = `user_dev_${createHash('sha256').update(email).digest('hex').slice(0, 16)}`;
-    this.devUser = { id, email, emailVerified: true };
-    this.registerUser(this.devUser);
+    const existing = this.users.get(id);
+    if (existing !== undefined) return existing;
+    const user: ProviderUser = { id, email, emailVerified: true };
+    this.registerUser(user);
     // One TOTP factor that accepts the fake provider's fixed code, so step-up routes (extension
     // pairing, self-ID reads) can run locally and in the system test. Dev and test only, like the
     // password-less sign-in above, so it opens nothing the dev sign-in did not already.
     this.factors.set(id, [{ id: 'totp_dev' }]);
+    return user;
+  }
+
+  private currentUser(): ProviderUser {
+    if (this.userFile === undefined) return this.devUser;
+    let raw: string;
+    try {
+      raw = readFileSync(this.userFile, 'utf8').trim();
+    } catch {
+      return this.devUser;
+    }
+    return DEV_EMAIL_RE.test(raw) ? this.devUserFor(raw.toLowerCase()) : this.devUser;
   }
 
   override authorizationUrl(input: {
@@ -172,10 +200,13 @@ export class DevSignInProvider extends FakeProvider {
   }): string {
     super.authorizationUrl(input);
     const code = `dev_${randomBytes(16).toString('hex')}`;
-    this.script(code, { user: this.devUser, authMethod: 'other' });
+    this.script(code, { user: this.currentUser(), authMethod: 'other' });
     const u = new URL(input.redirectUri);
     u.searchParams.set('code', code);
     u.searchParams.set('state', input.state);
     return u.href;
   }
 }
+
+/** A plain address with no spaces; anything else in the user file is ignored. */
+const DEV_EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;

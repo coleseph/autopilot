@@ -1,5 +1,5 @@
 {
-  "id": "942528a8-5159-4c46-bca2-9c819f599a49",
+  "id": "09ed13fd-fcc5-4d59-9e3d-fae3de68fcb5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -196,6 +196,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "device_public_jwk": {
+          "name": "device_public_jwk",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "device_key_thumbprint": {
+          "name": "device_key_thumbprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -297,7 +309,16 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "extension_pairings_mobile_key_ck": {
+          "name": "extension_pairings_mobile_key_ck",
+          "value": "(\"extension_pairings\".\"audience\" = 'mobile') = (\"extension_pairings\".\"device_public_jwk\" IS NOT NULL AND \"extension_pairings\".\"device_key_thumbprint\" IS NOT NULL)"
+        },
+        "extension_pairings_public_jwk_ck": {
+          "name": "extension_pairings_public_jwk_ck",
+          "value": "\"extension_pairings\".\"device_public_jwk\" IS NULL OR NOT (\"extension_pairings\".\"device_public_jwk\" ? 'd')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.known_devices": {
@@ -6164,6 +6185,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "auto_cleared_by": {
+          "name": "auto_cleared_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auto_cleared_ref": {
+          "name": "auto_cleared_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auto_cleared_reason": {
+          "name": "auto_cleared_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6222,6 +6261,10 @@
         "posting_report_flags_auto_ck": {
           "name": "posting_report_flags_auto_ck",
           "value": "(\"posting_report_flags\".\"auto_flagged_at\" IS NULL AND \"posting_report_flags\".\"auto_signals\" IS NULL AND \"posting_report_flags\".\"auto_cleared_at\" IS NULL AND \"posting_report_flags\".\"auto_content_hash\" IS NULL) OR (\"posting_report_flags\".\"auto_flagged_at\" IS NOT NULL AND \"posting_report_flags\".\"auto_content_hash\" IS NOT NULL AND cardinality(\"posting_report_flags\".\"auto_signals\") BETWEEN 1 AND 5 AND \"posting_report_flags\".\"auto_signals\" <@ ARRAY['payment_request', 'off_platform_contact', 'apply_host_mismatch', 'pay_above_band', 'free_mail_contact']::text[])"
+        },
+        "posting_report_flags_cleared_ck": {
+          "name": "posting_report_flags_cleared_ck",
+          "value": "(\"posting_report_flags\".\"auto_cleared_by\" IS NULL AND \"posting_report_flags\".\"auto_cleared_ref\" IS NULL AND \"posting_report_flags\".\"auto_cleared_reason\" IS NULL) OR (\"posting_report_flags\".\"auto_cleared_by\" IS NOT NULL AND \"posting_report_flags\".\"auto_cleared_ref\" ~ '^[A-Za-z0-9-]{1,40}$' AND \"posting_report_flags\".\"auto_cleared_reason\" IN ('not_scam', 'legitimate_employer', 'false_signal', 'duplicate_review'))"
         },
         "posting_report_flags_established_ck": {
           "name": "posting_report_flags_established_ck",

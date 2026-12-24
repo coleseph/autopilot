@@ -22,7 +22,14 @@ import { loadWorkerConfig } from '../../apps/workers/src/runtime/config.js';
 import { loadConfig as loadEnvConfig } from '../src/config.js';
 import { SYSTEM_TEST_KEYS } from '../../packages/config/src/system-test.js';
 /* eslint-enable no-restricted-imports */
-import { allStacks, build, RUNNER_CONTEXT, SERVICES_CONTEXT, TEST_CONTEXT } from './helpers.js';
+import {
+  allStacks,
+  build,
+  GMAIL_CONTEXT,
+  RUNNER_CONTEXT,
+  SERVICES_CONTEXT,
+  TEST_CONTEXT,
+} from './helpers.js';
 
 const built = build(SERVICES_CONTEXT);
 const services = built.stacks.dev.services;
@@ -382,6 +389,11 @@ describe('services stack', { timeout: 60_000 }, () => {
       reviewerFunction: 'autopilot-dev-reviewer',
       dbAuditLogGroup: '/aws/rds/instance/x/postgresql',
       notifyKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/notify',
+      kv: {
+        endpoint: 'autopilot-dev-kv-abc123.serverless.use1.cache.amazonaws.com:6379',
+        cacheName: 'autopilot-dev-kv',
+        apiUser: 'autopilot-dev-api',
+      },
       version: 'abcdef123456',
     };
     const notify = {
@@ -411,6 +423,8 @@ describe('services stack', { timeout: 60_000 }, () => {
       SESSION_SECRET: b64,
       NOTIFY_KEYS: `1:${b64}`,
       EMAIL_FINGERPRINT_KEYS: `1:${b64}`,
+      CLIENT_ASSERTION_KEYS: `1:${b64}`,
+      KV_KEY_SECRET: distinct(20),
       GOOGLE_OAUTH_CLIENT_SECRET: 'g'.repeat(24),
     };
     const gmail = {
@@ -441,6 +455,24 @@ describe('services stack', { timeout: 60_000 }, () => {
     };
     it('api', () => {
       expect(() => loadBootConfig(envOf('api'))).not.toThrow();
+    });
+    it('T-810: only the API gets the shared KV store, over TLS as its own cache user', () => {
+      const api = loadBootConfig(envOf('api'));
+      expect(api.KV_URL).toBe(
+        'rediss://autopilot-dev-kv-abc123.serverless.use1.cache.amazonaws.com:6379',
+      );
+      expect(api.KV_USER).toBe('autopilot-dev-api');
+      expect(api.KV_CACHE_NAME).toBe('autopilot-dev-kv');
+      expect(secretEnvFor('api', { notify: false, gmail: false })).toContainEqual({
+        secret: 'kv-key-secret',
+        name: 'KV_KEY_SECRET',
+      });
+      for (const svc of ['workers', 'privacyWorkers', 'gmailWorkers', 'admin', 'web'] as const) {
+        const names = secretEnvFor(svc, { notify: true, gmail: true }).map((f) => f.secret);
+        expect(names, svc).not.toContain('kv-key-secret');
+      }
+      for (const svc of ['workers', 'privacyWorkers', 'admin'] as const)
+        expect(Object.keys(envOf(svc)), svc).not.toContain('KV_URL');
     });
     it('each worker role leases twice its most tasks in executor slots (T-702, CO-18)', () => {
       expect(envOf('workers').WORKER_MAX_SLOTS).toBe('8');
@@ -632,6 +664,8 @@ describe('stack size', { timeout: 60_000 }, () => {
     plain: TEST_CONTEXT,
     services: SERVICES_CONTEXT,
     'runner and services': { ...RUNNER_CONTEXT, ...SERVICES_CONTEXT },
+    // CO-18 added the gmail workers; the Auto lane's nested stack (T-409 follow-up) made room for them.
+    'runner, services and gmail': { ...RUNNER_CONTEXT, ...SERVICES_CONTEXT, ...GMAIL_CONTEXT },
   };
   it.each(Object.entries(contexts))('%s: no stack is over 450 resources', (_name, context) => {
     for (const stack of allStacks(build(context))) {

@@ -128,9 +128,10 @@ export function assertNotInDbTx(operation: string): void {
  * The roles a user transaction may run as, a closed list. The API connects as a member of
  * `autopilot_app`. The worker logins are members of `autopilot_worker` only (migration 0057) and
  * cannot SET ROLE `autopilot_app`, so workers run user transactions as `autopilot_worker`, whose
- * policies key on `app_current_user_id()` exactly as the app role's do.
+ * policies key on `app_current_user_id()` exactly as the app role's do. The Gmail fleet runs as
+ * `autopilot_gmail` (CO-28): its own narrow group role, with parallel policies of the same shape.
  */
-export const USER_TX_ROLES = ['autopilot_app', 'autopilot_worker'] as const;
+export const USER_TX_ROLES = ['autopilot_app', 'autopilot_worker', 'autopilot_gmail'] as const;
 export type UserTxRole = (typeof USER_TX_ROLES)[number];
 
 export async function withUserTx<T>(
@@ -175,7 +176,11 @@ export function currentUserTx(userId: string): Tx | undefined {
  * hand the API every worker scope); it holds `autopilot_api_system` instead (migration 0084), a
  * role whose policies name only API_SYSTEM_SCOPES.
  */
-export const SYSTEM_TX_ROLES = ['autopilot_worker', 'autopilot_api_system'] as const;
+export const SYSTEM_TX_ROLES = [
+  'autopilot_worker',
+  'autopilot_api_system',
+  'autopilot_gmail',
+] as const;
 export type SystemTxRole = (typeof SYSTEM_TX_ROLES)[number];
 
 /**
@@ -199,6 +204,9 @@ export const API_SYSTEM_SCOPES = [
 export const SYSTEM_ROLE_SCOPES: Readonly<Record<SystemTxRole, readonly SystemScope[] | null>> = {
   autopilot_worker: null,
   autopilot_api_system: API_SYSTEM_SCOPES,
+  // The Gmail fleet's role (CO-28): a scope it has no policy for finds no rows, so no allow-list here;
+  // gmail-group.int.test.ts proves exactly which scopes its policies name.
+  autopilot_gmail: null,
 };
 
 function validateSystemRequest(request: SystemTxRequest, role: SystemTxRole): string | null {

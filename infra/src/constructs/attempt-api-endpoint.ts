@@ -161,6 +161,8 @@ export class AttemptApiEndpoint extends Construct {
   /** The internal ALB may reach the API tasks on their port. */
   public allowTo(target: ec2.ISecurityGroup, port: number): void {
     this.albSg.addEgressRule(target, ec2.Port.tcp(port), 'ALB to API');
-    target.connections.allowFrom(this.albSg, ec2.Port.tcp(port), 'Attempt ALB to API');
+    // The ingress half only: allowFrom would add the egress again, and where the target lives in
+    // another stack CDK cannot see the first one and keeps both.
+    target.addIngressRule(this.albSg, ec2.Port.tcp(port), 'Attempt ALB to API');
   }
 }

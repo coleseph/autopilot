@@ -85,8 +85,11 @@ export function workerContext(
     connectionString: cfg.DATABASE_URL,
     max: cfg.DB_POOL_MAX,
     applicationName: `autopilot-workers-${role}`,
-    // The worker logins cannot SET ROLE autopilot_app (T-702 follow-up).
-    userRole: 'autopilot_worker',
+    // The worker logins cannot SET ROLE autopilot_app (T-702 follow-up). The Gmail fleet runs both
+    // kinds of transaction as its own narrow group role (CO-28).
+    ...(role === 'gmail'
+      ? { systemRole: 'autopilot_gmail' as const, userRole: 'autopilot_gmail' as const }
+      : { userRole: 'autopilot_worker' as const }),
     auth: poolAuthFromEnv({
       DB_IAM_AUTH: cfg.DB_IAM_AUTH,
       DB_SSL_CA_FILE: cfg.DB_SSL_CA_FILE,

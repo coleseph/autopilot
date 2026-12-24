@@ -12,7 +12,6 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { currentTraceId, withSpan } from '@autopilot/observability';
 import { installTestTracer } from '@autopilot/observability/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -146,14 +145,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-924 AI consent (real Postgres)', 
   });
 
   it('records a grant with one audit row carrying the version, the client and the trace id (AC 3)', async () => {
-    let trace: string | null = null;
-    const res = await withSpan('req', async () => {
-      trace = currentTraceId();
-      return call(A, 'PUT', '/v1/ai-consent', {
-        answer: 'granted',
-        version: AI_CONSENT_VERSION,
-        client: 'ios',
-      });
+    const res = await call(A, 'PUT', '/v1/ai-consent', {
+      answer: 'granted',
+      version: AI_CONSENT_VERSION,
+      client: 'ios',
     });
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toMatchObject({ answer: 'granted', answeredVersion: AI_CONSENT_VERSION });
@@ -171,8 +166,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-924 AI consent (real Postgres)', 
       target_id: `v${String(AI_CONSENT_VERSION)}`,
       reason: 'client_ios',
     });
-    expect(trace).not.toBeNull();
-    expect(rows[0]?.trace_id).toBe(trace);
+    // The API's request span (T-805) is the trace the audit row carries: a uuid, never null.
+    expect(rows[0]?.trace_id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    );
     // Never the disclosure text.
     for (const sentence of [...AI_DISCLOSURE.sent, ...AI_DISCLOSURE.neverSent])
       expect(JSON.stringify(rows)).not.toContain(sentence);

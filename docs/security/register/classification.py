@@ -85,7 +85,9 @@ table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke o
     ("used_at", "S1", "", "set on rotation; a second presentation is reuse (TM-EXT-03)"),
     ("device_label", "S2"),
     ("installation_id", "S1", "", "random id of one extension install (T-726); links a user's own re-pairs, grants nothing"),
-    ("audience", "S1"), ("expires_at", "S1"), ("revoked_at", "S1")))
+    ("audience", "S1", "", "extension | mobile (T-901)"), ("expires_at", "S1"), ("revoked_at", "S1"),
+    ("device_public_jwk", "S2", "", "public P-256 JWK of the phone's hardware key (T-901 T2b); a stable device id, so S2; null for the extension"),
+    ("device_key_thumbprint", "S2", "", "RFC 7638 thumbprint of device_public_jwk; keys the DPoP jti replay set")))
 table("consents", "Identity", "user", "T-210", "life of account + 3 years (legal proof), then deleted", U(
     ("purpose", "S1", "", "tos | privacy | gmail | voice_audio | llm_processing | agent_sending | auto_lane"),
     ("policy_version", "S1"), ("granted", "S1"), ("granted_at", "S1"), ("revoked_at", "S1"),
@@ -276,7 +278,10 @@ table("posting_report_flags", "Matching", "global", "T-301", "with the job", G(
     ("auto_signals", "S0", "", "closed scam signal codes from the automatic score, never posting text (CO-16 part 2)"),
     ("auto_flagged_at", "S0", "", "set when the automatic score flags the posting; the feed hides it until cleared"),
     ("auto_cleared_at", "S0", "", "set when a reviewer clears the automatic flag; the same content is not flagged again"),
-    ("auto_content_hash", "S0", "", "the posting content hash that was flagged")),
+    ("auto_content_hash", "S0", "", "the posting content hash that was flagged"),
+    ("auto_cleared_by", "S1", "", "staff member who cleared the automatic flag (support_clear_posting_flag); meaningful only while auto_cleared_at is set"),
+    ("auto_cleared_ref", "S1", "", "support ticket reference of that clear"),
+    ("auto_cleared_reason", "S1", "", "closed-list reason code of that clear")),
     analytics=False, note="CO-16 part 1 counter; holds no user id.")
 
 # ---------------------------------------------------------------- Applying

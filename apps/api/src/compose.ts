@@ -58,7 +58,8 @@ import {
 import { DevSignInProvider, FakeProvider } from './auth/fake-provider.js';
 import { LocalEs256Signer } from './auth/jwt.js';
 import { deriveCounterSubkeys } from './auth/subkeys.js';
-import { MemoryKv, type KvStore } from '@autopilot/kv';
+import type { KvStore } from '@autopilot/kv';
+import { connectApiKv } from './kv-wiring.js';
 import { createPrincipalResolver } from './auth/principal.js';
 import type { AuthServices, IdentityStore } from './auth/services.js';
 import type { AuthProvider } from './auth/types.js';
@@ -107,6 +108,8 @@ export interface ComposedApi {
     readonly agents: KillSwitch;
     readonly autoKilled: (tx: UserTx) => Promise<boolean>;
   };
+  /** Settles when the shared KV store is connected; main awaits it before listening (T-810). */
+  readonly ready: Promise<void>;
   close(): Promise<void>;
 }
 
@@ -184,15 +187,9 @@ function buildKeys(ctx: Ctx): Keys {
   return { kms, keyring, credentialsKeyId, importKeyId, notifyKeyId };
 }
 
-/**
- * T-103. The KV store is per process until T-709 (shared store); config refuses prod until then.
- * TODO(T-702): AppSecrets must carry AUTH_*_KEY, WORKOS_COOKIE_PASSWORD, the signing key and
- * CONTACT_KEYS (infra/src/constructs/secrets.ts has none of them yet).
- */
+/** T-103. `kv` is the shared store every API task uses (kv-wiring.ts, T-810). */
 function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
   const { cfg } = ctx;
-  if (!isLocal(cfg.ENV))
-    ctx.logger.warn({ component: 'auth' }, 'kv store is per process until T-709');
   let provider: AuthProvider;
   if (cfg.AUTH_PROVIDER === 'workos') {
     provider = new WorkOsProvider({
@@ -205,11 +202,8 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
     provider =
       cfg.AUTH_DEV_EMAIL === undefined
         ? new FakeProvider()
-        : new DevSignInProvider(cfg.AUTH_DEV_EMAIL);
+        : new DevSignInProvider(cfg.AUTH_DEV_EMAIL, undefined, cfg.AUTH_DEV_USER_FILE);
   }
-  // The KMS signer adapter is a follow-up item; until it exists prod cannot sign tokens.
-  if (cfg.ENV === 'prod')
-    throw new CompositionError('the KMS token signer for AUTH_SIGNING_KMS_KEY_ID is not built yet');
   if (cfg.AUTH_SIGNING_KEY_PEM === undefined)
     localOnly(ctx, 'an ephemeral token signing key', 'ephemeral-signing-key');
   const signer = new LocalEs256Signer(cfg.AUTH_SIGNING_KID, cfg.AUTH_SIGNING_KEY_PEM);
@@ -348,7 +342,12 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     },
   };
   const keys = buildKeys(ctx);
-  const [{ keyring }, kv] = [keys, new MemoryKv()];
+  // The KMS signer adapter is a follow-up item; until it exists prod cannot sign tokens. Checked
+  // before the KV store connects, so a refused prod boot opens no connection.
+  if (cfg.ENV === 'prod')
+    throw new CompositionError('the KMS token signer for AUTH_SIGNING_KMS_KEY_ID is not built yet');
+  const wiredKv = connectApiKv(ctx);
+  const [{ keyring }, kv] = [keys, wiredKv.kv];
   const baseAuth = buildAuth(ctx, keyring, kv);
   const emailReuse = createEmailReuse({
     keys: buildEmailFingerprintKeys(ctx),
@@ -440,6 +439,10 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     integrations: { gmail: gmail !== unconfiguredGmail, stripe: groupEnabled(cfg, 'stripe') },
     fallbacks: ctx.fallbacks,
     switches,
-    close: () => data.close(),
+    ready: wiredKv.ready,
+    close: async () => {
+      await wiredKv.close();
+      await data.close();
+    },
   };
 }

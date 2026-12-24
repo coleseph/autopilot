@@ -7,7 +7,7 @@
 import { pathToFileURL } from 'node:url';
 import { installEgressGuard, type InstalledEgressGuard } from '@autopilot/ats-core/egress';
 import { ConfigError, EXIT_CONFIG, formatConfigError as formatBootError } from '@autopilot/config';
-import { initMetrics } from '@autopilot/observability';
+import { initMetrics, initTracing } from '@autopilot/observability';
 import { composeApi, CompositionError, type ComposedApi } from './compose.js';
 import { loadBootConfig } from './config.js';
 import { start, type Started } from './server.js';
@@ -52,7 +52,12 @@ export async function main(
   // Before any client exists: every outbound call from here on goes through the guard.
   const egress = installEgressGuard({ extraAllowedHosts: API_EGRESS_HOSTS });
   const composed = composeApi(cfg);
+  // The shared KV store must be up before the first request (T-810): fail the boot, not requests.
+  await composed.ready;
   // T-718: per-route metrics go out as EMF lines; the last interval is flushed before exit.
+  // T-805: real spans in every process, so every write can take its trace id from one. Spans are
+  // exported only once a collector is configured (T-817); until then they are not sent anywhere.
+  const tracing = initTracing({ service: 'api' });
   const meters = initMetrics({
     mode: cfg.METRICS_EXPORT ?? (cfg.ENV === 'staging' || cfg.ENV === 'prod' ? 'emf' : 'none'),
     service: 'api',
@@ -61,6 +66,7 @@ export async function main(
     onClose: async () => {
       await meters.forceFlush().catch(() => undefined);
       await meters.shutdown().catch(() => undefined);
+      await tracing.shutdown().catch(() => undefined);
       await composed.close();
       egress.uninstall();
     },

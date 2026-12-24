@@ -14,6 +14,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@autopilot/app-client": "workspace:*",
     "@autopilot/core": "workspace:*",
     "@autopilot/contracts": "workspace:*",
     "@autopilot/observability": "workspace:*",
