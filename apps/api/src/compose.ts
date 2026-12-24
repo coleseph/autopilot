@@ -62,6 +62,7 @@ import {
 } from './auth/db-stores.js';
 import { DevSignInProvider, FakeProvider } from './auth/fake-provider.js';
 import { LocalEs256Signer } from './auth/jwt.js';
+import { deriveCounterSubkeys } from './auth/subkeys.js';
 import { MemoryKv, type KvStore } from '@autopilot/kv';
 import { createPrincipalResolver } from './auth/principal.js';
 import type { AuthServices, IdentityStore } from './auth/services.js';
@@ -211,10 +212,12 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
   if (cfg.AUTH_SIGNING_KEY_PEM === undefined)
     localOnly(ctx, 'an ephemeral token signing key', 'ephemeral-signing-key');
   const signer = new LocalEs256Signer(cfg.AUTH_SIGNING_KID, cfg.AUTH_SIGNING_KEY_PEM);
+  // T-510 CO-25: the raw AUTH_COUNTER_KEY stops here; each use gets its own HKDF subkey.
+  const subkeys = deriveCounterSubkeys(cfg.AUTH_COUNTER_KEY);
   return {
     provider,
     kv,
-    audit: createDbAuditSink(ctx.data, cfg.AUTH_COUNTER_KEY),
+    audit: createDbAuditSink(ctx.data, subkeys.auditIp),
     identities: provisioningIdentities(createDbIdentityStore(ctx.data), keyring),
     pairings: createDbPairingStore(ctx.data),
     devices: createDbDeviceStore(ctx.data),
@@ -227,7 +230,8 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
       csrfKey: cfg.AUTH_CSRF_KEY,
       contextKey: cfg.AUTH_CONTEXT_KEY,
       refreshPepper: cfg.AUTH_REFRESH_PEPPER,
-      counterKey: cfg.AUTH_COUNTER_KEY,
+      lockoutKey: subkeys.lockout,
+      deviceKey: subkeys.device,
     },
     signer,
     verifierKeys: { publicKeys: new Map([[signer.kid, signer.publicKey]]) },

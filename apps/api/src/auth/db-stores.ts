@@ -90,7 +90,7 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
 }
 
 /** Writes audit_events rows: in the user's scope when the account is known, else under audit_auth_anon. */
-export function createDbAuditSink(access: DataAccess, pepper: string): AuditSink {
+export function createDbAuditSink(access: DataAccess, pepper: Uint8Array | string): AuditSink {
   const row = (e: AuthEvent) => ({
     userId: e.userId,
     actor: e.userId ? 'user' : 'anonymous',

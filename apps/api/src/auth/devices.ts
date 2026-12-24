@@ -2,23 +2,16 @@
  * The device cookie behind the new-device sign-in notice (T-510 CO-21, docs/design/T-510-new-device.md
  * D1). The browser holds a random 128-bit id; the database holds only
  * `HMAC-SHA256(K_device, user_id ‖ device_id)`, so a leaked row cannot be replayed as a cookie.
- * `K_device` is an HKDF subkey of `AUTH_COUNTER_KEY` with its own label, never the raw key
- * (CO-25 moves the audit sink and the lockout counter to their own labels too).
+ * `K_device` is the `device` subkey of the counter key (./subkeys.ts, T-510 CO-25).
  */
-import { createHmac, hkdfSync, randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import type { DeviceBrowser, DeviceOs } from '@autopilot/contracts';
 import { COOKIE, type SetCookie } from './cookies.js';
 
-export const DEVICE_KEY_INFO = 'autopilot/device/v1';
 /** 400 days, the browser cap on cookie lifetime. */
 export const DEVICE_COOKIE_MAX_AGE_S = 400 * 24 * 60 * 60;
 /** 16 random bytes, base64url without padding. Anything else is treated as no cookie. */
 const DEVICE_ID = /^[A-Za-z0-9_-]{22}$/;
-
-/** `K_device = HKDF-SHA256(AUTH_COUNTER_KEY, salt = empty, info = "autopilot/device/v1")`. */
-export function deviceKey(counterKey: string): Buffer {
-  return Buffer.from(hkdfSync('sha256', counterKey, Buffer.alloc(0), DEVICE_KEY_INFO, 32));
-}
 
 /** A well-formed id from the request's cookie, or null (missing or malformed counts as new). */
 export function presentedDeviceId(raw: string | undefined): string | null {
