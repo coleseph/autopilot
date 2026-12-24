@@ -6,5 +6,17 @@
   "T-807 AC 3": {
     "kind": "manual",
     "reason": "The existing suites pass unchanged in the same PRs; no test can assert the absence of a behaviour change"
+  },
+  "T-818 AC 2": {
+    "kind": "later-part",
+    "reason": "Part 3 splits apps/admin/src/app.ts; the check is the line count and the unchanged admin suites"
+  },
+  "T-818 AC 3": {
+    "kind": "later-part",
+    "reason": "Part 4 lowers the warning total by 60; the lint budget in tools/ci/lint-budget.json records it"
+  },
+  "T-818 AC 4": {
+    "kind": "later-part",
+    "reason": "Part 2 adds the unused-export report and its ratchet"
   }
 }

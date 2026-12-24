@@ -7,7 +7,9 @@ it, for example `describe('rate limits (T-709 AC 2)', ...)`. Several criteria ca
 `T-709 AC 1, 2` or `T-709 AC 1-3`. A python test carries it in the first line of its docstring.
 
 A criterion that no automated test can check is listed in docs/plan/trace-reasons.json with a kind
-(manual, provider, design-only) and a reason, and shows in the matrix with that reason.
+(manual, provider, design-only) and a reason, and shows in the matrix with that reason. A multi-part
+item whose first part has merged lists the criteria of its later parts with kind `later-part` and the
+part that delivers them; the entry is replaced by a test id when that part lands.
 
   python3 tools/plan/trace.py            # write docs/plan/16_TRACEABILITY.md
   python3 tools/plan/trace.py --check    # CI: fail when the matrix is stale or a rule is broken
@@ -44,7 +46,7 @@ SCAN = ["apps", "packages", "tools", "infra", "fixtures"]
 SKIP_DIRS = {"node_modules", "dist", ".next", "coverage", "cdk.out", "__pycache__", "fixtures-out"}
 TS_TEST = re.compile(r"\.(test|spec)\.(ts|tsx|mjs|cjs|js)$")
 STRICT_FROM_WAVE = 8
-REASON_KINDS = ("manual", "provider", "design-only")
+REASON_KINDS = ("manual", "provider", "design-only", "later-part")
 
 # `T-709 AC 2`, `T-709 AC2`, `T-709 AC 1, 2`, `T-709 AC 1-3`
 REF = re.compile(r"\b(T-\d+)\s+AC\s?(\d+(?:\s*(?:,|&|and|-|–)\s*\d+)*)")

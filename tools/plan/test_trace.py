@@ -136,6 +136,14 @@ def test_a_test_naming_a_criterion_that_does_not_exist_fails():
     assert any("T-999 is not an item" in e for e in errors)
 
 
+def test_a_later_part_reason_counts_as_resolved():
+    res = _resolved([], {"T-901 AC 1": {"kind": "later-part", "reason": "part 2 delivers it"}})
+    assert res[("T-901", 1)][0] == "reason"
+    errors, _ = _problems(FULL[1:], {"T-901": "merged", "T-902": "merged"}, {"untracedEarlier": 2},
+                          {"T-901 AC 1": {"kind": "later-part", "reason": "part 2 delivers it"}})
+    assert errors == []
+
+
 def test_a_reason_needs_a_kind_a_reason_and_a_real_criterion():
     bad = {"T-901 AC 1": {"kind": "vibes", "reason": ""}, "T-901 AC 7": {"kind": "manual", "reason": "x"}}
     errors, _ = _problems(FULL, {}, {"untracedEarlier": 2}, bad)
