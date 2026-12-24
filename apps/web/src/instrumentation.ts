@@ -12,7 +12,7 @@ export async function register(): Promise<void> {
   if (exportHost !== null) throw new Error(exportHost);
   // AUTOPILOT_E2E_BUILD is inlined at build time (next.config.ts), so in a normal build this
   // branch and the fixture modules it imports are removed from the bundle entirely.
-  // Node only: the fixture sources reach server code that signs with node:crypto, which the edge build refuses.
+  // Node only: the fixture sources reach server code that signs with the Node crypto module (not in the edge build).
   if (
     process.env.NEXT_RUNTIME === 'nodejs' &&
     process.env.AUTOPILOT_E2E_BUILD === '1' &&
