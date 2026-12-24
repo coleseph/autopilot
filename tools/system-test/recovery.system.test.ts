@@ -1,7 +1,7 @@
 /**
  * T-810 journey 6: failures end in a state the user can see and recover from.
  *
- * 1. A user onboards with one match each at three companies.
+ * 1. A user onboards with one match each at four companies.
  * 2. A failed model call. The user's facts carry the scripted failure marker, so the tailor
  *    reply fails the route schema at the gateway. The draft workflow moves the application to
  *    needs_you (draft_failed) and raises an item that says model_failed. No draft is saved.
@@ -11,7 +11,12 @@
  *    still in the queue. The application moves to needs_you (job_closed) with an item, and the
  *    queued match leaves the queue. The user withdraws the application, which is the way out
  *    of that state.
- * 5. No process left loopback, and no S3 field reached a log.
+ * 5. A dead delivery. While the workflow store refuses new workflows, the user accepts a match:
+ *    the draft's outbox delivery fails every retry and goes dead. The application moves to
+ *    needs_you (draft_failed) with an item that says delivery_failed, instead of sitting in queued.
+ *    An admin requeues the row (audited, with a ticket). The user marks the item done, and the
+ *    draft runs and reaches review.
+ * 6. No process left loopback, and no S3 field reached a log.
  *
  * The failure is FIXTURE_FAIL_MODEL in fixtures/llm-script: the scripted tailor responder's
  * reply for an input that contains it does not match the route schema. The gateway's own
@@ -22,7 +27,10 @@
  * gateway failure path at the system level. Mutation recorded in the PR: making
  * raiseNeedsYou in apps/workers/src/draft/workflow.ts skip the item fails step 2.
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { OUTBOX_MAX_ATTEMPTS } from '../../packages/db/src/outbox.js';
+import { withSupportTx } from '../../packages/db/src/support.js';
 import { FIXTURE_FAIL_MODEL } from '../../fixtures/llm-script/src/index.js';
 import { bootSystem, haveDatabase, type System } from './harness.js';
 import type { Api } from './session.js';
@@ -36,6 +44,7 @@ const COMPANIES = [
   { board: 'recov0', company: 'Acme', id: '7400001' },
   { board: 'recov1', company: 'Globex', id: '7400002' },
   { board: 'recov2', company: 'Hooli', id: '7400003' },
+  { board: 'recov3', company: 'Initech', id: '7400004' },
 ] as const;
 const TITLE = 'Senior Software Engineer';
 
@@ -132,7 +141,7 @@ run('journey 6: failures end in a visible, recoverable state (T-810)', () => {
     await sys?.finish();
   }, 60_000);
 
-  it('1. a user onboards with one match each at three companies', async () => {
+  it('1. a user onboards with one match each at four companies', async () => {
     if (sys === undefined) throw new Error('setup did not run');
     const s = sys;
     // Postings first: matching runs at most once an hour per profile for new jobs (T-705).
@@ -273,7 +282,83 @@ run('journey 6: failures end in a visible, recoverable state (T-810)', () => {
     await waitState(s, applied, 'withdrawn');
   });
 
-  it('5. no process left loopback and no S3 field reached a log', async () => {
+  it('5. a dead draft delivery ends in an item, and the user can retry it', async () => {
+    const { s, api } = ready();
+    // The workflow store refuses new workflows, as it would during an outage of its database.
+    await s.pool.query('REVOKE INSERT ON dbos.workflow_status FROM autopilot_worker');
+    let applicationId = '';
+    let rowId = '';
+    try {
+      const accepted = await api.queue.accept({
+        params: { matchId: matchOf.get('Initech') ?? '' },
+      });
+      applicationId = accepted.applicationId;
+      // Each retry waits 30 s, 60 s, ... in real time; the harness stands in for the clock by
+      // making the row due again after each failed attempt, until the budget is spent.
+      for (let attempt = 1; attempt <= OUTBOX_MAX_ATTEMPTS; attempt += 1) {
+        const row = await waitFor(`draft delivery attempt ${String(attempt)} failed`, {
+          pool: s.pool,
+          timeoutMs: 60_000,
+          probe: async () => {
+            const r = await s.pool.query<{ id: string; status: string; attempts: number }>(
+              `SELECT id, status, attempts FROM outbox
+                WHERE topic = 'workflow.draft' AND payload->>'applicationId' = $1`,
+              [applicationId],
+            );
+            const o = r.rows[0] ?? { id: '', status: 'missing', attempts: 0 };
+            const settled =
+              o.attempts >= attempt && (o.status === 'dead' || o.status === 'pending');
+            return {
+              done: settled,
+              seen: `${o.status} after ${String(o.attempts)}`,
+              value: o,
+            };
+          },
+        });
+        if (row === undefined) throw new Error('no outbox row');
+        rowId = row.id;
+        if (row.status === 'dead') break;
+        await s.pool.query('UPDATE outbox SET available_at = now() WHERE id = $1', [row.id]);
+        await s.pool.query("SELECT pg_notify('outbox_ready', '')");
+      }
+    } finally {
+      await s.pool.query('GRANT INSERT ON dbos.workflow_status TO autopilot_worker');
+    }
+    const dead = await s.pool.query<{ status: string }>('SELECT status FROM outbox WHERE id = $1', [
+      rowId,
+    ]);
+    expect(dead.rows[0]?.status, 'the delivery spent its retries').toBe('dead');
+
+    // The user is told, instead of the application sitting in queued.
+    await waitState(s, applicationId, 'needs_you', 'draft_failed');
+    const item = await itemFor(api, applicationId);
+    expect(item?.reason, 'the user sees why').toBe('delivery_failed');
+
+    // Support requeues the row through the admin's own function: audited, with a ticket.
+    const staffId = randomUUID();
+    await s.pool.query(
+      `INSERT INTO staff_users (id, email, role) VALUES ($1, 'ops.recovery@autopilot.test', 'admin')`,
+      [staffId],
+    );
+    const support = await s.databaseAs('support');
+    const requeued = await withSupportTx(support, { staffId, traceId: 'recovery-journey' }, (tx) =>
+      tx.requeueOutbox(rowId, 'SUP-810'),
+    );
+    expect(requeued).toBe(true);
+    const audit = await s.pool.query<{ actor: string }>(
+      `SELECT actor FROM audit_events WHERE action = 'support.outbox.requeue' AND target_id = $1`,
+      [rowId],
+    );
+    expect(audit.rows[0]?.actor).toBe(`support:${staffId}`);
+
+    // The user's retry: the item is done, the draft runs, and the application reaches review.
+    if (item === undefined) throw new Error('no item to resolve');
+    await api.needsYou.resolve({ params: { itemId: item.id }, body: { action: 'done' } });
+    await waitState(s, applicationId, 'awaiting_review');
+    expect(await itemFor(api, applicationId), 'the item is gone').toBeUndefined();
+  }, 170_000);
+
+  it('6. no process left loopback and no S3 field reached a log', async () => {
     if (sys === undefined) throw new Error('setup did not run');
     const { egress, s3 } = await sys.finish();
     expect(egress.missing, 'every process printed the egress guard exit line').toEqual([]);

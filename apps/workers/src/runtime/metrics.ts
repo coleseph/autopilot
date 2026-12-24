@@ -16,6 +16,16 @@ export const outboxDeliveries = defineCounter({
   rollups: [['outcome']],
 });
 
+/** T-810: per-topic dead hooks (a dead draft delivery raising needs-you) by outcome. */
+export const outboxDeadHooks = defineCounter({
+  name: 'outbox.dead_hooks',
+  description: 'Outbox dead-row hooks by topic and outcome',
+  unit: '1',
+  attributes: ['topic', 'outcome'],
+  outcomes: ['ok', 'failed'],
+  rollups: [['outcome']],
+});
+
 export const outboxDeliveryDuration = defineHistogram({
   name: 'outbox.delivery.duration',
   description: 'Outbox handler time by topic',

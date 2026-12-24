@@ -10,8 +10,10 @@ import {
 import { describe, expect, it } from 'vitest';
 import { PRE_SUBMIT_STATES, TERMINAL_STATES, TRANSITIONS } from './table.js';
 import {
+  DRAFT_START,
   EMAIL_OUTCOME_ACTOR,
   InvalidTransitionError,
+  startsDraft,
   transition,
   type ApplicationRef,
   type TransitionInput,
@@ -63,6 +65,50 @@ describe('exhaustive transition table (AC 1)', () => {
         expect((err as InvalidTransitionError).code).toBe('edge_not_allowed');
       }
     }
+  });
+});
+
+describe('which transitions write workflow.draft (T-810)', () => {
+  // Every allowed (state, event, lane), and every resume/undo/revert target, through transition().
+  const seen = new Map<string, boolean>();
+  for (const state of APPLICATION_STATES)
+    for (const event of APPLICATION_EVENTS)
+      for (const lane of LANES)
+        for (const target of APPLICATION_STATES) {
+          const input: TransitionInput = {
+            ...inputFor(event),
+            ...(event === 'resolve_needs_you' ? { resumeTo: target } : {}),
+            ...(event === 'undo_observed_submit' ? { undoTo: target } : {}),
+            ...(event === 'undo_email_outcome' ? { revertTo: target } : {}),
+          };
+          let result;
+          try {
+            result = transition(app(state, lane), input);
+          } catch {
+            continue;
+          }
+          const writes = result.effects.some((e) => e.topic === 'workflow.draft');
+          const key = `${event}->${result.to}`;
+          expect(seen.get(key) ?? writes, key).toBe(writes);
+          seen.set(key, writes);
+        }
+
+  it('an (event, to) pair writes workflow.draft exactly when DRAFT_START says so', () => {
+    expect(seen.size).toBeGreaterThan(40);
+    for (const [key, writes] of seen) {
+      const [event, to] = key.split('->') as [ApplicationEvent, ApplicationState];
+      expect(startsDraft(event, to), key).toBe(writes);
+    }
+  });
+
+  it('every DRAFT_START rule is reachable, so the db query matches no stale path', () => {
+    const writing = [...seen].filter(([, w]) => w).map(([k]) => k);
+    for (const to of DRAFT_START.anyEventTo)
+      expect(
+        writing.some((k) => k.endsWith(`->${to}`)),
+        to,
+      ).toBe(true);
+    for (const { event, to } of DRAFT_START.eventTo) expect(writing).toContain(`${event}->${to}`);
   });
 });
 
