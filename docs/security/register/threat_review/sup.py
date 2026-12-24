@@ -17,19 +17,25 @@ REVIEW = {
     },
     "TM-SUP-02": {
         # Stays Medium: a malicious version of a pinned dependency is still possible between scans.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "S5", "dueOn": "first-prod-deploy",
         "evidence": [
             "#16 frozen lockfile in every job; osv-scanner with SLA gate (tools/ci/osv-sla.test.ts "
             "'fails a critical 8 days old', 'fails a high 31 days old'); CycloneDX SBOM per commit "
             "(ci.yml syft); actions pinned by SHA (tools/ci/check-pinned-actions.test.ts 'passes the "
             "real .github directory', 'requires a digest on docker refs')",
-            "Provenance: the extension release is attested (#198). Open: the service images "
-            "(images.yml) carry no provenance attestation yet.",
+            "Provenance: the extension release is attested (#198). The four service images are "
+            "attested by digest in their own deploy.yml job (attest-build-provenance, id-token and "
+            "attestations write only), and staging and prod promotion verifies each attestation "
+            "(signer workflow, main, commit) before copying anything, failing closed "
+            "(tools/deploy/workflow.test.ts 'signs provenance for each built image digest in a job "
+            "of its own', tools/deploy/promote.test.ts 'fails closed when any image has no valid "
+            "attestation'). Open: the first live deploy run, and the pinned ClamAV mirror has no "
+            "attestation (pinned by digest in deploy/clamav.ref).",
         ],
     },
     "TM-SUP-03": {
         # Raised to Medium while D-22 lets runners self-merge with 0 required reviews.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "cole",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "cole", "dueOn": "first-prod-deploy",
         "evidence": [
             "Deploy trust bound to main and the environment: ci-stack.ts deploySubject; "
             "tools/deploy/deploy.test.ts ordered deploy with rollback; infra/test/promotion.test.ts "

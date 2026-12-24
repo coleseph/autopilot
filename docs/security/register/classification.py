@@ -261,6 +261,14 @@ table("matches", "Matching", "user", "T-309", "until job closes + 1 year", U(
     ("profile_id", "S1"), ("job_id", "S0"), ("score", "S1"), ("components", "S1", "", "jsonb"),
     ("explanation", "S1", "F"), ("lane", "S1"), ("lane_reasons", "S1"), ("policy_version", "S1"),
     ("weights_version", "S1"), ("status", "S1"), ("skip_reason", "S1", "F")))
+table("posting_reports", "Matching", "user", "T-301", "with the job", U(
+    ("job_id", "S0"), ("reason", "S1", "", "closed list: scam | fake_company | asks_for_payment | other"),
+    ("note", "S1", "F", "the user's own words, at most 500 characters")),
+    analytics=False, note="CO-16 part 1 user report of a posting (TM-DSC-02); one per user per job.")
+table("posting_report_flags", "Matching", "global", "T-301", "with the job", G(
+    ("job_id", "S0"), ("report_count", "S0", "", "distinct users who reported it, kept by a trigger"),
+    ("flagged_at", "S0", "", "set when the third distinct user reports; queues human review, never deletes")),
+    analytics=False, note="CO-16 part 1 counter; holds no user id.")
 
 # ---------------------------------------------------------------- Applying
 table("applications", "Applying", "user", "T-107", KEEP, U(
@@ -448,7 +456,7 @@ table("audit_events", "Platform", "user", "T-105", "3 years; user-subject rows d
 table("llm_calls", "Platform", "user", "T-106", "18 months", U(
     ("route", "S1"), ("model", "S1"), ("effort", "S1"), ("input_tokens", "S1"), ("output_tokens", "S1"),
     ("cost_usd_micros", "S1"), ("prompt_version", "S1"), ("cache_hit", "S1"), ("outcome", "S1"),
-    ("trace_id", "S1")),
+    ("trace_id", "S1"), ("transport", "S1", "", "live | replay | record | scripted; scripted only in the system test, always cost 0")),
     note="No prompt or completion text in prod. user_id NULL for shared job-enrichment calls.")
 table("job_runs", "Platform", "system", "T-703", "kept (one row per scheduled job)", [
     ("name", "S0", "", "scheduled job name (SCHEDULED_JOBS)"), ("due_at", "S0"), ("locked_by", "S0", "", "worker task id"),

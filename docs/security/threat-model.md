@@ -106,21 +106,21 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
-| TM-WEB-01 | TB2 | T,I | Stored XSS through job text, company names, email-derived fields or user content rendered in the app. | React escaping, no dangerouslySetInnerHTML (lint), nonce CSP without unsafe-inline, Markdown with raw HTML disabled. | T-110, T-003 | Low |
+| TM-WEB-01 | TB2 | T,I | Stored XSS through job text, company names, email-derived fields or user content rendered in the app. | React escaping; no raw HTML sinks (eslint ban on dangerouslySetInnerHTML and the source-scan test in apps/web/src/lib/asvs-web.test.ts); nonce CSP without unsafe-inline; no Markdown renderer. | T-110, T-003 | Low |
 | TM-WEB-02 | TB2 | S,E | CSRF on state-changing routes (enable Auto, approve agent send, delete account). | SameSite cookies + CSRF token + non-GET methods; step-up MFA for the most sensitive actions. | T-103, T-108 | Low |
 | TM-WEB-03 | TB1 | T | Clickjacking of approve/submit/enable-Auto buttons. | frame-ancestors 'none'. | T-110 | Low |
 | TM-WEB-04 | TB2 | I | S2/S3 data left in browser storage or caches after logout on a shared computer. | No S2/S3 in local storage; Cache-Control no-store; logout clears client state. | T-110, T-108 | Low |
-| TM-WEB-05 | TB2 | I | Third-party scripts (analytics, fonts, widgets) exfiltrate page data. | No third-party trackers; self-hosted fonts; CSP allowlist; Sentry PII scrubbing. | T-110, T-112 | Low |
+| TM-WEB-05 | TB2 | I | Third-party scripts (analytics, fonts, widgets) exfiltrate page data. | No third-party trackers; self-hosted fonts; CSP allowlist. Sentry is not integrated yet; scrubSentryEvent (packages/observability) is its beforeSend when it is. | T-110, T-112 | Low |
 
 ### EXT: Browser extension (MV3): background worker, side panel, content scripts on ATS pages
 
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
 | TM-EXT-01 | TB3 | T,E | Hostile ATS page (or script injected into it) sends forged messages to the extension to read profile data or trigger fills. | Background accepts messages only from its own content scripts (sender.id + tab url host allowlist); Zod-validated messages; page context never talks to the extension directly. | T-408 | Medium |
-| TM-EXT-02 | TB3 | I | Fill plan leaks answers into hidden or attacker-added fields on a page (form-field injection). | Fill only fields present in the reviewed FillPlan by signature; skip hidden/invisible inputs; S3 answers filled only into fields whose intent matches with confidence >= 0.95 and user-confirmed; every S3 answer decrypted into a fill plan writes an answers.s3_fill_read audit event (intent key only) and the plan is sent no-store. | T-405, T-408 | Medium |
+| TM-EXT-02 | TB3 | I | Fill plan leaks answers into hidden or attacker-added fields on a page (form-field injection). | Fill only fields present in the reviewed FillPlan by signature; skip hidden/invisible inputs; S3 answers filled only into fields with an exact intent (a fixed vendor field name or a reviewed mapping), never on confidence alone; every S3 answer decrypted into a fill plan writes an answers.s3_fill_read audit event (intent key only) and the plan is sent no-store. | T-405, T-408 | Medium |
 | TM-EXT-03 | TB2 | S | Stolen extension token used to call the API from elsewhere. | 15-minute audience-bound tokens, refresh rotation with reuse detection, extension tokens rejected by web-only routes, device list with revoke. | T-103 | Low |
 | TM-EXT-04 | TB9 | T,E | Malicious extension update or compromised store account ships code to every user. | MV3 with no remote code, store 2FA, release from CI only with signed provenance, CODEOWNERS on apps/extension, minimal host permissions. | T-408, T-003 | Medium |
-| TM-EXT-05 | TB3 | I | DOM-sourced form schemas uploaded to the shared form_schemas table carry the user's prefilled values. | Schema extraction keeps labels/options/types only; values stripped and a test asserts no value attributes leave the client. | T-405, T-408 | Low |
+| TM-EXT-05 | TB3 | I | DOM-sourced form schemas uploaded to the shared form_schemas table carry the user's prefilled values. | The DOM snapshot reads only whether a control is empty, never its value, and a test asserts the DOM schema carries no values; the extension uploads no DOM schema today (schemas come from vendor APIs). | T-405, T-408 | Low |
 | TM-EXT-06 | TB3 | R | Extension clicks submit, or user disputes that they submitted. | Extension never clicks submit in One-tap; submission captured only after the site's own Submit click by the user; snapshot + event with actor 'user' and reason extension_observed, audited as application.submit.observed and undoable by the user (undo_observed_submit, audited as application.submit.undo, only while it is the latest event). | T-408, T-411 | Low |
 
 ### API: API (Fastify) behind ALB + WAF
@@ -131,7 +131,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-API-02 | TB2 | T | Mass assignment sets server-owned fields (state, lane, caps, plan). | Strict Zod request schemas per route; server-owned fields absent from input schemas. | T-108 | Low |
 | TM-API-03 | TB1 | D | Request floods, large bodies or slow clients exhaust the API. | WAF rate rules, per-IP/per-user limits, body limits, timeouts, autoscaling with budget alarms. | T-108, T-006 | Medium |
 | TM-API-04 | TB2 | I | Verbose errors or stack traces disclose internals. | Typed error model; generic messages; details only in logs with trace id. | T-108 | Low |
-| TM-API-05 | TB8 | S,T | Forged webhooks (Stripe, auth provider, Pub/Sub) change plans, sessions or trigger syncs. | Signature verification (Stripe signing secret, provider signature, Pub/Sub OIDC JWT with audience), timestamp tolerance, idempotent handlers. | T-508, T-103, T-504 | Low |
+| TM-API-05 | TB8 | S,T | Forged webhooks (Stripe, auth provider, Pub/Sub) change plans, sessions or trigger syncs. | Signature verification (Stripe signing secret, Pub/Sub OIDC JWT with audience), timestamp tolerance, idempotent handlers. No auth-provider webhook exists. | T-508, T-103, T-504 | Low |
 | TM-API-06 | TB2 | I | Sensitive values in URLs end up in ALB/CloudFront logs and Referer headers. | Ids only in paths/queries; Referrer-Policy strict-origin-when-cross-origin. | T-108 | Low |
 
 ### DB: Postgres 16 (RLS, pgvector) and the DBOS workflow schema
@@ -151,14 +151,14 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 |---|---|---|---|---|---|---|
 | TM-WRK-01 | TB4 | T,R | Duplicate side effects on retry (two submissions, two emails). | Idempotency keys, outbox in the same transaction, exactly-once step results in DBOS. | T-107, T-509 | Low |
 | TM-WRK-02 | TB4 | T | Forged or malformed queue messages drive workers. | Zod-validated messages; queues writable only by our task roles. | T-107, T-006 | Low |
-| TM-WRK-03 | TB5 | D | Third-party slowness or poison payloads stall queues. | Timeouts, dead-letter queues, per-host concurrency, alerts on stuck queues. | T-107, T-112 | Low |
+| TM-WRK-03 | TB5 | D | Third-party slowness or poison payloads stall queues. | Timeouts, dead-letter queues, per-host concurrency, alerts on stuck queues. The outbox-lag alarm is pending until #398 merges. | T-107, T-112 | Low |
 
 ### DSC: Discovery: board connectors, career-page crawler, URL resolver
 
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
-| TM-DSC-01 | TB5 | I,E | SSRF via user-added company URLs or saved links reaches VPC, metadata service or internal hosts. | SSRF-safe fetcher: https only, port allowlist, DNS resolution pinned and checked against private/link-local/metadata ranges, manual redirects re-validated, egress proxy, IMDSv2 hop limit 1. | T-301, T-006 | Low |
-| TM-DSC-02 | TB5 | T | Fake or malicious postings (scam jobs, phishing apply links) enter the feed. | Postings only from ATS boards and licensed sources; apply URLs must resolve to a known ATS host; ghost/scam heuristics; user report button. | T-301, T-307 | Medium |
+| TM-DSC-01 | TB5 | I,E | SSRF via user-added company URLs or saved links reaches VPC, metadata service or internal hosts. | SSRF-safe fetcher: https only, port allowlist, DNS resolution pinned and checked against private/link-local/metadata ranges, manual redirects re-validated (the address policy refuses the 169.254.170.2 task-metadata address; Fargate has no EC2 instance metadata service). No egress proxy. | T-301, T-006 | Low |
+| TM-DSC-02 | TB5 | T | Fake or malicious postings (scam jobs, phishing apply links) enter the feed. | Postings only from ATS boards and licensed sources; apply URLs must resolve to a known ATS host; ghost penalty in scoring. Not built: scam heuristic and user report button (T-510 follow-up). | T-301, T-307 | Medium |
 | TM-DSC-03 | TB5 | D | Huge or decompression-bomb responses exhaust workers. | Response size and time caps, streaming parse with limits. | T-301 | Low |
 | TM-DSC-04 | TB5 | R | Our crawler breaks site terms or robots rules, harming reputation and access. | robots.txt for crawls, per-host rate limits, terms flags per source, honest User-Agent with contact page, no LinkedIn/Indeed/Glassdoor. | T-301, T-304, T-305 | Low |
 
@@ -168,7 +168,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 |---|---|---|---|---|---|---|
 | TM-LLM-01 | TB6 | T,E | Prompt injection in job descriptions, form labels, emails or web pages steers outputs (fake knockouts, hidden instructions to add claims, mis-classifying interview emails). | Untrusted text in delimited blocks; routes reading it have no tools and schema-only output; validators (provenance, numbers, enums); no route triggers a side effect; injection eval set per route. | T-106, T-113, T-401, T-502 | Medium |
 | TM-LLM-02 | TB6 | I | S3 data or credentials sent to a model provider. | never_llm guard on register-flagged fields; routes declare input fields; tests feed every N column through every route. | T-106 | Low |
-| TM-LLM-03 | TB6 | I | Provider retains or trains on user data. | Commercial API terms with no training; zero-data-retention where offered; subprocessor list; speech via Amazon Transcribe in our AWS account with AI-services data opt-out policy (ADR-0019). | T-001, T-510 | Low |
+| TM-LLM-03 | TB6 | I | Provider retains or trains on user data. | Commercial API terms with no training; the Anthropic DPA signature and a zero data retention request are open for cole; subprocessor list; speech via Amazon Transcribe in our AWS account with AI-services data opt-out policy (ADR-0019). | T-001, T-510 | Low |
 | TM-LLM-04 | TB6 | D | Cost exhaustion through loops, retries or abuse of LLM-backed routes. | Per-user and per-route budgets fail closed, rate limits, max tokens per route, alerts on burn. | T-106, T-112 | Low |
 | TM-LLM-05 | TB6 | I | Shared response cache returns one user's personalised output to another. | Response cache only for routes whose input is public job text (no user fields); cache key includes route, prompt hash and input hash; per-user routes never cached across users. | T-106 | Low |
 | TM-LLM-06 | TB6 | T | Poisoned embeddings or exemplars bias matching or intent mapping for everyone. | Global exemplars and mappings promoted only after review or k distinct users; per-user data never in global indexes. | T-205, T-308 | Medium |
@@ -186,16 +186,16 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
 | TM-RUN-01 | TB5 | T,R | Submission to a real employer from dev, test or staging. | Real-employer guard: non-prod egress allowlist, Playwright route interception, SubmitGate refuses unless ENV=prod, guard not disableable by env var alone. | T-008, T-409 | Low |
-| TM-RUN-02 | TB5 | E | Hostile page exploits the browser to escape the runner and reach other users' data. | One container per attempt, no credentials but a scoped one-time token, read-only FS, egress allowlist to the target ATS host, patched Chromium, no host network. | T-409, T-006 | Medium |
+| TM-RUN-02 | TB5 | E | Hostile page exploits the browser to escape the runner and reach other users' data. | One container per attempt, no AWS credentials, a scoped one-time token, read-only FS, its own VPC with an SNI and DNS firewall on the shared ATS domain list, no host network. Not built: the runner image (so no patched-Chromium pipeline) and per-attempt egress pinning to the target host (T-510 follow-up); Auto stays off until both exist. | T-409, T-006 | Medium |
 | TM-RUN-03 | TB5 | T | Runner interacts with a CAPTCHA, bot challenge, email code or login wall. | Challenge detectors abort to needs-you; no solvers, stealth plugins or fingerprint spoofing; real User-Agent. | T-405, T-409 | Low |
-| TM-RUN-04 | TB5 | I | Traces and screenshots capture self-ID answers in clear. | Playwright mask for S3 fields; trace objects encrypted with the user DEK; 30-day lifecycle. | T-405, T-109 | Low |
+| TM-RUN-04 | TB5 | I | Traces and screenshots capture self-ID answers in clear. | Playwright mask for S3 fields; 30-day lifecycle on the traces bucket. The runner writes no traces or screenshots today, so the DEK-encrypted trace store is not exercised yet. | T-405, T-109 | Low |
 
 ### INB: Inbox worker (Gmail OAuth, push, classifier)
 
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
-| TM-INB-01 | TB7 | I | Gmail refresh tokens stolen from the DB or logs give full mailbox access. | Tokens encrypted with a dedicated KMS key decryptable only by the gmail worker role; never logged; revoke on disconnect. | T-504, T-104 | Medium |
-| TM-INB-02 | TB7 | I | Email bodies or subjects persisted (DB, logs, traces, LLM ledger, error reports). | Process in memory; store hashes and categories only; test asserts no body text in any sink; Sentry scrubbing. | T-504, T-105 | Low |
+| TM-INB-01 | TB7 | I | Gmail refresh tokens stolen from the DB or logs give full mailbox access. | Tokens encrypted with a dedicated KMS key, sealed by the API (Encrypt only) and opened by the workers and privacy workers roles under the token context; a CredentialsKeyOtherCaller alarm pages on any other Decrypt; never logged; revoke on disconnect. A Gmail-only decrypt role is a T-510 follow-up. | T-504, T-104 | Medium |
+| TM-INB-02 | TB7 | I | Email bodies or subjects persisted (DB, logs, traces, LLM ledger, error reports). | Process in memory; store hashes and categories only; test asserts no body text in any sink. Sentry is not integrated yet. | T-504, T-105 | Low |
 | TM-INB-03 | TB7 | T | An interview or assessment email is archived or mislabelled and the user misses it. | Interview/assessment never leave the inbox; low confidence leaves mail untouched; dry-run first; undo; 0-false-negative eval gate. | T-502, T-504 | Medium |
 | TM-INB-04 | TB7 | E | Crafted email instructs the classifier or downstream agents to act (indirect prompt injection). | Classifier has no tools and enum output; email-derived data never starts an agent action without user approval. | T-502, T-607 | Low |
 | TM-INB-05 | TB7 | T | Verification codes or password-reset emails are archived, hiding account-security signals. | Verification-code category is never actioned. | T-502, T-504 | Low |
@@ -221,9 +221,9 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
-| TM-AUT-01 | TB2 | S | Account takeover via phishing, credential stuffing or magic-link interception. | Passkeys first; no passwords; provider bot protection; rate limits; step-up for sensitive actions; new-device notice. | T-103 | Medium |
+| TM-AUT-01 | TB2 | S | Account takeover via phishing, credential stuffing or magic-link interception. | Passkeys first; no passwords; provider bot protection (WorkOS tenant settings, unverified until auth-staging runs); rate limits; step-up for sensitive actions. Not built: new-device notice (T-510 follow-up). | T-103 | Medium |
 | TM-AUT-02 | TB2 | S | Account linking confusion: Google sign-in merges into another user's email account. | Link only on provider-verified email; explicit user confirmation for linking; sub is the identity key. | T-103 | Low |
-| TM-AUT-03 | TB2 | R | User disputes enabling Auto or approving an agent send. | Step-up MFA and audit events with session id for each such action. | T-103, T-105 | Low |
+| TM-AUT-03 | TB2 | R | User disputes enabling Auto or approving an agent send. | Step-up MFA and an audit event for each such action; agent approvals record the session id on the action row. Not built: a session id on the autonomy audit event (T-510 follow-up). | T-103, T-105 | Low |
 
 ### BIL: Billing (Stripe webhooks, entitlements)
 
@@ -256,8 +256,8 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
-| TM-OBS-01 | TB4 | I | PII or secrets written to logs, traces or error reports. | Classification-driven redaction in the logger; Sentry scrubbing; test that S3 values never appear in log output. | T-105, T-112 | Low |
-| TM-OBS-02 | TB4 | R | Audit trail tampered with to hide misuse. | Append-only table plus shipping to a separate log store with object lock. | T-105, T-112 | Low |
+| TM-OBS-01 | TB4 | I | PII or secrets written to logs, traces or error reports. | Classification-driven redaction in the logger; test that S3 values never appear in log output. Sentry is not integrated yet. | T-105, T-112 | Low |
+| TM-OBS-02 | TB4 | R | Audit trail tampered with to hide misuse. | Append-only table (triggers stop every role, the owner included); audit_events live in Postgres only, so a DB superuser could rewrite them; CloudTrail (Object Lock) and pgaudit DDL and role logging are the tamper-evident record. Shipping audit_events to Object Lock is a T-510 follow-up. | T-105, T-112 | Low |
 | TM-OBS-03 | TB4 | T | Log injection forges entries. | Structured JSON logging; values encoded; no string-concatenated messages. | T-105 | Low |
 
 ### SUP: Source, CI/CD and supply chain
@@ -266,13 +266,13 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 |---|---|---|---|---|---|---|
 | TM-SUP-01 | TB9 | E | Long-lived cloud keys in CI or the repo leak. | GitHub OIDC to AWS; gitleaks pre-commit and CI; Secrets Manager. | T-003, T-006 | Low |
 | TM-SUP-02 | TB9 | T | Compromised dependency or GitHub Action. | Frozen lockfile, osv-scanner, actions pinned by SHA, SBOM, review on dependency PRs, provenance attestations. | T-003 | Medium |
-| TM-SUP-03 | TB9 | E | A PR from a fork or a compromised session deploys to prod. | Deploy role trust bound to main branch + environment protection; required reviews; CODEOWNERS. | T-003, T-006 | Low |
+| TM-SUP-03 | TB9 | E | A PR from a fork or a compromised session deploys to prod. | Deploy role trust bound to main branch + environment protection; CODEOWNERS. Required reviews are 0 under D-22 and branch protection is applied by hand until cole raises them before the first prod deploy. | T-003, T-006 | Low |
 
 ### SIT: Generated portfolio sites (public)
 
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
-| TM-SIT-01 | TB11 | T,E | Generated sites host phishing or script that reaches the app origin. | Fixed themes from structured fields only; no user HTML/JS; separate registrable domain; CSP; link scanning; takedown runbook. | T-605, T-006 | Low |
+| TM-SIT-01 | TB11 | T,E | Generated sites host phishing or script that reaches the app origin. | Fixed themes from structured fields only; no user HTML/JS; separate registrable domain (not verifiable until the T-605b publisher is built); CSP; link scanning; takedown runbook. | T-605, T-006 | Low |
 | TM-SIT-02 | TB11 | I | Private facts published by mistake. | Only facts marked is_public; preview before publish; unpublish anytime. | T-605 | Low |
 
 ### STRIDE coverage

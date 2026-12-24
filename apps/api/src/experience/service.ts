@@ -104,7 +104,7 @@ const notFound = (what: string) => new AppError('not_found', `${what} not found`
 const unavailableSource = () => new AppError('unavailable', 'source text is unavailable');
 
 /** An end before the start, or an end on a current role, is refused rather than stored. */
-function checkDates(f: ItemFields, current?: BankViewItem): void {
+export function checkDates(f: ItemFields, current?: BankViewItem): void {
   const start = f.start !== undefined ? f.start?.date : current?.startDate;
   const end = f.end !== undefined ? f.end?.date : current?.endDate;
   const isCurrent = f.isCurrent ?? current?.isCurrent ?? false;

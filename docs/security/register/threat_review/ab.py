@@ -4,10 +4,12 @@ ON = "2026-12-23"
 BY = "O3 (signed by the watchdog on the PR)"
 
 
-def row(residual, evidence, owner=None):
+def row(residual, evidence, owner=None, due=None):
     out = {"reviewedOn": ON, "reviewer": BY, "residual": residual, "evidence": evidence}
     if owner:
         out["owner"] = owner
+    if due:
+        out["dueOn"] = due
     return out
 
 
@@ -48,14 +50,16 @@ REVIEW = {
         "invented claim pass'); facts are rendered as delimited data (untrusted.test.ts); "
         "tailor-resume golden set 'keeps an instruction-shaped fact out of the model input'.",
     ]),
-    "AB-06": row("Low", [
+    # Medium (O2's #435): no plus-address or contact-email reuse detection across accounts yet (CO-24).
+    "AB-06": row("Medium", [
         "#169 apps/api/src/billing/billing.int.test.ts 'S1: one active subscription per card "
         "fingerprint, across users'; sync.int.test.ts 'a card that already pays for another account "
         "is blocked, cancelled and refunded once'; #78 gmail.int.test.ts 'one mailbox per account, "
         "one account per mailbox (S3, AB-06)'",
         "profiles.int.test.ts 'contact email override must be a plus-address of the account email "
         "(S2)'; identity from WorkOS verified email; the auth rate class fails closed (#251).",
-    ]),
+        "Not built: plus-address and contact-email reuse detection across accounts (CO-24, O2).",
+    ], owner="O2", due="public-beta"),
     "AB-07": row("Low", [
         "profiles.int.test.ts 'profile schemas expose no legal name, phone or address (S2)' "
         "(identity comes from the account); resume import checks the name against the account "
@@ -94,7 +98,7 @@ REVIEW = {
         "'activity shows support views'); #171 break-glass with a second admin's fresh key "
         "assertion (breakglass.int.test.ts); #222 org SCP blocks other database access.",
         "Open for cole: apply the SCP from the org management account and enrol staff keys.",
-    ], owner="cole"),
+    ], owner="cole", due="public-beta"),
     "AB-14": row("Low", [
         "Contacts only for strong jobs: outreach.test.ts 'computes strength without the warm path: "
         "a borderline job stays out', plan.test.ts 'stops at five drafts', 'uses no prospects when "
@@ -109,11 +113,12 @@ REVIEW = {
         "autonomy=auto needs step-up'; export.int.test.ts 'opens the sealed archive into a "
         "short-lived download and audits it'",
         "Deviations: the export is downloaded in the app after step-up, not emailed; the "
-        "new-device notification is not built (also TM-AUT-01).",
-    ], owner="cole"),
+        "new-device notification is not built (CO-21, also TM-AUT-01).",
+    ], owner="cole", due="public-beta"),
     "AB-16": row("Low", [
         "#45 packages/intents/src/__tests__/review.test.ts 'promotes a standard intent at k distinct "
         "established accounts, not below', 'never auto-promotes a risky intent'; catalog.int.test.ts; "
         "per-user answers never change global mappings (packages/intents/src/review.ts).",
+        "k is pinned: review.test.ts asserts PROMOTION_K is 5 before testing the k-1 refusal.",
     ]),
 }

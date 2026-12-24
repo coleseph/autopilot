@@ -221,6 +221,34 @@ describe('EMF exporter (T-718 D1)', () => {
     expect(JSON.stringify(doc)).not.toMatch(/Infinity|null/);
   });
 
+  it('adds rollup dimension sets, so CloudWatch also publishes sums over the left-out attributes', async () => {
+    const name = unique('runs');
+    const c = defineCounter({
+      name,
+      description: 'x',
+      unit: '1',
+      attributes: ['workflow', 'outcome'],
+      outcomes: ['ok', 'failed'],
+      rollups: [['outcome'], []],
+    });
+    c.add(1, { workflow: 'a.b', outcome: 'failed' });
+    await handle.forceFlush();
+    expect(byName(name)[0]?._aws.CloudWatchMetrics[0]?.Dimensions).toEqual([
+      ['outcome', 'workflow'],
+      ['outcome'],
+      [],
+    ]);
+    expect(() =>
+      defineCounter({
+        name: unique('bad_rollup'),
+        description: 'x',
+        unit: '1',
+        attributes: ['route'],
+        rollups: [['method' as 'route']],
+      }),
+    ).toThrow(/rollup attribute method/);
+  });
+
   it('reports a gauge every interval until it changes, with no dimensions when it has none', async () => {
     const name = unique('oldest_pending_seconds');
     const g = defineGauge({ name, description: 'x', unit: 's', attributes: [] });

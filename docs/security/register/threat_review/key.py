@@ -14,7 +14,7 @@ REVIEW = {
     },
     "TM-KEY-02": {
         # Stays Medium: the user_id context must be present but is not bound to the caller's user.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "public-beta",
         "evidence": [
             "#145/#161 infra/test/policy.test.ts 'S2: the data (envelope) key needs a user_id "
             "context; privacy workers may only unwrap DEKs (ADR-0024, ADR-0026)'; Gmail and staging "
@@ -25,7 +25,12 @@ REVIEW = {
             "data-key Decrypt by the general workers pages at once', 'denied Decrypt calls from any "
             "role page as probes'",
             "#21 crypto.test.ts 'fails closed when KMS refuses (disabled key or wrong context)', "
-            "'passes key id, AES_256 and the encryption context on every call'",
+            "'passes key id, AES_256 and the encryption context on every call', 'provisions once, wraps "
+            "with the user_id context'; the wrapped DEK is read under withUserTx(userId), so RLS returns "
+            "only that user's row (packages/db/src/keys.ts)",
+            "Residual: IAM requires a user_id context but cannot bind it to the caller's user; the "
+            "app layer must. No test yet asserts that the context user_id equals the authenticated "
+            "subject on the request path: follow-up CO-19.",
         ],
     },
     "TM-KEY-03": {

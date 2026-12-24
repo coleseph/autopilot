@@ -14,7 +14,7 @@ import {
   FIXTURE_FIRST_COVER_ID,
   FIXTURE_NEEDS_YOU_ID,
 } from '../src/review/fixture.js';
-import { startDefaultServer } from './support/harness.js';
+import { settled, startDefaultServer } from './support/harness.js';
 
 let browser: Browser;
 let base = '';
@@ -94,7 +94,7 @@ describe('download resume on the review screen (T-704 part 2)', () => {
     const page = await (await browser.newContext()).newPage();
     await page.goto(`${base}/review/${FIXTURE_APPLICATION_ID}`);
     await page.getByRole('heading', { name: 'Download resume' }).waitFor();
-    const results = await new AxeBuilder({ page })
+    const results = await new AxeBuilder({ page: await settled(page) })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);

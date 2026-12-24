@@ -86,7 +86,7 @@ export const workableConnector: SourceConnector = {
 
   normalize(posting): NormalizedJob {
     const j = posting.payload as WorkableJob;
-    const place = [j.city, j.state, j.country].filter((x): x is string => !!x).join(', ');
+    const place = [j.city, j.state, j.country].filter((x): x is string => Boolean(x)).join(', ');
     return defined({
       externalId: j.shortcode,
       canonicalUrl: j.url,

@@ -6,7 +6,7 @@ BY = "O3 (signed by the watchdog on the PR)"
 REVIEW = {
     "TM-LLM-01": {
         # Stays Medium: the injection sets run on replayed responses until T-113's live eval records real ones.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "public-beta",
         "evidence": [
             "#25 delimiting: packages/llm-gateway/src/__tests__/untrusted.test.ts 'neutralises forged "
             "opening and closing tags', 'uses a fresh random nonce per delimiter'; gateway.test.ts "
@@ -30,7 +30,9 @@ REVIEW = {
         ],
     },
     "TM-LLM-03": {
-        "reviewedOn": ON, "reviewer": BY, "residual": "Low",
+        # Medium (watchdog on #415) until the Anthropic DPA is signed and ZDR is requested and
+        # confirmed; drops to Low once both are done.
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "cole", "dueOn": "public-beta",
         "evidence": [
             "Commercial API terms with no training and the subprocessor list: "
             "docs/security/register/subprocessors.py (Anthropic, AWS Transcribe rows); "
@@ -66,7 +68,7 @@ REVIEW = {
     },
     "TM-LLM-06": {
         # Stays Medium: k=5 established accounts is a modest bar for a coordinated group.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "public-beta",
         "evidence": [
             "#45 packages/intents/src/review.ts PROMOTION_K 5 established accounts or a human "
             "review; review.test.ts 'promotes a standard intent at k distinct established accounts, "
@@ -74,6 +76,7 @@ REVIEW = {
             "catalog.int.test.ts 'promotes a standard text five established accounts agree on, and "
             "never a risky one'",
             "Global embeddings are built from job text only; profile embeddings stay per user.",
+            "k is pinned: review.test.ts asserts PROMOTION_K is 5 before testing the k-1 refusal.",
         ],
     },
 }

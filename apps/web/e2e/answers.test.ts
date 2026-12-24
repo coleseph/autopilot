@@ -8,7 +8,7 @@ import { type ChildProcess } from 'node:child_process';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { type Browser, chromium, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { freePort, startServer, waitFor } from './support/harness.js';
+import { freePort, settled, startServer, waitFor } from './support/harness.js';
 
 let browser: Browser;
 
@@ -145,9 +145,9 @@ describe('answers, self-ID and voice screens (T-722)', () => {
       extraHTTPHeaders: { cookie: '__Host-ap_session=good; __Host-ap_csrf=tok' },
     });
   const axe = async (page: Page) =>
-    (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()).violations.map(
-      (v) => `${v.id}: ${v.help}`,
-    );
+    (
+      await new AxeBuilder({ page: await settled(page) }).withTags(AXE_TAGS).analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
 
   it('lists answers, edits one, and passes axe', async () => {
     const context = await signedIn();

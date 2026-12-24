@@ -194,7 +194,9 @@ export function selectEmbeddingTransport(
   env: ModeEnv & { readonly VOYAGE_API_KEY?: string | undefined },
 ): { mode: GatewayMode; transport: EmbeddingTransport } {
   const mode = resolveMode(env);
-  if (mode === 'replay') return { mode, transport: createReplayEmbeddingTransport() };
+  // Scripted runs (the system test) embed offline too: the replay embedder never touches the network.
+  if (mode === 'replay' || mode === 'scripted')
+    return { mode, transport: createReplayEmbeddingTransport() };
   if (env.VOYAGE_API_KEY === undefined || env.VOYAGE_API_KEY === '') {
     throw new LlmGatewayError('live_not_allowed', 'live embeddings need VOYAGE_API_KEY', 'embed');
   }
@@ -252,6 +254,7 @@ export function createEmbedder(deps: EmbedderDeps): Embedder {
       cacheHit: false,
       outcome,
       traceId: traceId(),
+      transport: deps.transport.kind,
     });
   };
 

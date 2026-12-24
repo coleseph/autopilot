@@ -4,7 +4,14 @@
  * an unknown code falls back to a neutral line rather than showing the code. Nothing here shows a
  * trace id or an API message.
  */
-import { QUEUE_SKIP_REASONS, type QueueItem, type QueueSkipReason } from '@autopilot/contracts';
+import {
+  POSTING_REPORT_NOTE_MAX,
+  POSTING_REPORT_REASONS,
+  QUEUE_SKIP_REASONS,
+  type PostingReportReason,
+  type QueueItem,
+  type QueueSkipReason,
+} from '@autopilot/contracts';
 
 export const LANES = ['auto', 'one_tap', 'manual'] as const;
 export type FeedLane = (typeof LANES)[number];
@@ -129,6 +136,34 @@ export const SKIP_OPTIONS = QUEUE_SKIP_REASONS.map((value) => ({
   value,
   label: SKIP_LABEL[value],
 }));
+
+/** The reasons a user can give when reporting a posting (CO-16), in the order shown. */
+export const REPORT_LABEL: Record<PostingReportReason, string> = {
+  scam: 'It looks like a scam',
+  fake_company: 'The company looks fake',
+  asks_for_payment: 'It asks me to pay',
+  other: 'Something else',
+};
+
+export const REPORT_OPTIONS = POSTING_REPORT_REASONS.map((value) => ({
+  value,
+  label: REPORT_LABEL[value],
+}));
+
+export { POSTING_REPORT_NOTE_MAX };
+
+export function parseReportReason(v: unknown): PostingReportReason | undefined {
+  return POSTING_REPORT_REASONS.find((r) => r === v);
+}
+
+/** The optional note: trimmed, at most 500 characters, undefined when empty. null when too long. */
+export function parseReportNote(v: unknown): string | undefined | null {
+  if (typeof v !== 'string') return undefined;
+  const note = v.trim();
+  if (note === '') return undefined;
+  // Same count as the API's schema (UTF-16 units), so a note the form accepts is never refused.
+  return note.length > POSTING_REPORT_NOTE_MAX ? null : note;
+}
 
 export function parseSkipReason(v: unknown): QueueSkipReason | undefined {
   return QUEUE_SKIP_REASONS.find((r) => r === v);

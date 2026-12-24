@@ -6,7 +6,7 @@ BY = "O3 (signed by the watchdog on the PR)"
 REVIEW = {
     "TM-EXT-01": {
         # Stays Medium: the ATS page is hostile by design and the content script runs in it.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "public-beta",
         "evidence": [
             "#120 one guard for every message, Zod unions per direction, sender id and host "
             "allowlist: apps/extension/src/background/accept.ts; accept-message.test.ts "
@@ -20,7 +20,7 @@ REVIEW = {
     },
     "TM-EXT-02": {
         # Stays Medium: a page can still mislabel a visible field; exact-intent S3 limits the harm.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "public-beta",
         "evidence": [
             "#105 only planned ops by signature, hidden fields never filled, ambiguous signatures "
             "never filled: packages/ats-core/src/run/execute.test.ts 'never fills a hidden field, and "
@@ -46,7 +46,7 @@ REVIEW = {
     },
     "TM-EXT-04": {
         # Stays Medium until cole's store account setup (2-step verification) is done.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "cole",
+        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "cole", "dueOn": "first-store-release",
         "evidence": [
             "#120 MV3, no remote code, minimal permissions: apps/extension/src/manifest.test.ts "
             "'prod permissions are exactly storage, sidePanel, activeTab and identity', 'host "
