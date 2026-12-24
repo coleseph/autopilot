@@ -30,6 +30,14 @@ describe.skipIf(DATABASE_URL === undefined)('DBOS schema in the migrate step (T-
     expect(rows[0]).toEqual({ ok: true, ddl: false });
   });
 
+  it('grants the Gmail group role the same access, so its login still runs DBOS once it leaves autopilot_worker (CO-28)', async () => {
+    const { rows } = await tdb.pool.query<{ ok: boolean; ddl: boolean }>(
+      `SELECT has_table_privilege('autopilot_gmail', 'dbos.workflow_status', 'SELECT, INSERT, UPDATE') AS ok,
+              has_schema_privilege('autopilot_gmail', 'dbos', 'CREATE') AS ddl`,
+    );
+    expect(rows[0]).toEqual({ ok: true, ddl: false });
+  });
+
   it('two services launching in parallel against the prepared schema do not deadlock', async () => {
     const results = await Promise.all(
       [1, 2].map(async () => {

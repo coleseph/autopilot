@@ -159,6 +159,12 @@ describe('loadBootConfig (T-701)', () => {
     expect(paths({ ...STAGING_ENV, AUTOPILOT_ENV: undefined })).toContain('AUTOPILOT_ENV');
   });
 
+  it('hands the client-assertion keys to the HTTP app, or every assertion is ignored (T-802)', () => {
+    const boot = loadBootConfig({ ...STAGING_ENV, CLIENT_ASSERTION_KEYS: CONTACT });
+    expect(httpConfig(boot).CLIENT_ASSERTION_KEYS).toHaveLength(1);
+    expect(httpConfig(loadBootConfig(DEV_ENV)).CLIENT_ASSERTION_KEYS).toBeUndefined();
+  });
+
   it('refuses a CLIENT_ASSERTION_KEYS entry that does not parse, so a typo cannot leave prod unsigned (T-802)', () => {
     const good = CONTACT;
     expect(paths({ ...STAGING_ENV, CLIENT_ASSERTION_KEYS: good })).toEqual([]);

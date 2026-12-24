@@ -28,6 +28,8 @@ describe('pnpm dev:stack (T-701 AC 5)', () => {
     const byName = new Map(specs.map((s) => [s.name, s.env]));
 
     const api = loadBootConfig(byName.get('api'));
+    expect(byName.get('web')?.CLIENT_ASSERTION_KEYS).toBe(byName.get('api')?.CLIENT_ASSERTION_KEYS);
+    expect(api.CLIENT_ASSERTION_KEYS).toHaveLength(1);
     expect(api).toMatchObject({ ENV: 'dev', AUTH_PROVIDER: 'fake', AUTH_DEV_EMAIL: DEV_EMAIL });
     for (const role of ['general', 'privacy'] as const) {
       const worker = loadWorkerConfig(byName.get(role));
@@ -41,9 +43,11 @@ describe('pnpm dev:stack (T-701 AC 5)', () => {
     // Distinct health ports: the workers both default to 8081.
     const ports = specs.map((s) => new URL(s.ready).port);
     expect(new Set(ports).size).toBe(ports.length);
-    // The web app never receives a secret.
+    // The web app receives one secret only: the key that signs the visitor address for the API (T-802),
+    // the same value the API verifies with.
     expect(Object.keys(byName.get('web') ?? {}).sort()).toEqual([
       'API_INTERNAL_ORIGIN',
+      'CLIENT_ASSERTION_KEYS',
       'NEXT_PUBLIC_API_ORIGIN',
       'NEXT_TELEMETRY_DISABLED',
     ]);
