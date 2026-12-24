@@ -22,7 +22,12 @@ import { makePdf, RESUME_LINES } from '../../apps/workers/src/resume/sandbox/__t
 import { API, signIn, WEB, type Api } from './session.js';
 import { egressSummary, s3LogFindings } from './steps/checks.js';
 import { closeJobByRemovingPosting, type ClosureDb } from './steps/closure.js';
-import { connectGmail, triageEmail } from './steps/gmail.js';
+import {
+  confirmationMovesApplication,
+  connectGmail,
+  triageEmail,
+  type OutcomeDb,
+} from './steps/gmail.js';
 import { startSystemStack, type SystemStack } from './stack.js';
 import {
   FIXTURE_BOARD,
@@ -45,6 +50,37 @@ if (BASE === undefined && process.env['CI'] === 'true')
 const run = describe.runIf(BASE !== undefined);
 
 /** Raw SQL seams for step 8 (semgrep allows SQL only in this file). */
+/** Step 7b's reads (raw SQL stays in this file: semgrep sql-raw-outside-db). */
+function outcomeDb(db: pg.Pool): OutcomeDb {
+  return {
+    pool: db,
+    application: async (id) => {
+      const r = await db.query<{ state: string; company: string; ats: string }>(
+        `SELECT a.state, coalesce(c.normalized_name, lower(c.name)) AS company, a.ats
+           FROM applications a JOIN jobs j ON j.id = a.job_id JOIN companies c ON c.id = j.company_id
+          WHERE a.id = $1`,
+        [id],
+      );
+      const row = r.rows[0];
+      if (row === undefined) throw new Error('the application has no job with a company');
+      return row;
+    },
+    makeMailboxDue: async () => {
+      await db.query("UPDATE gmail_connections SET last_sync_at = NULL WHERE status = 'active'");
+    },
+    notice: async (applicationId, emailEventId) => {
+      const r = await db.query<{ to_state: string }>(
+        `SELECT payload->>'toState' AS to_state FROM outbox
+          WHERE topic = 'notify.status_change' AND payload->>'applicationId' = $1
+            AND payload->>'emailEventId' = $2`,
+        [applicationId, emailEventId],
+      );
+      const row = r.rows[0];
+      return row === undefined ? null : { toState: row.to_state };
+    },
+  };
+}
+
 function closureDb(db: pg.Pool): ClosureDb {
   return {
     pool: db,
@@ -444,10 +480,29 @@ run('core journey (T-728)', () => {
     expect(triaged.actionTaken).toBe('label');
   });
 
-  // Nothing links an email to its application yet (gap found by this test); built per the design.
-  it.todo(
-    '7b. the confirmation email moves the application to acknowledged (docs/design/T-728-email-outcomes.md)',
-  );
+  it('7b. an authenticated confirmation moves the application to acknowledged, with an undo that works', async () => {
+    if (pool === undefined || fixtures === undefined || ctx.applicationId === undefined)
+      throw new Error('earlier steps did not run');
+    const db = outcomeDb(pool);
+    const gmail = fixtures.gmail;
+    // Step 7's mail named the same company but was not authenticated: it moved nothing.
+    expect((await db.application(ctx.applicationId)).state).toBe('submitted');
+    const out = await step('email outcome', () =>
+      confirmationMovesApplication({
+        api,
+        gmail,
+        db,
+        applicationId: ctx.applicationId ?? '',
+        companyName: 'Initrode',
+      }),
+    );
+    expect(out.triaged).toMatchObject({ category: 'auto_ack', actionTaken: 'label_archive' });
+    expect(out.moved).toBe('acknowledged');
+    // Condition 2: the move is announced, naming the email, so the notice carries the undo.
+    expect(out.notice).toEqual({ toState: 'acknowledged' });
+    expect(out.undo).toBe('reverted');
+    expect(out.afterUndo).toBe('submitted');
+  });
 
   it('8. closes the job when its posting leaves the board, and applies the closure rule', async () => {
     if (pool === undefined || fixtures === undefined || ctx.applicationId === undefined)
