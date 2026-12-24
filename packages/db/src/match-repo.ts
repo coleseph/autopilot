@@ -22,6 +22,7 @@ import { sql } from 'drizzle-orm';
 import { InvalidReferenceError } from './experience.js';
 import { enqueueOutbox } from './outbox.js';
 import { chunks } from './batch.js';
+import { notAutoFlagged } from './posting-auto-flag.js';
 import type { Tx } from './tx.js';
 
 /** `matches.policy_version` until the lane policy (T-310) assigns a lane. */
@@ -202,8 +203,9 @@ export async function titleCandidates(
     SELECT j.id
     FROM unnest(ARRAY[${ids}]) AS t(title_id)
     CROSS JOIN LATERAL (
-      SELECT id, last_seen_at FROM jobs
-      WHERE title_id = t.title_id AND closed_at IS NULL AND enrich_level = 'full'
+      SELECT j2.id, j2.last_seen_at FROM jobs j2
+      WHERE j2.title_id = t.title_id AND j2.closed_at IS NULL AND j2.enrich_level = 'full'
+        AND ${notAutoFlagged('j2')}
       ORDER BY last_seen_at DESC NULLS LAST, id
       LIMIT ${limit}
     ) j

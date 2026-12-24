@@ -43,6 +43,17 @@ export {
   userKnowsJob,
   type PostingReportInput,
 } from './posting-reports.js';
+export {
+  AUTO_FLAG_SIGNALS,
+  applyAutoFlag,
+  clearAutoFlag,
+  listScamCandidates,
+  markScamScored,
+  notAutoFlagged,
+  type AutoFlagResult,
+  type AutoFlagSignal,
+  type ScamCandidate,
+} from './posting-auto-flag.js';
 export { decryptField, encryptField, type Encrypted } from './codecs/encrypted.js';
 export { createWrappedKeyStore } from './keys.js';
 export {

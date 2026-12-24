@@ -45,6 +45,14 @@ export const METRIC_ATTRIBUTES = Object.freeze({
   host_class: oneOf(['ats_api', 'company']),
   role: oneOf(['api', 'general', 'privacy', 'admin']),
   lane: oneOf(['review', 'auto']),
+  /** CO-16 part 2: the closed scam signal codes of the automatic posting score. */
+  scam_signal: oneOf([
+    'payment_request',
+    'off_platform_contact',
+    'apply_host_mismatch',
+    'pay_above_band',
+    'free_mail_contact',
+  ]),
   /** T-718 §4: the API latency SLO class; `standard` is every route outside the llm and upload classes. */
   latency_class: oneOf(['standard', 'llm']),
 } satisfies Record<string, Domain>);

@@ -13,6 +13,7 @@ import {
 import { LaneSchema, type Lane, type QueueSkipReason } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
 import { applyTransition, type TraceRef } from './applications.js';
+import { notAutoFlagged } from './posting-auto-flag.js';
 import type { Tx } from './tx.js';
 
 const DAY_MS = 86_400_000;
@@ -106,6 +107,7 @@ export async function loadQueueCandidates(
                         WHERE a2.user_id = ${userId} AND a2.job_id = m.job_id)
         AND NOT EXISTS (SELECT 1 FROM posting_reports r
                         WHERE r.user_id = ${userId} AND r.job_id = m.job_id)
+        AND ${notAutoFlagged('j')}
       ORDER BY m.score DESC, m.job_id
       LIMIT ${max}
     )
