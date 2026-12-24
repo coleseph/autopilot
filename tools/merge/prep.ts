@@ -101,20 +101,33 @@ function renumber(branch: string, now: number): void {
   }
 }
 
-/** The snapshot carries a random id, so it is rebuilt only when the schema or the numbering moved. */
-function snapshotIsStale(): boolean {
+/** Whether the staged tree differs from `ref` in the schema or in a migration. */
+const schemaMoved = (ref: string): boolean =>
+  git([
+    ...['diff', '--cached', '--name-only', ref, '--'],
+    ...['packages/db/src/schema', `${MIGRATIONS}/*.sql`, JOURNAL],
+  ]) !== '';
+
+/**
+ * The snapshot carries a random id, so a needless rebuild would make every branch differ from main
+ * and overlap with every other one. With main's schema the branch keeps main's snapshot; otherwise
+ * it is rebuilt only when the schema or the numbering moved.
+ */
+function refreshSnapshot(): void {
+  if (!schemaMoved(MAIN)) {
+    git(['checkout', MAIN, '--', `${MIGRATIONS}/meta`]);
+    return;
+  }
   const last = Journal.parse(JSON.parse(readFileSync(JOURNAL, 'utf8'))).entries.length - 1;
-  return (
-    !existsSync(`${MIGRATIONS}/meta/${String(last).padStart(4, '0')}_snapshot.json`) ||
-    git(['diff', '--cached', '--name-only', 'HEAD', '--', 'packages/db/src/schema', MIGRATIONS]) !==
-      ''
-  );
+  const file = `${MIGRATIONS}/meta/${String(last).padStart(4, '0')}_snapshot.json`;
+  if (!existsSync(file) || schemaMoved('HEAD'))
+    run('node', ['packages/db/scripts/refresh-snapshot.mjs']);
 }
 
 function refreshGenerated(): void {
   if (git(['diff', '--cached', '--name-only', 'HEAD', '--', '*package.json', LOCKFILE]) !== '')
     run('pnpm', ['install', '--no-frozen-lockfile', '--ignore-scripts']);
-  if (snapshotIsStale()) run('node', ['packages/db/scripts/refresh-snapshot.mjs']);
+  refreshSnapshot();
   git(['add', '--all', '--', LOCKFILE, `${MIGRATIONS}/meta`]);
 }
 

@@ -20,7 +20,12 @@ const FORMS: readonly RegExp[] = [
   /\bset \+(e|o pipefail)/u,
   /\bif git diff\b[^\n]*\|/u,
 ];
-const ALLOWED: Readonly<Record<string, string>> = {};
+const ALLOWED: Readonly<Record<string, string>> = {
+  '.github/workflows/nightly-flake.yml: --reporter=default --reporter=json --outputFile.json=flake/vitest.json || true':
+    'a failing test is the finding here; report.ts fails the night when a run left no report',
+  '.github/workflows/nightly-flake.yml: cat flake/issue.md >> "$GITHUB_STEP_SUMMARY" || true':
+    'only copies the text to the summary page; the status was taken before it and fails the job',
+};
 
 export const swallows = (line: string): boolean =>
   !/^\s*#/u.test(line) && FORMS.some((re) => re.test(line));
