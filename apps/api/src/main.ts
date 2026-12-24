@@ -55,7 +55,7 @@ export async function main(
   // T-718: per-route metrics go out as EMF lines; the last interval is flushed before exit.
   // T-805: real spans in every process, so every write can take its trace id from one. Spans are
   // exported only once a collector is configured (T-817); until then they are not sent anywhere.
-  const tracing = initTracing({ service: 'api', version: process.env['APP_VERSION'] ?? 'dev' });
+  const tracing = initTracing({ service: 'api' });
   const meters = initMetrics({
     mode: cfg.METRICS_EXPORT ?? (cfg.ENV === 'staging' || cfg.ENV === 'prod' ? 'emf' : 'none'),
     service: 'api',

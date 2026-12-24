@@ -1,5 +1,5 @@
 import { SCHEDULED_JOBS, type ScheduledJobName } from '@autopilot/contracts';
-import { trace } from '@opentelemetry/api';
+import { SpanStatusCode, trace } from '@opentelemetry/api';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   bindRequestPrincipal,
@@ -16,8 +16,10 @@ const JOB = Object.keys(SCHEDULED_JOBS)[0] as ScheduledJobName;
 const HEX32 = /^[0-9a-f]{32}$/;
 
 describe('origin helpers (T-805)', () => {
+  let exporter: ReturnType<typeof installTestTracer>;
+  const getSpans = () => exporter.getFinishedSpans();
   beforeAll(() => {
-    installTestTracer();
+    exporter = installTestTracer();
   });
 
   it('refuse to make or read an origin outside a span', async () => {
@@ -90,5 +92,23 @@ describe('origin helpers (T-805)', () => {
     const outer = await withSpan('outer', () => withSystemTrace(JOB, (o) => Promise.resolve(o)));
     expect(outer).toMatchObject({ kind: 'system', job: JOB });
     expect(outer.traceId).toMatch(HEX32);
+  });
+
+  it('ending a request twice is harmless and a failed end marks the span as an error', () => {
+    const req = startRequestTrace({ traceId: 'e'.repeat(32), name: 'request' });
+    req.end(true);
+    req.end(false);
+    const span = getSpans().find((x) => x.spanContext().traceId === 'e'.repeat(32));
+    expect(span?.status.code).toBe(SpanStatusCode.ERROR);
+  });
+
+  it('binding a principal outside a request origin changes nothing', async () => {
+    bindRequestPrincipal({ audience: 'web', sessionId: 'x' }); // no store at all
+    const origin = await withSystemTrace(JOB, () => {
+      bindRequestPrincipal({ audience: 'web', sessionId: 'x' }); // a system origin
+      return Promise.resolve(currentOrigin());
+    });
+    expect(origin).toMatchObject({ kind: 'system', job: JOB });
+    expect(origin).not.toHaveProperty('audience');
   });
 });

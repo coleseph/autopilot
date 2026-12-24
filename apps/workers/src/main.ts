@@ -53,7 +53,7 @@ export async function main(
   // T-718: worker metrics go out as EMF lines; the last interval is flushed on stop.
   // T-805: real spans in every process, so every write can take its trace id from one. Spans are
   // exported only once a collector is configured (T-817); until then they are not sent anywhere.
-  const tracing = initTracing({ service: 'workers', version: process.env['APP_VERSION'] ?? 'dev' });
+  const tracing = initTracing({ service: 'workers' });
   const meters = initMetrics({
     mode: cfg.METRICS_EXPORT ?? (cfg.ENV === 'staging' || cfg.ENV === 'prod' ? 'emf' : 'none'),
     service: 'workers',
