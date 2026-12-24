@@ -63,6 +63,7 @@ export async function sendOptOut(
   apiOrigin: string | undefined,
   email: string,
   fetchImpl?: typeof fetch,
+  sign?: (method: string, path: string) => Record<string, string>,
 ): Promise<'ok' | 'invalid' | 'unavailable'> {
   if (apiOrigin === undefined) return 'unavailable';
   try {
@@ -72,6 +73,7 @@ export async function sendOptOut(
       {
         baseUrl: apiOrigin,
         getAuth: () => ({}),
+        ...(sign ? { signRequest: sign } : {}),
         ...(fetchImpl ? { fetch: fetchImpl } : {}),
       },
     );
