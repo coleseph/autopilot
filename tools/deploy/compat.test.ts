@@ -11,6 +11,7 @@ import {
   type Catalog,
   type CatalogRow,
 } from './compat.ts';
+import { assertThrowawayServer } from './compat-db.ts';
 import { SuiteSchema, trackedFiles } from './compat-suite.ts';
 
 const root = (p: string): string => fileURLToPath(new URL(`../../${p}`, import.meta.url));
@@ -31,6 +32,13 @@ const base: Catalog = catalogOf([
   row('privilege', 'autopilot_worker select jobs.title'),
   row('privilege', 'autopilot_worker execute app_gate'),
   row('member', 'autopilot_worker_login autopilot_worker'),
+  row('unique', 'jobs.jobs_pkey', 'PRIMARY KEY (id)'),
+  row(
+    'unique',
+    'jobs.jobs_url_idx',
+    'CREATE UNIQUE INDEX jobs_url_idx ON public.jobs USING btree (url)',
+  ),
+  row('trigger', 'jobs.jobs_set_updated_at', 'set_updated_at|O|19'),
 ]);
 const without = (c: Catalog, ...keys: string[]): Catalog =>
   new Map([...c].filter(([k]) => !keys.includes(k)));
@@ -157,6 +165,49 @@ describe('what the catalog diff calls breaking', () => {
     expect(kinds(next)).toEqual(['drop-column jobs.title']);
   });
 
+  it('flags row-level security turned on or forced, but not turned off', () => {
+    const plain = withRows(base, row('table', 'jobs', 'r|false|false'));
+    expect(
+      diffCatalogs(plain, withRows(base, row('table', 'jobs', 'r|true|false'))).breaking,
+    ).toMatchObject([{ kind: 'policy', object: 'jobs' }]);
+    expect(
+      diffCatalogs(plain, withRows(base, row('table', 'jobs', 'r|true|true'))).breaking,
+    ).toHaveLength(1);
+    const on = withRows(base, row('table', 'jobs', 'r|true|true'));
+    expect(diffCatalogs(on, plain).breaking).toEqual([]);
+  });
+
+  it('flags a primary key, unique constraint or unique index removed, renamed or redefined', () => {
+    expect(kinds(without(base, 'unique:jobs.jobs_pkey'))).toEqual(['drop-unique jobs.jobs_pkey']);
+    expect(kinds(without(base, 'unique:jobs.jobs_url_idx'))).toEqual([
+      'drop-unique jobs.jobs_url_idx',
+    ]);
+    const wider = withRows(
+      base,
+      row(
+        'unique',
+        'jobs.jobs_url_idx',
+        'CREATE UNIQUE INDEX jobs_url_idx ON public.jobs USING btree (url, title)',
+      ),
+    );
+    expect(kinds(wider)).toEqual(['drop-unique jobs.jobs_url_idx']);
+  });
+
+  it('flags a trigger removed, renamed, redirected or disabled, and warns on a new one', () => {
+    expect(kinds(without(base, 'trigger:jobs.jobs_set_updated_at'))).toEqual([
+      'trigger jobs.jobs_set_updated_at',
+    ]);
+    expect(
+      kinds(withRows(base, row('trigger', 'jobs.jobs_set_updated_at', 'set_updated_at|D|19'))),
+    ).toEqual(['trigger jobs.jobs_set_updated_at']);
+    expect(
+      kinds(withRows(base, row('trigger', 'jobs.jobs_set_updated_at', 'other_fn|O|19'))),
+    ).toEqual(['trigger jobs.jobs_set_updated_at']);
+    const added = diffCatalogs(base, withRows(base, row('trigger', 'jobs.audit', 'audit|O|7')));
+    expect(added.breaking).toEqual([]);
+    expect(added.warnings).toHaveLength(1);
+  });
+
   it('warns, and never fails, on a new UNIQUE or CHECK on an existing table', () => {
     const r = diffCatalogs(
       base,
@@ -215,6 +266,14 @@ describe('the contract check', () => {
     });
     expect(r.ok).toBe(false);
     expect(r.findings[0]?.verdict).toBe('undeclared');
+  });
+
+  it('fails on a privilege a login role holds directly, whatever else is declared', () => {
+    const next = withRows(base, row('directgrant', 'autopilot_worker_login select jobs'));
+    const r = checkCompat({ next, targets: [target(SHA_A)], isAncestor: () => true });
+    expect(r.ok).toBe(false);
+    expect(r.directGrants).toEqual(['autopilot_worker_login select jobs']);
+    expect(formatReport(r)).toContain('grant it to the group role instead');
   });
 
   it('passes when the PR changes nothing the old release depends on', () => {
@@ -285,5 +344,22 @@ describe('T-815 the compatibility subset list', () => {
       expect(e.reason.length).toBeGreaterThan(20);
     }
     expect(new Set(suite.exclude.map((e) => e.path)).size).toBe(suite.exclude.length);
+  });
+});
+
+describe('resetting roles is only for a throwaway server', () => {
+  const check = (url: string, env: Record<string, string>): (() => void) => {
+    return () => {
+      assertThrowawayServer(url, env);
+    };
+  };
+  it('refuses unless CI=true and the host is this machine', () => {
+    const local = 'postgres://autopilot:autopilot@localhost:5432/autopilot';
+    expect(check(local, { CI: 'true' })).not.toThrow();
+    expect(check('postgres://u:p@127.0.0.1/db', { CI: 'true' })).not.toThrow();
+    expect(check(local, {})).toThrow(/refusing to drop roles/u);
+    expect(check(local, { CI: 'false' })).toThrow(/refusing/u);
+    expect(check('postgres://u:p@db.example.com/db', { CI: 'true' })).toThrow(/refusing/u);
+    expect(check('postgres://u:p@prod.rds.amazonaws.com/db', { CI: 'true' })).toThrow(/refusing/u);
   });
 });

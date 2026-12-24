@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addedFiles, checkCompat, type Catalog, type Target } from './compat.ts';
+import { addedFiles, checkCompat, formatReport, type Catalog, type Target } from './compat.ts';
 import {
   applyFolder,
   catalogOfFolder,
@@ -119,6 +119,43 @@ describe.skipIf(URL_ === undefined)('T-815 planted migrations', () => {
     expect(r.findings.some((f) => f.kind === 'policy')).toBe(true);
   });
 
+  it('turning row-level security on for a table old code reads fails', async () => {
+    const r = run(await after('ALTER TABLE jobs ENABLE ROW LEVEL SECURITY'));
+    expect(verdicts(r)).toContain('undeclared policy jobs');
+  });
+
+  it('dropping a unique index that no constraint owns fails (old ON CONFLICT would not infer)', async () => {
+    const next = await after(`DO $$ DECLARE i record; BEGIN
+      SELECT ic.relname AS name INTO i FROM pg_index x JOIN pg_class ic ON ic.oid = x.indexrelid
+        JOIN pg_class c ON c.oid = x.indrelid
+       WHERE x.indisunique AND c.relnamespace = 'public'::regnamespace
+         AND NOT EXISTS (SELECT 1 FROM pg_constraint con WHERE con.conindid = x.indexrelid) LIMIT 1;
+      EXECUTE format('DROP INDEX %I', i.name); END $$`);
+    const r = run(next);
+    expect(r.ok).toBe(false);
+    expect(r.findings.some((f) => f.kind === 'drop-unique')).toBe(true);
+  });
+
+  it('dropping a UNIQUE constraint fails', async () => {
+    const next = await after(`DO $$ DECLARE k record; BEGIN
+      SELECT con.conname AS name, c.relname AS tbl INTO k FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid
+       WHERE con.contype = 'u' AND c.relnamespace = 'public'::regnamespace LIMIT 1;
+      EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I CASCADE', k.tbl, k.name); END $$`);
+    expect(run(next).findings.some((f) => f.kind === 'drop-unique')).toBe(true);
+  });
+
+  it('dropping a trigger fails', async () => {
+    const r = run(await after('DROP TRIGGER users_set_updated_at ON users'));
+    expect(verdicts(r)).toContain('undeclared trigger users.users_set_updated_at');
+  });
+
+  it('a privilege granted directly to a login role fails, even though nothing old code uses is gone', async () => {
+    const r = run(await after('GRANT SELECT ON jobs TO autopilot_worker_login'));
+    expect(r.ok).toBe(false);
+    expect(r.findings).toEqual([]);
+    expect(r.directGrants).toContain('autopilot_worker_login select jobs');
+  });
+
   it('T-815 AC 2: a declared drop passes only when its release is an ancestor of every target', async () => {
     const sql = `-- @contract drop-column jobs.title released-in ${NEW_RELEASE}\nALTER TABLE jobs DROP COLUMN title CASCADE;`;
     const next = await after(sql);
@@ -177,7 +214,7 @@ describe.skipIf(URL_ === undefined)('T-815 planted migrations', () => {
         targets: [{ sha: OLD_RELEASE, catalog: await catalogOfFolder(adminUrl, oldDir), added }],
         isAncestor: () => true,
       });
-      expect(r.ok).toBe(true);
+      expect(r.ok, formatReport(r)).toBe(true);
       expect(r.findings.map((f) => f.object)).toContain('jobs.title');
       // A branch that is behind main (the target has a migration the PR lacks) is refused.
       expect(() => addedFiles(newDir, oldDir)).toThrow(/merge main first/u);

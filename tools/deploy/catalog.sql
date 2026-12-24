@@ -3,9 +3,10 @@
 -- rows from two migrated databases. Only the public schema and roles named autopilot_* are read.
 -- Privileges are listed per column, so a column-level grant (0092) and a table-level one compare
 -- the same way; delete and function execute are listed per table and function. Login roles get
--- their privileges by membership in a group role (their memberships are listed), so only group
--- roles are read: a grant made directly to a login role is not covered.
-SELECT 'table' AS kind, c.relname AS object, c.relkind::text AS sig
+-- their privileges by membership in a group role (their memberships are listed), so privileges are
+-- read for group roles only, and a privilege granted directly to a login role is a failure of its own.
+SELECT 'table' AS kind, c.relname::text AS object,
+  c.relkind::text || '|' || c.relrowsecurity::text || '|' || c.relforcerowsecurity::text AS sig
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm')
@@ -37,7 +38,23 @@ SELECT CASE con.contype WHEN 'c' THEN 'check' ELSE 'unique' END,
 FROM pg_constraint con
 JOIN pg_class c ON c.oid = con.conrelid
 JOIN pg_namespace n ON n.oid = c.relnamespace
-WHERE n.nspname = 'public' AND con.contype IN ('c', 'u')
+WHERE n.nspname = 'public' AND con.contype IN ('c', 'u', 'p')
+UNION ALL
+-- Unique indexes that no constraint owns: an old ON CONFLICT (...) needs one to infer.
+SELECT 'unique', c.relname || '.' || ic.relname, pg_get_indexdef(i.indexrelid)
+FROM pg_index i
+JOIN pg_class ic ON ic.oid = i.indexrelid
+JOIN pg_class c ON c.oid = i.indrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND i.indisunique AND c.relkind IN ('r', 'p')
+  AND NOT EXISTS (SELECT 1 FROM pg_constraint con WHERE con.conindid = i.indexrelid)
+UNION ALL
+SELECT 'trigger', c.relname || '.' || t.tgname,
+  t.tgfoid::regproc::text || '|' || t.tgenabled::text || '|' || t.tgtype::text
+FROM pg_trigger t
+JOIN pg_class c ON c.oid = t.tgrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND NOT t.tgisinternal
 UNION ALL
 SELECT 'policy', pl.tablename || '.' || pl.policyname,
   md5(concat_ws('|', pl.cmd, pl.roles::text, pl.qual, pl.with_check))
@@ -75,3 +92,27 @@ FROM pg_auth_members am
 JOIN pg_roles m ON m.oid = am.member
 JOIN pg_roles g ON g.oid = am.roleid
 WHERE m.rolname LIKE 'autopilot\_%' AND g.rolname LIKE 'autopilot\_%'
+UNION ALL
+-- Privileges held directly by a login role. The check does not cover them (a login gets its
+-- privileges from its group role), so any row here fails the check.
+SELECT 'directgrant', r.rolname || ' ' || lower(a.privilege_type) || ' ' || c.relname, ''
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN LATERAL aclexplode(c.relacl) a
+JOIN pg_roles r ON r.oid = a.grantee
+WHERE n.nspname = 'public' AND r.rolname LIKE 'autopilot\_%' AND r.rolcanlogin
+UNION ALL
+SELECT 'directgrant', r.rolname || ' ' || lower(a.privilege_type) || ' ' || c.relname || '.' || att.attname, ''
+FROM pg_attribute att
+JOIN pg_class c ON c.oid = att.attrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN LATERAL aclexplode(att.attacl) a
+JOIN pg_roles r ON r.oid = a.grantee
+WHERE n.nspname = 'public' AND r.rolname LIKE 'autopilot\_%' AND r.rolcanlogin
+UNION ALL
+SELECT 'directgrant', r.rolname || ' ' || lower(a.privilege_type) || ' ' || p.proname, ''
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+CROSS JOIN LATERAL aclexplode(p.proacl) a
+JOIN pg_roles r ON r.oid = a.grantee
+WHERE n.nspname = 'public' AND r.rolname LIKE 'autopilot\_%' AND r.rolcanlogin

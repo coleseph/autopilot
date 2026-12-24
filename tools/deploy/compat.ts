@@ -41,6 +41,8 @@ export const CONTRACT_KINDS = [
   'drop-value',
   'revoke',
   'policy',
+  'drop-unique',
+  'trigger',
 ] as const;
 export type ContractKind = (typeof CONTRACT_KINDS)[number];
 
@@ -105,6 +107,138 @@ const fnName = (object: string): string => object.slice(0, object.indexOf('('));
 const literals = (def: string): Set<string> =>
   new Set([...def.matchAll(/'((?:[^']|'')*)'/gu)].map((m) => m[1] ?? ''));
 
+interface Ctx {
+  readonly next: Catalog;
+  readonly out: Change[];
+  /** The table (or view) no longer exists: its own entry reports that, so its parts stay quiet. */
+  readonly gone: (table: string) => boolean;
+}
+type Handler = (c: Ctx, object: string, sig: string, now: string | undefined) => void;
+
+const table: Handler = (c, object, sig, now) => {
+  if (now === undefined) {
+    c.out.push({ kind: 'drop-table', object, why: 'table or view removed or renamed' });
+    return;
+  }
+  const [, rls = '', force = ''] = sig.split('|');
+  const [, nowRls = '', nowForce = ''] = now.split('|');
+  if ((rls !== 'true' && nowRls === 'true') || (force !== 'true' && nowForce === 'true')) {
+    c.out.push({
+      kind: 'policy',
+      object,
+      why: 'row-level security was turned on or forced: old code may see fewer rows',
+    });
+  }
+};
+
+const column: Handler = (c, object, sig, now) => {
+  if (c.gone(tableOf(object))) return;
+  if (now === undefined) {
+    c.out.push({ kind: 'drop-column', object, why: 'column removed or renamed' });
+    return;
+  }
+  const [type = '', nullable = '', def = ''] = sig.split('|');
+  const [nowType = '', nowNullable = '', nowDef = ''] = now.split('|');
+  if (type !== nowType) {
+    c.out.push({ kind: 'alter-type', object, why: `type ${type} became ${nowType}` });
+  }
+  if (nullable === 'null' && nowNullable === 'notnull') {
+    c.out.push({ kind: 'set-not-null', object, why: 'nullable became NOT NULL' });
+  } else if (nowNullable === 'notnull' && def === 'default' && nowDef === 'nodefault') {
+    c.out.push({ kind: 'set-not-null', object, why: 'NOT NULL column lost its default' });
+  }
+};
+
+const fn: Handler = (c, object, sig, now) => {
+  if (now === undefined) {
+    c.out.push({
+      kind: 'drop-function',
+      object: fnName(object),
+      why: `${object} removed or its arguments changed`,
+    });
+  } else if (now !== sig) {
+    c.out.push({
+      kind: 'drop-function',
+      object: fnName(object),
+      why: `${object} changed: ${sig} became ${now}`,
+    });
+  }
+};
+
+const enumValue: Handler = (c, object, _sig, now) => {
+  if (now === undefined) c.out.push({ kind: 'drop-value', object, why: 'enum value removed' });
+};
+
+const check: Handler = (c, object, sig, now) => {
+  if (now === undefined) return; // dropping a check only relaxes it
+  const after = literals(now);
+  for (const v of literals(sig)) {
+    if (!after.has(v)) {
+      c.out.push({
+        kind: 'drop-value',
+        object: `${object}.${v}`,
+        why: `value '${v}' no longer allowed`,
+      });
+    }
+  }
+};
+
+/** A PRIMARY KEY, UNIQUE constraint or unique index: an old `ON CONFLICT (...)` needs one to infer. */
+const unique: Handler = (c, object, sig, now) => {
+  if (c.gone(tableOf(object))) return;
+  if (now === undefined) {
+    c.out.push({ kind: 'drop-unique', object, why: 'unique key or index removed or renamed' });
+  } else if (now !== sig) {
+    c.out.push({ kind: 'drop-unique', object, why: `unique key changed: ${sig} became ${now}` });
+  }
+};
+
+const trigger: Handler = (c, object, sig, now) => {
+  if (c.gone(tableOf(object))) return;
+  if (now === undefined) {
+    c.out.push({ kind: 'trigger', object, why: 'trigger removed or renamed' });
+  } else if (now !== sig) {
+    c.out.push({ kind: 'trigger', object, why: `trigger changed: ${sig} became ${now}` });
+  }
+};
+
+const policy: Handler = (c, object, sig, now) => {
+  if (c.gone(tableOf(object))) return;
+  if (now === undefined) c.out.push({ kind: 'policy', object, why: 'policy removed or renamed' });
+  else if (now !== sig) c.out.push({ kind: 'policy', object, why: 'policy expression changed' });
+};
+
+const privilege: Handler = (c, object, _sig, now) => {
+  if (now !== undefined) return;
+  const [role = '', priv = '', target = ''] = object.split(' ');
+  if (priv === 'execute') {
+    // The function itself being removed is reported by its own entry.
+    if (![...c.next.keys()].some((k) => k.startsWith(`function:${target}(`))) return;
+  } else if (c.gone(tableOf(target)) || (target.includes('.') && !c.next.has(`column:${target}`))) {
+    return; // the table or column went away: its own entry reports that
+  }
+  c.out.push({ kind: 'revoke', object: `${role} ${priv} ${target}`, why: 'privilege lost' });
+};
+
+const member: Handler = (c, object, _sig, now) => {
+  if (now !== undefined) return;
+  const [m = '', group = ''] = object.split(' ');
+  c.out.push({ kind: 'revoke', object: `${m} member ${group}`, why: 'role membership lost' });
+};
+
+const HANDLERS: Readonly<Record<string, Handler>> = {
+  table,
+  column,
+  function: fn,
+  enum: enumValue,
+  check,
+  unique,
+  trigger,
+  policy,
+  privilege,
+  member,
+};
+
 /** What in `next` would an older release notice, compared with `old`. An object the PR adds never fails. */
 export function diffCatalogs(old: Catalog, next: Catalog): DiffResult {
   const breaking: Change[] = [];
@@ -112,112 +246,18 @@ export function diffCatalogs(old: Catalog, next: Catalog): DiffResult {
   const tables = new Set<string>();
   for (const key of old.keys()) if (split(key).kind === 'table') tables.add(split(key).object);
   const gone = (t: string): boolean => !next.has(`table:${t}`);
+  const ctx: Ctx = { next, out: breaking, gone };
 
   for (const [key, sig] of old) {
     const { kind, object } = split(key);
-    const now = next.get(key);
-    switch (kind) {
-      case 'table':
-        if (now === undefined)
-          breaking.push({ kind: 'drop-table', object, why: 'table or view removed or renamed' });
-        break;
-      case 'column': {
-        if (gone(tableOf(object))) break; // covered by the table's own entry
-        if (now === undefined) {
-          breaking.push({ kind: 'drop-column', object, why: 'column removed or renamed' });
-          break;
-        }
-        const [type = '', nullable = '', def = ''] = sig.split('|');
-        const [nowType = '', nowNullable = '', nowDef = ''] = now.split('|');
-        if (type !== nowType) {
-          breaking.push({ kind: 'alter-type', object, why: `type ${type} became ${nowType}` });
-        }
-        if (nullable === 'null' && nowNullable === 'notnull') {
-          breaking.push({ kind: 'set-not-null', object, why: 'nullable became NOT NULL' });
-        } else if (nowNullable === 'notnull' && def === 'default' && nowDef === 'nodefault') {
-          breaking.push({ kind: 'set-not-null', object, why: 'NOT NULL column lost its default' });
-        }
-        break;
-      }
-      case 'function':
-        if (now === undefined) {
-          breaking.push({
-            kind: 'drop-function',
-            object: fnName(object),
-            why: `${object} removed or its arguments changed`,
-          });
-        } else if (now !== sig) {
-          breaking.push({
-            kind: 'drop-function',
-            object: fnName(object),
-            why: `${object} changed: ${sig} became ${now}`,
-          });
-        }
-        break;
-      case 'enum':
-        if (now === undefined) {
-          breaking.push({ kind: 'drop-value', object, why: 'enum value removed' });
-        }
-        break;
-      case 'check': {
-        if (now === undefined) break; // dropping a check only relaxes it
-        const after = literals(now);
-        for (const v of literals(sig)) {
-          if (!after.has(v)) {
-            breaking.push({
-              kind: 'drop-value',
-              object: `${object}.${v}`,
-              why: `value '${v}' no longer allowed`,
-            });
-          }
-        }
-        break;
-      }
-      case 'policy':
-        if (gone(tableOf(object))) break;
-        if (now === undefined)
-          breaking.push({ kind: 'policy', object, why: 'policy removed or renamed' });
-        else if (now !== sig)
-          breaking.push({ kind: 'policy', object, why: 'policy expression changed' });
-        break;
-      case 'privilege': {
-        if (now !== undefined) break;
-        const [role = '', priv = '', target = ''] = object.split(' ');
-        if (priv === 'execute') {
-          if (![...next.keys()].some((k) => k.startsWith(`function:${target}(`))) break; // function itself removed
-        } else if (
-          gone(tableOf(target)) ||
-          (target.includes('.') && !next.has(`column:${target}`))
-        ) {
-          break; // the table or column went away: its own entry reports that
-        }
-        breaking.push({
-          kind: 'revoke',
-          object: `${role} ${priv} ${target}`,
-          why: 'privilege lost',
-        });
-        break;
-      }
-      case 'member': {
-        if (now === undefined) {
-          const [member = '', group = ''] = object.split(' ');
-          breaking.push({
-            kind: 'revoke',
-            object: `${member} member ${group}`,
-            why: 'role membership lost',
-          });
-        }
-        break;
-      }
-      default:
-        break;
-    }
+    HANDLERS[kind]?.(ctx, object, sig, next.get(key));
   }
 
   for (const [key, sig] of next) {
     if (old.has(key)) continue;
     const { kind, object } = split(key);
-    if (kind === 'column' && tables.has(tableOf(object)) && !gone(tableOf(object))) {
+    const existing = tables.has(tableOf(object)) && !gone(tableOf(object));
+    if (kind === 'column' && existing) {
       const [, nullable = '', def = ''] = sig.split('|');
       if (nullable === 'notnull' && def === 'nodefault') {
         breaking.push({
@@ -227,10 +267,14 @@ export function diffCatalogs(old: Catalog, next: Catalog): DiffResult {
         });
       }
     }
-    if ((kind === 'check' || kind === 'unique') && tables.has(tableOf(object))) {
-      warnings.push(
-        `new ${kind} constraint ${object} on an existing table: old writes may violate it`,
-      );
+    if (kind === 'check' || kind === 'unique') {
+      if (existing)
+        warnings.push(
+          `new ${kind} constraint ${object} on an existing table: old writes may violate it`,
+        );
+    }
+    if (kind === 'trigger' && existing) {
+      warnings.push(`new trigger ${object} on an existing table: old writes now run it`);
     }
   }
   return { breaking, warnings };
@@ -255,6 +299,8 @@ export interface CompatReport {
   readonly findings: Finding[];
   readonly unmatched: Declaration[];
   readonly warnings: string[];
+  /** Privileges a login role holds directly; the check cannot cover them, so each one fails. */
+  readonly directGrants: string[];
 }
 
 /** `isAncestor(a, b)`: is commit a an ancestor of (or equal to) commit b. */
@@ -298,8 +344,14 @@ export function checkCompat(input: {
   const unmatched = all.filter(
     (d) => ![...used].some((u) => u.file === d.file && u.kind === d.kind && u.object === d.object),
   );
-  const ok = findings.every((f) => f.verdict === 'declared') && unmatched.length === 0;
-  return { ok, findings, unmatched, warnings: [...new Set(warnings)] };
+  const directGrants = [...input.next.keys()]
+    .filter((k) => k.startsWith('directgrant:'))
+    .map((k) => k.slice('directgrant:'.length));
+  const ok =
+    findings.every((f) => f.verdict === 'declared') &&
+    unmatched.length === 0 &&
+    directGrants.length === 0;
+  return { ok, findings, unmatched, warnings: [...new Set(warnings)], directGrants };
 }
 
 export function formatReport(r: CompatReport): string {
@@ -312,6 +364,11 @@ export function formatReport(r: CompatReport): string {
   for (const d of r.unmatched) {
     lines.push(
       `UNMATCHED DECLARATION  ${d.kind} ${d.object} in ${d.file} matches no breaking change`,
+    );
+  }
+  for (const g of r.directGrants) {
+    lines.push(
+      `DIRECT GRANT           ${g}: grant it to the group role instead; a login inherits from its group, and this check only reads group roles`,
     );
   }
   for (const w of r.warnings) lines.push(`warning                ${w}`);

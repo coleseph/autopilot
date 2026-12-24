@@ -74,12 +74,26 @@ export async function withScratchDatabase<T>(
   }
 }
 
+/** Dropping roles is for a CI service container only: CI=true and a server on this machine. */
+export function assertThrowawayServer(
+  adminUrl: string,
+  env: Readonly<Record<string, string | undefined>>,
+): void {
+  const host = new URL(adminUrl).hostname;
+  if (env['CI'] !== 'true' || !['localhost', '127.0.0.1', '[::1]', '::1'].includes(host)) {
+    throw new Error(
+      `refusing to drop roles: this needs CI=true and a server on localhost (got host "${host}")`,
+    );
+  }
+}
+
 /**
  * Roles and their memberships belong to the server, not to a database, so the second folder
  * migrated on a server would inherit the first one's roles and grants. CI calls this between
  * folders on its throwaway server (COMPAT_RESET_ROLES=1); every scratch database is gone by then.
  */
 export async function dropAutopilotRoles(adminUrl: string): Promise<void> {
+  assertThrowawayServer(adminUrl, process.env);
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
   try {

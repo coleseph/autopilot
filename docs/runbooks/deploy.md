@@ -31,14 +31,14 @@ The schema is never rolled back. Migrations are expand/contract, so the previous
 
 CI enforces this (T-815, `.github/workflows/compat.yml`). The targets are the PR's base plus the newest successful GitHub deployment of dev, staging and prod. `compat-static` diffs the catalog of a database migrated from each target against one migrated from the PR (`tools/deploy/compat.ts`); `compat-suite` runs each target's own integration tests (`tools/deploy/compat-suite.json`) on the PR's migrations; `rollback-rehearsal` boots the oldest target's API and workers on the new schema and runs the first five steps of the system journey. They run on PRs that touch `packages/db/migrations` or the schema, and nightly against main.
 
-A breaking change (a column, table, function, enum value or CHECK value removed or renamed, a type narrowed, a column made NOT NULL, a privilege, role membership or policy removed or changed) passes only with a line in the same migration file, naming the commit that stopped using the object:
+A breaking change (a column, table, function, enum value or CHECK value removed or renamed, a type narrowed, a column made NOT NULL, a unique key, unique index or trigger removed or changed, row-level security turned on, a privilege, role membership or policy removed or changed). A privilege granted directly to a login role fails the job outright: grant it to the group role passes only with a line in the same migration file, naming the commit that stopped using the object:
 
 ```sql
 -- @contract drop-column jobs.legacy_url released-in 4c20aff1b2c3d4e5f60718293a4b5c6d7e8f9012
 -- @contract revoke autopilot_worker select llm_spend_days released-in 4c20aff1b2c3d4e5f60718293a4b5c6d7e8f9012
 ```
 
-Kinds: `drop-table`, `drop-column`, `alter-type`, `set-not-null`, `drop-function`, `drop-value`, `revoke`, `policy`. The commit must be an ancestor of every target, so the job fails until that release is live in every environment; a declaration that matches no change also fails. A branch behind main is refused (merge main first).
+Kinds: `drop-table`, `drop-column`, `alter-type`, `set-not-null`, `drop-function`, `drop-value`, `revoke`, `policy`, `drop-unique`, `trigger`. The commit must be an ancestor of every target, so the job fails until that release is live in every environment; a declaration that matches no change also fails. A branch behind main is refused (merge main first).
 
 ## Rolling back by hand
 

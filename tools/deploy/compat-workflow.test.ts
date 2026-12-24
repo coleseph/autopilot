@@ -29,7 +29,9 @@ describe('the compatibility workflow (T-815)', () => {
     expect(filter.test('tools/deploy/compat.ts')).toBe(true);
     expect(filter.test('.github/workflows/compat.yml')).toBe(true);
     expect(filter.test('apps/web/src/a.ts')).toBe(false);
-    expect(compat).toContain('if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "merge_group" ]');
+    // Nightly and manual runs always check; a push to main compares with the commit before it.
+    expect(compat).toContain('[ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ]');
+    expect(compat).toContain('github.event.before');
   });
 
   it('feeds ci-ok through one gate job that counts a skipped job as passing and a failed one as not', () => {
