@@ -37,6 +37,8 @@ export type ArgsTuple<C extends RouteContract> =
   object extends CallArgs<C> ? [args?: CallArgs<C>] : [args: CallArgs<C>];
 export type CallResult<C extends RouteContract> = z.output<C['response']>;
 
+const READINESS_PATH = '/readyz';
+
 function fill(path: string, params: Record<string, unknown> | undefined): string {
   return path.replace(/:([A-Za-z0-9_]+)/g, (_m, name: string) =>
     encodeURIComponent(String(params?.[name])),
@@ -76,6 +78,10 @@ export async function callRoute<C extends RouteContract>(
   const url = opts.baseUrl.replace(/\/$/, '') + path + queryString(args.query);
   const res = await doFetch(url, init);
   const json: unknown = await res.json();
-  if (!res.ok && res.status !== 503) throw new ApiError(res.status, ErrorBody.parse(json));
+  // Only the readiness probe answers 503 with its own body (which checks failed). On any other route
+  // a 503 is an outage: read as a body it would pass for a success (T-811).
+  if (!res.ok && !(res.status === 503 && contract.path === READINESS_PATH)) {
+    throw new ApiError(res.status, ErrorBody.parse(json));
+  }
   return (opts.validateResponses ? contract.response.parse(json) : json) as CallResult<C>;
 }

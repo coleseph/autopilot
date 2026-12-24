@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-107 tables, 1174 columns: 5 S3, 75 S2, 667 S1, 427 S0.
+107 tables, 1176 columns: 5 S3, 77 S2, 667 S1, 427 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -219,9 +219,11 @@ Owner **user** · RLS **yes** · item T-103 · retention: 90 days after revoke o
 | `used_at` | S1 |  | set on rotation; a second presentation is reuse (TM-EXT-03) |
 | `device_label` | S2 |  |  |
 | `installation_id` | S1 |  | random id of one extension install (T-726); links a user's own re-pairs, grants nothing |
-| `audience` | S1 |  |  |
+| `audience` | S1 |  | extension \| mobile (T-901) |
 | `expires_at` | S1 |  |  |
 | `revoked_at` | S1 |  |  |
+| `device_public_jwk` | S2 |  | public P-256 JWK of the phone's hardware key (T-901 T2b); a stable device id, so S2; null for the extension |
+| `device_key_thumbprint` | S2 |  | RFC 7638 thumbprint of device_public_jwk; keys the DPoP jti replay set |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
