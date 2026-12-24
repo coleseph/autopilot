@@ -1,3 +1,4 @@
+import type { ClientAssertionRejectReason, SecurityEventCode } from '@autopilot/contracts';
 import type { COLUMNS } from './classification.generated.js';
 
 /** Keys a caller may log directly. Values must be ids, enums, numbers or booleans (see redact.ts). */
@@ -66,5 +67,9 @@ export function col(column: ColumnKey, value: unknown): ColValue {
 }
 
 export type LogFields = Partial<Record<SafeKey, string | number | boolean>> & {
+  /** Why a request was denied. Kept only when it is a SECURITY_EVENT_CODES token (see redact.ts). */
+  code?: SecurityEventCode;
+  /** The cause of a denial. Kept only when it is a client-assertion reject reason. */
+  reason?: ClientAssertionRejectReason;
   cols?: readonly ColValue[];
 };

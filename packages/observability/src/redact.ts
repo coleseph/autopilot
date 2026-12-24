@@ -2,6 +2,7 @@
  * Classification-driven redaction (T-105 design section 2). The logger never guesses a
  * field's class from its name: values are either safe keys or register columns.
  */
+import { CLIENT_ASSERTION_REJECT_REASONS, SECURITY_EVENT_CODES } from '@autopilot/contracts';
 import { COLUMNS } from './classification.generated.js';
 import { SAFE_KEYS, type LogFields } from './fields.js';
 
@@ -13,6 +14,15 @@ export const MAX_ARRAY = 50;
 export const MAX_DEPTH = 4;
 
 const SAFE_KEY_SET: ReadonlySet<string> = new Set(SAFE_KEYS);
+
+/**
+ * Fields that are kept only when the value is a member of a closed set of tokens. Free text, or a
+ * token from another set, is dropped (and counted as an unknown key): a cause never carries content.
+ */
+const CLOSED_SET_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
+  code: new Set<string>(SECURITY_EVENT_CODES),
+  reason: new Set<string>(CLIENT_ASSERTION_REJECT_REASONS),
+};
 const ID_LIKE = /^[\w.:@/-]{1,64}$/;
 const ISO_TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
@@ -106,6 +116,12 @@ export function redactFields(fields: LogFields | undefined): Record<string, unkn
   if (!fields) return out;
   for (const [key, value] of Object.entries(fields)) {
     if (key === 'cols') continue;
+    const closed = CLOSED_SET_KEYS[key];
+    if (closed !== undefined) {
+      if (typeof value === 'string' && closed.has(value)) out[key] = value;
+      else unknownKeys += 1;
+      continue;
+    }
     if (!SAFE_KEY_SET.has(key)) {
       unknownKeys += 1;
       continue;

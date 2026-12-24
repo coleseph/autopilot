@@ -5,6 +5,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { createDataAccess, type DataAccess } from '@autopilot/db';
+import { initTracing } from '@autopilot/observability';
 import { buildCase } from '@autopilot/evals';
 import { z } from 'zod';
 import { configureEngine, launchEngine, shutdownEngine } from '../../workflows/engine.js';
@@ -23,6 +24,8 @@ const env = z
   })
   .parse(process.env);
 
+// Every process has real spans before workflow code runs (T-805), as the worker's main does.
+initTracing({ service: 'workers', version: 'test' });
 const inner = createDataAccess({ connectionString: env.DATABASE_URL, max: 2 });
 const data: DataAccess = {
   withUserTx: (u, fn) => inner.withUserTx(u, fn),

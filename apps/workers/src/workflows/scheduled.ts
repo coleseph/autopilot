@@ -36,7 +36,7 @@ import {
   type DataAccess,
   type JobLease,
 } from '@autopilot/db';
-import { currentTraceId, type Logger } from '@autopilot/observability';
+import { currentTraceId, withSystemTrace, type Logger } from '@autopilot/observability';
 import { outboxErrorCode } from './dispatcher.js';
 import type { WorkerRole } from './roles.js';
 import { schedulerRunDuration, schedulerRuns } from '../runtime/metrics.js';
@@ -222,7 +222,7 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
     const abort = new AbortController();
     const run: Promise<string | null> = (async () => {
       if (job === undefined) throw new Error('no job');
-      await job.run(abort.signal);
+      await withSystemTrace(name, () => job.run(abort.signal));
     })().then(
       () => null,
       (err: unknown) => (abort.signal.aborted ? 'timeout' : outboxErrorCode(err)),

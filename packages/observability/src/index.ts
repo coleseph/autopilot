@@ -36,6 +36,15 @@ export {
 export { createLogger, type Level, type Logger, type LoggerOptions } from './logger.js';
 export { redactFields, scrubString, unknownKeyCount } from './redact.js';
 export {
+  bindRequestPrincipal,
+  currentOrigin,
+  NoActiveSpanError,
+  startRequestTrace,
+  withSystemTrace,
+  withWorkflowTrace,
+  type RequestTrace,
+} from './origin.js';
+export {
   currentTraceId,
   injectCarrier,
   sanitizeSpanAttributes,
