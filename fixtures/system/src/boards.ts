@@ -35,11 +35,20 @@ export interface FixturePosting {
   readonly description: string;
   /** The posting's page and apply form: a fixture ATS URL on a loopback host. */
   readonly applyUrl: string;
+  /** ISO time; by default two days before the listing is served, so a posting never ages out. */
   readonly postedAt?: string;
   readonly salary?: { readonly min: number; readonly max: number; readonly currency: string };
   /** Greenhouse application questions; a name, email and resume form by default. */
   readonly questions?: readonly GreenhouseQuestion[];
 }
+
+/**
+ * A fixed default date aged out as the calendar moved: the match score's recency term fell until a
+ * journey's postings dropped under the fit threshold. Relative to now, scoring is the same any day.
+ */
+const DEFAULT_AGE_MS = 2 * 86_400_000;
+const postedAtOf = (p: FixturePosting): string =>
+  p.postedAt ?? new Date(Date.now() - DEFAULT_AGE_MS).toISOString();
 
 const TOKEN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
@@ -91,8 +100,8 @@ function greenhouseList(token: string, postings: readonly FixturePosting[]): unk
       title: p.title,
       absolute_url: p.applyUrl,
       location: { name: p.location ?? '' },
-      updated_at: p.postedAt ?? '2026-12-01T00:00:00Z',
-      first_published: p.postedAt ?? '2026-12-01T00:00:00Z',
+      updated_at: postedAtOf(p),
+      first_published: postedAtOf(p),
       // The connector reads HTML here; Greenhouse sends it entity-escaped.
       content: esc(paragraphs(p.description)),
       internal_job_id: Number(p.id) + 1_000_000,
@@ -139,7 +148,7 @@ function leverList(postings: readonly FixturePosting[]): unknown {
     text: p.title,
     hostedUrl: p.applyUrl,
     applyUrl: p.applyUrl,
-    createdAt: Date.parse(p.postedAt ?? '2026-12-01T00:00:00Z'),
+    createdAt: Date.parse(postedAtOf(p)),
     workplaceType: p.workplace ?? 'unspecified',
     descriptionPlain: p.description,
     categories: { location: p.location ?? null, allLocations: p.location ? [p.location] : [] },
@@ -175,7 +184,7 @@ function ashbyList(postings: readonly FixturePosting[]): unknown {
             : p.workplace === 'remote'
               ? 'Remote'
               : 'Hybrid',
-      publishedAt: p.postedAt ?? '2026-12-01T00:00:00Z',
+      publishedAt: postedAtOf(p),
       descriptionPlain: p.description,
       ...(p.salary === undefined
         ? {}
