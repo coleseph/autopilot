@@ -882,7 +882,7 @@ CARRYOVERS = [
     {"id": "CO-17", "sourcePr": 418, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "auto-lane-on",
      "summary": "TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to "
                 "the target ATS host (SNI). The Auto lane stays off until both are done."},
-    {"id": "CO-18", "sourcePr": 419, "status": "done", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
+    {"id": "CO-18", "sourcePr": 419, "status": "done", "fixPr": 472, "owner": "O3", "dueOn": "gmail-ga",
      "summary": "TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller "
                 "alarm from #438 is the compensating control until then)."},
     {"id": "CO-19", "sourcePr": 421, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",

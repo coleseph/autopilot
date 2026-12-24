@@ -13,7 +13,7 @@ REVIEW = {
             "token context', 'no other statement can decrypt with the credentials key', 'has its own "
             "key'; the privacy workers decrypt only for the deletion revoke ('PrivacyWorkers role: "
             "kms:Decrypt with the token context, for the deletion revoke only')",
-            "CO-18: the decrypting role is GmailWorkers, a Gmail-only ECS service (WORKER_ROLE=gmail): "
+            "CO-18 (#472): the decrypting role is GmailWorkers, a Gmail-only ECS service (WORKER_ROLE=gmail): "
             "infra/test/policy.test.ts 'GmailWorkers role: kms:Decrypt on the same key and context "
             "(CO-18)', 'CO-18: the general Workers role has no statement on the credentials key at "
             "all', 'CO-18: the GmailWorkers role holds only its login, the token open and the "
