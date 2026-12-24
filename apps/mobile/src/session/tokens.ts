@@ -24,6 +24,8 @@ export const EARLY_REFRESH_MS = 60_000;
 export const LOST_RESPONSE_RETRIES_MS = [0, 1000, 3000] as const;
 /** Backoff after a transient refusal (429, 5xx, offline): 1, 2, 4 … 60 s, plus up to 20% jitter. */
 export const BACKOFF_MAX_MS = 60_000;
+/** Each refresh attempt gives up after this, so the three attempts fit inside the 10 s grace. */
+export const ATTEMPT_TIMEOUT_MS = 3000;
 
 /** `definite`: the API refused the token for good (the session wipes). `transient`: try later. */
 export type RefreshResult = 'ok' | 'definite' | 'transient';
@@ -89,6 +91,24 @@ const backOff = ({ ports, k }: Deps): void => {
   k.notBefore = ports.clock.now() + base + Math.floor(base * 0.2 * jitter);
 };
 
+/**
+ * The port's fetch with a deadline: past it the attempt fails with no HTTP status, like a lost
+ * response (the abort rejects the fetch). The clock port decides when, so tests drive it.
+ */
+function withTimeout(ports: SessionPorts, ms: number): typeof fetch {
+  return async (input: string | URL | Request, init?: RequestInit) => {
+    const abort = new AbortController();
+    const cancel = ports.clock.timeout(ms, () => {
+      abort.abort();
+    });
+    try {
+      return await ports.fetch(input, { ...init, signal: abort.signal });
+    } finally {
+      cancel();
+    }
+  };
+}
+
 /** One attempt; null when the request got no HTTP answer (the response may have been lost). */
 async function attempt(d: Deps, state: VaultState, at: number): Promise<RefreshResult | null> {
   const { ports, config } = d;
@@ -100,7 +120,7 @@ async function attempt(d: Deps, state: VaultState, at: number): Promise<RefreshR
       { body: { refreshToken: state.refreshToken } },
       {
         baseUrl: config.apiOrigin,
-        fetch: ports.fetch,
+        fetch: withTimeout(ports, ATTEMPT_TIMEOUT_MS),
         getAuth: () => ({ dpop }),
         validateResponses: config.validateResponses ?? false,
       },

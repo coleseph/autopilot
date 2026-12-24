@@ -97,6 +97,10 @@ export const webCrypto: Crypto = {
 
 export interface FakeClock extends Clock {
   advance(ms: number): void;
+  /** Fires every pending timeout, as if each deadline had passed. */
+  fireTimeouts(): void;
+  /** Every timeout asked for, in ms. */
+  readonly timeouts: number[];
   /** Every sleep asked for, in order. */
   readonly sleeps: number[];
 }
@@ -105,8 +109,21 @@ export interface FakeClock extends Clock {
 export function fakeClock(start = Date.UTC(2026, 11, 24, 12)): FakeClock {
   let t = start;
   const sleeps: number[] = [];
+  const pending = new Set<() => void>();
+  const timeouts: number[] = [];
   return {
     sleeps,
+    timeouts,
+    timeout(ms, fire) {
+      timeouts.push(ms);
+      pending.add(fire);
+      return () => pending.delete(fire);
+    },
+    fireTimeouts() {
+      const due = [...pending];
+      pending.clear();
+      for (const fire of due) fire();
+    },
     now: () => t,
     advance(ms) {
       t += ms;

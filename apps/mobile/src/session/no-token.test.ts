@@ -48,6 +48,8 @@ describe('T-910 test 3: no token anywhere', () => {
           ),
         ),
         opened: JSON.stringify(r.ports.browser.opened),
+        // Every URL the phone sent a request to (tokens travel only in headers and bodies).
+        requestUrls: r.api.sent.map((s) => s.url).join('\n'),
         sessionObject: JSON.stringify(r.session),
       };
       for (const [where, text] of Object.entries(places)) {

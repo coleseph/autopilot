@@ -104,6 +104,12 @@ async function phoneOn(stack: Stack, who = person()): Promise<Phone> {
         stack.auth.advance(ms);
         return Promise.resolve();
       },
+      timeout: (ms: number, fire: () => void) => {
+        const handle = setTimeout(fire, ms);
+        return () => {
+          clearTimeout(handle);
+        };
+      },
     },
     fetch: phoneFetch(stack, () => self as Phone),
   };

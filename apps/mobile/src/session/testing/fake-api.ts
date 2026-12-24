@@ -18,7 +18,8 @@ export interface Sent {
   readonly body: string;
 }
 
-type RefreshAnswer = 'ok' | 'lose' | 'down' | number;
+/** `hang`: never answers until the caller aborts. */
+type RefreshAnswer = 'ok' | 'lose' | 'down' | 'hang' | number;
 
 export interface FakeAuthApi {
   readonly fetch: typeof fetch;
@@ -140,9 +141,21 @@ async function tokenRoute(s: Server, req: Sent): Promise<Response> {
   return json(200, mint(s, pid));
 }
 
-async function refreshRoute(s: Server, req: Sent): Promise<Response | 'down'> {
+const hang = (signal: AbortSignal | null | undefined): Promise<'down'> =>
+  new Promise((resolve) => {
+    signal?.addEventListener('abort', () => {
+      resolve('down');
+    });
+  });
+
+async function refreshRoute(
+  s: Server,
+  req: Sent,
+  signal?: AbortSignal | null,
+): Promise<Response | 'down'> {
   const answer = s.queue.shift() ?? 'ok';
   if (answer === 'down') return 'down';
+  if (answer === 'hang') return hang(signal);
   if (typeof answer === 'number') return failWith(answer);
   const raw = (JSON.parse(req.body) as Record<string, unknown>).refreshToken;
   const token = typeof raw === 'string' ? raw : '';
@@ -196,7 +209,7 @@ async function serve(
   const path = req.url.slice(s.apiOrigin.length);
   let out: Response | 'down';
   if (path === '/v1/auth/mobile/token') out = await tokenRoute(s, req);
-  else if (path === '/v1/auth/mobile/refresh') out = await refreshRoute(s, req);
+  else if (path === '/v1/auth/mobile/refresh') out = await refreshRoute(s, req, init?.signal);
   else out = bearerRoute(s, req, path);
   if (out === 'down') throw new TypeError('Network request failed');
   return out;

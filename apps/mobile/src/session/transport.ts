@@ -28,6 +28,23 @@ class TransientError extends Error {
   }
 }
 
+/** A call to a host other than the API's: refused before anything is sent. */
+export class ForeignOriginError extends Error {
+  constructor() {
+    super('not the API origin');
+    this.name = 'ForeignOriginError';
+  }
+}
+
+function sameOrigin(url: string | URL | Request, apiOrigin: string): boolean {
+  const raw = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+  try {
+    return apiOrigin !== '' && new URL(raw).origin === apiOrigin;
+  } catch {
+    return false;
+  }
+}
+
 const UNAUTHENTICATED = JSON.stringify({
   error: { code: 'unauthenticated', message: 'signed out', traceId: '0'.repeat(32) },
 });
@@ -74,6 +91,8 @@ export function createBearerTransport(input: {
   const sender =
     (grant: string | undefined) =>
     async (url: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      // The token and grant go only to the API's own origin, never to a storage URL or redirect.
+      if (!sameOrigin(url, config.apiOrigin)) throw new ForeignOriginError();
       const got = await keeper.bearer();
       if ('refused' in got) return refused(got.refused);
       const first = await ports.fetch(url, withToken(init, got.token, grant));

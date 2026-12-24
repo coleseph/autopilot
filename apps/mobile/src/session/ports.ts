@@ -60,6 +60,8 @@ export interface FirstRun {
 export interface Clock {
   now(): number;
   sleep(ms: number): Promise<void>;
+  /** Calls `fire` after `ms` unless the returned cancel runs first (setTimeout on the phone). */
+  timeout(ms: number, fire: () => void): () => void;
 }
 
 export interface SessionPorts {
