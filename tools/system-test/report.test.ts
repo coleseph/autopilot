@@ -83,4 +83,18 @@ describe('system test report (T-728 D11)', () => {
     expect(over.stderr).toContain('over the 600.0 s budget');
     expect(run('soon').status).toBe(2);
   });
+
+  it('fails a run that printed no step timings, so a skipped journey cannot pass', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'system-report-'));
+    dirs.push(dir);
+    const log = join(dir, 'run.log');
+    writeFileSync(log, ' ↓ tools/system-test/journey.system.test.ts (5 tests | 5 skipped)\n');
+    const res = spawnSync(
+      process.execPath,
+      ['--experimental-strip-types', SCRIPT, log, dir, '1000'],
+      { encoding: 'utf8', env: { PATH: process.env.PATH ?? '' }, timeout: 20_000 },
+    );
+    expect(res.status).toBe(1);
+    expect(res.stderr).toContain('no journey step ran');
+  });
 });

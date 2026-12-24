@@ -18,6 +18,9 @@ import { startSystemStack, type SystemStack } from './stack.js';
 import { step, timings, waitFor } from './wait.js';
 
 const BASE = process.env['DATABASE_URL'];
+// Locally the journey skips without a database; in CI a missing DATABASE_URL is a broken job.
+if (BASE === undefined && process.env['CI'] === 'true')
+  throw new Error('DATABASE_URL is unset in CI: the system journey would be skipped');
 const run = describe.runIf(BASE !== undefined);
 
 run('core journey (T-728)', () => {

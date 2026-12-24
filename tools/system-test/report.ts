@@ -10,7 +10,8 @@
  * - a Markdown table appended to $GITHUB_STEP_SUMMARY when that is set.
  *
  * It exits 1 when the run took longer than the budget (AC 4: under 10 minutes), so the budget is
- * asserted even when every test passed.
+ * asserted even when every test passed, and when no step printed a timing, so a journey that was
+ * skipped (for example DATABASE_URL unset) cannot pass the job.
  *
  *   node --experimental-strip-types tools/system-test/report.ts <run.log> <out-dir> <elapsed-ms>
  */
@@ -125,6 +126,10 @@ function main(argv: readonly string[]): number {
   const summary = process.env['GITHUB_STEP_SUMMARY'];
   if (summary !== undefined && summary !== '') appendFileSync(summary, md);
   process.stdout.write(md);
+  if (report.steps.length === 0) {
+    process.stderr.write('no journey step ran: the system test was skipped or failed in setup\n');
+    return 1;
+  }
   if (!report.withinBudget) {
     process.stderr.write(
       `system test took ${seconds(elapsedMs)}, over the ${seconds(report.budgetMs)} budget\n`,
