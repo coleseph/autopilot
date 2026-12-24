@@ -4,6 +4,7 @@
  * backed brief, a re-delivered outbox row runs once, a brief failure gives `partial`, another
  * user's application is skipped, and no fact or posting text reaches a DBOS checkpoint (TM-DB-06).
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { randomUUID } from 'node:crypto';
 import { insertInterviewItem, listStories, type DataAccess } from '@autopilot/db';
 import {
@@ -102,7 +103,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 prep pack workflow', () => {
     refusalCategory: null,
   });
   const gatewayWith = (reply: Reply) =>
-    createGateway({ transport: scripted(seen, reply), ledger: createMemoryLedger() });
+    createGateway({
+      consent: allowAllConsent(),
+      transport: scripted(seen, reply),
+      ledger: createMemoryLedger(),
+    });
 
   beforeAll(async () => {
     tdb = await createTestDatabase();

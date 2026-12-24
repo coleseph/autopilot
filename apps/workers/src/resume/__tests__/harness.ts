@@ -1,4 +1,5 @@
 /** Test wiring for the resume import workflow: fake file store, fake sandbox and a scripted model. */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { ImportKeyService, LocalKms } from '@autopilot/crypto';
 import type { DataAccess } from '@autopilot/db';
 import type { ParseResumeCase } from '@autopilot/evals';
@@ -64,7 +65,11 @@ export function harness(
         Promise.resolve(
           opts.extract ?? { ok: true, text: c.raw, pages: 1, extractorVersion: 'test-extractor' },
         ),
-      gateway: createGateway({ transport, ledger: createMemoryLedger() }),
+      gateway: createGateway({
+        consent: allowAllConsent(),
+        transport,
+        ledger: createMemoryLedger(),
+      }),
     },
   };
 }
