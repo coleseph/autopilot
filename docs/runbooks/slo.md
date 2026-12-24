@@ -85,6 +85,18 @@ Every alarm name is `autopilot-<env>-<id>`. Its description links to the line be
   logs (the mirror may be down or rate limiting the task); restarting the scanner task pulls a fresh
   one. With no data at all, check the workers are up and `CLAMD_HOST` is set; an unreachable clamd
   also raises `scan-failures`.
+- `csp-violations-sustained`: browsers reported 25 or more Content-Security-Policy violations in
+  each of three 5-minute periods (`web.csp.violations`, by `csp_directive`; reports reach
+  `POST /v1/csp-report` on the API host through the CSP `report-uri`). The API logs one
+  `csp_violation` line per report with the directive, the blocked origin (or `inline`, `eval`,
+  `data`, `blob`, `browser-extension`) and the page path with ids replaced; nothing else of the
+  report is kept. A blocked origin that is not ours on a script directive is a possible injection:
+  treat it as an incident (`incident-response.md`). Our own origin or `inline` right after a deploy
+  is a regression in the nonce or the new script: roll back. `browser-extension` blocks come from
+  visitors' own extensions and are noise; one extension can raise the alarm on its own, so look at
+  the blocked column before paging anyone. The route is public, so anyone can post forged
+  reports from many addresses and trip this alarm: check the directive mix and the blocked origins
+  against what a real violation would look like before acting.
 - `api-latency-standard`: the p95 of standard API routes is over 800 ms in 3 of 5 minutes. Check
   dashboard row 2 (p95 by route) for the slow route, then the database (`db-hot-paths.md`).
 - `api-latency-llm`: the p95 of model routes is over 20 s in 3 of 5 minutes. Check the provider

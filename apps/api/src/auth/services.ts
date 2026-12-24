@@ -1,5 +1,5 @@
 /** Wiring record for the auth module (T-103 section 2). Built once at startup, or by tests. */
-import type { DeviceSummary } from '@autopilot/contracts';
+import type { DevicePublicJwk, DeviceSummary } from '@autopilot/contracts';
 import type { AccountStatus } from '@autopilot/db';
 import type { DeviceStore } from './devices.js';
 import type { ExtensionVersionGate } from './extension-version.js';
@@ -36,6 +36,8 @@ export interface IdentityStore {
    * Null when the user row is gone or marked deleted.
    */
   accountStatus(userId: string): Promise<AccountStatus | null>;
+  /** The provider user id of our user, or null when the row is gone (T-906: phone session routes). */
+  providerUserIdOf(userId: string): Promise<string | null>;
 }
 
 export type RotateOutcome =
@@ -44,12 +46,27 @@ export type RotateOutcome =
       readonly userId: string;
       readonly pairingId: string;
       readonly familyId: string;
+      /** A T-910 late retry: ms since the presented token was first used. */
+      readonly lateRetryGapMs?: number;
     }
   | { readonly kind: 'reuse'; readonly userId: string; readonly pairingId: string }
   | { readonly kind: 'invalid' };
 
+/** Which client a pairing belongs to (T-901). Both live in extension_pairings. */
+export type PairingAudience = 'extension' | 'mobile';
+
+/** A phone's hardware key (T-901 T2b): its public JWK and RFC 7638 thumbprint. */
+export interface DeviceKey {
+  readonly jwk: DevicePublicJwk;
+  readonly thumbprint: string;
+}
+
 export interface PairingStore {
   create(input: {
+    /** Defaults to 'extension'. */
+    audience?: PairingAudience;
+    /** Required for, and only for, a mobile pairing. */
+    deviceKey?: DeviceKey;
     userId: string;
     deviceLabel: string;
     /** From the extension (T-726). Revokes the same user's older pairing of this install, atomically. */
@@ -57,19 +74,32 @@ export interface PairingStore {
     tokenHash: Uint8Array;
   }): Promise<{ pairingId: string; familyId: string; replaced: readonly string[] }>;
   rotate(input: {
+    /** The endpoint's audience: a token of another audience is invalid there. Defaults to 'extension'. */
+    audience?: PairingAudience;
     userId: string;
     presentedHash: Uint8Array;
     nextHash: Uint8Array;
     /** Bulk revocation floor: a pairing created before it cannot refresh (T-510 CO-8). */
     notBefore?: Date | null;
+    /** T-910 section 5.3: device-bound tokens only, after the proof passed. */
+    lateRetry?: { readonly windowMs: number; readonly maxPerWindow: number };
   }): Promise<RotateOutcome>;
+  /**
+   * The device key a mobile refresh token is bound to, or null. Reads only: no lock, no write, so
+   * a request whose proof fails leaves the token as it was (T-901 T2b).
+   */
+  deviceKey(input: {
+    userId: string;
+    presentedHash: Uint8Array;
+  }): Promise<(DeviceKey & { readonly pairingId: string }) | null>;
   list(userId: string): Promise<DeviceSummary[]>;
   /**
    * The owner check for a device route, inside the route's own user transaction (`tx`): opens no
    * other, since user transactions do not nest (T-728).
    */
   ownsInTx(tx: object, userId: string, pairingId: string): Promise<boolean>;
-  revoke(userId: string, pairingId: string): Promise<boolean>;
+  /** The revoked pairing's audience, so it is denied and audited as its own kind; null if none. */
+  revoke(userId: string, pairingId: string): Promise<PairingAudience | null>;
   isActive(userId: string, pairingId: string): Promise<boolean>;
 }
 
@@ -84,8 +114,10 @@ export interface AuthServices {
   readonly secrets: AuthSecrets;
   readonly signer: TokenSigner;
   readonly verifierKeys: TokenVerifierKeys;
-  /** `iss` of extension access tokens. */
+  /** `iss` of extension access tokens, and the API's public origin; mobile tokens use `<issuer>/mobile`. */
   readonly issuer: string;
+  /** Exact claimed-HTTPS app links a mobile pairing may return to (T-901 T7). Empty: mobile pairing is off. */
+  readonly mobileRedirectUris?: readonly string[];
   /** Where the provider sends the browser back: the web app's /auth/callback, which calls the API. */
   readonly redirectUri: string;
   readonly now: Clock;
@@ -98,3 +130,7 @@ export interface AuthServices {
 }
 
 export const EXTENSION_AUDIENCE = 'autopilot-extension';
+/** `aud` of mobile access tokens (T-901 T1). */
+export const MOBILE_AUDIENCE = 'autopilot-mobile';
+/** `aud` of mobile step-up grants (T-901 section 2.1): never accepted as an access token. */
+export const MOBILE_STEP_UP_AUDIENCE = 'autopilot-mobile-step-up';

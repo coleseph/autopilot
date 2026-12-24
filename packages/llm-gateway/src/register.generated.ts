@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'ba6ba3489daa3bc5c63cc65cd6a57aee47d0159f47d0f780fbf3faa707810a99';
+export const REGISTER_HASH = '51a8fe5408c2d054aa906d9210a27fbecaaf6e59c54d82d6b774373fd5b74d91';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -378,7 +378,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'export_jobs.user_id': { cls: 'S1', flags: '' },
   'extension_pairings.audience': { cls: 'S1', flags: '' },
   'extension_pairings.created_at': { cls: 'S1', flags: '' },
+  'extension_pairings.device_key_thumbprint': { cls: 'S2', flags: '' },
   'extension_pairings.device_label': { cls: 'S2', flags: '' },
+  'extension_pairings.device_public_jwk': { cls: 'S2', flags: '' },
   'extension_pairings.expires_at': { cls: 'S1', flags: '' },
   'extension_pairings.id': { cls: 'S1', flags: '' },
   'extension_pairings.installation_id': { cls: 'S1', flags: '' },
@@ -746,6 +748,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'outbox.payload': { cls: 'S1', flags: '' },
   'outbox.status': { cls: 'S0', flags: '' },
   'outbox.topic': { cls: 'S0', flags: '' },
+  'outbox.trace_id': { cls: 'S0', flags: '' },
   'outbox.updated_at': { cls: 'S0', flags: '' },
   'outbox.user_id': { cls: 'S1', flags: '' },
   'outcome_facts.application_id': { cls: 'S1', flags: '' },
@@ -1153,6 +1156,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'user_settings.timezone': { cls: 'S1', flags: '' },
   'user_settings.updated_at': { cls: 'S1', flags: '' },
   'user_settings.user_id': { cls: 'S1', flags: '' },
+  'users.ai_consent': { cls: 'S1', flags: '' },
+  'users.ai_consent_at': { cls: 'S1', flags: '' },
+  'users.ai_consent_version': { cls: 'S1', flags: '' },
   'users.auth_link_pending': { cls: 'S1', flags: '' },
   'users.created_at': { cls: 'S1', flags: '' },
   'users.dek_version': { cls: 'S1', flags: '' },

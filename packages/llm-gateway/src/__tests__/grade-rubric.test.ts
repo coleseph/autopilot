@@ -1,10 +1,14 @@
 /** gradeRubric: the offline eval judge route (T-113). */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
+import { allowAllConsent } from '../testing.js';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { GradeRubricOutput, gradeRubric, judgementMatchesRubric } from '../routes/grade-rubric.js';
 import { fakeTransport, reply } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const input = { rubric: 'tone: 5 = specific', reference: '{}', candidate: '{"body":"hi"}' };
 
 describe('gradeRubric route', () => {
@@ -49,7 +53,11 @@ describe('gradeRubric route', () => {
     const transport = fakeTransport(() =>
       reply({ criteria: [{ id: 'tone', score: 5 }], approved: true }),
     );
-    const gateway = createGateway({ transport, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createMemoryLedger(),
+    });
     await expect(gateway.run(gradeRubric, { userId: null }, input)).rejects.toMatchObject({
       code: 'schema_invalid',
     });

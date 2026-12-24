@@ -3,10 +3,13 @@ import {
   clientBucket,
   DEFAULT_BODY_LIMIT_BYTES,
   EXTENSION_VERSION_HEADER,
+  MOBILE_PROOF_HEADER,
+  MOBILE_PROOF_PATHS,
   EXTERNAL_BEARER_PATHS,
   MAX_BODY_LIMIT_BYTES,
   PUBLIC_PATH_ALLOWLIST,
   RAW_BODY_PATHS,
+  REPORT_BODY_PATHS,
   SENSITIVE_FIELD_NAMES,
   type RouteContract,
 } from '@autopilot/contracts';
@@ -38,6 +41,8 @@ const RATE_LIMITS = {
   render: { max: 10, timeWindow: '1 minute' },
   /** Posting reports (CO-16): a person reports a handful of postings, never dozens. */
   report: { max: 20, timeWindow: '1 hour' },
+  /** CSP violation reports (T-804): a page can fire many at once; per IP, anonymous, tiny bodies. */
+  csp: { max: 30, timeWindow: '1 minute' },
 } as const;
 
 type Shape<S> = S extends z.ZodType ? z.output<S> : undefined;
@@ -56,6 +61,8 @@ export interface HandlerContext<C extends RouteContract> {
   userAgent: string;
   /** The browser extension's claimed version header (T-510 CO-8), or undefined. */
   extensionVersion: string | undefined;
+  /** The mobile refresh proof header, only on MOBILE_PROOF_PATHS (T-901 T2b); undefined elsewhere. */
+  mobileProof: string | undefined;
   /**
    * The raw Authorization header, only on EXTERNAL_BEARER_PATHS (public routes that verify a
    * third party's token themselves); undefined on every other route.
@@ -100,16 +107,17 @@ function validate(contract: RouteContract, app: FastifyInstance): void {
   if (!kind || !['public', 'authenticated', 'owner', 'system'].includes(kind))
     fail('missing authz declaration');
   const { auth } = contract;
-  // Rule 8 (T-103): the extension cannot step up, so a step-up route must be web-only.
+  // Rule 8 (T-103, T-901 section 2.1): the extension cannot step up. A step-up route allows web, and
+  // may allow mobile, which steps up only through its pairing-bound browser grant (X-AP-Step-Up).
   if (
     contract.stepUp &&
     !(
       (auth.kind === 'authenticated' || auth.kind === 'owner') &&
-      auth.audiences.length === 1 &&
-      auth.audiences[0] === 'web'
+      auth.audiences.includes('web') &&
+      auth.audiences.every((a) => a === 'web' || a === 'mobile')
     )
   ) {
-    fail('stepUp routes must allow only the web audience');
+    fail('stepUp routes must allow the web audience and otherwise only mobile');
   }
   if (
     (EXTERNAL_BEARER_PATHS as readonly string[]).includes(contract.path) &&
@@ -178,6 +186,9 @@ export function defineRoute<const C extends RouteContract>(
   const rawHeader = Object.hasOwn(RAW_BODY_PATHS, contract.path)
     ? RAW_BODY_PATHS[contract.path as keyof typeof RAW_BODY_PATHS]
     : null;
+  const reportTypes: readonly string[] | null = Object.hasOwn(REPORT_BODY_PATHS, contract.path)
+    ? REPORT_BODY_PATHS[contract.path as keyof typeof REPORT_BODY_PATHS]
+    : null;
   const run = async (req: FastifyRequest, reply: FastifyReply) => {
     const principal = req.principal;
     const base = {
@@ -191,8 +202,14 @@ export function defineRoute<const C extends RouteContract>(
       cookies: parseCookies(req.headers.cookie),
       userAgent: req.client.ua,
       extensionVersion: singleHeader(req.headers[EXTENSION_VERSION_HEADER]),
+      mobileProof: (MOBILE_PROOF_PATHS as readonly string[]).includes(contract.path)
+        ? singleHeader(req.headers[MOBILE_PROOF_HEADER])
+        : undefined,
       authorization: externalBearer ? req.headers.authorization : undefined,
-      rawBody: rawHeader !== null && Buffer.isBuffer(req.body) ? req.body : undefined,
+      rawBody:
+        (rawHeader !== null || reportTypes !== null) && Buffer.isBuffer(req.body)
+          ? req.body
+          : undefined,
       signature: rawHeader !== null ? singleHeader(req.headers[rawHeader]) : undefined,
       setCookie: (name: string, value: string, options?: CookieOptions) => {
         req.pendingCookies.push({ name, value, options: options ?? {} });
@@ -229,9 +246,10 @@ export function defineRoute<const C extends RouteContract>(
               throw new AppError('not_found', 'Not found');
             }
           }
-          // T-705 D6: a signed-in web request marks the user active (at most one write per UTC day).
-          // Extension calls do not: an installed extension polling is not the user being active.
-          if (principal.audience === 'web')
+          // T-705 D6: a signed-in web or app request marks the user active (at most one write per
+          // UTC day; T-906: the app plans no background calls). Extension calls do not: an
+          // installed extension polling is not the user being active.
+          if (principal.audience === 'web' || principal.audience === 'mobile')
             await app.autopilot.db.markActive?.(tx, principal.userId);
           return impl.handler({ ...base, tx });
         });
@@ -295,16 +313,18 @@ export function defineRoute<const C extends RouteContract>(
       },
       handler: run,
     });
-  if (rawHeader === null) {
+  if (rawHeader === null && reportTypes === null) {
     register(app);
     return;
   }
   // Encapsulated so the buffer parser applies to this route only; every other route keeps JSON.
   void app.register((child, _opts, done) => {
     child.removeAllContentTypeParsers();
-    child.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_req, body, next) => {
-      next(null, body);
-    });
+    for (const type of reportTypes ?? ['application/json']) {
+      child.addContentTypeParser(type, { parseAs: 'buffer' }, (_req, body, next) => {
+        next(null, body);
+      });
+    }
     register(child);
     done();
   });

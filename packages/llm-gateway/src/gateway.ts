@@ -3,7 +3,7 @@
  *
  * run(route, ctx, input):
  *   1. strict-validate input against the route's declared fields (unknown keys rejected)
- *   2. user-less calls only for all-S0 routes
+ *   2. user-less calls only for all-S0 routes; a call with a user needs that user's AI consent (T-924)
  *   3. response cache lookup (shared only for all-S0 routes, otherwise keyed by user)
  *   4. budget hold for the worst-case cost (atomic across processes with the database store);
  *      fail closed; over-budget writes a ledger row. The hold is settled with the real cost, or
@@ -13,7 +13,7 @@
  *   6. refusal / truncation / schema checks, each a typed error with a ledger row
  *   7. ledger row with tokens and cost; cache store
  */
-import { currentTraceId, type Logger } from '@autopilot/observability';
+import { currentOrigin, type Logger } from '@autopilot/observability';
 import {
   DEFAULT_LIMITS,
   createMemoryBudget,
@@ -25,6 +25,7 @@ import {
   type RouteSpendCounter,
 } from './budget.js';
 import { cacheKey, type ResponseCache } from './cache.js';
+import { requireConsent, type ConsentPort } from './consent.js';
 import { LlmGatewayError, type LlmErrorCode } from './errors.js';
 import type { LedgerOutcome, LedgerStore } from './ledger.js';
 import { costOf, estimateTokens, worstCaseMicros, type TokenUsage } from './models.js';
@@ -57,6 +58,12 @@ export { fixtureKeyFor };
 
 export interface GatewayDeps {
   readonly transport: ModelTransport;
+  /**
+   * Consent to AI data use (T-924), required: a call with a `userId` is refused unless the user
+   * granted at the current version. Production passes `createDbConsent`; tests pass the doubles in
+   * `./testing`.
+   */
+  readonly consent: ConsentPort;
   readonly ledger: LedgerStore;
   readonly limits?: BudgetLimits;
   /**
@@ -67,8 +74,8 @@ export interface GatewayDeps {
   /** Route spend for the default in-process budget store only. */
   readonly routeSpend?: RouteSpendCounter;
   readonly cache?: ResponseCache;
-  /** Current trace id; defaults to T-105's `currentTraceId` (null outside a span). */
-  readonly traceId?: () => string | null;
+  /** Current trace id; defaults to the origin in scope and throws without one (T-805). */
+  readonly traceId?: () => string;
   readonly now?: () => Date;
   /** Provider failure handling (T-712). One gateway per process shares one breaker and limiter. */
   readonly retry?: RetryPolicy;
@@ -373,7 +380,7 @@ export function createGateway(deps: GatewayDeps): Gateway & BatchGateway {
         routeSpend: deps.routeSpend ?? createMemoryRouteSpend(),
       }),
     cache: deps.cache,
-    traceId: deps.traceId ?? currentTraceId,
+    traceId: deps.traceId ?? (() => currentOrigin().traceId),
     now: deps.now ?? (() => new Date()),
     retry: deps.retry ?? DEFAULT_RETRY,
     breaker: deps.breaker ?? createBreaker(),
@@ -389,7 +396,12 @@ export function createGateway(deps: GatewayDeps): Gateway & BatchGateway {
     settleRetryMs: deps.settleRetryMs ?? 5_000,
   };
   return {
-    run: async (route, ctx, input) => execute(prepare(rt, route, ctx, input)),
+    run: async (route, ctx, input) => {
+      const call = prepare(rt, route, ctx, input);
+      // After the input and user-less checks, before the cache, the budget and the transport.
+      if (ctx.userId !== null) await requireConsent(deps.consent, ctx.userId, route.name);
+      return execute(call);
+    },
     submitBatch: (route, items) => submitBatch(rt, route, items),
     collectBatch: (route, handle) => collectBatch(rt, route, handle),
     cancelBatch: (route, handle) => cancelBatch(rt, route, handle),

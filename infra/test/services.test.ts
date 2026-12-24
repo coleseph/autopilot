@@ -389,6 +389,12 @@ describe('services stack', { timeout: 60_000 }, () => {
       reviewerFunction: 'autopilot-dev-reviewer',
       dbAuditLogGroup: '/aws/rds/instance/x/postgresql',
       notifyKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/notify',
+      kv: {
+        endpoint: 'autopilot-dev-kv-abc123.serverless.use1.cache.amazonaws.com:6379',
+        cacheName: 'autopilot-dev-kv',
+        apiUser: 'autopilot-dev-api',
+        workersUser: 'autopilot-dev-workers',
+      },
       version: 'abcdef123456',
     };
     const notify = {
@@ -419,6 +425,8 @@ describe('services stack', { timeout: 60_000 }, () => {
       NOTIFY_KEYS: `1:${b64}`,
       EMAIL_FINGERPRINT_KEYS: `1:${b64}`,
       CLIENT_ASSERTION_KEYS: `1:${b64}`,
+      KV_KEY_SECRET: distinct(20),
+      CRAWL_KV_KEY_SECRET: distinct(21),
       GOOGLE_OAUTH_CLIENT_SECRET: 'g'.repeat(24),
     };
     const gmail = {
@@ -450,6 +458,47 @@ describe('services stack', { timeout: 60_000 }, () => {
     it('api', () => {
       expect(() => loadBootConfig(envOf('api'))).not.toThrow();
     });
+    it('T-810: only the API gets the shared KV store, over TLS as its own cache user', () => {
+      const api = loadBootConfig(envOf('api'));
+      expect(api.KV_URL).toBe(
+        'rediss://autopilot-dev-kv-abc123.serverless.use1.cache.amazonaws.com:6379',
+      );
+      expect(api.KV_USER).toBe('autopilot-dev-api');
+      expect(api.KV_CACHE_NAME).toBe('autopilot-dev-kv');
+      expect(secretEnvFor('api', { notify: false, gmail: false })).toContainEqual({
+        secret: 'kv-key-secret',
+        name: 'KV_KEY_SECRET',
+      });
+      for (const svc of ['workers', 'privacyWorkers', 'gmailWorkers', 'admin', 'web'] as const) {
+        const names = secretEnvFor(svc, { notify: true, gmail: true }).map((f) => f.secret);
+        expect(names, svc).not.toContain('kv-key-secret');
+      }
+      for (const svc of ['workers', 'privacyWorkers', 'admin'] as const)
+        expect(Object.keys(envOf(svc)), svc).not.toContain('KV_URL');
+    });
+    it('T-810: only the general workers get the crawl store, over TLS as their own cache user', () => {
+      const workers = loadWorkerConfig(envOf('workers'));
+      expect(workers.CRAWL_KV_URL).toBe(
+        'rediss://autopilot-dev-kv-abc123.serverless.use1.cache.amazonaws.com:6379',
+      );
+      expect(workers.CRAWL_KV_USER).toBe('autopilot-dev-workers');
+      expect(workers.CRAWL_KV_CACHE_NAME).toBe('autopilot-dev-kv');
+      expect(workers.CRAWL_KV_KEY_SECRET).toBe(distinct(21));
+      expect(secretEnvFor('workers', { notify: false, gmail: false })).toContainEqual({
+        secret: 'crawl-key-secret',
+        name: 'CRAWL_KV_KEY_SECRET',
+      });
+      // The workers never get the API's store or key, and nobody else gets the crawl store.
+      expect(Object.keys(envOf('workers'))).not.toContain('KV_URL');
+      expect(Object.keys(envOf('workers'))).not.toContain('KV_KEY_SECRET');
+      for (const svc of ['api', 'privacyWorkers', 'gmailWorkers', 'admin', 'web'] as const) {
+        const names = secretEnvFor(svc, { notify: true, gmail: true }).map((f) => f.secret);
+        expect(names, svc).not.toContain('crawl-key-secret');
+      }
+      for (const svc of ['api', 'privacyWorkers', 'admin'] as const)
+        expect(Object.keys(envOf(svc)), svc).not.toContain('CRAWL_KV_URL');
+      expect(Object.keys(envOf('gmailWorkers', false, true))).not.toContain('CRAWL_KV_URL');
+    });
     it('each worker role leases twice its most tasks in executor slots (T-702, CO-18)', () => {
       expect(envOf('workers').WORKER_MAX_SLOTS).toBe('8');
       expect(envOf('privacyWorkers').WORKER_MAX_SLOTS).toBe('2');
@@ -468,6 +517,34 @@ describe('services stack', { timeout: 60_000 }, () => {
       expect(user(envOf('privacyWorkers'))).toBe(DB_LOGIN_BY_SERVICE.privacyWorkers);
       expect(user(envOf('gmailWorkers', false, true))).toBe(DB_LOGIN_BY_SERVICE.gmailWorkers);
       expect(user(envOf('admin'))).toBe(DB_LOGIN_BY_SERVICE.admin);
+    });
+    it('T-902: the API and the web get the same phone return links, and the web the app-link ids', () => {
+      const link = 'https://app.dev.example.test/m/callback';
+      const mobile = {
+        ...inputs,
+        config: {
+          ...config,
+          services: {
+            ...config.services,
+            mobileRedirectUris: link,
+            mobileIosTeamId: 'ABCDE12345',
+            mobileAndroidCertSha256: 'AB:CD',
+          },
+        },
+      };
+      const api = plainEnvironment('api', mobile);
+      const web = plainEnvironment('web', mobile);
+      expect(api.MOBILE_REDIRECT_URIS).toBe(link);
+      expect(web.MOBILE_REDIRECT_URIS).toBe(link);
+      expect(web.MOBILE_IOS_TEAM_ID).toBe('ABCDE12345');
+      expect(web.MOBILE_ANDROID_CERT_SHA256).toBe('AB:CD');
+      expect(api.MOBILE_IOS_TEAM_ID).toBeUndefined();
+      expect(
+        loadBootConfig({ ...envOf('api'), MOBILE_REDIRECT_URIS: link }).MOBILE_REDIRECT_URIS,
+      ).toEqual([link]);
+      // Unset context leaves both out: mobile stays off outside prod.
+      expect(plainEnvironment('api', inputs).MOBILE_REDIRECT_URIS).toBeUndefined();
+      expect(plainEnvironment('web', inputs).MOBILE_REDIRECT_URIS).toBeUndefined();
     });
     it('T-510: test for ASVS V3.7.2 web pins export download links to the bucket host the API signs for', () => {
       const web = plainEnvironment('web', inputs);

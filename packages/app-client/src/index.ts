@@ -1,4 +1,5 @@
 export { fail, ok, reasonOf, type FailureReason, type Outcome } from './outcome.js';
+export type { Call } from './call.js';
 export { run } from './run.js';
 export {
   ForeignGrantError,

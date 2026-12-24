@@ -14,8 +14,9 @@
  * still untrusted data, so it is only ever embedded, never interpreted.
  */
 import { createHash } from 'node:crypto';
-import { currentTraceId } from '@autopilot/observability';
+import { currentOrigin } from '@autopilot/observability';
 import { DEFAULT_LIMITS, utcDayStart, type BudgetLimits } from './budget.js';
+import { requireConsent, type ConsentPort } from './consent.js';
 import { LlmGatewayError } from './errors.js';
 import { assertLlmSafe, type FieldSource } from './fields.js';
 import type { LedgerOutcome, LedgerStore } from './ledger.js';
@@ -205,9 +206,11 @@ export function selectEmbeddingTransport(
 
 export interface EmbedderDeps {
   readonly transport: EmbeddingTransport;
+  /** Consent to AI data use (T-924), required. Voyage receives user text, so it is gated like a model. */
+  readonly consent: ConsentPort;
   readonly ledger: LedgerStore;
   readonly limits?: BudgetLimits;
-  readonly traceId?: () => string | null;
+  readonly traceId?: () => string;
   readonly now?: () => Date;
 }
 
@@ -233,7 +236,7 @@ export interface Embedder {
 
 export function createEmbedder(deps: EmbedderDeps): Embedder {
   const limits = deps.limits ?? DEFAULT_LIMITS;
-  const traceId = deps.traceId ?? currentTraceId;
+  const traceId = deps.traceId ?? (() => currentOrigin().traceId);
   const now = deps.now ?? (() => new Date());
 
   const record = async (
@@ -286,6 +289,9 @@ export function createEmbedder(deps: EmbedderDeps): Embedder {
       if (texts.some((t) => t.trim() === '')) {
         throw new LlmGatewayError('input_invalid', 'cannot embed empty text', 'embed');
       }
+      // Before the budget read and the provider call (T-924). Only the public job-text kind may run
+      // without a user, and it sends no user data.
+      if (ctx.userId !== null) await requireConsent(deps.consent, ctx.userId, 'embed');
       const clipped = texts.map((t) => t.slice(0, EMBED_MAX_CHARS));
       const vectors: (readonly number[])[] = [];
       let tokens = 0;

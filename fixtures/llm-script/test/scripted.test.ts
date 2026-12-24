@@ -2,6 +2,7 @@
  * The scripted transport and responders (T-728 D12 amendment), run through the real gateway so
  * output schemas, the ledger and the provenance validator all apply as they do to a model.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   assembleTailoredResume,
   findResumeName,
@@ -22,9 +23,12 @@ import {
   tailorResume,
   type TransportRequest,
 } from '@autopilot/llm-gateway';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { createScriptedTransport, createSystemTestTransport, RESPONDERS } from '../src/index.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const USER = '0190f000-0000-7000-8000-00000000000a';
 const RESUME = [
   'Avery Example',
@@ -100,7 +104,11 @@ describe('scripted transport', () => {
 describe('parseResume responder', () => {
   it('produces a proposal the import validator keeps whole, at zero cost', async () => {
     const ledger = createMemoryLedger();
-    const gateway = createGateway({ transport: createSystemTestTransport(), ledger });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: createSystemTestTransport(),
+      ledger,
+    });
     const red = redactForModel(RESUME, findResumeName(RESUME)?.span);
     const res = await gateway.run(parseResume, { userId: USER }, { resume: red.text });
     const valid = validateProposal(res.output, red, RESUME);
@@ -169,7 +177,11 @@ describe('a responder that invents a claim', () => {
         skills: ['Kubernetes'],
       }),
     });
-    const gateway = createGateway({ transport: invent, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: invent,
+      ledger: createMemoryLedger(),
+    });
     const ctx: ProvenanceContext = {
       facts: [FACT],
       roles: [ROLE],

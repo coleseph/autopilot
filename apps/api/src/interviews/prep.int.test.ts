@@ -3,6 +3,7 @@
  * regeneration request and its daily limit, story edits and hiding, ownership (404, never 403) and
  * audit rows. Skipped when DATABASE_URL is unset.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { insertInterviewItem, savePrepPack, upsertStories, type DataAccess } from '@autopilot/db';
 import {
@@ -50,6 +51,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 prep pack routes (real Postgr
     return (
       (await data.withUserTx(A, (tx) =>
         insertInterviewItem(tx, {
+          trace: testTraceOrigin(),
           userId: A,
           emailEventId: ev,
           applicationId,

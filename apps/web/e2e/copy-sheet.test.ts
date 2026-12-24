@@ -47,7 +47,14 @@ describe('Manual-lane copy sheet (T-732 part 2)', () => {
           res.end(JSON.stringify(v));
         };
         if (url === '/v1/auth/me') {
-          json(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+          json(200, {
+            userId: USER,
+            audience: 'web',
+            stepUpFresh: false,
+            aiAllowed: false,
+            aiConsent: { ask: false, answer: 'declined', version: 1 },
+            linkPending: false,
+          });
         } else if (url === `/v1/applications/${APP}/copy-sheet`) {
           json(200, {
             applicationId: APP,

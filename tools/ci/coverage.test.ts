@@ -78,7 +78,7 @@ describe('parseCoverage and mergeCoverage', () => {
   });
 });
 
-describe('floors', () => {
+describe('floors (T-808 AC 1)', () => {
   it('fails a package below its floor and a package with no floor', () => {
     const m = mergeCoverage([parse(fileJson('packages/core/src/a.ts', [1, 0, 0, 0], [0, 0]))]);
     const errors = checkFloors(m, floors());
@@ -93,7 +93,7 @@ describe('floors', () => {
   });
 });
 
-describe('ratchet', () => {
+describe('ratchet (T-808 AC 2)', () => {
   const base = floors({ packages: { 'packages/core': { lines: 90, branches: 80 } } });
   it('rejects a lowered or removed floor', () => {
     const lowered = floors({ packages: { 'packages/core': { lines: 89, branches: 80 } } });
@@ -113,7 +113,7 @@ describe('ratchet', () => {
   });
 });
 
-describe('carriers', () => {
+describe('carriers (T-808 AC 3)', () => {
   const m = mergeCoverage([parse(fileJson('packages/db/src/a.ts', [1, 0, 0, 0], [1, 0]))]);
   const carriers = floors({ carriers: ['packages/db'] });
   it('requires 90 lines and 80 branches or a dated exception', () => {
@@ -154,7 +154,7 @@ describe('changed lines', () => {
     expect(m.get('docs/x.md')).toEqual([1, 2]);
   });
 
-  it('fails a PR that adds an untested 40-line module (AC 4)', () => {
+  it('fails a PR that adds an untested 40-line module (T-808 AC 4)', () => {
     const cov = parse(
       fileJson(
         'packages/core/src/fresh.ts',

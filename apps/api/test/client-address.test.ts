@@ -9,7 +9,7 @@ import {
   clientAssertionInput,
   type ClientAssertionPayload,
 } from '@autopilot/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { verifyAssertion } from '../src/routing/client';
 import { testApp, testConfig, warnings } from './helpers';
 
@@ -63,6 +63,37 @@ describe('T-802 the visitor address comes only from the web assertion', () => {
 
   it('ignores a forged or invalid assertion and attributes the caller to the address the proxy saw', async () => {
     const a = await app();
+    // The clock stands still on a whole second. On a moving clock the "31 s in the future" case
+    // was accepted about once in 15 runs: `ts` is whole seconds, so flooring now + 31 s drops up to
+    // 999 ms, and the time the earlier cases took came off the remaining margin, leaving it inside
+    // the 30 s window (CI unit job on #550, 2026-12-24).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-24T12:00:00.000Z'));
+    try {
+      await forgedCases(a);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reads the clock on each request, so a pinned test clock is the clock that judges (T-802)', async () => {
+    // registerClientResolution once captured the real Date.now at load, so the pinned clock above
+    // only moved the assertions: when real time sat within 30 s of the pin, "stale by 31 s" passed
+    // (#565, 2026-12-24 12:00Z). Pin far from today: an assertion made at the pinned time must pass.
+    const a = await app();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2031-06-01T00:00:00.000Z'));
+    try {
+      const header = assertion();
+      expect(await ipOf(a, { 'x-forwarded-for': ALB, [CLIENT_ASSERTION_HEADER]: header })).toBe(
+        '198.51.100.20',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  async function forgedCases(a: Awaited<ReturnType<typeof app>>): Promise<void> {
     const now = Date.now();
     const cases: Record<string, string> = {
       'bad mac': assertion({}, { key: Buffer.alloc(32, 1) }),
@@ -84,7 +115,7 @@ describe('T-802 the visitor address comes only from the web assertion', () => {
         await ipOf(a, { 'x-forwarded-for': ALB, [CLIENT_ASSERTION_HEADER]: header }),
         name,
       ).toBe(ALB);
-  });
+  }
 
   it('ignores two assertion headers and an oversized one', async () => {
     const a = await app();

@@ -71,12 +71,13 @@ import {
   createDevResumeReader,
   createDevScanStore,
   createLocalExtractor,
-  lazyDevObjectDir,
+  devObjects,
 } from './dev-objects.js';
 import { registerResumeImport, registerResumeImportPurge } from '../resume/index.js';
 import { registerGhostTimer } from '../workflows/ghost.js';
 import { registerReadyReminder } from '../workflows/ready-reminder.js';
 import {
+  buildConsent,
   buildModels,
   kmsFor,
   localOnly,
@@ -127,6 +128,7 @@ function buildVoice(ctx: WorkerCtx): VoiceDeps | undefined {
       s3,
       outputBucket: clean,
       kmsKeyId: cfg.KMS_OBJECTS_KEY_ID,
+      consent: buildConsent(ctx),
     }),
     audio: createS3AudioStore({
       client: s3,
@@ -192,21 +194,6 @@ function buildFilesScan(ctx: WorkerCtx) {
     }),
     limit: createLimiter(4),
   });
-}
-
-const devDirs = new WeakMap<WorkerCtx, ReturnType<typeof lazyDevObjectDir>>();
-
-/** T-728 D4: the dev/test object directory, opened once per process; undefined when not set. */
-function devObjects(ctx: WorkerCtx): ReturnType<typeof lazyDevObjectDir> | undefined {
-  const { DEV_OBJECT_DIR: root, FIXTURE_NETWORK_ORIGIN: origin } = ctx.cfg;
-  if (root === undefined || origin === undefined) return undefined;
-  localOnly(ctx, 'the dev object directory', 'dev-object-dir');
-  let dir = devDirs.get(ctx);
-  if (dir === undefined) {
-    dir = lazyDevObjectDir(root, origin);
-    devDirs.set(ctx, dir);
-  }
-  return dir;
 }
 
 /** T-508: plan sync from Stripe, the nightly reconcile and the hourly meter report. */

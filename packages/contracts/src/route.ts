@@ -1,9 +1,19 @@
 import type { z } from 'zod';
 
-export type Audience = 'web' | 'extension';
+/** `mobile` is the native app (T-901, ADR-0029): its own token audience, never a web session. */
+export type Audience = 'web' | 'extension' | 'mobile';
 export type ResourceKind = string;
 export type RateClass =
-  'default' | 'auth' | 'session' | 'upload' | 'llm' | 'optout' | 'render' | 'report' | 'none';
+  | 'default'
+  | 'auth'
+  | 'session'
+  | 'upload'
+  | 'llm'
+  | 'optout'
+  | 'render'
+  | 'report'
+  | 'csp'
+  | 'none';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Every route declares one; there is no default (T-108 section 2). */
@@ -12,6 +22,20 @@ export type AuthPolicy =
   | { kind: 'authenticated'; audiences: Audience[] }
   | { kind: 'owner'; audiences: Audience[]; resource: ResourceKind; idParam: string }
   | { kind: 'system'; reason: string };
+
+/**
+ * Opens one route to the phone app (T-906): the route's own web policy plus `mobile`. Used route by
+ * route, so each opened route says so on its own `auth:` line; the set must equal the routes the
+ * parity file marks for mobile (apps/api/test/mobile-routes.test.ts). Refuses a policy that does
+ * not already allow web, or already allows mobile, so it can only ever add mobile beside web.
+ */
+export function withMobile(policy: AuthPolicy): AuthPolicy {
+  if (policy.kind !== 'authenticated' && policy.kind !== 'owner')
+    throw new Error('withMobile: only signed-in policies can add mobile');
+  if (!policy.audiences.includes('web') || policy.audiences.includes('mobile'))
+    throw new Error('withMobile: the policy must allow web and not yet mobile');
+  return { ...policy, audiences: [...policy.audiences, 'mobile'] };
+}
 
 export interface RouteContract {
   id: string;
@@ -49,6 +73,8 @@ export const PUBLIC_PATH_ALLOWLIST = [
   '/v1/notify/unsubscribe',
   '/v1/webhooks/stripe',
   '/v1/internal/auto-attempt/*',
+  // T-804: browsers post CSP violation reports here without a session.
+  '/v1/csp-report',
 ] as const;
 
 /**
@@ -69,3 +95,13 @@ export const EXTERNAL_BEARER_PATHS = [
  * the handler receives the raw bytes and the named signature header, and verifies them itself.
  */
 export const RAW_BODY_PATHS = { '/v1/webhooks/stripe': 'stripe-signature' } as const;
+
+/**
+ * Public paths whose body is a browser report, not a client's JSON (T-804). Browsers send CSP
+ * reports as `application/csp-report` (report-uri) or `application/reports+json` (report-to), so
+ * these paths take those types as well as JSON. The body is read raw and never trusted: the
+ * handler keeps a few closed fields from it and drops the rest.
+ */
+export const REPORT_BODY_PATHS = {
+  '/v1/csp-report': ['application/json', 'application/csp-report', 'application/reports+json'],
+} as const;

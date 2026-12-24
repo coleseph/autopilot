@@ -3,7 +3,13 @@ import { defineConfig } from 'vitest/config';
 // Coverage instrumentation slows the compiler-based tests several times over (T-808).
 const coverageRun = process.argv.includes('--coverage');
 
-const exclude = ['**/node_modules/**', '**/dist/**', 'tools/boundaries/fixtures/**'];
+// apps/mobile runs on jest-expo (MD-10), never Vitest: pnpm test:mobile.
+const exclude = [
+  '**/node_modules/**',
+  '**/dist/**',
+  'tools/boundaries/fixtures/**',
+  'apps/mobile/**',
+];
 
 export default defineConfig({
   test: {
@@ -20,6 +26,8 @@ export default defineConfig({
         '**/test/**',
         '**/test-support/**',
         '**/fixtures/**',
+        // apps/mobile is measured by jest-expo, not Vitest, so it would read as 0% here (T-903).
+        'apps/mobile/**',
       ],
     },
     projects: [
@@ -28,6 +36,7 @@ export default defineConfig({
         oxc: { jsx: { runtime: 'automatic' } },
         test: {
           name: 'unit',
+          setupFiles: ['tools/test/otel-setup.ts'],
           testTimeout: coverageRun ? 60_000 : 5_000,
           include: ['**/*.test.{ts,tsx}'],
           exclude: [
@@ -38,7 +47,20 @@ export default defineConfig({
             'apps/web/e2e/**',
             '**/*.system.test.ts',
             'packages/app-client/**',
+            'infra/**',
           ],
+        },
+      },
+      {
+        // The infra tests synthesise the whole CDK app, often inside a test, which takes seconds on
+        // a busy runner: the same 60 s bound as infra/vitest.config.ts, which the infra job uses.
+        test: {
+          name: 'infra',
+          setupFiles: ['tools/test/otel-setup.ts'],
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
+          include: ['infra/**/*.test.ts'],
+          exclude,
         },
       },
       {
@@ -89,6 +111,7 @@ export default defineConfig({
         // Real Postgres 16 + pgvector via DATABASE_URL (docs/design/T-003.md section 7).
         test: {
           name: 'integration',
+          setupFiles: ['tools/test/otel-setup.ts'],
           include: ['**/*.int.test.ts'],
           exclude,
           pool: 'forks',

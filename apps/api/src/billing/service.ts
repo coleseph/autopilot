@@ -20,6 +20,7 @@ import type { Logger, UserTx } from '../deps';
 import type { BillingService } from './types';
 import type { StripeWebhookReceiver } from './webhook';
 
+import { currentOrigin } from '@autopilot/observability';
 const db = (tx: UserTx): Tx => tx as Tx;
 
 /** Product → Stripe price lookup key. Typed against the catalog, so an unsold key cannot appear. */
@@ -65,12 +66,12 @@ function checkoutFlow(o: BillingCheckoutOptions) {
       throw new AppError('unavailable', 'Billing is temporarily unavailable');
     }
   };
-  const sync = <T>(userId: string, reason: string, traceId: string, fn: (tx: Tx) => Promise<T>) =>
-    o.data.withSystemTx({ scope: 'billing_sync', userId, reason, traceId }, fn);
+  const sync = <T>(userId: string, reason: string, fn: (tx: Tx) => Promise<T>) =>
+    o.data.withSystemTx({ scope: 'billing_sync', userId, reason, trace: currentOrigin() }, fn);
 
   /** The linked customer, creating it in Stripe first when the user has none. */
-  async function customerFor(userId: string, traceId: string): Promise<string> {
-    const linked = await sync(userId, 'read billing customer', traceId, (tx) =>
+  async function customerFor(userId: string): Promise<string> {
+    const linked = await sync(userId, 'read billing customer', (tx) =>
       loadBillingCustomerId(tx, userId),
     );
     if (linked !== null) return linked;
@@ -78,20 +79,18 @@ function checkoutFlow(o: BillingCheckoutOptions) {
     const created = await viaStripe('create_customer', () =>
       o.stripe.createCustomer(userId, `autopilot:customer:${userId}`),
     );
-    return sync(userId, 'link billing customer', traceId, (tx) =>
-      linkBillingCustomer(tx, userId, created),
-    );
+    return sync(userId, 'link billing customer', (tx) => linkBillingCustomer(tx, userId, created));
   }
 
   return {
-    async checkout(userId: string, product: BillingProduct, traceId: string) {
+    async checkout(userId: string, product: BillingProduct) {
       const paid = await o.data.withUserTx(userId, async (tx) => {
         const e = await loadEntitlements(tx, userId);
         const sub = await loadGrantingSubscription(tx, userId, e.stripeSubscriptionId);
         return e.planKey !== 'free' || sub !== null;
       });
       if (paid) throw new AppError('conflict', 'This account already has a paid plan');
-      const customerId = await customerFor(userId, traceId);
+      const customerId = await customerFor(userId);
       // A double click within the same minute returns the same session.
       const minute = Math.floor(now().getTime() / 60_000);
       const url = await viaStripe('create_checkout', () =>
@@ -107,8 +106,8 @@ function checkoutFlow(o: BillingCheckoutOptions) {
       return { url };
     },
 
-    async portal(userId: string, traceId: string) {
-      const customerId = await sync(userId, 'open billing portal', traceId, async (tx) => {
+    async portal(userId: string) {
+      const customerId = await sync(userId, 'open billing portal', async (tx) => {
         const id = await loadBillingCustomerId(tx, userId);
         if (id !== null) {
           await writeAudit(tx, {
@@ -141,8 +140,8 @@ export function createBillingService(opts: BillingServiceOptions = {}): BillingS
       if (opts.webhook === undefined) throw new AppError('internal', 'Billing is not configured');
       await opts.webhook(rawBody, signature);
     },
-    checkout: (userId, product, traceId) => configured().checkout(userId, product, traceId),
-    portal: (userId, traceId) => configured().portal(userId, traceId),
+    checkout: (userId, product) => configured().checkout(userId, product),
+    portal: (userId) => configured().portal(userId),
     async get(tx, userId) {
       const t = db(tx);
       const e = await loadEntitlements(t, userId);

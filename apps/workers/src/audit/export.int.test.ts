@@ -13,7 +13,7 @@ import {
 import { createHash, randomUUID } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { AUDIT_EXPORT_LAG_ALARM_SECONDS } from '@autopilot/observability/alert-rules';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import {
   MAX_BODY_BYTES,
   MAX_ROWS,
@@ -23,6 +23,10 @@ import {
   type AuditSink,
 } from './export.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const cursor = { seq: 0, lastSha256: null, oldestPendingSeconds: 0 };
 const row = (i: number, text = 'x') => ({
   id: randomUUID(),
@@ -177,7 +181,7 @@ describe.skipIf(DATABASE_URL === undefined)('audit export job (CO-20)', () => {
         await sink.put(o);
         // Another writer advances the same cursor between this PUT and this writer's advance.
         await data.withSystemTx(
-          { scope: 'audit_export', reason: 'test other writer', traceId: randomUUID() },
+          { scope: 'audit_export', reason: 'test other writer', trace: testTraceOrigin() },
           (tx) =>
             advanceAuditExport(tx, {
               stream: 'audit',

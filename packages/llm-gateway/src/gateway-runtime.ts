@@ -26,7 +26,7 @@ export interface Runtime {
   readonly limits: BudgetLimits;
   readonly budget: BudgetStore;
   readonly cache: ResponseCache | undefined;
-  readonly traceId: () => string | null;
+  readonly traceId: () => string;
   readonly now: () => Date;
   readonly retry: RetryPolicy;
   readonly breaker: Breaker;

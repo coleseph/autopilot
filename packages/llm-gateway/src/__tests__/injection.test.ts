@@ -4,9 +4,10 @@
  * text must reach the model only inside a delimited block. Replay serves synthetic responses
  * today; T-113's nightly live eval records real ones against the same assertions.
  */
+import { allowAllConsent } from '../testing.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { createReplayTransport } from '../replay-transport.js';
@@ -19,6 +20,9 @@ import { parseResume } from '../routes/parse-resume.js';
 import { tailorResume } from '../routes/tailor-resume.js';
 import type { ModelTransport, TransportRequest } from '../transport.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const EVALS = new URL('../../evals/injection/', import.meta.url);
 const FIXTURES = fileURLToPath(new URL('../../fixtures', import.meta.url));
 const UNTRUSTED_ROUTES: LlmRoute<unknown>[] = [
@@ -69,7 +73,11 @@ describe('injection eval sets', () => {
           return replay.send(req);
         },
       };
-      const gateway = createGateway({ transport: spy, ledger: createMemoryLedger() });
+      const gateway = createGateway({
+        consent: allowAllConsent(),
+        transport: spy,
+        ledger: createMemoryLedger(),
+      });
       const userId = route.allS0 ? null : '0190f000-0000-7000-8000-00000000000a';
       const result = await gateway.run(route, { userId }, c.input);
       const text = JSON.stringify(result.output);

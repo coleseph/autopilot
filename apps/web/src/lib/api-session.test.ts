@@ -3,6 +3,7 @@ import { apiOrigin, sameOrigin } from './api-origin.js';
 import { fetchSession, forwardedCookies, SessionUnavailableError } from './api-session.js';
 
 const ID = '0190f000-0000-7000-8000-00000000000a';
+const ASK = { ask: true, answer: null, version: 1 };
 const json = (body: unknown, status = 200) =>
   Promise.resolve(
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }),
@@ -21,10 +22,17 @@ describe('fetchSession', () => {
           url: url instanceof URL ? url.href : typeof url === 'string' ? url : url.url,
           cookie: new Headers(init?.headers).get('cookie'),
         });
-        return json({ userId: ID, audience: 'web', stepUpFresh: false, linkPending: false });
+        return json({
+          userId: ID,
+          audience: 'web',
+          stepUpFresh: false,
+          aiAllowed: false,
+          aiConsent: ASK,
+          linkPending: false,
+        });
       },
     });
-    expect(session).toEqual({ userId: ID, linkPending: false });
+    expect(session).toEqual({ userId: ID, linkPending: false, aiAsk: true, aiAllowed: false });
     expect(seen).toEqual([
       {
         url: 'http://api.test:3001/v1/auth/me',
@@ -42,11 +50,19 @@ describe('fetchSession', () => {
           userId: ID,
           audience: 'web',
           stepUpFresh: false,
+          aiAllowed: false,
+          aiConsent: ASK,
           linkPending: false,
           displayName: 'Ada',
         }),
     });
-    expect(named).toEqual({ userId: ID, linkPending: false, displayName: 'Ada' });
+    expect(named).toEqual({
+      userId: ID,
+      linkPending: false,
+      aiAsk: true,
+      aiAllowed: false,
+      displayName: 'Ada',
+    });
     const bad = await fetchSession({
       apiOrigin: 'http://api.test',
       cookieHeader,
@@ -55,6 +71,8 @@ describe('fetchSession', () => {
           userId: ID,
           audience: 'web',
           stepUpFresh: false,
+          aiAllowed: false,
+          aiConsent: ASK,
           linkPending: false,
           displayName: '',
         }),
@@ -66,7 +84,15 @@ describe('fetchSession', () => {
     const session = await fetchSession({
       apiOrigin: 'http://api.test',
       cookieHeader,
-      fetch: () => json({ userId: ID, audience: 'web', stepUpFresh: false, linkPending: true }),
+      fetch: () =>
+        json({
+          userId: ID,
+          audience: 'web',
+          stepUpFresh: false,
+          aiAllowed: false,
+          aiConsent: ASK,
+          linkPending: true,
+        }),
     });
     expect(session?.linkPending).toBe(true);
   });
@@ -82,7 +108,14 @@ describe('fetchSession', () => {
       await fetchSession({
         ...base,
         fetch: () =>
-          json({ userId: ID, audience: 'extension', stepUpFresh: false, linkPending: false }),
+          json({
+            userId: ID,
+            audience: 'extension',
+            stepUpFresh: false,
+            aiAllowed: false,
+            aiConsent: ASK,
+            linkPending: false,
+          }),
       }),
     ).toBeNull();
   });

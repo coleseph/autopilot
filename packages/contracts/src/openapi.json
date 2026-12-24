@@ -309,8 +309,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/applications/{applicationId}": {
@@ -544,10 +544,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "application",
           "idParam": "applicationId"
         }
@@ -1360,10 +1360,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "application",
           "idParam": "applicationId"
         }
@@ -1556,10 +1556,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "application",
           "idParam": "applicationId"
         }
@@ -1609,10 +1609,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "application",
           "idParam": "applicationId"
         }
@@ -1685,10 +1685,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "application",
           "idParam": "applicationId"
         }
@@ -1760,10 +1760,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "application",
           "idParam": "applicationId"
         }
@@ -1822,10 +1822,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "application",
           "idParam": "applicationId"
         }
@@ -1944,10 +1944,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "application",
           "idParam": "applicationId"
         }
@@ -2006,10 +2006,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "application",
           "idParam": "applicationId"
         }
@@ -2079,8 +2079,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "extension"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "extension", "mobile"] }
       }
     },
     "/v1/experience/imports": {
@@ -2241,8 +2241,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/experience/imports/{importId}": {
@@ -2396,10 +2396,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "resume_import",
           "idParam": "importId"
         }
@@ -2677,8 +2677,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/experience/facts/{factId}/source": {
@@ -2744,10 +2744,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "experience_fact",
           "idParam": "factId"
         }
@@ -2858,10 +2858,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "experience_fact",
           "idParam": "factId"
         }
@@ -2901,10 +2901,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "experience_fact",
           "idParam": "factId"
         }
@@ -3030,8 +3030,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/experience/items": {
@@ -3251,8 +3251,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/experience/items/{itemId}": {
@@ -3483,10 +3483,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "experience_item",
           "idParam": "itemId"
         }
@@ -3526,10 +3526,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "experience_item",
           "idParam": "itemId"
         }
@@ -3598,8 +3598,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/files/{id}/complete": {
@@ -3645,10 +3645,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "file",
           "idParam": "id"
         }
@@ -3704,10 +3704,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "file",
           "idParam": "id"
         }
@@ -3866,8 +3866,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       },
       "delete": {
         "operationId": "inbox.gmail_disconnect",
@@ -3892,8 +3892,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/inbox/gmail/connect": {
@@ -4033,8 +4033,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/inbox/gmail/activity": {
@@ -4107,8 +4107,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/inbox/gmail/activity/{eventId}/undo": {
@@ -4150,8 +4150,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/webhooks/gmail": {
@@ -4517,8 +4517,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       },
       "post": {
         "operationId": "contacts.add",
@@ -4579,8 +4579,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/contacts/suppress": {
@@ -4626,8 +4626,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/optout": {
@@ -4927,8 +4927,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/practice/sessions/{sessionId}/answer": {
@@ -5117,10 +5117,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "practice_session",
           "idParam": "sessionId"
         }
@@ -5292,10 +5292,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "practice_session",
           "idParam": "sessionId"
         }
@@ -5335,10 +5335,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "practice_session",
           "idParam": "sessionId"
         }
@@ -5391,8 +5391,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/agents/actions": {
@@ -5510,8 +5510,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/agents/actions/{actionId}/approve": {
@@ -5557,10 +5557,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "agent_action",
           "idParam": "actionId"
         }
@@ -5609,10 +5609,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "agent_action",
           "idParam": "actionId"
         }
@@ -5686,10 +5686,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "agent_action",
           "idParam": "actionId"
         }
@@ -5841,8 +5841,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/insights/{insightId}/accept": {
@@ -5888,8 +5888,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/insights/{insightId}/dismiss": {
@@ -5935,8 +5935,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/practice/voice": {
@@ -5968,8 +5968,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/practice/voice/consent": {
@@ -6014,8 +6014,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/openapi.json": {
@@ -6174,8 +6174,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/needs-you/{itemId}/resolve": {
@@ -6250,10 +6250,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "needs_you_item",
           "idParam": "itemId"
         }
@@ -6392,8 +6392,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/interviews/{itemId}/schedule": {
@@ -6461,10 +6461,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "interview_item",
           "idParam": "itemId"
         }
@@ -6516,10 +6516,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "interview_item",
           "idParam": "itemId"
         }
@@ -6571,10 +6571,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "interview_item",
           "idParam": "itemId"
         }
@@ -6878,10 +6878,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "interview_item",
           "idParam": "itemId"
         }
@@ -6946,10 +6946,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "interview_item",
           "idParam": "itemId"
         }
@@ -7075,10 +7075,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "story",
           "idParam": "storyId"
         }
@@ -7127,10 +7127,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "story",
           "idParam": "storyId"
         }
@@ -7199,13 +7199,41 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "job",
           "idParam": "jobId"
         }
+      }
+    },
+    "/v1/csp-report": {
+      "post": {
+        "operationId": "csp.report",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
       }
     },
     "/v1/profiles/{profileId}/queue": {
@@ -7382,10 +7410,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "profile",
           "idParam": "profileId"
         }
@@ -7444,10 +7472,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "match",
           "idParam": "matchId"
         }
@@ -7522,10 +7550,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "match",
           "idParam": "matchId"
         }
@@ -7613,8 +7641,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/webhooks/stripe": {
@@ -7887,8 +7915,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       },
       "put": {
         "operationId": "notifications.setPrefs",
@@ -8005,8 +8033,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/notifications/vapid-public-key": {
@@ -8025,6 +8053,290 @@
                     }
                   },
                   "required": ["publicKey"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/ai-consent": {
+      "get": {
+        "operationId": "aiConsent.get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                    "disclosure": {
+                      "type": "object",
+                      "properties": {
+                        "providers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": { "type": "string" },
+                              "does": { "type": "string" },
+                              "region": { "type": "string" },
+                              "training": { "type": "string" }
+                            },
+                            "required": ["name", "does", "region", "training"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "sent": { "type": "array", "items": { "type": "string" } },
+                        "neverSent": { "type": "array", "items": { "type": "string" } },
+                        "without": { "type": "array", "items": { "type": "string" } },
+                        "retention": { "type": "string" },
+                        "pendingCounsel": { "type": "boolean" }
+                      },
+                      "required": [
+                        "providers",
+                        "sent",
+                        "neverSent",
+                        "without",
+                        "retention",
+                        "pendingCounsel"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "answer": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["granted", "declined"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "answeredVersion": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "answeredAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["version", "disclosure", "answer", "answeredVersion", "answeredAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "put": {
+        "operationId": "aiConsent.put",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "answer": { "type": "string", "enum": ["granted", "declined"] },
+                  "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                  "client": { "type": "string", "enum": ["web", "ios", "android"] }
+                },
+                "required": ["answer", "version", "client"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                    "disclosure": {
+                      "type": "object",
+                      "properties": {
+                        "providers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": { "type": "string" },
+                              "does": { "type": "string" },
+                              "region": { "type": "string" },
+                              "training": { "type": "string" }
+                            },
+                            "required": ["name", "does", "region", "training"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "sent": { "type": "array", "items": { "type": "string" } },
+                        "neverSent": { "type": "array", "items": { "type": "string" } },
+                        "without": { "type": "array", "items": { "type": "string" } },
+                        "retention": { "type": "string" },
+                        "pendingCounsel": { "type": "boolean" }
+                      },
+                      "required": [
+                        "providers",
+                        "sent",
+                        "neverSent",
+                        "without",
+                        "retention",
+                        "pendingCounsel"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "answer": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["granted", "declined"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "answeredVersion": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "answeredAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["version", "disclosure", "answer", "answeredVersion", "answeredAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "delete": {
+        "operationId": "aiConsent.withdraw",
+        "parameters": [
+          {
+            "name": "client",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["web", "ios", "android"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                    "disclosure": {
+                      "type": "object",
+                      "properties": {
+                        "providers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": { "type": "string" },
+                              "does": { "type": "string" },
+                              "region": { "type": "string" },
+                              "training": { "type": "string" }
+                            },
+                            "required": ["name", "does", "region", "training"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "sent": { "type": "array", "items": { "type": "string" } },
+                        "neverSent": { "type": "array", "items": { "type": "string" } },
+                        "without": { "type": "array", "items": { "type": "string" } },
+                        "retention": { "type": "string" },
+                        "pendingCounsel": { "type": "boolean" }
+                      },
+                      "required": [
+                        "providers",
+                        "sent",
+                        "neverSent",
+                        "without",
+                        "retention",
+                        "pendingCounsel"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "answer": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["granted", "declined"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "answeredVersion": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "answeredAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "stopped": { "type": "array", "items": { "type": "string" } }
+                  },
+                  "required": [
+                    "version",
+                    "disclosure",
+                    "answer",
+                    "answeredVersion",
+                    "answeredAt",
+                    "stopped"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -8181,10 +8493,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "profile",
           "idParam": "profileId"
         }
@@ -8408,10 +8720,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "profile",
           "idParam": "profileId"
         }
@@ -8479,8 +8791,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       },
       "delete": {
         "operationId": "privacy.cancelDeletion",
@@ -8530,8 +8842,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       },
       "get": {
         "operationId": "privacy.deletionStatus",
@@ -8581,8 +8893,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/privacy/exports": {
@@ -8634,8 +8946,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/privacy/exports/latest": {
@@ -8699,8 +9011,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/privacy/exports/{exportId}/download": {
@@ -8746,10 +9058,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "export_job",
           "idParam": "exportId"
         }
@@ -8837,8 +9149,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/answers/{intentKey}": {
@@ -8919,8 +9231,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/self-id": {
@@ -8990,8 +9302,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/self-id/{intentKey}": {
@@ -9039,8 +9351,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       },
       "put": {
         "operationId": "selfId.put",
@@ -9106,8 +9418,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/catalog/titles": {
@@ -9196,8 +9508,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/onboarding": {
@@ -9221,6 +9533,7 @@
                             "enum": [
                               "titles",
                               "profile",
+                              "ai_consent",
                               "resume",
                               "fact_review",
                               "standard_questions",
@@ -9250,6 +9563,7 @@
                           "enum": [
                             "titles",
                             "profile",
+                            "ai_consent",
                             "resume",
                             "fact_review",
                             "standard_questions",
@@ -9279,8 +9593,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/onboarding/steps/{step}": {
@@ -9296,6 +9610,7 @@
               "enum": [
                 "titles",
                 "profile",
+                "ai_consent",
                 "resume",
                 "fact_review",
                 "standard_questions",
@@ -9340,6 +9655,7 @@
                             "enum": [
                               "titles",
                               "profile",
+                              "ai_consent",
                               "resume",
                               "fact_review",
                               "standard_questions",
@@ -9369,6 +9685,7 @@
                           "enum": [
                             "titles",
                             "profile",
+                            "ai_consent",
                             "resume",
                             "fact_review",
                             "standard_questions",
@@ -9398,8 +9715,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/voice": {
@@ -9483,8 +9800,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/voice/banned-phrases": {
@@ -9587,8 +9904,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/voice/samples": {
@@ -9692,8 +10009,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       },
       "delete": {
         "operationId": "voice.deleteSamples",
@@ -9775,8 +10092,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/profiles": {
@@ -9938,8 +10255,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "extension"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "extension", "mobile"] }
       },
       "post": {
         "operationId": "profiles.create",
@@ -10138,8 +10455,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/profiles/{profileId}": {
@@ -10295,10 +10612,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "profile",
           "idParam": "profileId"
         }
@@ -10504,10 +10821,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "profile",
           "idParam": "profileId"
         }
@@ -10666,10 +10983,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "profile",
           "idParam": "profileId"
         }
@@ -10828,10 +11145,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "profile",
           "idParam": "profileId"
         }
@@ -10990,10 +11307,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "profile",
           "idParam": "profileId"
         }
@@ -11198,10 +11515,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "profile",
           "idParam": "profileId"
         }
@@ -11279,10 +11596,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "profile",
           "idParam": "profileId"
         }
@@ -11333,10 +11650,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "profile",
           "idParam": "profileId"
         }
@@ -11443,10 +11760,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web", "extension"],
+          "audiences": ["web", "extension", "mobile"],
           "resource": "profile",
           "idParam": "profileId"
         }
@@ -11461,6 +11778,12 @@
             "in": "query",
             "required": false,
             "schema": { "type": "string", "enum": ["true"] }
+          },
+          {
+            "name": "flow",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["mobile"] }
           }
         ],
         "responses": {
@@ -11551,12 +11874,35 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "audience": { "type": "string", "enum": ["web", "extension"] },
+                    "audience": { "type": "string", "enum": ["web", "extension", "mobile"] },
                     "stepUpFresh": { "type": "boolean" },
                     "linkPending": { "type": "boolean" },
-                    "displayName": { "type": "string", "minLength": 1, "maxLength": 60 }
+                    "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+                    "aiConsent": {
+                      "type": "object",
+                      "properties": {
+                        "ask": { "type": "boolean" },
+                        "answer": {
+                          "anyOf": [
+                            { "type": "string", "enum": ["granted", "declined"] },
+                            { "type": "null" }
+                          ]
+                        },
+                        "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+                      },
+                      "required": ["ask", "answer", "version"],
+                      "additionalProperties": false
+                    },
+                    "aiAllowed": { "type": "boolean" }
                   },
-                  "required": ["userId", "audience", "stepUpFresh", "linkPending"],
+                  "required": [
+                    "userId",
+                    "audience",
+                    "stepUpFresh",
+                    "linkPending",
+                    "aiConsent",
+                    "aiAllowed"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -11569,8 +11915,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "extension"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "extension", "mobile"] }
       }
     },
     "/v1/auth/sign-out": {
@@ -11662,8 +12008,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/auth/sessions/{sessionId}": {
@@ -11698,10 +12044,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "session",
           "idParam": "sessionId"
         }
@@ -11737,8 +12083,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/auth/step-up/challenge": {
@@ -12028,6 +12374,329 @@
         "x-autopilot-auth": { "kind": "public" }
       }
     },
+    "/v1/auth/mobile/pair/start": {
+      "post": {
+        "operationId": "auth.mobile_pair_start",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "codeChallenge": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+                  "redirectUri": { "type": "string", "maxLength": 200, "format": "uri" },
+                  "deviceLabel": { "type": "string", "minLength": 1, "maxLength": 80 }
+                },
+                "required": ["codeChallenge", "redirectUri", "deviceLabel"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "expiresIn": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["code", "expiresIn"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/auth/mobile/token": {
+      "post": {
+        "operationId": "auth.mobile_token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": { "type": "string", "minLength": 16, "maxLength": 128 },
+                  "codeVerifier": { "type": "string", "minLength": 43, "maxLength": 128 },
+                  "installationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "devicePublicJwk": {
+                    "type": "object",
+                    "properties": {
+                      "kty": { "type": "string", "const": "EC" },
+                      "crv": { "type": "string", "const": "P-256" },
+                      "x": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+                      "y": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+                    },
+                    "required": ["kty", "crv", "x", "y"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["code", "codeVerifier", "installationId", "devicePublicJwk"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": { "type": "string" },
+                    "refreshToken": { "type": "string" },
+                    "expiresIn": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["accessToken", "refreshToken", "expiresIn"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
+      }
+    },
+    "/v1/auth/mobile/refresh": {
+      "post": {
+        "operationId": "auth.mobile_refresh",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": { "type": "string", "minLength": 32, "maxLength": 256 }
+                },
+                "required": ["refreshToken"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": { "type": "string" },
+                    "refreshToken": { "type": "string" },
+                    "expiresIn": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["accessToken", "refreshToken", "expiresIn"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
+      }
+    },
+    "/v1/auth/mobile/step-up/start": {
+      "post": {
+        "operationId": "auth.mobile_step_up_start",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "codeChallenge": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+                },
+                "required": ["codeChallenge"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": { "type": "string", "format": "uri" },
+                    "expiresIn": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["url", "expiresIn"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["mobile"] }
+      }
+    },
+    "/v1/auth/mobile/step-up/complete": {
+      "post": {
+        "operationId": "auth.mobile_step_up_complete",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticket": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+                  "redirectUri": { "type": "string", "maxLength": 200, "format": "uri" }
+                },
+                "required": ["ticket", "redirectUri"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "expiresIn": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["code", "expiresIn"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/auth/mobile/step-up": {
+      "post": {
+        "operationId": "auth.mobile_step_up",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+                  "codeVerifier": { "type": "string", "minLength": 43, "maxLength": 128 }
+                },
+                "required": ["code", "codeVerifier"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "grant": { "type": "string" },
+                    "expiresIn": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["grant", "expiresIn"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["mobile"] }
+      }
+    },
     "/v1/auth/devices": {
       "get": {
         "operationId": "auth.devices_list",
@@ -12049,6 +12718,7 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "kind": { "type": "string", "enum": ["extension", "phone"] },
                           "deviceLabel": { "type": "string" },
                           "pairedAt": {
                             "type": "string",
@@ -12061,7 +12731,13 @@
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["pairingId", "deviceLabel", "pairedAt", "lastRefreshAt"],
+                        "required": [
+                          "pairingId",
+                          "kind",
+                          "deviceLabel",
+                          "pairedAt",
+                          "lastRefreshAt"
+                        ],
                         "additionalProperties": false
                       }
                     }
@@ -12079,8 +12755,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/auth/devices/{pairingId}": {
@@ -12119,10 +12795,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "device",
           "idParam": "pairingId"
         }
@@ -12225,8 +12901,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       },
       "get": {
         "operationId": "support.grants_list",
@@ -12330,8 +13006,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/support/grants/{grantId}": {
@@ -12412,10 +13088,10 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
         "x-autopilot-auth": {
           "kind": "owner",
-          "audiences": ["web"],
+          "audiences": ["web", "mobile"],
           "resource": "support_grant",
           "idParam": "grantId"
         }
@@ -12507,8 +13183,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     }
   },

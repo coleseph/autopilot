@@ -3,3 +3,8 @@
 # id = "GHSA-xxxx-xxxx-xxxx"
 # ignoreUntil = 2027-01-31
 # reason = "not reachable: dev-only dependency"
+
+[[IgnoredVulns]]
+id = "GHSA-wp8c-jm64-5g84"
+ignoreUntil = 2027-01-24
+reason = "parse5 7.3.0 arrives only through jest-expo -> jest-environment-jsdom -> jsdom 26 (apps/mobile devDependency, T-903). No 7.x release fixes it and jsdom 26 needs ^7. The mobile tests use the native jest-expo preset, which never loads jsdom or parses HTML, and nothing ships. Revisit when jest-expo moves to a newer jsdom."

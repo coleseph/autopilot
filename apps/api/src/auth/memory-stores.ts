@@ -6,7 +6,14 @@ import { uuidv7 } from '@autopilot/crypto';
 import { NEW_DEVICE_NOTICES_PER_HOUR, NEW_DEVICE_WINDOW_MS } from '@autopilot/db';
 import type { DeviceStore, SignInDeviceKind } from './devices.js';
 import type { Clock } from './types.js';
-import type { IdentityStore, PairingStore, RotateOutcome } from './services.js';
+import { REFRESH_LIMITS_MS } from './limits.js';
+import type {
+  DeviceKey,
+  IdentityStore,
+  PairingAudience,
+  PairingStore,
+  RotateOutcome,
+} from './services.js';
 
 export class MemoryIdentities implements IdentityStore {
   readonly byProvider = new Map<string, string>();
@@ -36,9 +43,18 @@ export class MemoryIdentities implements IdentityStore {
     if (this.deleted.has(userId)) return Promise.resolve(null);
     return Promise.resolve(this.status.get(userId) ?? 'active');
   }
+
+  providerUserIdOf(userId: string): Promise<string | null> {
+    if (this.deleted.has(userId)) return Promise.resolve(null);
+    for (const [idp, id] of this.byProvider) if (id === userId) return Promise.resolve(idp);
+    return Promise.resolve(null);
+  }
 }
 
 interface Row {
+  /** Absent means 'extension' (older test fixtures push rows directly). */
+  audience?: PairingAudience;
+  deviceKey?: DeviceKey;
   userId: string;
   installationId?: string;
   hash: string;
@@ -53,19 +69,28 @@ interface Row {
 
 const GRACE_MS = 10_000;
 const SIBLING_TTL_MS = 60_000;
-const IDLE_MS = 7 * 24 * 3600 * 1000;
-const ABSOLUTE_MS = 30 * 24 * 3600 * 1000;
+const audienceOf = (r: Row): PairingAudience => r.audience ?? 'extension';
 
 export class MemoryPairings implements PairingStore {
   readonly rows: Row[] = [];
+  /** The notices the DB store queues with a phone pairing (T-901 part 3), kept instead of written. */
+  readonly outbox: {
+    topic: 'notify.new_phone';
+    payload: { userId: string; pairedAtMs: number };
+  }[] = [];
   constructor(private readonly now: Clock = Date.now) {}
 
   create(input: {
+    audience?: PairingAudience;
+    deviceKey?: DeviceKey;
     userId: string;
     deviceLabel: string;
     installationId?: string | undefined;
     tokenHash: Uint8Array;
   }) {
+    const audience = input.audience ?? 'extension';
+    if ((audience === 'mobile') !== (input.deviceKey !== undefined))
+      return Promise.reject(new Error('a mobile pairing needs a device key, and only it has one'));
     const pairingId = randomUUID();
     const familyId = randomUUID();
     const t = this.now();
@@ -75,6 +100,7 @@ export class MemoryPairings implements PairingStore {
         if (
           r.userId === input.userId &&
           r.installationId === input.installationId &&
+          audienceOf(r) === audience &&
           r.revokedAt === undefined
         ) {
           r.revokedAt = t;
@@ -83,6 +109,8 @@ export class MemoryPairings implements PairingStore {
       }
     }
     this.rows.push({
+      audience,
+      ...(input.deviceKey ? { deviceKey: input.deviceKey } : {}),
       userId: input.userId,
       ...(input.installationId === undefined ? {} : { installationId: input.installationId }),
       hash: Buffer.from(input.tokenHash).toString('hex'),
@@ -90,22 +118,39 @@ export class MemoryPairings implements PairingStore {
       pairingId,
       label: input.deviceLabel,
       createdAt: t,
-      expiresAt: t + ABSOLUTE_MS,
+      expiresAt: t + REFRESH_LIMITS_MS[audience].absoluteMs,
     });
+    if (audience === 'mobile')
+      this.outbox.push({
+        topic: 'notify.new_phone',
+        payload: { userId: input.userId, pairedAtMs: t },
+      });
     return Promise.resolve({ pairingId, familyId, replaced: [...replaced] });
   }
 
   rotate(input: {
+    audience?: PairingAudience;
     userId: string;
     presentedHash: Uint8Array;
     nextHash: Uint8Array;
     notBefore?: Date | null;
+    lateRetry?: { readonly windowMs: number; readonly maxPerWindow: number };
   }): Promise<RotateOutcome> {
     const t = this.now();
+    const audience = input.audience ?? 'extension';
     const hash = Buffer.from(input.presentedHash).toString('hex');
     const row = this.rows.find((r) => r.hash === hash && r.userId === input.userId);
-    if (!row || row.revokedAt !== undefined) return Promise.resolve({ kind: 'invalid' });
-    if (row.expiresAt <= t || t - row.createdAt > IDLE_MS)
+    if (!row || audienceOf(row) !== audience) return Promise.resolve({ kind: 'invalid' });
+    const family = this.rows.filter((r) => r.familyId === row.familyId);
+    if (row.revokedAt !== undefined) {
+      // T-910: a successor a late retry revoked, presented again, means a second holder.
+      if (input.lateRetry && row.usedAt === undefined && family.some((r) => !r.revokedAt)) {
+        for (const r of family) r.revokedAt ??= t;
+        return Promise.resolve({ kind: 'reuse', userId: row.userId, pairingId: row.pairingId });
+      }
+      return Promise.resolve({ kind: 'invalid' });
+    }
+    if (row.expiresAt <= t || t - row.createdAt > REFRESH_LIMITS_MS[audience].idleMs)
       return Promise.resolve({ kind: 'invalid' });
     // Bulk revocation floor (T-510 CO-8): the pairing started with its family's first row.
     const familyStart = Math.min(
@@ -129,12 +174,50 @@ export class MemoryPairings implements PairingStore {
         successor(SIBLING_TTL_MS);
         return Promise.resolve({ kind: 'ok', ...ref });
       }
-      for (const r of this.rows) if (r.familyId === row.familyId) r.revokedAt ??= t;
+      const gap = this.lateRetry(row, family, t, input.lateRetry);
+      if (gap !== null) {
+        successor(null);
+        return Promise.resolve({ kind: 'ok', ...ref, lateRetryGapMs: gap });
+      }
+      for (const r of family) r.revokedAt ??= t;
       return Promise.resolve({ kind: 'reuse', userId: row.userId, pairingId: row.pairingId });
     }
     row.usedAt = t;
     successor(null);
     return Promise.resolve({ kind: 'ok', ...ref });
+  }
+
+  /** The T-910 late retry, as in packages/db rotateRefreshToken: the gap, or null for a reuse. */
+  private lateRetry(
+    row: { readonly usedAt?: number },
+    family: { usedAt?: number; revokedAt?: number }[],
+    t: number,
+    policy: { readonly windowMs: number; readonly maxPerWindow: number } | undefined,
+  ): number | null {
+    const usedAt = row.usedAt;
+    if (!policy || usedAt === undefined || t - usedAt > policy.windowMs) return null;
+    if (family.some((r) => r !== row && r.usedAt !== undefined && r.usedAt >= usedAt)) return null;
+    const earlier = new Set(
+      family.flatMap((r) =>
+        r.usedAt === undefined && r.revokedAt !== undefined && r.revokedAt > t - policy.windowMs
+          ? [r.revokedAt]
+          : [],
+      ),
+    );
+    if (earlier.size >= policy.maxPerWindow) return null;
+    for (const r of family) if (r.usedAt === undefined) r.revokedAt ??= t;
+    return t - usedAt;
+  }
+
+  deviceKey(input: {
+    userId: string;
+    presentedHash: Uint8Array;
+  }): Promise<(DeviceKey & { readonly pairingId: string }) | null> {
+    const hash = Buffer.from(input.presentedHash).toString('hex');
+    const row = this.rows.find(
+      (r) => r.hash === hash && r.userId === input.userId && audienceOf(r) === 'mobile',
+    );
+    return Promise.resolve(row?.deviceKey ? { pairingId: row.pairingId, ...row.deviceKey } : null);
   }
 
   async ownsInTx(_tx: object, userId: string, pairingId: string): Promise<boolean> {
@@ -151,6 +234,7 @@ export class MemoryPairings implements PairingStore {
     return Promise.resolve(
       [...byPairing].map(([pairingId, rs]) => ({
         pairingId,
+        kind: rs[0] && audienceOf(rs[0]) === 'mobile' ? ('phone' as const) : ('extension' as const),
         deviceLabel: rs[0]?.label ?? '',
         pairedAt: new Date(Math.min(...rs.map((r) => r.createdAt))).toISOString(),
         lastRefreshAt: new Date(Math.max(...rs.map((r) => r.createdAt))).toISOString(),
@@ -158,16 +242,16 @@ export class MemoryPairings implements PairingStore {
     );
   }
 
-  revoke(userId: string, pairingId: string): Promise<boolean> {
+  revoke(userId: string, pairingId: string): Promise<PairingAudience | null> {
     const t = this.now();
-    let any = false;
+    let audience: PairingAudience | null = null;
     for (const r of this.rows) {
       if (r.userId === userId && r.pairingId === pairingId && r.revokedAt === undefined) {
         r.revokedAt = t;
-        any = true;
+        audience = audienceOf(r);
       }
     }
-    return Promise.resolve(any);
+    return Promise.resolve(audience);
   }
 
   isActive(userId: string, pairingId: string): Promise<boolean> {

@@ -6,7 +6,7 @@ import { createTestAuth } from './auth-helpers';
 import { demoTable, R1, testApp, USER_A, USER_B } from './helpers';
 
 describe('authorization matrix', () => {
-  it('every route x {owner, other, anonymous, extension} (real route table)', async () => {
+  it('every route x {owner, other, anonymous, extension, mobile, mobile_other} (real route table)', async () => {
     // Resources the fixtures point at belong to USER_A: a provider session and a paired device.
     const auth = createTestAuth();
     auth.provider.sessions.set(R1, {
@@ -29,6 +29,8 @@ describe('authorization matrix', () => {
       expiresAt: auth.now() + 86_400_000,
     });
     for (const u of [USER_A, USER_B]) auth.provider.factors.set(`idp-${u}`, [{ id: 'totp-1' }]);
+    // A phone's session routes find the provider user through the identity store (T-906).
+    for (const u of [USER_A, USER_B]) auth.identities.byProvider.set(`idp-${u}`, u);
     const app = await testApp({ auth: auth.services }, {});
     expect(missingFixtures(routeTable, fixtures)).toEqual([]);
     expect(await runMatrix(app, routeTable, fixtures)).toEqual([]);

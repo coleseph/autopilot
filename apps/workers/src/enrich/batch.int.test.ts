@@ -4,6 +4,7 @@
  * and the ordinary pass then makes them full with no model call; a batch that never ends is
  * cancelled after 24 h; the budget refusing a set leaves nothing half sent.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   ensureJobSources,
   importTitleCatalog,
@@ -29,10 +30,14 @@ import {
   type TransportResponse,
 } from '@autopilot/llm-gateway';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runEnrichBatch } from './batch.js';
 import { runEnrichPass } from './pass.js';
 
+import { originHook, originIt } from '@autopilot/observability/testing';
+
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+const it = originIt(vitestIt);
 const USAGE = { inputTokens: 1_000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 function respond(req: TransportRequest): TransportResponse {
@@ -72,6 +77,7 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
   let syncCalls = 0;
   const batch = createFakeBatchTransport((req) => Promise.resolve(respond(req)));
   const gateway = createGateway({
+    consent: allowAllConsent(),
     transport: {
       kind: 'replay',
       batch,
@@ -90,7 +96,7 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
   const one = async (text: string, args: unknown[] = []) =>
     (await q<{ id: string }>(text, args)).rows[0]?.id ?? '';
   const sys = <T>(fn: (tx: Tx) => Promise<T>) =>
-    data.withSystemTx({ scope: 'discovery', reason: 'test', traceId: 'test-trace' }, fn);
+    data.withSystemTx({ scope: 'discovery', reason: 'test', trace: testTraceOrigin() }, fn);
   const upsert = (jobs: DiscoveredJob[]) =>
     sys((tx) => upsertDiscoveredJobs(tx, { sourceId, boardId, jobs }));
   const state = async (externalId: string) =>
@@ -117,57 +123,60 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
     for (const id of batch.created.keys()) batch.finish(id);
   };
 
-  beforeAll(async () => {
-    tdb = await createTestDatabase();
-    data = await loginDataAccess(tdb, 'worker', { max: 6 });
-    dbGateway = createGateway({
-      transport: {
-        kind: 'replay',
-        batch,
-        send: (req) => {
-          syncCalls += 1;
-          return Promise.resolve(respond(req));
+  beforeAll(
+    originHook(async () => {
+      tdb = await createTestDatabase();
+      data = await loginDataAccess(tdb, 'worker', { max: 6 });
+      dbGateway = createGateway({
+        consent: allowAllConsent(),
+        transport: {
+          kind: 'replay',
+          batch,
+          send: (req) => {
+            syncCalls += 1;
+            return Promise.resolve(respond(req));
+          },
         },
-      },
-      ledger: createMemoryLedger(),
-      budget: createDbBudget(data),
-      cache: createDbSharedCache(data),
-    });
-    await importTitleCatalog(tdb.pool, []);
-    const fam = await one(
-      "INSERT INTO title_families (name, track) VALUES ('T-713b', 'tech') RETURNING id",
-    );
-    titleId =
-      (await one("SELECT id FROM title_catalog WHERE normalized = 'data scientist' LIMIT 1")) ||
-      (await one(
-        "INSERT INTO title_catalog (title, normalized, family_id) VALUES ('Data Scientist', 'data scientist', $1) RETURNING id",
-        [fam],
-      ));
-    await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
-      userId,
-      `w_${userId.slice(0, 8)}`,
-      'batch@x.test',
-    ]);
-    const ids = await sys((tx) =>
-      ensureJobSources(tx, [
-        {
-          key: 'fixture_ats',
-          name: 'Fixture',
-          terms: { ...TEST_TERMS_FLAGS, source: 'fixture_ats' },
-          licenceNote: 'test',
-        },
-      ]),
-    );
-    sourceId = ids.get('fixture_ats') ?? '';
-    const c = await one("INSERT INTO companies (name) VALUES ('Northwind') RETURNING id");
-    boardId = await one(
-      "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'fixture', 'a') RETURNING id",
-      [c],
-    );
-    // Nobody targets the title yet, so the pass leaves these jobs basic.
-    await upsert([job('b1', 'Data Scientist'), job('b2', 'Data Scientist')]);
-    await runEnrichPass({ data, gateway: dbGateway });
-  });
+        ledger: createMemoryLedger(),
+        budget: createDbBudget(data),
+        cache: createDbSharedCache(data),
+      });
+      await importTitleCatalog(tdb.pool, []);
+      const fam = await one(
+        "INSERT INTO title_families (name, track) VALUES ('T-713b', 'tech') RETURNING id",
+      );
+      titleId =
+        (await one("SELECT id FROM title_catalog WHERE normalized = 'data scientist' LIMIT 1")) ||
+        (await one(
+          "INSERT INTO title_catalog (title, normalized, family_id) VALUES ('Data Scientist', 'data scientist', $1) RETURNING id",
+          [fam],
+        ));
+      await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+        userId,
+        `w_${userId.slice(0, 8)}`,
+        'batch@x.test',
+      ]);
+      const ids = await sys((tx) =>
+        ensureJobSources(tx, [
+          {
+            key: 'fixture_ats',
+            name: 'Fixture',
+            terms: { ...TEST_TERMS_FLAGS, source: 'fixture_ats' },
+            licenceNote: 'test',
+          },
+        ]),
+      );
+      sourceId = ids.get('fixture_ats') ?? '';
+      const c = await one("INSERT INTO companies (name) VALUES ('Northwind') RETURNING id");
+      boardId = await one(
+        "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'fixture', 'a') RETURNING id",
+        [c],
+      );
+      // Nobody targets the title yet, so the pass leaves these jobs basic.
+      await upsert([job('b1', 'Data Scientist'), job('b2', 'Data Scientist')]);
+      await runEnrichPass({ data, gateway: dbGateway });
+    }),
+  );
   afterAll(async () => {
     await data.close();
     await tdb.drop();

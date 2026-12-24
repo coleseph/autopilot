@@ -2,6 +2,7 @@
  * T-308 on real Postgres with pgvector: embed passes, staleness, recall and the user-scoped fact
  * vectors. The embedder is the offline replay one behind the real gateway ledger and budget.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   ensureJobSources,
   nearestFacts,
@@ -26,9 +27,13 @@ import {
   type Embedder,
 } from '@autopilot/llm-gateway';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runEmbedFactsPass, runEmbedJobsPass } from './pass.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const transport = createReplayEmbeddingTransport();
 const embedderOf = (
   limit?: number,
@@ -37,6 +42,7 @@ const embedderOf = (
   return {
     ledger,
     embedder: createEmbedder({
+      consent: allowAllConsent(),
       transport,
       ledger,
       ...(limit === undefined
@@ -66,7 +72,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
   // Vector recall reads fully enriched jobs only (T-713), and these tests are about the vectors.
   const upsert = async (jobs: DiscoveredJob[]) => {
     const n = await data.withSystemTx(
-      { scope: 'discovery', reason: 'test', traceId: 'test-trace' },
+      { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
       (tx) => upsertDiscoveredJobs(tx, { sourceId, boardId, jobs }),
     );
     await tdb.pool.query("UPDATE jobs SET enrich_level = 'full' WHERE enrich_level = 'none'");
@@ -86,7 +92,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
     tdb = await createTestDatabase();
     data = await loginDataAccess(tdb, 'worker', { max: 6 });
     const ids = await data.withSystemTx(
-      { scope: 'discovery', reason: 'test', traceId: 'test-trace' },
+      { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
       (tx) =>
         ensureJobSources(tx, [
           {
@@ -128,7 +134,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
       expect(ledger.rows).toHaveLength(1);
 
       const hits = await data.withSystemTx(
-        { scope: 'discovery', reason: 'test', traceId: 'test-trace' },
+        { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
         async (tx) =>
           recallJobs(tx, await queryVec('typescript postgres backend services'), {
             model: EMBEDDING_MODEL,
@@ -159,7 +165,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
       const pass = await runEmbedJobsPass({ data, embedder });
       expect(pass.pruned).toBe(1);
       const hits = await data.withSystemTx(
-        { scope: 'discovery', reason: 'test', traceId: 'test-trace' },
+        { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
         async (tx) =>
           recallJobs(tx, await queryVec('python machine learning pandas'), {
             model: EMBEDDING_MODEL,
@@ -173,7 +179,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
     it('restricts recall to a candidate set', async () => {
       const only = await jobIdOf('j2');
       const hits = await data.withSystemTx(
-        { scope: 'discovery', reason: 'test', traceId: 'test-trace' },
+        { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
         async (tx) =>
           recallJobs(tx, await queryVec('typescript postgres'), {
             model: EMBEDDING_MODEL,
@@ -189,6 +195,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
       const { embedder } = embedderOf();
       // The failed pass writes nothing, so the job is still listed for the next one.
       const failing = createEmbedder({
+        consent: allowAllConsent(),
         transport: { kind: 'live', embed: () => Promise.reject(new Error('down')) },
         ledger: createMemoryLedger(),
       });
@@ -259,6 +266,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
     it('drops a vector computed from text that changed during the call', async () => {
       const id = await fact(userA, 'Racing sentence', 'h6');
       const racing = createEmbedder({
+        consent: allowAllConsent(),
         transport: {
           kind: 'replay',
           async embed(req) {

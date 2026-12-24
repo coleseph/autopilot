@@ -38,9 +38,9 @@ import {
   saveDraftEdit,
   type Tx,
 } from '@autopilot/db';
-import { injectCarrier, writeAudit } from '@autopilot/observability';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 
-const trace = () => ({ traceId: null, carrier: injectCarrier() });
+const trace = () => currentOrigin();
 const user = (userId: string): `user:${string}` => `user:${userId}`;
 
 const conflict = (message: string, path: string, code: string, more: FieldIssue[] = []): AppError =>

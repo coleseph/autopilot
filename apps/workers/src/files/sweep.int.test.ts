@@ -11,10 +11,13 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { createS3QuarantineStore, type QuarantineStore } from './quarantine-store.js';
 import { runFilesSweep } from './sweep.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-716 runFilesSweep', () => {
   let tdb: TestDatabase;
   let data: DataAccess;

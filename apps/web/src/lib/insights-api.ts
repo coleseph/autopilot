@@ -1,20 +1,14 @@
 /**
- * Server-side calls for Insights (T-724) and the Today insight card. The API applies the minimum
- * sample gate; nothing here recomputes a statistic.
+ * Server-side calls for Insights (T-724). The calls live in `@autopilot/app-client/insights`; web
+ * supplies its cookie transport through `call()`.
  */
-import {
-  callRoute,
-  insightsAccept,
-  insightsDismiss,
-  insightsList,
-  type InsightsResponse,
-} from '@autopilot/contracts';
+import * as api from '@autopilot/app-client/insights';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
 
-export type { InsightsResponse };
+export type { InsightsResponse } from '@autopilot/app-client/insights';
 
-export function loadInsights(deps: SupportApiDeps): Promise<Outcome<InsightsResponse>> {
-  return call(deps, (opts) => callRoute(insightsList, undefined, opts));
+export function loadInsights(deps: SupportApiDeps): Promise<Outcome<api.InsightsResponse>> {
+  return api.loadInsights((fn) => call(deps, fn));
 }
 
 export function decideInsight(
@@ -22,12 +16,5 @@ export function decideInsight(
   id: string,
   decision: 'accept' | 'dismiss',
 ): Promise<Outcome<true>> {
-  return call(deps, async (opts) => {
-    await callRoute(
-      decision === 'accept' ? insightsAccept : insightsDismiss,
-      { params: { insightId: id } },
-      opts,
-    );
-    return true as const;
-  });
+  return api.decideInsight((fn) => call(deps, fn), id, decision);
 }

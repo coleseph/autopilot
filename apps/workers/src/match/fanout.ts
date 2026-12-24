@@ -10,9 +10,8 @@ import {
   MATCH_FANOUT_INACTIVE_DAYS,
   type DataAccess,
 } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
 
+import { currentOrigin } from '@autopilot/observability';
 /** 20 × 500 = 10,000 profiles per run (design section 5). */
 export const MATCH_FANOUT_MAX_BATCHES = 20;
 
@@ -39,14 +38,14 @@ export async function runMatchFanout(
 ): Promise<MatchFanoutSummary> {
   const batch = deps.batch ?? MATCH_FANOUT_BATCH;
   const maxBatches = deps.maxBatches ?? MATCH_FANOUT_MAX_BATCHES;
-  const traceId = currentTraceId() ?? randomUUID();
+  const trace = currentOrigin();
   let batches = 0;
   let enqueued = 0;
   let skippedInactive = 0;
   let skippedBudget = 0;
   while (batches < maxBatches && opts.signal?.aborted !== true) {
     const counts = await deps.data.withSystemTx(
-      { scope: 'match_fanout', reason: 'enqueue due match runs', traceId },
+      { scope: 'match_fanout', reason: 'enqueue due match runs', trace },
       (tx) =>
         matchFanoutBatch(tx, {
           batch,

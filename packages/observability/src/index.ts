@@ -1,4 +1,11 @@
-export { writeAudit, writeAuditDetached, type AuditEvent } from './audit.js';
+export {
+  AuditSessionMissingError,
+  PRE_SESSION_AUDIT_ACTIONS,
+  auditOrigin,
+  writeAudit,
+  writeAuditDetached,
+  type AuditEvent,
+} from './audit.js';
 export { serializeError, type SerializedError } from './errors.js';
 export { col, SAFE_KEYS, type LogFields, type SafeKey } from './fields.js';
 export {
@@ -11,7 +18,13 @@ export {
   type TracingOptions,
 } from './init.js';
 export { DEFAULT_METRIC_NAMESPACE, EmfMetricExporter, emfLines } from './emf.js';
-export { bindDbMetrics, REVIEW_READY_BUCKETS_S, reviewReadyLatency } from './db-metrics.js';
+export {
+  bindDbMetrics,
+  dbPoolWait,
+  POOL_WAIT_BUCKETS_MS,
+  REVIEW_READY_BUCKETS_S,
+  reviewReadyLatency,
+} from './db-metrics.js';
 export {
   defineCounter,
   defineGauge,
@@ -35,6 +48,16 @@ export {
 } from './metrics.js';
 export { createLogger, type Level, type Logger, type LoggerOptions } from './logger.js';
 export { redactFields, scrubString, unknownKeyCount } from './redact.js';
+export {
+  bindRequestPrincipal,
+  currentOrigin,
+  newTraceId,
+  NoActiveSpanError,
+  startRequestTrace,
+  withSystemTrace,
+  withWorkflowTrace,
+  type RequestTrace,
+} from './origin.js';
 export {
   currentTraceId,
   injectCarrier,

@@ -4,6 +4,8 @@
  * submit, one retry before the click, demotion on a challenge, a refusal, no retry after the
  * click, an unknown outcome when the runner dies after the click, and the kill switch.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
 import { randomUUID } from 'node:crypto';
 import {
   applyTransition,
@@ -20,13 +22,15 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import {
   runAutoAttempt,
   type AutoControl,
   type AutoRunnerDeps,
   type RunnerLauncher,
 } from './attempt.js';
+
+const it = originIt(vitestIt);
 
 const ctl: AutoControl = { step: (_n, fn) => fn(), sleep: () => Promise.resolve() };
 const U = randomUUID();
@@ -49,7 +53,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 runAutoAttempt (real Postgres
 
   const q = async <T extends object>(sql: string, args: unknown[] = []): Promise<T[]> =>
     (await tdb.pool.query<T>(sql, args)).rows;
-  const sys = { scope: 'workflow_step' as const, userId: U, reason: 'test', traceId: 't' };
+  const sys = {
+    scope: 'workflow_step' as const,
+    userId: U,
+    reason: 'test',
+    trace: testTraceOrigin(),
+  };
 
   const launcher: RunnerLauncher = {
     launch: async (req) => {
@@ -86,7 +95,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 runAutoAttempt (real Postgres
           applicationId: id,
           event,
           actor: 'system',
-          trace: { traceId: null },
+          trace: testTraceOrigin(),
         });
     });
     return id;
@@ -124,7 +133,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 runAutoAttempt (real Postgres
             applicationId: row?.application_id ?? '',
             event: 'start_submit',
             actor: 'worker:auto_runner',
-            trace: { traceId: null },
+            trace: testTraceOrigin(),
           });
         });
       if (opts.report !== null)
@@ -340,7 +349,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 runAutoAttempt (real Postgres
         applicationId: id,
         event: 'withdraw',
         actor: `user:${U}`,
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
       }),
     );
     expect(await run(id)).toBe('skipped');

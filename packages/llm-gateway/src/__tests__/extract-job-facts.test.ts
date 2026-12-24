@@ -2,8 +2,9 @@
  * extractJobFacts (T-713 part 1): routing entry, union injection set, shared cache, the S0-only
  * guard, output equal to the two routes' schemas, and one call per posting instead of two.
  */
+import { allowAllConsent } from '../testing.js';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { createMemoryCache } from '../cache.js';
@@ -13,6 +14,9 @@ import { ExtractRequirementsOutput, extractRequirements } from '../routes/extrac
 import { ROUTING_TABLE } from '../routing.js';
 import { fakeTransport, reply } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 interface InjectionCase {
   name: string;
   input: { title: string; description: string };
@@ -103,6 +107,7 @@ describe('extractJobFacts route', () => {
   it.each(cases.map((c) => [c.name, c] as const))('%s', async (_, c) => {
     const seen: string[] = [];
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport((req) => {
         seen.push(req.user);
         return reply(c.response);
@@ -120,6 +125,7 @@ describe('extractJobFacts route', () => {
   it('serves a repeat call for the same posting from the shared cache', async () => {
     const t = fakeTransport(() => reply({ requirements: [], seniority: null, knockouts: [] }));
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: t,
       ledger: createMemoryLedger(),
       cache: createMemoryCache(),
@@ -140,7 +146,11 @@ describe('extractJobFacts route', () => {
     const combined = fakeTransport(() =>
       reply({ requirements: [], seniority: null, knockouts: [] }),
     );
-    const g1 = createGateway({ transport: combined, ledger: createMemoryLedger() });
+    const g1 = createGateway({
+      consent: allowAllConsent(),
+      transport: combined,
+      ledger: createMemoryLedger(),
+    });
     for (const p of postings) await g1.run(extractJobFacts, { userId: null }, p);
     const pair = fakeTransport((req) =>
       reply(
@@ -149,7 +159,11 @@ describe('extractJobFacts route', () => {
           : { requirements: [], seniority: null },
       ),
     );
-    const g2 = createGateway({ transport: pair, ledger: createMemoryLedger() });
+    const g2 = createGateway({
+      consent: allowAllConsent(),
+      transport: pair,
+      ledger: createMemoryLedger(),
+    });
     for (const p of postings) {
       await g2.run(extractRequirements, { userId: null }, p);
       await g2.run(extractKnockouts, { userId: null }, p);

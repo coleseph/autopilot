@@ -12,9 +12,13 @@ import {
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runRetentionPurge } from './purge.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('retention purge (T-210)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
@@ -119,8 +123,9 @@ describe.skipIf(DATABASE_URL === undefined)('retention purge (T-210)', () => {
        (NULL, 'system:test', 'new.row', now() - interval '2 years')`,
     );
     // Another scope sees no due rows (policy) and the trigger would reject the delete anyway.
-    await data.withSystemTx({ scope: 'discovery', reason: 'attempt', traceId: 't' }, (tx) =>
-      tx.execute(sql`DELETE FROM audit_events WHERE action = 'old.row'`),
+    await data.withSystemTx(
+      { scope: 'discovery', reason: 'attempt', trace: testTraceOrigin() },
+      (tx) => tx.execute(sql`DELETE FROM audit_events WHERE action = 'old.row'`),
     );
     await expect(
       tdb.pool.query(`DELETE FROM audit_events WHERE action = 'new.row'`),

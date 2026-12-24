@@ -58,7 +58,8 @@ import {
 import { DevSignInProvider, FakeProvider } from './auth/fake-provider.js';
 import { LocalEs256Signer } from './auth/jwt.js';
 import { deriveCounterSubkeys } from './auth/subkeys.js';
-import { MemoryKv, type KvStore } from '@autopilot/kv';
+import type { KvStore } from '@autopilot/kv';
+import { connectApiKv } from './kv-wiring.js';
 import { createPrincipalResolver } from './auth/principal.js';
 import type { AuthServices, IdentityStore } from './auth/services.js';
 import type { AuthProvider } from './auth/types.js';
@@ -82,6 +83,7 @@ import { createOnboardingService } from './onboarding/service.js';
 import { createNotifyService } from './notify/service.js';
 import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
+import { createAiConsentService } from './ai-consent/service.js';
 import { createCatalogService } from './catalog/service.js';
 import { createPrivacyService } from './privacy/service.js';
 import { createSessionRevoker } from './privacy/session-revoker.js';
@@ -106,6 +108,8 @@ export interface ComposedApi {
     readonly agents: KillSwitch;
     readonly autoKilled: (tx: UserTx) => Promise<boolean>;
   };
+  /** Settles when the shared KV store is connected; main awaits it before listening (T-810). */
+  readonly ready: Promise<void>;
   close(): Promise<void>;
 }
 
@@ -183,14 +187,9 @@ function buildKeys(ctx: Ctx): Keys {
   return { kms, keyring, credentialsKeyId, importKeyId, notifyKeyId };
 }
 
-/**
- * T-103. The KV store is per process until the API is wired to the shared Valkey store
- * (packages/kv exists; only the workers use it so far); config refuses prod until then.
- */
+/** T-103. `kv` is the shared store every API task uses (kv-wiring.ts, T-810). */
 function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
   const { cfg } = ctx;
-  if (!isLocal(cfg.ENV))
-    ctx.logger.warn({ component: 'auth' }, 'kv store is per process until T-709');
   let provider: AuthProvider;
   if (cfg.AUTH_PROVIDER === 'workos') {
     provider = new WorkOsProvider({
@@ -205,9 +204,6 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
         ? new FakeProvider()
         : new DevSignInProvider(cfg.AUTH_DEV_EMAIL, undefined, cfg.AUTH_DEV_USER_FILE);
   }
-  // The KMS signer adapter is a follow-up item; until it exists prod cannot sign tokens.
-  if (cfg.ENV === 'prod')
-    throw new CompositionError('the KMS token signer for AUTH_SIGNING_KMS_KEY_ID is not built yet');
   if (cfg.AUTH_SIGNING_KEY_PEM === undefined)
     localOnly(ctx, 'an ephemeral token signing key', 'ephemeral-signing-key');
   const signer = new LocalEs256Signer(cfg.AUTH_SIGNING_KID, cfg.AUTH_SIGNING_KEY_PEM);
@@ -235,6 +231,7 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
     signer,
     verifierKeys: { publicKeys: new Map([[signer.kid, signer.publicKey]]) },
     issuer: new URL(cfg.API_ORIGIN).origin,
+    mobileRedirectUris: cfg.MOBILE_REDIRECT_URIS ?? [],
     redirectUri: new URL('/auth/callback', cfg.WEB_ORIGIN).href,
     now: Date.now,
   };
@@ -309,6 +306,7 @@ function context(cfg: BootConfig, clients: ApiClients): Ctx {
   const data = createDataAccess({
     connectionString: cfg.DATABASE_URL,
     max: cfg.DB_POOL_MAX,
+    acquireTimeoutMs: cfg.DB_ACQUIRE_TIMEOUT_MS,
     applicationName: 'autopilot-api',
     // The API login is not a worker member (T-702): system scopes run as the narrow API role.
     systemRole: 'autopilot_api_system',
@@ -346,7 +344,12 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     },
   };
   const keys = buildKeys(ctx);
-  const [{ keyring }, kv] = [keys, new MemoryKv()];
+  // The KMS signer adapter is a follow-up item; until it exists prod cannot sign tokens. Checked
+  // before the KV store connects, so a refused prod boot opens no connection.
+  if (cfg.ENV === 'prod')
+    throw new CompositionError('the KMS token signer for AUTH_SIGNING_KMS_KEY_ID is not built yet');
+  const wiredKv = connectApiKv(ctx);
+  const [{ keyring }, kv] = [keys, wiredKv.kv];
   const baseAuth = buildAuth(ctx, keyring, kv);
   const emailReuse = createEmailReuse({
     keys: buildEmailFingerprintKeys(ctx),
@@ -363,6 +366,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
   // One S3 reveal budget for selfId.get and the copy sheet (T-732), in the shared store.
   const reveals = createRevealBudget(kv);
   const answers = createAnswersService({ db, keys: keyring, reveals, logger: obs });
+  const aiConsent = createAiConsentService();
   // One render service, so the web download and the extension fill share the in-flight cap.
   const documents = createDocumentsService({ db, keyring, store });
 
@@ -382,6 +386,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     }),
     profiles: createProfilesService({ emailReuse }),
     preferences: createPreferencesService(),
+    aiConsent,
     catalog: createCatalogService(),
     support: createSupportService(),
     notifications: createNotificationsService({
@@ -401,7 +406,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     queue: createQueueService(),
     needsYou: createNeedsYouService({ answers }),
     insights: createInsightsService(),
-    onboarding: createOnboardingService({ answers }),
+    onboarding: createOnboardingService({ answers, aiConsent }),
     privacy: createPrivacyService({
       data,
       exports: { keys: keyring, store },
@@ -437,6 +442,10 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     integrations: { gmail: gmail !== unconfiguredGmail, stripe: groupEnabled(cfg, 'stripe') },
     fallbacks: ctx.fallbacks,
     switches,
-    close: () => data.close(),
+    ready: wiredKv.ready,
+    close: async () => {
+      await wiredKv.close();
+      await data.close();
+    },
   };
 }

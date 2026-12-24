@@ -4,6 +4,7 @@ import {
   digestContent,
   exportReadyContent,
   needsYouContent,
+  newPhoneContent,
   readyOnComputerContent,
   statusContent,
   ACCOUNT_KINDS,
@@ -199,6 +200,16 @@ describe('message safety', () => {
       idempotencyKey: 'k',
     });
     expect(mail.sent).toHaveLength(1);
+  });
+});
+
+describe('a phone was connected (T-901 part 3)', () => {
+  it('says only that it was a phone, links to Security settings, and is urgent', () => {
+    const c = newPhoneContent();
+    expect(c).toMatchObject({ kind: 'new_sign_in', link: '/settings/security' });
+    expect(c.body).toMatch(/^A phone was connected to your Autopilot account\./);
+    expect(c.body).toContain('remove that phone');
+    expect(URGENT_KINDS.has(c.kind)).toBe(true);
   });
 });
 

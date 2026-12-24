@@ -32,7 +32,10 @@ describe('the deletion grace period allowlist (T-810)', () => {
           resolve: (h): Promise<Principal | null> =>
             Promise.resolve({
               userId: USER_A,
-              audience: h['x-test-audience'] === 'extension' ? 'extension' : 'web',
+              audience:
+                h['x-test-audience'] === 'extension' || h['x-test-audience'] === 'mobile'
+                  ? h['x-test-audience']
+                  : 'web',
               csrfToken: 'csrf-1',
               authTime: now(),
               sid: 'sid-1',

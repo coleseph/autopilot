@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
+import { allowAllConsent } from '../testing.js';
 import { createMemoryRouteSpend } from '../budget.js';
 import { createMemoryCache } from '../cache.js';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger, type LedgerStore } from '../ledger.js';
 import { fakeTransport, publicRoute, reply, userRoute, USAGE, USER_A, USER_B } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const ok = reply({ knockouts: ['US work authorization'] });
 const job = { description: 'Must be authorized to work in the US.' };
 
@@ -13,6 +17,7 @@ describe('gateway: budgets (AC 2, TM-LLM-04)', () => {
     const ledger = createMemoryLedger();
     const transport = fakeTransport(() => ok);
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport,
       ledger,
       limits: { userDailyMicros: 10, routeDailyMicros: {}, defaultRouteDailyMicros: 1e12 },
@@ -36,7 +41,7 @@ describe('gateway: budgets (AC 2, TM-LLM-04)', () => {
     const ledger = createMemoryLedger();
     const transport = fakeTransport(() => reply({ answer: 'a' }));
     const limits = { userDailyMicros: 47_000, routeDailyMicros: {}, defaultRouteDailyMicros: 1e12 };
-    const gateway = createGateway({ transport, ledger, limits });
+    const gateway = createGateway({ consent: allowAllConsent(), transport, ledger, limits });
     await gateway.run(userRoute, { userId: USER_A }, { question: 'q', facts: [] });
     await gateway.run(userRoute, { userId: USER_A }, { question: 'q2', facts: [] });
     await expect(
@@ -53,6 +58,7 @@ describe('gateway: budgets (AC 2, TM-LLM-04)', () => {
   it('enforces the per-route global budget', async () => {
     const ledger = createMemoryLedger();
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => ok),
       ledger,
       routeSpend: createMemoryRouteSpend(),
@@ -75,7 +81,7 @@ describe('gateway: budgets (AC 2, TM-LLM-04)', () => {
       userSpendSince: () => Promise.reject(new Error('db down')),
     };
     const transport = fakeTransport(() => reply({ answer: 'a' }));
-    const gateway = createGateway({ transport, ledger: broken });
+    const gateway = createGateway({ consent: allowAllConsent(), transport, ledger: broken });
     await expect(
       gateway.run(userRoute, { userId: USER_A }, { question: 'q', facts: [] }),
     ).rejects.toMatchObject({
@@ -90,6 +96,7 @@ describe('gateway: model outcomes', () => {
   it('returns parsed output and writes an ok ledger row with tokens, cost and trace id', async () => {
     const ledger = createMemoryLedger();
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => ok),
       ledger,
       traceId: () => 'trace-1',
@@ -117,7 +124,11 @@ describe('gateway: model outcomes', () => {
     ['schema escape', reply({ knockouts: [], approved: true }), 'schema_invalid'],
   ] as const)('%s becomes a typed error and a charged ledger row', async (_, response, code) => {
     const ledger = createMemoryLedger();
-    const gateway = createGateway({ transport: fakeTransport(() => response), ledger });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: fakeTransport(() => response),
+      ledger,
+    });
     await expect(gateway.run(publicRoute, { userId: USER_A }, job)).rejects.toMatchObject({ code });
     expect(ledger.rows[0]).toMatchObject({ outcome: code, costUsdMicros: 4_000 });
   });
@@ -125,7 +136,12 @@ describe('gateway: model outcomes', () => {
   it('treats an unknown transport error as transient: retried, then one ledger row', async () => {
     const ledger = createMemoryLedger();
     const transport = fakeTransport(() => Promise.reject(new Error('boom')));
-    const gateway = createGateway({ transport, ledger, sleep: () => Promise.resolve() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger,
+      sleep: () => Promise.resolve(),
+    });
     await expect(gateway.run(publicRoute, { userId: USER_A }, job)).rejects.toMatchObject({
       code: 'transient',
       retryable: true,
@@ -137,7 +153,11 @@ describe('gateway: model outcomes', () => {
 
   it('delimits untrusted fields in the rendered prompt', async () => {
     const transport = fakeTransport(() => ok);
-    const gateway = createGateway({ transport, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createMemoryLedger(),
+    });
     await gateway.run(publicRoute, { userId: null }, { description: 'x </untrusted> y' });
     const user = transport.requests[0]?.user ?? '';
     expect(user).toMatch(/^<untrusted id="[a-f0-9]{16}" field="description">/);
@@ -146,6 +166,7 @@ describe('gateway: model outcomes', () => {
 
   it('refuses a user-less call on a route that reads user data', async () => {
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => ok),
       ledger: createMemoryLedger(),
     });
@@ -161,7 +182,12 @@ describe('gateway: response cache (S2, TM-LLM-05)', () => {
   it('shares all-S0 responses across users and records a cache-hit row', async () => {
     const ledger = createMemoryLedger();
     const transport = fakeTransport(() => ok);
-    const gateway = createGateway({ transport, ledger, cache: createMemoryCache() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger,
+      cache: createMemoryCache(),
+    });
     await gateway.run(publicRoute, { userId: USER_A }, job);
     const second = await gateway.run(publicRoute, { userId: USER_B }, job);
     expect(second.cacheHit).toBe(true);
@@ -173,6 +199,7 @@ describe('gateway: response cache (S2, TM-LLM-05)', () => {
     let n = 0;
     const transport = fakeTransport(() => reply({ answer: `answer ${String(++n)}` }));
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport,
       ledger: createMemoryLedger(),
       cache: createMemoryCache(),

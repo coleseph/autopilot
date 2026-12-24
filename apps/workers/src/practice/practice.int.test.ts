@@ -4,6 +4,7 @@
  * byte-identical answer (AC 2), no cache across users, the too_long guard, and a model failure
  * leaving the code dimensions standing as `score_unavailable`.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { type DataAccess } from '@autopilot/db';
 import {
   acceptPracticeAnswer,
@@ -24,9 +25,12 @@ import {
   type TransportRequest,
 } from '@autopilot/llm-gateway';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { scorePracticeSession } from './score.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const USAGE = { inputTokens: 900, outputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0 };
 const Q = 'pack:abc-123';
 const ANSWER =
@@ -93,7 +97,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 scorePracticeSession', () => 
   });
 
   const gatewayWith = (t: ModelTransport) =>
-    createGateway({ transport: t, ledger: createMemoryLedger() });
+    createGateway({ consent: allowAllConsent(), transport: t, ledger: createMemoryLedger() });
 
   const answered = (user: string, text: string) =>
     data.withUserTx(user, async (tx) => {

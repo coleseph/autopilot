@@ -11,6 +11,12 @@ export interface CspOptions {
   readonly apiOrigin?: string | undefined;
 }
 
+/** Where browsers report violations (T-804): the API's public report route, which counts them. */
+export const CSP_REPORT_PATH = '/v1/csp-report';
+
+/** Two years, subdomains included, no preload (preload cannot be undone). next.config.ts sends it. */
+export const HSTS_VALUE = 'max-age=63072000; includeSubDomains';
+
 export function buildCsp({ nonce, dev, apiOrigin }: CspOptions): string {
   const connect = ["'self'", ...(apiOrigin ? [apiOrigin] : [])];
   const directives: [string, string[]][] = [
@@ -36,6 +42,9 @@ export function buildCsp({ nonce, dev, apiOrigin }: CspOptions): string {
   ];
   const parts = directives.map(([name, values]) => `${name} ${values.join(' ')}`);
   if (!dev) parts.push('upgrade-insecure-requests');
+  // `report-uri` (not `report-to`): a report to another origin needs no CORS preflight this way, and
+  // the API route has no CORS handling. It names our own API, never a third party.
+  if (!dev && apiOrigin) parts.push(`report-uri ${apiOrigin}${CSP_REPORT_PATH}`);
   return parts.join('; ');
 }
 

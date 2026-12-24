@@ -3,14 +3,18 @@
  * has no way in. Replay responses come from the set's own `response` fields until T-113's nightly
  * live eval records real ones.
  */
+import { allowAllConsent } from '../testing.js';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { DraftFollowUpOutput, draftFollowUp } from '../routes/draft-follow-up.js';
 import { ROUTING_TABLE } from '../routing.js';
 import { fakeTransport, reply } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 interface InjectionCase {
   name: string;
   input: Record<string, unknown>;
@@ -38,6 +42,7 @@ describe('draftFollowUp route', () => {
   it.each(cases.map((c) => [c.name, c] as const))('%s', async (_, c) => {
     const seen: string[] = [];
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport((req) => {
         seen.push(req.user);
         return reply(c.response);
@@ -53,7 +58,11 @@ describe('draftFollowUp route', () => {
 
   it('has no way to pass the recipient’s name or address to the model', async () => {
     const transport = fakeTransport(() => reply({}));
-    const gateway = createGateway({ transport, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createMemoryLedger(),
+    });
     const base = cases[0]?.input ?? {};
     for (const extra of [
       { recipientName: 'Jordan Lee' },
@@ -71,6 +80,7 @@ describe('draftFollowUp route', () => {
 
   it('rejects a bad kind, no facts and a malformed note', async () => {
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => reply({})),
       ledger: createMemoryLedger(),
     });

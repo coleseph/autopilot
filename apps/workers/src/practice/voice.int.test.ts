@@ -3,6 +3,7 @@
  * recording audio store: the transcript and numbers are kept, the audio goes from both buckets
  * whatever the outcome, job names carry no ids, and the usage meter counts spoken seconds.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { getPracticeSession, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
@@ -13,11 +14,14 @@ import {
 import { createGateway, createMemoryLedger, type ModelTransport } from '@autopilot/llm-gateway';
 import { FakeSpeechToText, type FakeTranscript } from '@autopilot/speech/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import type { AudioStore } from './audio-store.js';
 import { scorePracticeSession } from './score.js';
 import { runVoicePath, type VoiceControl, type VoiceDeps } from './voice.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const ctl: VoiceControl = { step: (_n, fn) => fn(), sleep: () => Promise.resolve() };
 
 const spoken = (n: number, text = 'word', stepMs = 400): FakeTranscript => {
@@ -138,7 +142,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 runVoicePath', () => {
     );
     expect(usage.rows.map((r) => Number(r.quantity))).toEqual([61]);
 
-    const gateway = createGateway({ transport, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createMemoryLedger(),
+    });
     const scored = await scorePracticeSession({ data, gateway }, { userId: user, sessionId: s.id });
     expect(scored).toMatchObject({ kind: 'done', modelScored: true });
     const done = await row(s.id);

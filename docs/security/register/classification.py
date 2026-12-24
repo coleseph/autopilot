@@ -62,6 +62,9 @@ table("users", "Identity", "user", "T-101", KEEP, [
     ("auth_link_pending", "S1", "", "true while an identity link awaits user confirmation (T-103 S4)"),
     ("deleted_at", "S1"),
     ("last_active_at", "S1", "", "UTC day of the last authenticated request, written at most once a day (T-705)"),
+    ("ai_consent", "S1", "", "granted | declined | null (never asked); the gateway refuses user calls unless granted at the current version (T-924)"),
+    ("ai_consent_version", "S1", "", "version of the disclosure the answer was given to (packages/contracts ai-consent.generated.ts)"),
+    ("ai_consent_at", "S1", "", "when the current answer was given; the history is ai_consent.* rows in audit_events"),
     ("created_at", "S1"), ("updated_at", "S1")],
     note="Contact fields are fill-plan inputs; tailoring prompts use placeholders, not values.")
 table("user_settings", "Identity", "user", "T-101", KEEP, U(
@@ -82,7 +85,9 @@ table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke o
     ("used_at", "S1", "", "set on rotation; a second presentation is reuse (TM-EXT-03)"),
     ("device_label", "S2"),
     ("installation_id", "S1", "", "random id of one extension install (T-726); links a user's own re-pairs, grants nothing"),
-    ("audience", "S1"), ("expires_at", "S1"), ("revoked_at", "S1")))
+    ("audience", "S1", "", "extension | mobile (T-901)"), ("expires_at", "S1"), ("revoked_at", "S1"),
+    ("device_public_jwk", "S2", "", "public P-256 JWK of the phone's hardware key (T-901 T2b); a stable device id, so S2; null for the extension"),
+    ("device_key_thumbprint", "S2", "", "RFC 7638 thumbprint of device_public_jwk; keys the DPoP jti replay set")))
 table("consents", "Identity", "user", "T-210", "life of account + 3 years (legal proof), then deleted", U(
     ("purpose", "S1", "", "tos | privacy | gmail | voice_audio | llm_processing | agent_sending | auto_lane"),
     ("policy_version", "S1"), ("granted", "S1"), ("granted_at", "S1"), ("revoked_at", "S1"),
@@ -539,7 +544,8 @@ table("outbox", "Platform", "system", "T-107", "7 days after delivery", G(
     ("user_id", "S1"), ("topic", "S0"), ("payload", "S1", "", "ids and enums only; never S2/S3 values (Zod-enforced)"),
     ("idempotency_key", "S1"), ("status", "S0"), ("attempts", "S0"), ("available_at", "S0"),
     ("last_error_code", "S0", "", "error code token of the last failed delivery (T-711); never a message"),
-    ("lease_id", "S0", "", "fencing token of the current claim (T-711); NULL when unclaimed")),
+    ("lease_id", "S0", "", "fencing token of the current claim (T-711); NULL when unclaimed"),
+    ("trace_id", "S0", "", "W3C trace id of the work that queued the row (T-805); generated from payload.trace; random, about no one")),
     rls=True, note="RLS on user_id for inserts from request transactions; drained by a system role with audited scope (T-102).")
 table("dbos_workflow_state", "Platform", "system", "T-107", "30 days after completion", G(
     ("workflow_uuid", "S1"), ("inputs", "S1", "", "ids only; never S2/S3 values"), ("outputs", "S1"),

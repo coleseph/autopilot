@@ -3,7 +3,9 @@
  * roles, a fabricated bullet and a posting-only skill are removed, unverified facts never reach
  * the model, and every failure is needs_you rather than an unvalidated document.
  */
-import { type DataAccess } from '@autopilot/db';
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
+import { AI_CONSENT_VERSION } from '@autopilot/contracts';
+import { readAiConsent, writeAiConsent, withdrawAiConsent, type DataAccess } from '@autopilot/db';
 import {
   TEST_TERMS_FLAGS,
   createTestDatabase,
@@ -12,6 +14,7 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import {
+  createDbConsent,
   createGateway,
   createMemoryLedger,
   type ModelTransport,
@@ -19,9 +22,12 @@ import {
   type TransportResponse,
 } from '@autopilot/llm-gateway';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { tailorResumeForJob } from './tailor.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const USAGE = { inputTokens: 2_000, outputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 function scripted(
@@ -107,7 +113,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-401 tailorResumeForJob', () => {
   });
 
   const gatewayWith = (t: ModelTransport) =>
-    createGateway({ transport: t, ledger: createMemoryLedger() });
+    createGateway({ consent: allowAllConsent(), transport: t, ledger: createMemoryLedger() });
 
   it('assembles a validated resume and removes what the facts do not support', async () => {
     const t = scripted(() => ({
@@ -192,5 +198,77 @@ describe.skipIf(DATABASE_URL === undefined)('T-401 tailorResumeForJob', () => {
       { userId: user, jobId: randomUUID() },
     );
     expect(out).toEqual({ kind: 'needs_you', reason: 'job_not_found' });
+  });
+
+  describe('T-924 consent, on the real worker login and the real database port', () => {
+    const real = (t: ModelTransport) =>
+      createGateway({
+        consent: createDbConsent(data, { version: AI_CONSENT_VERSION }),
+        transport: t,
+        ledger: createMemoryLedger(),
+      });
+    const reply = () => {
+      throw new Error('the model must not be called without consent');
+    };
+
+    it('is needs_you ai_consent_required with no model call until the user grants, then runs, then stops after withdrawal (AC 2)', async () => {
+      const t = scripted(reply);
+      const before = await tailorResumeForJob({ data, gateway: real(t) }, { userId: user, jobId });
+      expect(before).toEqual({ kind: 'needs_you', reason: 'ai_consent_required' });
+      expect(t.requests).toHaveLength(0);
+
+      await data.withUserTx(user, (tx) => writeAiConsent(tx, user, 'declined', AI_CONSENT_VERSION));
+      const declined = await tailorResumeForJob(
+        { data, gateway: real(t) },
+        { userId: user, jobId },
+      );
+      expect(declined).toEqual({ kind: 'needs_you', reason: 'ai_consent_required' });
+      expect(t.requests).toHaveLength(0);
+
+      await data.withUserTx(user, (tx) => writeAiConsent(tx, user, 'granted', AI_CONSENT_VERSION));
+      const granted = scripted(() => ({
+        text: JSON.stringify({
+          summary: { text: 'Engineer who cut API latency 40% with Redis', factIds: [redis] },
+          sections: [
+            {
+              roleId: current,
+              bullets: [
+                { text: 'Reduced p95 API latency by 40% with a Redis cache', factIds: [redis] },
+              ],
+            },
+          ],
+          skills: ['TypeScript'],
+        }),
+        stopReason: 'end_turn',
+        refusalCategory: null,
+        usage: USAGE,
+      }));
+      const ok = await tailorResumeForJob(
+        { data, gateway: real(granted) },
+        { userId: user, jobId },
+      );
+      expect(ok.kind).toBe('ok');
+      expect(granted.requests).toHaveLength(1);
+
+      await data.withUserTx(user, (tx) => withdrawAiConsent(tx, user, AI_CONSENT_VERSION));
+      const after = await tailorResumeForJob(
+        { data, gateway: real(granted) },
+        { userId: user, jobId },
+      );
+      expect(after).toEqual({ kind: 'needs_you', reason: 'ai_consent_required' });
+      expect(granted.requests).toHaveLength(1);
+    });
+
+    it('reads the answer inside the caller’s open transaction without a second connection', async () => {
+      await data.withUserTx(user, (tx) => writeAiConsent(tx, user, 'granted', AI_CONSENT_VERSION));
+      const port = createDbConsent(data, { version: AI_CONSENT_VERSION });
+      // data is a one-connection-at-a-time worker login in this test (max 4); hold all four user
+      // transactions open at once and still read: a second connection per call would deadlock.
+      const reads = await Promise.all(
+        Array.from({ length: 4 }, () => data.withUserTx(user, async () => port.isGranted(user))),
+      );
+      expect(reads).toEqual([true, true, true, true]);
+      expect((await data.withUserTx(user, (tx) => readAiConsent(tx, user))).answer).toBe('granted');
+    });
   });
 });

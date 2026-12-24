@@ -3,6 +3,8 @@
  * queues one `notify.ready_on_computer` per user per UTC day, however many jobs were approved, and
  * none when the application left the ready list first. The payload holds the user id only.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
 import { randomUUID } from 'node:crypto';
 import { applyTransition, type DataAccess } from '@autopilot/db';
 import {
@@ -13,10 +15,12 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { drainOutboxOnce, startsWorkflow } from './dispatcher.js';
 import { configureEngine, launchEngine, shutdownEngine } from './engine.js';
 import { readyReminderKey, registerReadyReminder } from './ready-reminder.js';
+
+const it = originIt(vitestIt);
 
 describe.skipIf(DATABASE_URL === undefined)('T-732 ready-on-computer reminder', () => {
   let tdb: TestDatabase;
@@ -47,7 +51,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 ready-on-computer reminder', 
           applicationId: id,
           event,
           actor: event === 'approve' ? `user:${user}` : 'system',
-          trace: { traceId: null },
+          trace: testTraceOrigin(),
         }),
       );
     }
@@ -99,7 +103,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 ready-on-computer reminder', 
     expect([...results].sort()).toEqual(['already_today', 'queued']);
     const rows = await reminders(user);
     expect(rows.map((r) => r.k)).toEqual([readyReminderKey(user, DAY)]);
-    expect(rows[0]?.payload).toEqual({ userId: user });
+    expect(rows[0]?.payload).toEqual({
+      userId: user,
+      trace: {
+        traceparent: expect.stringMatching(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/) as string,
+      },
+    });
   });
 
   it('an application submitted before the check gives no reminder', async () => {
@@ -111,7 +120,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 ready-on-computer reminder', 
         applicationId: id,
         event: 'mark_submitted_manually',
         actor: `user:${user}`,
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
       }),
     );
     expect(await runReminders()).toEqual(['not_ready']);

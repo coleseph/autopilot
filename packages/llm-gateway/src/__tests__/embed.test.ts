@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
+import { allowAllConsent } from '../testing.js';
 import {
   EMBEDDING_DIMENSIONS,
   EMBED_BATCH_SIZE,
@@ -11,10 +12,14 @@ import {
   isLlmError,
 } from '../index.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const replay = createReplayEmbeddingTransport();
 const make = (limits?: { userDailyMicros: number }) => {
   const ledger = createMemoryLedger();
   const embedder = createEmbedder({
+    consent: allowAllConsent(),
     transport: replay,
     ledger,
     ...(limits
@@ -84,6 +89,7 @@ describe('embedder rules', () => {
   it('records transport failures', async () => {
     const ledger = createMemoryLedger();
     const embedder = createEmbedder({
+      consent: allowAllConsent(),
       transport: { kind: 'live', embed: () => Promise.reject(new Error('boom')) },
       ledger,
     });

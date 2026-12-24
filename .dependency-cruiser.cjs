@@ -81,16 +81,37 @@ module.exports = {
     },
     {
       name: 'no-llm-gateway-internals',
-      comment: 'Only the public entry (src/index.ts) of llm-gateway may be imported from outside.',
+      comment:
+        'Only the public entry (src/index.ts) and the test doubles (src/testing.ts, see ai-consent-test-double-only-in-tests) of llm-gateway may be imported from outside.',
       severity: 'error',
       from: { pathNot: `${PKG}llm-gateway/` },
-      to: { path: `${PKG}llm-gateway/`, pathNot: `${PKG}llm-gateway/src/index\\.ts$` },
+      to: { path: `${PKG}llm-gateway/`, pathNot: `${PKG}llm-gateway/src/(index|testing)\\.ts$` },
+    },
+    {
+      name: 'ai-consent-test-double-only-in-tests',
+      comment:
+        'T-924: allowAllConsent() and the other consent doubles live in llm-gateway/src/testing.ts and only test code may import them, so production cannot satisfy the required consent port with an allow-all.',
+      severity: 'error',
+      from: {
+        pathNot: [
+          `${PKG}llm-gateway/`,
+          '\\.test\\.ts$',
+          '(^|/)__tests__/',
+          '(^|/)test-support\\.ts$',
+        ],
+      },
+      to: { path: `${PKG}llm-gateway/src/testing\\.ts$` },
     },
     {
       name: 'no-apps-cross-import',
-      comment: 'Apps do not import each other; share code through packages.',
+      comment:
+        'Apps do not import each other; share code through packages. One exemption (T-910 test 4): apps/api/test/auth/mobile-session.test.ts drives the phone session core in apps/mobile/src/session against the real API. It is that single file, so any other apps/api file importing apps/mobile still fails (tools/boundaries self-test).',
       severity: 'error',
-      from: { path: '(^|/)apps/([^/]+)/' },
+      from: {
+        path: '(^|/)apps/([^/]+)/',
+        // T-910: exactly one test file, never a pattern.
+        pathNot: '(^|/)apps/api/test/auth/mobile-session\\.test\\.ts$',
+      },
       to: { path: '(^|/)apps/([^/]+)/', pathNot: '(^|/)apps/$2/' },
     },
     {
@@ -153,6 +174,17 @@ module.exports = {
       to: {
         path: [`${PKG}crypto/`, `${PKG}llm-gateway/`, `${PKG}db/`],
         pathNot: `${PKG}db/src/support\\.ts$`,
+      },
+    },
+    {
+      name: 'mobile-imports-only-contracts-core-app-client',
+      comment:
+        'apps/mobile (T-903) may import packages/contracts, packages/core and packages/app-client and nothing else from the workspace: no db, crypto, llm-gateway or server code can reach a phone. Its npm dependencies are held to an allowlist by tools/ci/mobile-deps.test.ts.',
+      severity: 'error',
+      from: { path: '(^|/)apps/mobile/' },
+      to: {
+        path: `${PKG}`,
+        pathNot: [`${PKG}contracts/`, `${PKG}core/`, `${PKG}app-client/`],
       },
     },
     {

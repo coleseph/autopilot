@@ -4,10 +4,10 @@
  * `llm_ledger_shared` system scope. Ledger writes happen after the model call returns, never
  * inside a transaction that is waiting on the network (T-102 AC 3).
  */
-import { randomUUID } from 'node:crypto';
 import { insertLlmCall, sumLlmCostSince, type DataAccess } from '@autopilot/db';
 import type { LedgerRow, LedgerStore } from './ledger.js';
 
+import { currentOrigin } from '@autopilot/observability';
 function values(row: LedgerRow) {
   return {
     userId: row.userId,
@@ -36,7 +36,7 @@ export function createDbLedger(data: DataAccess): LedgerStore {
         {
           scope: 'llm_ledger_shared',
           reason: `ledger row for shared route ${row.route}`,
-          traceId: row.traceId ?? randomUUID(),
+          trace: currentOrigin(),
         },
         (tx) => insertLlmCall(tx, values(row)),
       );

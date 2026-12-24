@@ -15,6 +15,7 @@ import type { ProfilesService } from './profiles/types';
 import type { NotificationsService } from './notifications/types';
 import type { SupportService } from './support/types';
 import type { PreferencesService } from './preferences/types';
+import type { AiConsentService } from './ai-consent/types';
 import type { CatalogService } from './catalog/service';
 import type { VoiceService } from './voice/types';
 import type { AnswersService } from './answers/types';
@@ -45,6 +46,8 @@ export interface Principal {
   stepUp?: { method: 'passkey' | 'totp'; at: number };
   /** An identity link awaits confirmation: only /v1/auth/* routes are reachable. */
   linkPending?: boolean;
+  /** Web only: the session was created by a phone hand-off sign-in and ends after it (T-902). */
+  mobileFlow?: true;
   /**
    * The account is in its deletion grace period (T-810): only PENDING_DELETION_ROUTE_IDS are
    * reachable. Set by the resolver from the users row read in the same step.
@@ -120,6 +123,8 @@ export interface AppDeps {
   notifications: NotificationsService;
   voice: VoiceService;
   preferences: PreferencesService;
+  /** Consent to AI data use (T-924): the disclosure, the answer, withdrawal; read by `/v1/auth/me`. */
+  aiConsent: AiConsentService;
   catalog: CatalogService;
   /** Gmail triage, API side (T-504): consent, status, undo and disconnect requests, push intake. */
   gmail: GmailConnectService;

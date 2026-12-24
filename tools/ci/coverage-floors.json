@@ -17,8 +17,8 @@
       "branches": 0
     },
     "apps/web": {
-      "lines": 31,
-      "branches": 29
+      "lines": 60,
+      "branches": 42
     },
     "apps/workers": {
       "lines": 88,
@@ -27,6 +27,10 @@
     "packages/agents": {
       "lines": 99,
       "branches": 90
+    },
+    "packages/app-client": {
+      "lines": 95,
+      "branches": 75
     },
     "packages/ats-adapters": {
       "lines": 28,
@@ -45,7 +49,7 @@
       "branches": 92
     },
     "packages/contracts": {
-      "lines": 79,
+      "lines": 81,
       "branches": 90
     },
     "packages/core": {
@@ -113,7 +117,12 @@
     "packages/core/src/policy",
     "packages/core/src/provenance",
     "packages/ats-core",
-    "apps/extension/src/background"
+    "apps/extension/src/background",
+    "packages/app-client/src/files.ts",
+    "packages/app-client/src/outcome.ts",
+    "packages/app-client/src/run.ts",
+    "packages/app-client/src/step-up.ts",
+    "packages/app-client/src/trace.ts"
   ],
   "carrierExceptions": [
     {

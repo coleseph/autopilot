@@ -16,8 +16,7 @@ import {
   raiseApplicationNeedsYou,
   type DataAccess,
 } from '@autopilot/db';
-import { currentTraceId, injectCarrier } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
+import { currentOrigin } from '@autopilot/observability';
 
 export const CLOSED_JOB_BATCH = 200;
 
@@ -35,9 +34,9 @@ export async function runClosedJobSweep(deps: {
   /** Called with the ids of applications skipped in this run (ids only, no other field). */
   readonly onSkipped?: (applicationIds: readonly string[]) => void;
 }): Promise<ClosedJobSweepSummary> {
-  const traceId = currentTraceId() ?? randomUUID();
+  const trace = currentOrigin();
   const due = await deps.data.withSystemTx(
-    { scope: 'job_closure', reason: 'list applications on closed jobs', traceId },
+    { scope: 'job_closure', reason: 'list applications on closed jobs', trace },
     (tx) => listClosedJobApplications(tx, deps.limit ?? CLOSED_JOB_BATCH),
   );
   let raised = 0;
@@ -48,7 +47,7 @@ export async function runClosedJobSweep(deps: {
         scope: 'workflow_step',
         userId: item.userId,
         reason: 'job closed: raise needs_you',
-        traceId,
+        trace,
       },
       async (tx) => {
         try {
@@ -57,7 +56,7 @@ export async function runClosedJobSweep(deps: {
             event: 'raise_needs_you',
             actor: 'worker:job_closure',
             reason: 'job_closed',
-            trace: { traceId, carrier: injectCarrier() },
+            trace: currentOrigin(),
           });
         } catch (err) {
           if (err instanceof InvalidTransitionError || err instanceof ApplicationNotFoundError)

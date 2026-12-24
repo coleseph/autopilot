@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /** Job preferences per profile (T-204). One row per profile; PUT replaces the whole set. */
 export const WorkMode = z.enum(['remote', 'hybrid', 'onsite']);
@@ -77,7 +77,7 @@ export const preferencesGet = defineContract({
   path: '/v1/profiles/:profileId/preferences',
   params: Params,
   response: Preferences,
-  auth: AUTH,
+  auth: withMobile(AUTH),
 });
 
 export const preferencesPut = defineContract({
@@ -87,5 +87,5 @@ export const preferencesPut = defineContract({
   params: Params,
   body: PreferencesInput,
   response: Preferences,
-  auth: AUTH,
+  auth: withMobile(AUTH),
 });

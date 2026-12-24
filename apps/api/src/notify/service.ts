@@ -6,9 +6,9 @@
  * hash are never logged or audited.
  */
 import { redeemUnsubscribe, unsubscribeTokenHash, type DataAccess } from '@autopilot/db';
-import { randomUUID } from 'node:crypto';
 import type { NotifyService } from './types';
 
+import { currentOrigin } from '@autopilot/observability';
 export interface NotifyKey {
   readonly version: number;
   readonly key: Uint8Array;
@@ -29,7 +29,7 @@ export function createNotifyService(opts: NotifyServiceOptions): NotifyService {
         {
           scope: 'notification_unsubscribe',
           reason: 'unsubscribe link from an email',
-          traceId: `unsubscribe:${randomUUID()}`,
+          trace: currentOrigin(),
         },
         async (tx) => {
           for (const k of keys)

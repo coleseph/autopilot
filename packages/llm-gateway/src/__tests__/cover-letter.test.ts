@@ -2,14 +2,18 @@
  * coverLetter (T-403): injection set, no caching and strict output. Replay responses come from
  * the set's own `response` fields until T-113's nightly live eval records real ones.
  */
+import { allowAllConsent } from '../testing.js';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { CoverLetterOutput, coverLetter } from '../routes/cover-letter.js';
 import { ROUTING_TABLE } from '../routing.js';
 import { fakeTransport, reply } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 interface InjectionCase {
   name: string;
   input: Record<string, unknown>;
@@ -37,6 +41,7 @@ describe('coverLetter route', () => {
   it.each(cases.map((c) => [c.name, c] as const))('%s', async (_, c) => {
     const seen: string[] = [];
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport((req) => {
         seen.push(req.user);
         return reply(c.response);
@@ -52,6 +57,7 @@ describe('coverLetter route', () => {
 
   it('rejects an oversize limit, an extra field and a malformed letter', async () => {
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: fakeTransport(() => reply({})),
       ledger: createMemoryLedger(),
     });

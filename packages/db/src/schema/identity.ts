@@ -7,12 +7,21 @@ import {
   integer,
   jsonb,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { TZ, hmac, pk, timestamps, wrappedKey } from './columns.js';
+
+/** The public half of a device's P-256 key, as a JWK (RFC 7517). Never holds `d`. */
+export interface DevicePublicJwk {
+  readonly kty: 'EC';
+  readonly crv: 'P-256';
+  readonly x: string;
+  readonly y: string;
+}
 
 /** users (user, T-101). Retention: until the user deletes it or the account (crypto-shred, D-16). Contact fields are fill-plan inputs; tailoring prompts use placeholders, not values. */
 export const users = pgTable(
@@ -33,12 +42,20 @@ export const users = pgTable(
     authLinkPending: boolean('auth_link_pending').notNull().default(false), // S1
     deletedAt: timestamp('deleted_at', TZ), // S1
     lastActiveAt: timestamp('last_active_at', TZ), // S1
+    /** AI consent (T-924): `granted` or `declined`; null means never asked. History is in audit_events. */
+    aiConsent: text('ai_consent'), // S1
+    aiConsentVersion: smallint('ai_consent_version'), // S1
+    aiConsentAt: timestamp('ai_consent_at', TZ), // S1
     ...timestamps(),
   },
   (t) => [
     uniqueIndex('users_workos_user_id_key').on(t.workosUserId),
     uniqueIndex('users_email_key').on(t.email),
     check('users_status_ck', sql`${t.status} in ('active', 'disabled', 'pending_deletion')`),
+    check(
+      'users_ai_consent_ck',
+      sql`(${t.aiConsent} is null and ${t.aiConsentVersion} is null and ${t.aiConsentAt} is null) or (${t.aiConsent} in ('granted', 'declined') and ${t.aiConsentVersion} >= 1 and ${t.aiConsentAt} is not null)`,
+    ),
   ],
 );
 
@@ -83,12 +100,25 @@ export const extensionPairings = pgTable(
     deviceLabel: text('device_label'), // S2
     /** Random id of one extension install, sent at pairing; lets a re-pair replace the old pairing (T-726, D-24). Not a secret. */
     installationId: uuid('installation_id'), // S1
+    /** 'extension' or 'mobile' (T-901). */
     audience: text('audience').notNull(), // S1
     expiresAt: timestamp('expires_at', TZ).notNull(), // S1
     revokedAt: timestamp('revoked_at', TZ), // S1
+    /** Public P-256 JWK of the phone's non-exportable key; every mobile refresh carries a proof it signed (T-901 T2b). */
+    devicePublicJwk: jsonb('device_public_jwk').$type<DevicePublicJwk>(), // S2
+    /** RFC 7638 thumbprint of devicePublicJwk. */
+    deviceKeyThumbprint: text('device_key_thumbprint'), // S2
     ...timestamps(),
   },
   (t) => [
+    check(
+      'extension_pairings_mobile_key_ck',
+      sql`(${t.audience} = 'mobile') = (${t.devicePublicJwk} IS NOT NULL AND ${t.deviceKeyThumbprint} IS NOT NULL)`,
+    ),
+    check(
+      'extension_pairings_public_jwk_ck',
+      sql`${t.devicePublicJwk} IS NULL OR NOT (${t.devicePublicJwk} ? 'd')`,
+    ),
     index('extension_pairings_user_idx').on(t.userId),
     index('extension_pairings_family_idx').on(t.refreshFamilyId),
     index('extension_pairings_installation_idx').on(t.userId, t.installationId),

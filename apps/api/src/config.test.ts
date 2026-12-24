@@ -43,6 +43,11 @@ const STAGING_ENV: Record<string, string> = {
   NOTIFY_KEYS: CONTACT,
   EMAIL_FINGERPRINT_KEYS: CONTACT,
   CLIENT_ASSERTION_KEYS: CONTACT,
+  // T-810: the shared KV store, IAM over TLS (ElastiCache Serverless for Valkey).
+  KV_URL: 'rediss://autopilot-staging-kv-abc123.serverless.use1.cache.amazonaws.com:6379',
+  KV_KEY_SECRET: k('kv'),
+  KV_USER: 'autopilot-staging-api',
+  KV_CACHE_NAME: 'autopilot-staging-kv',
 };
 
 /** Prod with everything staging has, minus the PEM signer (prod must sign with KMS). */
@@ -51,6 +56,7 @@ const PROD_ENV: Record<string, string | undefined> = {
   ENV: 'prod',
   AUTOPILOT_ENV: 'prod',
   AUTH_SIGNING_KEY_PEM: undefined,
+  MOBILE_REDIRECT_URIS: 'none',
 };
 
 function issues(env: Record<string, string | undefined>): { path: string; message: string }[] {
@@ -82,6 +88,26 @@ describe('loadBootConfig (T-701)', () => {
       'ENV',
     ]);
     expect(paths({ ...PROD_ENV, AUTH_SIGNING_KEY_PEM: PEM })).toContain('AUTH_SIGNING_KEY_PEM');
+  });
+
+  it('T-902: prod must name its app links or say none, and none keeps mobile pairing off', () => {
+    const kms = { ...PROD_ENV, AUTH_SIGNING_KMS_KEY_ID: 'alias/autopilot/prod/token' };
+    expect(paths({ ...kms, MOBILE_REDIRECT_URIS: undefined })).toContain('MOBILE_REDIRECT_URIS');
+    expect(paths({ ...kms, MOBILE_REDIRECT_URIS: '' })).toContain('MOBILE_REDIRECT_URIS');
+    expect(paths(kms)).not.toContain('MOBILE_REDIRECT_URIS');
+    expect(
+      loadBootConfig({ ...STAGING_ENV, MOBILE_REDIRECT_URIS: 'none' }).MOBILE_REDIRECT_URIS,
+    ).toEqual([]);
+    expect(
+      loadBootConfig({
+        ...STAGING_ENV,
+        MOBILE_REDIRECT_URIS: 'https://app.example.test/m/callback',
+      }).MOBILE_REDIRECT_URIS,
+    ).toEqual(['https://app.example.test/m/callback']);
+    // Staging may leave it unset (off), as before.
+    expect(paths({ ...STAGING_ENV, MOBILE_REDIRECT_URIS: undefined })).not.toContain(
+      'MOBILE_REDIRECT_URIS',
+    );
   });
 
   it.each(['DATABASE_URL', 'API_ORIGIN', 'AUTH_GRANT_KEY', 'AUTH_COUNTER_KEY'])(
@@ -145,7 +171,9 @@ describe('loadBootConfig (T-701)', () => {
     const env = {
       ...DEV_ENV,
       AWS_REGION: 'us-east-1',
-      [first]: STAGING_ENV[first] ?? sample(first),
+      // A rediss:// KV_URL also needs its IAM settings (T-810), so dev takes the local form here.
+      [first]:
+        first === 'KV_URL' ? 'redis://127.0.0.1:6390/9' : (STAGING_ENV[first] ?? sample(first)),
     };
     expect(paths(env)).toEqual(rest);
   });
@@ -157,6 +185,12 @@ describe('loadBootConfig (T-701)', () => {
     }
     expect(paths({ ...STAGING_ENV, AUTH_PROVIDER: 'fake' })).toContain('AUTH_PROVIDER');
     expect(paths({ ...STAGING_ENV, AUTOPILOT_ENV: undefined })).toContain('AUTOPILOT_ENV');
+  });
+
+  it('hands the client-assertion keys to the HTTP app, or every assertion is ignored (T-802)', () => {
+    const boot = loadBootConfig({ ...STAGING_ENV, CLIENT_ASSERTION_KEYS: CONTACT });
+    expect(httpConfig(boot).CLIENT_ASSERTION_KEYS).toHaveLength(1);
+    expect(httpConfig(loadBootConfig(DEV_ENV)).CLIENT_ASSERTION_KEYS).toBeUndefined();
   });
 
   it('refuses a CLIENT_ASSERTION_KEYS entry that does not parse, so a typo cannot leave prod unsigned (T-802)', () => {
@@ -223,6 +257,54 @@ function sample(key: string): string {
   };
   return samples[key] ?? 'x';
 }
+
+describe('T-810 shared KV store', () => {
+  const local = 'redis://127.0.0.1:6390/9';
+  it('takes a plain local Valkey in dev and test, and runs without one there', () => {
+    expect(loadBootConfig({ ...DEV_ENV, KV_URL: local, KV_KEY_SECRET: k('kv') }).KV_URL).toBe(
+      local,
+    );
+    expect(
+      loadBootConfig({ ...DEV_ENV, ENV: 'test', KV_URL: local, KV_KEY_SECRET: k('kv') }).KV_URL,
+    ).toBe(local);
+    expect(loadBootConfig(DEV_ENV).KV_URL).toBeUndefined();
+  });
+
+  it('needs the key secret with the url, and a 32-byte one', () => {
+    expect(paths({ ...DEV_ENV, KV_URL: local })).toEqual(['KV_KEY_SECRET']);
+    expect(paths({ ...DEV_ENV, KV_URL: local, KV_KEY_SECRET: 'short' })).toEqual(['KV_KEY_SECRET']);
+  });
+
+  it.each(['staging', 'prod'] as const)(
+    'refuses a plain or non-TLS url in %s: the store is IAM over TLS there',
+    (env) => {
+      const base = env === 'prod' ? PROD_ENV : STAGING_ENV;
+      for (const url of [local, 'redis://kv.internal:6379'])
+        expect(issues({ ...base, KV_URL: url })).toContainEqual({
+          path: 'KV_URL',
+          message: 'must be rediss:// (IAM over TLS) outside dev and test',
+        });
+    },
+  );
+
+  it('needs the IAM user, cache name and region with a rediss:// url', () => {
+    for (const name of ['KV_USER', 'KV_CACHE_NAME', 'AWS_REGION'])
+      expect(issues({ ...STAGING_ENV, [name]: undefined })).toContainEqual({
+        path: name,
+        message: 'is required with a rediss:// KV_URL',
+      });
+  });
+
+  it('is required in staging, and prod stays refused until the infra side is live', () => {
+    expect(paths({ ...STAGING_ENV, KV_URL: undefined, KV_KEY_SECRET: undefined })).toEqual([
+      'KV_URL',
+      'KV_KEY_SECRET',
+    ]);
+    expect(paths({ ...PROD_ENV, AUTH_SIGNING_KMS_KEY_ID: 'alias/autopilot/prod/token' })).toEqual([
+      'ENV',
+    ]);
+  });
+});
 
 describe('T-728 system-test settings', () => {
   const FIXTURE = 'http://127.0.0.1:4100';

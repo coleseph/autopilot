@@ -6,10 +6,10 @@
  * database commit.
  */
 import { recordSoftBounce, suppressEmail, type DataAccess } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
 import { z } from 'zod';
 import { addressHashes, currentKey, messageIdHash, type NotifyKey } from './hash.js';
 
+import { currentOrigin } from '@autopilot/observability';
 const Recipient = z.object({ emailAddress: z.string().min(3).max(320) });
 
 const Bounce = z.object({
@@ -59,7 +59,7 @@ export async function handleSesEvent(
   const request = {
     scope: 'notification_suppress' as const,
     reason: 'ses event',
-    traceId: currentTraceId() ?? 'notify-events',
+    trace: currentOrigin(),
   };
   if ('bounce' in event) {
     const permanent = event.bounce.bounceType === 'Permanent';

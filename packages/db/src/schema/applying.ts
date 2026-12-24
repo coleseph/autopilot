@@ -78,6 +78,9 @@ export const applications = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('applications_match_id_idx').on(t.matchId),
+    index('applications_profile_id_idx').on(t.profileId),
+
     index('applications_user_state_idx').on(t.userId, t.state),
     uniqueIndex('applications_user_idempotency_key').on(t.userId, t.idempotencyKey),
     index('applications_job_idx').on(t.jobId),
@@ -120,6 +123,11 @@ export const applicationEvents = pgTable(
       'application_events_to_state_ck',
       sql`${t.toState} in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'approved', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')`,
     ),
+    // T-805: a W3C trace id or NULL (added NOT VALID in 0091, so rows from before are not checked).
+    check(
+      'application_events_trace_id_w3c',
+      sql`${t.traceId} IS NULL OR ${t.traceId} ~ '^[0-9a-f]{32}$'`,
+    ),
   ],
 );
 
@@ -143,6 +151,8 @@ export const artifacts = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('artifacts_file_id_idx').on(t.fileId),
+
     index('artifacts_user_idx').on(t.userId),
     index('artifacts_application_idx').on(t.applicationId),
     uniqueIndex('artifacts_application_kind_sha_key').on(t.applicationId, t.kind, t.contentSha256),
@@ -205,6 +215,9 @@ export const applicationSnapshots = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('application_snapshots_cover_artifact_id_idx').on(t.coverArtifactId),
+    index('application_snapshots_resume_artifact_id_idx').on(t.resumeArtifactId),
+
     index('application_snapshots_user_idx').on(t.userId),
     uniqueIndex('application_snapshots_application_attempt_key').on(t.applicationId, t.attempt),
   ],
@@ -236,6 +249,9 @@ export const needsYouItems = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('needs_you_items_application_id_idx').on(t.applicationId),
+    index('needs_you_items_user_id_idx').on(t.userId),
+
     index('needs_you_items_open_idx')
       .on(t.userId, t.createdAt)
       .where(sql`resolved_at is null`),
@@ -278,6 +294,9 @@ export const attemptTraces = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('attempt_traces_application_id_idx').on(t.applicationId),
+    index('attempt_traces_trace_file_id_idx').on(t.traceFileId),
+
     index('attempt_traces_user_idx').on(t.userId),
     check('attempt_traces_runtime_ck', sql`${t.runtime} in ('extension', 'runner')`),
   ],
@@ -305,6 +324,8 @@ export const autoAttempts = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('auto_attempts_user_id_idx').on(t.userId),
+
     index('auto_attempts_application_idx').on(t.applicationId),
     uniqueIndex('auto_attempts_active_key')
       .on(t.applicationId)

@@ -11,7 +11,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runConsensusPromotion, seedIntentCatalog } from './catalog.js';
 import { TAXONOMY } from './taxonomy/index.js';
 
-const caller = { traceId: 'trace-t205-seed' };
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+const caller = { trace: testTraceOrigin() };
 
 describe.skipIf(DATABASE_URL === undefined)('intent catalog seed and promotion', () => {
   let tdb: TestDatabase;
@@ -52,7 +53,7 @@ describe.skipIf(DATABASE_URL === undefined)('intent catalog seed and promotion',
 
   it('promotes a standard text five established accounts agree on, and never a risky one', async () => {
     const latest = await access.withSystemTx(
-      { scope: 'intent_catalog', reason: 'policy', traceId: 't' },
+      { scope: 'intent_catalog', reason: 'policy', trace: testTraceOrigin() },
       (tx) => latestIntents(tx),
     );
     const idOf = new Map(latest.map((l) => [l.key, l.id]));

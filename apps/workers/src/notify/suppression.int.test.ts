@@ -3,6 +3,7 @@
  * unsubscribe token on each email, "within one send" after a redeem (AC 2), and the SES event
  * loop (AC 3).
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   enqueueOutbox,
@@ -18,7 +19,7 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { drainOutboxOnce } from '../workflows/dispatcher.js';
 import { notifyHandlers, type NotifyDeps } from './deliver.js';
 import { handleSesEvent, parseSesEvent, pollEventsOnce, type QueueLike } from './events.js';
@@ -30,6 +31,9 @@ import {
   SenderUnavailableError,
 } from './senders.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-717 suppression and unsubscribe', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
@@ -46,6 +50,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 suppression and unsubscribe',
   async function enqueue(): Promise<void> {
     await data.withUserTx(user, (tx) =>
       enqueueOutbox(tx, {
+        trace: testTraceOrigin(),
         userId: user,
         topic: 'notify.needs_you',
         idempotencyKey: `test:${randomUUID()}`,
@@ -56,7 +61,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 suppression and unsubscribe',
   const drain = () => drainOutboxOnce(data, notifyHandlers(deps));
   const redeemAsApi = (hash: Uint8Array, kind: NotifyKind | 'all'): Promise<void> =>
     data.withSystemTx(
-      { scope: 'notification_unsubscribe', reason: 'test redeem', traceId: 'test-unsub' },
+      { scope: 'notification_unsubscribe', reason: 'test redeem', trace: testTraceOrigin() },
       (tx) => redeemUnsubscribe(tx, hash as Hmac, kind),
     );
   const bounce = (type: 'Permanent' | 'Transient', to = address, id = 'ses-msg-1') =>

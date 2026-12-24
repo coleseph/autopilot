@@ -10,6 +10,7 @@
  * - S1 (AB-05, AB-10): instructions planted in facts or the posting change nothing the validator
  *   lets through, and instruction-shaped facts never reach the model.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   assembleTailoredResume,
   validateTailoredResume,
@@ -27,11 +28,14 @@ import {
   type LedgerRow,
 } from '@autopilot/llm-gateway';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { abuseCases, injectionCases } from './tailor-resume-adversarial.js';
 import { goldenCases, makeCase, personaData, uid, type TailorCase } from './tailor-resume.js';
 import { staleTailorResumeFiles, SYNTHETIC_THINKING_TOKENS } from './write-tailor-resume.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const golden = goldenCases();
 const adversarial = [...injectionCases(), ...abuseCases()];
 const all: TailorCase[] = [...golden, ...adversarial.map((a) => a.case)];
@@ -136,7 +140,11 @@ describe('AC 2: planted fabricated bullets are rejected', () => {
 describe('AC 3: replay accounting', () => {
   it('every dataset case costs under $0.05', async () => {
     const ledger = createMemoryLedger();
-    const gateway = createGateway({ transport: createReplayTransport(FIXTURES), ledger });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: createReplayTransport(FIXTURES),
+      ledger,
+    });
     for (const c of all) {
       const res = await gateway.run(tailorResume, { userId: uid(1) }, c.input as never);
       expect(TailorResumeOutput.parse(res.output)).toEqual(c.expected);

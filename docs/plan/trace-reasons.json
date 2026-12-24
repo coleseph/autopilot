@@ -1,0 +1,26 @@
+{
+  "T-807 AC 1": {
+    "kind": "manual",
+    "reason": "Read from the integration job log: no 'already executing a query' warning is printed; the lint rule keeps the cause out"
+  },
+  "T-807 AC 3": {
+    "kind": "manual",
+    "reason": "The existing suites pass unchanged in the same PRs; no test can assert the absence of a behaviour change"
+  },
+  "T-818 AC 3": {
+    "kind": "later-part",
+    "reason": "Part 4 lowers the warning total by 60; the lint budget in tools/ci/lint-budget.json records it"
+  },
+  "T-818 AC 4": {
+    "kind": "later-part",
+    "reason": "Part 2 adds the unused-export report and its ratchet"
+  },
+  "T-814 AC 2": {
+    "kind": "manual",
+    "reason": "A wall-time drop is measured, not asserted: the unit and integration job durations on the CI runner before and after, read from the Actions run pages and recorded in the PR body of the part that claims it"
+  },
+  "T-814 AC 3": {
+    "kind": "manual",
+    "reason": "Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body before the change merges"
+  }
+}

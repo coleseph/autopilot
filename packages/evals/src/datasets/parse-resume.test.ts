@@ -4,6 +4,7 @@
  * the validator keeps every role, date and fact of the ideal outputs, and nothing S3 or contact-shaped
  * from a resume reaches the gateway's request.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   normalizeLoose,
   validateProposal,
@@ -17,7 +18,7 @@ import {
   type ModelTransport,
   type TransportRequest,
 } from '@autopilot/llm-gateway';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { injectionGrader } from '../graders/injection.js';
 import { roleAccuracy, type RoleLike } from '../graders/roles.js';
 import type { EvalCase } from '../types.js';
@@ -25,6 +26,9 @@ import { abuseCases, injectionCases } from './parse-resume-adversarial.js';
 import { DATE_STYLES, goldenCases, sensitiveTokens, type ParseResumeCase } from './parse-resume.js';
 import { staleParseResumeFiles } from './write-parse-resume.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const golden = goldenCases();
 const adversarial = [...injectionCases(), ...abuseCases()];
 
@@ -149,7 +153,11 @@ describe('model input carries no contact or S3 values (T-203 section 9)', () => 
         });
       },
     };
-    const gateway = createGateway({ transport, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createMemoryLedger(),
+    });
     await gateway.run(parseResume, { userId: USER }, { resume: c.redaction.text });
     expect(seen).toHaveLength(1);
     const payload = JSON.stringify(seen[0]);

@@ -7,11 +7,11 @@
  * workflow (an outbox message, so the workflow applies the transition itself) or, when no workflow
  * waits, by applying `resolve_needs_you` here. Every function runs in the caller's RLS transaction.
  */
-import type { Actor } from '@autopilot/contracts';
+import type { Actor, TraceOrigin } from '@autopilot/contracts';
 import { InvalidTransitionError } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { saveApplicationAnswer } from './application-answers.js';
-import { applyTransition, type TraceRef } from './applications.js';
+import { applyTransition } from './applications.js';
 import { enqueueOutbox } from './outbox.js';
 import type { Tx } from './tx.js';
 
@@ -275,7 +275,7 @@ type LockedItem = {
 export interface ResolveInput {
   readonly itemId: string;
   readonly actor: Actor;
-  readonly trace: TraceRef;
+  readonly trace: TraceOrigin;
   readonly resolution: NeedsYouAction;
 }
 
@@ -326,6 +326,7 @@ export async function resolveNeedsYouItem(tx: Tx, input: ResolveInput): Promise<
       validatorReport: { source: 'needs_you', mode: kind },
       promptVersion: null,
       actor: `user:${item.user_id}`,
+      trace: input.trace,
     });
     stored = r.text;
   } else if (r.action === 'done') {
@@ -386,7 +387,7 @@ async function settleApplication(
     applicationId: string;
     withdraw: boolean;
     actor: Actor;
-    trace: TraceRef;
+    trace: TraceOrigin;
   },
 ): Promise<SettleOutcome> {
   const open = await tx.execute<{ n: number }>(sql`
@@ -416,8 +417,8 @@ async function settleApplication(
         userId: s.userId,
         itemId: waitingItem,
         resolution: s.withdraw ? 'withdraw' : 'resolved',
-        ...(s.trace.carrier ? { trace: s.trace.carrier } : {}),
       },
+      trace: s.trace,
       idempotencyKey: `needs_you:${s.itemId}`,
     });
     return 'resuming';
@@ -435,7 +436,7 @@ async function settleApplication(
 
 async function withdrawDirectly(
   tx: Tx,
-  s: { applicationId: string; actor: Actor; trace: TraceRef },
+  s: { applicationId: string; actor: Actor; trace: TraceOrigin },
 ): Promise<SettleOutcome> {
   try {
     await applyTransition(tx, {

@@ -24,6 +24,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { sql } from 'drizzle-orm';
+import type { TraceOrigin } from '@autopilot/contracts';
 import type { Database } from './client.js';
 import { auditEvents } from './schema/platform.js';
 import {
@@ -47,13 +48,13 @@ export type SystemTxRequest =
       readonly scope: UserSubjectScope;
       readonly userId: string;
       readonly reason: string;
-      readonly traceId: string;
+      readonly trace: TraceOrigin;
     }
   | {
       readonly scope: SubjectlessScope;
       readonly userId?: never;
       readonly reason: string;
-      readonly traceId: string;
+      readonly trace: TraceOrigin;
     };
 
 export class TenantScopeError extends Error {
@@ -65,6 +66,7 @@ export class TenantScopeError extends Error {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const storage = new AsyncLocalStorage<DbScope>();
+const userTx = new AsyncLocalStorage<{ readonly userId: string; readonly tx: Tx }>();
 
 /**
  * Callbacks queued by `afterCommit` in the open transaction (T-718 §4.1). They run once the
@@ -127,9 +129,10 @@ export function assertNotInDbTx(operation: string): void {
  * The roles a user transaction may run as, a closed list. The API connects as a member of
  * `autopilot_app`. The worker logins are members of `autopilot_worker` only (migration 0057) and
  * cannot SET ROLE `autopilot_app`, so workers run user transactions as `autopilot_worker`, whose
- * policies key on `app_current_user_id()` exactly as the app role's do.
+ * policies key on `app_current_user_id()` exactly as the app role's do. The Gmail fleet runs as
+ * `autopilot_gmail` (CO-28): its own narrow group role, with parallel policies of the same shape.
  */
-export const USER_TX_ROLES = ['autopilot_app', 'autopilot_worker'] as const;
+export const USER_TX_ROLES = ['autopilot_app', 'autopilot_worker', 'autopilot_gmail'] as const;
 export type UserTxRole = (typeof USER_TX_ROLES)[number];
 
 export async function withUserTx<T>(
@@ -149,10 +152,23 @@ export async function withUserTx<T>(
         await tx.execute(
           sql`SELECT set_config('role', ${role}, true), set_config('app.user_id', ${userId}, true)`,
         );
-        return fn(tx);
+        // The open transaction is kept apart from the public scope so a same-user reader (the AI
+        // consent check, T-924) can use it instead of taking a second connection. Only
+        // `currentUserTx` hands it out.
+        return userTx.run({ userId, tx }, () => fn(tx));
       }),
     ),
   );
+}
+
+/**
+ * The open user transaction of this async context, only when it belongs to `userId`. For a reader
+ * that must not take a second connection while the caller already holds one (T-924 consent check).
+ * Never returns another user's transaction, a system transaction or a closed one.
+ */
+export function currentUserTx(userId: string): Tx | undefined {
+  const open = userTx.getStore();
+  return open?.userId === userId && storage.getStore()?.kind === 'user' ? open.tx : undefined;
 }
 
 /**
@@ -161,7 +177,11 @@ export async function withUserTx<T>(
  * hand the API every worker scope); it holds `autopilot_api_system` instead (migration 0084), a
  * role whose policies name only API_SYSTEM_SCOPES.
  */
-export const SYSTEM_TX_ROLES = ['autopilot_worker', 'autopilot_api_system'] as const;
+export const SYSTEM_TX_ROLES = [
+  'autopilot_worker',
+  'autopilot_api_system',
+  'autopilot_gmail',
+] as const;
 export type SystemTxRole = (typeof SYSTEM_TX_ROLES)[number];
 
 /**
@@ -185,6 +205,9 @@ export const API_SYSTEM_SCOPES = [
 export const SYSTEM_ROLE_SCOPES: Readonly<Record<SystemTxRole, readonly SystemScope[] | null>> = {
   autopilot_worker: null,
   autopilot_api_system: API_SYSTEM_SCOPES,
+  // The Gmail fleet's role (CO-28): a scope it has no policy for finds no rows, so no allow-list here;
+  // gmail-group.int.test.ts proves exactly which scopes its policies name.
+  autopilot_gmail: null,
 };
 
 function validateSystemRequest(request: SystemTxRequest, role: SystemTxRole): string | null {
@@ -195,8 +218,6 @@ function validateSystemRequest(request: SystemTxRequest, role: SystemTxRole): st
     throw new TenantScopeError(`scope ${scope} is not allowed for role ${role}`);
   if (request.reason.trim() === '')
     throw new TenantScopeError('a system transaction needs a reason');
-  if (request.traceId.trim() === '')
-    throw new TenantScopeError('a system transaction needs a trace id');
   const userId = (request as { userId?: unknown }).userId;
   if (SYSTEM_SCOPES[scope].subject === 'user') {
     assertUuid(userId, `scope ${scope} acts for one user; userId`);
@@ -262,7 +283,7 @@ async function runSystemTx<T>(
       targetType: 'system_scope',
       targetId: scope,
       reason,
-      traceId: request.traceId,
+      traceId: request.trace.traceId,
     });
   return committed(() =>
     storage.run({ kind: 'system', scope, userId }, () =>
@@ -312,7 +333,7 @@ export async function withGlobalReadTx<T>(
 
 export interface OpsTxRequest {
   readonly reason: string;
-  readonly traceId: string;
+  readonly trace: TraceOrigin;
 }
 
 /**
@@ -325,8 +346,6 @@ export async function withOpsTx<T>(
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
   if (request.reason.trim() === '') throw new TenantScopeError('an ops transaction needs a reason');
-  if (request.traceId.trim() === '')
-    throw new TenantScopeError('an ops transaction needs a trace id');
   assertNotNested();
   return committed(() =>
     storage.run({ kind: 'ops' }, () =>

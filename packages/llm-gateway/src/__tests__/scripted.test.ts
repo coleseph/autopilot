@@ -3,7 +3,8 @@
  * scripted answer costs. The transport itself lives with the system-test fixtures
  * (fixtures/llm-script), so this suite uses a capturing stand-in with kind `scripted`.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
+import { allowAllConsent } from '../testing.js';
 import * as z from 'zod/v4';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
@@ -13,6 +14,9 @@ import { defineLlmRoute } from '../route.js';
 import type { ModelTransport, TransportRequest } from '../transport.js';
 import { reply, USAGE, USER_A, userRoute } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 function scripted(answer: unknown): ModelTransport & { requests: TransportRequest[] } {
   const requests: TransportRequest[] = [];
   return {
@@ -34,7 +38,11 @@ describe('scripted gateway mode', () => {
 
   it('hands the transport exactly the validated, declared input the prompt was rendered from', async () => {
     const transport = scripted({ answer: 'yes' });
-    const gateway = createGateway({ transport, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createMemoryLedger(),
+    });
     const input = { question: 'Why us?', facts: ['Built the payments API'] };
     await gateway.run(userRoute, { userId: USER_A }, input);
     expect(transport.requests[0]?.input).toEqual(input);
@@ -42,7 +50,11 @@ describe('scripted gateway mode', () => {
 
   it('never lets an undeclared field reach the transport, so an S3 value cannot reach a responder', async () => {
     const transport = scripted({ answer: 'yes' });
-    const gateway = createGateway({ transport, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createMemoryLedger(),
+    });
     const withS3 = { question: 'Why us?', facts: [], dateOfBirth: '1990-01-01' };
     const outcome = await gateway.run(userRoute, { userId: USER_A }, withS3).then(
       () => 'ran',
@@ -68,7 +80,11 @@ describe('scripted gateway mode', () => {
 
   it('records zero cost and transport=scripted on the ledger', async () => {
     const ledger = createMemoryLedger();
-    const gateway = createGateway({ transport: scripted({ answer: 'yes' }), ledger });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: scripted({ answer: 'yes' }),
+      ledger,
+    });
     const result = await gateway.run(
       userRoute,
       { userId: USER_A },

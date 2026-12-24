@@ -4,6 +4,7 @@
  * outcome. Rows are saved one at a time through `save`, so no model call runs inside a database
  * transaction. S3 values never pass through here: stored answers are references.
  */
+import type { TraceOrigin } from '@autopilot/contracts';
 import {
   decideAnswer,
   deriveAnswer,
@@ -62,6 +63,8 @@ export async function prepareAnswers(
   args: {
     readonly userId: string;
     readonly applicationId: string;
+    /** Where the preparation came from (T-805): approved answers moved back to review record it. */
+    readonly trace: TraceOrigin;
     readonly fields: readonly PrepField[];
     readonly ctx: PrepContext;
   },
@@ -88,7 +91,7 @@ export async function prepareAnswers(
 
 /** The queue item for a needs-you row: the question, its options and any suggestion to start from. */
 export function needsYouItemFor(
-  args: { readonly userId: string; readonly applicationId: string },
+  args: { readonly userId: string; readonly applicationId: string; readonly trace: TraceOrigin },
   f: PrepField,
   row: ApplicationAnswerRow,
 ): RaiseFieldItem {
@@ -109,11 +112,12 @@ export function needsYouItemFor(
 
 async function rowFor(
   deps: PrepDeps,
-  args: { userId: string; applicationId: string; ctx: PrepContext },
+  args: { userId: string; applicationId: string; trace: TraceOrigin; ctx: PrepContext },
   f: PrepField,
   decision: Decision,
 ): Promise<ApplicationAnswerRow> {
   const base = {
+    trace: args.trace,
     userId: args.userId,
     applicationId: args.applicationId,
     fieldSignature: f.field.signature,

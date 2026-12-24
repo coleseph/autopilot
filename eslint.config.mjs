@@ -45,6 +45,7 @@ export default defineConfig(
       '.semgrep/**',
       '**/*.cjs',
       'packages/observability/src/classification.generated.ts',
+      'packages/contracts/src/ai-consent.generated.ts',
       '**/cdk.out/**',
       '**/.next/**',
       'apps/web/next-env.d.ts',
@@ -194,7 +195,24 @@ export default defineConfig(
     languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
   },
   {
+    // T-910: the PKCE verifier, state and proof ids come from the platform's secure random source.
+    files: ['apps/mobile/src/session/**/*.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'Math', property: 'random', message: 'Use Crypto.randomBytes (expo-crypto).' },
+      ],
+    },
+  },
+  {
     files: ['**/*.test.ts'],
     rules: { 'max-lines-per-function': 'off' },
+  },
+  {
+    // T-814: unit tests never sleep on the wall clock. Integration, system and browser tests talk to
+    // real processes and keep their waits; the allow-list below only shrinks.
+    files: ['**/*.test.ts', '**/*.test.tsx'],
+    ignores: ['**/*.int.test.ts', '**/*.system.test.ts', '**/*.e2e.test.ts', '**/e2e/**'],
+    rules: { 'autopilot/no-test-sleep': 'error' },
   },
 );

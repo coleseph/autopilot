@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /** Job title catalog (T-201): title search for autocomplete, with the licence notices to display. */
 const AUTH_WEB: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
@@ -39,6 +39,6 @@ export const catalogTitlesSearch = defineContract({
     limit: z.coerce.number().int().min(1).max(20).optional(),
   }),
   response: TitleSearchResult,
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
   rateLimit: 'default',
 });

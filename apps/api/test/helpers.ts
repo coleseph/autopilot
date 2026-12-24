@@ -1,5 +1,7 @@
 import {
+  AI_CONSENT_VERSION,
   AppError,
+  currentDisclosure,
   defineContract,
   strict,
   Id,
@@ -20,6 +22,7 @@ import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
 import type { NotificationsService } from '../src/notifications/types';
 import type { PreferencesService } from '../src/preferences/types';
+import type { AiConsentService } from '../src/ai-consent/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { NotifyService } from '../src/notify/types';
 import type { OutreachService } from '../src/outreach/types';
@@ -161,6 +164,38 @@ const EMPTY_PREFS = {
 export const fakePreferences: PreferencesService = {
   get: () => Promise.resolve(EMPTY_PREFS),
   put: () => Promise.resolve(EMPTY_PREFS),
+};
+
+/**
+ * AI consent stub for route-level tests: nobody has answered, so `/v1/auth/me` asks. The real service
+ * (storage, audit, withdrawal) is exercised in ai-consent/ai-consent.int.test.ts.
+ */
+const FAKE_CONSENT_VIEW = {
+  version: AI_CONSENT_VERSION,
+  disclosure: currentDisclosure(),
+  answer: null,
+  answeredVersion: null,
+  answeredAt: null,
+} as const;
+export const fakeAiConsent: AiConsentService = {
+  view: () => Promise.resolve(FAKE_CONSENT_VIEW),
+  status: () =>
+    Promise.resolve({ ask: true, answer: null, version: AI_CONSENT_VERSION, allowed: false }),
+  record: (_tx, _userId, input) =>
+    Promise.resolve({
+      ...FAKE_CONSENT_VIEW,
+      answer: input.answer,
+      answeredVersion: input.version,
+      answeredAt: '2026-12-24T00:00:00.000Z',
+    }),
+  withdraw: () =>
+    Promise.resolve({
+      ...FAKE_CONSENT_VIEW,
+      answer: 'declined',
+      answeredVersion: AI_CONSENT_VERSION,
+      answeredAt: '2026-12-24T00:00:00.000Z',
+      stopped: [...FAKE_CONSENT_VIEW.disclosure.without],
+    }),
 };
 
 /** Gmail stub for route-level tests; the real service is exercised in inbox/gmail.int.test.ts. */
@@ -574,6 +609,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     notifications: fakeNotifications,
     voice: fakeVoice,
     preferences: fakePreferences,
+    aiConsent: fakeAiConsent,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     gmail: fakeGmail,
     answers: fakeAnswers,
@@ -601,7 +637,20 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
       resolve: (h): Promise<Principal | null> => {
         const user = h['x-test-user'];
         if (typeof user !== 'string') return Promise.resolve(null);
-        const audience = h['x-test-audience'] === 'extension' ? 'extension' : 'web';
+        const claimed = h['x-test-audience'];
+        const audience = claimed === 'extension' || claimed === 'mobile' ? claimed : 'web';
+        // A paired device has no web session: no sid or CSRF token. The extension never steps up;
+        // a phone here carries a valid step-up grant (T-901 2.1), as the real resolver sets it.
+        if (audience === 'extension')
+          return Promise.resolve({ userId: user, audience, pairingId: R1 });
+        if (audience === 'mobile')
+          return Promise.resolve({
+            userId: user,
+            audience,
+            pairingId: R1,
+            authTime: Math.floor(Date.now() / 1000),
+            stepUp: { method: 'passkey' as const, at: Math.floor(Date.now() / 1000) },
+          });
         return Promise.resolve({
           userId: user,
           audience,
@@ -632,7 +681,12 @@ export const widgetsGet = defineContract({
   path: '/v1/widgets/:widgetId',
   params: strict({ widgetId: Id }),
   response: Widget,
-  auth: { kind: 'owner', audiences: ['web', 'extension'], resource: 'widget', idParam: 'widgetId' },
+  auth: {
+    kind: 'owner',
+    audiences: ['web', 'extension', 'mobile'],
+    resource: 'widget',
+    idParam: 'widgetId',
+  },
 });
 export const widgetsCreate = defineContract({
   id: 'widgets.create',

@@ -1,13 +1,17 @@
 /** The model stage through the real gateway (replay-style fake transport, no network). */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   createGateway,
   createMemoryLedger,
   type ModelTransport,
   type TransportRequest,
 } from '@autopilot/llm-gateway';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { createGatewayClassifier } from '../model.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe('createGatewayClassifier', () => {
   it('sends the question delimited as untrusted and the candidates as key: label lines', async () => {
     const seen: TransportRequest[] = [];
@@ -23,7 +27,11 @@ describe('createGatewayClassifier', () => {
         });
       },
     };
-    const gateway = createGateway({ transport, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createMemoryLedger(),
+    });
     const classifier = createGatewayClassifier(gateway, { userId: null });
     const out = await classifier.classify('What made you apply?', [
       { key: 'why_this_role', label: 'Why this company or role' },

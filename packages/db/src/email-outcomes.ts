@@ -6,7 +6,7 @@
  * or a rejection can still arrive), was submitted within the window, and has a company and an ATS.
  * Only ids, the state, the ATS vendor and the company's normalized name leave this function.
  */
-import type { ApplicationEvent } from '@autopilot/contracts';
+import type { ApplicationEvent, TraceOrigin } from '@autopilot/contracts';
 import { EMAIL_OUTCOME_ACTOR, InvalidTransitionError } from '@autopilot/core';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { applyTransition, EMAIL_OUTCOME_UNDO_DAYS } from './applications.js';
@@ -88,7 +88,7 @@ export async function recordEmailOutcome(
     readonly applicationId: string;
     readonly event: ApplicationEvent;
     readonly live: boolean;
-    readonly traceId: string;
+    readonly trace: TraceOrigin;
   },
 ): Promise<EmailOutcomeResult> {
   await tx
@@ -111,7 +111,7 @@ export async function recordEmailOutcome(
         actor: EMAIL_OUTCOME_ACTOR,
         reason: 'email_signal',
         emailEventId: o.emailEventId,
-        trace: { traceId: o.traceId },
+        trace: o.trace,
       }),
     );
   } catch (err) {
@@ -131,7 +131,7 @@ export async function recordEmailOutcome(
     targetType: 'email_event',
     targetId: o.emailEventId,
     reason: 'policy',
-    traceId: o.traceId,
+    traceId: o.trace.traceId,
   });
   return 'moved';
 }
@@ -143,7 +143,7 @@ export async function recordEmailOutcome(
  */
 export async function undoEmailOutcome(
   tx: Tx,
-  o: { readonly userId: string; readonly emailEventId: string; readonly traceId: string },
+  o: { readonly userId: string; readonly emailEventId: string; readonly trace: TraceOrigin },
 ): Promise<'undone' | 'refused' | 'none'> {
   const [row] = await tx
     .select({ undoId: undoLog.id, applicationId: emailEvents.linkedApplicationId })
@@ -168,7 +168,7 @@ export async function undoEmailOutcome(
         applicationId,
         event: 'undo_email_outcome',
         actor: `user:${o.userId}`,
-        trace: { traceId: o.traceId },
+        trace: o.trace,
       }),
     );
   } catch (err) {
@@ -186,7 +186,7 @@ export async function undoEmailOutcome(
     targetType: 'email_event',
     targetId: o.emailEventId,
     reason: 'user_request',
-    traceId: o.traceId,
+    traceId: o.trace.traceId,
   });
   return 'undone';
 }

@@ -15,10 +15,10 @@ import {
   requeueStalledScans,
   type DataAccess,
 } from '@autopilot/db';
-import { currentTraceId, writeAudit } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
+import { writeAudit } from '@autopilot/observability';
 import type { QuarantineStore } from './quarantine-store.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export const FILES_SWEEP_BATCH = 100;
 export const FILES_SWEEP_MAX_BATCHES = 50;
 
@@ -40,7 +40,7 @@ export async function runFilesSweep(deps: {
 }): Promise<FilesSweepSummary> {
   const batchSize = deps.batchSize ?? FILES_SWEEP_BATCH;
   const maxBatches = deps.maxBatches ?? FILES_SWEEP_MAX_BATCHES;
-  const request = { scope: 'files_sweep' as const, traceId: currentTraceId() ?? randomUUID() };
+  const request = { scope: 'files_sweep' as const, trace: currentOrigin() };
   let deleted = 0;
   let failed = 0;
   let more = false;

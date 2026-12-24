@@ -1,5 +1,6 @@
 /** T-713 part 3: the gateway batch transport, with a fake provider (no network, no live batch). */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
+import { allowAllConsent } from '../testing.js';
 import {
   MAX_OPEN_BATCH_HOLDS,
   createMemoryBudget,
@@ -16,6 +17,9 @@ import { costMicros } from '../models.js';
 import type { ModelTransport } from '../transport.js';
 import { publicRoute, reply, USAGE, userRoute } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const A = { description: 'Must be authorized to work in the US.' };
 const B = { description: 'Must be able to relocate to Denver.' };
 const answer = reply({ knockouts: ['x'] });
@@ -42,7 +46,14 @@ function setup(
     },
   };
   const cache = createMemoryCache();
-  const gateway = createGateway({ transport, ledger, budget, cache, routeSpend });
+  const gateway = createGateway({
+    consent: allowAllConsent(),
+    transport,
+    ledger,
+    budget,
+    cache,
+    routeSpend,
+  });
   return { batch, gateway, ledger, routeSpend, reserves, cache };
 }
 
@@ -139,6 +150,7 @@ describe('submitBatch / collectBatch', () => {
       code: 'input_invalid',
     });
     const bare = createGateway({
+      consent: allowAllConsent(),
       transport: { kind: 'replay', send: () => Promise.reject(new Error('no')) },
       ledger: createMemoryLedger(),
     });
@@ -192,6 +204,7 @@ describe('submitBatch / collectBatch', () => {
   it('refuses when the route day cannot hold the batch, and sends nothing', async () => {
     const batch = createFakeBatchTransport(() => Promise.resolve(answer));
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: { kind: 'replay', batch, send: () => Promise.reject(new Error('no')) },
       ledger: createMemoryLedger(),
       limits: { userDailyMicros: 1_000_000, routeDailyMicros: {}, defaultRouteDailyMicros: 10 },
@@ -208,6 +221,7 @@ describe('submitBatch / collectBatch', () => {
     let fail = true;
     batch.create = (items) => (fail ? create(items as never) : realCreate(items));
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: { kind: 'replay', batch, send: () => Promise.reject(new Error('no')) },
       ledger: createMemoryLedger(),
     });

@@ -20,8 +20,7 @@ import {
   recordOptOut,
   type ContactKey,
 } from '@autopilot/agents';
-import { currentTraceId, injectCarrier } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
+import { currentOrigin } from '@autopilot/observability';
 import type { KvStore } from '@autopilot/kv';
 import type { Logger, UserTx } from '../deps';
 import type { OutreachService } from './types';
@@ -100,8 +99,7 @@ export function createOutreachService(opts: OutreachServiceOptions): OutreachSer
       requestAgentRun(db(tx), userId, {
         agentType: 'outreach',
         now: now(),
-        trace: injectCarrier(),
-        traceId: currentTraceId() ?? undefined,
+        trace: currentOrigin(),
       }),
 
     async optOut(email) {
@@ -110,12 +108,12 @@ export function createOutreachService(opts: OutreachServiceOptions): OutreachSer
       // Alarm at the cap and every 1,000 after it; never refuse, never log the address.
       if (n > OPTOUT_DAILY_CAP && (n - OPTOUT_DAILY_CAP) % 1000 === 1)
         logger.error({ alarm: 'optout_daily_cap', count: n }, 'recipient opt-out daily cap passed');
-      const traceId = `optout:${randomUUID()}`;
+      const trace = currentOrigin();
       await data.withSystemTx(
         {
           scope: 'contact_optout',
           reason: 'recipient opt-out from outreach',
-          traceId,
+          trace,
         },
         async (tx) => {
           await recordOptOut(tx, keys, email, 'recipient_link');
@@ -127,7 +125,7 @@ export function createOutreachService(opts: OutreachServiceOptions): OutreachSer
             targetType: 'system_scope',
             targetId: 'contact_optout',
             reason: 'consent_withdrawn',
-            traceId,
+            traceId: trace.traceId,
           });
         },
       );
