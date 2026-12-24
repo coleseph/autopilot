@@ -231,6 +231,7 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
     signer,
     verifierKeys: { publicKeys: new Map([[signer.kid, signer.publicKey]]) },
     issuer: new URL(cfg.API_ORIGIN).origin,
+    mobileRedirectUris: cfg.MOBILE_REDIRECT_URIS ?? [],
     redirectUri: new URL('/auth/callback', cfg.WEB_ORIGIN).href,
     now: Date.now,
   };

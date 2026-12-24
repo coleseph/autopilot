@@ -10,6 +10,9 @@ import {
   authExtensionRefresh,
   EXTENSION_VERSION_HEADER,
   authExtensionToken,
+  authMobilePairStart,
+  authMobileRefresh,
+  authMobileToken,
   authLinkConfirm,
   authLinkDecline,
   authMe,
@@ -29,6 +32,7 @@ import type { FastifyInstance } from 'fastify';
 import { deviceLabel, ipPrefix } from '../auth/audit.js';
 import { COOKIE, hmac, safeEqual, signPayload, verifyPayload } from '../auth/cookies.js';
 import { completePairing, refresh, revokeDevice, startPairing } from '../auth/extension-tokens.js';
+import { completeMobilePairing, refreshMobile, startMobilePairing } from '../auth/mobile-tokens.js';
 import { assertNotLocked, recordFailure, RULES } from '../auth/lockout.js';
 import {
   deviceBrowser,
@@ -410,6 +414,21 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       await versionOk(ctx.extensionVersion);
       return refresh(s(), ctx.body.refreshToken, ctx.traceId);
     },
+  });
+
+  // Mobile app pairing (T-901). pair/start is a web route; token and refresh are public, like the
+  // extension's: the code, the PKCE verifier and the device-key proof are the credentials.
+  defineRoute(app, authMobilePairStart, {
+    handler: (ctx) => {
+      const actor = webActor(ctx.principal);
+      return startMobilePairing(s(), actor, ctx.body);
+    },
+  });
+  defineRoute(app, authMobileToken, {
+    handler: (ctx) => completeMobilePairing(s(), ctx.body, ctx.traceId),
+  });
+  defineRoute(app, authMobileRefresh, {
+    handler: (ctx) => refreshMobile(s(), ctx.body.refreshToken, ctx.mobileProof, ctx.traceId),
   });
 
   defineRoute(app, authDevicesList, {

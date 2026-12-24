@@ -9,6 +9,9 @@ import { EXTENSION_AUDIENCE, type AuthServices } from '../src/auth/services';
 
 export { EXTENSION_AUDIENCE };
 
+/** The one app link the test stack allows a mobile pairing to return to (T-901 T7). */
+export const MOBILE_REDIRECT_URI = 'https://app.autopilot.test/m/callback';
+
 /** Deterministic, low-entropy 32-character test value (never a real secret; keeps scanners quiet). */
 const testSecret = (name: string): string => `${name}-`.padEnd(32, 'x');
 const { lockout, device } = deriveCounterSubkeys(testSecret('counter'));
@@ -56,6 +59,7 @@ export function createTestAuth(start = Date.now()): TestAuth {
       ...testSubkeys,
     },
     issuer: 'https://api.autopilot.test',
+    mobileRedirectUris: [MOBILE_REDIRECT_URI],
     redirectUri: 'https://app.autopilot.test/v1/auth/callback',
     now,
   };

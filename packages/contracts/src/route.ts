@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 
-export type Audience = 'web' | 'extension';
+/** `mobile` is the native app (T-901, ADR-0029): its own token audience, never a web session. */
+export type Audience = 'web' | 'extension' | 'mobile';
 export type ResourceKind = string;
 export type RateClass =
   'default' | 'auth' | 'session' | 'upload' | 'llm' | 'optout' | 'render' | 'report' | 'none';

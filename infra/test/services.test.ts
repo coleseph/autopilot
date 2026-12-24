@@ -393,6 +393,7 @@ describe('services stack', { timeout: 60_000 }, () => {
         endpoint: 'autopilot-dev-kv-abc123.serverless.use1.cache.amazonaws.com:6379',
         cacheName: 'autopilot-dev-kv',
         apiUser: 'autopilot-dev-api',
+        workersUser: 'autopilot-dev-workers',
       },
       version: 'abcdef123456',
     };
@@ -425,6 +426,7 @@ describe('services stack', { timeout: 60_000 }, () => {
       EMAIL_FINGERPRINT_KEYS: `1:${b64}`,
       CLIENT_ASSERTION_KEYS: `1:${b64}`,
       KV_KEY_SECRET: distinct(20),
+      CRAWL_KV_KEY_SECRET: distinct(21),
       GOOGLE_OAUTH_CLIENT_SECRET: 'g'.repeat(24),
     };
     const gmail = {
@@ -473,6 +475,29 @@ describe('services stack', { timeout: 60_000 }, () => {
       }
       for (const svc of ['workers', 'privacyWorkers', 'admin'] as const)
         expect(Object.keys(envOf(svc)), svc).not.toContain('KV_URL');
+    });
+    it('T-810: only the general workers get the crawl store, over TLS as their own cache user', () => {
+      const workers = loadWorkerConfig(envOf('workers'));
+      expect(workers.CRAWL_KV_URL).toBe(
+        'rediss://autopilot-dev-kv-abc123.serverless.use1.cache.amazonaws.com:6379',
+      );
+      expect(workers.CRAWL_KV_USER).toBe('autopilot-dev-workers');
+      expect(workers.CRAWL_KV_CACHE_NAME).toBe('autopilot-dev-kv');
+      expect(workers.CRAWL_KV_KEY_SECRET).toBe(distinct(21));
+      expect(secretEnvFor('workers', { notify: false, gmail: false })).toContainEqual({
+        secret: 'crawl-key-secret',
+        name: 'CRAWL_KV_KEY_SECRET',
+      });
+      // The workers never get the API's store or key, and nobody else gets the crawl store.
+      expect(Object.keys(envOf('workers'))).not.toContain('KV_URL');
+      expect(Object.keys(envOf('workers'))).not.toContain('KV_KEY_SECRET');
+      for (const svc of ['api', 'privacyWorkers', 'gmailWorkers', 'admin', 'web'] as const) {
+        const names = secretEnvFor(svc, { notify: true, gmail: true }).map((f) => f.secret);
+        expect(names, svc).not.toContain('crawl-key-secret');
+      }
+      for (const svc of ['api', 'privacyWorkers', 'admin'] as const)
+        expect(Object.keys(envOf(svc)), svc).not.toContain('CRAWL_KV_URL');
+      expect(Object.keys(envOf('gmailWorkers', false, true))).not.toContain('CRAWL_KV_URL');
     });
     it('each worker role leases twice its most tasks in executor slots (T-702, CO-18)', () => {
       expect(envOf('workers').WORKER_MAX_SLOTS).toBe('8');

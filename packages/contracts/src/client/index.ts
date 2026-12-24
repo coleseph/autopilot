@@ -81,6 +81,12 @@ export function createClient(opts: ClientOptions) {
       link_decline: (...a: ArgsTuple<R['auth.link_decline']>) =>
         callRoute(routes['auth.link_decline'], a[0], opts),
       me: (...a: ArgsTuple<R['auth.me']>) => callRoute(routes['auth.me'], a[0], opts),
+      mobile_pair_start: (...a: ArgsTuple<R['auth.mobile_pair_start']>) =>
+        callRoute(routes['auth.mobile_pair_start'], a[0], opts),
+      mobile_refresh: (...a: ArgsTuple<R['auth.mobile_refresh']>) =>
+        callRoute(routes['auth.mobile_refresh'], a[0], opts),
+      mobile_token: (...a: ArgsTuple<R['auth.mobile_token']>) =>
+        callRoute(routes['auth.mobile_token'], a[0], opts),
       sessions_list: (...a: ArgsTuple<R['auth.sessions_list']>) =>
         callRoute(routes['auth.sessions_list'], a[0], opts),
       sessions_revoke: (...a: ArgsTuple<R['auth.sessions_revoke']>) =>
