@@ -13,7 +13,6 @@
  * It lives in tools/ because an app may not import another app (no-apps-cross-import).
  */
 import { STATUS_BY_CODE, type ErrorCode, type RouteContract } from '@autopilot/contracts';
-import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach } from 'vitest';
 import { buildApp } from '../../apps/api/src/app.js';
 import type { AppDeps } from '../../apps/api/src/deps.js';
@@ -32,8 +31,10 @@ export interface Fault {
   readonly details?: readonly { path: string; code: string; message: string }[];
 }
 
+type App = Awaited<ReturnType<typeof buildApp>>;
+
 export interface WebHarness {
-  readonly app: FastifyInstance;
+  readonly app: App;
   /** Calls the API saw, in order: `POST /v1/contacts`. */
   readonly calls: string[];
   /** Whether the API saw a call to this route. */
@@ -45,7 +46,7 @@ export interface WebHarness {
 }
 
 interface State {
-  app: FastifyInstance;
+  app: App;
   calls: string[];
   faults: Fault[];
   user: string | undefined;
@@ -102,7 +103,7 @@ async function viaApi(input: Request | URL | string, init?: RequestInit): Promis
     headers,
     ...(body === undefined || body === '' ? {} : { payload: body }),
   });
-  return new Response(res.rawPayload, {
+  return new Response(new Uint8Array(res.rawPayload), {
     status: res.statusCode,
     headers: res.headers as Record<string, string>,
   });
@@ -124,7 +125,7 @@ export function useWebHarness(
     jar.set('__Host-ap_session', 'session-1');
     jar.set('__Host-ap_csrf', 'csrf-1');
     process.env.API_INTERNAL_ORIGIN = API_ORIGIN;
-    globalThis.fetch = viaApi as typeof fetch;
+    globalThis.fetch = viaApi;
     const s = state;
     harness = {
       app,

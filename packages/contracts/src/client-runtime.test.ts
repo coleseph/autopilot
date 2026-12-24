@@ -3,14 +3,15 @@ import { ApiError, callRoute } from './client-runtime';
 import { healthReady } from './routes/health';
 import { contactsAdd } from './index';
 
-const reply = (status: number, body: unknown): typeof fetch =>
-  (() =>
+const reply =
+  (status: number, body: unknown): typeof fetch =>
+  () =>
     Promise.resolve(
       new Response(JSON.stringify(body), {
         status,
         headers: { 'content-type': 'application/json' },
       }),
-    )) as typeof fetch;
+    );
 
 describe('callRoute failures (T-811)', () => {
   it('reads the readiness answer of a not-ready 503 as the body, not an error', async () => {
