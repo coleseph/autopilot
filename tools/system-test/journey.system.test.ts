@@ -19,6 +19,7 @@ import { importTitleCatalog } from '../../packages/db/src/seed/titles/import.js'
 import { makePdf, RESUME_LINES } from '../../apps/workers/src/resume/sandbox/__tests__/fixtures.js';
 import { signIn, type Api } from './session.js';
 import { closeJobByRemovingPosting, type ClosureDb } from './steps/closure.js';
+import { connectGmail, triageEmail } from './steps/gmail.js';
 import { startSystemStack, type SystemStack } from './stack.js';
 import { step, timings, waitFor } from './wait.js';
 
@@ -286,6 +287,35 @@ run('core journey (T-728)', () => {
     );
     expect(audit.rows.map((r) => r.action)).toContain('application.approve');
   });
+
+  it('7. connects Gmail and triages a confirmation email, with the connect audited', async () => {
+    if (pool === undefined || fixtures === undefined) throw new Error('setup did not run');
+    const gmail = fixtures.gmail;
+    const connected = await step('gmail connect', () => connectGmail(api, gmail));
+    expect(connected.status).toBe('active');
+    const audit = await pool.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM audit_events WHERE action = 'gmail.connect'`,
+    );
+    expect(audit.rows[0]?.n).toBe('1');
+    const triaged = await triageEmail({
+      api,
+      gmail,
+      pool,
+      email: {
+        from: 'Initrode Recruiting <no-reply@greenhouse.io>',
+        subject: 'Thank you for applying to Initrode',
+        text: 'Hi, thank you for applying for Senior Software Engineer. We have received your application.',
+      },
+    });
+    expect(triaged).toMatchObject({ category: 'auto_ack', senderDomain: 'greenhouse.io' });
+    // Active mode labels it (the sender is not DMARC-authenticated here, so it is never archived).
+    expect(triaged.actionTaken).toBe('label');
+  });
+
+  // Nothing links an email to its application yet (gap found by this test); built per the design.
+  it.todo(
+    '7b. the confirmation email moves the application to acknowledged (docs/design/T-728-email-outcomes.md)',
+  );
 
   it('8. closes the job when its posting leaves the board, and applies the closure rule', async () => {
     if (pool === undefined || fixtures === undefined || ctx.applicationId === undefined)

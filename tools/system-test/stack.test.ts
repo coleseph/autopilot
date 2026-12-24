@@ -25,6 +25,18 @@ describe('systemSpecs (T-728)', () => {
     expect(env('web').FIXTURE_NETWORK_ORIGIN).toBeUndefined();
   });
 
+  it('turns the Gmail group on only in the API and general worker, with fixture-only values', () => {
+    expect(env('api').GMAIL_PUSH_SUBSCRIPTION).toBe(
+      'projects/fixture-project/subscriptions/gmail-push',
+    );
+    expect(env('general').GMAIL_PUSH_TOPIC).toBe('projects/fixture-project/topics/gmail-push');
+    expect(env('privacy').GOOGLE_OAUTH_CLIENT_ID).toBeUndefined();
+    expect(env('web').GOOGLE_OAUTH_CLIENT_ID).toBeUndefined();
+    // The client id is the fixture's own, never a real Google one.
+    for (const name of ['api', 'general'])
+      expect(env(name).GOOGLE_OAUTH_CLIENT_ID).toBe('fixture-client-id.apps.fixture.test');
+  });
+
   it('can leave a process out', () => {
     const s = systemSpecs({
       databaseUrl: 'postgres://x@127.0.0.1/y',
