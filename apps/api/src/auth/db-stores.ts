@@ -100,6 +100,7 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
           now: new Date(now()),
           ...REFRESH_LIMITS_MS[audience],
           notBefore: input.notBefore ?? null,
+          ...(input.lateRetry ? { lateRetry: input.lateRetry } : {}),
         }),
       );
     },
