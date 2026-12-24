@@ -107,16 +107,17 @@ function validate(contract: RouteContract, app: FastifyInstance): void {
   if (!kind || !['public', 'authenticated', 'owner', 'system'].includes(kind))
     fail('missing authz declaration');
   const { auth } = contract;
-  // Rule 8 (T-103): the extension cannot step up, so a step-up route must be web-only.
+  // Rule 8 (T-103, T-901 section 2.1): the extension cannot step up. A step-up route allows web, and
+  // may allow mobile, which steps up only through its pairing-bound browser grant (X-AP-Step-Up).
   if (
     contract.stepUp &&
     !(
       (auth.kind === 'authenticated' || auth.kind === 'owner') &&
-      auth.audiences.length === 1 &&
-      auth.audiences[0] === 'web'
+      auth.audiences.includes('web') &&
+      auth.audiences.every((a) => a === 'web' || a === 'mobile')
     )
   ) {
-    fail('stepUp routes must allow only the web audience');
+    fail('stepUp routes must allow the web audience and otherwise only mobile');
   }
   if (
     (EXTERNAL_BEARER_PATHS as readonly string[]).includes(contract.path) &&
