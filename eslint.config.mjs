@@ -40,6 +40,7 @@ export default defineConfig(
       '.semgrep/**',
       '**/*.cjs',
       'packages/observability/src/classification.generated.ts',
+      'packages/contracts/src/ai-consent.generated.ts',
       '**/cdk.out/**',
       '**/.next/**',
       'apps/web/next-env.d.ts',

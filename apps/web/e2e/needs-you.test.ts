@@ -42,6 +42,8 @@ describe('needs-you queue on Today (T-410)', () => {
             userId: USER,
             audience: 'web',
             stepUpFresh: false,
+            aiAllowed: false,
+            aiConsent: { ask: false, answer: 'declined', version: 1 },
             linkPending: false,
             displayName: 'Ada',
           }),

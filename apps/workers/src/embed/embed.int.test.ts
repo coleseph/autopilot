@@ -2,6 +2,7 @@
  * T-308 on real Postgres with pgvector: embed passes, staleness, recall and the user-scoped fact
  * vectors. The embedder is the offline replay one behind the real gateway ledger and budget.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   ensureJobSources,
   nearestFacts,
@@ -37,6 +38,7 @@ const embedderOf = (
   return {
     ledger,
     embedder: createEmbedder({
+      consent: allowAllConsent(),
       transport,
       ledger,
       ...(limit === undefined
@@ -189,6 +191,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
       const { embedder } = embedderOf();
       // The failed pass writes nothing, so the job is still listed for the next one.
       const failing = createEmbedder({
+        consent: allowAllConsent(),
         transport: { kind: 'live', embed: () => Promise.reject(new Error('down')) },
         ledger: createMemoryLedger(),
       });
@@ -259,6 +262,7 @@ describe.skipIf(DATABASE_URL === undefined)('embeddings (T-308)', () => {
     it('drops a vector computed from text that changed during the call', async () => {
       const id = await fact(userA, 'Racing sentence', 'h6');
       const racing = createEmbedder({
+        consent: allowAllConsent(),
         transport: {
           kind: 'replay',
           async embed(req) {

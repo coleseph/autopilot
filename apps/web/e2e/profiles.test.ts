@@ -65,7 +65,14 @@ describe('profiles (T-721)', () => {
       const idOf = /\/v1\/profiles\/([0-9a-f-]{36})\/([a-z-]+)$/.exec(url);
       const plain = /^\/v1\/profiles\/([0-9a-f-]{36})$/.exec(url);
       if (url === '/v1/auth/me') {
-        send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+        send(200, {
+          userId: USER,
+          audience: 'web',
+          stepUpFresh: false,
+          aiAllowed: false,
+          aiConsent: { ask: false, answer: 'declined', version: 1 },
+          linkPending: false,
+        });
       } else if (url.startsWith('/v1/catalog/titles')) {
         const q = new URL(url, 'http://x').searchParams.get('q') ?? '';
         const all = [

@@ -6,6 +6,7 @@
  * with random ids replaced by stable labels. Every saved story cites facts; every kept claim cites
  * a source. Update a golden on purpose with `vitest -u` and review the diff.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { randomUUID } from 'node:crypto';
 import { listStories, type DataAccess } from '@autopilot/db';
 import {
@@ -323,6 +324,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 golden prep packs', () => {
       {
         data,
         gateway: createGateway({
+          consent: allowAllConsent(),
           transport: scripted(s, w.facts, w.role),
           ledger: createMemoryLedger(),
         }),

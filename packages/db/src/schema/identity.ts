@@ -7,6 +7,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -33,12 +34,20 @@ export const users = pgTable(
     authLinkPending: boolean('auth_link_pending').notNull().default(false), // S1
     deletedAt: timestamp('deleted_at', TZ), // S1
     lastActiveAt: timestamp('last_active_at', TZ), // S1
+    /** AI consent (T-924): `granted` or `declined`; null means never asked. History is in audit_events. */
+    aiConsent: text('ai_consent'), // S1
+    aiConsentVersion: smallint('ai_consent_version'), // S1
+    aiConsentAt: timestamp('ai_consent_at', TZ), // S1
     ...timestamps(),
   },
   (t) => [
     uniqueIndex('users_workos_user_id_key').on(t.workosUserId),
     uniqueIndex('users_email_key').on(t.email),
     check('users_status_ck', sql`${t.status} in ('active', 'disabled', 'pending_deletion')`),
+    check(
+      'users_ai_consent_ck',
+      sql`(${t.aiConsent} is null and ${t.aiConsentVersion} is null and ${t.aiConsentAt} is null) or (${t.aiConsent} in ('granted', 'declined') and ${t.aiConsentVersion} >= 1 and ${t.aiConsentAt} is not null)`,
+    ),
   ],
 );
 

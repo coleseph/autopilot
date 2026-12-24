@@ -58,6 +58,9 @@ async function main(argv: string[]): Promise<number> {
       datasets[ds] = cases;
     }
     const gateway = createGateway({
+      // Eval cases are synthetic and answered from recordings: no real user's data reaches a model
+      // here, so there is no user whose consent could be missing (T-924).
+      consent: { isGranted: () => Promise.resolve(true) },
       transport: createReplayTransport(join(ROOT, name, 'recordings')),
       ledger: createMemoryLedger(),
     });

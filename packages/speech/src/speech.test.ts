@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { runSttContract } from './contract.js';
 import { FakeSpeechToText } from './fake.js';
 import { evaluateOptOutPolicy, verifyAiOptOut } from './opt-out.js';
-import { jobUuid, newJobId, outputKeyFor } from './port.js';
+import { SttConsentError, SttInputError, jobUuid, newJobId, outputKeyFor } from './port.js';
 import { createTranscribeAdapter, parseTranscribeOutput } from './transcribe.js';
 
 const KEY = `users/${randomUUID()}/audio/${randomUUID()}`;
@@ -82,6 +82,9 @@ function stubs() {
   return { sent, objects, transcribe, s3 } as const;
 }
 
+/** Every user granted: these tests are about the adapter's mapping, not consent (see the T-924 block). */
+const grantAll = { isGranted: () => Promise.resolve(true) };
+
 describe('SpeechToText contract (AC 6)', () => {
   it('the fake passes', async () => {
     expect(
@@ -96,6 +99,7 @@ describe('SpeechToText contract (AC 6)', () => {
       s3: s.s3 as never,
       outputBucket: 'clean-bucket',
       kmsKeyId: 'alias/clean',
+      consent: grantAll,
     });
     expect(await runSttContract({ adapter, object, format: 'webm' })).toEqual([]);
     expect(s.objects.size).toBe(0); // output deleted by cleanup
@@ -110,6 +114,7 @@ describe('Transcribe adapter', () => {
       s3: s.s3 as never,
       outputBucket: 'clean-bucket',
       kmsKeyId: 'alias/clean',
+      consent: grantAll,
     });
     const jobId = newJobId();
     await adapter.start({ jobId, object, format: 'webm' });
@@ -129,6 +134,7 @@ describe('Transcribe adapter', () => {
       s3: stubs().s3 as never,
       outputBucket: 'b',
       kmsKeyId: 'alias/clean',
+      consent: grantAll,
     });
     await expect(adapter.start({ jobId: 'user-123', object, format: 'webm' })).rejects.toThrow();
     expect(await adapter.poll('user-123')).toEqual({ failed: 'unknown_job' });
@@ -167,5 +173,75 @@ describe('verifyAiOptOut (AC 5)', () => {
         Promise.resolve({ EffectivePolicy: { PolicyContent: policy({ default: optOut }) } }),
     };
     expect(await verifyAiOptOut(up as never)).toEqual({ ok: true });
+  });
+});
+
+describe('Transcribe consent (T-924 D4)', () => {
+  const adapterFor = (consent: { isGranted: (u: string) => Promise<boolean> }) => {
+    const s = stubs();
+    return {
+      s,
+      adapter: createTranscribeAdapter({
+        transcribe: s.transcribe as never,
+        s3: s.s3 as never,
+        outputBucket: 'clean-bucket',
+        kmsKeyId: 'alias/clean',
+        consent,
+      }),
+    };
+  };
+  const owner = KEY.split('/')[1] ?? '';
+
+  it('refuses to start without a grant and sends nothing to Transcribe', async () => {
+    const asked: string[] = [];
+    const { s, adapter } = adapterFor({
+      isGranted: (u) => {
+        asked.push(u);
+        return Promise.resolve(false);
+      },
+    });
+    await expect(
+      adapter.start({ jobId: newJobId(), object, format: 'webm' }),
+    ).rejects.toMatchObject({ name: 'SttConsentError', code: 'consent_required' });
+    expect(s.sent).toHaveLength(0);
+    expect(asked).toEqual([owner]);
+  });
+
+  it('checks on every start: grant, start, withdraw, start is refused', async () => {
+    let granted = true;
+    const { s, adapter } = adapterFor({ isGranted: () => Promise.resolve(granted) });
+    await adapter.start({ jobId: newJobId(), object, format: 'webm' });
+    granted = false;
+    await expect(
+      adapter.start({ jobId: newJobId(), object, format: 'webm' }),
+    ).rejects.toBeInstanceOf(SttConsentError);
+    expect(s.sent).toHaveLength(1);
+  });
+
+  it('refuses a key that is not under users/<uuid>/audio before it asks about anyone', async () => {
+    const { adapter } = adapterFor({ isGranted: () => Promise.resolve(true) });
+    await expect(
+      adapter.start({
+        jobId: newJobId(),
+        object: { bucket: 'b', key: 'uploads/x' },
+        format: 'webm',
+      }),
+    ).rejects.toBeInstanceOf(SttInputError);
+  });
+
+  it('fails closed when the answer cannot be read', async () => {
+    const { s, adapter } = adapterFor({ isGranted: () => Promise.reject(new Error('db down')) });
+    await expect(adapter.start({ jobId: newJobId(), object, format: 'webm' })).rejects.toThrow(
+      'db down',
+    );
+    expect(s.sent).toHaveLength(0);
+  });
+
+  it('the fake enforces the same rule when it is given a port', async () => {
+    const fake = new FakeSpeechToText({ consent: { isGranted: () => Promise.resolve(false) } });
+    await expect(fake.start({ jobId: newJobId(), object, format: 'webm' })).rejects.toBeInstanceOf(
+      SttConsentError,
+    );
+    expect(fake.started).toHaveLength(0);
   });
 });

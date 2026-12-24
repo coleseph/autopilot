@@ -1,5 +1,7 @@
 import {
+  AI_CONSENT_VERSION,
   AppError,
+  currentDisclosure,
   defineContract,
   strict,
   Id,
@@ -20,6 +22,7 @@ import type { ProfilesService } from '../src/profiles/types';
 import type { SupportService } from '../src/support/types';
 import type { NotificationsService } from '../src/notifications/types';
 import type { PreferencesService } from '../src/preferences/types';
+import type { AiConsentService } from '../src/ai-consent/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { NotifyService } from '../src/notify/types';
 import type { OutreachService } from '../src/outreach/types';
@@ -161,6 +164,38 @@ const EMPTY_PREFS = {
 export const fakePreferences: PreferencesService = {
   get: () => Promise.resolve(EMPTY_PREFS),
   put: () => Promise.resolve(EMPTY_PREFS),
+};
+
+/**
+ * AI consent stub for route-level tests: nobody has answered, so `/v1/auth/me` asks. The real service
+ * (storage, audit, withdrawal) is exercised in ai-consent/ai-consent.int.test.ts.
+ */
+const FAKE_CONSENT_VIEW = {
+  version: AI_CONSENT_VERSION,
+  disclosure: currentDisclosure(),
+  answer: null,
+  answeredVersion: null,
+  answeredAt: null,
+} as const;
+export const fakeAiConsent: AiConsentService = {
+  view: () => Promise.resolve(FAKE_CONSENT_VIEW),
+  status: () =>
+    Promise.resolve({ ask: true, answer: null, version: AI_CONSENT_VERSION, allowed: false }),
+  record: (_tx, _userId, input) =>
+    Promise.resolve({
+      ...FAKE_CONSENT_VIEW,
+      answer: input.answer,
+      answeredVersion: input.version,
+      answeredAt: '2026-12-24T00:00:00.000Z',
+    }),
+  withdraw: () =>
+    Promise.resolve({
+      ...FAKE_CONSENT_VIEW,
+      answer: 'declined',
+      answeredVersion: AI_CONSENT_VERSION,
+      answeredAt: '2026-12-24T00:00:00.000Z',
+      stopped: [...FAKE_CONSENT_VIEW.disclosure.without],
+    }),
 };
 
 /** Gmail stub for route-level tests; the real service is exercised in inbox/gmail.int.test.ts. */
@@ -574,6 +609,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     notifications: fakeNotifications,
     voice: fakeVoice,
     preferences: fakePreferences,
+    aiConsent: fakeAiConsent,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     gmail: fakeGmail,
     answers: fakeAnswers,

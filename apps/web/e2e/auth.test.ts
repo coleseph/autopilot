@@ -78,7 +78,14 @@ describe('session through the API (T-103)', () => {
           return;
         }
         res.end(
-          JSON.stringify({ userId: ID, audience: 'web', stepUpFresh: false, linkPending: pending }),
+          JSON.stringify({
+            userId: ID,
+            audience: 'web',
+            stepUpFresh: false,
+            aiAllowed: false,
+            aiConsent: { ask: false, answer: 'declined', version: 1 },
+            linkPending: pending,
+          }),
         );
       } else if (req.url === '/v1/auth/sign-out') {
         res.setHeader('set-cookie', '__Host-ap_session=; Path=/; Max-Age=0; Secure; HttpOnly');

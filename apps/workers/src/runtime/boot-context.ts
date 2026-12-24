@@ -3,11 +3,13 @@
  * the model gateway and embedder, and KMS. Nothing here reads process.env; everything comes from
  * the validated WorkerBootConfig, and network clients can be injected by tests.
  */
+import { AI_CONSENT_VERSION } from '@autopilot/contracts';
 import { AwsKms, LocalKms, type KeyManagementService } from '@autopilot/crypto';
 import { createDataAccess, poolAuthFromEnv, type DataAccessHandle } from '@autopilot/db';
 import {
   createAnthropicTransport,
   createDbBudget,
+  createDbConsent,
   createDbLedger,
   createDbSharedCache,
   createEmbedder,
@@ -16,6 +18,7 @@ import {
   resolveMode,
   selectEmbeddingTransport,
   type BatchGateway,
+  type ConsentPort,
   type Embedder,
   type Gateway,
 } from '@autopilot/llm-gateway';
@@ -160,7 +163,23 @@ export function buildModels(ctx: WorkerCtx): {
     CI: cfg.CI,
     VOYAGE_API_KEY: cfg.VOYAGE_API_KEY,
   });
-  return { gateway, embedder: createEmbedder({ transport: embedding.transport, ledger }) };
+  return {
+    gateway,
+    embedder: createEmbedder({
+      transport: embedding.transport,
+      ledger,
+      consent: buildConsent(ctx),
+    }),
+  };
+}
+
+/**
+ * The consent port every model, embedding and speech call asks (T-924 D4): one read of the user's own
+ * answer per call, with no cache, so a withdrawal stops the next call. There is no allow-all here;
+ * the test double lives in the gateway's testing export and a boundaries rule keeps it out of this file.
+ */
+export function buildConsent(ctx: WorkerCtx): ConsentPort {
+  return createDbConsent(ctx.data, { version: AI_CONSENT_VERSION });
 }
 
 /**
@@ -188,6 +207,7 @@ export function buildGateway(
   return createGateway({
     transport,
     ledger,
+    consent: buildConsent(ctx),
     // The route-day cap must hold across worker tasks, so every process uses the atomic database
     // budget (T-712). The shared response cache is for the batch path (T-713 part 3b), whose
     // answers must survive between runs, so it stays behind that flag.

@@ -43,10 +43,26 @@ module.exports = {
     },
     {
       name: 'no-llm-gateway-internals',
-      comment: 'Only the public entry (src/index.ts) of llm-gateway may be imported from outside.',
+      comment:
+        'Only the public entry (src/index.ts) and the test doubles (src/testing.ts, see ai-consent-test-double-only-in-tests) of llm-gateway may be imported from outside.',
       severity: 'error',
       from: { pathNot: `${PKG}llm-gateway/` },
-      to: { path: `${PKG}llm-gateway/`, pathNot: `${PKG}llm-gateway/src/index\\.ts$` },
+      to: { path: `${PKG}llm-gateway/`, pathNot: `${PKG}llm-gateway/src/(index|testing)\\.ts$` },
+    },
+    {
+      name: 'ai-consent-test-double-only-in-tests',
+      comment:
+        'T-924: allowAllConsent() and the other consent doubles live in llm-gateway/src/testing.ts and only test code may import them, so production cannot satisfy the required consent port with an allow-all.',
+      severity: 'error',
+      from: {
+        pathNot: [
+          `${PKG}llm-gateway/`,
+          '\\.test\\.ts$',
+          '(^|/)__tests__/',
+          '(^|/)test-support\\.ts$',
+        ],
+      },
+      to: { path: `${PKG}llm-gateway/src/testing\\.ts$` },
     },
     {
       name: 'no-apps-cross-import',
