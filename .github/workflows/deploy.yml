@@ -146,7 +146,7 @@ jobs:
           DEPLOY_COMMIT: ${{ steps.images.outputs.sha }}
         run: pnpm exec tsx tools/deploy/main.ts deploy
 
-  # Provenance (CO-23, TM-SUP-02): signs provenance for the four images this workflow built, by digest, in a job of its own: it has the
+  # Provenance (CO-23, TM-SUP-02): signs provenance for the five images this workflow built, by digest, in a job of its own: it has the
   # OIDC token and attestations: write and nothing else (no AWS role, no project code, no checkout).
   # clamav is a pinned third-party mirror (deploy/clamav.ref), not a build of ours, so it has none.
   attest:
@@ -161,7 +161,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        app: [api, workers, web, admin]
+        app: [api, workers, web, admin, runner]
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:

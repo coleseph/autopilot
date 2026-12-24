@@ -211,6 +211,9 @@ export class PlatformStack extends Stack {
         accessLogs: this.storage.accessLogs,
         attemptApiUrl: config.autoRunnerApiUrl,
         securityGroup: runnerNetwork.runnerSg,
+        ...(props.images === undefined
+          ? {}
+          : { image: this.registry.imageRef('runner', props.images.runner) }),
         // True because the runner VPC with the firewalls above exists: this is the only place that
         // sets it, and prod synth fails without it.
         egressIsolated: true,

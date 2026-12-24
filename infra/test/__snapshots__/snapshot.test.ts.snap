@@ -85,6 +85,7 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
                 "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/admin",
                 "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/api",
                 "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/clamav",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/runner",
                 "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/web",
                 "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/workers",
               ],
@@ -11131,6 +11132,41 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Type": "AWS::ECR::Repository",
       "UpdateReplacePolicy": "Delete",
     },
+    "Registryrunner5CACC72F": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "EmptyOnDelete": true,
+        "EncryptionConfiguration": {
+          "EncryptionType": "KMS",
+          "KmsKey": {
+            "Fn::GetAtt": [
+              "KeysObjectsE671E940",
+              "Arn",
+            ],
+          },
+        },
+        "ImageScanningConfiguration": {
+          "ScanOnPush": true,
+        },
+        "ImageTagMutability": "IMMUTABLE",
+        "LifecyclePolicy": {
+          "LifecyclePolicyText": "{"rules":[{"rulePriority":1,"description":"Expire untagged images after 7 days","selection":{"tagStatus":"untagged","countType":"sinceImagePushed","countNumber":7,"countUnit":"days"},"action":{"type":"expire"}},{"rulePriority":2,"description":"Keep the last 30 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":30},"action":{"type":"expire"}}]}",
+        },
+        "RepositoryName": "autopilot/runner",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::ECR::Repository",
+      "UpdateReplacePolicy": "Delete",
+    },
     "Registryweb5FBDBA99": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -14379,6 +14415,7 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
                 "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/admin",
                 "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/api",
                 "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/clamav",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/runner",
                 "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/web",
                 "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/workers",
               ],
@@ -25732,6 +25769,41 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "LifecyclePolicyText": "{"rules":[{"rulePriority":1,"description":"Expire untagged images after 7 days","selection":{"tagStatus":"untagged","countType":"sinceImagePushed","countNumber":7,"countUnit":"days"},"action":{"type":"expire"}},{"rulePriority":2,"description":"Keep the last 30 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":30},"action":{"type":"expire"}}]}",
         },
         "RepositoryName": "autopilot/clamav",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::ECR::Repository",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "Registryrunner5CACC72F": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "EmptyOnDelete": false,
+        "EncryptionConfiguration": {
+          "EncryptionType": "KMS",
+          "KmsKey": {
+            "Fn::GetAtt": [
+              "KeysObjectsE671E940",
+              "Arn",
+            ],
+          },
+        },
+        "ImageScanningConfiguration": {
+          "ScanOnPush": true,
+        },
+        "ImageTagMutability": "IMMUTABLE",
+        "LifecyclePolicy": {
+          "LifecyclePolicyText": "{"rules":[{"rulePriority":1,"description":"Expire untagged images after 7 days","selection":{"tagStatus":"untagged","countType":"sinceImagePushed","countNumber":7,"countUnit":"days"},"action":{"type":"expire"}},{"rulePriority":2,"description":"Keep the last 30 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":30},"action":{"type":"expire"}}]}",
+        },
+        "RepositoryName": "autopilot/runner",
         "Tags": [
           {
             "Key": "app",

@@ -25,8 +25,12 @@ export interface AutoRunnerProps {
   readonly egressIsolated?: boolean;
   /** Use this security group for the tasks (the runner VPC's 443-only group) instead of a new one. */
   readonly securityGroup?: ec2.SecurityGroup;
-  /** Image tag pushed by the deploy pipeline (pulled by digest in prod, T-409 section 5). */
-  readonly imageTag?: string;
+  /**
+   * The runner image as `<repo uri>@sha256:...` (CO-17: built, checked and scanned by the deploy
+   * pipeline like the service images). Left out only when a synth has no `images` context; that
+   * task definition names a tag no push ever creates, so it cannot start.
+   */
+  readonly image?: string;
 }
 
 /** The hand-off object prefix; the launcher writes one `<attemptId>.env` per attempt. */
@@ -128,7 +132,7 @@ export class AutoRunner extends Construct {
           'ecr:GetDownloadUrlForLayer',
           'ecr:BatchGetImage',
         ],
-        resources: [`arn:aws:ecr:${region}:${account}:repository/autopilot/auto-runner`],
+        resources: [`arn:aws:ecr:${region}:${account}:repository/autopilot/runner`],
       }),
     );
     this.executionRole.addToPolicy(
@@ -178,7 +182,7 @@ export class AutoRunner extends Construct {
       }),
     );
 
-    const repositoryUri = `${account}.dkr.ecr.${region}.amazonaws.com/autopilot/auto-runner`;
+    const repositoryUri = `${account}.dkr.ecr.${region}.amazonaws.com/autopilot/runner`;
     this.family = `autopilot-${props.config.name}-auto-runner`;
     this.taskDefinition = new ecs.CfnTaskDefinition(this, 'Task', {
       family: this.family,
@@ -193,10 +197,10 @@ export class AutoRunner extends Construct {
       containerDefinitions: [
         {
           name: 'runner',
-          // TODO(T-702): the deploy pipeline pins this by digest (T-409 section 5).
-          image: `${repositoryUri}:${props.imageTag ?? 'bootstrap'}`,
+          image: props.image ?? `${repositoryUri}:not-deployed`,
           essential: true,
-          user: '10001:10001',
+          // The image's own user (deploy/images/runner.Dockerfile).
+          user: '65532:65532',
           readonlyRootFilesystem: true,
           stopTimeout: 120,
           environment: [
