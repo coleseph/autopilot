@@ -5,9 +5,21 @@
  * logged); DNS Firewall allows the same names, blocks everything else and fails closed.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- CloudFormation JSON is untyped */
-import { AUTO_EGRESS_DOMAINS, AUTO_VENDOR_DOMAINS } from '@autopilot/contracts/auto-egress';
+import {
+  AUTO_ASSET_DOMAINS,
+  AUTO_MAX_CONCURRENT_ATTEMPTS_PER_VENDOR,
+  AUTO_VENDOR_DOMAINS,
+  AUTO_VENDOR_EGRESS,
+  AUTO_VENDORS,
+} from '@autopilot/contracts/auto-egress';
 import { describe, expect, it } from 'vitest';
-import { dnsAllowList, firewallTargets } from '../src/constructs/runner-network.js';
+import {
+  dnsAllowList,
+  firewallTargets,
+  VENDOR_SUBNET_MASK,
+  vendorNetVar,
+  vendorPinRules,
+} from '../src/constructs/runner-network.js';
 import { build, resources, RUNNER_CONTEXT, type CfnResource } from './helpers.js';
 
 const built = build(RUNNER_CONTEXT);
@@ -29,7 +41,8 @@ describe('runner network', () => {
     const runnerDefaults = routes.filter((r) =>
       JSON.stringify(r.RouteTableId).includes('RunnerNetworkVpcrunner'),
     );
-    expect(runnerDefaults.length).toBeGreaterThan(0);
+    // One default route per vendor subnet per AZ (3 vendors x 2 AZs), nothing else in those tables.
+    expect(runnerDefaults).toHaveLength(AUTO_VENDORS.length * 2);
     for (const r of runnerDefaults) {
       expect(r.DestinationCidrBlock).toBe('0.0.0.0/0');
       expect(r.VpcEndpointId).toBeDefined();
@@ -41,14 +54,16 @@ describe('runner network', () => {
     expect(routes.some((r) => JSON.stringify(r).includes('10.10.'))).toBe(false);
   });
 
-  it('allows exactly the shared domain list on SNI, default drop and alert', () => {
+  it('CO-17: pins each vendor subnet to that vendor exact hosts on SNI, default drop and alert', () => {
     const groups = byType('AWS::NetworkFirewall::RuleGroup').map(props);
-    const list = groups
-      .map((g) => g.RuleGroup.RulesSource.RulesSourceList)
-      .find((l) => l !== undefined);
-    expect(list.GeneratedRulesType).toBe('ALLOWLIST');
-    expect(list.TargetTypes).toEqual(['TLS_SNI']);
-    expect(list.Targets).toEqual(AUTO_EGRESS_DOMAINS.map((d) => `.${d}`));
+    const pin: Record<string, any> =
+      groups.find((g) => String(g.RuleGroup.RulesSource.RulesString).includes('tls.sni')) ?? {};
+    expect(pin.RuleGroup).toBeDefined();
+    expect(groups.some((g) => g.RuleGroup.RulesSource.RulesSourceList !== undefined)).toBe(false);
+    expect(pin.RuleGroup.RulesSource.RulesString).toBe(vendorPinRules());
+    const ipSets: Record<string, { Definition: unknown[] }> = pin.RuleGroup.RuleVariables.IPSets;
+    expect(Object.keys(ipSets).sort()).toEqual(AUTO_VENDORS.map(vendorNetVar).sort());
+    for (const v of AUTO_VENDORS) expect(ipSets[vendorNetVar(v)]?.Definition).toHaveLength(2);
     const policy = props(byType('AWS::NetworkFirewall::FirewallPolicy')[0]).FirewallPolicy;
     expect(policy.StatefulDefaultActions).toEqual([
       'aws:drop_established',
@@ -119,6 +134,99 @@ describe('egress guard', () => {
       expect(e.FromPort).toBe(443);
       expect(e.ToPort).toBe(443);
       expect(e.IpProtocol).toBe('tcp');
+    }
+  });
+});
+
+/** The pass rules of one vendor, parsed: [kind, value] per rule. */
+function rulesOf(vendor: (typeof AUTO_VENDORS)[number]): { exact: string[]; wildcard: string[] } {
+  const lines = vendorPinRules()
+    .split('\n')
+    .filter((l) => l.startsWith(`pass tls $${vendorNetVar(vendor)} `));
+  const exact: string[] = [];
+  const wildcard: string[] = [];
+  for (const l of lines) {
+    const host = /content:"([^"]+)"/u.exec(l)?.[1] ?? '';
+    if (l.includes('dotprefix;')) wildcard.push(host);
+    else exact.push(host);
+  }
+  return { exact, wildcard };
+}
+
+describe('CO-17 vendor pin rules', () => {
+  const text = vendorPinRules();
+  const lines = text.split('\n');
+
+  it('every rule passes only TLS to 443 from one vendor net, to the server, case-insensitively', () => {
+    expect(lines.length).toBe(
+      AUTO_VENDORS.reduce(
+        (n, v) => n + AUTO_VENDOR_EGRESS[v].hosts.length + AUTO_ASSET_DOMAINS.length,
+        0,
+      ),
+    );
+    for (const l of lines) {
+      expect(l).toMatch(
+        /^pass tls \$(GREENHOUSE|LEVER|ASHBY)_NET any -> \$EXTERNAL_NET 443 \(tls\.sni; /u,
+      );
+      expect(l).toContain(' nocase; flow:to_server, established;');
+      expect(l).not.toContain('isdataat');
+    }
+    const sids = lines.map((l) => /sid:(\d+);/u.exec(l)?.[1]);
+    expect(new Set(sids).size).toBe(lines.length);
+  });
+
+  it('anchors every exact host at both ends, so prefix and suffix lookalikes never match', () => {
+    for (const l of lines.filter((x) => !x.includes('dotprefix;')))
+      expect(l).toMatch(/tls\.sni; content:"[a-z0-9.-]+"; startswith; endswith; nocase;/u);
+    for (const l of lines.filter((x) => x.includes('dotprefix;')))
+      expect(l).toMatch(/tls\.sni; dotprefix; content:"\.[a-z0-9.-]+"; endswith; nocase;/u);
+  });
+
+  it('gives each vendor exactly its own hosts and the shared assets, never another vendor host', () => {
+    for (const v of AUTO_VENDORS) {
+      const { exact, wildcard } = rulesOf(v);
+      expect(exact).toEqual([...AUTO_VENDOR_EGRESS[v].hosts]);
+      expect(wildcard).toEqual(AUTO_ASSET_DOMAINS.map((d) => `.${d}`));
+      for (const other of AUTO_VENDORS.filter((o) => o !== v))
+        for (const h of AUTO_VENDOR_EGRESS[other].hosts) expect(exact).not.toContain(h);
+    }
+  });
+
+  it('lists only hosts under the vendor domains, lowercase, every target among the hosts', () => {
+    for (const v of AUTO_VENDORS) {
+      const { targets, hosts } = AUTO_VENDOR_EGRESS[v];
+      for (const t of targets) expect(hosts).toContain(t);
+      for (const h of hosts) {
+        expect(h).toBe(h.toLowerCase());
+        expect(AUTO_VENDOR_DOMAINS.some((d) => h.endsWith(`.${d}`))).toBe(true);
+      }
+    }
+  });
+
+  it('a lookalike, a case variant or a trailing dot is not one of the exact hosts', () => {
+    // Suricata compares the SNI buffer; startswith+endswith on the content means equality, and
+    // nocase covers the case variant. These names must therefore never be listed themselves.
+    const all = AUTO_VENDORS.flatMap((v) => AUTO_VENDOR_EGRESS[v].hosts);
+    for (const bad of [
+      'evilboards.greenhouse.io',
+      'boards.greenhouse.io.evil.com',
+      'jobs.lever.co.attacker.net',
+      'xjobs.ashbyhq.com',
+    ])
+      expect(all).not.toContain(bad);
+  });
+});
+
+describe('CO-17 vendor subnet capacity', () => {
+  it('each vendor subnet in one AZ holds the per-vendor concurrency cap', () => {
+    const usable = 2 ** (32 - VENDOR_SUBNET_MASK) - 5;
+    expect(usable).toBeGreaterThanOrEqual(AUTO_MAX_CONCURRENT_ATTEMPTS_PER_VENDOR);
+    const subnets = byType('AWS::EC2::Subnet').map(props);
+    for (const v of AUTO_VENDORS) {
+      const mine = subnets.filter((sn) => JSON.stringify(sn.Tags).includes(`runner-${v}`));
+      expect(mine, v).toHaveLength(2);
+      for (const sn of mine)
+        expect(sn.CidrBlock).toMatch(new RegExp(`/${String(VENDOR_SUBNET_MASK)}$`, 'u'));
     }
   });
 });

@@ -17,7 +17,8 @@ REVIEW = {
         ],
     },
     "TM-RUN-02": {
-        # Stays Medium: a browser escape is the worst case here and per-attempt egress pinning is not built yet.
+        # Stays Medium: a browser escape is the worst case here, Chromium runs without its own sandbox,
+        # and the egress pin is per vendor, not per tenant.
         "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "auto-lane-on",
         "evidence": [
             "#252 infra/test/auto-runner.test.ts 'has no task role: the container holds no AWS "
@@ -25,9 +26,8 @@ REVIEW = {
             "at /tmp', 'carries no token or secret in its definition'; one-time token: "
             "packages/db/src/auto-attempts.int.test.ts 'serves the bundle once', 'refuses an expired "
             "token', 'caps the lifetime at 15 minutes', 'allows one active attempt per application'",
-            "#266 runner-network.test.ts 'is its own VPC, outside the main VPC range', 'allows "
-            "exactly the shared domain list on SNI, default drop and alert', 'DNS Firewall ... fails "
-            "closed'. The egress list is every supported ATS domain, not only the attempt's target host.",
+            "#266 runner-network.test.ts 'is its own VPC, outside the main VPC range', 'DNS "
+            "Firewall ... fails closed'.",
             "CO-17 part 1: tools/build/dockerfiles.test.ts 'removes every shell, the package tools and "
             "setuid bits before flattening', 'labels the Chromium revision the pinned Playwright "
             "installs, so a bump cannot drift'; infra/test/auto-runner.test.ts 'CO-17: runs the "
@@ -35,8 +35,18 @@ REVIEW = {
             "image, runs image-check.sh (Chromium renders under the hardening flags) and gates it "
             "with Trivy; deploy pushes it through the ECR scan gate. Chromium runs without its own "
             "sandbox (no unprivileged user namespaces on Fargate): the container is the boundary.",
-            "Not built: per-attempt egress pinning to the target host (CO-17 part 2). The Auto lane "
-            "stays off until it exists.",
+            "CO-17 part 2 (#476): infra/test/runner-network.test.ts 'CO-17: pins each vendor subnet to "
+            "that vendor exact hosts on SNI, default drop and alert', 'anchors every exact host at both "
+            "ends, so prefix and suffix lookalikes never match', 'gives each vendor exactly its own "
+            "hosts and the shared assets, never another vendor host', 'each vendor subnet in one AZ "
+            "holds the per-vendor concurrency cap'; packages/contracts/src/auto-egress.test.ts 'never "
+            "matches by suffix, prefix, port or a non-target vendor host'; "
+            "apps/workers/src/auto-runner/attempt.int.test.ts 'CO-17: a target host on no vendor exact "
+            "list gets no token or task, is audited and demoted'; "
+            "apps/workers/src/auto-runner/ecs-launcher.test.ts 'CO-17: refuses a vendor with no "
+            "configured subnets (fail closed)'; apps/runner/src/auto.e2e.test.ts 'CO-17: allows only "
+            "the target vendor exact hosts and the shared assets'. The pin is per vendor: SNI cannot "
+            "tell tenants on a shared ATS host apart.",
         ],
     },
     "TM-RUN-03": {
