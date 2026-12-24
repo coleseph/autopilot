@@ -85,7 +85,7 @@ export async function createTestDatabase(
         );
         // The deployed app login carries these limits (0057); a suite should trip them as RDS would.
         if (kind === 'app') {
-          // The deployed app login's system-scope role (0083): usable with SET ROLE, never inherited.
+          // The deployed app login's system-scope role (0084): usable with SET ROLE, never inherited.
           await pool.query(`GRANT autopilot_api_system TO ${role} WITH INHERIT FALSE, SET TRUE`);
           await pool.query(`ALTER ROLE ${role} SET statement_timeout = '30s'`);
           await pool.query(`ALTER ROLE ${role} SET idle_in_transaction_session_timeout = '60s'`);

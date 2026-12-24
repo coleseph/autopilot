@@ -11,6 +11,7 @@ import { canonicalEmail } from '@autopilot/core';
 import {
   deleteContactFingerprints,
   emailReuseElsewhere,
+  flagSharedMailbox,
   upsertEmailFingerprint,
   type FingerprintKind,
   type Tx,
@@ -72,7 +73,16 @@ export function createEmailReuse(opts: EmailReuseOptions): EmailReuse {
     const changed = await upsertEmailFingerprint(tx, { userId, kind, sourceId, hmacs });
     // Raise the signal when this account first holds the mailbox or changes it, not at every sign-in.
     if (!changed) return;
-    for (const hit of await emailReuseElsewhere(tx, userId, hmacs)) {
+    const hits = await emailReuseElsewhere(tx, userId, hmacs);
+    // The account whose change raised the signal is the one that loses abuse-sensitive weight; the
+    // account that already held the mailbox is never accused (CO-27). The user is told nothing.
+    if (hits.length > 0 && (await flagSharedMailbox(tx, userId)))
+      await writeAudit(
+        tx,
+        { userId, actor: 'system:email_reuse', action: 'abuse.account_flagged', reason: 'policy' },
+        logger,
+      );
+    for (const hit of hits) {
       const pair = `${kind}~${hit.otherKind}`;
       const bucket = reuseBucket(hit.others);
       await writeAudit(

@@ -67,7 +67,7 @@ export interface DataAccessOptions extends PoolOptions {
   readonly userRole?: UserTxRole;
   /**
    * The role system transactions run as. The API connects as a member of `autopilot_app` only and
-   * passes `autopilot_api_system` (migration 0083), which can use only API_SYSTEM_SCOPES. Default:
+   * passes `autopilot_api_system` (migration 0084), which can use only API_SYSTEM_SCOPES. Default:
    * `autopilot_worker`.
    */
   readonly systemRole?: SystemTxRole;

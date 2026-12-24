@@ -1,5 +1,5 @@
 /**
- * T-702 follow-up: the API login's system-scope role (`autopilot_api_system`, migration 0083).
+ * T-702 follow-up: the API login's system-scope role (`autopilot_api_system`, migration 0084).
  *
  * `autopilot_app_login` is a member of `autopilot_app` only (0057), so `withSystemTx`'s
  * `SET ROLE autopilot_worker` failed with 42501 on RDS (superuser tests hid it). Making the API a

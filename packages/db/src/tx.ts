@@ -158,7 +158,7 @@ export async function withUserTx<T>(
 /**
  * The roles a system transaction may run as, a closed list. Workers run as `autopilot_worker`. The
  * API login is not a member of it (`app.system_scope` is caller-settable, so membership would
- * hand the API every worker scope); it holds `autopilot_api_system` instead (migration 0083), a
+ * hand the API every worker scope); it holds `autopilot_api_system` instead (migration 0084), a
  * role whose policies name only API_SYSTEM_SCOPES.
  */
 export const SYSTEM_TX_ROLES = ['autopilot_worker', 'autopilot_api_system'] as const;
