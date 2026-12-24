@@ -25,17 +25,15 @@ import { freePort, startDefaultServer, startServer, waitFor } from './support/ha
 
 const CWD = fileURLToPath(new URL('..', import.meta.url));
 const budgets = JSON.parse(readFileSync(join(CWD, 'perf-budgets.json'), 'utf8')) as BudgetFile;
+const GROUPS = Object.entries(budgets.groups);
 const dist = (): string => join(CWD, inject('webE2eDist'));
 
 describe('the budget file', () => {
-  it.each(Object.entries(budgets.groups))(
-    '%s: limits are within 10% of the baseline or say why',
-    (name, g) => {
-      expect(limitProblems(name, g)).toEqual([]);
-    },
-  );
+  it.each(GROUPS)('T-813 AC 2: %s: limits are within 10% of the baseline or say why', (name, g) => {
+    expect(limitProblems(name, g)).toEqual([]);
+  });
 
-  it('refuses a raised limit without a reason (self-test)', () => {
+  it('T-813 AC 2: refuses a raised limit without a reason (self-test)', () => {
     const g = budgets.groups.today;
     if (!g) throw new Error('no today group');
     const raised = {
@@ -58,12 +56,12 @@ describe('the budget file', () => {
 });
 
 describe('JavaScript per route group (production build)', () => {
-  it.each(Object.entries(budgets.groups))('%s stays inside its JavaScript budget', (name, g) => {
+  it.each(GROUPS)('%s stays inside its JavaScript budget', (name, g) => {
     const m = measureRoute(dist(), g.pages);
     expect(overBudget(name, { ...g.limits, ...m }, g.limits)).toEqual([]);
   });
 
-  it('a planted import over the budget fails the check (self-test)', () => {
+  it('T-813 AC 1: a planted import over the budget fails the check (self-test)', () => {
     const g = budgets.groups.today;
     if (!g) throw new Error('no today group');
     const src = dist();
@@ -147,21 +145,18 @@ describe('API calls per server render', () => {
     api.close();
   });
 
-  it.each(Object.entries(budgets.groups))(
-    '%s renders within its API call budget',
-    async (name, g) => {
-      seen = [];
-      const res = await fetch(base + g.url.replace('{applicationId}', FIXTURE_APPLICATION_ID), {
-        headers: { cookie: '__Host-ap_session=budget' },
-      });
-      await res.text();
-      expect(res.status, seen.join(', ')).toBeLessThan(400);
-      expect(
-        overBudget(name, { ...g.limits, serverApiCalls: seen.length }, g.limits),
-        seen.join(', '),
-      ).toEqual([]);
-    },
-  );
+  it.each(GROUPS)('T-813 AC 3: %s renders within its API call budget', async (name, g) => {
+    seen = [];
+    const res = await fetch(base + g.url.replace('{applicationId}', FIXTURE_APPLICATION_ID), {
+      headers: { cookie: '__Host-ap_session=budget' },
+    });
+    await res.text();
+    expect(res.status, seen.join(', ')).toBeLessThan(400);
+    expect(
+      overBudget(name, { ...g.limits, serverApiCalls: seen.length }, g.limits),
+      seen.join(', '),
+    ).toEqual([]);
+  });
 });
 
 describe('a throttled phone (timing)', () => {

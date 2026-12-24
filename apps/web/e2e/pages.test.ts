@@ -152,7 +152,7 @@ describe('headers and CSP', () => {
     }
   });
 
-  it('T-804: every response of the production build carries Strict-Transport-Security', async () => {
+  it('T-804 AC 1: every response of the production build carries Strict-Transport-Security', async () => {
     const home = await fetch(`${base}/`);
     const html = await home.text();
     const asset = /\/_next\/static\/[^"']+\.(?:js|css)/.exec(html)?.[0];
@@ -233,14 +233,14 @@ describe('CSP violation reports (T-804)', () => {
     sink.close();
   });
 
-  it('names the API report route in the CSP', async () => {
+  it('T-804 AC 2: names the API report route in the CSP', async () => {
     const csp = (await fetch(`${reportingBase}/`)).headers.get('content-security-policy') ?? '';
     expect(csp).toContain(`report-uri ${api}/v1/csp-report`);
     expect(csp).not.toContain('unsafe-inline');
     expect(csp).not.toContain('unsafe-eval');
   });
 
-  it('a third-party image planted in the page is blocked, and the browser sends the report to the API', async () => {
+  it('T-804 AC 2: a third-party image planted in the page is blocked, and the browser sends the report to the API', async () => {
     const page = await (await browser.newContext()).newPage();
     await page.goto(`${reportingBase}/menu`);
     await page.locator('h1').waitFor();

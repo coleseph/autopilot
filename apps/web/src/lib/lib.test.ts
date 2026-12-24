@@ -176,13 +176,13 @@ describe('HSTS and violation reports (T-804)', () => {
     expect(buildCsp({ nonce: 'n', dev: false })).not.toContain('report-uri');
   });
 
-  it('keeps no unsafe-inline or unsafe-eval with the report directive added (AC 4)', () => {
+  it('T-804 AC 4: keeps no unsafe-inline or unsafe-eval with the report directive added', () => {
     const csp = buildCsp({ nonce: 'n', dev: false, apiOrigin: 'https://api.example.test' });
     expect(csp).not.toContain('unsafe-inline');
     expect(csp).not.toContain('unsafe-eval');
   });
 
-  it('sends Strict-Transport-Security on every path of a production build, and not otherwise', async () => {
+  it('T-804 AC 1: sends Strict-Transport-Security on every path of a production build, and not otherwise', async () => {
     const config = (await import('../../next.config.js')).default;
     const headersFor = async (env: string) => {
       vi.stubEnv('NODE_ENV', env);

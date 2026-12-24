@@ -35,7 +35,7 @@ async function setup() {
 }
 
 describe('POST /v1/csp-report (T-804)', () => {
-  it('accepts a report-uri report with no session and keeps three closed fields', async () => {
+  it('T-804 AC 3: accepts a report-uri report with no session and keeps three closed fields', async () => {
     const { logs, post } = await setup();
     const res = await post(JSON.stringify(CSP_LEGACY));
     expect(res.statusCode).toBe(200);
@@ -112,7 +112,7 @@ describe('POST /v1/csp-report (T-804)', () => {
     expect((await post('{}', 'application/json')).statusCode).toBe(200);
   });
 
-  it('is rate limited per address on its own class', async () => {
+  it('T-804 AC 3: is rate limited per address on its own class', async () => {
     const { post } = await setup();
     const codes: number[] = [];
     for (let i = 0; i < 32; i++) codes.push((await post('{}')).statusCode);

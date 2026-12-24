@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 13 | 2 | 59 |
-| all | 395 | 37 | 2 | 356 |
+| 8 | 74 | 20 | 2 | 52 |
+| all | 395 | 44 | 2 | 349 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -917,10 +917,10 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-804 AC 1 | Every web response in a production build carries Strict-Transport-Security (e2e against the production build) | **untraced** |
-| T-804 AC 2 | The CSP names the reporting endpoint and a violation planted in a test page is counted | **untraced** |
-| T-804 AC 3 | The report route stores no URL query, no cookie and no user id, and is on the public allow-list with its own rate class | **untraced** |
-| T-804 AC 4 | CSP tests still assert no 'unsafe-inline' or 'unsafe-eval' in production | **untraced** |
+| T-804 AC 1 | Every web response in a production build carries Strict-Transport-Security (e2e against the production build) | `apps/web/e2e/pages.test.ts` headers and CSP > T-804 AC 1: every response of the production build carries Strict-Transport-Security<br>`apps/web/src/lib/lib.test.ts` HSTS and violation reports (T-804) > T-804 AC 1: sends Strict-Transport-Security on every path of a productio… |
+| T-804 AC 2 | The CSP names the reporting endpoint and a violation planted in a test page is counted | `apps/web/e2e/pages.test.ts` CSP violation reports (T-804) > T-804 AC 2: a third-party image planted in the page is blocked, and the brows…<br>`apps/web/e2e/pages.test.ts` CSP violation reports (T-804) > T-804 AC 2: names the API report route in the CSP |
+| T-804 AC 3 | The report route stores no URL query, no cookie and no user id, and is on the public allow-list with its own rate class | `apps/api/test/csp-report.test.ts` POST /v1/csp-report (T-804) > T-804 AC 3: accepts a report-uri report with no session and keeps three closed…<br>`apps/api/test/csp-report.test.ts` POST /v1/csp-report (T-804) > T-804 AC 3: is rate limited per address on its own class |
+| T-804 AC 4 | CSP tests still assert no 'unsafe-inline' or 'unsafe-eval' in production | `apps/web/src/lib/lib.test.ts` HSTS and violation reports (T-804) > T-804 AC 4: keeps no unsafe-inline or unsafe-eval with the report direct… |
 
 ## T-805 Trace ids from the click to the worker to the model call (wave 8)
 
@@ -997,9 +997,9 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-813 AC 1 | A route that exceeds its JavaScript budget fails the check (self-test with a planted import) | **untraced** |
-| T-813 AC 2 | Budgets are committed with today's values plus 10% and can only be raised with a reason in the file | **untraced** |
-| T-813 AC 3 | Server render of each core page makes no more API calls than its budget | **untraced** |
+| T-813 AC 1 | A route that exceeds its JavaScript budget fails the check (self-test with a planted import) | `apps/web/e2e/budget.test.ts` JavaScript per route group (production build) > T-813 AC 1: a planted import over the budget fails the check… |
+| T-813 AC 2 | Budgets are committed with today's values plus 10% and can only be raised with a reason in the file | `apps/web/e2e/budget.test.ts` the budget file > T-813 AC 2: %s: limits are within 10% of the baseline or say why<br>`apps/web/e2e/budget.test.ts` the budget file > T-813 AC 2: refuses a raised limit without a reason (self-test) |
+| T-813 AC 3 | Server render of each core page makes no more API calls than its budget | `apps/web/e2e/budget.test.ts` API calls per server render > T-813 AC 3: %s renders within its API call budget |
 
 ## T-814 Test suite speed and flake control (wave 8)
 
