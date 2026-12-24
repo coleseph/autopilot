@@ -119,6 +119,31 @@ class GateTest(unittest.TestCase):
         self.assertIn("G8: 1 threat(s) or abuse case(s) not re-reviewed", data["blocking"])
         self.assertIn("infra/src/constructs/service-env.ts", res["G8"]["detail"])
 
+    def test_forwarding_the_context_value_alone_keeps_pairing_off(self):
+        self.mobile_root()
+        p = self.root / "infra/src/constructs/service-env.ts"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("  ...(services.mobileRedirectUris === undefined\n    ? {}\n"
+                     "    : { MOBILE_REDIRECT_URIS: services.mobileRedirectUris }),\n", encoding="utf-8")
+        (self.root / "infra/src/config.ts").write_text(
+            "mobileRedirectUris: lookup(`${name}MobileRedirectUris`),\n", encoding="utf-8")
+        (self.root / "infra/cdk.json").write_text('{ "context": { "prodMobileRedirectUris": "none" } }\n',
+                                                  encoding="utf-8")
+        self.assertEqual(lg.mobile_pairing_on(lg.Ctx(self.root)), [])
+
+    def test_mobile_rows_count_once_a_context_value_turns_pairing_on(self):
+        self.mobile_root()
+        (self.root / "infra/cdk.json").write_text(
+            '{ "context": { "prodMobileRedirectUris": "https://app.example/m/callback" } }\n', encoding="utf-8")
+        res, data = self.run_mobile(green_register())
+        self.assertTrue(self.blocking(data, "G8"))
+        self.assertIn("infra/cdk.json gives the MobileRedirectUris context", res["G8"]["detail"])
+        (self.root / ".github/workflows/deploy.yml").write_text(
+            "run: cdk deploy -c stagingMobileRedirectUris=https://x/m/callback\n", encoding="utf-8")
+        reasons = lg.mobile_pairing_on(lg.Ctx(self.root))
+        self.assertIn(".github/workflows/deploy.yml gives the MobileRedirectUris context a value other than none",
+                      reasons)
+
     def test_mobile_rows_count_once_a_deploy_workflow_sets_them(self):
         self.mobile_root()
         (self.root / ".github/workflows/deploy.yml").write_text("env:\n  MOBILE_REDIRECT_URIS: x\n", encoding="utf-8")

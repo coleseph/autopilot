@@ -182,13 +182,22 @@ describe('T-902 pairing a phone', () => {
       state: STATE,
       device_label: 'Pixel 9',
     });
-    // The provider's page is never loaded: once the browser heads there, it comes back the way the
-    // provider would send it.
-    const toProvider = page.waitForEvent('requestfailed', (r) => r.url().startsWith(PROVIDER));
-    await context.route(`${PROVIDER}**`, (route) => route.abort());
+    // The provider's page is never loaded. Playwright cannot route a redirect hop, so the web's
+    // /auth/login answer is caught instead: its cookies are kept, it must point at the provider, and
+    // the browser then comes back the way the provider would send it.
+    const toProvider = new Promise<string>((resolve) => {
+      void context.route(
+        (u) => u.pathname === '/auth/login',
+        async (route) => {
+          const res = await route.fetch({ maxRedirects: 0 });
+          resolve(res.headers()['location'] ?? '');
+          // A 200 with the same headers keeps the cookies; a browser ignores Location on a 200.
+          await route.fulfill({ response: res, status: 200, body: '' });
+        },
+      );
+    });
     await page.goto(`${webBase}/m/pair#${request.toString()}`);
-    await toProvider;
-    await page.waitForURL((u) => u.protocol === 'chrome-error:');
+    expect((await toProvider).startsWith(PROVIDER)).toBe(true);
     await page.goto(`${webBase}/auth/callback?code=c&state=s`);
     // The sign-in round trip runs and lands back on the page, request restored from the cookie.
     await page.getByRole('heading', { level: 1, name: 'Connect the Autopilot app' }).waitFor();
