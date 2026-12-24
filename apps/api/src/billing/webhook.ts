@@ -11,6 +11,7 @@ import {
   SYNC_EVENT_TYPES,
   verifySignature,
 } from '@autopilot/billing';
+import { currentOrigin } from '@autopilot/observability';
 import { AppError } from '@autopilot/contracts';
 import {
   enqueueOutbox,
@@ -115,6 +116,7 @@ export function createStripeWebhook(opts: StripeWebhookOptions) {
           userId,
           topic: 'billing.sync',
           payload: { userId, stripeEventId: e.id },
+          trace: currentOrigin(),
           idempotencyKey: `stripe:${e.id}`,
         });
         return fresh ? 'queued' : 'replay';

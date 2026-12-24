@@ -2,6 +2,7 @@
  * T-728 email outcomes (docs/design/T-728-email-outcomes.md) on real Postgres 16: which
  * applications an employer email may move, and the user's undo of such a move.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { EMAIL_OUTCOME_ACTOR, InvalidTransitionError } from '@autopilot/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -24,7 +25,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-728 email outcomes', () => {
   let api: DataAccessHandle;
   const user = randomUUID();
   const other = randomUUID();
-  const trace = { traceId: 'e'.repeat(32) };
+  const trace = testTraceOrigin('e'.repeat(32));
   const jobs: Record<string, string> = {};
 
   const one = async (text: string, values: unknown[] = []) =>
@@ -222,7 +223,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-728 email outcomes', () => {
           applicationId: id,
           event,
           live,
-          traceId: trace.traceId,
+          trace,
         }),
       );
     const dry = await email();

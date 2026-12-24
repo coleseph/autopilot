@@ -37,7 +37,7 @@ import {
   type FingerprintOutcome,
   type Tx,
 } from '@autopilot/db';
-import { currentTraceId, writeAudit } from '@autopilot/observability';
+import { currentOrigin, currentTraceId, writeAudit } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -248,6 +248,7 @@ async function saveSyncedState(tx: Tx, run: SyncRun) {
       userId: run.userId,
       topic: 'notify.billing_blocked',
       payload: { userId: run.userId },
+      trace: currentOrigin(),
       idempotencyKey: `billing_blocked:${createHash('sha256').update(s.id).digest('hex').slice(0, 32)}`,
     });
   }

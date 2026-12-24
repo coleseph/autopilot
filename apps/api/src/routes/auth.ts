@@ -6,16 +6,6 @@ import {
   clientBucket,
   authDevicesList,
   authDevicesRevoke,
-  authExtensionPair,
-  authExtensionRefresh,
-  EXTENSION_VERSION_HEADER,
-  authExtensionToken,
-  authMobilePairStart,
-  authMobileRefresh,
-  authMobileStepUp,
-  authMobileStepUpComplete,
-  authMobileStepUpStart,
-  authMobileToken,
   authLinkConfirm,
   authLinkDecline,
   authMe,
@@ -35,13 +25,6 @@ import type { FastifyInstance } from 'fastify';
 import { deviceLabel, ipPrefix } from '../auth/audit.js';
 import { COOKIE, hmac, safeEqual, signPayload, verifyPayload } from '../auth/cookies.js';
 import { revokeDevice } from '../auth/device-revoke.js';
-import { completePairing, refresh, startPairing } from '../auth/extension-tokens.js';
-import {
-  completeMobileStepUp,
-  exchangeMobileStepUp,
-  startMobileStepUp,
-} from '../auth/mobile-step-up.js';
-import { completeMobilePairing, refreshMobile, startMobilePairing } from '../auth/mobile-tokens.js';
 import { assertNotLocked, recordFailure, RULES } from '../auth/lockout.js';
 import {
   deviceBrowser,
@@ -63,6 +46,8 @@ import { clearSessionCookies, contextCookie, csrfCookie } from '../auth/web-sess
 import type { Principal } from '../deps';
 import { requireStepUp } from '../routing/authz';
 import { defineRoute } from '../routing/defineRoute';
+import { registerExtensionRoutes } from './extension-routes.js';
+import { mobileActor, registerMobileRoutes } from './mobile-routes.js';
 
 interface SignInState {
   readonly n: string;
@@ -82,6 +67,35 @@ function webActor(principal: Principal | null): StepUpActor {
     idpUserId: principal.idpUserId,
     authTime: principal.authTime,
   };
+}
+
+/**
+ * Who owns the web sessions a session route acts on (T-906). A web caller acts on its own provider
+ * user and knows its current sid. A phone has no web session, so its provider user id is read from
+ * the users row and no listed session is "current". The extension never reaches these routes.
+ */
+interface SessionOwner {
+  readonly userId: string;
+  readonly idpUserId: string;
+  readonly sid: string | null;
+}
+
+async function sessionOwner(
+  services: AuthServices,
+  principal: Principal | null,
+): Promise<SessionOwner> {
+  if (principal?.audience === 'mobile') {
+    const idpUserId = await services.identities.providerUserIdOf(principal.userId);
+    if (idpUserId === null) throw new AppError('unauthenticated', 'Authentication required');
+    return { userId: principal.userId, idpUserId, sid: null };
+  }
+  const actor = webActor(principal);
+  return { userId: actor.userId, idpUserId: actor.idpUserId, sid: actor.sid };
+}
+
+function signedIn(principal: Principal | null): Principal {
+  if (principal === null) throw new AppError('unauthenticated', 'Authentication required');
+  return principal;
 }
 
 const methodLabel = (m: AuthMethod): AuthMethod => m;
@@ -294,7 +308,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
 
   defineRoute(app, authSessionsList, {
     handler: async (ctx) => {
-      const actor = webActor(ctx.principal);
+      const actor = await sessionOwner(s(), ctx.principal);
       const sessions = await s().provider.listSessions(actor.idpUserId);
       return {
         items: sessions.map((x) => ({
@@ -313,9 +327,15 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   defineRoute(app, authSessionsRevoke, {
     // Ownership is the provider's: only the caller's own sessions are revocable. Others are 404.
     ownership: async (_tx, principal, id) =>
-      (await s().provider.listSessions(webActor(principal).idpUserId)).some((x) => x.sid === id),
+      (await s().provider.listSessions((await sessionOwner(s(), principal)).idpUserId)).some(
+        (x) => x.sid === id,
+      ),
     handler: async (ctx) => {
-      const actor = webActor(ctx.principal);
+      // A phone signing the user out of the web must re-prove the user first, so a stolen phone
+      // token cannot lock the owner out (T-906). Web keeps its T-103 rule: no step-up for one session.
+      if (ctx.principal?.audience === 'mobile')
+        requireStepUp(ctx.principal, Math.floor(s().now() / 1000));
+      const actor = await sessionOwner(s(), ctx.principal);
       await s().provider.revokeSession(ctx.params.sessionId);
       if (ctx.params.sessionId === actor.sid)
         for (const c of clearSessionCookies()) ctx.setCookie(c.name, c.value, c.options);
@@ -332,7 +352,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
 
   defineRoute(app, authSessionsRevokeOthers, {
     handler: async (ctx) => {
-      const actor = webActor(ctx.principal);
+      // From a phone every web session is "other": the phone has none of its own to keep.
+      const actor = await sessionOwner(s(), ctx.principal);
       const others = (await s().provider.listSessions(actor.idpUserId)).filter(
         (x) => x.sid !== actor.sid,
       );
@@ -399,77 +420,12 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   defineRoute(app, authLinkConfirm, { handler: resolveLink('confirmed') });
   defineRoute(app, authLinkDecline, { handler: resolveLink('declined') });
 
-  defineRoute(app, authExtensionPair, {
-    handler: (ctx) =>
-      startPairing(s(), {
-        userId: webActor(ctx.principal).userId,
-        codeChallenge: ctx.body.codeChallenge,
-        deviceLabel: ctx.body.deviceLabel,
-      }),
-  });
-  // An outdated extension build gets no new tokens (T-510 CO-8): it is told to update first.
-  const versionOk = (v: string | undefined) =>
-    s().extensionVersion?.check({ [EXTENSION_VERSION_HEADER]: v }) ?? Promise.resolve();
-  defineRoute(app, authExtensionToken, {
-    handler: async (ctx) => {
-      await versionOk(ctx.extensionVersion);
-      return completePairing(
-        s(),
-        ctx.body.code,
-        ctx.body.codeVerifier,
-        ctx.traceId,
-        ctx.body.installationId,
-      );
-    },
-  });
-  defineRoute(app, authExtensionRefresh, {
-    handler: async (ctx) => {
-      await versionOk(ctx.extensionVersion);
-      return refresh(s(), ctx.body.refreshToken, ctx.traceId);
-    },
-  });
-
-  // Mobile app pairing (T-901). pair/start is a web route; token and refresh are public, like the
-  // extension's: the code, the PKCE verifier and the device-key proof are the credentials.
-  defineRoute(app, authMobilePairStart, {
-    handler: (ctx) => {
-      const actor = webActor(ctx.principal);
-      return startMobilePairing(s(), actor, ctx.body);
-    },
-  });
-  defineRoute(app, authMobileToken, {
-    handler: (ctx) => completeMobilePairing(s(), ctx.body, ctx.traceId),
-  });
-  defineRoute(app, authMobileRefresh, {
-    handler: (ctx) => refreshMobile(s(), ctx.body.refreshToken, ctx.mobileProof, ctx.traceId),
-  });
-
-  // Mobile step-up through the system browser (T-901 section 2.1).
-  const mobileActor = (principal: Principal | null) => {
-    if (principal?.audience !== 'mobile' || !principal.pairingId)
-      throw new AppError('unauthenticated', 'Authentication required');
-    return { userId: principal.userId, pairingId: principal.pairingId };
-  };
-  defineRoute(app, authMobileStepUpStart, {
-    handler: (ctx) => startMobileStepUp(s(), mobileActor(ctx.principal), ctx.body.codeChallenge),
-  });
-  defineRoute(app, authMobileStepUpComplete, {
-    handler: (ctx) => {
-      const actor = webActor(ctx.principal);
-      return completeMobileStepUp(
-        s(),
-        { userId: actor.userId, authTime: actor.authTime, stepUp: ctx.principal?.stepUp },
-        ctx.body,
-        ctx.traceId,
-      );
-    },
-  });
-  defineRoute(app, authMobileStepUp, {
-    handler: (ctx) => exchangeMobileStepUp(s(), mobileActor(ctx.principal), ctx.body, ctx.traceId),
-  });
+  registerExtensionRoutes(app, s, webActor);
+  registerMobileRoutes(app, s, webActor);
 
   defineRoute(app, authDevicesList, {
-    handler: async (ctx) => ({ items: await s().pairings.list(webActor(ctx.principal).userId) }),
+    // Web and phone list the same devices; the route's audiences keep the extension out.
+    handler: async (ctx) => ({ items: await s().pairings.list(signedIn(ctx.principal).userId) }),
   });
   defineRoute(app, authDevicesRevoke, {
     ownership: (tx, principal, id) => s().pairings.ownsInTx(tx, principal.userId, id),

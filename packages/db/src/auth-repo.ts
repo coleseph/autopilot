@@ -120,6 +120,20 @@ export async function readAccountStatus(tx: Tx, userId: string): Promise<Account
   return row.status === 'active' || row.status === 'pending_deletion' ? row.status : 'disabled';
 }
 
+/**
+ * The provider (WorkOS) user id of one of our users, or null when the row is gone. A phone principal
+ * carries no provider id, so its session routes look it up here (T-906).
+ */
+export async function readProviderUserId(tx: Tx, userId: string): Promise<string | null> {
+  const rows = await tx
+    .select({ idp: users.workosUserId, deletedAt: users.deletedAt })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  const row = rows[0];
+  return row && row.deletedAt === null ? row.idp : null;
+}
+
 /** First refresh token of a newly paired device. */
 export async function createPairing(tx: Tx, input: NewPairing): Promise<PairingRef> {
   const audience = input.audience ?? 'extension';

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, Page, PageQuery, strict } from '../common';
-import { defineContract } from '../route';
+import { defineContract, withMobile } from '../route';
 import { SupportActivityItem, SupportDuration, SupportGrant, SupportScope } from '../support';
 
 /** User-side support access routes (docs/design/T-512.md section 3.2). Staff routes live in apps/admin. */
@@ -19,7 +19,7 @@ export const supportGrantsCreate = defineContract({
       .optional(),
   }),
   response: SupportGrant,
-  auth: { kind: 'authenticated', audiences: ['web'] },
+  auth: withMobile({ kind: 'authenticated', audiences: ['web'] }),
   stepUp: true,
 });
 
@@ -29,7 +29,7 @@ export const supportGrantsList = defineContract({
   path: '/v1/support/grants',
   query: PageQuery,
   response: Page(SupportGrant),
-  auth: { kind: 'authenticated', audiences: ['web'] },
+  auth: withMobile({ kind: 'authenticated', audiences: ['web'] }),
 });
 
 export const supportGrantsRevoke = defineContract({
@@ -38,7 +38,12 @@ export const supportGrantsRevoke = defineContract({
   path: '/v1/support/grants/:grantId',
   params: GrantParams,
   response: SupportGrant,
-  auth: { kind: 'owner', audiences: ['web'], resource: 'support_grant', idParam: 'grantId' },
+  auth: withMobile({
+    kind: 'owner',
+    audiences: ['web'],
+    resource: 'support_grant',
+    idParam: 'grantId',
+  }),
 });
 
 export const supportActivity = defineContract({
@@ -53,5 +58,5 @@ export const supportActivity = defineContract({
     items: z.array(SupportActivityItem),
     nextBefore: z.iso.datetime().nullable(),
   }),
-  auth: { kind: 'authenticated', audiences: ['web'] },
+  auth: withMobile({ kind: 'authenticated', audiences: ['web'] }),
 });

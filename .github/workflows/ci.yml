@@ -65,7 +65,14 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: pnpm lint
+      # T-818: warnings are counted per rule against tools/ci/lint-budget.json (a rise fails). On a
+      # pull request the budget file is also compared with the base's, so it cannot be raised.
+      - if: ${{ github.event_name != 'pull_request' }}
+        run: pnpm lint
+      - if: ${{ github.event_name == 'pull_request' }}
+        run: pnpm lint --base "origin/${BASE_REF}"
+        env:
+          BASE_REF: ${{ github.base_ref }}
       - run: pnpm format:check
       - run: pnpm boundaries
       - run: pnpm ci:dead-factories

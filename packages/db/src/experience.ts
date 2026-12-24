@@ -8,6 +8,7 @@
  * `source_import_id` and `experience_item_id` a merge writes is taken from rows loaded in the same
  * transaction (watchdog review item 1).
  */
+import type { TraceOrigin } from '@autopilot/contracts';
 import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   experienceFacts,
@@ -197,7 +198,12 @@ export interface StoredText {
   readonly extractorVersion: string;
 }
 
-export async function storeImportText(tx: Tx, importId: string, t: StoredText): Promise<void> {
+export async function storeImportText(
+  tx: Tx,
+  importId: string,
+  t: StoredText,
+  trace: TraceOrigin,
+): Promise<void> {
   const [owner] = await tx
     .select({ userId: resumeImports.userId })
     .from(resumeImports)
@@ -212,6 +218,7 @@ export async function storeImportText(tx: Tx, importId: string, t: StoredText): 
       userId: owner.userId,
       purgeAfterMs: Date.now() + STAGED_TEXT_TTL_HOURS * 3_600_000,
     },
+    trace,
     idempotencyKey: `resume_import_purge:${importId}`,
   });
   await tx

@@ -1,4 +1,5 @@
 /** T-732 copy sheet on real Postgres: manual lane only, S3 hidden on the sheet, one audited reveal per request, one shared hourly budget. */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { UserKey } from '@autopilot/crypto';
 import { applyTransition, saveApplicationDraft, type DataAccess } from '@autopilot/db';
@@ -68,7 +69,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
           applicationId: id,
           event,
           actor: 'system',
-          trace: { traceId: null },
+          trace: testTraceOrigin(),
         });
       }
     });
@@ -180,6 +181,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-732 copy sheet (real Postgres)', 
     for (const appId of [manual, queued]) {
       await data.withUserTx(A, (tx) =>
         saveApplicationDraft(tx, {
+          trace: testTraceOrigin(),
           userId: A,
           applicationId: appId,
           resume: { summary: null, sections: [], skills: [] },

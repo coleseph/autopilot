@@ -3,6 +3,7 @@
  * outbox message are written in one user transaction, a held device queues one delayed summary
  * per window, and a failed outbox write rolls the device row back so the notice is never lost.
  */
+import { originIt } from '@autopilot/observability/testing';
 import { randomUUID } from 'node:crypto';
 import { type DataAccess } from '@autopilot/db';
 import {
@@ -11,10 +12,12 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { createDbDeviceStore } from './db-stores.js';
 import { deviceHash, newDeviceId } from './devices.js';
 import { deriveCounterSubkeys } from './subkeys.js';
+
+const it = originIt(vitestIt);
 
 describe.skipIf(DATABASE_URL === undefined)('T-510 CO-21 DeviceStore on Postgres', () => {
   let tdb: TestDatabase;

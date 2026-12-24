@@ -25,7 +25,7 @@ import {
   type EmailActivityRow,
   type GmailMode,
 } from '@autopilot/db';
-import { currentTraceId, injectCarrier, writeAudit, type Logger } from '@autopilot/observability';
+import { currentOrigin, currentTraceId, writeAudit, type Logger } from '@autopilot/observability';
 import * as z from 'zod/v4';
 import { verifyPush, PushRejected, type JwksSource, type PushConfig } from './push.js';
 import {
@@ -185,7 +185,8 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
         await enqueueOutbox(tx, {
           userId,
           topic: 'gmail.sync',
-          payload: { userId, historyId: profile.historyId, trace: injectCarrier() },
+          payload: { userId, historyId: profile.historyId },
+          trace: currentOrigin(),
           idempotencyKey: `gmail-sync:${connectionId}:connect`,
         });
         return 'connected' as const;
@@ -232,7 +233,7 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
         const moved = await undoEmailOutcome(tx, {
           userId,
           emailEventId,
-          traceId: currentTraceId() ?? uuidv7(),
+          trace: currentOrigin(),
         });
         const application: UndoApplicationOutcome =
           moved === 'undone' ? 'reverted' : moved === 'refused' ? 'kept' : 'none';
@@ -252,7 +253,8 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
         await enqueueOutbox(tx, {
           userId,
           topic: 'gmail.undo',
-          payload: { userId, emailEventId, trace: injectCarrier() },
+          payload: { userId, emailEventId },
+          trace: currentOrigin(),
           idempotencyKey: `gmail-undo:${t.undoId}`,
         });
         return application;
@@ -272,7 +274,8 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
         await enqueueOutbox(tx, {
           userId,
           topic: 'gmail.disconnect',
-          payload: { userId, trace: injectCarrier() },
+          payload: { userId },
+          trace: currentOrigin(),
           idempotencyKey: `gmail-disconnect:${c.id}`,
         });
         await writeAudit(
@@ -327,7 +330,8 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
           await enqueueOutbox(tx, {
             userId: owner,
             topic: 'gmail.sync',
-            payload: { userId: owner, historyId: n.historyId, trace: injectCarrier() },
+            payload: { userId: owner, historyId: n.historyId },
+            trace: currentOrigin(),
             idempotencyKey: `gmail-sync:${c.id}:${n.historyId}`,
           });
         },

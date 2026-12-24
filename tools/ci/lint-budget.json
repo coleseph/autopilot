@@ -1,0 +1,8 @@
+{
+  "warnings": {
+    "(none)": 2,
+    "complexity": 37,
+    "max-lines": 44,
+    "max-lines-per-function": 200
+  }
+}

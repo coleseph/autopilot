@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * Insights (T-724, T-507): what the user's own outcomes suggest, with the evidence behind each
@@ -63,7 +63,7 @@ export const insightsList = defineContract({
   method: 'GET',
   path: '/v1/insights',
   response: InsightsResponse,
-  auth: WEB,
+  auth: withMobile(WEB),
 });
 
 const Params = strict({ insightId: Id });
@@ -75,7 +75,7 @@ export const insightsAccept = defineContract({
   path: '/v1/insights/:insightId/accept',
   params: Params,
   response: Decided,
-  auth: WEB,
+  auth: withMobile(WEB),
 });
 
 export const insightsDismiss = defineContract({
@@ -84,5 +84,5 @@ export const insightsDismiss = defineContract({
   path: '/v1/insights/:insightId/dismiss',
   params: Params,
   response: Decided,
-  auth: WEB,
+  auth: withMobile(WEB),
 });
