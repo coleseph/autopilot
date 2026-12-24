@@ -1,5 +1,6 @@
 /** Postgres-backed stores for the auth module (T-103), over @autopilot/db's tenant-scoped transactions. */
 import { randomUUID } from 'node:crypto';
+import { AppError } from '@autopilot/contracts';
 import { uuidv7 } from '@autopilot/crypto';
 import {
   auditEvents,
@@ -33,6 +34,25 @@ import { createFloorGate, type FloorGate } from './not-before.js';
 import { createExtensionVersionGate, type ExtensionVersionGate } from './extension-version.js';
 
 const asHmac = (b: Uint8Array) => b as Hmac;
+
+/** Postgres aborted the transaction to break a deadlock (40P01) or a serialisation conflict (40001). */
+const LOCK_CONFLICTS = new Set(['40P01', '40001']);
+
+/**
+ * T-910: two concurrent late retries in one family can deadlock (each holds its own row, then
+ * wants the family). Postgres rolls one back, so nothing was rotated: answer 503 `unavailable`,
+ * which the phone treats as transient and retries, never a 500 or a sign-out.
+ */
+export function lockConflictIsTransient(err: unknown): never {
+  const code = (e: unknown): unknown =>
+    e !== null && typeof e === 'object' && 'code' in e ? e.code : undefined;
+  const cause = err !== null && typeof err === 'object' && 'cause' in err ? err.cause : undefined;
+  const found = [code(err), code(cause)].find(
+    (c) => typeof c === 'string' && LOCK_CONFLICTS.has(c),
+  );
+  if (found !== undefined) throw new AppError('unavailable', 'Try again shortly');
+  throw err;
+}
 
 export function createDbIdentityStore(access: DataAccess): IdentityStore {
   const trace = () => `auth:${randomUUID()}`;
@@ -88,16 +108,19 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
     },
     rotate: (input) => {
       const audience = input.audience ?? 'extension';
-      return access.withUserTx(input.userId, (tx) =>
-        rotateRefreshToken(tx, {
-          audience,
-          presentedHash: asHmac(input.presentedHash),
-          nextHash: asHmac(input.nextHash),
-          now: new Date(now()),
-          ...REFRESH_LIMITS_MS[audience],
-          notBefore: input.notBefore ?? null,
-        }),
-      );
+      return access
+        .withUserTx(input.userId, (tx) =>
+          rotateRefreshToken(tx, {
+            audience,
+            presentedHash: asHmac(input.presentedHash),
+            nextHash: asHmac(input.nextHash),
+            now: new Date(now()),
+            ...REFRESH_LIMITS_MS[audience],
+            notBefore: input.notBefore ?? null,
+            ...(input.lateRetry ? { lateRetry: input.lateRetry } : {}),
+          }),
+        )
+        .catch(lockConflictIsTransient);
     },
     deviceKey: (input) =>
       access.withUserTx(input.userId, (tx) =>

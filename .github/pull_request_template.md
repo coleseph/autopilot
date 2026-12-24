@@ -19,6 +19,11 @@ T-xxx: <title> (docs/plan/08_IMPLEMENTATION_ROADMAP.md)
 
 - [ ]
 
+## Test changes
+
+<!-- Only when an existing test, limit or gate changed (`pnpm merge:lock` lists them): what changed
+     and why the old check was wrong or no longer applies. The watchdog approves this section. -->
+
 ## Definition of done (doc 06 section 6)
 
 - [ ] `pnpm verify` green
