@@ -1,7 +1,7 @@
 /** T-506 interview queue repository against real Postgres: idempotent per email, RLS, status moves. */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import {
   dismissInterviewItem,
   insertInterviewItem,
@@ -11,7 +11,12 @@ import {
   markInterviewThankYouSent,
 } from './interview-items.js';
 import { withUserTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-506 interview items', () => {
   let tdb: TestDatabase;
@@ -22,7 +27,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview items', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
     for (const [id, n] of [
       [a, 'a'],
       [b, 'b'],

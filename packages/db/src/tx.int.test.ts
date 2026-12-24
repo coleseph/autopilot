@@ -19,7 +19,12 @@ import {
   type PollingTxRequest,
   type SystemTxRequest,
 } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 import { loadRegister, NOT_IN_DRIZZLE } from './__tests__/register.js';
 
 const userTables = loadRegister()
@@ -35,12 +40,15 @@ function code(err: unknown): string | undefined {
 describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', () => {
   let tdb: TestDatabase;
   let db: Database;
+  // System scopes run on the worker login: the app login cannot SET ROLE autopilot_worker.
+  let wdb: Database;
   const a = randomUUID();
   const b = randomUUID();
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
+    wdb = await loginDatabase(tdb, 'worker');
     for (const [id, n] of [
       [a, 'a'],
       [b, 'b'],
@@ -130,17 +138,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
 
     it('a user-subject scope must name the user, and then sees only that user', async () => {
       const missing = { scope: 'gmail_sync', ...base } as unknown as SystemTxRequest;
-      await expect(withSystemTx(db, missing, () => Promise.resolve(1))).rejects.toBeInstanceOf(
+      await expect(withSystemTx(wdb, missing, () => Promise.resolve(1))).rejects.toBeInstanceOf(
         TenantScopeError,
       );
-      const rows = await withSystemTx(db, { scope: 'gmail_sync', userId: b, ...base }, (tx) =>
+      const rows = await withSystemTx(wdb, { scope: 'gmail_sync', userId: b, ...base }, (tx) =>
         tx.execute(sql`SELECT user_id FROM profiles`),
       );
       expect(rows.rows.map((r) => r['user_id'])).toEqual([b]);
     });
 
     it('a subjectless scope cannot read user data, only its own policy’s rows', async () => {
-      const result = await withSystemTx(db, { scope: 'outbox_drain', ...base }, async (tx) => ({
+      const result = await withSystemTx(wdb, { scope: 'outbox_drain', ...base }, async (tx) => ({
         profiles: (await tx.execute(sql`SELECT count(*)::int AS n FROM profiles`)).rows[0]?.['n'],
         users: (await tx.execute(sql`SELECT count(*)::int AS n FROM users`)).rows[0]?.['n'],
         outbox: (await tx.execute(sql`SELECT count(*)::int AS n FROM outbox`)).rows[0]?.['n'],
@@ -157,14 +165,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
         ).rows[0]?.n;
       const poll = { scope: 'outbox_drain' as const, reason: 'poll', traceId: 'trace-1' };
       await withSystemTxIfAny(
-        db,
+        wdb,
         poll,
         () => Promise.resolve([]),
         (r) => r.length,
       );
       expect(await audits()).toBe(0);
       await withSystemTxIfAny(
-        db,
+        wdb,
         poll,
         () => Promise.resolve([1, 2]),
         (r) => r.length,
@@ -177,7 +185,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
         const other = { ...poll, scope } as unknown as PollingTxRequest;
         await expect(
           withSystemTxIfAny(
-            db,
+            wdb,
             other,
             () => Promise.resolve([]),
             () => 0,
@@ -188,15 +196,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
     });
 
     it('cross-user policies apply only to their own scope', async () => {
-      const ledger = withSystemTx(db, { scope: 'outbox_drain', ...base }, (tx) =>
+      const ledger = withSystemTx(wdb, { scope: 'outbox_drain', ...base }, (tx) =>
         tx.execute(sql`INSERT INTO llm_calls (route, model) VALUES ('enrich', 'sonnet')`),
       );
       await expect(ledger.catch(code)).resolves.toBe('42501');
-      await withSystemTx(db, { scope: 'llm_ledger_shared', ...base }, (tx) =>
+      await withSystemTx(wdb, { scope: 'llm_ledger_shared', ...base }, (tx) =>
         tx.execute(sql`INSERT INTO llm_calls (route, model) VALUES ('enrich', 'sonnet')`),
       );
       const drainOutside = await withSystemTx(
-        db,
+        wdb,
         { scope: 'gmail_sync', userId: a, ...base },
         (tx) => tx.execute(sql`SELECT count(*)::int AS n FROM outbox`),
       );
@@ -207,10 +215,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
       const before = await tdb.pool.query<{ n: number }>(
         "SELECT count(*)::int AS n FROM audit_events WHERE action = 'system_scope.use'",
       );
-      await withSystemTx(db, { scope: 'matching', userId: a, reason: 'rank', traceId: 't-9' }, () =>
-        Promise.resolve(),
+      await withSystemTx(
+        wdb,
+        { scope: 'matching', userId: a, reason: 'rank', traceId: 't-9' },
+        () => Promise.resolve(),
       );
-      await withSystemTx(db, { scope: 'outbox_drain', reason: 'drain', traceId: 't-10' }, () =>
+      await withSystemTx(wdb, { scope: 'outbox_drain', reason: 'drain', traceId: 't-10' }, () =>
         Promise.resolve(),
       );
       const rows = await tdb.pool.query<{
@@ -240,7 +250,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
         { scope: 'outbox_drain', userId: a, ...base },
       ] as unknown as SystemTxRequest[];
       for (const r of bad) {
-        await expect(withSystemTx(db, r, () => Promise.resolve(1))).rejects.toBeInstanceOf(
+        await expect(withSystemTx(wdb, r, () => Promise.resolve(1))).rejects.toBeInstanceOf(
           TenantScopeError,
         );
       }
@@ -255,13 +265,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
       }
       const count = (tx: Parameters<Parameters<typeof withUserTx>[2]>[0]) =>
         tx.execute(sql`SELECT user_id FROM deletion_requests ORDER BY user_id`);
-      const all = await withSystemTx(db, { scope: 'deletion_scheduler', ...base }, count);
+      const all = await withSystemTx(wdb, { scope: 'deletion_scheduler', ...base }, count);
       expect(all.rows.map((r) => r['user_id'])).toEqual([a, b].sort());
-      const own = await withSystemTx(db, { scope: 'account_deletion', userId: a, ...base }, count);
+      const own = await withSystemTx(wdb, { scope: 'account_deletion', userId: a, ...base }, count);
       expect(own.rows.map((r) => r['user_id'])).toEqual([a]);
-      const other = await withSystemTx(db, { scope: 'gmail_sync', userId: a, ...base }, count);
+      const other = await withSystemTx(wdb, { scope: 'gmail_sync', userId: a, ...base }, count);
       expect(other.rows).toEqual([]);
-      const write = withSystemTx(db, { scope: 'account_deletion', userId: a, ...base }, (tx) =>
+      const write = withSystemTx(wdb, { scope: 'account_deletion', userId: a, ...base }, (tx) =>
         tx.execute(sql`UPDATE deletion_requests SET status = 'completed' WHERE user_id = ${b}`),
       );
       expect((await write).rowCount).toBe(0);

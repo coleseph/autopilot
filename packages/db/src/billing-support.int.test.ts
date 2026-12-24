@@ -8,9 +8,14 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { claimPaymentFingerprint, listBillingReconcileUsers } from './billing.js';
 import { createDatabase } from './client.js';
-import { createDataAccess, type DataAccess } from './index.js';
+import { type DataAccess } from './index.js';
 import { withSupportTx } from './support.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  loginDataAccess,
+  type TestDatabase,
+} from './__tests__/db.js';
 
 const pgCode = (err: unknown): string | undefined => {
   for (let e: unknown = err, i = 0; e !== null && e !== undefined && i < 4; i += 1) {
@@ -53,10 +58,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing support path and card
   beforeAll(async () => {
     tdb = await createTestDatabase();
     pool = tdb.pool;
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 3,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 3 });
     for (const [i, id] of [holder, blocked, stranger].entries())
       await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,

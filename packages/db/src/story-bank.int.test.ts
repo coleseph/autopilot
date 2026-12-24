@@ -1,7 +1,7 @@
 /** T-601 story bank and prep packs against real Postgres: cited facts, RLS, edits survive rebuilds. */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import { savePrepPack, type PrepPackWrite } from './prep-packs.js';
 import {
   hideStoriesWithUncitableFacts,
@@ -16,6 +16,7 @@ import {
   DATABASE_URL,
   seedApplication,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-601 story bank', () => {
@@ -34,7 +35,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 story bank', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
     for (const [id, n] of [
       [a, 'a'],
       [b, 'b'],

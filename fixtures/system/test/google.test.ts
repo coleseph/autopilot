@@ -105,6 +105,23 @@ describe('the fake Gmail API', () => {
     expect((await api.listHistory(FIXTURE_ACCESS_TOKEN, after.historyId)).history).toEqual([]);
   });
 
+  it('marks a message DMARC-authenticated by Gmail only when asked (T-728 7b)', async () => {
+    const api = gmail();
+    const plain = fx.gmail.addMessage({ from: 'a@acme.example', subject: 's', text: 't' });
+    const signed = fx.gmail.addMessage({
+      from: 'Acme Recruiting <no-reply@greenhouse.io>',
+      subject: 's',
+      text: 't',
+      authenticated: true,
+    });
+    expect(
+      toEmailMessage(await api.getMessage(FIXTURE_ACCESS_TOKEN, plain.id)).authenticationResults,
+    ).toEqual([]);
+    expect(
+      toEmailMessage(await api.getMessage(FIXTURE_ACCESS_TOKEN, signed.id)).authenticationResults,
+    ).toEqual(['mx.google.com; dmarc=pass header.from=greenhouse.io']);
+  });
+
   it('pages history and answers watch and stop', async () => {
     const api = gmail();
     const start = (await api.getProfile(FIXTURE_ACCESS_TOKEN)).historyId;

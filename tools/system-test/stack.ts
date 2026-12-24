@@ -10,10 +10,12 @@
  * Every output line is kept per process, for the step 9 checks (refusal count, error lines, the
  * S3-field log patterns). Fresh secrets every run; nothing is written outside the run directory.
  *
- * Known gap: every process connects with the given DATABASE_URL, which in CI is the postgres
- * image's superuser. That hides a failed `SET ROLE autopilot_app` and bypasses RLS for queries that
- * do not set a role. Switch to the deployed non-superuser logins once S4's worker role fix lands
- * (docs/design/T-728.md section 5).
+ * Database logins (T-728 part 3, design section 5): `logins` gives each service its own
+ * deployed-shaped login (NOSUPERUSER, NOBYPASSRLS, a member of its group role only), as the
+ * runbook db-iam.md table assigns them: api the app login, the general worker the worker login,
+ * the privacy worker the privacy login, the gmail worker the gmail login (CO-18). A superuser connection would hide a failed
+ * `SET ROLE autopilot_app` and bypass RLS for any query that sets no role. `databaseUrl` stays
+ * the fallback for a process the map leaves out.
  */
 import type { ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +25,8 @@ const GUARD = fileURLToPath(new URL('./egress-guard.mjs', import.meta.url));
 
 export interface SystemStackOptions {
   readonly databaseUrl: string;
+  /** DATABASE_URL per process name, for the deployed-shaped logins. */
+  readonly logins?: Readonly<Record<string, string>>;
   readonly fixtureOrigin: string;
   readonly objectDir: string;
   readonly scheduleScale?: number;
@@ -39,16 +43,57 @@ export interface SystemStack {
   stop(): Promise<void>;
 }
 
+/** Fixture-only Gmail settings: no real Google project, client or Pub/Sub topic exists. */
+export const GMAIL_ENV = {
+  api: {
+    GOOGLE_OAUTH_CLIENT_ID: 'fixture-client-id.apps.fixture.test',
+    GOOGLE_OAUTH_CLIENT_SECRET: 'fixture-client-secret-0001',
+    GMAIL_REDIRECT_URI: 'http://localhost:3000/settings/inbox/callback',
+    GMAIL_PUSH_AUDIENCE: 'http://localhost:8080/v1/inbox/gmail/push',
+    GMAIL_PUSH_SERVICE_ACCOUNT: 'gmail-push@fixture-project.iam.gserviceaccount.com',
+    GMAIL_PUSH_SUBSCRIPTION: 'projects/fixture-project/subscriptions/gmail-push',
+  },
+  // CO-18: only the gmail worker role holds the Gmail group; the general worker refuses it.
+  gmail: {
+    GOOGLE_OAUTH_CLIENT_ID: 'fixture-client-id.apps.fixture.test',
+    GOOGLE_OAUTH_CLIENT_SECRET: 'fixture-client-secret-0001',
+    GMAIL_REDIRECT_URI: 'http://localhost:3000/settings/inbox/callback',
+    GMAIL_PUSH_TOPIC: 'projects/fixture-project/topics/gmail-push',
+  },
+} as const;
+
+/** The gmail worker's health port: next to the dev stack's two workers. */
+export const GMAIL_HEALTH_PORT = 8093;
+
+/**
+ * The dev stack runs no gmail worker (it has no Gmail settings, and the gmail role refuses to boot
+ * without them). The system test turns Gmail on, so it adds one: the general worker's command and
+ * base env as role gmail, started with the privacy worker once general has set up DBOS (CO-18).
+ */
+function withGmailWorker(specs: ProcessSpec[]): ProcessSpec[] {
+  const general = specs.find((s) => s.name === 'general');
+  if (general === undefined) return specs;
+  const gmail: ProcessSpec = {
+    ...general,
+    name: 'gmail',
+    env: { ...general.env, WORKER_ROLE: 'gmail', HEALTH_PORT: String(GMAIL_HEALTH_PORT) },
+    ready: `http://127.0.0.1:${String(GMAIL_HEALTH_PORT)}/readyz`,
+    stage: 2,
+  };
+  return [...specs, gmail];
+}
+
 /** Adds the system-test settings to the dev-stack specs. Pure, so it is unit-tested. */
 export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
   const { secrets } = mergeSecrets('');
   const scale = String(opts.scheduleScale ?? 600);
-  return stackSpecs(opts.databaseUrl, secrets)
+  return withGmailWorker(stackSpecs(opts.databaseUrl, secrets))
     .filter((s) => !(opts.skip ?? []).includes(s.name))
     .map((spec) => {
       const env: Record<string, string> = {
         ...spec.env,
         NODE_OPTIONS: `--import ${GUARD}`,
+        ...(opts.logins?.[spec.name] === undefined ? {} : { DATABASE_URL: opts.logins[spec.name] }),
         ...(opts.extraEnv?.[spec.name] ?? {}),
       };
       // Next dev asks the npm registry for its latest version at boot. A registry on a closed
@@ -59,7 +104,12 @@ export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
         env.FIXTURE_NETWORK_ORIGIN = opts.fixtureOrigin;
         env.DEV_OBJECT_DIR = opts.objectDir;
       }
-      if (spec.name === 'general' || spec.name === 'privacy') env.SCHEDULE_SCALE = scale;
+      if (spec.name === 'general' || spec.name === 'privacy' || spec.name === 'gmail')
+        env.SCHEDULE_SCALE = scale;
+      // D8: the Gmail group on, pointed at the fixture Google (FIXTURE_NETWORK_ORIGIN routes it).
+      if (spec.name === 'api' || spec.name === 'gmail') Object.assign(env, GMAIL_ENV[spec.name]);
+      // D12': the gmail worker's mail classifier uses the same deterministic responders.
+      if (spec.name === 'gmail') env.LLM_MODE = 'scripted';
       if (spec.name === 'general') {
         env.RESUME_EXTRACT_LOCAL = '1';
         // D12': deterministic responders instead of replay (fixtures/llm-script).
@@ -80,22 +130,25 @@ export async function startSystemStack(opts: SystemStackOptions): Promise<System
     if (process.env['SYSTEM_TEST_VERBOSE'] === '1')
       process.stdout.write(`${`[${name}]`.padEnd(10)}${line}\n`);
   };
+  // Waits for 'close', not 'exit': the pipes close only once every process in the group has
+  // exited, so the grandchildren's last lines (the egress guard's exit count) are captured too.
+  const closed = new WeakSet<ChildProcess>();
   const stop = async () => {
     await Promise.all(
       children.map(
         (child) =>
           new Promise<void>((resolve) => {
-            if (child.exitCode !== null || child.pid === undefined) {
+            if (closed.has(child) || child.pid === undefined) {
               resolve();
               return;
             }
-            child.once('exit', () => {
+            child.once('close', () => {
               resolve();
             });
             try {
               process.kill(-child.pid, 'SIGTERM');
             } catch {
-              resolve();
+              // The leader is gone; 'close' still fires once the group's pipes shut.
             }
             setTimeout(() => {
               try {
@@ -104,6 +157,8 @@ export async function startSystemStack(opts: SystemStackOptions): Promise<System
                 // gone
               }
             }, 10_000).unref();
+            // A process that left the group could hold a pipe open; never wait on it forever.
+            setTimeout(resolve, 20_000).unref();
           }),
       ),
     );
@@ -116,6 +171,7 @@ export async function startSystemStack(opts: SystemStackOptions): Promise<System
           .filter((s) => s.stage === stage)
           .map(async (spec) => {
             const child = launch(spec, sink);
+            child.once('close', () => closed.add(child));
             children.push(child);
             await waitReady(spec.ready, child, 240_000).catch((err: unknown) => {
               const tail = (logs.get(spec.name) ?? []).slice(-20).join('\n');

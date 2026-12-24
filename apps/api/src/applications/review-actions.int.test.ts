@@ -338,6 +338,33 @@ describe.skipIf(DATABASE_URL === undefined)('T-708 review actions', () => {
       expect(err.details).toEqual([{ path: 'state', code: 'approved' }]);
     });
 
+    it('CO-16: a posting the scam score hides cannot be prepared or approved; a reviewer clear lifts it', async () => {
+      const app = await makeApp();
+      await q(
+        `INSERT INTO posting_report_flags (job_id, report_count, auto_signals, auto_flagged_at, auto_content_hash)
+         VALUES ($1, 0, ARRAY['payment_request'], now(), 'h1')`,
+        [job],
+      );
+      const flagged = [{ path: 'job', code: 'posting_flagged' }];
+      const refused = await detailsOf(
+        as(a, (tx) => svc.reviewApprove(tx, a, app, { clientKey: key(), draftVersion: 1 })),
+      );
+      expect(refused.details).toEqual(flagged);
+      expect(await stateOf(app)).toBe('awaiting_review');
+      const prep = await detailsOf(as(a, (tx) => svc.prepareAnswers(tx, a, app)));
+      expect(prep.details).toEqual(flagged);
+      // The detail shows the application with a flag the page turns into a banner.
+      expect((await as(a, (tx) => svc.detail(tx, a, app)))?.postingUnderReview).toBe(true);
+
+      await q('UPDATE posting_report_flags SET auto_cleared_at = now() WHERE job_id = $1', [job]);
+      expect((await as(a, (tx) => svc.detail(tx, a, app)))?.postingUnderReview).toBe(false);
+      const ok = await as(a, (tx) =>
+        svc.reviewApprove(tx, a, app, { clientKey: key(), draftVersion: 1 }),
+      );
+      expect(ok.state).toBe('approved');
+      await q('DELETE FROM posting_report_flags WHERE job_id = $1', [job]);
+    });
+
     it('AC 3: refuses while a needs-you item or answer is open, naming ids and never labels or values', async () => {
       const app = await makeApp();
       const item = await one(

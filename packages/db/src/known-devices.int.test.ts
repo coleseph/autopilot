@@ -1,7 +1,7 @@
 /** Known sign-in devices (T-510 CO-21): RLS, sign-up, the hourly cap, held summaries and eviction. */
 import { createHmac, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import {
   flushHeldDevices,
   KNOWN_DEVICES_CAP,
@@ -10,7 +10,12 @@ import {
   recordSignInDevice,
 } from './known-devices.js';
 import { withUserTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 const T0 = new Date('2027-01-10T12:00:00Z');
 const at = (min: number) => new Date(T0.getTime() + min * 60_000);
@@ -37,7 +42,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-21 known devices', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
   });
   afterAll(async () => {
     await tdb.drop();

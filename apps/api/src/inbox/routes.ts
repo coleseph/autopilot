@@ -45,8 +45,8 @@ export function registerInboxRoutes(app: FastifyInstance): void {
   });
   defineRoute(app, gmailUndo, {
     handler: async (c) => {
-      await svc.requestUndo(uid(c), c.params.eventId);
-      return { queued: true as const };
+      const application = await svc.requestUndo(uid(c), c.params.eventId);
+      return { queued: true as const, application };
     },
   });
   defineRoute(app, gmailDisconnect, {

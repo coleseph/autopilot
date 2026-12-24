@@ -18,6 +18,8 @@ function dbUrl(name: string): string {
 describe.skipIf(URL_ === undefined)('audit writer', () => {
   const name = `autopilot_t_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
   const user = randomUUID();
+  const login = `t_audit_${name.slice(-12)}`;
+  const password = `pw_${randomUUID().replaceAll('-', '')}`;
   let access: DataAccess;
   let admin: pg.Client;
   let reader: pg.Pool;
@@ -35,13 +37,22 @@ describe.skipIf(URL_ === undefined)('audit writer', () => {
       'w_audit',
       'audit@x.test',
     ]);
-    access = createDataAccess({ connectionString: dbUrl(name) });
+    // The code under test connects as a login shaped like the deployed API's (T-702): not a
+    // superuser, no BYPASSRLS, a member of autopilot_app only.
+    await admin.query(
+      `CREATE ROLE ${login} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT IN ROLE autopilot_app PASSWORD '${password}'`,
+    );
+    const u = new URL(dbUrl(name));
+    u.username = login;
+    u.password = password;
+    access = createDataAccess({ connectionString: u.href });
   });
   afterAll(async () => {
     await access.close();
     await reader.end();
     await new Promise((r) => setTimeout(r, 200));
     await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    await admin.query(`DROP ROLE IF EXISTS ${login}`);
     await admin.end();
   });
 

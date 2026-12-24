@@ -9,9 +9,10 @@ import {
   SECRETS_BY_SERVICE,
 } from '../src/constructs/compute.js';
 import { IMAGE_NAMES, parseImageDigests } from '../src/constructs/registry.js';
-import { asArray, build, TEST_CONTEXT, TEST_IMAGES } from './helpers.js';
+import { asArray, build, GMAIL_CONTEXT, TEST_CONTEXT, TEST_IMAGES } from './helpers.js';
 
-const built = build();
+// With Gmail configured, so every task role, the gmail workers' included, is built (CO-18).
+const built = build({ ...TEST_CONTEXT, ...GMAIL_CONTEXT });
 const dev = Template.fromStack(built.stacks.dev.platform);
 const prod = Template.fromStack(built.stacks.prod.platform);
 
@@ -93,6 +94,7 @@ describe('one database login per task role (T-702 section 6)', () => {
       ['Api', DB_LOGIN_BY_SERVICE.api],
       ['Workers', DB_LOGIN_BY_SERVICE.workers],
       ['PrivacyWorkers', DB_LOGIN_BY_SERVICE.privacyWorkers],
+      ['GmailWorkers', DB_LOGIN_BY_SERVICE.gmailWorkers],
       ['Admin', DB_LOGIN_BY_SERVICE.admin],
       ['Migrate', MIGRATOR_LOGIN],
     ];

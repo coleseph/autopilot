@@ -6,11 +6,16 @@
  */
 import { cleanTitle, titleForCatalog } from '@autopilot/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from '../client.js';
+import { type Database } from '../client.js';
 import { buildOverlay } from '../seed/titles/overlay.js';
 import { importTitleCatalog } from '../seed/titles/import.js';
 import { withUserTx } from '../tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '../__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  loginDatabase,
+  type TestDatabase,
+} from '../__tests__/db.js';
 import { mapTitleToCatalog, TITLE_MATCH_MIN } from './map.js';
 
 const NEGATIVES = [
@@ -49,7 +54,7 @@ describe.skipIf(DATABASE_URL === undefined)('title mapping (T-306)', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
     await importTitleCatalog(tdb.pool, []);
     const rows = await tdb.pool.query<{ title: string; family: string; id: string }>(
       `SELECT c.id, c.title, f.name AS family FROM title_catalog c JOIN title_families f ON f.id = c.family_id`,

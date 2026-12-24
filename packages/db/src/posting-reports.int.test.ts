@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PostingReportReason } from '@autopilot/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase } from './client.js';
+import { type Database } from './client.js';
 import { postingFlag, reportPosting, userKnowsJob } from './posting-reports.js';
 import { loadQueueCandidates } from './queue.js';
 import { withUserTx } from './tx.js';
@@ -17,6 +17,7 @@ import {
   sqlState,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('CO-16 posting reports', () => {
@@ -32,7 +33,8 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 posting reports', () => {
   // a..d are established accounts (CO-26); e and f are new.
   const [a, b, c, d, e, f] = users;
   const profiles = new Map<string, string>();
-  const db = () => createDatabase(tdb.pool);
+  let appDb: Database;
+  const db = () => appDb;
 
   const q = async <T extends Record<string, unknown>>(text: string, values: unknown[] = []) =>
     (await tdb.pool.query<T>(text, values)).rows;
@@ -63,6 +65,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 posting reports', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
+    appDb = await loginDatabase(tdb, 'app');
     for (const [i, id] of users.entries()) {
       await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,

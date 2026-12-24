@@ -130,6 +130,8 @@ export class PlatformStack extends Stack {
       this.compute.securityGroups.privacyWorkers,
       'Postgres from privacy workers',
     );
+    const gmailSg = this.compute.securityGroups.gmailWorkers;
+    if (gmailSg !== undefined) this.database.allowFrom(gmailSg, 'Postgres from gmail workers');
     this.database.allowFrom(this.compute.securityGroups.admin, 'Postgres from the admin console');
     this.database.allowFrom(this.compute.migrate.securityGroup, 'Postgres from the migrate task');
     // Only the services that use the database get a route to it: never web or the scanner.
@@ -138,6 +140,7 @@ export class PlatformStack extends Stack {
       sgs.api,
       sgs.workers,
       sgs.privacyWorkers,
+      ...(sgs.gmailWorkers === undefined ? [] : [sgs.gmailWorkers]),
       sgs.admin,
       this.compute.migrate.securityGroup,
     ]) {
@@ -242,10 +245,17 @@ export class PlatformStack extends Stack {
       key: this.keys.telemetry,
       // The scanner logs clamd's plain text, not JSON lines, so no metric filter applies to it (and each
       // filter is one resource per group, against the 500-resource stack limit).
+      // The gmail workers' group exists only where Gmail is configured (CO-18).
       logGroups: Object.entries(this.compute.logGroups)
         .filter(([name]) => name !== 'scanner')
         .map(([, group]) => group),
-      workerLogGroups: [this.compute.logGroups.workers, this.compute.logGroups.privacyWorkers],
+      workerLogGroups: [
+        this.compute.logGroups.workers,
+        this.compute.logGroups.privacyWorkers,
+        ...(this.compute.logGroups.gmailWorkers === undefined
+          ? []
+          : [this.compute.logGroups.gmailWorkers]),
+      ],
       loadBalancer: this.edge.loadBalancer,
     });
     this.alarmTopic = observability.topic;
@@ -471,19 +481,25 @@ export class PlatformStack extends Stack {
         'including the workers, which may only write. Find the caller in CloudTrail and follow ' +
         'the incident playbook.',
     });
-    // TM-INB-01 (watchdog on #419): Gmail refresh tokens may be opened only by the workers (sync)
-    // and the privacy workers (revoke on deletion). Any other Decrypt of the credentials key, such
-    // as the API role, a human or a stray service, is an incident.
+    // TM-INB-01 (watchdog on #419, CO-18): Gmail refresh tokens may be opened only by the gmail
+    // workers (sync, undo, disconnect) and the privacy workers (revoke on deletion). Any other
+    // Decrypt of the credentials key, such as the general workers, the API role, a human or a stray
+    // service, is an incident.
     new KeyUseAlarm(this, 'CredentialsKeyOtherCaller', {
       ...common,
       dataKey: this.keys.credentials,
       name: 'CredentialsKeyOtherCaller',
-      exceptRoles: [this.compute.taskRoles.workers, this.compute.taskRoles.privacyWorkers],
+      exceptRoles: [
+        ...(this.compute.taskRoles.gmailWorkers === undefined
+          ? []
+          : [this.compute.taskRoles.gmailWorkers]),
+        this.compute.taskRoles.privacyWorkers,
+      ],
       threshold: 1,
       description:
-        'Something other than the workers or privacy workers role called Decrypt on the credentials ' +
-        'key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected Gmail grants ' +
-        'and follow the data key exposure playbook.',
+        'Something other than the gmail workers or privacy workers role called Decrypt on the ' +
+        'credentials key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected ' +
+        'Gmail grants and follow the data key exposure playbook.',
     });
     new KeyUseAlarm(this, 'DataKeyDecryptDenied', {
       ...common,

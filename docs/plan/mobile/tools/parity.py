@@ -1,0 +1,109 @@
+"""Every web feature and where it lands on mobile. Checked against the repo by gen_mobile.py.
+
+row(feature, pages, actions, routes, item, how)
+  pages    page.tsx folders under apps/web/src/app ('' is the home page), route groups removed
+  actions  'folder:exportedAction' for each server action or POST/GET handler web has
+  routes   API route ids the mobile client calls for this feature
+  item     the T-9xx that builds it, or 'web-only'
+  how      'same', or how the native version differs, or why it stays on web
+"""
+P = []
+
+
+def row(feature, pages, actions, routes, item, how="same"):
+    P.append(dict(feature=feature, pages=pages, actions=actions, routes=routes.split(), item=item, how=how))
+
+
+def a(folder, names):
+    return [f"{folder}:{n}" for n in names.split()]
+
+
+row("Sign in and sign up", ["login"], a("auth/login", "GET") + a("auth/callback", "GET"), "auth.me", "T-910",
+    "System browser session with PKCE; new token routes come from T-901")
+row("Sign out", [], a("auth/logout", "POST"), "", "T-910", "Revokes this phone's pairing (new route in T-901)")
+row("Navigation, More menu, section shells", ["menu", "[section]"], [], "", "T-912", "Tab bar plus More")
+row("Today", [""], [], "needsYou.list applications.list interviews.list insights.list", "T-916")
+row("Needs you: answer an item", [], a("", "resolveNeedsYouAction"), "needsYou.resolve", "T-916")
+row("Jobs feed by profile and lane", ["jobs"], a("jobs", "acceptAction skipAction reportAction"),
+    "profiles.list queue.list queue.accept queue.skip postings.report", "T-917")
+row("Applications board and table", ["applications"], [], "applications.list applications.ready", "T-918",
+    "Board becomes a column pager, table becomes a sortable list")
+row("Application detail", ["applications/[applicationId]"], [], "applications.detail", "T-918")
+row("Review, edit, approve, skip", ["review/[applicationId]"],
+    a("review/[applicationId]", "editBulletAction approveAction skipAction approveCoverAction downloadResumeAction"),
+    "applications.review applications.reviewEdit applications.reviewApprove applications.reviewSkip applications.reviewApproveCover applications.resumeFile",
+    "T-919", "Source facts open on tap instead of hover")
+row("Copy sheet for manual jobs", ["applications/[applicationId]/copy", "applications/[applicationId]/copy/[fieldId]"],
+    a("applications/[applicationId]/copy", "requestFieldCodeAction verifyFieldCodeAction revealFieldAction"),
+    "applications.copySheet applications.copySheetField", "T-920")
+row("Profiles", ["profiles", "profiles/[profileId]"],
+    a("profiles", "createProfileAction duplicateProfileAction archiveProfileAction makeDefaultAction updateProfileAction addTitleAction removeTitleAction"),
+    "profiles.list profiles.create profiles.get profiles.update profiles.duplicate profiles.archive profiles.makeDefault profiles.putTitles catalog.titlesSearch",
+    "T-921")
+row("Profile targets and preferences", ["profiles/[profileId]/preferences"], [], "preferences.get preferences.put", "T-921")
+row("Profile answer overrides", ["profiles/[profileId]/answers"], [], "profiles.putOverride profiles.deleteOverride profiles.resolved", "T-921")
+row("Experience bank", ["experience"],
+    a("experience", "addItemAction saveItemAction deleteItemAction addFactAction saveFactAction setFactFlagAction deleteFactAction"),
+    "experience.get experience.itemCreate experience.itemUpdate experience.itemDelete experience.factCreate experience.factUpdate experience.factDelete experience.factSource",
+    "T-922")
+row("Resume import", [], a("experience", "importResumeAction"),
+    "files.createUpload files.complete files.get experience.importsCreate experience.importsGet", "T-922", "System document picker")
+row("Answers bank", ["answers"], a("answers", "saveAnswerAction"), "answers.list answers.put", "T-923")
+row("Self-identification", ["answers/self-id", "answers/self-id/[intentKey]"],
+    a("answers", "saveSelfIdAction requestRevealCodeAction verifyRevealCodeAction revealSelfIdAction"),
+    "selfId.status selfId.get selfId.put", "T-923")
+row("Voice profile: samples and banned phrases", ["answers/voice"], a("answers", "saveBannedAction saveSamplesAction deleteSamplesAction"),
+    "voice.get voice.putBannedPhrases voice.putSamples voice.deleteSamples", "T-923")
+row("Onboarding", ["onboarding"], a("onboarding", "recordStepAction"), "onboarding.get onboarding.recordStep", "T-925")
+row("Inbox status, mode, activity, undo, disconnect", ["inbox"], a("inbox", "modeAction undoAction disconnectAction"),
+    "inbox.gmail_status inbox.gmail_mode_put inbox.gmail_activity inbox.gmail_undo inbox.gmail_disconnect", "T-926")
+row("Connect Gmail", [], a("inbox", "connectAction") + a("inbox/callback", "GET"),
+    "inbox.gmail_connect_start inbox.gmail_connect_complete", "T-926", "Google consent in the system browser")
+row("Interview queue", ["interviews"], a("interviews", "interviewAction"),
+    "interviews.list interviews.schedule interviews.thankYou interviews.dismiss", "T-927")
+row("Prep pack and stories", ["interviews/[itemId]/prep"], a("interviews/[itemId]/prep", "regenerateAction editStoryAction hideStoryAction"),
+    "interviews.prepPack interviews.prepPackRegenerate stories.edit stories.hide", "T-927")
+row("Practice sessions", ["interviews/practice", "interviews/practice/[sessionId]"],
+    a("interviews/practice", "startPractice typeInstead setVoiceConsent answerPractice deletePractice") + a("interviews/practice/[sessionId]/voice", "POST"),
+    "practice.create practice.answer practice.get practice.delete practice.queue practice.voiceStatus practice.voiceConsent files.createUpload files.complete files.get",
+    "T-928", "Native recorder; the phone uploads directly to the presigned URL")
+row("Insights", ["insights"], a("insights", "acceptAction dismissAction"), "insights.list insights.accept insights.dismiss", "T-929")
+row("Agents", ["agents"], a("agents", "requestCodeAction approveDraftAction rejectDraftAction executeDraftAction"),
+    "agents.listActions agents.approveAction agents.rejectAction agents.executeAction", "T-930")
+row("Contacts", ["contacts"], a("contacts", "addContactAction markSuppressedAction"),
+    "contacts.list contacts.add contacts.markSuppressed", "T-930")
+row("Settings hub", ["settings"], [], "", "T-931")
+row("Security: sessions and devices", ["settings/security"],
+    a("settings/security", "requestCodeAction revokeSessionAction revokeOthersAction revokeDeviceAction"),
+    "auth.sessions_list auth.sessions_revoke auth.sessions_revoke_others auth.devices_list auth.devices_revoke", "T-931")
+row("Support access", ["settings/support"], a("settings/support", "requestCodeAction createGrantAction revokeGrantAction"),
+    "support.grants_create support.grants_list support.grants_revoke support.activity", "T-931")
+row("Export and delete my data", ["settings/data"],
+    a("settings/data", "requestCodeAction exportAction downloadAction deleteAction cancelDeletionAction"),
+    "privacy.requestExport privacy.exportStatus privacy.downloadExport privacy.requestDeletion privacy.cancelDeletion privacy.deletionStatus", "T-932")
+row("Billing", ["settings/billing"], a("settings/billing", "checkoutAction requestCodeAction portalAction"),
+    "billing.get billing.checkout billing.portal", "T-933", "Stripe pages open in the system browser, US storefronts only")
+row("Notification preferences", ["settings/notifications"], a("settings/notifications", "savePrefsAction"),
+    "notifications.getPrefs notifications.setPrefs", "T-935")
+row("Push on this device", [], a("settings/notifications", "subscribePushAction unsubscribePushAction"), "", "T-935",
+    "APNs and FCM through new routes in T-934 instead of Web Push")
+row("Pair the browser extension", ["extension/pair"], a("extension/pair", "requestPairCodeAction approvePairAction declinePairAction"), "",
+    "web-only", "Opened by the desktop extension in its own browser; phones have no extension. The phone lists and revokes paired browsers (T-931)")
+row("Email unsubscribe", ["u/[token]"], a("u/[token]", "unsubscribeAction") + a("u/[token]/one-click", "POST GET"), "",
+    "web-only", "Must work without signing in, from any mail app")
+row("Outreach opt-out", ["optout"], a("optout", "optOutAction"), "", "web-only", "For recipients who have no account")
+row("Health checks", [], a("healthz", "GET") + a("readyz", "GET"), "", "web-only", "Server probes, not a feature")
+
+# API routes web calls that the app does not, each with the reason.
+WEB_ONLY_ROUTES = {
+    "auth.sign_in": "web session cookie flow; the app uses T-901's routes",
+    "auth.callback": "web session cookie flow",
+    "auth.extension_pair": "desktop extension pairing",
+    "auth.step_up_challenge": "runs on the web step-up page the app opens (T-902)",
+    "auth.step_up_verify": "runs on the web step-up page the app opens (T-902)",
+    "notifications.subscribePush": "Web Push; replaced by T-934's device-token route",
+    "notifications.unsubscribePush": "Web Push; replaced by T-934's device-token route",
+    "notifications.vapidKey": "Web Push only",
+    "notify.unsubscribe": "public email link",
+    "outreach.optOut": "public recipient page",
+}

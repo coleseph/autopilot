@@ -7,12 +7,16 @@
 import { randomUUID } from 'node:crypto';
 import {
   contactEmailHash,
-  createDataAccess,
   persistCandidates,
   type ContactInput,
   type DataAccess,
 } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runAgent, type AgentStep } from '../runner.js';
 import { approveAction, createDbRunStore } from '../service.js';
@@ -54,6 +58,8 @@ function contact(addr: string, keys = KEY1): ContactInput {
 describe.skipIf(DATABASE_URL === undefined)('T-604 suppression with the approval guard', () => {
   let tdb: TestDatabase;
   let db: DataAccess;
+  // Approval is the API's act (the app login); the workers cannot do it.
+  let api: DataAccess;
   const a = randomUUID();
   const b = randomUUID();
   const now = new Date();
@@ -63,7 +69,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 suppression with the approval
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    db = createDataAccess({ connectionString: url.href, max: 3 });
+    db = await loginDataAccess(tdb, 'worker', { max: 3 });
+    api = await loginDataAccess(tdb, 'app', { max: 3 });
     for (const [i, id] of [a, b].entries()) {
       await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,
@@ -74,6 +81,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 suppression with the approval
   });
   afterAll(async () => {
     await db.close();
+    await api.close();
     await tdb.drop();
   });
 
@@ -85,6 +93,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 suppression with the approval
     );
     return out.actionIds[0] ?? '';
   };
+  const apiDeps = (keys: (typeof KEY1)[]) => ({ ...deps(keys), db: api });
   const deps = (keys: (typeof KEY1)[]) => ({
     db,
     killSwitch,
@@ -95,7 +104,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 suppression with the approval
   it('an opt-out that arrives while a draft waits blocks its approval', async () => {
     const id = await draftFor(a, 'late@acme.example');
     await db.withUserTx(b, (tx) => recordOptOut(tx, [KEY1], 'Late@Acme.example', 'recipient_link'));
-    expect(await approveAction(deps([KEY1]), a, session, { actionId: id })).toEqual({
+    expect(await approveAction(apiDeps([KEY1]), a, session, { actionId: id })).toEqual({
       ok: false,
       reason: 'suppressed',
     });
@@ -103,12 +112,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 suppression with the approval
 
   it('the opt-out is global: it blocks every user, and the same address elsewhere is unaffected', async () => {
     const forB = await draftFor(b, 'late@acme.example');
-    expect(await approveAction(deps([KEY1]), b, session, { actionId: forB })).toEqual({
+    expect(await approveAction(apiDeps([KEY1]), b, session, { actionId: forB })).toEqual({
       ok: false,
       reason: 'suppressed',
     });
     const other = await draftFor(a, 'someone-else@acme.example');
-    expect(await approveAction(deps([KEY1]), a, session, { actionId: other })).toEqual({
+    expect(await approveAction(apiDeps([KEY1]), a, session, { actionId: other })).toEqual({
       ok: true,
     });
   });
@@ -119,7 +128,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 suppression with the approval
     );
     const id = await draftFor(a, 'rotated@acme.example');
     // New key first, old key retained: still suppressed. New key only: not (the old row cannot be re-hashed).
-    expect(await approveAction(deps([KEY2, KEY1]), a, session, { actionId: id })).toEqual({
+    expect(await approveAction(apiDeps([KEY2, KEY1]), a, session, { actionId: id })).toEqual({
       ok: false,
       reason: 'suppressed',
     });

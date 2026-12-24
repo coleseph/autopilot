@@ -5,17 +5,18 @@ import { FillPlanSchema, type FormField, type FormSchema } from '@autopilot/ats-
 import { UserKey } from '@autopilot/crypto';
 import {
   applyTransition,
-  createDataAccess,
   encryptField,
   recordFormSchema,
   saveApplicationAnswer,
   type DataAccess,
+  type DataAccessHandle,
 } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -97,6 +98,8 @@ const SCHEMA: FormSchema = {
 describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgres)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
+  // The form-schema write is the application runner's (a worker scope), never the API login's.
+  let worker: DataAccessHandle;
   let app: FastifyInstance;
   let appA = '';
   const keyA = new UserKey(A, 1, randomBytes(32));
@@ -151,7 +154,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    data = createDataAccess({ connectionString: url.href });
+    data = await loginDataAccess(tdb, 'app');
+    worker = await loginDataAccess(tdb, 'worker');
     for (const [id, n] of [
       [A, 'a'],
       [B, 'b'],
@@ -192,7 +196,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
           [company, board, JSON.stringify(TEST_TERMS_FLAGS)],
         )
       )[0]?.id ?? '';
-    await data.withSystemTx(
+    await worker.withSystemTx(
       { scope: 'application_runner', userId: A, reason: 'test', traceId: 't1' },
       (tx) =>
         recordFormSchema(tx, {
@@ -278,6 +282,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
   afterAll(async () => {
     await app.close();
     await data.close();
+    await worker.close();
     await tdb.drop();
   });
 
@@ -308,6 +313,28 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     expect(rows[0]?.target_type).toBe('answer');
     const all = JSON.stringify(await q('SELECT * FROM audit_events WHERE user_id = $1', [A]));
     expect(all).not.toContain('Female');
+  });
+
+  it('CO-16: an auto-flagged posting is never filled; a reviewer clear lifts it', async () => {
+    const [{ job_id: jobId } = { job_id: '' }] = await q<{ job_id: string }>(
+      'SELECT job_id FROM applications WHERE id = $1',
+      [appA],
+    );
+    await q(
+      `INSERT INTO posting_report_flags (job_id, report_count, auto_signals, auto_flagged_at, auto_content_hash)
+       VALUES ($1, 0, ARRAY['payment_request'], now(), 'h1')`,
+      [jobId],
+    );
+    const refused = await call(A, '/v1/extension/fill-session', { url: URL_OK });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json<{ error: { details: unknown } }>().error.details).toEqual([
+      { path: 'job', code: 'posting_flagged' },
+    ]);
+    // The refusal reads nothing S3 and plans nothing.
+    expect(JSON.stringify(refused.json())).not.toContain('Female');
+    await q('UPDATE posting_report_flags SET auto_cleared_at = now() WHERE job_id = $1', [jobId]);
+    expect((await call(A, '/v1/extension/fill-session', { url: URL_OK })).statusCode).toBe(200);
+    await q('DELETE FROM posting_report_flags WHERE job_id = $1', [jobId]);
   });
 
   it('an embedded fill is audited with ids only; the embedder host is display data and not stored (T-726)', async () => {

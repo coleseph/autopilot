@@ -47,11 +47,15 @@ export function setMode(deps: SupportApiDeps, mode: GmailModeValue): Promise<Out
   return call(deps, (opts) => callRoute(gmailModePut, { body: { mode } }, opts));
 }
 
-export function undoActivity(deps: SupportApiDeps, eventId: string): Promise<Outcome<true>> {
-  return call(deps, async (opts) => {
-    await callRoute(gmailUndo, { params: { eventId } }, opts);
-    return true as const;
-  });
+/** Undoes one action; the result says what happened to the application the email moved (T-728). */
+export function undoActivity(
+  deps: SupportApiDeps,
+  eventId: string,
+): Promise<Outcome<'reverted' | 'kept' | 'none'>> {
+  return call(
+    deps,
+    async (opts) => (await callRoute(gmailUndo, { params: { eventId } }, opts)).application,
+  );
 }
 
 export function disconnectGmail(deps: SupportApiDeps): Promise<Outcome<true>> {

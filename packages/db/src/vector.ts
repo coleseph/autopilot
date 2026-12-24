@@ -14,6 +14,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { chunks } from './batch.js';
+import { notAutoFlagged } from './posting-auto-flag.js';
 import type { Tx } from './tx.js';
 
 export const EMBEDDING_DIMS = 1024;
@@ -149,7 +150,7 @@ export async function recallJobs(
       LIMIT ${fetch})
     SELECT c.job_id, c.distance
     FROM cand c JOIN jobs j ON j.id = c.job_id
-    WHERE j.closed_at IS NULL AND j.enrich_level = 'full' ${restrict}
+    WHERE j.closed_at IS NULL AND j.enrich_level = 'full' AND ${notAutoFlagged('j')} ${restrict}
     ORDER BY c.distance
     LIMIT ${options.limit}`);
   return res.rows.map((r) => ({ jobId: r.job_id, similarity: 1 - r.distance }));

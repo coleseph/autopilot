@@ -95,7 +95,11 @@ export const gmailUndo = defineContract({
   method: 'POST',
   path: '/v1/inbox/gmail/activity/:eventId/undo',
   params: strict({ eventId: Id }),
-  response: z.object({ queued: z.literal(true) }),
+  response: z.object({
+    queued: z.literal(true),
+    /** T-728: what happened to the application the email moved, if any. */
+    application: z.enum(['reverted', 'kept', 'none']),
+  }),
   auth: WEB,
   externalIo: true,
 });

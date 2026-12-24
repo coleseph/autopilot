@@ -98,7 +98,7 @@ THREATS = [
 ("TM-DSC-01", "DSC", "TB5", "I,E", "SSRF via user-added company URLs or saved links reaches VPC, metadata service or internal hosts.",
  "SSRF-safe fetcher: https only, port allowlist, DNS resolution pinned and checked against private/link-local/metadata ranges, manual redirects re-validated (the address policy refuses the 169.254.170.2 task-metadata address; Fargate has no EC2 instance metadata service). No egress proxy.", ["T-301", "T-006"], "Low"),
 ("TM-DSC-02", "DSC", "TB5", "T", "Fake or malicious postings (scam jobs, phishing apply links) enter the feed.",
- "Postings only from ATS boards and licensed sources; apply URLs must resolve to a known ATS host; ghost penalty in scoring. Not built: scam heuristic and user report button (T-510 follow-up).", ["T-301", "T-307"], "Medium"),
+ "Postings only from ATS boards and licensed sources; apply URLs must resolve to a known ATS host; ghost penalty in scoring; a deterministic scam score hides a posting from every feed and queues it for review (CO-16 part 2), and a user report hides it for that user and flags it for review at three established reporters (CO-16 part 1, CO-26). Not built: a reviewer console to clear an automatic flag (the clear function and scope exist), and per-title pay bands for the scam score.", ["T-301", "T-307"], "Medium"),
 ("TM-DSC-03", "DSC", "TB5", "D", "Huge or decompression-bomb responses exhaust workers.", "Response size and time caps, streaming parse with limits.", ["T-301"], "Low"),
 ("TM-DSC-04", "DSC", "TB5", "R", "Our crawler breaks site terms or robots rules, harming reputation and access.",
  "robots.txt for crawls, per-host rate limits, terms flags per source, honest User-Agent with contact page, no LinkedIn/Indeed/Glassdoor.", ["T-301", "T-304", "T-305"], "Low"),
@@ -133,7 +133,7 @@ THREATS = [
  "Playwright mask for S3 fields; 30-day lifecycle on the traces bucket. The runner writes no traces or screenshots today, so the DEK-encrypted trace store is not exercised yet.", ["T-405", "T-109"], "Low"),
 # --- Inbox
 ("TM-INB-01", "INB", "TB7", "I", "Gmail refresh tokens stolen from the DB or logs give full mailbox access.",
- "Tokens encrypted with a dedicated KMS key, sealed by the API (Encrypt only) and opened by the workers and privacy workers roles under the token context; a CredentialsKeyOtherCaller alarm pages on any other Decrypt; never logged; revoke on disconnect. A Gmail-only decrypt role is a T-510 follow-up.", ["T-504", "T-104"], "Medium"),
+ "Tokens encrypted with a dedicated KMS key, sealed by the API (Encrypt only) and opened only by the Gmail-only workers role (sync, undo, disconnect) and the privacy workers (revoke on deletion), under the token context (CO-18); the general workers that crawl, fill ATS forms and parse resumes hold no statement on the key; a CredentialsKeyOtherCaller alarm pages on any other Decrypt; never logged; revoke on disconnect.", ["T-504", "T-104"], "Low"),
 ("TM-INB-02", "INB", "TB7", "I", "Email bodies or subjects persisted (DB, logs, traces, LLM ledger, error reports).",
  "Process in memory; store hashes and categories only; test asserts no body text in any sink. Sentry is not integrated yet.", ["T-504", "T-105"], "Low"),
 ("TM-INB-03", "INB", "TB7", "T", "An interview or assessment email is archived or mislabelled and the user misses it.",

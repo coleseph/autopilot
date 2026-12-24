@@ -4,13 +4,13 @@
  * approval per session) and S2 (an action cannot exist without a user-started running run).
  */
 import { randomUUID } from 'node:crypto';
+import { markActionApproved, markActionExecuted, type DataAccess } from '@autopilot/db';
 import {
-  createDataAccess,
-  markActionApproved,
-  markActionExecuted,
-  type DataAccess,
-} from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { KillSwitch } from './kill-switch.js';
 import { runAgent, type AgentStep } from './runner.js';
@@ -34,6 +34,7 @@ const draftStep = (...to: string[]): AgentStep => ({
 describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgres)', () => {
   let tdb: TestDatabase;
   let db: DataAccess;
+  let api: DataAccess;
   let killed = false;
   const killSwitch: KillSwitch = { isKilled: () => Promise.resolve(killed) };
   const user = randomUUID();
@@ -41,12 +42,15 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
   const now = new Date();
   const fresh = { id: 'sess-1', authTime: new Date(now.getTime() - 60_000) };
   const deps = () => ({ db, killSwitch, now: () => now });
+  // Approval is the API's act (the app login); the workers cannot do it (agent_actions trigger).
+  const apiDeps = () => ({ ...deps(), db: api });
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    db = createDataAccess({ connectionString: url.href, max: 3 });
+    db = await loginDataAccess(tdb, 'worker', { max: 3 });
+    api = await loginDataAccess(tdb, 'app', { max: 3 });
     for (const [i, id] of [user, other].entries()) {
       await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,
@@ -58,6 +62,7 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
 
   afterAll(async () => {
     await db.close();
+    await api.close();
     await tdb.drop();
   });
 
@@ -96,7 +101,7 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
     const [id] = out.actionIds;
     const seen: string[] = [];
     const suppressing = {
-      ...deps(),
+      ...apiDeps(),
       recipientSuppressed: (_tx: unknown, email: string) => {
         seen.push(email);
         return Promise.resolve(true);
@@ -108,7 +113,7 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
     });
     expect(seen).toEqual(['gone@acme.test']);
     // The opt-out lifted (or never made): the same draft approves.
-    expect(await approveAction(deps(), user, fresh, { actionId: id })).toEqual({ ok: true });
+    expect(await approveAction(apiDeps(), user, fresh, { actionId: id })).toEqual({ ok: true });
   });
 
   it('worker code cannot approve, even acting for the same user; it can still execute', async () => {
@@ -122,7 +127,7 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
       (e: unknown) => e as { cause?: { code?: string; message?: string } },
     );
     expect(err).toMatchObject({ cause: { code: '42501' } });
-    expect(await approveAction(deps(), user, fresh, { actionId: id })).toEqual({ ok: true });
+    expect(await approveAction(apiDeps(), user, fresh, { actionId: id })).toEqual({ ok: true });
     const executed = await db.withSystemTx(
       { scope: 'workflow_step', userId: user, reason: 'policy', traceId: 't' },
       (tx) => markActionExecuted(tx, id ?? '', now),
@@ -150,19 +155,19 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
     const out = await run([draftStep('c@acme.test', 'd@acme.test')]);
     const [c, d] = out.actionIds;
     const stale = { id: 'sess-2', authTime: new Date(now.getTime() - 3_600_000) };
-    expect(await approveAction(deps(), user, stale, { actionId: c })).toEqual({
+    expect(await approveAction(apiDeps(), user, stale, { actionId: c })).toEqual({
       ok: false,
       reason: 'step_up_required',
     });
     expect(
-      await approveAction(deps(), user, { ...stale, authTime: fresh.authTime }, { actionId: c }),
+      await approveAction(apiDeps(), user, { ...stale, authTime: fresh.authTime }, { actionId: c }),
     ).toEqual({ ok: true });
-    expect(await approveAction(deps(), user, stale, { actionId: d })).toEqual({ ok: true });
-    expect(await approveAction(deps(), user, fresh, { actionIds: [c, d] })).toEqual({
+    expect(await approveAction(apiDeps(), user, stale, { actionId: d })).toEqual({ ok: true });
+    expect(await approveAction(apiDeps(), user, fresh, { actionIds: [c, d] })).toEqual({
       ok: false,
       reason: 'invalid_request',
     });
-    expect(await approveAction(deps(), user, fresh, { actionId: c })).toEqual({
+    expect(await approveAction(apiDeps(), user, fresh, { actionId: c })).toEqual({
       ok: false,
       reason: 'not_pending',
     });
@@ -197,12 +202,12 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
   it('one message per recipient per 30 days, and rejects are audited', async () => {
     const out = await run([draftStep('c@acme.test', 'e@acme.test')]);
     const [again, e] = out.actionIds;
-    expect(await approveAction(deps(), user, fresh, { actionId: again })).toEqual({
+    expect(await approveAction(apiDeps(), user, fresh, { actionId: again })).toEqual({
       ok: false,
       reason: 'recipient_cooldown',
     });
-    expect(await rejectAction(deps(), user, { actionId: e })).toBe(true);
-    expect(await rejectAction(deps(), user, { actionId: e })).toBe(false);
+    expect(await rejectAction(apiDeps(), user, { actionId: e })).toBe(true);
+    expect(await rejectAction(apiDeps(), user, { actionId: e })).toBe(false);
   });
 
   it('the weekly cap counts approvals per agent type', async () => {
@@ -213,7 +218,8 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
       ids.push(...out.actionIds);
     }
     const results = [];
-    for (const id of ids) results.push(await approveAction(deps(), user, fresh, { actionId: id }));
+    for (const id of ids)
+      results.push(await approveAction(apiDeps(), user, fresh, { actionId: id }));
     expect(results.filter((r) => r.ok)).toHaveLength(10);
     expect(results.at(-1)).toEqual({ ok: false, reason: 'weekly_cap' });
   });
@@ -221,7 +227,7 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
   it('the kill switch halts a run in flight, expires its actions and blocks approval and execution', async () => {
     killed = false;
     const approvedEarlier = (await run([draftStep('k1@acme.test')])).actionIds[0];
-    expect(await approveAction(deps(), user, fresh, { actionId: approvedEarlier })).toEqual({
+    expect(await approveAction(apiDeps(), user, fresh, { actionId: approvedEarlier })).toEqual({
       ok: true,
     });
 
@@ -243,7 +249,9 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
     );
     expect(acts.rows.map((r) => r.status)).toEqual(['expired']);
 
-    expect(await approveAction(deps(), user, fresh, { actionId: out.actionIds[0] })).toMatchObject({
+    expect(
+      await approveAction(apiDeps(), user, fresh, { actionId: out.actionIds[0] }),
+    ).toMatchObject({
       ok: false,
     });
     expect(await executeAction(deps(), user, { actionId: approvedEarlier })).toEqual({

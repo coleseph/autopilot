@@ -124,9 +124,18 @@ export function needsYouContent(
 export function statusContent(
   applicationId: string,
   toState: ApplicationState,
+  emailEventId?: string,
 ): NotificationContent {
   const interview = INTERVIEW_STATES.has(toState);
   const phrase = STATE_PHRASE[toState] ?? 'changed status';
+  if (emailEventId !== undefined)
+    // T-728 condition 2: a move an employer email made always says so, with its undo.
+    return {
+      kind: interview ? 'interview' : 'status_change',
+      title: interview ? 'Interview update' : 'Application update',
+      body: `An application ${phrase}, going by an email from the employer. If that is wrong, undo it from Inbox within 30 days.`,
+      link: '/inbox',
+    };
   return {
     kind: interview ? 'interview' : 'status_change',
     title: interview ? 'Interview update' : 'Application update',

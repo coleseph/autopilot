@@ -105,8 +105,10 @@ export const BootSchema = ConfigSchema.extend({
   LOCAL_KMS_SEED: optional(LocalKmsSeed),
 
   // Storage group.
-  S3_QUARANTINE_BUCKET: optional(z.string().regex(/^[a-z0-9.-]{3,63}$/)),
-  S3_DOCUMENTS_BUCKET: optional(z.string().regex(/^[a-z0-9.-]{3,63}$/)),
+  // No dots: signed URLs are virtual-hosted (`<bucket>.s3.<region>.amazonaws.com`) and a dotted name
+  // breaks the wildcard certificate (T-702 design section 15).
+  S3_QUARANTINE_BUCKET: optional(z.string().regex(/^[a-z0-9-]{3,63}$/)),
+  S3_DOCUMENTS_BUCKET: optional(z.string().regex(/^[a-z0-9-]{3,63}$/)),
 
   // Malware scanner group.
 

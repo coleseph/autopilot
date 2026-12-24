@@ -41,6 +41,7 @@ describe('api pipeline source mappers (T-707)', () => {
         { at: item.updatedAt, fromState: 'queued', toState: 'submitted', actor: 'user' },
       ],
       emails: [{ id: ID, category: 'rejection', receivedAt: null }],
+      postingUnderReview: false,
     });
     expect(p.strengthParts).toEqual([{ label: 'Pay fit', score: 70 }]);
     expect(p.timeline.map((t) => t.label)).toEqual([
@@ -49,6 +50,17 @@ describe('api pipeline source mappers (T-707)', () => {
     ]);
     expect(p.timeline[1]?.actor).toBe('you');
     expect(p.emails).toEqual([{ id: ID, kindLabel: 'Rejection', receivedAt: '' }]);
+  });
+
+  it('CO-16: carries the under-review flag from the detail, and never from a list item', () => {
+    const detail = { strengthParts: [], timeline: [], emails: [] };
+    expect(fromDetail({ ...item, ...detail, postingUnderReview: true }).postingUnderReview).toBe(
+      true,
+    );
+    expect(fromDetail({ ...item, ...detail, postingUnderReview: false }).postingUnderReview).toBe(
+      false,
+    );
+    expect(fromListItem(item).postingUnderReview).toBe(false);
   });
 });
 

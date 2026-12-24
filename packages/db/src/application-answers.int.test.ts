@@ -5,14 +5,20 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase } from './client.js';
+import {} from './client.js';
 import {
   ApplicationNotOwnedError,
   loadReadyAnswers,
   saveApplicationAnswer,
 } from './application-answers.js';
 import { withUserTx } from './tx.js';
-import { asRole, createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  asRole,
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 async function state(pool: TestDatabase['pool'], text: string, values: unknown[] = []) {
   try {
@@ -135,7 +141,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-404 application_answers', () => {
   });
 
   it('repository: save replaces the earlier decision and only ready rows load', async () => {
-    const db = createDatabase(tdb.pool);
+    const db = await loginDatabase(tdb, 'app');
     const app = await newApp();
     const f = randomUUID();
     const base = {
@@ -178,7 +184,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-404 application_answers', () => {
   });
 
   it('repository: another user’s application is refused and nothing is written', async () => {
-    const db = createDatabase(tdb.pool);
+    const db = await loginDatabase(tdb, 'app');
     const f = randomUUID();
     const row = {
       applicationId: appId,

@@ -378,6 +378,8 @@ export const OUTBOX_PAYLOADS = {
       applicationId: UUID,
       userId: UUID,
       toState: ApplicationStateSchema,
+      /** T-728: the move came from this employer email; the notice offers its undo. */
+      emailEventId: UUID.optional(),
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),

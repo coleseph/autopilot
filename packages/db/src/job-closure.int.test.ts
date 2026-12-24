@@ -5,11 +5,16 @@
 import { randomUUID } from 'node:crypto';
 import type { TermsFlags } from '@autopilot/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import { ensureJobSources, upsertDiscoveredJobs, type DiscoveredJob } from './discovery.js';
 import { reconcileBoardListing } from './job-closure.js';
 import { withSystemTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 const terms: TermsFlags = {
   v: 1,
@@ -38,7 +43,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-706 closing postings that leave a
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'worker');
   });
   afterAll(async () => {
     await tdb.drop();

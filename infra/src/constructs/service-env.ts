@@ -2,8 +2,8 @@ import type { EnvConfig, GmailInputs } from '../config.js';
 import { DB_LOGIN_BY_SERVICE, SERVICE_NAMESPACE } from './compute.js';
 import type { AppSecretName } from './secrets.js';
 
-/** The five long-running application services (the scanner has no application configuration). */
-export type AppService = 'api' | 'workers' | 'privacyWorkers' | 'web' | 'admin';
+/** The long-running application services (the scanner has no application configuration). */
+export type AppService = 'api' | 'workers' | 'privacyWorkers' | 'gmailWorkers' | 'web' | 'admin';
 
 export const API_PORT = 8080;
 export const WEB_PORT = 3000;
@@ -134,7 +134,6 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         WEB_ORIGIN: `https://${i.hosts.app}`,
         LLM_MODE: 'live',
         LLM_ALLOW_LIVE: '1',
-        KMS_CREDENTIALS_KEY_ID: i.credentialsKeyArn,
         KMS_OBJECTS_KEY_ID: i.objectsKeyArn,
         KMS_IMPORT_KEY_ID: i.importKeyArn,
         RESUME_EXTRACT_FUNCTION: i.resumeExtractFunction,
@@ -146,13 +145,6 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         // T-716: only the workers scan uploads, so only they know where clamd is.
         CLAMD_HOST: SCANNER_INTERNAL_HOST,
         CLAMD_PORT: String(CLAMD_PORT),
-        ...(i.gmail === undefined
-          ? {}
-          : {
-              GOOGLE_OAUTH_CLIENT_ID: i.gmail.clientId,
-              GMAIL_REDIRECT_URI: `https://${i.hosts.api}/v1/inbox/gmail/callback`,
-              GMAIL_PUSH_TOPIC: i.gmail.pushTopic,
-            }),
         ...(i.notify === undefined ? {} : { KMS_NOTIFY_KEY_ID: i.notifyKeyArn, ...i.notify }),
         // Outside prod the senders refuse everyone not listed; unset lists mean nobody (#351).
         ...(i.notify === undefined || env === 'prod'
@@ -178,6 +170,25 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         BREAKGLASS_REVIEW_FUNCTION: i.reviewerFunction,
         BREAKGLASS_DB_LOG_GROUP: i.dbAuditLogGroup,
       };
+    case 'gmailWorkers': {
+      // CO-18: deployed only with the Gmail settings (services-stack), so they are always here.
+      const gmail = i.gmail;
+      if (gmail === undefined) throw new Error('gmail workers need the Gmail settings');
+      return {
+        ...common,
+        ...dbCommon(DB_LOGIN_BY_SERVICE.gmailWorkers),
+        WORKER_ROLE: 'gmail',
+        // Executor slots (T-702): twice the desired count (GMAIL_WORKERS_MIN_TASKS, 1).
+        WORKER_MAX_SLOTS: '2',
+        WEB_ORIGIN: `https://${i.hosts.app}`,
+        LLM_MODE: 'live',
+        LLM_ALLOW_LIVE: '1',
+        KMS_CREDENTIALS_KEY_ID: i.credentialsKeyArn,
+        GOOGLE_OAUTH_CLIENT_ID: gmail.clientId,
+        GMAIL_REDIRECT_URI: `https://${i.hosts.api}/v1/inbox/gmail/callback`,
+        GMAIL_PUSH_TOPIC: gmail.pushTopic,
+      };
+    }
     case 'admin':
       return {
         ...common,
@@ -254,6 +265,10 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('workos-api-key', 'WORKOS_API_KEY'),
     field('stripe-secret-key', 'STRIPE_SECRET_KEY'),
   ],
+  gmailWorkers: [
+    field('anthropic-api-key', 'ANTHROPIC_API_KEY'),
+    field('google-oauth-client', 'GOOGLE_OAUTH_CLIENT_SECRET'),
+  ],
   admin: [
     field('workos-api-key', 'WORKOS_API_KEY'),
     field('admin-session-secret', 'SESSION_SECRET'),
@@ -264,8 +279,9 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
 /**
  * The secret fields one service gets in an environment with or without the notification stack and
  * Gmail. The workers' `NOTIFY_KEYS` (K_notify, `1:<base64>`) joins the other notify settings only when
- * the mail stack exists, and the Google client secret joins the Gmail settings only when they are
- * configured, so neither group is ever half set.
+ * the mail stack exists, and the API's Google client secret joins its Gmail settings only when they
+ * are configured, so neither group is ever half set. The gmail workers exist only with Gmail
+ * configured, so their client secret is in `SECRET_ENV` (CO-18).
  */
 export function secretEnvFor(
   service: AppService,
@@ -273,7 +289,7 @@ export function secretEnvFor(
 ): readonly SecretField[] {
   const extra: SecretField[] = [];
   if (service === 'workers' && features.notify) extra.push(field('notify-hmac-key', 'NOTIFY_KEYS'));
-  if ((service === 'api' || service === 'workers') && features.gmail)
+  if (service === 'api' && features.gmail)
     extra.push(field('google-oauth-client', 'GOOGLE_OAUTH_CLIENT_SECRET'));
   return extra.length === 0 ? SECRET_ENV[service] : [...SECRET_ENV[service], ...extra];
 }

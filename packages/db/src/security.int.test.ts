@@ -252,10 +252,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-101 schema and security', () => {
       );
       expect(rows.map((r) => r.rolname)).toEqual([
         'autopilot_analytics',
+        'autopilot_api_system',
         'autopilot_app',
         'autopilot_app_login',
         'autopilot_breakglass',
         'autopilot_breakglass_login',
+        'autopilot_gmail_login',
         'autopilot_migrator',
         'autopilot_ops',
         'autopilot_ops_login',

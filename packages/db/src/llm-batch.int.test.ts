@@ -2,7 +2,7 @@
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import {
   batchCandidates,
   loadBatchJobs,
@@ -24,6 +24,7 @@ import {
   sqlState,
   DATABASE_URL,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 const TERMS = JSON.stringify({
@@ -65,7 +66,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 batch holds and ledger', () =
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'worker');
   });
   afterAll(async () => {
     await tdb.drop();
@@ -341,7 +342,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 part 3b batch job helpers', (
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'worker');
     const fam = await tdb.pool.query<{ id: string }>(
       "INSERT INTO title_families (name, track) VALUES ('T-713b db', 'tech') RETURNING id",
     );

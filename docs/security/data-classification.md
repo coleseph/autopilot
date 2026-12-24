@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-107 tables, 1166 columns: 5 S3, 75 S2, 664 S1, 422 S0.
+107 tables, 1171 columns: 5 S3, 75 S2, 664 S1, 427 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -739,6 +739,7 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `repost_count` | S0 |  |  |
 | `ghost_reasons` | S0 |  | named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts |
 | `listing_hash` | S0 |  | hash of the list entry behind the stored detail (T-714) |
+| `scam_scored_hash` | S0 |  | content hash the scam score was last computed for (CO-16 part 2) |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -931,6 +932,10 @@ CO-16 part 1 counter; holds no user id.
 | `report_count` | S0 |  | distinct users who reported it, kept by a trigger |
 | `established_count` | S0 |  | how many of those reporters were established accounts (CO-26), kept by the same trigger |
 | `flagged_at` | S0 |  | set when the third ESTABLISHED account reports; queues human review, never deletes |
+| `auto_signals` | S0 |  | closed scam signal codes from the automatic score, never posting text (CO-16 part 2) |
+| `auto_flagged_at` | S0 |  | set when the automatic score flags the posting; the feed hides it until cleared |
+| `auto_cleared_at` | S0 |  | set when a reviewer clears the automatic flag; the same content is not flagged again |
+| `auto_content_hash` | S0 |  | the posting content hash that was flagged |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

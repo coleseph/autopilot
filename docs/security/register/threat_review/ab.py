@@ -50,7 +50,7 @@ REVIEW = {
         "invented claim pass'); facts are rendered as delimited data (untrusted.test.ts); "
         "tailor-resume golden set 'keeps an instruction-shaped fact out of the model input'.",
     ]),
-    # Medium: a shared mailbox is detected (CO-24) and the account flagged (CO-27); caps are still per account.
+    # Medium: a shared mailbox is detected and flagged (CO-24) but nothing acts on it yet (CO-27).
     "AB-06": row("Medium", [
         "#169 apps/api/src/billing/billing.int.test.ts 'S1: one active subscription per card "
         "fingerprint, across users'; sync.int.test.ts 'a card that already pays for another account "
@@ -62,12 +62,7 @@ REVIEW = {
         "arrives second, and not again on later sign-ins' and 'puts no address, canonical form or "
         "hash in any log line or audit row'; packages/db email-fingerprints.int.test.ts 'refuses to "
         "answer for a user other than the caller'.",
-        "CO-27 packages/db/src/account-flags.int.test.ts 'a flagged account does not count as "
-        "established for posting reports' and 'a flagged account does not count toward the k>=5 "
-        "promotion'; 'no app, worker or analytics role can read or write a flag, and none can ask "
-        "whether one is set'; profiles.int.test.ts 'answers a flagged account exactly as an unflagged "
-        "one'. A flag only lowers abuse-sensitive weight; support clears it with a grant and a ticket.",
-        "Not built: a cap shared across accounts that hold one mailbox (free-tier caps stay per account).",
+        "Not built: holding or capping an account that shares a mailbox; the signal only flags (CO-27, S2).",
     ], owner="S2", due="public-beta"),
     "AB-07": row("Low", [
         "profiles.int.test.ts 'profile schemas expose no legal name, phone or address (S2)' "
@@ -138,6 +133,8 @@ REVIEW = {
         "display name, with the target in the subject, as no match', 'changes nothing with two "
         "submitted applications at one company'.",
         "packages/db/src/email-outcomes.int.test.ts 'undo restores the state the email moved from, "
-        "and its ghost reminder'; the notice with undo is part 2 of the design.",
+        "and its ghost reminder'; packages/inbox/src/gmail/gmail.int.test.ts 'an authenticated "
+        "rejection moves its one application, links, audits and announces it with undo', 'undo "
+        "from Inbox restores the application and the labels'.",
     ]},
 }

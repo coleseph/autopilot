@@ -11,7 +11,7 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-export type ScheduledJobRole = 'general' | 'privacy';
+export type ScheduledJobRole = 'general' | 'privacy' | 'gmail';
 
 export interface ScheduledJobSpec {
   readonly role: ScheduledJobRole;
@@ -147,6 +147,13 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 10 * MINUTE_MS,
     item: 'T-307',
   },
+  /** CO-16 part 2: scores new and edited postings for scam signals; a flagged posting leaves every feed. */
+  'discovery.scam_score': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-307',
+  },
   /**
    * T-705: turns requested profiles and profiles with a newly enriched job on one of their titles
    * into match runs (app_match_fanout): per profile and database hour, at most one edit run and
@@ -186,9 +193,12 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 2 * MINUTE_MS,
     item: 'T-112',
   },
-  /** T-504: polling fallback for mailboxes and Gmail watch renewal. */
+  /**
+   * T-504: polling fallback for mailboxes and Gmail watch renewal. Opens refresh tokens, so it runs
+   * in the gmail service, the only one that can decrypt them (CO-18, TM-INB-01).
+   */
   'inbox.gmail_poll': {
-    role: 'general',
+    role: 'gmail',
     everyMs: 15 * MINUTE_MS,
     timeoutMs: 10 * MINUTE_MS,
     item: 'T-504',

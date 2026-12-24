@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import type { TermsFlags } from '@autopilot/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import {
   claimDueBoards,
   ensureJobSources,
@@ -16,7 +16,12 @@ import {
   upsertDiscoveredJobs,
 } from './discovery.js';
 import { withSystemTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 function code(err: unknown): string | undefined {
   const e = err as { code?: string; cause?: { code?: string } };
@@ -41,7 +46,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-301 discovery persistence', () =>
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'worker');
   });
   afterAll(async () => {
     await tdb.drop();
