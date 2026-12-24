@@ -288,6 +288,57 @@ export function renderTable(files: Merged, floors: Floors): string {
   return rows.join('\n');
 }
 
+export interface GitReader {
+  /** `git show <spec>`; null when it fails. */
+  show(spec: string): string | null;
+  /** `git cat-file -e <spec>`: does the object exist. */
+  exists(spec: string): boolean;
+  /** `git diff -U0 <range>` limited to source; null when it fails. */
+  diff(range: string): string | null;
+}
+
+const FLOORS_PATH = 'tools/ci/coverage-floors.json';
+
+/**
+ * The checks that compare this PR with its base. With a base set, both the base floors file and the
+ * diff must be readable, or the run fails: a git error must never turn a check into a silent pass.
+ * The one exception is a floors file that does not exist on the base at all (the first PR).
+ */
+export function baseChecks(
+  base: string,
+  head: Floors,
+  merged: Merged,
+  override: boolean,
+  git: GitReader,
+): { errors: string[]; notes: string[] } {
+  const errors: string[] = [];
+  const notes: string[] = [];
+  const spec = `${base}:${FLOORS_PATH}`;
+  let baseFloors: Floors | null = null;
+  if (git.exists(spec)) {
+    const text = git.show(spec);
+    if (text === null) {
+      errors.push(`could not read ${spec}; the ratchet cannot run`);
+    } else {
+      baseFloors = FloorsFile.parse(JSON.parse(text));
+      errors.push(...checkRatchet(baseFloors, head, override));
+    }
+  }
+  if (override) {
+    notes.push('Floor override label is set: the ratchet is not enforced for this run.');
+    if (baseFloors && JSON.stringify(baseFloors) === JSON.stringify(head)) {
+      errors.push(`override label set but ${FLOORS_PATH} is unchanged in this PR`);
+    }
+  }
+  const diff = git.diff(`${base}...HEAD`);
+  if (diff === null) {
+    errors.push(`could not diff ${base}...HEAD; the changed-lines rule cannot run`);
+  } else {
+    errors.push(...checkChanged(changedLines(merged, parseAddedLines(diff))));
+  }
+  return { errors, notes };
+}
+
 function loadRuns(dir: string, root: string): Merged[] {
   if (!existsSync(dir)) throw new Error(`no coverage directory at ${dir}`);
   const runs: Merged[] = [];
@@ -301,7 +352,7 @@ function loadRuns(dir: string, root: string): Merged[] {
   return runs;
 }
 
-function git(root: string, args: string[]): string | null {
+function gitRun(root: string, args: string[]): string | null {
   try {
     return execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
   } catch {
@@ -316,36 +367,30 @@ export function main(argv: readonly string[], env: NodeJS.ProcessEnv, root: stri
   };
   const dir = resolve(root, arg('--dir', 'coverage'));
   const base = arg('--base', '');
-  const floorsPath = 'tools/ci/coverage-floors.json';
-  const floors = FloorsFile.parse(JSON.parse(readFileSync(join(root, floorsPath), 'utf8')));
+  const floors = FloorsFile.parse(JSON.parse(readFileSync(join(root, FLOORS_PATH), 'utf8')));
   const merged = mergeCoverage(loadRuns(dir, root));
 
   const errors = [
     ...checkFloors(merged, floors),
     ...checkCarriers(merged, floors, new Date().toISOString().slice(0, 10)),
   ];
+  const notes: string[] = [];
   if (base) {
-    const baseJson = git(root, ['show', `${base}:${floorsPath}`]);
-    const baseFloors = baseJson ? FloorsFile.parse(JSON.parse(baseJson)) : null;
-    errors.push(...checkRatchet(baseFloors, floors, env.COVERAGE_FLOOR_OVERRIDE === '1'));
-    const diff = git(root, [
-      'diff',
-      '-U0',
-      '--no-color',
-      `${base}...HEAD`,
-      '--',
-      'apps',
-      'packages',
-    ]);
-    if (diff !== null) errors.push(...checkChanged(changedLines(merged, parseAddedLines(diff))));
+    const r = baseChecks(base, floors, merged, env.COVERAGE_FLOOR_OVERRIDE === '1', {
+      show: (spec) => gitRun(root, ['show', spec]),
+      exists: (spec) => gitRun(root, ['cat-file', '-e', spec]) !== null,
+      diff: (range) => gitRun(root, ['diff', '-U0', '--no-color', range, '--', 'apps', 'packages']),
+    });
+    errors.push(...r.errors);
+    notes.push(...r.notes);
   }
 
   const table = renderTable(merged, floors);
   process.stdout.write(`${table}\n`);
   if (env.GITHUB_STEP_SUMMARY) {
-    const body = errors.length
-      ? `\n\n**Failed**\n\n${errors.map((e) => `- ${e}`).join('\n')}\n`
-      : '';
+    const body =
+      (notes.length ? `\n\n${notes.map((n) => `- ${n}`).join('\n')}` : '') +
+      (errors.length ? `\n\n**Failed**\n\n${errors.map((e) => `- ${e}`).join('\n')}\n` : '');
     appendFileSync(
       env.GITHUB_STEP_SUMMARY,
       `## Coverage (unit + integration)\n\n${table}${body}\n`,

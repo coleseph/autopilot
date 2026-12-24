@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Floors,
+  type GitReader,
   type Merged,
+  baseChecks,
   changedLines,
   checkCarriers,
   checkChanged,
@@ -175,5 +177,44 @@ describe('changed lines', () => {
   it('only counts source under apps/*/src and packages/*/src', () => {
     expect(packageOf('packages/core/src/a.ts')).toBe('packages/core');
     expect(packageOf('tools/ci/coverage.ts')).toBeNull();
+  });
+});
+
+describe('baseChecks fails closed', () => {
+  const head = floors();
+  const merged = mergeCoverage([parse(fileJson('packages/core/src/a.ts', [1, 1]))]);
+  const reader = (over: Partial<GitReader> = {}): GitReader => ({
+    exists: () => true,
+    show: () => JSON.stringify(head),
+    diff: () => '',
+    ...over,
+  });
+
+  it('passes when everything is readable', () => {
+    expect(baseChecks('origin/main', head, merged, false, reader()).errors).toEqual([]);
+  });
+
+  it('fails when the base floors file exists but cannot be read', () => {
+    const r = baseChecks('origin/main', head, merged, false, reader({ show: () => null }));
+    expect(r.errors.join()).toContain('ratchet cannot run');
+  });
+
+  it('fails when the diff cannot be read', () => {
+    const r = baseChecks('origin/main', head, merged, false, reader({ diff: () => null }));
+    expect(r.errors.join()).toContain('changed-lines rule cannot run');
+  });
+
+  it('skips the ratchet only when the floors file is absent on the base', () => {
+    const r = baseChecks('origin/main', head, merged, false, reader({ exists: () => false }));
+    expect(r.errors).toEqual([]);
+  });
+
+  it('notes the override and rejects it when the floors file did not change', () => {
+    const same = baseChecks('origin/main', head, merged, true, reader());
+    expect(same.notes.join()).toContain('override');
+    expect(same.errors.join()).toContain('unchanged in this PR');
+    const lowered = floors({ packages: { 'packages/core': { lines: 10, branches: 10 } } });
+    const ok = baseChecks('origin/main', lowered, merged, true, reader());
+    expect(ok.errors).toEqual([]);
   });
 });
