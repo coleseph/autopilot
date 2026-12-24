@@ -75,6 +75,50 @@ describe('ci-ok needs list', () => {
   });
 });
 
+describe('infra change filter', () => {
+  // Every workspace package infra imports, directly or through another package.
+  const closure = (): string[] => {
+    const seen = new Set<string>();
+    const names = new Map<string, string>();
+    for (const d of readdirSync(root('packages'))) {
+      const pj = JSON.parse(read(`packages/${d}/package.json`)) as { name: string };
+      names.set(pj.name, d);
+    }
+    const walk = (pkgJson: string): void => {
+      const pj = JSON.parse(read(pkgJson)) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+      for (const [n, v] of Object.entries({ ...pj.dependencies, ...pj.devDependencies })) {
+        const dir = names.get(n);
+        if (v.startsWith('workspace:') && dir !== undefined && !seen.has(dir)) {
+          seen.add(dir);
+          walk(`packages/${dir}/package.json`);
+        }
+      }
+    };
+    walk('infra/package.json');
+    return [...seen].sort();
+  };
+
+  it('re-checks infra when any workspace package it depends on changes', () => {
+    const m = /grep -qE '(\^\([^']+\))'/u.exec(ci);
+    expect(m).not.toBeNull();
+    const filter = new RegExp((m?.[1] ?? '').replace(/\\\./gu, '\\.'), 'u');
+    expect(closure().length).toBeGreaterThan(0);
+    for (const dir of closure()) expect(filter.test(`packages/${dir}/src/x.ts`)).toBe(true);
+    for (const p of [
+      'infra/src/a.ts',
+      'pnpm-lock.yaml',
+      '.github/workflows/ci.yml',
+      '.github/actions/setup/action.yml',
+    ]) {
+      expect(filter.test(p)).toBe(true);
+    }
+    expect(filter.test('apps/web/src/a.ts')).toBe(false);
+  });
+});
+
 function existsInfraWorkflow(): boolean {
   return readdirSync(root('.github/workflows')).includes('infra.yml');
 }
