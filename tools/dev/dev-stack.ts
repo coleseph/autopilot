@@ -165,7 +165,13 @@ export function stackSpecs(databaseUrl: string, secrets: Secrets): ProcessSpec[]
   ];
 }
 
-function launch(spec: ProcessSpec): ChildProcess {
+/** Starts one process; each output line goes to `sink` (default: stdout with the process tag). */
+export function launch(
+  spec: ProcessSpec,
+  sink: (name: string, line: string) => void = (name, line) => {
+    process.stdout.write(`${`[${name}]`.padEnd(10)}${line}\n`);
+  },
+): ChildProcess {
   const [cmd, ...args] = spec.command as [string, ...string[]];
   const child = spawn(cmd, args, {
     cwd: ROOT,
@@ -173,16 +179,19 @@ function launch(spec: ProcessSpec): ChildProcess {
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: true,
   });
-  const tag = `[${spec.name}]`.padEnd(10);
   for (const stream of [child.stdout, child.stderr])
     stream.on('data', (chunk: Buffer) => {
       for (const line of chunk.toString('utf8').split('\n'))
-        if (line.trim() !== '') process.stdout.write(`${tag}${line}\n`);
+        if (line.trim() !== '') sink(spec.name, line);
     });
   return child;
 }
 
-async function waitReady(url: string, child: ChildProcess, timeoutMs: number): Promise<void> {
+export async function waitReady(
+  url: string,
+  child: ChildProcess,
+  timeoutMs: number,
+): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) throw new Error(`exited with code ${String(child.exitCode)}`);
@@ -198,7 +207,7 @@ async function waitReady(url: string, child: ChildProcess, timeoutMs: number): P
 }
 
 /** A cookie jar just big enough for the sign-in check: name=value pairs from Set-Cookie. */
-function absorb(jar: Map<string, string>, res: Response): void {
+export function absorb(jar: Map<string, string>, res: Response): void {
   for (const c of res.headers.getSetCookie()) {
     const [pair] = c.split(';');
     const at = pair?.indexOf('=') ?? -1;
@@ -209,10 +218,11 @@ function absorb(jar: Map<string, string>, res: Response): void {
     else jar.set(name, value);
   }
 }
-const cookieHeader = (jar: Map<string, string>) => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+export const cookieHeader = (jar: Map<string, string>) =>
+  [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
 
-/** Signs in through the web app like a browser and loads Today (AC 5). */
-export async function checkSignedInToday(web = WEB): Promise<void> {
+/** Signs in through the web app like a browser; returns the cookie jar (session and CSRF). */
+export async function signInThroughWeb(web = WEB): Promise<Map<string, string>> {
   const jar = new Map<string, string>();
   let url = `${web}/auth/login`;
   for (let hop = 0; hop < 5; hop++) {
@@ -225,6 +235,12 @@ export async function checkSignedInToday(web = WEB): Promise<void> {
   }
   if (url.includes('/login')) throw new Error('sign-in ended on the login page');
   if (!jar.has('__Host-ap_session')) throw new Error('sign-in set no session cookie');
+  return jar;
+}
+
+/** Signs in through the web app like a browser and loads Today (AC 5). */
+export async function checkSignedInToday(web = WEB): Promise<void> {
+  const jar = await signInThroughWeb(web);
   const today = await fetch(`${web}/`, {
     headers: { cookie: cookieHeader(jar) },
     redirect: 'manual',

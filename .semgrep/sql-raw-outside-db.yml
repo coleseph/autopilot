@@ -8,6 +8,9 @@ rules:
         - packages/db/**
         - tools/ci/**
         - '**/*.int.test.ts'
+        # The T-728 system journey seeds and checks its own throwaway database, like an
+        # integration test does; it is test-only and never part of a built app.
+        - 'tools/system-test/*.system.test.ts'
     patterns:
       - pattern-either:
           - pattern: |-

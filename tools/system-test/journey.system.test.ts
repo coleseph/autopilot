@@ -1,0 +1,251 @@
+/**
+ * T-728: the core journey on the real processes, on loopback only (docs/design/T-728.md section 3).
+ * Run with `pnpm test:system` against a Postgres in DATABASE_URL (a fresh database is created).
+ */
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDevObjectDir } from '../../packages/files/src/index.js';
+import { startSystemFixtures, type SystemFixtures } from '../../fixtures/system/src/index.js';
+import pg from 'pg';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { migrateDatabase } from '../../packages/db/src/migrate.js';
+import { importTitleCatalog } from '../../packages/db/src/seed/titles/import.js';
+import { makePdf, RESUME_LINES } from '../../apps/workers/src/resume/sandbox/__tests__/fixtures.js';
+import { signIn, type Api } from './session.js';
+import { startSystemStack, type SystemStack } from './stack.js';
+import { step, timings, waitFor } from './wait.js';
+
+const BASE = process.env['DATABASE_URL'];
+// Locally the journey skips without a database; in CI a missing DATABASE_URL is a broken job.
+if (BASE === undefined && process.env['CI'] === 'true')
+  throw new Error('DATABASE_URL is unset in CI: the system journey would be skipped');
+const run = describe.runIf(BASE !== undefined);
+
+run('core journey (T-728)', () => {
+  // Undefined when beforeAll fails part way; afterAll cleans up what exists.
+  let fixtures: SystemFixtures | undefined;
+  let stack: SystemStack | undefined;
+  let pool: pg.Pool | undefined;
+  let api: Api;
+  let objectDir: string;
+  const ctx: {
+    profileId?: string;
+    importId?: string;
+    matchId?: string;
+    applicationId?: string;
+    draftVersion?: number;
+    coverPending?: boolean;
+  } = {};
+
+  beforeAll(async () => {
+    const admin = new pg.Pool({ connectionString: BASE, max: 1 });
+    const name = `system_${String(Date.now())}`;
+    await admin.query(`CREATE DATABASE ${name}`);
+    await admin.end();
+    const url = new URL(BASE ?? '');
+    url.pathname = `/${name}`;
+    const databaseUrl = url.href;
+    await migrateDatabase(databaseUrl);
+    pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+    await importTitleCatalog(pool, []);
+    objectDir = mkdtempSync(join(tmpdir(), 'system-objects-'));
+    fixtures = await startSystemFixtures({
+      objectDir: await openDevObjectDir(objectDir, 'http://127.0.0.1:0'),
+    });
+    stack = await startSystemStack({ databaseUrl, fixtureOrigin: fixtures.origin, objectDir });
+  }, 420_000);
+
+  afterEach((t) => {
+    if (t.task.result?.state !== 'fail') return;
+    if (fixtures !== undefined) {
+      process.stdout.write(`[fixtures] misses ${JSON.stringify(fixtures.misses)}\n`);
+      for (const r of fixtures.requests.slice(-20))
+        process.stdout.write(`[fixtures] ${r.method} ${r.host}${r.path}\n`);
+    }
+    for (const [name, lines] of stack?.logs ?? [])
+      for (const l of lines
+        .filter((x) => /"level":"(error|warn)"|Error|refused/.test(x))
+        .slice(-15))
+        process.stdout.write(`[${name}] ${l}\n`);
+  });
+
+  afterAll(async () => {
+    await stack?.stop();
+    await fixtures?.close();
+    await pool?.end();
+    rmSync(objectDir, { recursive: true, force: true });
+    for (const t of timings) process.stdout.write(`[system] ${t.step}: ${String(t.ms)} ms\n`);
+  }, 60_000);
+
+  it('1. signs in and finishes onboarding', async () => {
+    if (pool === undefined) throw new Error('setup did not run');
+    ({ api } = await step('sign in', signIn));
+    const { rows } = await pool.query<{ id: string }>(
+      `SELECT id FROM title_catalog WHERE lower(title) = 'software engineer' LIMIT 1`,
+    );
+    const titleId = rows[0]?.id;
+    expect(titleId, 'the curated catalog has Software Engineer').toBeDefined();
+    const profile = await api.profiles.create({
+      // The scripted persona scores in the 60s against the fixture posting; a threshold below
+      // that keeps the match in the queue rather than in `held`.
+      body: { name: 'Engineering', titles: [{ titleId: titleId ?? '' }], fitThreshold: 50 },
+    });
+    ctx.profileId = profile.id;
+  });
+
+  it('2. imports a resume', async () => {
+    if (pool === undefined) throw new Error('setup did not run');
+    const db = pool;
+    const pdf = makePdf([RESUME_LINES]);
+    const up = await api.files.createUpload({
+      body: {
+        purpose: 'resume',
+        filename: 'resume.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: pdf.length,
+      },
+    });
+    const put = await fetch(up.uploadUrl, {
+      method: 'PUT',
+      headers: up.uploadHeaders,
+      body: new Uint8Array(pdf),
+    });
+    expect(put.status).toBe(200);
+    await api.files.complete({ params: { id: up.fileId } });
+    await waitFor('upload scanned clean', {
+      pool: db,
+      probe: async () => {
+        const f = await api.files.get({ params: { id: up.fileId } });
+        return { done: f.status === 'clean', seen: `scan ${f.status}` };
+      },
+    });
+    const imp = await api.experience.importsCreate({ body: { fileId: up.fileId } });
+    ctx.importId = imp.id;
+    await waitFor('resume import ready for review', {
+      pool: db,
+      timeoutMs: 120_000,
+      probe: async () => {
+        const i = await api.experience.importsGet({ params: { importId: imp.id } });
+        return {
+          done: i.status === 'review' || i.status === 'done',
+          seen: `import ${i.status}${i.errorCode === null ? '' : ` (${i.errorCode})`}`,
+        };
+      },
+    });
+    // The user reviews the import and confirms each fact; only confirmed facts are citable.
+    const bank = await api.experience.get({});
+    const facts = bank.items.flatMap((it) => it.facts);
+    expect(facts.length, 'the import produced facts').toBeGreaterThanOrEqual(4);
+    for (const f of facts)
+      await api.experience.factUpdate({ params: { factId: f.id }, body: { verified: true } });
+  });
+  it('3. discovers a fixture posting and queues it', async () => {
+    if (pool === undefined || fixtures === undefined || ctx.profileId === undefined)
+      throw new Error('earlier steps did not run');
+    const db = pool;
+    const profileId = ctx.profileId;
+    fixtures.boards.set('greenhouse', 'initrode', [
+      {
+        id: '4100001',
+        title: 'Senior Software Engineer',
+        workplace: 'remote',
+        description:
+          'Initrode is hiring a senior software engineer to own latency and billing services. ' +
+          'You will work in TypeScript and Postgres, and mentor engineers.',
+        // Jobs keep https URLs (packages/sources JobRecord) and fixture postings keep loopback
+        // hosts, so https on loopback. No server-side step dials it; part 3 routes it to the
+        // fixture ATS inside the browser.
+        applyUrl: 'https://127.0.0.1:4443/greenhouse/initrode/jobs/4100001',
+      },
+    ]);
+    // The board is due now; the scheduler's next tick fetches it through the fixture network.
+    const company = await db.query<{ id: string }>(
+      `INSERT INTO companies (name, normalized_name) VALUES ('Initrode', 'initrode') RETURNING id`,
+    );
+    await db.query(
+      `INSERT INTO company_boards (company_id, ats, slug, due_at) VALUES ($1, 'greenhouse', 'initrode', now())`,
+      [company.rows[0]?.id],
+    );
+    await waitFor('posting discovered', {
+      pool: db,
+      timeoutMs: 120_000,
+      probe: async () => {
+        const r = await db.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM jobs WHERE title = 'Senior Software Engineer'`,
+        );
+        return { done: r.rows[0]?.n === '1', seen: `jobs ${String(r.rows[0]?.n)}` };
+      },
+    });
+    await waitFor('posting queued for the profile', {
+      pool: db,
+      timeoutMs: 180_000,
+      probe: async () => {
+        const q = await api.queue.list({ params: { profileId }, query: {} });
+        return { done: q.items.length > 0, seen: `queue ${String(q.items.length)}` };
+      },
+    });
+    const q = await api.queue.list({ params: { profileId }, query: {} });
+    const item = q.items.find((i) => i.title === 'Senior Software Engineer');
+    expect(item, 'the fixture posting is in the queue').toBeDefined();
+    if (item !== undefined) ctx.matchId = item.matchId;
+  });
+  it('4. accepts the match and drafts materials that cite only real facts', async () => {
+    if (pool === undefined || ctx.matchId === undefined)
+      throw new Error('earlier steps did not run');
+    const db = pool;
+    const accepted = await api.queue.accept({ params: { matchId: ctx.matchId } });
+    expect(accepted.created).toBe(true);
+    const applicationId = accepted.applicationId;
+    ctx.applicationId = applicationId;
+    await waitFor('draft ready for review', {
+      pool: db,
+      timeoutMs: 180_000,
+      probe: async () => {
+        const r = await db.query<{ state: string }>(
+          'SELECT state FROM applications WHERE id = $1',
+          [applicationId],
+        );
+        const state = r.rows[0]?.state ?? 'missing';
+        return { done: state === 'awaiting_review', seen: `application ${state}` };
+      },
+    });
+    const review = await api.applications.review({ params: { applicationId } });
+    const known = new Set(review.context.facts.map((f) => f.id));
+    const bullets = review.resume.sections.flatMap((sec) => sec.bullets);
+    expect(bullets.length, 'the tailored resume has bullets').toBeGreaterThan(0);
+    for (const b of bullets) {
+      expect(b.factIds.length, `"${b.text}" cites a fact`).toBeGreaterThan(0);
+      for (const id of b.factIds) expect(known.has(id), `"${b.text}" cites ${id}`).toBe(true);
+    }
+    for (const id of review.coverLetter?.factIds ?? [])
+      expect(known.has(id), `cover letter cites ${id}`).toBe(true);
+    ctx.draftVersion = review.draftVersion;
+    ctx.coverPending = review.coverLetter?.firstApprovalPending ?? false;
+  });
+
+  it('5. approves the draft, with an audit event and the approval fingerprint', async () => {
+    if (pool === undefined || ctx.applicationId === undefined || ctx.draftVersion === undefined)
+      throw new Error('earlier steps did not run');
+    const applicationId = ctx.applicationId;
+    // The first cover letter needs its own approval before the application can be approved.
+    if (ctx.coverPending)
+      await api.applications.reviewApproveCover({ params: { applicationId }, body: {} });
+    const approved = await api.applications.reviewApprove({
+      params: { applicationId },
+      body: { clientKey: randomUUID(), draftVersion: ctx.draftVersion },
+    });
+    expect(approved.state).toBe('approved');
+    const row = await pool.query<{ state: string; fingerprint: boolean }>(
+      'SELECT state, approval_inputs IS NOT NULL AS fingerprint FROM applications WHERE id = $1',
+      [applicationId],
+    );
+    expect(row.rows[0]).toEqual({ state: 'approved', fingerprint: true });
+    const audit = await pool.query<{ action: string }>(
+      `SELECT action FROM audit_events WHERE target_id = $1 ORDER BY created_at`,
+      [applicationId],
+    );
+    expect(audit.rows.map((r) => r.action)).toContain('application.approve');
+  });
+});

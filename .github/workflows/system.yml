@@ -1,0 +1,97 @@
+name: system
+# T-728 D11: the full-stack system test (tools/system-test) on every PR to main and nightly.
+# The real API, both worker roles and the web app boot from source against fresh Postgres and
+# Valkey services; the journey runs through the fake ATS fixtures with the scripted LLM. Nothing
+# leaves the runner: the egress guard is preloaded into every process, and the test step points
+# HTTP(S)_PROXY at a port that refuses (design section 6, condition 2).
+# The run must finish in 10 minutes (AC 4); tools/system-test/report.ts asserts it and writes
+# the step timings to the job summary and a JSON artifact.
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: system-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  system:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+        env:
+          POSTGRES_USER: autopilot
+          POSTGRES_PASSWORD: autopilot
+          POSTGRES_DB: autopilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U autopilot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      valkey:
+        image: ghcr.io/valkey-io/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 registry-1.docker.io:443 ghcr.io:443 pkg-containers.githubusercontent.com:443 production.cloudflare.docker.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: System test (budget 10 minutes)
+        run: |
+          mkdir -p system-report
+          start=$(date +%s%3N)
+          status=0
+          pnpm test:system --reporter=default 2>&1 | tee system-report/run.log || status=$?
+          elapsed=$(( $(date +%s%3N) - start ))
+          node --experimental-strip-types tools/system-test/report.ts system-report/run.log system-report "$elapsed" || status=1
+          exit "$status"
+        timeout-minutes: 12
+        env:
+          CI: 'true'
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          VALKEY_URL: redis://localhost:6379/9
+          SYSTEM_TEST_VERBOSE: '1'
+          # Condition 2: any proxy-aware client that slips past the guard dials a closed port.
+          HTTP_PROXY: http://127.0.0.1:9
+          HTTPS_PROXY: http://127.0.0.1:9
+          NO_PROXY: 127.0.0.1,localhost,::1
+      - name: Timings
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: system-timings-${{ github.run_id }}
+          path: system-report/timings.json
+          if-no-files-found: ignore
+          retention-days: 30
+      # Synthetic persona and fresh secrets per run; step 9 already asserts no S3 field pattern
+      # appears in these lines. Kept briefly, and only when the run fails.
+      - name: Process logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: system-logs-${{ github.run_id }}
+          path: system-report/
+          if-no-files-found: ignore
+          retention-days: 7
