@@ -31,6 +31,7 @@ describe('ci-ok needs list', () => {
         'install',
         'typecheck',
         'lint',
+        'test-lock',
         'unit',
         'integration',
         'coverage',
