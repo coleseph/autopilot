@@ -6,8 +6,13 @@
  * Skipped without DATABASE_URL.
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { createDataAccess, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  loginDataAccess,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestAuth } from '../../test/auth-helpers';
@@ -39,9 +44,7 @@ describe.skipIf(DATABASE_URL === undefined)('auth routes over the database store
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    const url = new URL(DATABASE_URL ?? '');
-    url.pathname = `/${tdb.name}`;
-    data = createDataAccess({ connectionString: url.href });
+    data = await loginDataAccess(tdb, 'app');
     await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
       USER,
       IDP,
