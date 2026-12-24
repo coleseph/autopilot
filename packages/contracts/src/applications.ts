@@ -186,6 +186,7 @@ export const DRAFT_ITEM_REASONS = [
   'over_budget',
   'model_failed',
   'delivery_failed',
+  'ai_consent_required',
 ] as const;
 export type DraftItemReason = (typeof DRAFT_ITEM_REASONS)[number];
 

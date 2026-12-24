@@ -30,6 +30,8 @@ const REASONS: Record<string, string> = {
   model_failed: 'Our writer could not produce a draft this time. Mark it done to try again.',
   delivery_failed:
     'We could not start drafting this application. Nothing was sent. Mark it done to try again.',
+  ai_consent_required:
+    'Drafting sends your verified facts to an AI provider, and you have not agreed to that. Nothing was sent. Agree to it, then mark this done to draft again.',
 };
 
 export function reasonText(reason: string): string {
