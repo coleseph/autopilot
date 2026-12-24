@@ -69,7 +69,7 @@ jobs:
           VALKEY_URL: redis://localhost:6379/9
         run: |
           mkdir -p flake
-          projects="--project unit --project app-client"
+          projects="--project unit --project app-client --project infra"
           if [ "$SUITE" = integration ]; then projects="--project integration"; fi
           # shellcheck disable=SC2086
           npx vitest run $projects --passWithNoTests --sequence.shuffle --sequence.seed="$SEED" \

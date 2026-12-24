@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ApplicationStateSchema } from '../applications';
 import { Id, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * Application snapshots and artifact history (T-411). The snapshot is what was submitted: the
@@ -115,7 +115,7 @@ export const applicationsList = defineContract({
     state: ApplicationStateSchema.optional(),
   }),
   response: ApplicationsListView,
-  auth: pipelineUser,
+  auth: withMobile(pipelineUser),
 });
 
 export const READY_LIST_CAP = 50;
@@ -147,7 +147,7 @@ export const applicationsReady = defineContract({
   method: 'GET',
   path: '/v1/applications/ready',
   response: ReadyListView,
-  auth: { kind: 'authenticated', audiences: ['web', 'extension'] },
+  auth: withMobile({ kind: 'authenticated', audiences: ['web', 'extension'] }),
 });
 
 export const STRENGTH_PART_KEYS = [
@@ -189,7 +189,7 @@ export const applicationsDetail = defineContract({
   path: '/v1/applications/:applicationId',
   params: strict({ applicationId: Id }),
   response: ApplicationDetailView,
-  auth: applicationOwner,
+  auth: withMobile(applicationOwner),
 });
 
 /**
@@ -234,7 +234,7 @@ export const applicationsCopySheet = defineContract({
   path: '/v1/applications/:applicationId/copy-sheet',
   params: strict({ applicationId: Id }),
   response: CopySheetView,
-  auth: applicationOwner,
+  auth: withMobile(applicationOwner),
 });
 
 /**
@@ -248,7 +248,7 @@ export const applicationsCopySheetField = defineContract({
   path: '/v1/applications/:applicationId/copy-sheet/:fieldId',
   params: strict({ applicationId: Id, fieldId: Id }),
   response: z.object({ fieldId: Id, value: z.string() }),
-  auth: applicationOwner,
+  auth: withMobile(applicationOwner),
   stepUp: true,
   externalIo: true,
   rateLimit: 'auth',
