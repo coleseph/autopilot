@@ -52,6 +52,12 @@ describe('dependency-cruiser boundary rules', () => {
     expect(r.out).toContain('apps/api/src/uses-client.ts');
   });
 
+  it('fails when a unit imports a package its layout entry does not list (T-819)', () => {
+    const r = cruise('bad');
+    expect(r.out).toContain('allowed-imports-packages-billing');
+    expect(r.out).toContain('packages/billing/src/b.ts');
+  });
+
   it('fails when production code imports the scripted model answers (T-728)', () => {
     expect(cruise('bad').out).toContain('no-production-imports-fixtures');
     expect(cruise('bad').out).toContain('soak-imports-only-fixtures-ats');

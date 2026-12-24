@@ -11,6 +11,11 @@ build commit; a multi-part item may still have parts left, so read the commit co
   python3 tools/plan/status.py            # table of every item
   python3 tools/plan/status.py --json     # the same as JSON
   python3 tools/plan/status.py T-409      # one item
+  python3 tools/plan/status.py --fetch    # deepen a shallow clone first, then report
+
+A shallow clone (the default for a cloud session) has no history, so every merged item would read
+`not started`. The script refuses with exit code 3 and says how to fix it, or deepens the clone
+itself when given `--fetch` (T-819).
 """
 from __future__ import annotations
 
@@ -47,6 +52,26 @@ def classify(subjects: list[str], ids: list[str]) -> dict[str, dict[str, object]
     return out
 
 
+def is_shallow(root: Path | None = None) -> bool:
+    out = subprocess.run(
+        ["git", "rev-parse", "--is-shallow-repository"],
+        cwd=root or ROOT, check=True, capture_output=True, text=True,
+    )
+    return out.stdout.strip() == "true"
+
+
+def unshallow(root: Path | None = None) -> None:
+    subprocess.run(
+        ["git", "fetch", "--unshallow", "--no-tags", "origin"], cwd=root or ROOT, check=True
+    )
+
+
+SHALLOW_MESSAGE = (
+    "status.py: this is a shallow clone, so merged items would show as not started.\n"
+    "Run `git fetch --unshallow` (or re-run with --fetch) and try again."
+)
+
+
 def git_subjects(ref: str = "HEAD") -> list[str]:
     out = subprocess.run(
         ["git", "log", "--format=%s", ref], cwd=ROOT, check=True, capture_output=True, text=True
@@ -56,6 +81,11 @@ def git_subjects(ref: str = "HEAD") -> list[str]:
 
 def main(argv: list[str]) -> int:
     as_json = "--json" in argv
+    if is_shallow():
+        if "--fetch" not in argv:
+            print(SHALLOW_MESSAGE, file=sys.stderr)
+            return 3
+        unshallow()
     wanted = [a for a in argv if re.fullmatch(r"T-\d+", a)]
     items = [i for p in (ROADMAP, MOBILE_ROADMAP) for i in roadmap_items(p.read_text(encoding="utf-8"))]
     titles = dict(items)

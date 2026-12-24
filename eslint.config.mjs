@@ -72,6 +72,7 @@ export default defineConfig(
       'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS, RAW_DB] }],
       'no-restricted-syntax': ['error', TENANT_GUC],
       'autopilot/no-io-in-db-tx': 'error',
+      'autopilot/no-concurrent-tx-queries': 'error',
       // T-002 S1 (ASVS V1.3.2, V15.3.5): no dynamic code, strict equality, no implicit coercion.
       // `x == null` stays allowed: it tests null and undefined together and juggles no types.
       'no-eval': 'error',
