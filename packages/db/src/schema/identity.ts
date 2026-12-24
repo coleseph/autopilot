@@ -104,7 +104,11 @@ export const extensionPairings = pgTable(
   (t) => [
     check(
       'extension_pairings_mobile_key_ck',
-      sql`${t.audience} <> 'mobile' OR (${t.devicePublicJwk} IS NOT NULL AND ${t.deviceKeyThumbprint} IS NOT NULL)`,
+      sql`(${t.audience} = 'mobile') = (${t.devicePublicJwk} IS NOT NULL AND ${t.deviceKeyThumbprint} IS NOT NULL)`,
+    ),
+    check(
+      'extension_pairings_public_jwk_ck',
+      sql`${t.devicePublicJwk} IS NULL OR NOT (${t.devicePublicJwk} ? 'd')`,
     ),
     index('extension_pairings_user_idx').on(t.userId),
     index('extension_pairings_family_idx').on(t.refreshFamilyId),
