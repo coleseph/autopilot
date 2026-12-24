@@ -54,7 +54,14 @@ describe('answers, self-ID and voice screens (T-722)', () => {
           globalBannedPhrases: ['passionate about'],
         });
         if (url === '/v1/auth/me') {
-          json(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+          json(200, {
+            userId: USER,
+            audience: 'web',
+            stepUpFresh: false,
+            aiAllowed: false,
+            aiConsent: { ask: false, answer: 'declined', version: 1 },
+            linkPending: false,
+          });
         } else if (url.startsWith('/v1/answers?') && req.method === 'GET') {
           json(200, {
             items: [

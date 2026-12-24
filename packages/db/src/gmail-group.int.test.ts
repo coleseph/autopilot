@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from './client.js';
 import { claimDueJobs, ensureJobRuns, finishJobRun, readJobRuns } from './job-runs.js';
+import { readAiConsent, writeAiConsent } from './ai-consent.js';
 import { claimOutbox } from './outbox.js';
 import { releaseBudget, reserveUserBudget, settleBudget } from './llm-budget.js';
 import { withSystemTx, withUserTx } from './tx.js';
@@ -50,6 +51,8 @@ const COLUMN_GRANTS = [
   'companies SELECT',
   'email_events UPDATE',
   'jobs SELECT',
+  // T-924: the consent answer the gateway reads before any model call, own user row only.
+  'users SELECT',
 ];
 
 /** Definer functions the role may execute: the scheduler's due list, worker slots, the per-user budget. */
@@ -80,6 +83,7 @@ const POLICIES = [
   'outbox.outbox_user_insert_gmail INSERT',
   'outbox.outbox_user_select_gmail SELECT',
   'undo_log.undo_log_user_isolation_gmail ALL',
+  'users.users_ai_consent_gmail SELECT',
 ];
 
 describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)', () => {
@@ -192,6 +196,34 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_gmail group role (CO-28)'
       } finally {
         await data.close();
       }
+    });
+
+    it("reads the user's own AI consent answer and nothing else on users (T-924)", async () => {
+      const bob = randomUUID();
+      await q("INSERT INTO users (id, workos_user_id, email) VALUES ($1, 'w_gg2', 'gg2@x.test')", [
+        bob,
+      ]);
+      // The role may read the answer, never write it (the API and the worker login do that).
+      await expect(
+        withUserTx(db, alice, (tx) => writeAiConsent(tx, alice, 'granted', 1), 'autopilot_gmail'),
+      ).rejects.toThrow();
+      await q(
+        "UPDATE users SET ai_consent = 'granted', ai_consent_version = 1, ai_consent_at = now() WHERE id = $1",
+        [alice],
+      );
+      const read = await withUserTx(db, alice, (tx) => readAiConsent(tx, alice), 'autopilot_gmail');
+      expect(read.answer).toBe('granted');
+      // Another user's row is invisible, and no other column of users is readable.
+      const other = await withUserTx(db, alice, (tx) => readAiConsent(tx, bob), 'autopilot_gmail');
+      expect(other.answer).toBeNull();
+      await expect(
+        withUserTx(
+          db,
+          alice,
+          (tx) => tx.execute(sql`SELECT email FROM users WHERE id = ${alice}`),
+          'autopilot_gmail',
+        ),
+      ).rejects.toThrow();
     });
 
     it('a worker slot is leased, renewed and released', async () => {

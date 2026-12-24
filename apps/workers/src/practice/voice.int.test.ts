@@ -3,6 +3,7 @@
  * recording audio store: the transcript and numbers are kept, the audio goes from both buckets
  * whatever the outcome, job names carry no ids, and the usage meter counts spoken seconds.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { getPracticeSession, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
@@ -138,7 +139,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 runVoicePath', () => {
     );
     expect(usage.rows.map((r) => Number(r.quantity))).toEqual([61]);
 
-    const gateway = createGateway({ transport, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createMemoryLedger(),
+    });
     const scored = await scorePracticeSession({ data, gateway }, { userId: user, sessionId: s.id });
     expect(scored).toMatchObject({ kind: 'done', modelScored: true });
     const done = await row(s.id);
