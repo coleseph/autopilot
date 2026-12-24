@@ -77,8 +77,10 @@ describe('Today streams and loads in parallel (T-725)', () => {
     expect(performance.now() - t0).toBeLessThan(DELAY / 2);
     expect(calls + pipelineCalls + insightCalls).toBe(0);
     const boundaries = flatten(page).filter((n) => n.type === Suspense);
-    expect(boundaries).toHaveLength(3);
-    for (const b of boundaries) expect(b.props.fallback).toBeTruthy();
+    // Three data sections plus the consent sheet (T-924), which renders nothing once answered.
+    expect(boundaries).toHaveLength(4);
+    for (const b of boundaries.filter((x) => x.props.fallback !== null))
+      expect(b.props.fallback).toBeTruthy();
 
     const stream = await renderToReadableStream(page);
     await stream.allReady;

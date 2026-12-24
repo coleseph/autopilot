@@ -161,7 +161,11 @@ describe('generating responders cite only the facts they were given', () => {
     const selection = selectFacts(poisoned, [ROLE], POSTING.terms);
     const input = toTailorRouteInput(selection, ['TypeScript'], POSTING, VOICE);
     const ledger = createMemoryLedger();
-    const gateway = createGateway({ transport: createSystemTestTransport(), ledger });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: createSystemTestTransport(),
+      ledger,
+    });
     await expect(gateway.run(tailorResume, { userId: USER }, input)).rejects.toMatchObject({
       code: 'schema_invalid',
     });

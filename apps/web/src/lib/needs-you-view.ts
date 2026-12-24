@@ -15,6 +15,8 @@ const REASONS: Record<string, string> = {
   missing_answer: 'The application is waiting for an answer from you.',
   unmapped_required_field: 'The form has a required field we could not fill.',
   knockout_question: 'This question can end the application, so we ask you first.',
+  ai_consent_required:
+    'This needs AI, which is off. Turn it on in Settings, then it continues on its own.',
   captcha_or_login_wall:
     'The site asked for a check that only you can do. Open the application, finish that step, then mark it done.',
 };

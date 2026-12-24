@@ -1,5 +1,6 @@
 import { AppError, type OnboardingStepId, type OnboardingView } from '@autopilot/contracts';
 import {
+  ONBOARDING_STEPS,
   StepNotAllowedError,
   assertCanRecord,
   buildView,
@@ -16,12 +17,17 @@ import {
 } from '@autopilot/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { UserTx } from '../deps';
+import type { AiConsentService } from '../ai-consent/types';
 import type { AnswersService } from '../answers/types';
 import type { OnboardingService } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
 
-async function outcomes(tx: Tx, userId: string): Promise<Map<OnboardingStep, StepOutcome>> {
+async function outcomes(
+  tx: Tx,
+  userId: string,
+  consent: Pick<AiConsentService, 'status'>,
+): Promise<Map<OnboardingStep, StepOutcome>> {
   const rows = await tx
     .select({ step: onboardingSteps.step, outcome: onboardingSteps.outcome })
     .from(onboardingSteps)
@@ -30,6 +36,15 @@ async function outcomes(tx: Tx, userId: string): Promise<Map<OnboardingStep, Ste
   for (const r of rows)
     if (isOnboardingStep(r.step) && (r.outcome === 'done' || r.outcome === 'skipped'))
       out.set(r.step, r.outcome);
+  // ai_consent is never stored here (T-924): it is done once the user has answered the current
+  // disclosure, Allow or Not now alike, or when the account is already past it (D6: existing
+  // accounts get the sign-in sheet instead, so they are not pushed back in the stepper).
+  if (!out.has('ai_consent')) {
+    const pastIt = [...out.keys()].some(
+      (k) => ONBOARDING_STEPS.indexOf(k) > ONBOARDING_STEPS.indexOf('ai_consent'),
+    );
+    if (pastIt || !(await consent.status(tx, userId)).ask) out.set('ai_consent', 'done');
+  }
   return out;
 }
 
@@ -63,17 +78,20 @@ function preconditions(answers: Pick<AnswersService, 'selfIdComplete'>) {
 
 export function createOnboardingService(deps: {
   answers: Pick<AnswersService, 'selfIdComplete'>;
+  aiConsent: Pick<AiConsentService, 'status'>;
 }): OnboardingService {
   const checks = preconditions(deps.answers);
   const view = async (tx: Tx, userId: string): Promise<OnboardingView> =>
-    buildView(await outcomes(tx, userId));
+    buildView(await outcomes(tx, userId, deps.aiConsent));
 
   return {
     get: (tx, userId) => view(db(tx), userId),
 
     async record(utx, userId, stepId: OnboardingStepId, outcome) {
       const tx = db(utx);
-      const current = await outcomes(tx, userId);
+      // The answer is given through /v1/ai-consent, never recorded as a stepper outcome.
+      if (stepId === 'ai_consent') throw new AppError('conflict', 'answered_elsewhere');
+      const current = await outcomes(tx, userId, deps.aiConsent);
       try {
         assertCanRecord(current, stepId, outcome);
       } catch (e) {
