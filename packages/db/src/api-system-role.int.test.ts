@@ -117,7 +117,11 @@ describe.skipIf(DATABASE_URL === undefined)('autopilot_api_system', () => {
   });
 
   it('the TS allow-list is closed: a worker-only scope is refused before any SQL', async () => {
-    expect(SYSTEM_TX_ROLES).toEqual(['autopilot_worker', 'autopilot_api_system']);
+    expect(SYSTEM_TX_ROLES).toEqual([
+      'autopilot_worker',
+      'autopilot_api_system',
+      'autopilot_gmail',
+    ]);
     expect(SYSTEM_ROLE_SCOPES.autopilot_worker).toBeNull();
     for (const scope of API_SYSTEM_SCOPES) expect(scope in SYSTEM_SCOPES).toBe(true);
     const data = await loginDataAccess(tdb, 'app');

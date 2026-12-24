@@ -10,8 +10,9 @@
  * - a Markdown table appended to $GITHUB_STEP_SUMMARY when that is set.
  *
  * It exits 1 when the run took longer than the budget (AC 4: under 10 minutes), so the budget is
- * asserted even when every test passed, and when no step printed a timing, so a journey that was
- * skipped (for example DATABASE_URL unset) cannot pass the job.
+ * asserted even when every test passed; when no test passed or any was skipped (for example
+ * DATABASE_URL unset), so a skipped journey cannot pass the job; and when the core journey ran in
+ * this shard but printed no step timing. A T-810 shard may hold no core journey at all.
  *
  *   node --experimental-strip-types tools/system-test/report.ts <run.log> <out-dir> <elapsed-ms>
  */
@@ -28,6 +29,10 @@ export interface StepTiming {
 
 export interface RunReport {
   readonly steps: readonly StepTiming[];
+  /** From vitest's summary line: tests that passed and that were skipped in this run (shard). */
+  readonly tests: { readonly passed: number; readonly skipped: number };
+  /** The core journey's file ran here; only it prints step timings. */
+  readonly coreJourney: boolean;
   readonly elapsedMs: number;
   readonly budgetMs: number;
   readonly withinBudget: boolean;
@@ -67,9 +72,22 @@ export function splitProcessLogs(text: string): Map<string, string[]> {
   return out;
 }
 
+/** Passed and skipped counts from vitest's `Tests  … (n)` summary line; zero when it is missing. */
+export function parseTestCounts(text: string): { passed: number; skipped: number } {
+  for (const raw of text.split('\n')) {
+    const line = plain(raw).trim();
+    if (!/^Tests\s/.test(line)) continue;
+    const count = (word: string) => Number(new RegExp(`(\\d+) ${word}`).exec(line)?.[1] ?? 0);
+    return { passed: count('passed'), skipped: count('skipped') };
+  }
+  return { passed: 0, skipped: 0 };
+}
+
 export function buildReport(text: string, elapsedMs: number, budgetMs = BUDGET_MS): RunReport {
   return {
     steps: parseTimings(text),
+    tests: parseTestCounts(text),
+    coreJourney: text.includes('tools/system-test/journey.system.test.ts'),
     elapsedMs,
     budgetMs,
     withinBudget: elapsedMs <= budgetMs,
@@ -94,8 +112,14 @@ export function summaryMarkdown(r: RunReport): string {
     }.`,
     '',
   ];
+  lines.push(`Tests: ${String(r.tests.passed)} passed, ${String(r.tests.skipped)} skipped.`, '');
   if (r.steps.length === 0) {
-    lines.push('No step timings were printed (the journey did not reach its afterAll).', '');
+    lines.push(
+      r.coreJourney
+        ? 'No step timings were printed (the journey did not reach its afterAll).'
+        : 'The core journey ran in another shard; no step timings here.',
+      '',
+    );
     return lines.join('\n');
   }
   lines.push('| Step | Time |', '| --- | ---: |');
@@ -126,7 +150,15 @@ function main(argv: readonly string[]): number {
   const summary = process.env['GITHUB_STEP_SUMMARY'];
   if (summary !== undefined && summary !== '') appendFileSync(summary, md);
   process.stdout.write(md);
-  if (report.steps.length === 0) {
+  // A shard holds some journey files; each must have run (none skipped), and the core journey,
+  // where it ran, must have printed its step timings.
+  if (report.tests.passed === 0 || report.tests.skipped > 0) {
+    process.stderr.write(
+      `journeys skipped or none passed (passed ${String(report.tests.passed)}, skipped ${String(report.tests.skipped)})\n`,
+    );
+    return 1;
+  }
+  if (report.coreJourney && report.steps.length === 0) {
     process.stderr.write('no journey step ran: the system test was skipped or failed in setup\n');
     return 1;
   }

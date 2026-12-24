@@ -1,0 +1,3 @@
+{
+  "T-409": "Auto lane parts merged, but the lane stays off by default; per-service egress allowlists in infra/src/constructs/compute.ts are still open"
+}

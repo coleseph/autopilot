@@ -7,13 +7,16 @@
  * so the layout, the page and the actions share one `GET /v1/auth/me`.
  */
 import { cache } from 'react';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import { signerFor } from './client-assertion.js';
 import type { SupportApiDeps } from './support-api.js';
 
 export const serverDeps = cache(async (): Promise<SupportApiDeps> => {
   const jar = await cookies();
+  const sign = signerFor(await headers());
   return {
     apiOrigin: process.env.API_INTERNAL_ORIGIN,
+    sign,
     cookieHeader: jar
       .getAll()
       .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)

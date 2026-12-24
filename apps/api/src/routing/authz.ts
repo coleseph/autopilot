@@ -1,5 +1,6 @@
 import {
   AppError,
+  PENDING_DELETION_ROUTE_IDS,
   STEP_UP_MAX_AGE_S,
   type Audience,
   type AuthPolicy,
@@ -37,6 +38,10 @@ export function enforceAuthn(
   // A pending identity link blocks everything except the auth routes that resolve it (T-103 S4).
   if (principal.linkPending && !contract.path.startsWith(AUTH_PATH_PREFIX)) {
     throw new AppError('forbidden', 'Confirm or decline the pending account link first');
+  }
+  // The deletion grace period reaches only a closed list of routes, by id (T-210 3.1, T-810).
+  if (principal.pendingDeletion && !PENDING_DELETION_ROUTE_IDS.has(contract.id)) {
+    throw new AppError('pending_deletion', 'This account is scheduled for deletion');
   }
   if (contract.stepUp) requireStepUp(principal, nowSeconds);
 }

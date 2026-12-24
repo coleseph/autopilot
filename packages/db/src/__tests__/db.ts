@@ -56,9 +56,11 @@ export async function loginDataAccess(
   return createDataAccess({
     ...options,
     connectionString: await tdb.loginUrl(kind),
-    ...(LOGIN_GROUP[kind] === 'autopilot_worker'
-      ? { userRole: 'autopilot_worker' as const }
-      : { systemRole: 'autopilot_api_system' as const }),
+    ...(kind === 'gmail'
+      ? { userRole: 'autopilot_gmail' as const, systemRole: 'autopilot_gmail' as const }
+      : LOGIN_GROUP[kind] === 'autopilot_worker'
+        ? { userRole: 'autopilot_worker' as const }
+        : { systemRole: 'autopilot_api_system' as const }),
   });
 }
 
@@ -116,6 +118,9 @@ export async function createTestDatabase(
           await pool.query(`ALTER ROLE ${role} SET statement_timeout = '30s'`);
           await pool.query(`ALTER ROLE ${role} SET idle_in_transaction_session_timeout = '60s'`);
         }
+        // The deployed gmail login joins the Gmail group role too (0089, CO-28), which the Gmail
+        // process SET ROLEs to for every transaction.
+        if (kind === 'gmail') await pool.query(`GRANT autopilot_gmail TO ${role}`);
         logins.set(kind, role);
       }
       const u = new URL(withDatabase(DATABASE_URL, name));
@@ -142,6 +147,7 @@ export async function createTestDatabase(
 export type Role =
   | 'autopilot_app'
   | 'autopilot_worker'
+  | 'autopilot_gmail'
   | 'autopilot_analytics'
   | 'autopilot_support'
   | 'autopilot_breakglass';

@@ -84,6 +84,7 @@ import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createCatalogService } from './catalog/service.js';
 import { createPrivacyService } from './privacy/service.js';
+import { createSessionRevoker } from './privacy/session-revoker.js';
 import { createEmailReuse, type FingerprintKey } from './abuse/email-reuse.js';
 import { createProfilesService } from './profiles/service.js';
 import { createQueueService } from './queue/service.js';
@@ -183,9 +184,8 @@ function buildKeys(ctx: Ctx): Keys {
 }
 
 /**
- * T-103. The KV store is per process until T-709 (shared store); config refuses prod until then.
- * TODO(T-702): AppSecrets must carry AUTH_*_KEY, WORKOS_COOKIE_PASSWORD, the signing key and
- * CONTACT_KEYS (infra/src/constructs/secrets.ts has none of them yet).
+ * T-103. The KV store is per process until the API is wired to the shared Valkey store
+ * (packages/kv exists; only the workers use it so far); config refuses prod until then.
  */
 function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
   const { cfg } = ctx;
@@ -203,7 +203,7 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
     provider =
       cfg.AUTH_DEV_EMAIL === undefined
         ? new FakeProvider()
-        : new DevSignInProvider(cfg.AUTH_DEV_EMAIL);
+        : new DevSignInProvider(cfg.AUTH_DEV_EMAIL, undefined, cfg.AUTH_DEV_USER_FILE);
   }
   // The KMS signer adapter is a follow-up item; until it exists prod cannot sign tokens.
   if (cfg.ENV === 'prod')
@@ -334,7 +334,7 @@ function context(cfg: BootConfig, clients: ApiClients): Ctx {
   };
 }
 
-/** Builds every API service. TODO(T-702): privacy revokeSessions needs a user to WorkOS id lookup. */
+/** Builds every API service. */
 export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedApi {
   const ctx = context(cfg, clients);
   const { data, logger, obs } = ctx;
@@ -402,7 +402,12 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     needsYou: createNeedsYouService({ answers }),
     insights: createInsightsService(),
     onboarding: createOnboardingService({ answers }),
-    privacy: createPrivacyService({ data, exports: { keys: keyring, store } }),
+    privacy: createPrivacyService({
+      data,
+      exports: { keys: keyring, store },
+      // T-803: a deletion request ends every other session and extension token at once.
+      revokeSessions: createSessionRevoker({ data, auth }),
+    }),
     outreach: createOutreachService({ data, kv, keys: contactKeys, logger }),
     notify: createNotifyService({ data, keys: buildNotifyKeys(ctx) }),
     agents: createAgentsApiService({

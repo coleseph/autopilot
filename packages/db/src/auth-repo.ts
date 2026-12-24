@@ -102,6 +102,24 @@ export async function isAuthLinkPending(tx: Tx, userId: string): Promise<boolean
   return rows[0]?.pending ?? false;
 }
 
+export type AccountStatus = 'active' | 'disabled' | 'pending_deletion';
+
+/**
+ * The account's status for the principal step (T-810): one primary-key read, inside
+ * withUserTx(userId). Null when the row is gone or marked deleted, so a credential that outlived its
+ * account resolves to nobody. A status outside the CHECK list is read as 'disabled' (fail closed).
+ */
+export async function readAccountStatus(tx: Tx, userId: string): Promise<AccountStatus | null> {
+  const rows = await tx
+    .select({ status: users.status, deletedAt: users.deletedAt })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  const row = rows[0];
+  if (!row || row.deletedAt !== null) return null;
+  return row.status === 'active' || row.status === 'pending_deletion' ? row.status : 'disabled';
+}
+
 /** First refresh token of a newly paired device. */
 export async function createPairing(tx: Tx, input: NewPairing): Promise<PairingRef> {
   const audience = input.audience ?? 'extension';

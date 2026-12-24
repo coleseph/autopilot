@@ -104,6 +104,10 @@ export const postingReportFlags = pgTable(
     autoFlaggedAt: timestamp('auto_flagged_at', TZ), // S0
     autoClearedAt: timestamp('auto_cleared_at', TZ), // S0
     autoContentHash: text('auto_content_hash'), // S0
+    /** Who cleared the flag, the ticket and the closed-list reason (support_clear_posting_flag); meaningful only while autoClearedAt is set. */
+    autoClearedBy: uuid('auto_cleared_by'), // S1
+    autoClearedRef: text('auto_cleared_ref'), // S1
+    autoClearedReason: text('auto_cleared_reason'), // S1
     ...timestamps(),
   },
   (t) => [
@@ -115,6 +119,10 @@ export const postingReportFlags = pgTable(
     check(
       'posting_report_flags_auto_ck',
       sql`(${t.autoFlaggedAt} IS NULL AND ${t.autoSignals} IS NULL AND ${t.autoClearedAt} IS NULL AND ${t.autoContentHash} IS NULL) OR (${t.autoFlaggedAt} IS NOT NULL AND ${t.autoContentHash} IS NOT NULL AND cardinality(${t.autoSignals}) BETWEEN 1 AND 5 AND ${t.autoSignals} <@ ARRAY['payment_request', 'off_platform_contact', 'apply_host_mismatch', 'pay_above_band', 'free_mail_contact']::text[])`,
+    ),
+    check(
+      'posting_report_flags_cleared_ck',
+      sql`(${t.autoClearedBy} IS NULL AND ${t.autoClearedRef} IS NULL AND ${t.autoClearedReason} IS NULL) OR (${t.autoClearedBy} IS NOT NULL AND ${t.autoClearedRef} ~ '^[A-Za-z0-9-]{1,40}$' AND ${t.autoClearedReason} IN ('not_scam', 'legitimate_employer', 'false_signal', 'duplicate_review'))`,
     ),
     check(
       'posting_report_flags_established_ck',

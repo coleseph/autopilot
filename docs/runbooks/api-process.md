@@ -78,10 +78,8 @@ and job-board hosts.
 
 ## Known limits (tracked)
 
-- T-702: AppSecrets must carry the `AUTH_*` keys, `WORKOS_COOKIE_PASSWORD`, the signing key and
-  `CONTACT_KEYS`; privacy deletion needs `revokeSessions` (user to WorkOS id lookup).
-
-- Auth KV and rate limits are per process until T-709; staging logs a warning at boot.
+- Auth KV and rate limits are per process: the API does not use the shared Valkey store
+  (`packages/kv`, T-709) yet, so staging logs a warning at boot and prod stays refused.
 - Feature flags come from built-in defaults (gated features off) until the feature_flags reader
   lands; agent kill switches cannot be flipped at runtime yet.
 - New accounts get their data key at sign-up (`provision` right after the users row).

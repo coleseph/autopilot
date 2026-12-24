@@ -6,6 +6,7 @@ import {
   findRefreshDeviceKey,
   keyedHash,
   listDevices,
+  readAccountStatus,
   REFRESH_GRACE_MS,
   revokePairing,
   rotateRefreshToken,
@@ -293,5 +294,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
       (tx) => findUserIdByWorkosId(tx, 'w_a'),
     );
     expect(found).toBe(a);
+  });
+
+  describe('T-810 readAccountStatus (app login, own row only)', () => {
+    it('reads active, pending_deletion and a gone or deleted row as null', async () => {
+      const c = randomUUID();
+      await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+        c,
+        'w_c',
+        'c@x.test',
+      ]);
+      const read = (id: string) => withUserTx(db, id, (tx) => readAccountStatus(tx, id));
+      expect(await read(c)).toBe('active');
+      await tdb.pool.query("UPDATE users SET status = 'pending_deletion' WHERE id = $1", [c]);
+      expect(await read(c)).toBe('pending_deletion');
+      await tdb.pool.query("UPDATE users SET status = 'disabled' WHERE id = $1", [c]);
+      expect(await read(c)).toBe('disabled');
+      await tdb.pool.query("UPDATE users SET status = 'active', deleted_at = now() WHERE id = $1", [
+        c,
+      ]);
+      expect(await read(c)).toBeNull();
+      expect(await read(randomUUID())).toBeNull();
+    });
+
+    it("another user's row is invisible, so it reads as gone", async () => {
+      expect(await withUserTx(db, a, (tx) => readAccountStatus(tx, b))).toBeNull();
+    });
   });
 });

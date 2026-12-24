@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server';
 import { apiOrigin, sameOrigin } from '../../../lib/api-origin.js';
 import { forwardedCookies } from '../../../lib/api-session.js';
+import { signerFor } from '../../../lib/client-assertion.js';
 
 const CSRF_COOKIE = '__Host-ap_csrf';
 
@@ -24,7 +25,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (origin === undefined || csrf === undefined) return new NextResponse(null, { status: 204 });
   const res = await fetch(`${origin}/v1/auth/sign-out`, {
     method: 'POST',
-    headers: { cookie: forwardedCookies(cookieHeader), 'x-csrf-token': decodeURIComponent(csrf) },
+    headers: {
+      cookie: forwardedCookies(cookieHeader),
+      'x-csrf-token': decodeURIComponent(csrf),
+      ...signerFor(request.headers)('POST', '/v1/auth/sign-out'),
+    },
   }).catch(() => null);
   const out = new NextResponse(null, { status: 204 });
   for (const setCookie of res?.headers.getSetCookie() ?? [])

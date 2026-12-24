@@ -41,6 +41,7 @@ import {
 import { registerPrepareAnswers } from '../answers/workflow.js';
 import { registerDraftWorkflow } from '../draft/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
+import { billingSignalHooks } from '../billing/signals.js';
 import { registerBillingSync } from '../billing/sync.js';
 import { createWorkerDiscoveryRuntime, deferredCrawlStore } from '../discovery/index.js';
 import { fixtureResolver, fixtureTransport } from '../discovery/fixture-transport.js';
@@ -216,6 +217,7 @@ function buildBilling(ctx: WorkerCtx) {
     return undefined;
   }
   const stripe = createStripeAdapter({ secretKey: cfg.STRIPE_SECRET_KEY ?? '' });
+  const hooks = billingSignalHooks(ctx.log);
   const sync = registerBillingSync({
     data: ctx.data,
     stripe,
@@ -224,8 +226,15 @@ function buildBilling(ctx: WorkerCtx) {
   return {
     sync,
     jobs: {
-      reconcile: { data: ctx.data, workflow: sync, stripe },
-      meter: { data: ctx.data, stripe },
+      // T-803: the three signals the jobs raise are logged and counted, not dropped.
+      reconcile: {
+        data: ctx.data,
+        workflow: sync,
+        stripe,
+        onStale: hooks.onStale,
+        onDuplicateCustomers: hooks.onDuplicateCustomers,
+      },
+      meter: { data: ctx.data, stripe, onExpired: hooks.onExpired },
     },
   };
 }

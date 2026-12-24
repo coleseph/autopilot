@@ -1,5 +1,5 @@
 {
-  "id": "1c03e185-8100-4d51-9030-328339e59dc7",
+  "id": "e1f30067-3f99-4369-8fcb-a9e9b1dd9648",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6163,6 +6163,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "auto_cleared_by": {
+          "name": "auto_cleared_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auto_cleared_ref": {
+          "name": "auto_cleared_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auto_cleared_reason": {
+          "name": "auto_cleared_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6221,6 +6239,10 @@
         "posting_report_flags_auto_ck": {
           "name": "posting_report_flags_auto_ck",
           "value": "(\"posting_report_flags\".\"auto_flagged_at\" IS NULL AND \"posting_report_flags\".\"auto_signals\" IS NULL AND \"posting_report_flags\".\"auto_cleared_at\" IS NULL AND \"posting_report_flags\".\"auto_content_hash\" IS NULL) OR (\"posting_report_flags\".\"auto_flagged_at\" IS NOT NULL AND \"posting_report_flags\".\"auto_content_hash\" IS NOT NULL AND cardinality(\"posting_report_flags\".\"auto_signals\") BETWEEN 1 AND 5 AND \"posting_report_flags\".\"auto_signals\" <@ ARRAY['payment_request', 'off_platform_contact', 'apply_host_mismatch', 'pay_above_band', 'free_mail_contact']::text[])"
+        },
+        "posting_report_flags_cleared_ck": {
+          "name": "posting_report_flags_cleared_ck",
+          "value": "(\"posting_report_flags\".\"auto_cleared_by\" IS NULL AND \"posting_report_flags\".\"auto_cleared_ref\" IS NULL AND \"posting_report_flags\".\"auto_cleared_reason\" IS NULL) OR (\"posting_report_flags\".\"auto_cleared_by\" IS NOT NULL AND \"posting_report_flags\".\"auto_cleared_ref\" ~ '^[A-Za-z0-9-]{1,40}$' AND \"posting_report_flags\".\"auto_cleared_reason\" IN ('not_scam', 'legitimate_employer', 'false_signal', 'duplicate_review'))"
         },
         "posting_report_flags_established_ck": {
           "name": "posting_report_flags_established_ck",

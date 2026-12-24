@@ -2,6 +2,11 @@ import js from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 import autopilot from './tools/eslint/index.mjs';
+import {
+  APP_CLIENT_GLOBALS,
+  APP_CLIENT_SYNTAX,
+  appClientImportPatterns,
+} from './tools/eslint/app-client-rules.mjs';
 
 const MODEL_SDKS = {
   group: ['@anthropic-ai/*', 'openai', '@aws-sdk/client-bedrock*'],
@@ -67,6 +72,7 @@ export default defineConfig(
       'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS, RAW_DB] }],
       'no-restricted-syntax': ['error', TENANT_GUC],
       'autopilot/no-io-in-db-tx': 'error',
+      'autopilot/no-concurrent-tx-queries': 'error',
       // T-002 S1 (ASVS V1.3.2, V15.3.5): no dynamic code, strict equality, no implicit coercion.
       // `x == null` stays allowed: it tests null and undefined together and juggles no types.
       'no-eval': 'error',
@@ -105,6 +111,20 @@ export default defineConfig(
       'packages/db/src/__tests__/**',
     ],
     rules: { 'no-restricted-syntax': 'off' },
+  },
+  {
+    // T-904 section 5.3: the shared client runs on Hermes and Node, tests included (T-908 reruns them
+    // under jest-expo). It also keeps the repo-wide tenant-setting rule.
+    files: ['packages/app-client/**/*.ts'],
+    rules: {
+      'no-restricted-globals': ['error', ...APP_CLIENT_GLOBALS],
+      'no-restricted-imports': ['error', { patterns: appClientImportPatterns(false) }],
+      'no-restricted-syntax': ['error', TENANT_GUC, ...APP_CLIENT_SYNTAX],
+    },
+  },
+  {
+    files: ['packages/app-client/**/*.test.ts', 'packages/app-client/test/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: appClientImportPatterns(true) }] },
   },
   {
     // Fixture servers and tooling tests are not application code.

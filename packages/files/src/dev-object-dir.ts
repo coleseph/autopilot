@@ -173,11 +173,18 @@ export async function openDevObjectDir(
     let at = bucketDir;
     for (const seg of key.split('/')) {
       at = join(at, seg);
-      const st = await lstatOrNull(at);
+      let st = await lstatOrNull(at);
       if (st === null) {
         if (!create) return target;
-        await mkdir(at, { mode: 0o700 });
-      } else if (st.isSymbolicLink() || !st.isDirectory()) throw new DevObjectError('symlink');
+        // Two writers can reach a missing folder at once: the second mkdir finds it made. The
+        // folder is then checked like any existing one, so a symlink planted in between still fails.
+        await mkdir(at, { mode: 0o700 }).catch((err: unknown) => {
+          if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+        });
+        st = await lstatOrNull(at);
+      }
+      if (st === null || st.isSymbolicLink() || !st.isDirectory())
+        throw new DevObjectError('symlink');
     }
     return target;
   }

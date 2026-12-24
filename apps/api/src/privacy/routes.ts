@@ -19,7 +19,9 @@ function uid(c: { principal: { userId: string } | null }): string {
 /** Deletion and export routes (T-210). The service opens its own transactions, so the routes are externalIo. */
 export function registerPrivacyRoutes(app: FastifyInstance): void {
   const svc = app.autopilot.privacy;
-  defineRoute(app, privacyDeletionRequest, { handler: (c) => svc.requestDeletion(uid(c)) });
+  defineRoute(app, privacyDeletionRequest, {
+    handler: (c) => svc.requestDeletion(uid(c), c.principal?.sid ?? null),
+  });
   defineRoute(app, privacyDeletionCancel, { handler: (c) => svc.cancelDeletion(uid(c)) });
   defineRoute(app, privacyDeletionStatus, { handler: (c) => svc.deletionStatus(uid(c)) });
   defineRoute(app, privacyExportRequest, { handler: (c) => svc.requestExport(uid(c)) });
