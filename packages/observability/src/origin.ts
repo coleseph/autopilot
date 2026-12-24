@@ -55,6 +55,7 @@ export function currentOrigin(): TraceOrigin {
 }
 
 export interface RequestTrace {
+  /** The origin as started: audience and session are still null. Read `currentOrigin()` for the bound one. */
   readonly origin: TraceOrigin;
   /** Runs `next` with the request's span and origin in scope (Fastify: call it inside the first onRequest hook). */
   enter(next: () => void): void;

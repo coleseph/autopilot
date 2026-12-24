@@ -2,7 +2,8 @@ name: nightly-load
 # T-715 and T-729: the database hot-path benchmark and the API load baseline, with their budgets
 # asserted. A budget breach fails the run (and so shows red on the Actions tab). Sizes are
 # the largest the standard runner holds; the full 500,000-job / 10,000-profile run needs a bigger
-# box (docs/runbooks/capacity.md).
+# box (docs/runbooks/capacity.md). T-809: a failed run opens or updates one issue; the next green
+# run closes it (tools/ci/scheduled-issue.sh).
 on:
   schedule:
     - cron: '41 4 * * *'
@@ -53,3 +54,27 @@ jobs:
           LOAD_JOBS: '200000'
           LOAD_USERS: '1000'
           DURATION_S: '20'
+
+  # T-809: failed runs open or update one issue; the next green run closes it.
+  report:
+    if: ${{ always() }}
+    needs: load
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open, update or close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.load.result }}
+        run: bash tools/ci/scheduled-issue.sh "nightly load" "$RESULT"

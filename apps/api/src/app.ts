@@ -11,6 +11,7 @@ import { parseQuery } from './plugins/query';
 import { genRequestId } from './plugins/request-id';
 import { registerSecurityHeaders } from './plugins/security';
 import { registerRoutes } from './routes/index';
+import { registerClientResolution } from './routing/client';
 import { kvRateLimitStore } from './routing/rate-limit-store';
 
 export interface BuildOptions {
@@ -71,6 +72,7 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
     done();
   });
 
+  registerClientResolution(app, config.CLIENT_ASSERTION_KEYS ?? []);
   registerSecurityHeaders(app, config);
   registerErrorHandling(app);
   registerRequestMetrics(app);

@@ -1,6 +1,8 @@
 import './zod-config';
 export * from './auth';
 export * from './common';
+export * from './client-address';
+export * from './client-assertion';
 export * from './errors';
 export * from './route';
 export * from './client-runtime';

@@ -22,7 +22,14 @@ import { loadWorkerConfig } from '../../apps/workers/src/runtime/config.js';
 import { loadConfig as loadEnvConfig } from '../src/config.js';
 import { SYSTEM_TEST_KEYS } from '../../packages/config/src/system-test.js';
 /* eslint-enable no-restricted-imports */
-import { allStacks, build, RUNNER_CONTEXT, SERVICES_CONTEXT, TEST_CONTEXT } from './helpers.js';
+import {
+  allStacks,
+  build,
+  GMAIL_CONTEXT,
+  RUNNER_CONTEXT,
+  SERVICES_CONTEXT,
+  TEST_CONTEXT,
+} from './helpers.js';
 
 const built = build(SERVICES_CONTEXT);
 const services = built.stacks.dev.services;
@@ -632,6 +639,8 @@ describe('stack size', { timeout: 60_000 }, () => {
     plain: TEST_CONTEXT,
     services: SERVICES_CONTEXT,
     'runner and services': { ...RUNNER_CONTEXT, ...SERVICES_CONTEXT },
+    // CO-18 added the gmail workers; the Auto lane's nested stack (T-409 follow-up) made room for them.
+    'runner, services and gmail': { ...RUNNER_CONTEXT, ...SERVICES_CONTEXT, ...GMAIL_CONTEXT },
   };
   it.each(Object.entries(contexts))('%s: no stack is over 450 resources', (_name, context) => {
     for (const stack of allStacks(build(context))) {
