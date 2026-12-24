@@ -7,7 +7,8 @@ terms (doc 05 section 6); tools/check.py S5 fails when a vendor SDK is in pnpm-l
 Fields:
   name, purpose, dataClasses (classes from data-classification.md), region, adr (file stem in docs/adr, or
   None with adrPending saying what is missing), trainingTerms, retention, dpaSignedOn (ISO date once cole has
-  signed the DPA, else None), sdkPackages (lockfile package names or prefixes ending in "/" for scopes),
+  signed the DPA, else None), sdkPackages (lockfile package names or prefixes ending in "/" for scopes; may be
+  empty only with sdkNone saying how we reach the vendor without an SDK),
   subprocessor (False for a data source such as Google, which is listed but does not process on our behalf).
 
 The terms below state what our plan and policy rely on. cole confirms each against the signed DPA before
@@ -85,6 +86,34 @@ SUBPROCESSORS = [
         retention="As set by the signed DPA and the project's event retention setting.",
         dpaSignedOn=None,
         sdkPackages=["@sentry/"],
+        subprocessor=True,
+    ),
+    dict(
+        name="Apple (Push Notification service)",
+        purpose="Delivers notices to the mobile app on iPhone and iPad (T-934)",
+        dataClasses=["S2 (the phone's device token)", "S0 (notice kind, notification id and a fixed message key; never job, company or email text)"],
+        region="United States (Apple Inc.); delivery to the phone runs on Apple's own network",
+        adr=None,
+        adrPending="ADR-0029 point 5 and ADR-0030 choose direct APNs; the vendor ADR that checks region and terms (ADR-0016, doc 05 section 6) is due before the first store build (T-934 part 4).",
+        trainingTerms="Not applicable: payloads carry no user content.",
+        retention="Apple holds an undelivered notice for an offline phone only until it is delivered or expires, keeping the latest per collapse id. We delete the device token when the pairing is revoked or the account is deleted.",
+        dpaSignedOn=None,
+        sdkPackages=[],
+        sdkNone="APNs HTTP/2 through Node's built-in http2 (T-934 D5); no Apple package.",
+        subprocessor=True,
+    ),
+    dict(
+        name="Google (Firebase Cloud Messaging)",
+        purpose="Delivers notices to the mobile app on Android (T-934)",
+        dataClasses=["S2 (the phone's registration token)", "S0 (notice kind, notification id and a fixed message key; never job, company or email text)"],
+        region="United States (Google LLC); delivery to the phone runs on Google's own network",
+        adr=None,
+        adrPending="ADR-0029 point 5 and ADR-0030 choose direct FCM; the vendor ADR that checks region and terms (ADR-0016, doc 05 section 6) is due before the first store build (T-934 part 4).",
+        trainingTerms="Not applicable: payloads carry no user content.",
+        retention="FCM stores an undelivered message only up to its time to live (at most 28 days). We delete the registration token when the pairing is revoked or the account is deleted.",
+        dpaSignedOn=None,
+        sdkPackages=[],
+        sdkNone="FCM HTTP v1 over fetch, authenticated by Workload Identity Federation (T-934 D6); no Firebase package. Any Firebase SDK in the lockfile fails S5.",
         subprocessor=True,
     ),
     dict(

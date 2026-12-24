@@ -5,6 +5,8 @@ Checks T-005's acceptance criteria mechanically:
   1. every planned table column has a class, and flags are consistent with the class
   2. every ASVS 5.0 L1/L2 requirement maps to an existing item or is N/A with a reason
   3. every threat and abuse case has a control and at least one existing owning item
+  4. every OWASP MASVS v2 control maps to an existing item with a control, or is N/A with a reason (T-940)
+Items come from both plans: docs/plan/tools/items.py and docs/plan/mobile/tools/items_mobile.py.
 plus: every table in docs/plan/04_ARCHITECTURE.md section 3 is in the register, security
 acceptance criteria name existing items, and the generated markdown is up to date.
 """
@@ -18,6 +20,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import secdocs  # noqa: E402
 
 ASVS_SHA256 = "98c8fe911b9edb403af8ee05d3ce8201ecac2659e313b053890a62847cdcf680"
+MASVS_SHA256 = "93f3186600630f3f4cc270c0cc62f89c4b5e9cc2bb29a96773dfc4c2a04e1bec"
 errors = []
 
 
@@ -171,6 +174,15 @@ for ref in set(re.findall(r"\b(TM-[A-Z]+-\d+|AB-\d+)\b", (secdocs.SEC / "threat-
     if ref not in ids:
         err(f"threat-model.md cites unknown {ref}")
 
+# 4. MASVS v2 (T-940)
+if hashlib.sha256(secdocs.MASVS_CSV.read_bytes()).hexdigest() != MASVS_SHA256:
+    err("masvs/masvs-2.1.0-en.csv changed; re-check the map and update MASVS_SHA256")
+mcontrols = [r["control_id"] for r in secdocs.masvs_controls()]
+if len(mcontrols) != 24:
+    err(f"expected 24 MASVS controls, found {len(mcontrols)}")
+for problem in secdocs.masvs_problems(d["masvs"].MASVS, mcontrols, items):
+    err(problem)
+
 # S5: subprocessors (T-510 part 2, docs/design/T-510.md section 6)
 import json  # noqa: E402
 
@@ -181,9 +193,11 @@ for r in subs:
     if n in seen_sub:
         err(f"S5: duplicate subprocessor {n}")
     seen_sub.add(n)
-    for f in ("purpose", "dataClasses", "region", "trainingTerms", "retention", "sdkPackages"):
+    for f in ("purpose", "dataClasses", "region", "trainingTerms", "retention"):
         if not r.get(f):
             err(f"S5: {n}: missing {f}")
+    if not isinstance(r.get("sdkPackages"), list) or (not r["sdkPackages"] and not r.get("sdkNone")):
+        err(f"S5: {n}: sdkPackages needs a package, or sdkNone saying how we call the vendor without one")
     if not str(r.get("region", "")).startswith("United States"):
         err(f"S5: {n}: region must be the United States (ADR-0016)")
     if r.get("adr") is not None:
@@ -242,5 +256,5 @@ if errors:
     sys.exit(1)
 cols = sum(len(t["cols"]) for t in d["cls"].T)
 print(f"OK: {len(d['cls'].T)} tables / {cols} columns classified; {len(reqs)} ASVS L1+L2 requirements resolved; "
-      f"{len(thr.THREATS)} threats and {len(thr.ABUSE)} abuse cases owned; security acceptance on {len(d['acc'].SEC)} items; "
+      f"{len(thr.THREATS)} threats and {len(thr.ABUSE)} abuse cases owned; {len(mcontrols)} MASVS controls resolved; security acceptance on {len(d['acc'].SEC)} items; "
       f"{len(subs)} subprocessor rows" + (f" (ADR pending: {', '.join(pending)})" if pending else ""))

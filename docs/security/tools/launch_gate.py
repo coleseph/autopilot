@@ -480,7 +480,7 @@ def _load_all():
             owners[q["req_id"]] = items
     thr = d["thr"]
     threat_ids = {t[0] for t in thr.THREATS} | {a[0] for a in thr.ABUSE}
-    return reg, mapped, na, threat_ids, owners
+    return reg, mapped, na, threat_ids, owners, secdocs.mobile_gated(thr, d["mobile"])
 
 
 def report(reg, result, as_of):
@@ -518,14 +518,15 @@ def report(reg, result, as_of):
 
 
 def main(argv):
-    reg, mapped, na, threat_ids, owners = _load_all()
+    reg, mapped, na, threat_ids, owners, mobile_rows = _load_all()
     ctx = Ctx(secdocs.REPO)
     shape = shape_errors(reg, set(mapped), set(na), threat_ids)
     if "--decide" in argv:
         as_of = dt.date.today()
     else:
         as_of = day(reg.AS_OF) if not shape else dt.date.today()
-    result = evaluate(reg, ctx, as_of, na=na, threat_ids=threat_ids, mapped=mapped, owners=owners)
+    # G8 re-reviews the rows the public beta ships; rows owned only by mobile items wait for T-943 (T-940).
+    result = evaluate(reg, ctx, as_of, na=na, threat_ids=threat_ids - mobile_rows, mapped=mapped, owners=owners)
     md, js = report(reg, result, as_of)
     if "--decide" in argv:
         go = not shape and json.loads(js)["go"]
