@@ -50,6 +50,8 @@ The API knows two callers, `web` and `extension` (`packages/contracts/src/route.
 - [ ] A step-up grant works only for the pairing that asked for it and expires after 5 minutes
 - [ ] Revoking the phone from the web device list stops its access token within 30 seconds
 - [ ] The refresh token is bound to the app installation, and signing in again on the same phone replaces the old pairing (ADR-0028's installation rule)
+- [ ] Mobile token refresh has its own rate budget and session lookup uses the class T-801 adds; neither shares the 10-a-minute sign-in limit (F-26)
+- [ ] Bulk revocation covers mobile pairings, including the revocation on account deletion that T-803 adds (F-28)
 - [ ] Reading an S3 value needs step-up on the phone, whatever app lock is set
 - [ ] An ADR amends ADR-0029 points 2 and 4 with what was chosen and why
 
@@ -72,6 +74,7 @@ The app never shows a login form or an embedded web view. Build the pages it ope
 - [ ] Codes and `state` never appear in logs, caches or the Referer header
 - [ ] Association files are valid for dev, staging and prod app ids and served as JSON with no redirect
 - [ ] Each page works at 390px and passes axe
+- [ ] Two people signing in at once do not share a rate limit or lockout: these pages go through the web server, so they need T-802's client address fix first (F-27)
 
 **Tests:** Unit tests like extension-pair.test.ts; Playwright flow with the fake provider.
 
@@ -105,7 +108,7 @@ Create `apps/mobile` (React Native, Expo, TypeScript strict, Expo Router) on the
 - **Hot area:** `packages/app-client`
 - **Why this model:** One good interface here decides whether parity stays cheap; Opus designs, Sonnet moves code.
 
-Web keeps its data calls in `apps/web/src/lib/*-api.ts` and its wording, grouping and form parsing in about 2,000 lines of `*-view.ts`. A second app would copy all of it and drift. Opus designs `packages/app-client`: a `Transport` port (web forwards cookies and CSRF, mobile sends a bearer token), one `Outcome` and failure-reason type (today in `support-api.ts`), step-up and rate-limit outcomes, file upload and scan-wait, and the rule for what counts as a view model (pure, no React, no platform API). Sonnet builds the core and moves two sections, Insights and Jobs, as the worked example. Web keeps its import paths through re-exports.
+Web keeps its data calls in `apps/web/src/lib/*-api.ts` and its wording, grouping and form parsing in about 2,000 lines of `*-view.ts`. A second app would copy all of it and drift. Opus designs `packages/app-client`: a `Transport` port (web forwards cookies and CSRF, mobile sends a bearer token), one `Outcome` and failure-reason type (today in `support-api.ts`), step-up and rate-limit outcomes, a `traceparent` header on every call (the API already accepts one, F-42), file upload and scan-wait, and the rule for what counts as a view model (pure, no React, no platform API). Sonnet builds the core and moves two sections, Insights and Jobs, as the worked example. Web keeps its import paths through re-exports.
 
 **Acceptance**
 
@@ -239,6 +242,7 @@ The only module that touches tokens. PKCE verifier and `state` made with the pla
 - [ ] A revoked pairing returns the person to sign-in with a plain explanation
 - [ ] Sign-in works for a new account created on the phone and for an existing one
 - [ ] After a reinstall the old token is not reused
+- [ ] A 429 or a network error during refresh or session lookup waits and retries; only a definite refusal signs the person out
 
 **Tests:** State-machine unit tests including crash points; Integration against the real API auth module with the fake provider; Maestro sign-in flow on both platforms.
 
