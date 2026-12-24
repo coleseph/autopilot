@@ -1,0 +1,48 @@
+// A fake API for the section tests: answers the Insights and Jobs routes with minimal valid bodies
+// and records each request as `METHOD /path`, so a test can check what a call sent.
+const ID = '018f0000-0000-7000-8000-0000000000a1';
+const WINDOW = { day: 3, week: 9 };
+
+const answers: readonly [RegExp, unknown][] = [
+  [
+    /^GET \/v1\/insights$/u,
+    { minSample: 5, totals: { submitted: 0, resolved: 0, positive: 0, pending: 0 }, items: [] },
+  ],
+  [/^POST \/v1\/insights\/[^/]+\/(accept|dismiss)$/u, { id: ID, status: 'applied' }],
+  [/^GET \/v1\/profiles$/u, { items: [] }],
+  [
+    /^GET \/v1\/profiles\/[^/]+\/queue$/u,
+    { items: [], remaining: WINDOW, held: [{ matchId: ID, reason: 'below_threshold' }] },
+  ],
+  [
+    /^POST \/v1\/queue\/[^/]+\/accept$/u,
+    { applicationId: ID, lane: 'one_tap', created: true, remaining: WINDOW },
+  ],
+  [/^POST \/v1\/queue\/[^/]+\/skip$/u, { matchId: ID, skipped: true }],
+  [/^POST \/v1\/jobs\/[^/]+\/report$/u, { jobId: ID, reported: true, created: true }],
+];
+
+export interface FakeApi {
+  readonly seen: string[];
+  readonly bodies: string[];
+  readonly fetch: typeof fetch;
+}
+
+export function createFakeApi(): FakeApi {
+  const seen: string[] = [];
+  const bodies: string[] = [];
+  const fakeFetch = (input: string | URL, init?: RequestInit): Promise<Response> => {
+    const url = new URL(typeof input === 'string' ? input : input.href);
+    const key = `${init?.method ?? 'GET'} ${url.pathname}`;
+    seen.push(key);
+    if (typeof init?.body === 'string') bodies.push(init.body);
+    const hit = answers.find(([re]) => re.test(key));
+    return Promise.resolve(
+      new Response(JSON.stringify(hit ? hit[1] : { error: { code: 'not_found' } }), {
+        status: hit ? 200 : 404,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  };
+  return { seen, bodies, fetch: fakeFetch as typeof fetch };
+}
