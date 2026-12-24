@@ -146,6 +146,7 @@ export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
         ...(w.csrfToken ? { csrfToken: w.csrfToken } : {}),
         ...(w.stepUp ? { stepUp: w.stepUp } : {}),
         ...(w.linkPending ? { linkPending: true } : {}),
+        ...(w.mobileFlow ? { mobileFlow: true as const } : {}),
         ...(status === 'pending_deletion' ? { pendingDeletion: true } : {}),
         ...(w.displayName === undefined ? {} : { displayName: w.displayName }),
       };

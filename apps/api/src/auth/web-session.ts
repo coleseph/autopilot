@@ -34,6 +34,11 @@ export interface WebContext {
   readonly ca: number;
   /** An identity link awaits the user's confirmation. */
   readonly lp?: true;
+  /**
+   * Created by a phone hand-off sign-in (T-901 section 2.3, T-902): the browser had no session, so
+   * the session ends once the pairing or step-up code is issued.
+   */
+  readonly mf?: true;
 }
 
 export interface WebSession {
@@ -43,6 +48,8 @@ export interface WebSession {
   readonly authTime: number;
   readonly csrfToken: string | undefined;
   readonly linkPending: boolean;
+  /** The session was created by a phone hand-off sign-in (WebContext.mf). */
+  readonly mobileFlow: boolean;
   /** Display only (the shell's account label). Never log it. */
   readonly displayName?: string;
   readonly stepUp: { method: StepUpMethod; at: number } | undefined;
@@ -164,6 +171,7 @@ export async function resolveWebSession(
       authTime: session.authTime,
       csrfToken: csrfValid(s, session.sid, csrf) ? csrf : undefined,
       linkPending: ctx.lp === true,
+      mobileFlow: ctx.mf === true,
       ...(user.firstName === undefined ? {} : { displayName: user.firstName }),
       stepUp: acceptGrant(s, readGrant(s, cookies[COOKIE.stepUp]), ctx.uid, session.sid, nowS, out),
     },
