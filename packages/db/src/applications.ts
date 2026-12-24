@@ -14,7 +14,7 @@ import {
   type ApplicationState,
   type TransitionReason,
 } from '@autopilot/contracts';
-import { transition, type TransitionResult } from '@autopilot/core';
+import { EMAIL_OUTCOME_ACTOR, transition, type TransitionResult } from '@autopilot/core';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { APPROVAL_INPUTS } from './approval-inputs.js';
 import { cancelOpenUsageCredit, recordUsage, voidUsage } from './billing.js';
@@ -124,6 +124,29 @@ async function resumeStateOf(tx: Tx, applicationId: string): Promise<Application
   return from === 'submitting' ? 'awaiting_review' : from;
 }
 
+/** How long the user may undo a move an employer email made (the Gmail undo window, T-504). */
+export const EMAIL_OUTCOME_UNDO_DAYS = 30;
+
+/**
+ * The state an email's move can be undone to (T-728 email outcomes E7): only while the latest
+ * event of the application is that move (actor `worker:email_outcome`), at most
+ * EMAIL_OUTCOME_UNDO_DAYS old. Any later event, the user's own included, closes the window.
+ */
+async function revertStateOf(tx: Tx, applicationId: string): Promise<ApplicationState | undefined> {
+  const [last] = await tx
+    .select({
+      actor: applicationEvents.actor,
+      fromState: applicationEvents.fromState,
+      fresh: sql<boolean>`${applicationEvents.createdAt} > now() - make_interval(days => ${EMAIL_OUTCOME_UNDO_DAYS})`,
+    })
+    .from(applicationEvents)
+    .where(eq(applicationEvents.applicationId, applicationId))
+    .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id))
+    .limit(1);
+  if (last?.actor !== EMAIL_OUTCOME_ACTOR || !last.fresh) return undefined;
+  return (last.fromState ?? undefined) as ApplicationState | undefined;
+}
+
 /**
  * The state an observed submit can be undone to (T-408): only when the latest event of the
  * application is `mark_submitted_manually` with reason `extension_observed`, by the same user
@@ -191,6 +214,7 @@ export async function applyTransition(
   const resumeTo = event === 'resolve_needs_you' ? await resumeStateOf(tx, row.id) : undefined;
   const undoTo =
     event === 'undo_observed_submit' ? await undoStateOf(tx, row.id, actor) : undefined;
+  const revertTo = event === 'undo_email_outcome' ? await revertStateOf(tx, row.id) : undefined;
   const result = transition(
     {
       id: row.id,
@@ -204,6 +228,7 @@ export async function applyTransition(
       ...(input.reason ? { reason: input.reason } : {}),
       ...(resumeTo ? { resumeTo } : {}),
       ...(undoTo ? { undoTo } : {}),
+      ...(revertTo ? { revertTo } : {}),
     },
   );
 
@@ -247,7 +272,8 @@ export async function applyTransition(
       idempotencyKey: `${eventId}:${effect.topic}`,
     });
   }
-  if (result.to === 'submitted') {
+  // An email-outcome undo returns to `submitted` without a new submit: nothing to meter.
+  if (result.to === 'submitted' && result.event !== 'undo_email_outcome') {
     // Metered in the same transaction as the act (T-508 section 8); once per application.
     const counted = await recordUsage(tx, {
       userId: row.userId,

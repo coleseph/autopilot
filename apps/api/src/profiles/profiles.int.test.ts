@@ -8,7 +8,7 @@ import { createDrizzleFilesRepo } from '../files/drizzle-repo';
 import { createFilesService } from '../files/service';
 import { MemoryObjectStore } from '../../test/files-doubles';
 import { randomUUID } from 'node:crypto';
-import { applications, type DataAccess } from '@autopilot/db';
+import { applications, flagSharedMailbox, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -211,6 +211,38 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
     expect((await call(B, 'GET', '/v1/profiles')).json<{ items: unknown[] }>().items).toHaveLength(
       0,
     );
+  });
+
+  it('answers a flagged account exactly as an unflagged one: same status, headers and body (CO-27)', async () => {
+    const mine = await mk(A, 'Flag probe');
+    const probes: [string, string, object?][] = [
+      ['GET', '/v1/profiles'],
+      ['GET', `/v1/profiles/${mine.id}`],
+      ['GET', `/v1/profiles/${mine.id}/resolved`],
+      ['GET', '/v1/catalog/titles?q=eng'],
+      ['POST', '/v1/profiles', { name: 'flag probe' }],
+    ];
+    const snapshot = async () =>
+      Promise.all(
+        probes.map(async ([method, url, body]) => {
+          const res = await call(A, method, url, body);
+          const headers = Object.fromEntries(
+            Object.entries(res.headers).filter(
+              ([k]) =>
+                !/^(date|x-request-id|x-trace-id|traceparent|x-ratelimit-.*|retry-after)$/i.test(k),
+            ),
+          );
+          return {
+            url,
+            status: res.statusCode,
+            headers,
+            body: res.body.replaceAll(/"(createdAt|updatedAt|now|traceId)":"[^"]*"/g, ''),
+          };
+        }),
+      );
+    const before = await snapshot();
+    expect(await data.withUserTx(A, (tx) => flagSharedMailbox(tx, A))).toBe(true);
+    expect(await snapshot()).toEqual(before);
   });
 
   it('profile schemas expose no legal name, phone or address (S2)', async () => {

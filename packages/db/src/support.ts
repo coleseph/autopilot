@@ -108,6 +108,13 @@ export interface SupportTx {
    */
   allowBillingCard(userId: string, grantId: string, ticketRef: string): Promise<number>;
   /**
+   * CO-27: with the user's active account grant and a ticket reference, clears their shared-mailbox
+   * flag. Audited as support.flag_clear; at most 20 clears an hour per staff member. Returns false
+   * when no flag was in force. Throws 42501 without a grant or over the limit, 23514 without a
+   * ticket reference.
+   */
+  clearAccountFlag(userId: string, grantId: string, ticketRef: string): Promise<boolean>;
+  /**
    * T-711, admin role only: the newest dead outbox rows (ids, topic, attempts, error code; never the
    * payload or the user). Throws 42501 for anyone but an active admin.
    */
@@ -171,6 +178,12 @@ function wrap(tx: SupportDbTx): SupportTx {
         sql`select support_billing_allow_card(${userId}::uuid, ${grantId}::uuid, ${ticketRef}) as n`,
       );
       return res.rows[0]?.n ?? 0;
+    },
+    async clearAccountFlag(userId, grantId, ticketRef) {
+      const res = await tx.execute<{ cleared: boolean }>(
+        sql`select support_clear_account_flag(${userId}::uuid, ${grantId}::uuid, ${ticketRef}) as cleared`,
+      );
+      return res.rows[0]?.cleared === true;
     },
     async listDeadOutbox(limit) {
       const res = await tx.execute<{
