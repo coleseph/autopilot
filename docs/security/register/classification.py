@@ -82,7 +82,9 @@ table("extension_pairings", "Identity", "user", "T-103", "90 days after revoke o
     ("used_at", "S1", "", "set on rotation; a second presentation is reuse (TM-EXT-03)"),
     ("device_label", "S2"),
     ("installation_id", "S1", "", "random id of one extension install (T-726); links a user's own re-pairs, grants nothing"),
-    ("audience", "S1"), ("expires_at", "S1"), ("revoked_at", "S1")))
+    ("audience", "S1", "", "extension | mobile (T-901)"), ("expires_at", "S1"), ("revoked_at", "S1"),
+    ("device_public_jwk", "S2", "", "public P-256 JWK of the phone's hardware key (T-901 T2b); a stable device id, so S2; null for the extension"),
+    ("device_key_thumbprint", "S2", "", "RFC 7638 thumbprint of device_public_jwk; keys the DPoP jti replay set")))
 table("consents", "Identity", "user", "T-210", "life of account + 3 years (legal proof), then deleted", U(
     ("purpose", "S1", "", "tos | privacy | gmail | voice_audio | llm_processing | agent_sending | auto_lane"),
     ("policy_version", "S1"), ("granted", "S1"), ("granted_at", "S1"), ("revoked_at", "S1"),

@@ -5,7 +5,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
-import { extensionPairings, users } from './schema/identity.js';
+import { extensionPairings, users, type DevicePublicJwk } from './schema/identity.js';
 import type { Hmac } from './schema/columns.js';
 
 /** A rotated refresh token may be presented again for this long (network-drop retry). */
@@ -13,8 +13,21 @@ export const REFRESH_GRACE_MS = 10_000;
 /** Lifetime of an unused sibling issued during the grace window. */
 const SIBLING_TTL_MS = 60_000;
 
+/** Which client a pairing belongs to (T-901): both live in extension_pairings. */
+export type PairingAudience = 'extension' | 'mobile';
+
+/** A phone's hardware key (T-901 T2b). Required for a mobile pairing, absent for the extension. */
+export interface PairingDeviceKey {
+  readonly jwk: DevicePublicJwk;
+  /** RFC 7638 thumbprint of `jwk`. */
+  readonly thumbprint: string;
+}
+
 export interface NewPairing {
   readonly userId: string;
+  /** Defaults to 'extension'. */
+  readonly audience?: PairingAudience;
+  readonly deviceKey?: PairingDeviceKey;
   readonly deviceLabel: string;
   /** Install id from the extension (T-726); a re-pair from the same install replaces the old pairing. */
   readonly installationId?: string | undefined;
@@ -42,6 +55,8 @@ export type RotateResult =
   | { readonly kind: 'invalid' };
 
 export interface RotateInput {
+  /** The endpoint's audience; a token of another audience is invalid there. Defaults to 'extension'. */
+  readonly audience?: PairingAudience;
   readonly presentedHash: Hmac;
   readonly nextHash: Hmac;
   readonly now: Date;
@@ -89,6 +104,10 @@ export async function isAuthLinkPending(tx: Tx, userId: string): Promise<boolean
 
 /** First refresh token of a newly paired device. */
 export async function createPairing(tx: Tx, input: NewPairing): Promise<PairingRef> {
+  const audience = input.audience ?? 'extension';
+  if ((audience === 'mobile') !== (input.deviceKey !== undefined)) {
+    throw new Error('a mobile pairing needs a device key, and only a mobile pairing has one');
+  }
   const pairingId = randomUUID();
   const familyId = randomUUID();
   await tx.insert(extensionPairings).values({
@@ -98,7 +117,9 @@ export async function createPairing(tx: Tx, input: NewPairing): Promise<PairingR
     pairingId,
     deviceLabel: input.deviceLabel,
     installationId: input.installationId ?? null,
-    audience: 'extension',
+    audience,
+    devicePublicJwk: input.deviceKey?.jwk ?? null,
+    deviceKeyThumbprint: input.deviceKey?.thumbprint ?? null,
     expiresAt: new Date(input.now.getTime() + input.absoluteMs),
   });
   // Same transaction as the insert above, and only reached after the PKCE exchange succeeded:
@@ -113,6 +134,7 @@ export async function createPairing(tx: Tx, input: NewPairing): Promise<PairingR
             and(
               eq(extensionPairings.userId, input.userId),
               eq(extensionPairings.installationId, input.installationId),
+              eq(extensionPairings.audience, audience),
               ne(extensionPairings.pairingId, pairingId),
               isNull(extensionPairings.revokedAt),
             ),
@@ -140,6 +162,7 @@ export async function rotateRefreshToken(tx: Tx, input: RotateInput): Promise<Ro
     .for('update');
   const row = found[0];
   if (!row?.refreshFamilyId || !row.pairingId || row.revokedAt) return { kind: 'invalid' };
+  if (row.audience !== (input.audience ?? 'extension')) return { kind: 'invalid' };
   const nowMs = input.now.getTime();
   const [head] = await tx
     .select({ createdAt: sql<Date>`min(${extensionPairings.createdAt})` })
@@ -189,8 +212,35 @@ async function insertSuccessor(
     deviceLabel: row.deviceLabel,
     installationId: row.installationId,
     audience: row.audience,
+    devicePublicJwk: row.devicePublicJwk,
+    deviceKeyThumbprint: row.deviceKeyThumbprint,
     expiresAt: new Date(expires),
   });
+}
+
+/**
+ * The device key a refresh token is bound to (T-901 T2b), read before the proof is checked. It
+ * writes nothing and takes no lock, so a request with a bad proof leaves the token untouched. Used,
+ * revoked and expired rows are returned too: rotation decides what they mean, after the proof.
+ */
+export async function findRefreshDeviceKey(
+  tx: Tx,
+  presentedHash: Hmac,
+  audience: PairingAudience,
+): Promise<(PairingDeviceKey & { readonly pairingId: string }) | null> {
+  const [row] = await tx
+    .select({
+      pairingId: extensionPairings.pairingId,
+      jwk: extensionPairings.devicePublicJwk,
+      thumbprint: extensionPairings.deviceKeyThumbprint,
+    })
+    .from(extensionPairings)
+    .where(
+      and(eq(extensionPairings.tokenHash, presentedHash), eq(extensionPairings.audience, audience)),
+    )
+    .limit(1);
+  if (!row?.pairingId || !row.jwk || !row.thumbprint) return null;
+  return { pairingId: row.pairingId, jwk: row.jwk, thumbprint: row.thumbprint };
 }
 
 export async function revokeFamily(tx: Tx, familyId: string, now: Date): Promise<void> {
