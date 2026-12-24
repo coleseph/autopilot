@@ -52,6 +52,8 @@ export async function main(
   // Before any client exists: every outbound call from here on goes through the guard.
   const egress = installEgressGuard({ extraAllowedHosts: API_EGRESS_HOSTS });
   const composed = composeApi(cfg);
+  // The shared KV store must be up before the first request (T-810): fail the boot, not requests.
+  await composed.ready;
   // T-718: per-route metrics go out as EMF lines; the last interval is flushed before exit.
   const meters = initMetrics({
     mode: cfg.METRICS_EXPORT ?? (cfg.ENV === 'staging' || cfg.ENV === 'prod' ? 'emf' : 'none'),

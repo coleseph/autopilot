@@ -148,6 +148,18 @@ export const BootSchema = ConfigSchema.extend({
   NOTIFY_KEYS: optional(VersionedKeys),
   /** K_email_fp (CO-24): fingerprints of account and contact emails, every retained version. */
   EMAIL_FINGERPRINT_KEYS: optional(VersionedKeys),
+
+  /**
+   * The shared KV store (T-709, ADR-0027; wired by T-810): rate limits, lockout, OAuth state and the
+   * reveal budget, shared by every API task. `rediss://` with IAM auth outside dev and test; a plain
+   * local Valkey only in dev and test. Unset in dev and test: a per-process memory store.
+   */
+  KV_URL: optional(z.string().regex(/^rediss?:\/\/[^\s]+$/)),
+  /** HMAC key for stored keys (T-709 AC 5), its own secret. */
+  KV_KEY_SECRET: optional(secret(32)),
+  /** The API's IAM-enabled cache user (user id = user name). */
+  KV_USER: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
+  KV_CACHE_NAME: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
 });
 export type BootConfig = Readonly<z.output<typeof BootSchema>>;
 
@@ -166,6 +178,7 @@ export const GROUPS = {
     'GMAIL_PUSH_SUBSCRIPTION',
   ],
   stripe: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRETS'],
+  kv: ['KV_URL', 'KV_KEY_SECRET'],
 } as const satisfies Record<string, readonly Key[]>;
 export type Group = keyof typeof GROUPS;
 
@@ -182,12 +195,32 @@ export const REQUIRED_OUTSIDE_DEV: readonly Key[] = [
   'EMAIL_FINGERPRINT_KEYS',
   // T-802: without it every visitor shares the web task's address (one rate and lockout bucket).
   'CLIENT_ASSERTION_KEYS',
+  // T-810: without it each API task keeps its own rate limits, lockout and OAuth state.
+  'KV_URL',
+  'KV_KEY_SECRET',
 ];
 
 export const isLocal = (env: Config['ENV']): boolean => env === 'dev' || env === 'test';
 
 export function groupEnabled(cfg: BootConfig, group: Group): boolean {
   return GROUPS[group].every((k) => cfg[k as keyof BootConfig] !== undefined);
+}
+
+/** The shared KV store: IAM over TLS outside dev and test; a plain local Valkey only in dev and test. */
+function kvIssues(cfg: BootConfig, has: (k: Key) => boolean): Issue[] {
+  const url = cfg.KV_URL;
+  if (url === undefined) return [];
+  if (!url.startsWith('rediss://')) {
+    return isLocal(cfg.ENV)
+      ? []
+      : [{ path: 'KV_URL', message: 'must be rediss:// (IAM over TLS) outside dev and test' }];
+  }
+  const issues: Issue[] = [];
+  for (const k of ['KV_USER', 'KV_CACHE_NAME'] as const)
+    if (!has(k)) issues.push({ path: k, message: 'is required with a rediss:// KV_URL' });
+  if (!has('AWS_REGION'))
+    issues.push({ path: 'AWS_REGION', message: 'is required with a rediss:// KV_URL' });
+  return issues;
 }
 
 function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
@@ -226,6 +259,7 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
     for (const k of GROUPS.workos)
       if (!has(k)) issues.push({ path: k, message: 'is required when AUTH_PROVIDER=workos' });
   }
+  issues.push(...kvIssues(cfg, has));
   if (cfg.DB_IAM_AUTH !== undefined && !has('AWS_REGION'))
     issues.push({ path: 'AWS_REGION', message: 'is required with DB_IAM_AUTH' });
   const usesAws =

@@ -46,6 +46,7 @@ Option 1.
 - Infra: `infra/src/constructs/cache.ts` (`Cache`). Stack outputs `KvEndpoint`, `KvCacheName` and `KvUser`; the secret `kv-key-secret` (32 random bytes) goes to the API task only.
 - The API connects with `createValkeyKvWithIam({ url: 'rediss://<KvEndpoint>:6379', keySecret, username: <KvUser>, refreshMs, token: iamTokenProvider({ cacheName, userId: <KvUser>, region }) })` (`apps/api/src/auth/kv-iam.ts`). Tokens last 15 minutes and are refreshed with `AUTH` every 10; connections live up to 12 hours and reconnect with a fresh token.
 - The Valkey user may run only the commands in `KV_COMMANDS`, on keys `ap:*`; the `default` user is disabled.
+- **Wired (T-810):** `apps/api/src/kv-wiring.ts` builds that client from `KV_URL`, `KV_KEY_SECRET`, `KV_USER` and `KV_CACHE_NAME` (infra sets them on the API task only), and main waits for the connection before it listens. Config refuses a non-TLS `KV_URL` outside dev and test.
 
 ## Unblocks
 
