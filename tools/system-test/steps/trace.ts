@@ -69,11 +69,16 @@ export function traceGaps(found: TraceFindings): string[] {
     gaps.push('application_events has no `approve` row with the approve trace id');
   if (!found.approveAudit.includes('application.approve'))
     gaps.push('audit_events has no `application.approve` row with the approve trace id');
-  if (found.acceptOutbox.length === 0)
-    gaps.push('outbox has no row with the accept trace id (the drafting workflow row)');
-  if (found.workflows.length === 0)
-    gaps.push('no dbos.workflow_status row joins an outbox row of either trace');
-  if (found.steps.length === 0) gaps.push('no recorded workflow step joins an outbox row');
+  if (!found.approveOutbox.some((r) => r.topic === 'application.approved'))
+    gaps.push('outbox has no `application.approved` row with the approve trace id');
+  for (const topic of ['workflow.draft', 'workflow.prepare_answers'])
+    if (!found.acceptOutbox.some((r) => r.topic === topic))
+      gaps.push(`outbox has no \`${topic}\` row with the accept trace id`);
+  const draft = found.acceptOutbox.find((r) => r.topic === 'workflow.draft');
+  if (draft && !found.workflows.includes(draft.key))
+    gaps.push('no dbos.workflow_status row for the `workflow.draft` outbox key');
+  if (draft && !found.steps.includes(draft.key))
+    gaps.push('no recorded workflow step for the `workflow.draft` outbox key');
   if (found.llmCalls === 0) gaps.push('llm_calls has no row with the accept trace id');
   return gaps;
 }
