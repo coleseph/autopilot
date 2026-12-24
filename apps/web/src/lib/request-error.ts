@@ -6,6 +6,7 @@
  * counter come in as arguments so a test can plant a secret in an error and read the line.
  */
 import { ERROR_CODES } from '@autopilot/contracts';
+import { newTraceId, traceIdFrom } from './trace.js';
 
 export type RouteType = 'render' | 'route' | 'action' | 'proxy';
 
@@ -40,7 +41,6 @@ export interface RequestErrorSink {
 
 const ROUTE_TYPES: readonly string[] = ['render', 'route', 'action', 'proxy'];
 const DIGEST = /^[\w-]{1,64}$/;
-const TRACEPARENT = /^00-([0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}$/;
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 
 /** `/review/[applicationId]` becomes `/review/:applicationId`: the log field takes no brackets. */
@@ -62,17 +62,9 @@ function header(headers: RequestErrorRequest['headers'], name: string): string |
   return Array.isArray(v) ? v[0] : v;
 }
 
-/** 32 hex characters from the Web Crypto API (Node's own crypto module is reserved for the client assertion). */
-function freshTraceId(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('');
-}
-
-/** The caller's trace id when it sent a W3C `traceparent`, else a fresh one. */
+/** The request's trace id (the proxy's `traceparent`), else a fresh one that joins nothing. */
 export function traceIdOf(headers: RequestErrorRequest['headers']): string {
-  const m = TRACEPARENT.exec(header(headers, 'traceparent') ?? '');
-  return m?.[1] ?? freshTraceId();
+  return traceIdFrom(header(headers, 'traceparent')) ?? newTraceId();
 }
 
 export function reportRequestError(

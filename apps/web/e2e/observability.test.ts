@@ -4,6 +4,7 @@
  * and no raw console output is left.
  */
 import type { ChildProcess } from 'node:child_process';
+import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { freePort, startServer, stdoutLines, waitFor } from './support/harness.js';
 
@@ -76,5 +77,58 @@ describe('server errors in a production build', () => {
     });
     // The start-up banner is printed before the server's own code runs; nothing else is.
     expect(raw.filter((l) => !/Next\.js|Local:|Network:|Ready|Starting|▲|✓/.test(l))).toEqual([]);
+  });
+});
+
+describe('one trace id per request', () => {
+  let api: Server;
+  let web: ChildProcess;
+  let webBase = '';
+  const sent: { path: string; traceparent: string | undefined }[] = [];
+
+  beforeAll(async () => {
+    api = createServer((req, res) => {
+      sent.push({
+        path: req.url ?? '',
+        traceparent: Array.isArray(req.headers.traceparent)
+          ? req.headers.traceparent[0]
+          : req.headers.traceparent,
+      });
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ audience: 'web', userId: 'trace-user', linkPending: false }));
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    const addr = api.address();
+    const apiPort = typeof addr === 'object' && addr ? addr.port : 0;
+    const port = await freePort();
+    webBase = `http://127.0.0.1:${String(port)}`;
+    web = startServer(port, {
+      AUTOPILOT_ENV: 'test',
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${String(apiPort)}`,
+    });
+    await waitFor(webBase);
+  }, 120_000);
+
+  afterAll(() => {
+    web.kill();
+    api.close();
+  });
+
+  it('T-817 AC 1: the error line and the API call of the same request share one trace id, and a browser traceparent is replaced', async () => {
+    const browser = `00-${'c'.repeat(32)}-${'d'.repeat(16)}-01`;
+    await fetch(`${webBase}/e2e-throw`, {
+      headers: { cookie: '__Host-ap_session=x', traceparent: browser },
+    });
+    const call = sent.find((s) => s.path === '/v1/auth/me');
+    const id = /^00-([0-9a-f]{32})-[0-9a-f]{16}-01$/.exec(call?.traceparent ?? '')?.[1];
+    expect(id, 'the API call carries a traceparent').toBeDefined();
+    expect(id).not.toBe('c'.repeat(32));
+    for (let i = 0; i < 100 && !stdoutLines(web).some((l) => l.includes('web_request_error')); i++)
+      await new Promise((r) => setTimeout(r, 100));
+    const line = stdoutLines(web)
+      .filter((l) => l.startsWith('{'))
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .find((l) => l.event === 'web_request_error');
+    expect(line?.traceId).toBe(id);
   });
 });
