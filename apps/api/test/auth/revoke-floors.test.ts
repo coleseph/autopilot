@@ -5,6 +5,7 @@
  * and pairings made after the floor work. A failed floor read keeps the last known floors.
  */
 import { createHash, randomBytes } from 'node:crypto';
+import { COOKIE } from '../../src/auth/cookies';
 import { describe, expect, it } from 'vitest';
 import { createFloorGate, NO_FLOORS, type Floors } from '../../src/auth/not-before';
 import { createPrincipalResolver } from '../../src/auth/principal';
@@ -64,7 +65,8 @@ describe('sessions floor', () => {
       stack.auth.provider.refreshSession(s.sid);
     const res = await me(stack, old);
     expect(res.statusCode).toBe(401);
-    expect(old.cookies.size).toBe(0);
+    // Every session cookie is cleared; the device cookie stays (T-510 CO-21 D7).
+    expect([...old.cookies.keys()]).toEqual([COOKIE.device]);
     expect(stack.auth.audit.events.map((e) => e.name)).toContain('auth.session.revoked_floor');
     stack.auth.advance(1_000);
     const fresh = new Jar();

@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'e43ea5a8098fd7719b781ffe529b3cacae330e3661f5ce19306d64552be6861a';
+export const REGISTER_HASH = '956d398d7ec32e84b501043379710fe86c251edc90fbaaf8c17fbe2d56bac76a';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'agent_actions.approved_at': { cls: 'S1', flags: '' },
@@ -138,11 +138,26 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'audit_events.id': { cls: 'S1', flags: '' },
   'audit_events.ip_hash': { cls: 'S2', flags: 'H' },
   'audit_events.reason': { cls: 'S1', flags: 'F' },
+  'audit_events.session_id': { cls: 'S1', flags: '' },
   'audit_events.target_id': { cls: 'S1', flags: '' },
   'audit_events.target_type': { cls: 'S1', flags: '' },
   'audit_events.trace_id': { cls: 'S1', flags: '' },
   'audit_events.updated_at': { cls: 'S1', flags: '' },
   'audit_events.user_id': { cls: 'S1', flags: '' },
+  'audit_export_cursor.after_created_at': { cls: 'S0', flags: '' },
+  'audit_export_cursor.after_id': { cls: 'S0', flags: '' },
+  'audit_export_cursor.created_at': { cls: 'S0', flags: '' },
+  'audit_export_cursor.id': { cls: 'S0', flags: '' },
+  'audit_export_cursor.last_sha256': { cls: 'S0', flags: '' },
+  'audit_export_cursor.seq': { cls: 'S0', flags: '' },
+  'audit_export_cursor.stream': { cls: 'S0', flags: '' },
+  'audit_export_cursor.updated_at': { cls: 'S0', flags: '' },
+  'audit_export_days.created_at': { cls: 'S0', flags: '' },
+  'audit_export_days.day': { cls: 'S0', flags: '' },
+  'audit_export_days.id': { cls: 'S0', flags: '' },
+  'audit_export_days.row_count': { cls: 'S0', flags: '' },
+  'audit_export_days.stream': { cls: 'S0', flags: '' },
+  'audit_export_days.updated_at': { cls: 'S0', flags: '' },
   'auto_attempts.application_id': { cls: 'S1', flags: '' },
   'auto_attempts.created_at': { cls: 'S1', flags: '' },
   'auto_attempts.expires_at': { cls: 'S1', flags: '' },
@@ -1100,6 +1115,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'usage_ledger.source_id': { cls: 'S1', flags: '' },
   'usage_ledger.updated_at': { cls: 'S1', flags: '' },
   'usage_ledger.user_id': { cls: 'S1', flags: '' },
+  'user_audit_salts.created_at': { cls: 'S0', flags: '' },
+  'user_audit_salts.id': { cls: 'S0', flags: '' },
+  'user_audit_salts.salt': { cls: 'S2', flags: 'N' },
+  'user_audit_salts.updated_at': { cls: 'S0', flags: '' },
+  'user_audit_salts.user_id': { cls: 'S1', flags: '' },
   'user_settings.created_at': { cls: 'S1', flags: '' },
   'user_settings.default_autonomy': { cls: 'S1', flags: '' },
   'user_settings.id': { cls: 'S1', flags: '' },
@@ -1132,4 +1152,13 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'voice_profile.style_features': { cls: 'S1', flags: 'F' },
   'voice_profile.updated_at': { cls: 'S1', flags: '' },
   'voice_profile.user_id': { cls: 'S1', flags: '' },
+  'worker_slots.created_at': { cls: 'S0', flags: '' },
+  'worker_slots.holder': { cls: 'S0', flags: '' },
+  'worker_slots.last_seen_at': { cls: 'S0', flags: '' },
+  'worker_slots.lease_id': { cls: 'S0', flags: '' },
+  'worker_slots.lease_until': { cls: 'S0', flags: '' },
+  'worker_slots.role': { cls: 'S0', flags: '' },
+  'worker_slots.slot': { cls: 'S0', flags: '' },
+  'worker_slots.swept_at': { cls: 'S0', flags: '' },
+  'worker_slots.updated_at': { cls: 'S0', flags: '' },
 };

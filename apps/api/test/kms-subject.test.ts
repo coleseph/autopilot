@@ -33,8 +33,11 @@ import { scan, type Site } from './kms-subject-scan';
  *  - fresh: the user just created by this process.
  *  - bound: the id lives inside the key or reference (`UserKey`, `FieldRef`), whose own site is
  *    registered; this call can only use the user the key was made for.
+ *  - guard: the CO-19 subject guard (routing/subject.ts) forwards its caller's own arguments
+ *    unchanged, after refusing any user other than the request's subject. Callers are the sites
+ *    registered here, so the guard adds no user id of its own.
  */
-type Source = 'principal' | 'verified' | 'row' | 'fresh' | 'bound';
+type Source = 'principal' | 'verified' | 'row' | 'fresh' | 'bound' | 'guard';
 
 const R = (source: Source, why: string) => ({ source, why });
 const REGISTRY: Record<string, { source: Source; why: string }> = {
@@ -143,6 +146,28 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     R('row', 'the connection row’s own user id (refreshTokenRef(c.userId, c.id))'),
   'packages/inbox/src/gmail/worker.ts::createGmailWorker>disconnect>refresh::CredentialOpener.decrypt':
     R('row', 'the connection row’s own user id'),
+  'apps/api/src/routing/subject.ts::subjectBoundKms>generateDataKey::KeyManagementService.generateDataKey':
+    R('guard', 'forwards the context after checking its user_id is the request subject'),
+  'apps/api/src/routing/subject.ts::subjectBoundKms>encrypt::KeyManagementService.encrypt': R(
+    'guard',
+    'forwards the context after checking its user_id is the request subject',
+  ),
+  'apps/api/src/routing/subject.ts::subjectBoundKms>decrypt::KeyManagementService.decrypt': R(
+    'guard',
+    'forwards the context after checking its user_id is the request subject',
+  ),
+  'apps/api/src/routing/subject.ts::get::UserKeyring.get': R(
+    'guard',
+    'forwards userId after checking it is the request subject',
+  ),
+  'apps/api/src/routing/subject.ts::provision::UserKeyring.provision': R(
+    'guard',
+    'forwards userId after checking it is the request subject',
+  ),
+  'apps/api/src/routing/subject.ts::rewrap::UserKeyring.rewrap': R(
+    'guard',
+    'forwards userId after checking it is the request subject',
+  ),
   'packages/db/src/codecs/encrypted.ts::encryptField::UserKey.encrypt': R(
     'bound',
     'the field ref’s user must equal the key’s user (UserKey refuses another user’s ref)',

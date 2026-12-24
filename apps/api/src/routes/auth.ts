@@ -28,6 +28,14 @@ import { deviceLabel, ipPrefix } from '../auth/audit.js';
 import { COOKIE, hmac, safeEqual, signPayload, verifyPayload } from '../auth/cookies.js';
 import { completePairing, refresh, revokeDevice, startPairing } from '../auth/extension-tokens.js';
 import { assertNotLocked, recordFailure, RULES } from '../auth/lockout.js';
+import {
+  deviceBrowser,
+  deviceCookie,
+  deviceHash,
+  deviceOs,
+  newDeviceId,
+  presentedDeviceId,
+} from '../auth/devices.js';
 import { decideLink } from '../auth/linking.js';
 import type { AuthServices } from '../auth/services.js';
 import {
@@ -61,6 +69,47 @@ function webActor(principal: Principal | null): StepUpActor {
 }
 
 const methodLabel = (m: AuthMethod): AuthMethod => m;
+
+interface DeviceCtx {
+  readonly cookies: Readonly<Record<string, string | undefined>>;
+  readonly userAgent: string;
+  readonly ip: string;
+  readonly traceId: string;
+  setCookie(name: string, value: string, options?: { maxAgeSeconds?: number }): void;
+}
+
+/**
+ * T-510 CO-21 (docs/design/T-510-new-device.md D1, D3, D6). A missing, malformed or unknown device
+ * cookie counts as new. The cookie is (re)set on every successful callback so its 400 days restart.
+ */
+async function recordDevice(
+  svc: AuthServices,
+  ctx: DeviceCtx,
+  who: { userId: string; signUp: boolean; sid: string },
+): Promise<void> {
+  const deviceId = presentedDeviceId(ctx.cookies[COOKIE.device]) ?? newDeviceId();
+  const kind = await svc.devices.recordSignIn({
+    userId: who.userId,
+    deviceHash: deviceHash(svc.secrets.deviceKey, who.userId, deviceId),
+    signUp: who.signUp,
+    browser: deviceBrowser(ctx.userAgent),
+    os: deviceOs(ctx.userAgent),
+    now: new Date(svc.now()),
+  });
+  const c = deviceCookie(deviceId);
+  ctx.setCookie(c.name, c.value, c.options);
+  if (kind === 'known') return;
+  await svc.audit.record({
+    name: 'auth.device.new',
+    userId: who.userId,
+    traceId: ctx.traceId,
+    subjectId: who.sid,
+    ip: ipPrefix(ctx.ip),
+    userAgent: deviceLabel(ctx.userAgent),
+    outcome: 'ok',
+    detail: kind,
+  });
+}
 
 export function registerAuthRoutes(app: FastifyInstance): void {
   const s = (): AuthServices => app.autopilot.auth;
@@ -133,11 +182,15 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       if (link.kind === 'refuse') return failure('link_unverified_email');
       let userId = await svc.identities.findUserId(result.user.id);
       if (state.su !== undefined && userId !== state.su) return failure('step_up_wrong_user');
+      // D3: only the callback that creates the user row is a sign-up; zero known devices is not.
+      const signUp = userId === null;
       userId ??= await svc.identities.createUser({
         providerUserId: result.user.id,
         email: result.user.email,
       });
       const sid = result.session.sid;
+      // T-510 CO-21: every check has passed; record the browser before any session cookie is set.
+      await recordDevice(svc, ctx, { userId, signUp, sid });
       ctx.setCookie(COOKIE.session, result.sealedSession, { maxAgeSeconds: SESSION_ABSOLUTE_S });
       const linkPending = link.kind === 'pending_confirmation';
       if (linkPending) await svc.identities.setLinkPending(userId, true);

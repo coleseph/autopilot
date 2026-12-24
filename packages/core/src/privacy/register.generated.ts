@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '742f3c8b4d4827f771044e9138b516612ecc6d9f4ec354572ee5d9765454f00f';
+export const REGISTER_HASH = '51d5a96c464b09a4a19f07192d85bbe3a1a8c2bd43f20190791da196781768f3';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -4914,6 +4914,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: 'H',
       },
       {
+        name: 'session_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -5049,6 +5054,58 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'last_error_code',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'worker_slots',
+    owner: 'system',
+    retention: 'kept (a handful of rows per worker role)',
+    columns: [
+      {
+        name: 'role',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'slot',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'holder',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_until',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'swept_at',
         cls: 'S0',
         flags: '',
       },
@@ -6247,6 +6304,122 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'trace_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'user_audit_salts',
+    owner: 'system',
+    retention: 'deleted with the user (cascade)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'salt',
+        cls: 'S2',
+        flags: 'N',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'audit_export_cursor',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'stream',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'seq',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'after_created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'after_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_sha256',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'audit_export_days',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'stream',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'day',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'row_count',
         cls: 'S0',
         flags: '',
       },

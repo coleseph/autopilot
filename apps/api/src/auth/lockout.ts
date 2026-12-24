@@ -24,7 +24,7 @@ export function lockSeconds(level: number): number {
 }
 
 const keyFor = (s: AuthServices, rule: LimitRule, subject: string) =>
-  `${rule.scope}:${hmac(s.secrets.counterKey, subject)}`;
+  `${rule.scope}:${hmac(s.secrets.lockoutKey, subject)}`;
 
 /** Throws rate_limited while the subject is locked. Call before doing the work. */
 export async function assertNotLocked(

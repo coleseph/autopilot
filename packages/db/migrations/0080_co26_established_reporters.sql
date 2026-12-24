@@ -22,7 +22,7 @@ CREATE FUNCTION app_user_is_established(p_user uuid) RETURNS boolean
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
   SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
-  SET app.match_fanout = '' SET app.ops_metrics = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
 AS $$
   SELECT coalesce(
     (SELECT min(o."created_at") < now() - interval '14 days' AND count(*) >= 10
@@ -40,7 +40,7 @@ CREATE OR REPLACE FUNCTION app_posting_report_count() RETURNS trigger
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
   SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
-  SET app.match_fanout = '' SET app.ops_metrics = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
 AS $$
 DECLARE
   est integer := CASE WHEN app_user_is_established(NEW."user_id") THEN 1 ELSE 0 END;

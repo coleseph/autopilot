@@ -84,12 +84,15 @@ export const NOTIFICATION_KINDS = [
   'billing_blocked',
   /** T-732 §6: approved applications wait on the user's computer. Counts only. */
   'ready_on_computer',
+  /** T-510 CO-21: a sign-in from a browser this account has not used before. Always on, urgent. */
+  'new_sign_in',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 /** Account messages the user cannot turn off. */
 export const ACCOUNT_NOTIFICATION_KINDS: readonly NotificationKind[] = [
   'export_ready',
   'billing_blocked',
+  'new_sign_in',
 ];
 export const isAccountKind = (k: NotificationKind): boolean =>
   ACCOUNT_NOTIFICATION_KINDS.includes(k);
@@ -104,6 +107,7 @@ export const DEFAULT_NOTIFICATION_CHANNELS: Readonly<
   export_ready: { email: true, push: false },
   billing_blocked: { email: true, push: false },
   ready_on_computer: { email: false, push: true },
+  new_sign_in: { email: true, push: false },
 };
 export const DEFAULT_QUIET_HOURS = { enabled: true, start: '22:00', end: '07:00' } as const;
 export const DEFAULT_DIGEST_HOUR = 8;
