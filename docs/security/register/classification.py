@@ -62,6 +62,9 @@ table("users", "Identity", "user", "T-101", KEEP, [
     ("auth_link_pending", "S1", "", "true while an identity link awaits user confirmation (T-103 S4)"),
     ("deleted_at", "S1"),
     ("last_active_at", "S1", "", "UTC day of the last authenticated request, written at most once a day (T-705)"),
+    ("ai_consent", "S1", "", "granted | declined | null (never asked); the gateway refuses user calls unless granted at the current version (T-924)"),
+    ("ai_consent_version", "S1", "", "version of the disclosure the answer was given to (packages/contracts ai-consent.generated.ts)"),
+    ("ai_consent_at", "S1", "", "when the current answer was given; the history is ai_consent.* rows in audit_events"),
     ("created_at", "S1"), ("updated_at", "S1")],
     note="Contact fields are fill-plan inputs; tailoring prompts use placeholders, not values.")
 table("user_settings", "Identity", "user", "T-101", KEEP, U(

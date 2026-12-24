@@ -30,7 +30,13 @@ export interface TailorDeps {
 }
 
 export type TailorNeedsYouReason =
-  'job_not_found' | 'no_citable_facts' | 'model_refused' | 'over_budget' | 'model_failed';
+  | 'job_not_found'
+  | 'no_citable_facts'
+  | 'model_refused'
+  | 'over_budget'
+  | 'model_failed'
+  /** T-924: the user has not allowed AI use at the current version (or withdrew). Not retried. */
+  | 'ai_consent_required';
 
 export type TailorOutcome =
   | {
@@ -90,6 +96,8 @@ async function run(
   try {
     result = await deps.gateway.run(tailorResume, { userId: req.userId }, input);
   } catch (err) {
+    if (isLlmError(err, 'consent_required'))
+      return { kind: 'needs_you', reason: 'ai_consent_required' };
     if (isLlmError(err, 'refused')) return { kind: 'needs_you', reason: 'model_refused' };
     if (isLlmError(err, 'over_budget') || isLlmError(err, 'budget_unavailable')) {
       return { kind: 'needs_you', reason: 'over_budget' };

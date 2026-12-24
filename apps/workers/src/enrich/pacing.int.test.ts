@@ -4,6 +4,7 @@
  * cannot cover one job, never paces a profile upgrade, and emits enrich.backlog and the spend
  * forecast without ever failing the pass.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   ensureJobSources,
   importTitleCatalog,
@@ -155,7 +156,11 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment pacing and forecast (T-7
     await addJobs(3, 'starved');
     const t = transport();
     const log = capture();
-    const gateway = createGateway({ transport: t, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: t,
+      ledger: createMemoryLedger(),
+    });
     const s = await runEnrichPass(
       { data, gateway, pacing: { limits: limits(50_000), log } },
       { enrichAll: true },
@@ -172,7 +177,11 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment pacing and forecast (T-7
   it('sizes the claim to 80% of what is left over the worst case of a job', async () => {
     // 400,000 left on each route and a worst case near 90,000 per job: floor(320,000 / ~90,000) = 3.
     const t = transport();
-    const gateway = createGateway({ transport: t, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: t,
+      ledger: createMemoryLedger(),
+    });
     const s = await runEnrichPass(
       { data, gateway, pacing: { limits: limits(400_000), log: capture() } },
       { enrichAll: true },
@@ -186,7 +195,11 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment pacing and forecast (T-7
     await addJobs(5, 'drain');
     await spend('extractRequirements', 390_000);
     const t = transport();
-    const gateway = createGateway({ transport: t, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: t,
+      ledger: createMemoryLedger(),
+    });
     const s = await runEnrichPass(
       { data, gateway, pacing: { limits: limits(400_000), log: capture() } },
       { enrichAll: true },
@@ -196,7 +209,11 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment pacing and forecast (T-7
 
   it('never paces a profile upgrade (only), even with the budget spent', async () => {
     const log = capture();
-    const gateway = createGateway({ transport: transport(), ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: transport(),
+      ledger: createMemoryLedger(),
+    });
     const ids = (
       await tdb.pool.query<{ id: string }>(
         "SELECT id FROM jobs WHERE enrich_status = 'pending' LIMIT 2",
@@ -212,7 +229,11 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment pacing and forecast (T-7
 
   it('emits the spend forecast and its share of the limit per route after a regular pass', async () => {
     const log = capture();
-    const gateway = createGateway({ transport: transport(), ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: transport(),
+      ledger: createMemoryLedger(),
+    });
     await runEnrichPass(
       { data, gateway, pacing: { limits: limits(10_000_000), log } },
       { enrichAll: true, limit: 1 },
@@ -227,7 +248,11 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment pacing and forecast (T-7
 
   it('fails closed without failing: an unreadable budget claims nothing and says so', async () => {
     const log = capture();
-    const gateway = createGateway({ transport: transport(), ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: transport(),
+      ledger: createMemoryLedger(),
+    });
     const broken = {
       ...data,
       withSystemTx: (...a: Parameters<DataAccess['withSystemTx']>) =>

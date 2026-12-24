@@ -56,8 +56,21 @@ export const authMe = defineContract({
     linkPending: z.boolean(),
     /** The profile first name for the shell label; absent when the provider has none. */
     displayName: z.string().min(1).max(60).optional(),
+    /**
+     * AI consent (T-924). `ask` is true when the user has no answer or answered an older disclosure:
+     * the client shows the consent sheet once. `aiAllowed` is the flag every AI feature reads: a
+     * grant at the current version.
+     */
+    aiConsent: z.object({
+      ask: z.boolean(),
+      answer: z.enum(['granted', 'declined']).nullable(),
+      version: z.number().int().min(1),
+    }),
+    aiAllowed: z.boolean(),
   }),
   auth: { kind: 'authenticated', audiences: ['web', 'extension', 'mobile'] },
+  // externalIo (T-103, #493): the auth stores open their own transactions, so no route transaction
+  // may be open around the handler. It reads the AI consent answer in its own short transaction.
   externalIo: true,
   // Its own class (T-801): the web server looks the session up on every page render and action.
   rateLimit: 'session',

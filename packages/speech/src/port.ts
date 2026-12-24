@@ -41,6 +41,36 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const JOB_ID = new RegExp(`^stt-(${UUID})$`);
 const AUDIO_KEY = new RegExp(`^users/${UUID}/audio/${UUID}$`);
 
+/**
+ * Consent to AI data use (T-924 D4), the same shape as the gateway's port so one database-backed
+ * implementation serves both. Amazon Transcribe is a third-party AI provider: `start` sends a
+ * user's audio, so the adapter refuses unless this says the user granted at the current version.
+ */
+export interface SttConsentPort {
+  isGranted(userId: string): Promise<boolean>;
+}
+
+/** The user has not allowed AI use at the current version: nothing was sent to the provider. */
+export class SttConsentError extends Error {
+  readonly code = 'consent_required' as const;
+  constructor() {
+    super('the user has not allowed AI use at the current version');
+    this.name = 'SttConsentError';
+  }
+}
+
+const AUDIO_KEY_USER = new RegExp(`^users/(${UUID})/audio/${UUID}$`);
+
+/** The user id inside an audio object key, or null when the key is not one of ours. */
+export const audioKeyUser = (key: string): string | null => AUDIO_KEY_USER.exec(key)?.[1] ?? null;
+
+/** Throws `SttConsentError` unless the audio's owner granted. Called by `start`, after the input checks. */
+export async function requireSttConsent(port: SttConsentPort, key: string): Promise<void> {
+  const user = audioKeyUser(key);
+  if (user === null) throw new SttInputError('audio object must be under users/<uuid>/audio/');
+  if (!(await port.isGranted(user))) throw new SttConsentError();
+}
+
 export class SttInputError extends Error {
   constructor(message: string) {
     super(message);

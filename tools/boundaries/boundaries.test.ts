@@ -84,6 +84,11 @@ describe('dependency-cruiser boundary rules', () => {
     expect(cruise('bad').out).toContain('gmail-role-imports-no-hostile-web-parsers');
   });
 
+  it('fails when production code imports the consent test doubles, and lets tests do it (T-924)', () => {
+    expect(cruise('bad').out).toContain('ai-consent-test-double-only-in-tests');
+    expect(cruise('good').status).toBe(0);
+  });
+
   it('fails when the extension reaches the submit step or server packages (T-408)', () => {
     expect(cruise('bad').out).toContain('extension-never-submits');
   });
