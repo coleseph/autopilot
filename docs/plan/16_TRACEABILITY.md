@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 30 | 6 | 38 |
-| all | 395 | 54 | 6 | 335 |
+| 8 | 74 | 31 | 6 | 37 |
+| all | 395 | 55 | 6 | 334 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -927,7 +927,7 @@ goes up (`tools/plan/trace-baseline.json`).
 | Criterion | Text | Checked by |
 | --- | --- | --- |
 | T-805 AC 1 | `enqueueOutbox` and `transition` do not compile without a trace origin; no production call passes a null trace id (grep test) | **untraced** |
-| T-805 AC 2 | For the system journey, one query by trace id returns the API request, the outbox row, the workflow steps, the llm_calls rows and the appli… | **untraced** |
+| T-805 AC 2 | For the system journey, one query by trace id returns the API request, the outbox row, the workflow steps, the llm_calls rows and the appli… | `tools/system-test/journey.system.test.ts` 8b. one trace id finds the accept and the approve everywhere they went (T-805 AC 2)<br>`tools/system-test/steps/trace.test.ts` trace step (T-805 AC 2) > finds nothing missing when every store holds the trace ids |
 | T-805 AC 3 | Every audit event written from a web request has trace_id and session_id | **untraced** |
 | T-805 AC 4 | The web server sends traceparent on every API call and the API adopts it | **untraced** |
 
