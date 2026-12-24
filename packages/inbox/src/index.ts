@@ -4,3 +4,4 @@ export * from './filters/lexicons.js';
 export * from './classifier/index.js';
 export * from './gmail/index.js';
 export * from './scheduling/index.js';
+export * from './outcomes/index.js';

@@ -20,6 +20,7 @@ Ways the product itself could be misused, by users or through users, with the co
 | [AB-14](#ab-14) | Harvesting recruiter and employee contact data | T-604, T-210 |
 | [AB-15](#ab-15) | Account takeover to steal sensitive profile data | T-103, T-210, T-206 |
 | [AB-16](#ab-16) | Poisoning shared caches | T-205, T-405 |
+| [AB-17](#ab-17) | Moving someone's application with a same-vendor email | T-728 |
 
 ## AB-01
 
@@ -180,3 +181,13 @@ Ways the product itself could be misused, by users or through users, with the co
 - **Controls:** Per-user answers never change global mappings directly; global promotion needs review or k >= 5 distinct established accounts; risky intents never auto-promoted.
 - **Owner items:** T-205, T-405
 - **Detection signal:** Mapping proposals that contradict the lexicon.
+
+## AB-17
+
+**Moving someone's application with a same-vendor email**
+
+- **Actor and goal:** An attacker who can send authenticated mail from a real ATS vendor domain (their own Greenhouse, Lever or Ashby account) names the user's company to fake a rejection or an interview.
+- **How:** Sends a rejection from a trial ATS tenant with the target company in the display name.
+- **Controls:** Only one exact post-submit match moves anything (docs/design/T-728-email-outcomes.md); a company conflict between display name and subject is no match; every move notifies the user with a 30-day undo; nothing outward ever happens.
+- **Owner items:** T-728
+- **Detection signal:** Email-outcome moves the user undoes.
