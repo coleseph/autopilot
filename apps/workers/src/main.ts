@@ -8,7 +8,7 @@
  */
 import { ConfigError, EXIT_CONFIG, formatConfigError } from '@autopilot/config';
 import { installEgressGuard } from '@autopilot/ats-core/egress';
-import { initMetrics, installCrashHandlers } from '@autopilot/observability';
+import { initMetrics, initTracing, installCrashHandlers } from '@autopilot/observability';
 import { pathToFileURL } from 'node:url';
 import { composeWorker } from './runtime/compose-process.js';
 import { WorkerCompositionError, type WorkerClients } from './runtime/boot-context.js';
@@ -51,6 +51,9 @@ export async function main(
   const egress = installEgressGuard({ extraAllowedHosts: WORKER_EGRESS_HOSTS });
   const composed = composeWorker(cfg, clients);
   // T-718: worker metrics go out as EMF lines; the last interval is flushed on stop.
+  // T-805: real spans in every process, so every write can take its trace id from one. Spans are
+  // exported only once a collector is configured (T-817); until then they are not sent anywhere.
+  const tracing = initTracing({ service: 'workers', version: process.env['APP_VERSION'] ?? 'dev' });
   const meters = initMetrics({
     mode: cfg.METRICS_EXPORT ?? (cfg.ENV === 'staging' || cfg.ENV === 'prod' ? 'emf' : 'none'),
     service: 'workers',
@@ -63,6 +66,7 @@ export async function main(
     onClose: async () => {
       await meters.forceFlush().catch(() => undefined);
       await meters.shutdown();
+      await tracing.shutdown().catch(() => undefined);
       await composed.close();
       egress.uninstall();
     },

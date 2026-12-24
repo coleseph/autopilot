@@ -7,7 +7,7 @@
  */
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { TraceCarrierPayloadSchema } from '@autopilot/contracts';
-import { injectCarrier, withExtractedContext, type TraceCarrier } from '@autopilot/observability';
+import { injectCarrier, withWorkflowTrace, type TraceCarrier } from '@autopilot/observability';
 import { z } from 'zod';
 import { workflowRuns } from '../runtime/metrics.js';
 
@@ -60,7 +60,7 @@ export function defineWorkflow<S extends z.ZodObject>(
   const registered = DBOS.registerWorkflow(
     async (envelope: Envelope<z.infer<S>>) => {
       const parsed = envelopeSchema.parse(envelope) as Envelope<z.infer<S>>;
-      return withExtractedContext(parsed.trace, `workflow ${name}`, () =>
+      return withWorkflowTrace(parsed.trace, `workflow ${name}`, DBOS.workflowID ?? name, () =>
         countedRun(name, () => body(parsed.input)),
       );
     },

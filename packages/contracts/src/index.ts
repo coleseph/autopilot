@@ -48,3 +48,4 @@ export * from './sources';
 export * from './lanes';
 export * from './gmail-disclosure';
 export * from './schedule';
+export * from './trace';
