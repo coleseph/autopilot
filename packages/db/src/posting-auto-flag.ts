@@ -127,3 +127,18 @@ export function notAutoFlagged(alias: string): SQL {
   return sql`NOT EXISTS (SELECT 1 FROM posting_report_flags paf
     WHERE paf.job_id = ${sql.raw(alias)}.id AND paf.auto_flagged_at IS NOT NULL AND paf.auto_cleared_at IS NULL)`;
 }
+
+/**
+ * True while the application's posting is hidden by the automatic scam flag (flagged and not
+ * cleared by a reviewer). Call inside the user's own transaction: an application the caller does
+ * not own is invisible under RLS and reads as false, so this never leaks another user's job.
+ */
+export async function applicationPostingFlagged(tx: Tx, applicationId: string): Promise<boolean> {
+  const res = await tx.execute<{ flagged: boolean }>(sql`
+    SELECT EXISTS (
+      SELECT 1 FROM applications a
+        JOIN posting_report_flags paf ON paf.job_id = a.job_id
+       WHERE a.id = ${applicationId}
+         AND paf.auto_flagged_at IS NOT NULL AND paf.auto_cleared_at IS NULL) AS flagged`);
+  return res.rows[0]?.flagged === true;
+}

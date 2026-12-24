@@ -100,6 +100,8 @@ export interface PipelineApplication {
   readonly strengthParts: readonly StrengthPart[];
   readonly timeline: readonly TimelineEntry[];
   readonly emails: readonly LinkedEmail[];
+  /** CO-16: the posting is under review; the page says so and offers no way to fill it. */
+  readonly postingUnderReview: boolean;
 }
 
 export function columnOf(state: ApplicationState): PipelineColumn {

@@ -39,6 +39,7 @@ import { applications, jobs } from '@autopilot/db';
 import { writeAudit } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
 import type { UserTx } from '../deps';
+import { assertPostingNotFlagged } from '../applications/posting-flagged';
 import { planInTx } from '../fill/plan';
 import { snapshotSubmittedApplication } from '../fill/snapshot';
 import type {
@@ -83,6 +84,7 @@ async function assertFillable(tx: Tx, applicationId: string): Promise<void> {
   if (!FILLABLE.includes(row.state)) throw notReady(row.state, applicationId);
   if (row.state === 'approved' && !(await approvalIsCurrent(tx, applicationId)))
     throw notReady('approval_stale');
+  await assertPostingNotFlagged(tx, applicationId);
 }
 /** Presign lifetime for a resume the extension fetches immediately (watchdog, #189). */
 export const EXTENSION_FILE_TTL_SECONDS = 90;
@@ -204,6 +206,7 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
         findApplicationForPosting(db(t), userId, posting),
       );
       if (found === null) throw new AppError('not_found', 'No application for this page');
+      await opts.db.withUserTx(userId, (t) => assertPostingNotFlagged(db(t), found.id));
       if (!FILLABLE.includes(found.state)) throw notReady(found.state, found.id);
       if (found.state === 'approved') {
         const revised = await opts.db.withUserTx(userId, async (t) => {
