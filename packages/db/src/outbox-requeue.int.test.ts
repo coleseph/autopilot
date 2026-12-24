@@ -9,7 +9,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase } from './client.js';
 import { withSupportTx, type SupportTx } from './support.js';
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
-
 const pgCode = (err: unknown): string | undefined => {
   for (let e: unknown = err, i = 0; e !== null && e !== undefined && i < 4; i += 1) {
     const c = (e as { code?: unknown }).code;
@@ -18,6 +17,8 @@ const pgCode = (err: unknown): string | undefined => {
   }
   return undefined;
 };
+
+const TRACE = 'c'.repeat(32);
 
 describe.skipIf(DATABASE_URL === undefined)('T-711 dead outbox requeue (support console)', () => {
   let tdb: TestDatabase;
@@ -28,7 +29,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-711 dead outbox requeue (support 
   const gone = randomUUID();
 
   const as = <T>(staffId: string, fn: (tx: SupportTx) => Promise<T>) =>
-    withSupportTx(createDatabase(pool), { staffId, traceId: 'trace-requeue' }, fn);
+    withSupportTx(createDatabase(pool), { staffId, traceId: TRACE }, fn);
   const dead = async (code = 'boom') => {
     const r = await pool.query<{ id: string }>(
       `INSERT INTO outbox (user_id, topic, payload, idempotency_key, status, attempts, last_error_code, lease_id)
@@ -142,7 +143,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-711 dead outbox requeue (support 
         target_type: 'outbox',
         target_id: id,
         reason: 'support_ticket',
-        trace_id: 'trace-requeue',
+        trace_id: TRACE,
       },
     ]);
     const end = Date.now() + 3000;

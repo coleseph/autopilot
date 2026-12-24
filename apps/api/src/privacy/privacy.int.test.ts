@@ -7,9 +7,12 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { createPrivacyService, GRACE_DAYS } from './service';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('privacy service (T-210)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;

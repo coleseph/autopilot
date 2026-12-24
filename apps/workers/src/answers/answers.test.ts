@@ -3,6 +3,7 @@
  * transport. Covers AC 1 layer 3 (a risky intent makes zero gateway calls), AC 2 (a ready composed
  * answer carries fact ids), retry with issue codes only, and a needs-you suggestion on failure.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   RiskyComposeError,
@@ -17,10 +18,13 @@ import {
   type TransportRequest,
   type TransportResponse,
 } from '@autopilot/llm-gateway';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { composeFreeText, type ComposeInput } from './compose.js';
 import { prepareAnswers, type PrepContext, type PrepField } from './prepare.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const F1 = '11111111-1111-4111-8111-111111111111';
 const FACTS: CitableFact[] = [
   {
@@ -250,7 +254,7 @@ describe('prepareAnswers', () => {
         save: (r) => Promise.resolve(void rows.push(r)),
         raise: (i) => Promise.resolve(void raised.push(i)),
       },
-      { userId: 'u1', applicationId: 'a1', fields, ctx: CTX },
+      { userId: 'u1', applicationId: 'a1', trace: testTraceOrigin(), fields, ctx: CTX },
     );
     expect(summary).toEqual({
       fields: 5,

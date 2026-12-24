@@ -22,6 +22,8 @@ Always:
 - write the failing test first for bug fixes
 - stage files by explicit path; commit as `T-xxx: summary`
 - use expand/contract migrations; never edit a merged migration
+- land a PR with `pnpm merge:prep --queue`; never renumber migrations or merge by hand (docs/runbooks/merge-queue.md)
+- when an existing test, limit or gate has to change, say why under `## Test changes` in the PR
 
 ## Commands
 

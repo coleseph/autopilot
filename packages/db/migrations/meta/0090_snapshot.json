@@ -1,5 +1,5 @@
 {
-  "id": "922f4679-b661-47a8-ae94-e42393f9f38f",
+  "id": "31bdac27-5546-4a91-94fc-ba77248f960a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6903,6 +6903,10 @@
         "application_events_to_state_ck": {
           "name": "application_events_to_state_ck",
           "value": "\"application_events\".\"to_state\" in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'approved', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')"
+        },
+        "application_events_trace_id_w3c": {
+          "name": "application_events_trace_id_w3c",
+          "value": "\"application_events\".\"trace_id\" IS NULL OR \"application_events\".\"trace_id\" ~ '^[0-9a-f]{32}$'"
         }
       },
       "isRLSEnabled": false
@@ -11714,7 +11718,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "audit_events_trace_id_w3c": {
+          "name": "audit_events_trace_id_w3c",
+          "value": "\"audit_events\".\"trace_id\" IS NULL OR \"audit_events\".\"trace_id\" ~ '^[0-9a-f]{32}$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.audit_export_cursor": {
@@ -13324,7 +13333,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "llm_calls_trace_id_w3c": {
+          "name": "llm_calls_trace_id_w3c",
+          "value": "\"llm_calls\".\"trace_id\" IS NULL OR \"llm_calls\".\"trace_id\" ~ '^[0-9a-f]{32}$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.llm_reservations": {
@@ -13998,6 +14012,16 @@
           "primaryKey": false,
           "notNull": false
         },
+        "trace_id": {
+          "name": "trace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "substring(\"payload\" -> 'trace' ->> 'traceparent' FROM 4 FOR 32)",
+            "type": "stored"
+          }
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -14025,6 +14049,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "outbox_trace_id_idx": {
+          "name": "outbox_trace_id_idx",
+          "columns": [
+            {
+              "expression": "trace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "trace_id IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

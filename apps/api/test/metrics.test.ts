@@ -54,6 +54,8 @@ describe('per-route request metrics (T-718 AC 1)', () => {
       expiresAt: auth.now() + 86_400_000,
     });
     for (const u of [USER_A, USER_B]) auth.provider.factors.set(`idp-${u}`, [{ id: 'totp-1' }]);
+    // A phone's session routes find the provider user through the identity store (T-906).
+    for (const u of [USER_A, USER_B]) auth.identities.byProvider.set(`idp-${u}`, u);
     app = await testApp({ auth: auth.services }, {});
   });
   afterAll(async () => {

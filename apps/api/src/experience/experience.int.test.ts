@@ -1,4 +1,5 @@
 /** T-203 resume import and experience bank API against real Postgres 16 (RLS, outbox in the same transaction). Skipped when DATABASE_URL is unset. */
+import { originIt } from '@autopilot/observability/testing';
 import { randomUUID } from 'node:crypto';
 import { ImportKeyService, LocalKms, UserKey } from '@autopilot/crypto';
 import { encryptField, resumeTextRef, type DataAccess } from '@autopilot/db';
@@ -9,10 +10,12 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { testDeps } from '../../test/helpers';
 import { buildApp } from '../app';
 import { createExperienceService, importOutboxKey } from './service';
+
+const it = originIt(vitestIt);
 
 const A = randomUUID();
 const B = randomUUID();
@@ -77,6 +80,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import API (real Postg
                     userId: h['x-test-user'],
                     audience: 'web',
                     csrfToken: 'csrf-1',
+                    sid: 'sid-experience',
                     authTime: Math.floor(Date.now() / 1000),
                   }
                 : null,
@@ -110,7 +114,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import API (real Postg
       [importOutboxKey(created.id)],
     );
     expect(outbox.rows).toEqual([
-      { topic: 'workflow.resume_import', payload: { importId: created.id, userId: A }, user_id: A },
+      {
+        topic: 'workflow.resume_import',
+        payload: {
+          importId: created.id,
+          userId: A,
+          trace: {
+            traceparent: expect.stringMatching(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/) as string,
+          },
+        },
+        user_id: A,
+      },
     ]);
 
     const got = await call(A, 'GET', `/v1/experience/imports/${created.id}`);

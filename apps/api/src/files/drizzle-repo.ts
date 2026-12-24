@@ -1,3 +1,4 @@
+import { currentOrigin } from '@autopilot/observability';
 import { enqueueOutbox, files, type DataAccess, type Tx } from '@autopilot/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { FileRow, FilesRepo } from './ports';
@@ -51,6 +52,7 @@ export function createDrizzleFilesRepo(data: DataAccess): FilesRepo {
           userId,
           topic: 'files.scan',
           payload: { fileId, userId },
+          trace: currentOrigin(),
           idempotencyKey: `files.scan:${fileId}`,
         });
         return true;

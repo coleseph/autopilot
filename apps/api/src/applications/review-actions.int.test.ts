@@ -3,6 +3,8 @@
  * the server, an approval covers exactly the draft the user saw, and every action is idempotent on
  * its client key, audited, and invisible to other users.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
 import { AppError } from '@autopilot/contracts';
 import { approvalIsCurrent, saveApplicationDraft, type DataAccess } from '@autopilot/db';
 import {
@@ -12,8 +14,10 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { createApplicationsService } from './service';
+
+const it = originIt(vitestIt);
 
 const TERMS = JSON.stringify({
   v: 1,
@@ -96,6 +100,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-708 review actions', () => {
     await force(id, opts.state ?? 'awaiting_review');
     await data.withUserTx(a, (tx) =>
       saveApplicationDraft(tx, {
+        trace: testTraceOrigin(),
         userId: a,
         applicationId: id,
         resume: resume(),

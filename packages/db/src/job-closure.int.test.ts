@@ -2,7 +2,6 @@
  * T-706 integration tests (real Postgres 16): a posting closes only after two complete listings without
  * it, six hours apart; a listing that would close a large share of a board is held, then confirmed or healed; a job that returns resets.
  */
-import { randomUUID } from 'node:crypto';
 import type { TermsFlags } from '@autopilot/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Database } from './client.js';
@@ -16,6 +15,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const terms: TermsFlags = {
   v: 1,
   source: 'fixture_ats',
@@ -39,7 +39,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-706 closing postings that leave a
   let sourceId = '';
   let boardId = '';
   const sys = <T>(fn: Parameters<typeof withSystemTx<T>>[2]) =>
-    withSystemTx(db, { scope: 'discovery', reason: 'test', traceId: randomUUID() }, fn);
+    withSystemTx(db, { scope: 'discovery', reason: 'test', trace: testTraceOrigin() }, fn);
 
   beforeAll(async () => {
     tdb = await createTestDatabase();

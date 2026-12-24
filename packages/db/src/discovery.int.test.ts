@@ -3,7 +3,6 @@
  * (AC 3), sources are upserted with validated flags, and board claiming backs
  * off failing boards and never hands the same board to two workers.
  */
-import { randomUUID } from 'node:crypto';
 import type { TermsFlags } from '@autopilot/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Database } from './client.js';
@@ -23,6 +22,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 function code(err: unknown): string | undefined {
   const e = err as { code?: string; cause?: { code?: string } };
   return e.code ?? e.cause?.code;
@@ -42,7 +42,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-301 discovery persistence', () =>
   let tdb: TestDatabase;
   let db: Database;
   const sys = <T>(fn: Parameters<typeof withSystemTx<T>>[2]) =>
-    withSystemTx(db, { scope: 'discovery', reason: 'test', traceId: randomUUID() }, fn);
+    withSystemTx(db, { scope: 'discovery', reason: 'test', trace: testTraceOrigin() }, fn);
 
   beforeAll(async () => {
     tdb = await createTestDatabase();

@@ -11,10 +11,10 @@
  *
  * Call inside withUserTx (RLS) or withSystemTx with a user-subject scope.
  */
-import type { Actor, TransitionReason } from '@autopilot/contracts';
+import type { Actor, TraceOrigin, TransitionReason } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
 import { APPROVAL_INPUTS } from './approval-inputs.js';
-import { applyTransition, type TraceRef } from './applications.js';
+import { applyTransition } from './applications.js';
 import type { Tx } from './tx.js';
 
 /**
@@ -54,7 +54,7 @@ export interface ReviseInput {
   /** The user, or the worker writing answers. */
   readonly actor: Actor;
   readonly reason: Extract<TransitionReason, 'draft_edited' | 'answers_changed'>;
-  readonly trace: TraceRef;
+  readonly trace: TraceOrigin;
 }
 
 /**

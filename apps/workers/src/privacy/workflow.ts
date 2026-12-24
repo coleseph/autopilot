@@ -4,11 +4,9 @@
  * step. The external hooks step retries for about 72 hours (design section 5) before the request is
  * marked `failed`; the database delete never runs until every hook has succeeded.
  */
-import { currentTraceId } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { deletionRequests, type DataAccess } from '@autopilot/db';
 import { and, eq, sql } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { defineWorkflow, type WorkflowDefinition } from '../workflows/define.js';
 import { step } from '../workflows/steps.js';
@@ -24,6 +22,7 @@ import {
 } from './deletion.js';
 import { deleteDownloadCopy, expireExport, runExport, type ExportDeps } from './export.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export const AccountDeletionInput = z.object({ userId: z.uuid(), requestId: z.uuid() });
 export type AccountDeletionInput = z.infer<typeof AccountDeletionInput>;
 
@@ -74,7 +73,7 @@ export function findDueDeletions(data: DataAccess, limit = 100): Promise<DueDele
     {
       scope: 'deletion_scheduler',
       reason: 'list due account deletions',
-      traceId: currentTraceId() ?? randomUUID(),
+      trace: currentOrigin(),
     },
     async (tx) => {
       const rows = await tx

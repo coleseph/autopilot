@@ -20,7 +20,7 @@ import {
 } from '@autopilot/db';
 import { assertPostingNotFlagged } from './posting-flagged';
 import { postingTermsFrom, resumeVoiceRules, selfIdQuestion } from '@autopilot/core';
-import { injectCarrier } from '@autopilot/observability';
+import { currentOrigin } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
 import type { UserTx } from '../deps';
 import { checkApplyUrl, type ReadyUrlOptions } from './ready';
@@ -90,7 +90,7 @@ export function createApplicationsService(
       reviewSkip(db(tx), userId, applicationId, input),
     async prepareAnswers(tx, userId, applicationId) {
       await assertPostingNotFlagged(db(tx), applicationId);
-      return requestAnswerPrep(db(tx), userId, applicationId, injectCarrier());
+      return requestAnswerPrep(db(tx), userId, applicationId, currentOrigin());
     },
     async review(tx, userId, applicationId): Promise<ApplicationReview | null> {
       const target = await loadApplicationTarget(db(tx), applicationId);
