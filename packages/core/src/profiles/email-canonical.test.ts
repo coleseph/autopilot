@@ -26,7 +26,18 @@ describe('canonicalEmail (CO-24)', () => {
   });
 
   it('refuses what is not an address', () => {
-    for (const bad of ['', 'nope', '@example.com', 'cole@', '+tag@example.com', 'a@b c.com'])
+    for (const bad of [
+      '',
+      'nope',
+      '@example.com',
+      'cole@',
+      '+tag@example.com',
+      'a@b c.com',
+      'a@x.com/path',
+      'a@x.com?q=1',
+      'a@x.com:8080',
+      'a@b@x.com',
+    ])
       expect(canonicalEmail(bad), bad).toBeNull();
   });
 });

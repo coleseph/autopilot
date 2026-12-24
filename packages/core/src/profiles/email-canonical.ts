@@ -10,10 +10,13 @@ export function canonicalEmail(email: string): string | null {
   const text = email.normalize('NFKC').trim().toLowerCase();
   const at = text.lastIndexOf('@');
   if (at < 1 || at === text.length - 1) return null;
+  const rawDomain = text.slice(at + 1);
+  // The URL parser would also accept a path, port, query or userinfo; an address has none of them.
+  if (/[/?#\\:@\s]/.test(rawDomain)) return null;
   let domain: string;
   try {
     // The URL parser punycodes an IDN host and rejects an invalid one.
-    domain = new URL(`http://${text.slice(at + 1)}`).hostname;
+    domain = new URL(`http://${rawDomain}`).hostname;
   } catch {
     return null;
   }
