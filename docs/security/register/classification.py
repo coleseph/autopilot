@@ -227,7 +227,8 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0"), ("enrich_level", "S0"), ("enrich_batch_id", "S0"),
     ("duplicate_of", "S0", "", "canonical job this posting repeats (T-307)"), ("repost_count", "S0"),
     ("ghost_reasons", "S0", "", "named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts"),
-    ("listing_hash", "S0", "", "hash of the list entry behind the stored detail (T-714)")))
+    ("listing_hash", "S0", "", "hash of the list entry behind the stored detail (T-714)"),
+    ("scam_scored_hash", "S0", "", "content hash the scam score was last computed for (CO-16 part 2)")))
 table("job_locations", "Discovery", "global", "T-306", "with the job", G(
     ("job_id", "S0"), ("raw", "S0", "U"), ("city", "S0"), ("region", "S0"), ("country", "S0"),
     ("geo_place_id", "S0"), ("lat", "S0"), ("lon", "S0"), ("kind", "S0")))
@@ -268,7 +269,11 @@ table("posting_reports", "Matching", "user", "T-301", "with the job", U(
 table("posting_report_flags", "Matching", "global", "T-301", "with the job", G(
     ("job_id", "S0"), ("report_count", "S0", "", "distinct users who reported it, kept by a trigger"),
     ("established_count", "S0", "", "how many of those reporters were established accounts (CO-26), kept by the same trigger"),
-    ("flagged_at", "S0", "", "set when the third ESTABLISHED account reports; queues human review, never deletes")),
+    ("flagged_at", "S0", "", "set when the third ESTABLISHED account reports; queues human review, never deletes"),
+    ("auto_signals", "S0", "", "closed scam signal codes from the automatic score, never posting text (CO-16 part 2)"),
+    ("auto_flagged_at", "S0", "", "set when the automatic score flags the posting; the feed hides it until cleared"),
+    ("auto_cleared_at", "S0", "", "set when a reviewer clears the automatic flag; the same content is not flagged again"),
+    ("auto_content_hash", "S0", "", "the posting content hash that was flagged")),
     analytics=False, note="CO-16 part 1 counter; holds no user id.")
 
 # ---------------------------------------------------------------- Applying

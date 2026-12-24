@@ -96,11 +96,26 @@ export const postingReportFlags = pgTable(
     reportCount: integer('report_count').notNull(), // S0
     establishedCount: integer('established_count').notNull().default(0), // S0
     flaggedAt: timestamp('flagged_at', TZ), // S0
+    /**
+     * CO-16 part 2: the automatic scam flag, apart from the user reports. Signal codes only; the
+     * feed hides the job while it is flagged and not cleared. Written by app_posting_auto_flag.
+     */
+    autoSignals: text('auto_signals').array(), // S0
+    autoFlaggedAt: timestamp('auto_flagged_at', TZ), // S0
+    autoClearedAt: timestamp('auto_cleared_at', TZ), // S0
+    autoContentHash: text('auto_content_hash'), // S0
     ...timestamps(),
   },
   (t) => [
     uniqueIndex('posting_report_flags_job_key').on(t.jobId),
-    check('posting_report_flags_count_ck', sql`${t.reportCount} >= 1`),
+    check(
+      'posting_report_flags_count_ck',
+      sql`${t.reportCount} >= 1 OR ${t.autoFlaggedAt} IS NOT NULL`,
+    ),
+    check(
+      'posting_report_flags_auto_ck',
+      sql`(${t.autoFlaggedAt} IS NULL AND ${t.autoSignals} IS NULL AND ${t.autoClearedAt} IS NULL AND ${t.autoContentHash} IS NULL) OR (${t.autoFlaggedAt} IS NOT NULL AND ${t.autoContentHash} IS NOT NULL AND cardinality(${t.autoSignals}) BETWEEN 1 AND 5 AND ${t.autoSignals} <@ ARRAY['payment_request', 'off_platform_contact', 'apply_host_mismatch', 'pay_above_band', 'free_mail_contact']::text[])`,
+    ),
     check(
       'posting_report_flags_established_ck',
       sql`${t.establishedCount} >= 0 and ${t.establishedCount} <= ${t.reportCount}`,

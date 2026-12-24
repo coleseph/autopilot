@@ -2,6 +2,7 @@
 // Column names classed S3, or S2 with an E/K/H/N flag: never allowed in path or query parameters (T-108 rule 4).
 export const SENSITIVE_FIELD_NAMES: readonly string[] = [
   'address_hash',
+  'canon_hmac',
   'contact_email_override',
   'display_name',
   'email',
@@ -22,6 +23,7 @@ export const SENSITIVE_FIELD_NAMES: readonly string[] = [
   'phone',
   'recipient_email',
   'recipient_name',
+  'salt',
   'sender_address',
   'subject_hash',
   'token_hash',
