@@ -79,6 +79,12 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['auth.mobile_pair_start'], a[0], opts),
       mobile_refresh: (...a: ArgsTuple<R['auth.mobile_refresh']>) =>
         callRoute(routes['auth.mobile_refresh'], a[0], opts),
+      mobile_step_up: (...a: ArgsTuple<R['auth.mobile_step_up']>) =>
+        callRoute(routes['auth.mobile_step_up'], a[0], opts),
+      mobile_step_up_complete: (...a: ArgsTuple<R['auth.mobile_step_up_complete']>) =>
+        callRoute(routes['auth.mobile_step_up_complete'], a[0], opts),
+      mobile_step_up_start: (...a: ArgsTuple<R['auth.mobile_step_up_start']>) =>
+        callRoute(routes['auth.mobile_step_up_start'], a[0], opts),
       mobile_token: (...a: ArgsTuple<R['auth.mobile_token']>) =>
         callRoute(routes['auth.mobile_token'], a[0], opts),
       sessions_list: (...a: ArgsTuple<R['auth.sessions_list']>) =>

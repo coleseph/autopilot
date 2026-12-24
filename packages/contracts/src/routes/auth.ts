@@ -235,6 +235,57 @@ export const authMobileRefresh = defineContract({
   rateLimit: 'auth',
 });
 
+const MOBILE = ['mobile'] as Audience[];
+
+/**
+ * Mobile step-up, step 1 (T-901 section 2.1): the app asks for a single-use ticket bound to its
+ * pairing and a fresh PKCE challenge, and opens the returned web URL in the system browser.
+ */
+export const authMobileStepUpStart = defineContract({
+  id: 'auth.mobile_step_up_start',
+  method: 'POST',
+  path: '/v1/auth/mobile/step-up/start',
+  body: strict({ codeChallenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }),
+  response: z.object({ url: z.url(), expiresIn: z.number().int() }),
+  auth: { kind: 'authenticated', audiences: MOBILE },
+  externalIo: true,
+  rateLimit: 'auth',
+});
+
+/**
+ * Step 2 (web, a step-up route): after the browser stepped up, the web page trades the ticket for
+ * a one-time code bound to the ticket's pairing and challenge. Only the ticket's own user may.
+ */
+export const authMobileStepUpComplete = defineContract({
+  id: 'auth.mobile_step_up_complete',
+  method: 'POST',
+  path: '/v1/auth/mobile/step-up/complete',
+  body: strict({
+    ticket: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    redirectUri: z.url({ protocol: /^https$/ }).max(200),
+  }),
+  response: z.object({ code: z.string(), expiresIn: z.number().int() }),
+  auth: { kind: 'authenticated', audiences: WEB },
+  externalIo: true,
+  stepUp: true,
+  rateLimit: 'auth',
+});
+
+/** Step 3 (app): the code and its PKCE verifier, for a grant bound to this pairing (X-AP-Step-Up). */
+export const authMobileStepUp = defineContract({
+  id: 'auth.mobile_step_up',
+  method: 'POST',
+  path: '/v1/auth/mobile/step-up',
+  body: strict({
+    code: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    codeVerifier: z.string().min(43).max(128),
+  }),
+  response: z.object({ grant: z.string(), expiresIn: z.number().int() }),
+  auth: { kind: 'authenticated', audiences: MOBILE },
+  externalIo: true,
+  rateLimit: 'auth',
+});
+
 export const authDevicesList = defineContract({
   id: 'auth.devices_list',
   method: 'GET',
