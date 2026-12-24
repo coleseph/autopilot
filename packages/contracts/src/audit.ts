@@ -21,6 +21,8 @@ export const AUDIT_ACTIONS = [
   'data.delete',
   'auto.enable',
   'auto.disable',
+  /** CO-17: an Auto attempt's target host is not one of its vendor's exact targets; no task ran. */
+  'auto.launch_refused',
   'lane_policy.change',
   'application.submit.auto',
   /** T-704: an Auto application whose first cover letter is unapproved goes to the user's review. */
@@ -111,6 +113,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'data.delete': 'T-210',
   'auto.enable': 'T-310',
   'auto.disable': 'T-310',
+  'auto.launch_refused': 'T-409',
   'lane_policy.change': 'T-310',
   'application.submit.auto': 'T-409',
   'application.lane_demoted': 'T-704',
