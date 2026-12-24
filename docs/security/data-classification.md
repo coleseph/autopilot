@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-106 tables, 1157 columns: 5 S3, 75 S2, 656 S1, 421 S0.
+106 tables, 1158 columns: 5 S3, 75 S2, 656 S1, 422 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -928,7 +928,8 @@ CO-16 part 1 counter; holds no user id.
 | `id` | S0 |  | uuid v7 |
 | `job_id` | S0 |  |  |
 | `report_count` | S0 |  | distinct users who reported it, kept by a trigger |
-| `flagged_at` | S0 |  | set when the third distinct user reports; queues human review, never deletes |
+| `established_count` | S0 |  | how many of those reporters were established accounts (CO-26), kept by the same trigger |
+| `flagged_at` | S0 |  | set when the third ESTABLISHED account reports; queues human review, never deletes |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

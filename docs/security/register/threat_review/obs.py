@@ -24,10 +24,14 @@ REVIEW = {
             "Separate locked store: #12 CloudTrail to an Object Lock bucket ('S4: a multi-region, "
             "validated, encrypted trail writes to an Object Lock bucket'); pgaudit logs DDL and role "
             "changes (infra/src/constructs/database.ts), so dropping the trigger leaves a record.",
-            "Accepted deviation (watchdog on #428): audit_events sit in Postgres only, so a DB "
-            "superuser could rewrite them; CloudTrail plus pgaudit DDL and role logging is the "
-            "tamper-evident record. Follow-up CO-20: ship audit_events to the Object Lock store before "
-            "the public beta.",
+            "CO-20: audit_events and staff_audit_events are exported to an Object Lock bucket "
+            "(compliance mode in prod, 1095 days) with user ids replaced by a per-user HMAC pseudonym "
+            "computed in the database: packages/db/src/audit-export.int.test.ts (no raw user id or "
+            "ip_hash in any exported line; the pseudonym cannot be recomputed after the account is "
+            "deleted); apps/workers/src/audit/export.int.test.ts (SHA-256 chain between objects, fenced "
+            "cursor, reconcile gap); infra/test/policy.test.ts CO-20 tests (workers may only put under "
+            "the two prefixes, nobody may bypass retention, key other-caller alarm, lag, gap and failure "
+            "alarms). Verification: docs/runbooks/restore.md, Audit export.",
         ],
     },
     "TM-OBS-03": {

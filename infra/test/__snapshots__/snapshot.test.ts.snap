@@ -324,6 +324,140 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
     },
   },
   "Resources": {
+    "AuditExportKeyOtherReaderAlarmC43F0C5F": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the audit verifier role decrypted with the audit export key, including the workers, which may only write. Find the caller in CloudTrail and follow the incident playbook.",
+        "AlarmName": "autopilot-dev-AuditExportKeyOtherReader",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "AuditExportKeyOtherReader",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "AuditExportKeyOtherReaderFilter857584F6": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysAuditExport2BCBE0D1",
+                  "Arn",
+                ],
+              },
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "StorageAuditVerifierRole98E026EE",
+                  "Arn",
+                ],
+              },
+              "") || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "AuditExportKeyOtherReader",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "AuditExportKeyOtherWriterAlarmFFC6D86D": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the workers used the audit export key to write (the locked audit trail). Find the caller in CloudTrail and follow the incident playbook.",
+        "AlarmName": "autopilot-dev-AuditExportKeyOtherWriter",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "AuditExportKeyOtherWriter",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "AuditExportKeyOtherWriterFilterC304C2EC": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && (($.eventName = "GenerateDataKey") || ($.eventName = "Encrypt")) && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysAuditExport2BCBE0D1",
+                  "Arn",
+                ],
+              },
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "AuditExportKeyOtherWriter",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "AuditTrail90B6CA04": {
       "DependsOn": [
         "AuditTrailLogsRoleDefaultPolicy37AA83A5",
@@ -417,6 +551,20 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                         {
                           "Fn::GetAtt": [
                             "StorageDeletionLedgerCAA56F7C",
+                            "Arn",
+                          ],
+                        },
+                        "/",
+                      ],
+                    ],
+                  },
+                  {
+                    "Fn::Join": [
+                      "",
+                      [
+                        {
+                          "Fn::GetAtt": [
+                            "StorageAuditExportB3EA94C7",
                             "Arn",
                           ],
                         },
@@ -5505,6 +5653,70 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "ScanListVersions",
             },
             {
+              "Action": "s3:PutObject",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAuditExportB3EA94C7",
+                          "Arn",
+                        ],
+                      },
+                      "/audit/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAuditExportB3EA94C7",
+                          "Arn",
+                        ],
+                      },
+                      "/staff-audit/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "AuditExportPut",
+            },
+            {
+              "Action": [
+                "kms:Encrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+                "StringLike": {
+                  "kms:EncryptionContext:aws:s3:arn": [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAuditExportB3EA94C7",
+                        "Arn",
+                      ],
+                    },
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysAuditExport2BCBE0D1",
+                  "Arn",
+                ],
+              },
+              "Sid": "AuditExportKeyUse",
+            },
+            {
               "Action": "kms:Decrypt",
               "Condition": {
                 "Null": {
@@ -7109,6 +7321,63 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         ],
       },
       "Type": "AWS::Logs::MetricFilter",
+    },
+    "KeysAuditExport2BCBE0D1": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: audit export (Object Lock) objects",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "KeysAuditExportAlias9668A6A2": {
+      "Properties": {
+        "AliasName": "alias/autopilot/dev/auditexport",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysAuditExport2BCBE0D1",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
     },
     "KeysCache82376DBB": {
       "DeletionPolicy": "Delete",
@@ -9402,6 +9671,41 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilityauditexportlagaudit1D9CF9F4",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityauditexportgapaudit5DD70A23",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityauditexportlagstaff8713754F",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityauditexportgapstaff71E782B5",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityauditexportfailed319F966A",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityllmbudgetsettlefailedB2AED952",
                   "Arn",
                 ],
@@ -9658,7 +9962,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/58337383c0657d309a366a1176deee72956fa8a4714f5aa602b89aa418746fe4.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/091b907035c07dac23b991a9f09b73fe0dda015d97b83217739562ba547c7ec7.json",
             ],
           ],
         },
@@ -9738,6 +10042,180 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         ],
         "Threshold": 10,
         "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityauditexportfailed319F966A": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "An audit export run failed to write an object or to move its cursor (CO-20)",
+        "AlarmName": "autopilot-dev-audit-export-failed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "AuditExportFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityauditexportgapaudit5DD70A23": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Some audit audit rows were never exported: the daily reconciliation found a day with more rows than exported (CO-20)",
+        "AlarmName": "autopilot-dev-audit-export-gap-audit",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Stream",
+            "Value": "audit",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "AuditExportGapDays",
+        "Namespace": "Autopilot/Workers",
+        "Period": 86400,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityauditexportgapstaff71E782B5": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Some staff audit rows were never exported: the daily reconciliation found a day with more rows than exported (CO-20)",
+        "AlarmName": "autopilot-dev-audit-export-gap-staff",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Stream",
+            "Value": "staff",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "AuditExportGapDays",
+        "Namespace": "Autopilot/Workers",
+        "Period": 86400,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityauditexportlagaudit1D9CF9F4": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The audit audit export is more than 15 minutes behind, or not running (CO-20)",
+        "AlarmName": "autopilot-dev-audit-export-lag-audit",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Stream",
+            "Value": "audit",
+          },
+        ],
+        "EvaluationPeriods": 3,
+        "MetricName": "AuditExportLagSeconds",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 900,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityauditexportlagstaff8713754F": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The staff audit export is more than 15 minutes behind, or not running (CO-20)",
+        "AlarmName": "autopilot-dev-audit-export-lag-staff",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Stream",
+            "Value": "staff",
+          },
+        ],
+        "EvaluationPeriods": 3,
+        "MetricName": "AuditExportLagSeconds",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 900,
+        "TreatMissingData": "breaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
@@ -11600,6 +12078,40 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 "ArnLike": {
                   "aws:SourceArn": {
                     "Fn::GetAtt": [
+                      "StorageAuditExportB3EA94C7",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logging.s3.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAccessLogs96FB524C",
+                        "Arn",
+                      ],
+                    },
+                    "/audit-export/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
                       "StorageDocumentsCD3FCE94",
                       "Arn",
                     ],
@@ -11998,6 +12510,413 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         },
       },
       "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageAuditExportB3EA94C7": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "BucketKeyEnabled": true,
+              "ServerSideEncryptionByDefault": {
+                "KMSMasterKeyID": {
+                  "Fn::GetAtt": [
+                    "KeysAuditExport2BCBE0D1",
+                    "Arn",
+                  ],
+                },
+                "SSEAlgorithm": "aws:kms",
+              },
+            },
+          ],
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1,
+              },
+              "Id": "abort-incomplete-uploads",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 1096,
+              "Id": "expire-after-lock",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1096,
+              },
+              "Status": "Enabled",
+            },
+          ],
+        },
+        "LoggingConfiguration": {
+          "DestinationBucketName": {
+            "Ref": "StorageAccessLogs96FB524C",
+          },
+          "LogFilePrefix": "audit-export/",
+        },
+        "ObjectLockConfiguration": {
+          "ObjectLockEnabled": "Enabled",
+          "Rule": {
+            "DefaultRetention": {
+              "Days": 1095,
+              "Mode": "GOVERNANCE",
+            },
+          },
+        },
+        "ObjectLockEnabled": true,
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced",
+            },
+          ],
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true,
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "VersioningConfiguration": {
+          "Status": "Enabled",
+        },
+      },
+      "Type": "AWS::S3::Bucket",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "StorageAuditExportPolicy6BDCAE66": {
+      "Properties": {
+        "Bucket": {
+          "Ref": "StorageAuditExportB3EA94C7",
+        },
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageAuditExportB3EA94C7",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAuditExportB3EA94C7",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:TlsVersion": 1.2,
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageAuditExportB3EA94C7",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAuditExportB3EA94C7",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": [
+                "s3:BypassGovernanceRetention",
+                "s3:PutObjectLegalHold",
+                "s3:PutObjectRetention",
+              ],
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAuditExportB3EA94C7",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "DenyBypassRetention",
+            },
+            {
+              "Action": "s3:PutObject",
+              "Effect": "Deny",
+              "NotResource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAuditExportB3EA94C7",
+                          "Arn",
+                        ],
+                      },
+                      "/audit/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAuditExportB3EA94C7",
+                          "Arn",
+                        ],
+                      },
+                      "/staff-audit/*",
+                    ],
+                  ],
+                },
+              ],
+              "Principal": {
+                "AWS": "*",
+              },
+              "Sid": "DenyWritesOutsideExportPrefixes",
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "StringNotEquals": {
+                  "s3:x-amz-server-side-encryption": "aws:kms",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAuditExportB3EA94C7",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "DenyPutWithoutAuditKey",
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "StringNotEqualsIfExists": {
+                  "s3:x-amz-server-side-encryption-aws-kms-key-id": {
+                    "Fn::GetAtt": [
+                      "KeysAuditExport2BCBE0D1",
+                      "Arn",
+                    ],
+                  },
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAuditExportB3EA94C7",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "DenyPutWithOtherKey",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageAuditVerifierRole98E026EE": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "Bool": {
+                  "aws:MultiFactorAuthPresent": "true",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:root",
+                    ],
+                  ],
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Audit export verification: list, read and decrypt the Object Lock audit bucket. MFA required.",
+        "MaxSessionDuration": 3600,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "StorageAuditVerifierRoleDefaultPolicy88A8281A": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "s3:ListBucket",
+                "s3:ListBucketVersions",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "StorageAuditExportB3EA94C7",
+                  "Arn",
+                ],
+              },
+              "Sid": "AuditExportList",
+            },
+            {
+              "Action": [
+                "s3:GetObject",
+                "s3:GetObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAuditExportB3EA94C7",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "AuditExportGet",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:EncryptionContext:aws:s3:arn": {
+                    "Fn::GetAtt": [
+                      "StorageAuditExportB3EA94C7",
+                      "Arn",
+                    ],
+                  },
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysAuditExport2BCBE0D1",
+                  "Arn",
+                ],
+              },
+              "Sid": "AuditExportDecrypt",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "StorageAuditVerifierRoleDefaultPolicy88A8281A",
+        "Roles": [
+          {
+            "Ref": "StorageAuditVerifierRole98E026EE",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
     },
     "StorageCompliance8BA0B50C": {
       "DeletionPolicy": "Delete",
@@ -13769,6 +14688,140 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
     },
   },
   "Resources": {
+    "AuditExportKeyOtherReaderAlarmC43F0C5F": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the audit verifier role decrypted with the audit export key, including the workers, which may only write. Find the caller in CloudTrail and follow the incident playbook.",
+        "AlarmName": "autopilot-prod-AuditExportKeyOtherReader",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "AuditExportKeyOtherReader",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "AuditExportKeyOtherReaderFilter857584F6": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && ($.eventName = "Decrypt") && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysAuditExport2BCBE0D1",
+                  "Arn",
+                ],
+              },
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "StorageAuditVerifierRole98E026EE",
+                  "Arn",
+                ],
+              },
+              "") || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "AuditExportKeyOtherReader",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
+    "AuditExportKeyOtherWriterAlarmFFC6D86D": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Something other than the workers used the audit export key to write (the locked audit trail). Find the caller in CloudTrail and follow the incident playbook.",
+        "AlarmName": "autopilot-prod-AuditExportKeyOtherWriter",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "AuditExportKeyOtherWriter",
+        "Namespace": "Autopilot/Security",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "AuditExportKeyOtherWriterFilterC304C2EC": {
+      "Properties": {
+        "FilterPattern": {
+          "Fn::Join": [
+            "",
+            [
+              "{ ($.eventSource = "kms.amazonaws.com") && (($.eventName = "GenerateDataKey") || ($.eventName = "Encrypt")) && ($.resources[0].ARN = "",
+              {
+                "Fn::GetAtt": [
+                  "KeysAuditExport2BCBE0D1",
+                  "Arn",
+                ],
+              },
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              {
+                "Fn::GetAtt": [
+                  "ComputeWorkersTaskRoleB74E1683",
+                  "Arn",
+                ],
+              },
+              "") || ($.userIdentity.type != "AssumedRole")) }",
+            ],
+          ],
+        },
+        "LogGroupName": {
+          "Ref": "AuditTrailLogs712385C4",
+        },
+        "MetricTransformations": [
+          {
+            "MetricName": "AuditExportKeyOtherWriter",
+            "MetricNamespace": "Autopilot/Security",
+            "MetricValue": "1",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::MetricFilter",
+    },
     "AuditTrail90B6CA04": {
       "DependsOn": [
         "AuditTrailLogsRoleDefaultPolicy37AA83A5",
@@ -13862,6 +14915,20 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                         {
                           "Fn::GetAtt": [
                             "StorageDeletionLedgerCAA56F7C",
+                            "Arn",
+                          ],
+                        },
+                        "/",
+                      ],
+                    ],
+                  },
+                  {
+                    "Fn::Join": [
+                      "",
+                      [
+                        {
+                          "Fn::GetAtt": [
+                            "StorageAuditExportB3EA94C7",
                             "Arn",
                           ],
                         },
@@ -18963,6 +20030,70 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "ScanListVersions",
             },
             {
+              "Action": "s3:PutObject",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAuditExportB3EA94C7",
+                          "Arn",
+                        ],
+                      },
+                      "/audit/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAuditExportB3EA94C7",
+                          "Arn",
+                        ],
+                      },
+                      "/staff-audit/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "AuditExportPut",
+            },
+            {
+              "Action": [
+                "kms:Encrypt",
+                "kms:GenerateDataKey",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+                "StringLike": {
+                  "kms:EncryptionContext:aws:s3:arn": [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAuditExportB3EA94C7",
+                        "Arn",
+                      ],
+                    },
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysAuditExport2BCBE0D1",
+                  "Arn",
+                ],
+              },
+              "Sid": "AuditExportKeyUse",
+            },
+            {
               "Action": "kms:Decrypt",
               "Condition": {
                 "Null": {
@@ -20506,6 +21637,63 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         ],
       },
       "Type": "AWS::Logs::MetricFilter",
+    },
+    "KeysAuditExport2BCBE0D1": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: audit export (Object Lock) objects",
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::222222222222:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PendingWindowInDays": 30,
+        "RotationPeriodInDays": 365,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "KeysAuditExportAlias9668A6A2": {
+      "Properties": {
+        "AliasName": "alias/autopilot/prod/auditexport",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysAuditExport2BCBE0D1",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
     },
     "KeysCache82376DBB": {
       "DeletionPolicy": "Retain",
@@ -23164,6 +24352,41 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilityauditexportlagaudit1D9CF9F4",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityauditexportgapaudit5DD70A23",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityauditexportlagstaff8713754F",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityauditexportgapstaff71E782B5",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilityauditexportfailed319F966A",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityllmbudgetsettlefailedB2AED952",
                   "Arn",
                 ],
@@ -23420,7 +24643,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/619e82e15d195b0fbb76c031a87cce5b3980954228f17e667a8517f0b63d9c68.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/66ee2671da6f0f264133dbdd581b96992a56a5ce282a01d0c539ba55f0ff47fe.json",
             ],
           ],
         },
@@ -23500,6 +24723,180 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         ],
         "Threshold": 10,
         "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityauditexportfailed319F966A": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "An audit export run failed to write an object or to move its cursor (CO-20)",
+        "AlarmName": "autopilot-prod-audit-export-failed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "AuditExportFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityauditexportgapaudit5DD70A23": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Some audit audit rows were never exported: the daily reconciliation found a day with more rows than exported (CO-20)",
+        "AlarmName": "autopilot-prod-audit-export-gap-audit",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Stream",
+            "Value": "audit",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "AuditExportGapDays",
+        "Namespace": "Autopilot/Workers",
+        "Period": 86400,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityauditexportgapstaff71E782B5": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Some staff audit rows were never exported: the daily reconciliation found a day with more rows than exported (CO-20)",
+        "AlarmName": "autopilot-prod-audit-export-gap-staff",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Stream",
+            "Value": "staff",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "AuditExportGapDays",
+        "Namespace": "Autopilot/Workers",
+        "Period": 86400,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityauditexportlagaudit1D9CF9F4": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The audit audit export is more than 15 minutes behind, or not running (CO-20)",
+        "AlarmName": "autopilot-prod-audit-export-lag-audit",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Stream",
+            "Value": "audit",
+          },
+        ],
+        "EvaluationPeriods": 3,
+        "MetricName": "AuditExportLagSeconds",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 900,
+        "TreatMissingData": "breaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityauditexportlagstaff8713754F": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The staff audit export is more than 15 minutes behind, or not running (CO-20)",
+        "AlarmName": "autopilot-prod-audit-export-lag-staff",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Stream",
+            "Value": "staff",
+          },
+        ],
+        "EvaluationPeriods": 3,
+        "MetricName": "AuditExportLagSeconds",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 900,
+        "TreatMissingData": "breaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
@@ -25367,6 +26764,40 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 "ArnLike": {
                   "aws:SourceArn": {
                     "Fn::GetAtt": [
+                      "StorageAuditExportB3EA94C7",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logging.s3.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAccessLogs96FB524C",
+                        "Arn",
+                      ],
+                    },
+                    "/audit-export/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
                       "StorageDocumentsCD3FCE94",
                       "Arn",
                     ],
@@ -25765,6 +27196,413 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         },
       },
       "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageAuditExportB3EA94C7": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "BucketKeyEnabled": true,
+              "ServerSideEncryptionByDefault": {
+                "KMSMasterKeyID": {
+                  "Fn::GetAtt": [
+                    "KeysAuditExport2BCBE0D1",
+                    "Arn",
+                  ],
+                },
+                "SSEAlgorithm": "aws:kms",
+              },
+            },
+          ],
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1,
+              },
+              "Id": "abort-incomplete-uploads",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 1096,
+              "Id": "expire-after-lock",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1096,
+              },
+              "Status": "Enabled",
+            },
+          ],
+        },
+        "LoggingConfiguration": {
+          "DestinationBucketName": {
+            "Ref": "StorageAccessLogs96FB524C",
+          },
+          "LogFilePrefix": "audit-export/",
+        },
+        "ObjectLockConfiguration": {
+          "ObjectLockEnabled": "Enabled",
+          "Rule": {
+            "DefaultRetention": {
+              "Days": 1095,
+              "Mode": "COMPLIANCE",
+            },
+          },
+        },
+        "ObjectLockEnabled": true,
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced",
+            },
+          ],
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true,
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "VersioningConfiguration": {
+          "Status": "Enabled",
+        },
+      },
+      "Type": "AWS::S3::Bucket",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "StorageAuditExportPolicy6BDCAE66": {
+      "Properties": {
+        "Bucket": {
+          "Ref": "StorageAuditExportB3EA94C7",
+        },
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageAuditExportB3EA94C7",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAuditExportB3EA94C7",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:TlsVersion": 1.2,
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageAuditExportB3EA94C7",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAuditExportB3EA94C7",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": [
+                "s3:BypassGovernanceRetention",
+                "s3:PutObjectLegalHold",
+                "s3:PutObjectRetention",
+              ],
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAuditExportB3EA94C7",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "DenyBypassRetention",
+            },
+            {
+              "Action": "s3:PutObject",
+              "Effect": "Deny",
+              "NotResource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAuditExportB3EA94C7",
+                          "Arn",
+                        ],
+                      },
+                      "/audit/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAuditExportB3EA94C7",
+                          "Arn",
+                        ],
+                      },
+                      "/staff-audit/*",
+                    ],
+                  ],
+                },
+              ],
+              "Principal": {
+                "AWS": "*",
+              },
+              "Sid": "DenyWritesOutsideExportPrefixes",
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "StringNotEquals": {
+                  "s3:x-amz-server-side-encryption": "aws:kms",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAuditExportB3EA94C7",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "DenyPutWithoutAuditKey",
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "StringNotEqualsIfExists": {
+                  "s3:x-amz-server-side-encryption-aws-kms-key-id": {
+                    "Fn::GetAtt": [
+                      "KeysAuditExport2BCBE0D1",
+                      "Arn",
+                    ],
+                  },
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAuditExportB3EA94C7",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "DenyPutWithOtherKey",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageAuditVerifierRole98E026EE": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "Bool": {
+                  "aws:MultiFactorAuthPresent": "true",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::222222222222:root",
+                    ],
+                  ],
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Audit export verification: list, read and decrypt the Object Lock audit bucket. MFA required.",
+        "MaxSessionDuration": 3600,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "StorageAuditVerifierRoleDefaultPolicy88A8281A": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "s3:ListBucket",
+                "s3:ListBucketVersions",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "StorageAuditExportB3EA94C7",
+                  "Arn",
+                ],
+              },
+              "Sid": "AuditExportList",
+            },
+            {
+              "Action": [
+                "s3:GetObject",
+                "s3:GetObjectVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAuditExportB3EA94C7",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "AuditExportGet",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:EncryptionContext:aws:s3:arn": {
+                    "Fn::GetAtt": [
+                      "StorageAuditExportB3EA94C7",
+                      "Arn",
+                    ],
+                  },
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysAuditExport2BCBE0D1",
+                  "Arn",
+                ],
+              },
+              "Sid": "AuditExportDecrypt",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "StorageAuditVerifierRoleDefaultPolicy88A8281A",
+        "Roles": [
+          {
+            "Ref": "StorageAuditVerifierRole98E026EE",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
     },
     "StorageCompliance8BA0B50C": {
       "DeletionPolicy": "Retain",

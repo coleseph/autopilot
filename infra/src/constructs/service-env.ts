@@ -48,6 +48,9 @@ export interface EnvInputs {
   readonly quarantineBucket: string;
   readonly tracesBucket: string;
   readonly deletionLedgerBucket: string;
+  /** The Object Lock audit export bucket and its key (CO-20); the general workers write to it. */
+  readonly auditExportBucket: string;
+  readonly auditExportKeyArn: string;
   readonly breakerFunction: string;
   readonly reviewerFunction: string;
   readonly dbAuditLogGroup: string;
@@ -136,6 +139,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         S3_QUARANTINE_BUCKET: i.quarantineBucket,
         S3_DOCUMENTS_BUCKET: i.documentsBucket,
         S3_TRACES_BUCKET: i.tracesBucket,
+        AUDIT_EXPORT_BUCKET: i.auditExportBucket,
+        KMS_AUDIT_EXPORT_KEY_ID: i.auditExportKeyArn,
         // T-716: only the workers scan uploads, so only they know where clamd is.
         CLAMD_HOST: SCANNER_INTERNAL_HOST,
         CLAMD_PORT: String(CLAMD_PORT),

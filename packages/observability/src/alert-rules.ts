@@ -114,6 +114,9 @@ export const METRIC_EVENTS = {
   auditExportGap: 'audit.export.gap',
 } as const;
 
+/** CO-20: alarm when the audit export is this many seconds past its 15 minute window (3 runs missed). */
+export const AUDIT_EXPORT_LAG_ALARM_SECONDS = 900;
+
 /** T-713 section 6: alarm when a route's forecast stays above this share of its limit for 3 passes. */
 /** CO-24: matches an hour holding more than this many reuse hits is probably an attack, not drift. */
 export const EMAIL_REUSE_ALARM_PER_HOUR = 5;

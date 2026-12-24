@@ -267,7 +267,8 @@ table("posting_reports", "Matching", "user", "T-301", "with the job", U(
     analytics=False, note="CO-16 part 1 user report of a posting (TM-DSC-02); one per user per job.")
 table("posting_report_flags", "Matching", "global", "T-301", "with the job", G(
     ("job_id", "S0"), ("report_count", "S0", "", "distinct users who reported it, kept by a trigger"),
-    ("flagged_at", "S0", "", "set when the third distinct user reports; queues human review, never deletes")),
+    ("established_count", "S0", "", "how many of those reporters were established accounts (CO-26), kept by the same trigger"),
+    ("flagged_at", "S0", "", "set when the third ESTABLISHED account reports; queues human review, never deletes")),
     analytics=False, note="CO-16 part 1 counter; holds no user id.")
 
 # ---------------------------------------------------------------- Applying

@@ -1,5 +1,5 @@
 {
-  "id": "864bcfb4-5123-4add-8cf2-a7b9d411d813",
+  "id": "182de9d3-dc9a-41a2-b1d8-8303c4d7a31f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6083,6 +6083,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "established_count": {
+          "name": "established_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "flagged_at": {
           "name": "flagged_at",
           "type": "timestamp with time zone",
@@ -6143,6 +6150,10 @@
         "posting_report_flags_count_ck": {
           "name": "posting_report_flags_count_ck",
           "value": "\"posting_report_flags\".\"report_count\" >= 1"
+        },
+        "posting_report_flags_established_ck": {
+          "name": "posting_report_flags_established_ck",
+          "value": "\"posting_report_flags\".\"established_count\" >= 0 and \"posting_report_flags\".\"established_count\" <= \"posting_report_flags\".\"report_count\""
         }
       },
       "isRLSEnabled": false
