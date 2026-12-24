@@ -1,0 +1,31 @@
+import type { ExpoConfig } from 'expo/config';
+import { resolveVariant } from './src/config/variants.ts';
+
+/**
+ * Expo config for the three build variants (T-903). The API origin is baked into `extra` at build
+ * time; the app reads it from there and nowhere else (src/config/runtime.ts).
+ */
+const v = resolveVariant(process.env);
+
+const config: ExpoConfig = {
+  name: v.name,
+  slug: 'autopilot',
+  version: '0.0.1',
+  orientation: 'portrait',
+  scheme: v.scheme,
+  userInterfaceStyle: 'automatic',
+  // No over-the-air JavaScript updates at launch (MD-07): the updates module is not configured.
+  ios: {
+    bundleIdentifier: v.appId,
+    supportsTablet: false,
+    // Oldest supported iOS is 17.4 (MD-05); applied by expo-build-properties in T-939.
+  },
+  android: {
+    package: v.appId,
+  },
+  plugins: ['expo-router'],
+  experiments: { typedRoutes: true },
+  extra: { variant: v.variant, apiOrigin: v.apiOrigin },
+};
+
+export default config;

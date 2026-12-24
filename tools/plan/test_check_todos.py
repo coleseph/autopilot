@@ -27,4 +27,5 @@ def test_a_todo_with_no_item_or_an_unknown_one_fails():
 
 
 def test_the_repository_is_clean():
+    """T-819 AC 3: no TODO names a merged item."""
     assert check_todos.main() in (0, 3)  # 3 on a shallow clone

@@ -121,11 +121,15 @@ export function resolveClient(
   };
 }
 
-/** Registers the hook that sets `req.client` on every request. Call before any route. */
+/**
+ * Registers the hook that sets `req.client` on every request. Call before any route. The default
+ * clock looks up `Date.now` on each call (not a reference taken at load), so a test's fake clock
+ * is the one that judges freshness.
+ */
 export function registerClientResolution(
   app: FastifyInstance,
   keys: readonly AssertionKey[],
-  now: () => number = Date.now,
+  now: () => number = () => Date.now(),
 ): void {
   app.decorateRequest('client', null as unknown as ClientInfo);
   app.addHook('onRequest', (req: FastifyRequest, _reply, done) => {

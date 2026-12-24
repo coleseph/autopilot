@@ -1,3 +1,4 @@
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   createGateway,
   createMemoryLedger,
@@ -38,7 +39,7 @@ export function scripted(reply: (req: TransportRequest) => unknown): ModelTransp
 }
 
 export const gatewayFor = (transport: ModelTransport) =>
-  createGateway({ transport, ledger: createMemoryLedger() });
+  createGateway({ consent: allowAllConsent(), transport, ledger: createMemoryLedger() });
 
 export const goldenCases = (n: number): EvalCase[] =>
   Array.from({ length: n }, (_, i) => ({

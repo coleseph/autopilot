@@ -215,6 +215,10 @@ export const OPS_ALARMS = {
   scanFailuresMinutes: 15,
   /** T-716 scanner: clamd's signature database is older than a day (freshclam has stopped). */
   scannerSignatureStaleSeconds: 86_400,
+  /** T-804: browsers report 25 or more CSP violations in each of three 5-minute periods. */
+  cspViolations: 25,
+  cspViolationsPeriodMinutes: 5,
+  cspViolationsPeriods: 3,
 } as const;
 
 /**
@@ -230,6 +234,7 @@ export const T718_ALARM_IDS = [
   'llm-refusals-high',
   'scan-failures',
   'scanner-signature-stale',
+  'csp-violations-sustained',
   'api-latency-standard',
   'api-latency-llm',
   ...BURN_SLOS.flatMap((slo) => BURN_WINDOWS.map((w) => `slo-${slo}-burn-${w.severity}`)),
@@ -250,4 +255,5 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'llm.calls': [['model', 'outcome'], ['outcome']],
   'files.scans': [['outcome']],
   'scanner.signature_age_seconds': [[]],
+  'web.csp.violations': [['csp_directive'], []],
 };

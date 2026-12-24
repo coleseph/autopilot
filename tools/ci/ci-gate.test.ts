@@ -46,6 +46,9 @@ describe('ci-ok needs list', () => {
         'system',
         'mutation',
         'infra',
+        'mobile-changes',
+        'mobile-test',
+        'mobile-android',
       ].sort(),
     );
   });
@@ -55,9 +58,9 @@ describe('ci-ok needs list', () => {
     expect([...ciOkNeeds()].sort()).toEqual([...others].sort());
   });
 
-  it('runs always and fails on failure, cancelled or skipped', () => {
+  it('runs always and requires every job but the mobile build jobs to be exactly success', () => {
     expect(ci).toMatch(/ci-ok:\n {4}if: \$\{\{ always\(\) \}\}/u);
-    expect(ci).toContain('grep -qE \'"(failure|cancelled|skipped)"\'');
+    expect(ci).toContain('grep -qvx success');
   });
 
   it('calls the system test as a reusable workflow and no longer triggers it on pull_request', () => {

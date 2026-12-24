@@ -3,6 +3,7 @@
  * transport. Covers AC 1 layer 3 (a risky intent makes zero gateway calls), AC 2 (a ready composed
  * answer carries fact ids), retry with issue codes only, and a needs-you suggestion on failure.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   RiskyComposeError,
   type CitableFact,
@@ -79,7 +80,7 @@ function scripted(replies: unknown[]) {
   return {
     transport,
     requests,
-    gateway: createGateway({ transport, ledger: createMemoryLedger() }),
+    gateway: createGateway({ consent: allowAllConsent(), transport, ledger: createMemoryLedger() }),
   };
 }
 

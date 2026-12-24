@@ -3,11 +3,13 @@ import { defineConfig } from 'vitest/config';
 // Coverage instrumentation slows the compiler-based tests several times over (T-808).
 const coverageRun = process.argv.includes('--coverage');
 
+// apps/mobile runs on jest-expo (MD-10), never Vitest: pnpm test:mobile.
 // .stryker-tmp holds T-816's mutation sandboxes (whole copies of the repo) while a run is going.
 const exclude = [
   '**/node_modules/**',
   '**/dist/**',
   'tools/boundaries/fixtures/**',
+  'apps/mobile/**',
   '.stryker-tmp/**',
 ];
 
@@ -26,6 +28,8 @@ export default defineConfig({
         '**/test/**',
         '**/test-support/**',
         '**/fixtures/**',
+        // apps/mobile is measured by jest-expo, not Vitest, so it would read as 0% here (T-903).
+        'apps/mobile/**',
       ],
     },
     projects: [

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { registerAuthRoutes } from './auth';
+import { registerAiConsentRoutes } from '../ai-consent/routes';
 import { registerCatalogRoutes } from '../catalog/routes';
 import { registerFileRoutes } from '../files/routes';
 import { registerHealthRoutes } from './health';
@@ -27,6 +28,7 @@ import { registerOutreachRoutes } from '../outreach/routes';
 import { registerPracticeRoutes } from '../practice/routes';
 import { registerAgentRoutes } from '../agents/routes';
 import { registerNotificationsRoutes } from '../notifications/routes';
+import { registerCspRoutes } from '../csp/routes';
 
 /** Registers every route module. Routes outside defineRoute are rejected by the onRoute hook. */
 export function registerRoutes(app: FastifyInstance): void {
@@ -37,6 +39,7 @@ export function registerRoutes(app: FastifyInstance): void {
   registerSupportRoutes(app);
   registerNotificationsRoutes(app);
   registerAuthRoutes(app);
+  registerAiConsentRoutes(app);
   registerVoiceRoutes(app);
   registerPrivacyRoutes(app);
   registerOnboardingRoutes(app);
@@ -58,4 +61,5 @@ export function registerRoutes(app: FastifyInstance): void {
   registerPracticeRoutes(app);
   registerAgentRoutes(app);
   registerInsightsRoutes(app);
+  registerCspRoutes(app);
 }

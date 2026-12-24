@@ -17,6 +17,12 @@ export function createClient(opts: ClientOptions) {
       rejectAction: (...a: ArgsTuple<R['agents.rejectAction']>) =>
         callRoute(routes['agents.rejectAction'], a[0], opts),
     },
+    aiConsent: {
+      get: (...a: ArgsTuple<R['aiConsent.get']>) => callRoute(routes['aiConsent.get'], a[0], opts),
+      put: (...a: ArgsTuple<R['aiConsent.put']>) => callRoute(routes['aiConsent.put'], a[0], opts),
+      withdraw: (...a: ArgsTuple<R['aiConsent.withdraw']>) =>
+        callRoute(routes['aiConsent.withdraw'], a[0], opts),
+    },
     answers: {
       list: (...a: ArgsTuple<R['answers.list']>) => callRoute(routes['answers.list'], a[0], opts),
       put: (...a: ArgsTuple<R['answers.put']>) => callRoute(routes['answers.put'], a[0], opts),
@@ -79,6 +85,12 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['auth.mobile_pair_start'], a[0], opts),
       mobile_refresh: (...a: ArgsTuple<R['auth.mobile_refresh']>) =>
         callRoute(routes['auth.mobile_refresh'], a[0], opts),
+      mobile_step_up: (...a: ArgsTuple<R['auth.mobile_step_up']>) =>
+        callRoute(routes['auth.mobile_step_up'], a[0], opts),
+      mobile_step_up_complete: (...a: ArgsTuple<R['auth.mobile_step_up_complete']>) =>
+        callRoute(routes['auth.mobile_step_up_complete'], a[0], opts),
+      mobile_step_up_start: (...a: ArgsTuple<R['auth.mobile_step_up_start']>) =>
+        callRoute(routes['auth.mobile_step_up_start'], a[0], opts),
       mobile_token: (...a: ArgsTuple<R['auth.mobile_token']>) =>
         callRoute(routes['auth.mobile_token'], a[0], opts),
       sessions_list: (...a: ArgsTuple<R['auth.sessions_list']>) =>
@@ -122,6 +134,9 @@ export function createClient(opts: ClientOptions) {
       list: (...a: ArgsTuple<R['contacts.list']>) => callRoute(routes['contacts.list'], a[0], opts),
       markSuppressed: (...a: ArgsTuple<R['contacts.markSuppressed']>) =>
         callRoute(routes['contacts.markSuppressed'], a[0], opts),
+    },
+    csp: {
+      report: (...a: ArgsTuple<R['csp.report']>) => callRoute(routes['csp.report'], a[0], opts),
     },
     experience: {
       factCreate: (...a: ArgsTuple<R['experience.factCreate']>) =>
