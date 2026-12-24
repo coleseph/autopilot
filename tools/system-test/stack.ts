@@ -9,6 +9,11 @@
  *
  * Every output line is kept per process, for the step 9 checks (refusal count, error lines, the
  * S3-field log patterns). Fresh secrets every run; nothing is written outside the run directory.
+ *
+ * Known gap: every process connects with the given DATABASE_URL, which in CI is the postgres
+ * image's superuser. That hides a failed `SET ROLE autopilot_app` and bypasses RLS for queries that
+ * do not set a role. Switch to the deployed non-superuser logins once S4's worker role fix lands
+ * (docs/design/T-728.md section 5).
  */
 import type { ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
