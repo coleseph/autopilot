@@ -9,7 +9,13 @@ import {
 } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import { PRE_SUBMIT_STATES, TERMINAL_STATES, TRANSITIONS } from './table.js';
-import { InvalidTransitionError, transition, type ApplicationRef } from './transition.js';
+import {
+  EMAIL_OUTCOME_ACTOR,
+  InvalidTransitionError,
+  transition,
+  type ApplicationRef,
+  type TransitionInput,
+} from './transition.js';
 
 const APP = '0190a0b0-0000-7000-8000-000000000001';
 const USER = '0190a0b0-0000-7000-8000-000000000002';
@@ -33,6 +39,7 @@ const inputFor = (event: ApplicationEvent) => ({
   ...(event === 'revise' ? { reason: 'draft_edited' as const } : {}),
   ...(event === 'resolve_needs_you' ? { resumeTo: 'drafted' as const } : {}),
   ...(event === 'undo_observed_submit' ? { undoTo: 'awaiting_review' as const } : {}),
+  ...(event === 'undo_email_outcome' ? { revertTo: 'submitted' as const } : {}),
 });
 
 describe('exhaustive transition table (AC 1)', () => {
@@ -311,6 +318,120 @@ describe('undo_observed_submit (T-408)', () => {
   });
 });
 
+describe('email outcomes (T-728, docs/design/T-728-email-outcomes.md)', () => {
+  const EMAIL_EVENT = '0190a0b0-0000-7000-8000-0000000000e1';
+  const email = {
+    actor: EMAIL_OUTCOME_ACTOR,
+    reason: 'email_signal',
+    emailEventId: EMAIL_EVENT,
+  } as const;
+  const codeOf = (f: () => unknown): string | undefined => {
+    try {
+      f();
+    } catch (err) {
+      return (err as InvalidTransitionError).code;
+    }
+    return undefined;
+  };
+
+  it('moves a submitted application on each of the four email events', () => {
+    expect(transition(app('submitted'), { event: 'acknowledge', ...email }).to).toBe(
+      'acknowledged',
+    );
+    expect(transition(app('submitted'), { event: 'assessment_received', ...email }).to).toBe(
+      'assessment',
+    );
+    expect(transition(app('submitted'), { event: 'interview_requested', ...email }).to).toBe(
+      'interview_requested',
+    );
+    expect(transition(app('submitted'), { event: 'rejected', ...email }).to).toBe('rejected');
+  });
+
+  it('lets the email actor fire only its four events, and only as email_signal', () => {
+    expect(codeOf(() => transition(app('submitted'), { event: 'withdraw', ...email }))).toBe(
+      'actor_not_allowed',
+    );
+    expect(
+      codeOf(() => transition(app('submitted'), { event: 'rejected', actor: EMAIL_OUTCOME_ACTOR })),
+    ).toBe('reason_required');
+    // The email behind the move is required for the email actor, and refused for anyone else.
+    expect(
+      codeOf(() =>
+        transition(app('submitted'), {
+          event: 'rejected',
+          actor: EMAIL_OUTCOME_ACTOR,
+          reason: 'email_signal',
+        }),
+      ),
+    ).toBe('reason_required');
+    expect(
+      codeOf(() =>
+        transition(app('submitted'), {
+          event: 'withdraw',
+          actor: `user:${USER}`,
+          emailEventId: EMAIL_EVENT,
+        }),
+      ),
+    ).toBe('actor_not_allowed');
+  });
+
+  it('announces every email move with its email, never silently (condition 2)', () => {
+    for (const [from, event] of [
+      ['submitted', 'acknowledge'],
+      ['submitted', 'assessment_received'],
+      ['acknowledged', 'interview_requested'],
+      ['submitted', 'rejected'],
+    ] as const) {
+      const notices = transition(app(from), { event, ...email }).effects.filter(
+        (f) => f.topic === 'notify.status_change',
+      );
+      expect(notices).toHaveLength(1);
+      expect(notices[0]?.payload).toMatchObject({ emailEventId: EMAIL_EVENT });
+    }
+  });
+
+  it('ghosted: a late auto_ack does nothing, a late interview or rejection moves it (condition 4)', () => {
+    expect(codeOf(() => transition(app('ghosted'), { event: 'acknowledge', ...email }))).toBe(
+      'edge_not_allowed',
+    );
+    expect(
+      codeOf(() => transition(app('ghosted'), { event: 'assessment_received', ...email })),
+    ).toBe('edge_not_allowed');
+    expect(transition(app('ghosted'), { event: 'interview_requested', ...email }).to).toBe(
+      'interview_requested',
+    );
+    expect(transition(app('ghosted'), { event: 'rejected', ...email }).to).toBe('rejected');
+  });
+
+  it('never moves backwards: an auto_ack after an assessment is not an edge', () => {
+    expect(codeOf(() => transition(app('assessment'), { event: 'acknowledge', ...email }))).toBe(
+      'edge_not_allowed',
+    );
+  });
+
+  it('undo_email_outcome returns to the state the email moved from, for the user only', () => {
+    for (const [from, revertTo] of [
+      ['rejected', 'interviewing'],
+      ['rejected', 'ghosted'],
+      ['acknowledged', 'submitted'],
+      ['interview_requested', 'assessment'],
+    ] as const) {
+      const r = transition(app(from), { event: 'undo_email_outcome', actor, revertTo });
+      expect(r.to).toBe(revertTo);
+    }
+    const refused: Pick<TransitionInput, 'actor' | 'revertTo'>[] = [
+      { actor },
+      { actor, revertTo: 'approved' as const },
+      { actor: EMAIL_OUTCOME_ACTOR, revertTo: 'submitted' as const },
+      { actor: 'worker:ghost_timer' as const, revertTo: 'submitted' as const },
+    ];
+    for (const rest of refused)
+      expect(
+        codeOf(() => transition(app('rejected'), { event: 'undo_email_outcome', ...rest })),
+      ).toBe('revert_not_allowed');
+  });
+});
+
 describe('submit_interrupted (T-409)', () => {
   it('moves submitting to needs_you with a notification and needs a reason', () => {
     const r = transition(app('submitting', 'auto'), {
@@ -373,8 +494,8 @@ describe('graph properties', () => {
   const outgoing = (s: ApplicationState) =>
     APPLICATION_EVENTS.filter((e) => TRANSITIONS[e].from.includes(s));
 
-  it.each(TERMINAL_STATES)('%s is terminal (no outgoing edge)', (s) => {
-    expect(outgoing(s)).toEqual([]);
+  it.each(TERMINAL_STATES)('%s is terminal (no outgoing edge but the email-outcome undo)', (s) => {
+    expect(outgoing(s)).toEqual(s === 'rejected' ? ['undo_email_outcome'] : []);
   });
 
   it.each(APPLICATION_STATES.filter((s) => !(TERMINAL_STATES as readonly string[]).includes(s)))(

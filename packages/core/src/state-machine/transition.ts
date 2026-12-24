@@ -32,7 +32,25 @@ export interface TransitionInput {
   readonly resumeTo?: ApplicationState;
   /** For undo_observed_submit: the state before the observed submit (from application_events). */
   readonly undoTo?: ApplicationState;
+  /** For undo_email_outcome: the state before the email's move (from application_events). */
+  readonly revertTo?: ApplicationState;
+  /** T-728: the employer email behind an EMAIL_OUTCOME_ACTOR move; required for that actor only. */
+  readonly emailEventId?: string;
 }
+
+/**
+ * T-728 email outcomes: the only actor that moves an application on an employer email. Transition
+ * actors are user, worker, agent or system (contracts ActorSchema), so the Gmail worker's linker is
+ * `worker:email_outcome`; its audit event uses the audit actor `system:email_outcome`.
+ */
+export const EMAIL_OUTCOME_ACTOR = 'worker:email_outcome';
+/** The events an employer email may fire (design E1); each carries reason `email_signal`. */
+export const EMAIL_OUTCOME_EVENTS: ReadonlySet<ApplicationEvent> = new Set<ApplicationEvent>([
+  'acknowledge',
+  'assessment_received',
+  'interview_requested',
+  'rejected',
+]);
 
 export type Effect = {
   [T in OutboxTopic]: { readonly topic: T; readonly payload: Omit<OutboxPayload<T>, 'trace'> };
@@ -54,7 +72,8 @@ export type InvalidTransitionCode =
   | 'reason_required'
   | 'reason_not_allowed'
   | 'actor_not_allowed'
-  | 'undo_not_allowed';
+  | 'undo_not_allowed'
+  | 'revert_not_allowed';
 
 export class InvalidTransitionError extends Error {
   constructor(
@@ -73,6 +92,15 @@ const UNDO_TARGETS: ReadonlySet<ApplicationState> = new Set([
   'awaiting_review',
   'approved',
   'manual_prep',
+]);
+/** Where an email-outcome undo may return to: the post-submit states an email can move from. */
+const REVERT_TARGETS: ReadonlySet<ApplicationState> = new Set([
+  'submitted',
+  'acknowledged',
+  'assessment',
+  'interview_requested',
+  'interviewing',
+  'ghosted',
 ]);
 const SKIP_REASON_SET: ReadonlySet<TransitionReason> = new Set(SKIP_REASONS);
 const REVISE_REASONS: ReadonlySet<TransitionReason> = new Set(['draft_edited', 'answers_changed']);
@@ -112,6 +140,17 @@ function resolveTarget(app: ApplicationRef, input: TransitionInput): Application
     // T-708: only `approve` enters `approved`, so the approval time is always the approval itself.
     return input.undoTo === 'approved' ? 'awaiting_review' : input.undoTo;
   }
+  if (edge.to === 'revert') {
+    // Only the user undoes an email's move, and only to the state that move started from.
+    if (
+      !input.actor.startsWith('user:') ||
+      input.revertTo === undefined ||
+      !REVERT_TARGETS.has(input.revertTo)
+    ) {
+      throw new InvalidTransitionError('revert_not_allowed', app.state, input.event);
+    }
+    return input.revertTo;
+  }
   return edge.to;
 }
 
@@ -123,6 +162,7 @@ function effectsFor(
   event: ApplicationEvent,
   to: ApplicationState,
   reason: TransitionReason | null,
+  emailEventId?: string,
 ): Effect[] {
   const ids = { applicationId: app.id, userId: app.userId };
   const effects: Effect[] = [];
@@ -142,7 +182,10 @@ function effectsFor(
   if (to === 'submitted') {
     effects.push({ topic: 'workflow.ghost_timer', payload: { ...ids, days: GHOST_AFTER_DAYS } });
   }
-  if (NOTIFY_ON.has(to))
+  // T-728 condition 2: every move an email makes is announced, with its undo; never silent.
+  if (emailEventId !== undefined)
+    effects.push({ topic: 'notify.status_change', payload: { ...ids, toState: to, emailEventId } });
+  else if (NOTIFY_ON.has(to))
     effects.push({ topic: 'notify.status_change', payload: { ...ids, toState: to } });
   return effects;
 }
@@ -199,12 +242,23 @@ export function transition(app: ApplicationRef, input: TransitionInput): Transit
     throw new InvalidTransitionError('reason_required', app.state, input.event);
   }
   checkReviewEvent(app.state, input, reason);
+  // T-728 email outcomes: the email actor fires only its four events, always as `email_signal`.
+  if (input.actor === EMAIL_OUTCOME_ACTOR) {
+    if (!EMAIL_OUTCOME_EVENTS.has(input.event))
+      throw new InvalidTransitionError('actor_not_allowed', app.state, input.event);
+    if (reason !== 'email_signal')
+      throw new InvalidTransitionError('reason_required', app.state, input.event);
+    if (input.emailEventId === undefined)
+      throw new InvalidTransitionError('reason_required', app.state, input.event);
+  } else if (input.emailEventId !== undefined) {
+    throw new InvalidTransitionError('actor_not_allowed', app.state, input.event);
+  }
   return {
     from: app.state,
     to,
     event: input.event,
     actor: input.actor,
     reason,
-    effects: effectsFor(app, input.event, to, reason),
+    effects: effectsFor(app, input.event, to, reason, input.emailEventId),
   };
 }

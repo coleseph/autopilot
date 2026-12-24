@@ -1,11 +1,5 @@
 [
-  "apps/api/src/auto-attempt/auto-attempt.int.test.ts",
-  "apps/api/src/billing/billing.int.test.ts",
-  "apps/api/src/billing/checkout.int.test.ts",
-  "apps/api/src/extension/extension.int.test.ts",
   "apps/api/src/main.int.test.ts",
-  "apps/api/src/notify/notify.int.test.ts",
-  "apps/api/src/outreach/outreach.int.test.ts",
   "packages/agents/src/agents.int.test.ts",
   "packages/agents/src/outreach/outreach.int.test.ts",
   "packages/db/src/agent-run-request.int.test.ts",

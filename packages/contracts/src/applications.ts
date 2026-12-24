@@ -59,6 +59,8 @@ export const APPLICATION_EVENTS = [
   'mark_submitted_manually',
   /** The user says an extension-observed submit did not happen (T-408, TM-EXT-06). */
   'undo_observed_submit',
+  /** The user undoes a move an employer email made (docs/design/T-728-email-outcomes.md E7). */
+  'undo_email_outcome',
   'raise_needs_you',
   /** The Auto runner could not or may not run this one: back to the user's review as One-tap (T-409 section 3). */
   'demote_lane',
@@ -376,6 +378,8 @@ export const OUTBOX_PAYLOADS = {
       applicationId: UUID,
       userId: UUID,
       toState: ApplicationStateSchema,
+      /** T-728: the move came from this employer email; the notice offers its undo. */
+      emailEventId: UUID.optional(),
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),

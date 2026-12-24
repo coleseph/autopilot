@@ -469,8 +469,10 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
     'notify.status_change': (message: OutboxMessage<'notify.status_change'>) => {
       const p: OutboxPayload<'notify.status_change'> = message.payload;
       const toState: ApplicationState = p.toState;
-      const content = statusContent(p.applicationId, toState);
-      if (content.kind === 'status_change' && !NOTIFY_STATES.has(toState)) return Promise.resolve();
+      const content = statusContent(p.applicationId, toState, p.emailEventId);
+      // An email-made move is always announced (T-728 condition 2), whatever the state.
+      if (content.kind === 'status_change' && !NOTIFY_STATES.has(toState) && !p.emailEventId)
+        return Promise.resolve();
       return deliverNotification(deps, p.userId, message.idempotencyKey, content);
     },
   };

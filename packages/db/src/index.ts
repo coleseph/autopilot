@@ -112,6 +112,10 @@ export {
   TenantScopeError,
   POLLING_SCOPES,
   USER_TX_ROLES,
+  SYSTEM_TX_ROLES,
+  API_SYSTEM_SCOPES,
+  SYSTEM_ROLE_SCOPES,
+  type SystemTxRole,
   type UserTxRole,
   type DbScope,
   type PollingScope,
@@ -278,3 +282,4 @@ export {
 export { bootstrap, bootstrapDatabase, bootstrapStatements, MIGRATOR_LOGIN } from './bootstrap.js';
 export * from './rendered-artifacts.js';
 export { APPROVAL_INPUTS } from './approval-inputs.js';
+export * from './email-outcomes.js';
