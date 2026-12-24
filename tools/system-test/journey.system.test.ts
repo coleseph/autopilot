@@ -22,6 +22,7 @@ import { makePdf, RESUME_LINES } from '../../apps/workers/src/resume/sandbox/__t
 import { API, signIn, WEB, type Api } from './session.js';
 import { egressSummary, s3LogFindings } from './steps/checks.js';
 import { closeJobByRemovingPosting, type ClosureDb } from './steps/closure.js';
+import { connectGmail, triageEmail } from './steps/gmail.js';
 import { startSystemStack, type SystemStack } from './stack.js';
 import {
   FIXTURE_BOARD,
@@ -419,6 +420,35 @@ run('core journey (T-728)', () => {
     expect(snap.rows[0]?.n, 'a submission snapshot was stored').toBe(1);
   });
 
+  it('7. connects Gmail and triages a confirmation email, with the connect audited', async () => {
+    if (pool === undefined || fixtures === undefined) throw new Error('setup did not run');
+    const gmail = fixtures.gmail;
+    const connected = await step('gmail connect', () => connectGmail(api, gmail));
+    expect(connected.status).toBe('active');
+    const audit = await pool.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM audit_events WHERE action = 'gmail.connect'`,
+    );
+    expect(audit.rows[0]?.n).toBe('1');
+    const triaged = await triageEmail({
+      api,
+      gmail,
+      pool,
+      email: {
+        from: 'Initrode Recruiting <no-reply@greenhouse.io>',
+        subject: 'Thank you for applying to Initrode',
+        text: 'Hi, thank you for applying for Senior Software Engineer. We have received your application.',
+      },
+    });
+    expect(triaged).toMatchObject({ category: 'auto_ack', senderDomain: 'greenhouse.io' });
+    // Active mode labels it (the sender is not DMARC-authenticated here, so it is never archived).
+    expect(triaged.actionTaken).toBe('label');
+  });
+
+  // Nothing links an email to its application yet (gap found by this test); built per the design.
+  it.todo(
+    '7b. the confirmation email moves the application to acknowledged (docs/design/T-728-email-outcomes.md)',
+  );
+
   it('8. closes the job when its posting leaves the board, and applies the closure rule', async () => {
     if (pool === undefined || fixtures === undefined || ctx.applicationId === undefined)
       throw new Error('earlier steps did not run');
@@ -465,6 +495,10 @@ run('core journey (T-728)', () => {
     const actions = audit.rows.map((r) => r.action);
     expect(actions).toContain('application.approve');
     expect(actions).toContain('application.submit.observed');
+    const gmail = await db.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM audit_events WHERE action = 'gmail.connect'",
+    );
+    expect(gmail.rows[0]?.n, 'the Gmail connect is audited').toBe(1);
     // The guard prints its count on exit, so the stack stops first (afterAll's stop is then a no-op).
     await browser?.close();
     browser = undefined;

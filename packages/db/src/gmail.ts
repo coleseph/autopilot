@@ -3,11 +3,12 @@
  * body or sender address is ever written (TM-INB-02). Cross-user questions go through the
  * SECURITY DEFINER functions in migration 0020 and return a count or user ids, never rows.
  */
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, ne, sql } from 'drizzle-orm';
 import type { Ciphertext } from '@autopilot/crypto';
 import { interviewItems } from './schema/coach.js';
 import { emailEvents, gmailConnections, undoLog } from './schema/inbox.js';
 import type { Tx } from './tx.js';
+import { EMAIL_OUTCOME_UNDO_ACTION } from './email-outcomes.js';
 
 export type GmailMode = 'dry_run' | 'active';
 export type GmailStatus = 'active' | 'revoked' | 'disconnecting' | 'error';
@@ -226,25 +227,34 @@ export async function listEmailActivity(
   userId: string,
   limit: number,
 ): Promise<EmailActivityRow[]> {
-  return tx
-    .select({
-      id: emailEvents.id,
-      senderDomain: emailEvents.senderDomain,
-      category: emailEvents.category,
-      confidence: emailEvents.confidence,
-      method: emailEvents.method,
-      actionTaken: emailEvents.actionTaken,
-      dryRun: emailEvents.dryRun,
-      receivedAt: emailEvents.receivedAt,
-      createdAt: emailEvents.createdAt,
-      undoneAt: undoLog.undoneAt,
-      undoExpiresAt: undoLog.expiresAt,
-    })
-    .from(emailEvents)
-    .leftJoin(undoLog, eq(undoLog.emailEventId, emailEvents.id))
-    .where(eq(emailEvents.userId, userId))
-    .orderBy(desc(emailEvents.createdAt))
-    .limit(Math.min(Math.max(limit, 1), 200));
+  return (
+    tx
+      .select({
+        id: emailEvents.id,
+        senderDomain: emailEvents.senderDomain,
+        category: emailEvents.category,
+        confidence: emailEvents.confidence,
+        method: emailEvents.method,
+        actionTaken: emailEvents.actionTaken,
+        dryRun: emailEvents.dryRun,
+        receivedAt: emailEvents.receivedAt,
+        createdAt: emailEvents.createdAt,
+        undoneAt: undoLog.undoneAt,
+        undoExpiresAt: undoLog.expiresAt,
+      })
+      .from(emailEvents)
+      // One row per email: the label undo row (an email-outcome row rides on the same undo).
+      .leftJoin(
+        undoLog,
+        and(
+          eq(undoLog.emailEventId, emailEvents.id),
+          ne(undoLog.action, EMAIL_OUTCOME_UNDO_ACTION),
+        ),
+      )
+      .where(eq(emailEvents.userId, userId))
+      .orderBy(desc(emailEvents.createdAt))
+      .limit(Math.min(Math.max(limit, 1), 200))
+  );
 }
 
 export interface UndoTarget {
@@ -273,7 +283,14 @@ export async function getUndoTarget(
     })
     .from(undoLog)
     .innerJoin(emailEvents, eq(undoLog.emailEventId, emailEvents.id))
-    .where(and(eq(undoLog.userId, userId), eq(undoLog.emailEventId, emailEventId)))
+    .where(
+      and(
+        eq(undoLog.userId, userId),
+        eq(undoLog.emailEventId, emailEventId),
+        // T-728: an email-outcome undo row is not a label change (see undoEmailOutcome).
+        ne(undoLog.action, EMAIL_OUTCOME_UNDO_ACTION),
+      ),
+    )
     .limit(1)
     .for('update', { of: undoLog });
   const r = rows[0];

@@ -43,6 +43,24 @@ export interface SystemStack {
   stop(): Promise<void>;
 }
 
+/** Fixture-only Gmail settings: no real Google project, client or Pub/Sub topic exists. */
+export const GMAIL_ENV = {
+  api: {
+    GOOGLE_OAUTH_CLIENT_ID: 'fixture-client-id.apps.fixture.test',
+    GOOGLE_OAUTH_CLIENT_SECRET: 'fixture-client-secret-0001',
+    GMAIL_REDIRECT_URI: 'http://localhost:3000/settings/inbox/callback',
+    GMAIL_PUSH_AUDIENCE: 'http://localhost:8080/v1/inbox/gmail/push',
+    GMAIL_PUSH_SERVICE_ACCOUNT: 'gmail-push@fixture-project.iam.gserviceaccount.com',
+    GMAIL_PUSH_SUBSCRIPTION: 'projects/fixture-project/subscriptions/gmail-push',
+  },
+  general: {
+    GOOGLE_OAUTH_CLIENT_ID: 'fixture-client-id.apps.fixture.test',
+    GOOGLE_OAUTH_CLIENT_SECRET: 'fixture-client-secret-0001',
+    GMAIL_REDIRECT_URI: 'http://localhost:3000/settings/inbox/callback',
+    GMAIL_PUSH_TOPIC: 'projects/fixture-project/topics/gmail-push',
+  },
+} as const;
+
 /** Adds the system-test settings to the dev-stack specs. Pure, so it is unit-tested. */
 export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
   const { secrets } = mergeSecrets('');
@@ -65,6 +83,8 @@ export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
         env.DEV_OBJECT_DIR = opts.objectDir;
       }
       if (spec.name === 'general' || spec.name === 'privacy') env.SCHEDULE_SCALE = scale;
+      // D8: the Gmail group on, pointed at the fixture Google (FIXTURE_NETWORK_ORIGIN routes it).
+      if (spec.name === 'api' || spec.name === 'general') Object.assign(env, GMAIL_ENV[spec.name]);
       if (spec.name === 'general') {
         env.RESUME_EXTRACT_LOCAL = '1';
         // D12': deterministic responders instead of replay (fixtures/llm-script).
@@ -85,22 +105,25 @@ export async function startSystemStack(opts: SystemStackOptions): Promise<System
     if (process.env['SYSTEM_TEST_VERBOSE'] === '1')
       process.stdout.write(`${`[${name}]`.padEnd(10)}${line}\n`);
   };
+  // Waits for 'close', not 'exit': the pipes close only once every process in the group has
+  // exited, so the grandchildren's last lines (the egress guard's exit count) are captured too.
+  const closed = new WeakSet<ChildProcess>();
   const stop = async () => {
     await Promise.all(
       children.map(
         (child) =>
           new Promise<void>((resolve) => {
-            if (child.exitCode !== null || child.pid === undefined) {
+            if (closed.has(child) || child.pid === undefined) {
               resolve();
               return;
             }
-            child.once('exit', () => {
+            child.once('close', () => {
               resolve();
             });
             try {
               process.kill(-child.pid, 'SIGTERM');
             } catch {
-              resolve();
+              // The leader is gone; 'close' still fires once the group's pipes shut.
             }
             setTimeout(() => {
               try {
@@ -109,6 +132,8 @@ export async function startSystemStack(opts: SystemStackOptions): Promise<System
                 // gone
               }
             }, 10_000).unref();
+            // A process that left the group could hold a pipe open; never wait on it forever.
+            setTimeout(resolve, 20_000).unref();
           }),
       ),
     );
@@ -121,6 +146,7 @@ export async function startSystemStack(opts: SystemStackOptions): Promise<System
           .filter((s) => s.stage === stage)
           .map(async (spec) => {
             const child = launch(spec, sink);
+            child.once('close', () => closed.add(child));
             children.push(child);
             await waitReady(spec.ready, child, 240_000).catch((err: unknown) => {
               const tail = (logs.get(spec.name) ?? []).slice(-20).join('\n');

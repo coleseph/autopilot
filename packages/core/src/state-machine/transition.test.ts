@@ -319,7 +319,12 @@ describe('undo_observed_submit (T-408)', () => {
 });
 
 describe('email outcomes (T-728, docs/design/T-728-email-outcomes.md)', () => {
-  const email = { actor: EMAIL_OUTCOME_ACTOR, reason: 'email_signal' } as const;
+  const EMAIL_EVENT = '0190a0b0-0000-7000-8000-0000000000e1';
+  const email = {
+    actor: EMAIL_OUTCOME_ACTOR,
+    reason: 'email_signal',
+    emailEventId: EMAIL_EVENT,
+  } as const;
   const codeOf = (f: () => unknown): string | undefined => {
     try {
       f();
@@ -349,6 +354,40 @@ describe('email outcomes (T-728, docs/design/T-728-email-outcomes.md)', () => {
     expect(
       codeOf(() => transition(app('submitted'), { event: 'rejected', actor: EMAIL_OUTCOME_ACTOR })),
     ).toBe('reason_required');
+    // The email behind the move is required for the email actor, and refused for anyone else.
+    expect(
+      codeOf(() =>
+        transition(app('submitted'), {
+          event: 'rejected',
+          actor: EMAIL_OUTCOME_ACTOR,
+          reason: 'email_signal',
+        }),
+      ),
+    ).toBe('reason_required');
+    expect(
+      codeOf(() =>
+        transition(app('submitted'), {
+          event: 'withdraw',
+          actor: `user:${USER}`,
+          emailEventId: EMAIL_EVENT,
+        }),
+      ),
+    ).toBe('actor_not_allowed');
+  });
+
+  it('announces every email move with its email, never silently (condition 2)', () => {
+    for (const [from, event] of [
+      ['submitted', 'acknowledge'],
+      ['submitted', 'assessment_received'],
+      ['acknowledged', 'interview_requested'],
+      ['submitted', 'rejected'],
+    ] as const) {
+      const notices = transition(app(from), { event, ...email }).effects.filter(
+        (f) => f.topic === 'notify.status_change',
+      );
+      expect(notices).toHaveLength(1);
+      expect(notices[0]?.payload).toMatchObject({ emailEventId: EMAIL_EVENT });
+    }
   });
 
   it('ghosted: a late auto_ack does nothing, a late interview or rejection moves it (condition 4)', () => {

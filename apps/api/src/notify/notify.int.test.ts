@@ -1,7 +1,12 @@
 /** T-717 public unsubscribe through the real service and the notify_unsubscribe definer. */
 import { randomBytes, randomUUID } from 'node:crypto';
-import { createDataAccess, unsubscribeTokenHash, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { unsubscribeTokenHash, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createNotifyService } from './service';
 
@@ -23,10 +28,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 unsubscribe service', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 2,
-    });
+    data = await loginDataAccess(tdb, 'app', { max: 2 });
     await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
       user,
       `w_${user}`,

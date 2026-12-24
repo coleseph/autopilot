@@ -20,7 +20,7 @@ describe.skipIf(DATABASE_URL === undefined)('throwaway login roles', () => {
         const shape = await tdb.pool.query<{ super: boolean; bypass: boolean; groups: string[] }>(
           `SELECT r.rolsuper AS super, r.rolbypassrls AS bypass,
                   coalesce((SELECT array_agg(g.rolname::text)::text[] FROM pg_auth_members m
-                              JOIN pg_roles g ON g.oid = m.roleid WHERE m.member = r.oid), '{}') AS groups
+                              JOIN pg_roles g ON g.oid = m.roleid WHERE m.member = r.oid AND m.inherit_option), '{}') AS groups
              FROM pg_roles r WHERE r.rolname = $1`,
           [url.username],
         );
