@@ -23,7 +23,7 @@ describe('lazyScriptedTransport (T-728)', () => {
       request('parseResume', { resume: 'Engineer, Initech, 2019 - Present\n- Built the API' }),
     );
     expect(JSON.parse(res.text)).toMatchObject({ roles: [{ title: 'Engineer' }] });
-    const miss: unknown = await t.send(request('coverLetter', {})).catch((e: unknown) => e);
+    const miss: unknown = await t.send(request('companyBrief', {})).catch((e: unknown) => e);
     expect(isLlmError(miss, 'replay_miss')).toBe(true);
   });
 
