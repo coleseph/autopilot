@@ -20,6 +20,7 @@ const RUN = [
   '[system] sign in: 812 ms',
   '[system] import reaches review: 14210 ms',
   ' ✓ tools/system-test/journey.system.test.ts (9 tests) 212345ms',
+  '      Tests  9 passed (9)',
 ].join('\n');
 
 describe('system test report (T-728 D11)', () => {
@@ -54,7 +55,10 @@ describe('system test report (T-728 D11)', () => {
   it('writes a table row per step and escapes table syntax', () => {
     const md = summaryMarkdown(buildReport('[system] a | b: 5 ms', 1000));
     expect(md).toContain('| a \\| b | 0.0 s |');
-    expect(summaryMarkdown(buildReport('', 1000))).toContain('No step timings');
+    expect(summaryMarkdown(buildReport('', 1000))).toContain('ran in another shard');
+    expect(
+      summaryMarkdown(buildReport('tools/system-test/journey.system.test.ts', 1000)),
+    ).toContain('No step timings');
   });
 
   it('writes timings.json, per-process logs and the step summary, and fails over budget', () => {
@@ -88,13 +92,56 @@ describe('system test report (T-728 D11)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'system-report-'));
     dirs.push(dir);
     const log = join(dir, 'run.log');
-    writeFileSync(log, ' ↓ tools/system-test/journey.system.test.ts (5 tests | 5 skipped)\n');
+    writeFileSync(
+      log,
+      ' ↓ tools/system-test/journey.system.test.ts (5 tests | 5 skipped)\n      Tests  5 skipped (5)\n',
+    );
     const res = spawnSync(
       process.execPath,
       ['--experimental-strip-types', SCRIPT, log, dir, '1000'],
       { encoding: 'utf8', env: { PATH: process.env.PATH ?? '' }, timeout: 20_000 },
     );
     expect(res.status).toBe(1);
-    expect(res.stderr).toContain('no journey step ran');
+    expect(res.stderr).toContain('skipped');
+  });
+
+  const runOn = (dir: string, text: string) => {
+    const log = join(dir, 'run.log');
+    writeFileSync(log, text);
+    return spawnSync(process.execPath, ['--experimental-strip-types', SCRIPT, log, dir, '1000'], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH ?? '' },
+      timeout: 20_000,
+    });
+  };
+
+  it('passes a shard whose journeys ran without the core journey (T-810 shards)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'system-report-'));
+    dirs.push(dir);
+    const res = runOn(
+      dir,
+      [
+        ' \u001b[32m✓\u001b[39m |system| tools/system-test/sessions.system.test.ts (7 tests) 32515ms',
+        '\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m7 passed\u001b[39m\u001b[22m\u001b[90m (7)\u001b[39m',
+      ].join('\n'),
+    );
+    expect(res.stderr).toBe('');
+    expect(res.status).toBe(0);
+  });
+
+  it('fails a shard where any journey was skipped, or the core journey printed no timings', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'system-report-'));
+    dirs.push(dir);
+    const skipped = runOn(dir, '      Tests  6 passed | 1 skipped (7)\n');
+    expect(skipped.status).toBe(1);
+    expect(skipped.stderr).toContain('skipped');
+    const none = runOn(dir, '      Tests  no tests\n');
+    expect(none.status).toBe(1);
+    const core = runOn(
+      dir,
+      ' ✓ |system| tools/system-test/journey.system.test.ts (10 tests) 1ms\n      Tests  10 passed (10)\n',
+    );
+    expect(core.status).toBe(1);
+    expect(core.stderr).toContain('no journey step ran');
   });
 });
