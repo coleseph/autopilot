@@ -21,6 +21,9 @@ Ways the product itself could be misused, by users or through users, with the co
 | [AB-15](#ab-15) | Account takeover to steal sensitive profile data | T-103, T-210, T-206 |
 | [AB-16](#ab-16) | Poisoning shared caches | T-205, T-405 |
 | [AB-17](#ab-17) | Moving someone's application with a same-vendor email | T-728 |
+| [AB-18](#ab-18) | Using a lost or borrowed phone | T-911, T-913, T-931 |
+| [AB-19](#ab-19) | A malicious app on the same phone | T-911, T-902, T-910 |
+| [AB-20](#ab-20) | Shipping a bad update through our store accounts | T-939, T-943 |
 
 ## AB-01
 
@@ -191,3 +194,33 @@ Ways the product itself could be misused, by users or through users, with the co
 - **Controls:** Only one exact post-submit match moves anything (docs/design/T-728-email-outcomes.md); a company conflict between display name and subject is no match; every move notifies the user with a 30-day undo; nothing outward ever happens.
 - **Owner items:** T-728
 - **Detection signal:** Email-outcome moves the user undoes.
+
+## AB-18
+
+**Using a lost or borrowed phone**
+
+- **Actor and goal:** Someone who picks up or borrows the user's unlocked phone wants their applications, answers or self-ID.
+- **How:** Opens the app, reveals saved answers, exports data, approves an application or turns on Auto.
+- **Controls:** Optional app lock; S3 masked and revealed only after step-up; step-up for export, approve and Auto; revoke the phone from the web device list (TM-APP-01).
+- **Owner items:** T-911, T-913, T-931
+- **Detection signal:** Step-up failures from a mobile pairing; a device revoked soon after a sensitive action.
+
+## AB-19
+
+**A malicious app on the same phone**
+
+- **Actor and goal:** Another installed app wants the user's data or session.
+- **How:** Reads the clipboard, claims our links, captures the screen, or replays a token it copied from a backup.
+- **Controls:** Expiring local-only clipboard, capture blocking and app-switcher cover (T-911); verified HTTPS links with PKCE (T-902, T-910); device-bound refresh (T-901). Accessibility services the user enabled see what the user sees, an accepted residual (T-911 section 8).
+- **Owner items:** T-911, T-902, T-910
+- **Detection signal:** Refresh-token reuse and DPoP proof failures per pairing.
+
+## AB-20
+
+**Shipping a bad update through our store accounts**
+
+- **Actor and goal:** An attacker, or a mistake, wants a malicious build in every user's phone.
+- **How:** Phishes a store account, steals a store API key, or plants code in a dependency of the release build.
+- **Controls:** TM-MRL-01 to TM-MRL-03: secret-free builds, signing that runs no project code, protected tags, two approvals, scoped store credentials and hardware-key accounts; the minimum-version switch stops a bad build.
+- **Owner items:** T-939, T-943
+- **Detection signal:** A store submission or version with no matching mobile-v* tag and approval in the release audit.

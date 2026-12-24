@@ -83,7 +83,21 @@ async function main(): Promise<void> {
       const p95 = percentile(ms, 95);
       return { name, p50: percentile(ms, 50).toFixed(1), p95: p95.toFixed(1), p95Ms: p95, budget };
     });
-    const failed = rows.some((r) => r.p95Ms > budget);
+    // T-806 AC 2: per-job work on matches (job close, purge, the foreign-key check on a job delete)
+    // must use matches_job_id_idx at this size, not scan the table.
+    const sample = await tdb.pool.query<{ id: string }>(
+      'SELECT job_id AS id FROM matches ORDER BY job_id LIMIT 1',
+    );
+    const jobPlan = await tdb.pool.query<{ 'QUERY PLAN': string }>(
+      'EXPLAIN (COSTS OFF) SELECT 1 FROM matches WHERE job_id = $1',
+      [sample.rows[0]?.id],
+    );
+    const planText = jobPlan.rows.map((r) => r['QUERY PLAN']).join(' ');
+    const usesIndex = planText.includes('matches_job_id_idx');
+    console.log(
+      `matches by job_id: ${usesIndex ? 'index scan' : `NOT an index scan (${planText})`}`,
+    );
+    const failed = !usesIndex || rows.some((r) => r.p95Ms > budget);
     console.table(rows.map((r) => ({ name: r.name, p50: r.p50, p95: r.p95, budget: r.budget })));
     console.log(`run ${randomUUID()}: ${failed ? 'OVER BUDGET' : 'within budget'}`);
     if (failed) process.exitCode = 1;

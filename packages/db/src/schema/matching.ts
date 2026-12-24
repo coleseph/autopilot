@@ -39,6 +39,8 @@ export const matches = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('matches_job_id_idx').on(t.jobId),
+
     uniqueIndex('matches_profile_job_key').on(t.profileId, t.jobId),
     index('matches_user_profile_score_idx').on(t.userId, t.profileId, t.score),
     index('matches_queue_idx')

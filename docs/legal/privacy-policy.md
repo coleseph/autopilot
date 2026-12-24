@@ -4,7 +4,7 @@
 
 _Last updated: [date of publication]_
 
-[Company legal name] ("Autopilot", "we") provides a tool that helps you find jobs, prepare and submit applications on public career pages, and organize job-search email. This policy explains what we collect, why, who we share it with, how long we keep it, and your choices. It applies to the Autopilot website, web app and browser extension.
+[Company legal name] ("Autopilot", "we") provides a tool that helps you find jobs, prepare and submit applications on public career pages, and organize job-search email. This policy explains what we collect, why, who we share it with, how long we keep it, and your choices. It applies to the Autopilot website, web app, browser extension and mobile app for iPhone and Android.
 
 ## 1. What we collect
 
@@ -18,6 +18,11 @@ _Last updated: [date of publication]_
 - **Gmail data**, only if you connect Gmail. See section 4.
 - **Payments.** If you subscribe, our payment processor handles your card details. We keep a customer id and your plan.
 - **Technical data.** Security logs and error reports with personal data removed, plus basic device and browser information needed to keep the service secure.
+- **Mobile app data**, only if you use the app:
+  - the name you give the phone, its platform and app version, and the public half of a key the phone keeps in its secure hardware, which we use to check that sign-in requests come from that phone;
+  - a push token from Apple or Google, if you turn on notifications;
+  - app health events (counts, timings and error codes from a fixed list) that carry no text and are not linked to your account;
+  - recordings for voice practice, only while you practice (see section 6).
 
 ## 2. How we use it
 
@@ -39,6 +44,7 @@ We do not sell your personal data. We do not use it for advertising. Some featur
   - WorkOS: sign-in;
   - Stripe: payments;
   - Sentry: error reports with personal data removed;
+  - Apple and Google: delivering notifications to the mobile app. A notification carries only its type and an id, never job, company or email text; the app fetches the details from us;
   - our email and notification provider.
     They process data only on our instructions, under contracts. The current list, with what each can see and where, is in [Subprocessors](subprocessors.md).
 - **Legal and safety.** We share data when the law requires it, or to protect users and the service.
@@ -87,9 +93,11 @@ We never store the subject, the body or the sender's address of any message. We 
 
 Data is encrypted in transit and at rest. Sensitive fields and access credentials use separate encryption keys managed in AWS KMS. Access inside our systems is limited per user and audited. Our Gmail integration is assessed every year under Google's Cloud Application Security Assessment (CASA).
 
+On your phone, the mobile app keeps your data in memory only and stores nothing but its sign-in credential and two settings, in the phone's secure storage, which is excluded from backups. Sensitive answers are hidden until you choose to show them and hide again after two minutes. You can lock the app with Face ID, a fingerprint or your passcode.
+
 ## 6. Retention
 
-We keep account data while your account is open. Specific limits apply to some data, for example email sorting history (18 months), undo information (30 days) and application snapshots. When you delete your account, we delete your data, or make it unreadable by destroying its encryption key. We keep only what the law requires, such as billing records.
+We keep account data while your account is open. Voice practice recordings are deleted from your phone once each answer is sent or abandoned, and from our systems within 24 hours. Specific limits apply to some data, for example email sorting history (18 months), undo information (30 days) and application snapshots. When you delete your account, we delete your data, or make it unreadable by destroying its encryption key. We keep only what the law requires, such as billing records.
 
 ## 7. Your choices and rights
 
@@ -98,6 +106,7 @@ You can:
 - see and edit your profile;
 - export your data;
 - disconnect Gmail;
+- see the phones signed in to your account and sign any of them out;
 - turn off automatic applying;
 - delete your account at any time in Settings.
 
