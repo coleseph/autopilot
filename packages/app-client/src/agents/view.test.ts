@@ -1,6 +1,6 @@
 import type { AgentActionView } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
-import { DENIAL_TEXT, groupActions, isAgentDenial, isMailto } from './agents-view.js';
+import { DENIAL_TEXT, groupActions, isAgentDenial, isMailto } from './view.js';
 
 const base: AgentActionView = {
   id: '0190f000-0000-7000-8000-0000000000b1',
