@@ -95,7 +95,7 @@ describe('Agents through a Call (T-905)', () => {
         options: () =>
           Promise.resolve({
             baseUrl: 'https://api.test',
-            fetch: (() =>
+            fetch: ((): Promise<Response> =>
               Promise.resolve(
                 new Response(
                   JSON.stringify({
@@ -108,7 +108,7 @@ describe('Agents through a Call (T-905)', () => {
                   }),
                   { status: 409, headers: { 'content-type': 'application/json' } },
                 ),
-              )) as typeof fetch,
+              )) as unknown as typeof fetch,
           }),
         randomBytes: (n) => Uint8Array.from({ length: n }, (_, i) => i + 1),
       };
