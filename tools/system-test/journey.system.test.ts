@@ -14,6 +14,7 @@ import { migrateDatabase } from '../../packages/db/src/migrate.js';
 import { importTitleCatalog } from '../../packages/db/src/seed/titles/import.js';
 import { makePdf, RESUME_LINES } from '../../apps/workers/src/resume/sandbox/__tests__/fixtures.js';
 import { signIn, type Api } from './session.js';
+import { closeJobByRemovingPosting, type ClosureDb } from './steps/closure.js';
 import { startSystemStack, type SystemStack } from './stack.js';
 import { step, timings, waitFor } from './wait.js';
 
@@ -22,6 +23,39 @@ const BASE = process.env['DATABASE_URL'];
 if (BASE === undefined && process.env['CI'] === 'true')
   throw new Error('DATABASE_URL is unset in CI: the system journey would be skipped');
 const run = describe.runIf(BASE !== undefined);
+
+/** Raw SQL seams for step 8 (semgrep allows SQL only in this file). */
+function closureDb(db: pg.Pool): ClosureDb {
+  return {
+    pool: db,
+    makeBoardDue: async (id) => {
+      await db.query('UPDATE company_boards SET due_at = now() WHERE id = $1', [id]);
+    },
+    backdateAbsence: async (id, hours) => {
+      await db.query(
+        `UPDATE jobs SET first_missing_at = first_missing_at - make_interval(hours => $2::int)
+           - interval '1 minute' WHERE id = $1`,
+        [id, hours],
+      );
+    },
+    job: async (id) => {
+      const r = await db.query<{ missing: number; closed: boolean }>(
+        'SELECT missing_count AS missing, closed_at IS NOT NULL AS closed FROM jobs WHERE id = $1',
+        [id],
+      );
+      return { missingCount: r.rows[0]?.missing ?? 0, closed: r.rows[0]?.closed ?? false };
+    },
+    application: async (id) => {
+      const r = await db.query<{ state: string; reason: string | null }>(
+        `SELECT a.state, (SELECT e.reason FROM application_events e WHERE e.application_id = a.id
+                           ORDER BY e.created_at DESC LIMIT 1) AS reason
+           FROM applications a WHERE a.id = $1`,
+        [id],
+      );
+      return { state: r.rows[0]?.state ?? 'missing', reason: r.rows[0]?.reason ?? null };
+    },
+  };
+}
 
 run('core journey (T-728)', () => {
   // Undefined when beforeAll fails part way; afterAll cleans up what exists.
@@ -247,5 +281,40 @@ run('core journey (T-728)', () => {
       [applicationId],
     );
     expect(audit.rows.map((r) => r.action)).toContain('application.approve');
+  });
+
+  it('8. closes the job when its posting leaves the board, and applies the closure rule', async () => {
+    if (pool === undefined || fixtures === undefined || ctx.applicationId === undefined)
+      throw new Error('earlier steps did not run');
+    const db = pool;
+    const board = await db.query<{ id: string }>(
+      `SELECT id FROM company_boards WHERE ats = 'greenhouse' AND slug = 'initrode'`,
+    );
+    const job = await db.query<{ id: string }>(
+      `SELECT id FROM jobs WHERE title = 'Senior Software Engineer' AND closed_at IS NULL`,
+    );
+    const boardId = board.rows[0]?.id;
+    const jobId = job.rows[0]?.id;
+    if (boardId === undefined || jobId === undefined) throw new Error('board or job missing');
+    const out = await closeJobByRemovingPosting({
+      db: closureDb(db),
+      boards: fixtures.boards,
+      board: { id: boardId, vendor: 'greenhouse', token: 'initrode' },
+      jobId,
+      // A complete, non-empty listing: the board keeps an unrelated posting.
+      remaining: [
+        {
+          id: '4100002',
+          title: 'Office Manager',
+          description: 'Initrode is hiring an office manager for its Springfield office.',
+          applyUrl: 'https://127.0.0.1:4443/greenhouse/initrode/jobs/4100002',
+        },
+      ],
+      applicationId: ctx.applicationId,
+    });
+    // Before step 6 lands the application is still approved (pre-submit) and moves to needs_you;
+    // once it is acknowledged, T-706 leaves it alone.
+    if (out.expected === 'unchanged') expect(out.after.state).toBe(out.before.state);
+    else expect(out.after).toEqual({ state: 'needs_you', reason: 'job_closed' });
   });
 });
