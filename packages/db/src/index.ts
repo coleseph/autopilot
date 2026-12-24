@@ -110,6 +110,7 @@ export {
   afterCommit,
   assertNotInDbTx,
   currentDbScope,
+  currentUserTx,
   TenantScopeError,
   POLLING_SCOPES,
   USER_TX_ROLES,
@@ -236,6 +237,7 @@ export * from './queue.js';
 export * from './billing.js';
 export * from './email-fingerprints.js';
 export * from './account-flags.js';
+export * from './ai-consent.js';
 export * from './audio-sweep.js';
 export * from './files-sweep.js';
 export * from './system-checks.js';

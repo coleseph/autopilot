@@ -15,7 +15,9 @@ import {
   assertStartable,
   jobUuid,
   outputKeyFor,
+  requireSttConsent,
   type SpeechToText,
+  type SttConsentPort,
   type SttPoll,
   type SttStart,
   type SttWord,
@@ -28,6 +30,8 @@ export interface TranscribeAdapterOptions {
   readonly outputBucket: string;
   /** Required: the transcript output is never written under SSE-S3. */
   readonly kmsKeyId: string;
+  /** Required (T-924): `start` is refused unless the audio's owner granted AI use. */
+  readonly consent: SttConsentPort;
 }
 
 const Item = z.object({
@@ -90,6 +94,7 @@ export function createTranscribeAdapter(opts: TranscribeAdapterOptions): SpeechT
 
     async start(job: SttStart): Promise<void> {
       const uuid = assertStartable(job);
+      await requireSttConsent(opts.consent, job.object.key);
       await opts.transcribe.send(
         new StartTranscriptionJobCommand({
           TranscriptionJobName: job.jobId,

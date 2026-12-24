@@ -8069,6 +8069,290 @@
         "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
       }
     },
+    "/v1/ai-consent": {
+      "get": {
+        "operationId": "aiConsent.get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                    "disclosure": {
+                      "type": "object",
+                      "properties": {
+                        "providers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": { "type": "string" },
+                              "does": { "type": "string" },
+                              "region": { "type": "string" },
+                              "training": { "type": "string" }
+                            },
+                            "required": ["name", "does", "region", "training"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "sent": { "type": "array", "items": { "type": "string" } },
+                        "neverSent": { "type": "array", "items": { "type": "string" } },
+                        "without": { "type": "array", "items": { "type": "string" } },
+                        "retention": { "type": "string" },
+                        "pendingCounsel": { "type": "boolean" }
+                      },
+                      "required": [
+                        "providers",
+                        "sent",
+                        "neverSent",
+                        "without",
+                        "retention",
+                        "pendingCounsel"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "answer": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["granted", "declined"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "answeredVersion": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "answeredAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["version", "disclosure", "answer", "answeredVersion", "answeredAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "put": {
+        "operationId": "aiConsent.put",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "answer": { "type": "string", "enum": ["granted", "declined"] },
+                  "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                  "client": { "type": "string", "enum": ["web", "ios", "android"] }
+                },
+                "required": ["answer", "version", "client"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                    "disclosure": {
+                      "type": "object",
+                      "properties": {
+                        "providers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": { "type": "string" },
+                              "does": { "type": "string" },
+                              "region": { "type": "string" },
+                              "training": { "type": "string" }
+                            },
+                            "required": ["name", "does", "region", "training"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "sent": { "type": "array", "items": { "type": "string" } },
+                        "neverSent": { "type": "array", "items": { "type": "string" } },
+                        "without": { "type": "array", "items": { "type": "string" } },
+                        "retention": { "type": "string" },
+                        "pendingCounsel": { "type": "boolean" }
+                      },
+                      "required": [
+                        "providers",
+                        "sent",
+                        "neverSent",
+                        "without",
+                        "retention",
+                        "pendingCounsel"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "answer": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["granted", "declined"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "answeredVersion": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "answeredAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["version", "disclosure", "answer", "answeredVersion", "answeredAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      },
+      "delete": {
+        "operationId": "aiConsent.withdraw",
+        "parameters": [
+          {
+            "name": "client",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["web", "ios", "android"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                    "disclosure": {
+                      "type": "object",
+                      "properties": {
+                        "providers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": { "type": "string" },
+                              "does": { "type": "string" },
+                              "region": { "type": "string" },
+                              "training": { "type": "string" }
+                            },
+                            "required": ["name", "does", "region", "training"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "sent": { "type": "array", "items": { "type": "string" } },
+                        "neverSent": { "type": "array", "items": { "type": "string" } },
+                        "without": { "type": "array", "items": { "type": "string" } },
+                        "retention": { "type": "string" },
+                        "pendingCounsel": { "type": "boolean" }
+                      },
+                      "required": [
+                        "providers",
+                        "sent",
+                        "neverSent",
+                        "without",
+                        "retention",
+                        "pendingCounsel"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "answer": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["granted", "declined"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "answeredVersion": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "answeredAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "stopped": { "type": "array", "items": { "type": "string" } }
+                  },
+                  "required": [
+                    "version",
+                    "disclosure",
+                    "answer",
+                    "answeredVersion",
+                    "answeredAt",
+                    "stopped"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
     "/v1/profiles/{profileId}/preferences": {
       "get": {
         "operationId": "preferences.get",
@@ -11582,9 +11866,32 @@
                     "audience": { "type": "string", "enum": ["web", "extension", "mobile"] },
                     "stepUpFresh": { "type": "boolean" },
                     "linkPending": { "type": "boolean" },
-                    "displayName": { "type": "string", "minLength": 1, "maxLength": 60 }
+                    "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+                    "aiConsent": {
+                      "type": "object",
+                      "properties": {
+                        "ask": { "type": "boolean" },
+                        "answer": {
+                          "anyOf": [
+                            { "type": "string", "enum": ["granted", "declined"] },
+                            { "type": "null" }
+                          ]
+                        },
+                        "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+                      },
+                      "required": ["ask", "answer", "version"],
+                      "additionalProperties": false
+                    },
+                    "aiAllowed": { "type": "boolean" }
                   },
-                  "required": ["userId", "audience", "stepUpFresh", "linkPending"],
+                  "required": [
+                    "userId",
+                    "audience",
+                    "stepUpFresh",
+                    "linkPending",
+                    "aiConsent",
+                    "aiAllowed"
+                  ],
                   "additionalProperties": false
                 }
               }

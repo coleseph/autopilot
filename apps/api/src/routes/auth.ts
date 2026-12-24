@@ -1,6 +1,7 @@
 /** /v1/auth/* routes (T-103). Handlers are thin: they call the auth services and set cookies. */
 import { randomBytes } from 'node:crypto';
 import {
+  AI_CONSENT_VERSION,
   authCallback,
   clientBucket,
   authDevicesList,
@@ -251,17 +252,27 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   });
 
   defineRoute(app, authMe, {
-    handler: (ctx) => {
+    handler: async (ctx) => {
       const p = ctx.principal;
       const fresh = (t: number | undefined) =>
         t !== undefined && Math.floor(s().now() / 1000) - t <= STEP_UP_MAX_AGE_S;
-      return Promise.resolve({
+      // AI consent (T-924 D6): one indexed read of the user's own row, in its own short transaction
+      // (the route is externalIo, so no request transaction is open and nothing nests).
+      const consent =
+        p === null
+          ? { ask: true, answer: null, version: AI_CONSENT_VERSION, allowed: false }
+          : await app.autopilot.db.withUserTx(p.userId, (tx) =>
+              app.autopilot.aiConsent.status(tx, p.userId),
+            );
+      return {
         userId: p?.userId ?? '',
         audience: p?.audience ?? 'web',
         stepUpFresh: fresh(p?.authTime) && fresh(p?.stepUp?.at),
         linkPending: p?.linkPending === true,
         ...(p?.displayName === undefined ? {} : { displayName: p.displayName }),
-      });
+        aiConsent: { ask: consent.ask, answer: consent.answer, version: consent.version },
+        aiAllowed: consent.allowed,
+      };
     },
   });
 

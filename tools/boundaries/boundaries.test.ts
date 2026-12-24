@@ -72,12 +72,21 @@ describe('dependency-cruiser boundary rules', () => {
     expect(r.out).toContain('admin-imports-only-support-db');
   });
 
+  it('fails when apps/mobile imports a workspace package other than contracts, core and app-client (T-903)', () => {
+    expect(cruise('bad').out).toContain('mobile-imports-only-contracts-core-app-client');
+  });
+
   it('fails when the copy-sheet service reaches the model gateway, even through another module (T-732)', () => {
     expect(cruise('bad').out).toContain('copy-sheet-never-reaches-a-model');
   });
 
   it('fails when the gmail role composition reaches crawler or sources code, even through another module (CO-18)', () => {
     expect(cruise('bad').out).toContain('gmail-role-imports-no-hostile-web-parsers');
+  });
+
+  it('fails when production code imports the consent test doubles, and lets tests do it (T-924)', () => {
+    expect(cruise('bad').out).toContain('ai-consent-test-double-only-in-tests');
+    expect(cruise('good').status).toBe(0);
   });
 
   it('fails when the extension reaches the submit step or server packages (T-408)', () => {

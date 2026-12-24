@@ -38,7 +38,14 @@ describe('settings billing (T-723)', () => {
       };
       calls.push(`${req.method ?? ''} ${url}`);
       if (url === '/v1/auth/me') {
-        send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+        send(200, {
+          userId: USER,
+          audience: 'web',
+          stepUpFresh: false,
+          aiAllowed: false,
+          aiConsent: { ask: false, answer: 'declined', version: 1 },
+          linkPending: false,
+        });
       } else if (url === '/v1/billing' && req.method === 'GET') {
         send(200, {
           plan,

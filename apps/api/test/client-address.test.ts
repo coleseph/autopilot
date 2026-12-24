@@ -76,6 +76,23 @@ describe('T-802 the visitor address comes only from the web assertion', () => {
     }
   });
 
+  it('reads the clock on each request, so a pinned test clock is the clock that judges (T-802)', async () => {
+    // registerClientResolution once captured the real Date.now at load, so the pinned clock above
+    // only moved the assertions: when real time sat within 30 s of the pin, "stale by 31 s" passed
+    // (#565, 2026-12-24 12:00Z). Pin far from today: an assertion made at the pinned time must pass.
+    const a = await app();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2031-06-01T00:00:00.000Z'));
+    try {
+      const header = assertion();
+      expect(await ipOf(a, { 'x-forwarded-for': ALB, [CLIENT_ASSERTION_HEADER]: header })).toBe(
+        '198.51.100.20',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   async function forgedCases(a: Awaited<ReturnType<typeof app>>): Promise<void> {
     const now = Date.now();
     const cases: Record<string, string> = {
