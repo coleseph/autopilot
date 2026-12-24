@@ -32,7 +32,10 @@ Option 2. Option 1 blocks every sensitive action on the phone indefinitely. Opti
    - Rule 8 becomes: step-up routes allow `web`, and allow `mobile` only through this grant. The extension never steps up.
 2. **Pairing (amends ADR-0029 point 2).**
    - Pairing needs a web sign-in no older than 300 s and is not a step-up route.
-   - Every phone pairing queues the new-device notice in the pairing's own transaction.
+   - Every phone pairing queues the new-device notice (`notify.new_phone`) in the pairing's own transaction. It skips the browser notice's hourly cap (T-510 CO-21 D6) on purpose:
+     - A pairing is a lasting credential (up to 180 days), so each one is reported on its own, and none is folded into a later summary.
+     - Volume is already bounded: each pairing needs a web sign-in no older than 300 s, a PKCE code, a fresh device key and the auth rate limit on `pair/start`.
+     - A re-pair from the same install replaces the old pairing rather than adding one.
    - Phones appear in the device list with revoke.
    - A phone may revoke itself without step-up. Revoking any other device needs the grant.
 3. **Device-bound refresh** (added to ADR-0029 point 3). A refresh needs a DPoP-style proof signed by a non-exportable P-256 key in the Secure Enclave or StrongBox, so a copied refresh token alone is refused. Refresh tokens expire 30 days after last use and 180 days after pairing.
