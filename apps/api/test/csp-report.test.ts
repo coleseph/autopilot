@@ -35,7 +35,7 @@ async function setup() {
 }
 
 describe('POST /v1/csp-report (T-804)', () => {
-  it('T-804 AC 3: accepts a report-uri report with no session and keeps three closed fields', async () => {
+  it('accepts a report-uri report with no session and keeps three closed fields (T-804 AC 2, 3)', async () => {
     const { logs, post } = await setup();
     const res = await post(JSON.stringify(CSP_LEGACY));
     expect(res.statusCode).toBe(200);
@@ -112,7 +112,7 @@ describe('POST /v1/csp-report (T-804)', () => {
     expect((await post('{}', 'application/json')).statusCode).toBe(200);
   });
 
-  it('T-804 AC 3: is rate limited per address on its own class', async () => {
+  it('is rate limited per address on its own class (T-804 AC 3)', async () => {
     const { post } = await setup();
     const codes: number[] = [];
     for (let i = 0; i < 32; i++) codes.push((await post('{}')).statusCode);
@@ -120,7 +120,7 @@ describe('POST /v1/csp-report (T-804)', () => {
     expect(codes[30]).toBe(429);
   });
 
-  it('ignores a session: the same answer with a user header and cookies', async () => {
+  it('ignores a session: the same answer with a user header and cookies (T-804 AC 3)', async () => {
     const { post, logs } = await setup();
     const res = await post(JSON.stringify(CSP_LEGACY), 'application/csp-report', {
       'x-test-user': '018f0000-0000-7000-8000-00000000000a',

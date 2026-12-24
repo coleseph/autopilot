@@ -167,7 +167,7 @@ describe('test-session gate', () => {
 });
 
 describe('HSTS and violation reports (T-804)', () => {
-  it('names the API report route in a production CSP, and not in development or with no API origin', () => {
+  it('names the API report route in a production CSP, and not in development or with no API origin (T-804 AC 2)', () => {
     const csp = buildCsp({ nonce: 'n', dev: false, apiOrigin: 'https://api.example.test' });
     expect(csp).toContain('report-uri https://api.example.test/v1/csp-report');
     expect(
@@ -176,13 +176,13 @@ describe('HSTS and violation reports (T-804)', () => {
     expect(buildCsp({ nonce: 'n', dev: false })).not.toContain('report-uri');
   });
 
-  it('T-804 AC 4: keeps no unsafe-inline or unsafe-eval with the report directive added', () => {
+  it('keeps no unsafe-inline or unsafe-eval with the report directive added (T-804 AC 4)', () => {
     const csp = buildCsp({ nonce: 'n', dev: false, apiOrigin: 'https://api.example.test' });
     expect(csp).not.toContain('unsafe-inline');
     expect(csp).not.toContain('unsafe-eval');
   });
 
-  it('T-804 AC 1: sends Strict-Transport-Security on every path of a production build, and not otherwise', async () => {
+  it('sends Strict-Transport-Security on every path of a production build, and not otherwise (T-804 AC 1)', async () => {
     const config = (await import('../../next.config.js')).default;
     const headersFor = async (env: string) => {
       vi.stubEnv('NODE_ENV', env);

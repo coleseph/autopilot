@@ -233,14 +233,14 @@ describe('CSP violation reports (T-804)', () => {
     sink.close();
   });
 
-  it('T-804 AC 2: names the API report route in the CSP', async () => {
+  it('names the API report route in the CSP', async () => {
     const csp = (await fetch(`${reportingBase}/`)).headers.get('content-security-policy') ?? '';
     expect(csp).toContain(`report-uri ${api}/v1/csp-report`);
     expect(csp).not.toContain('unsafe-inline');
     expect(csp).not.toContain('unsafe-eval');
   });
 
-  it('T-804 AC 2: a third-party image planted in the page is blocked, and the browser sends the report to the API', async () => {
+  it('a third-party image planted in the page is blocked, and the browser sends the report to the API (T-804 AC 2)', async () => {
     const page = await (await browser.newContext()).newPage();
     await page.goto(`${reportingBase}/menu`);
     await page.locator('h1').waitFor();
