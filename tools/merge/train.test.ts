@@ -35,6 +35,7 @@ describe('nextStep', () => {
     expect(step('cancelled')).toBe('drop');
     expect(step('success', train, 'moved')).toBe('drop');
     expect(step('success', { ...train, cars: [] })).toBe('drop');
+    expect(step('success', { ...train, stray: 'x' })).toBe('drop');
   });
   it('drops the train when a pull request on it was pushed to, unlabelled or lost its approval', () => {
     const { do: did } = nextStep(
@@ -75,9 +76,12 @@ describe('nextStep', () => {
 
 describe('the train branch', () => {
   it('reads back the cars it wrote, and no other commit', () => {
-    const cars = [{ number: 2, sha: A }];
-    expect(readCars(cars.map(carMessage))).toEqual(cars);
-    expect(readCars([carMessage({ number: 2, sha: A }), 'fix'])).toBeUndefined();
+    const car = { number: 2, sha: A };
+    expect(readCars([`${A} ${carMessage(car)}`])).toEqual({ cars: [car] });
+    const stray = `${B} fix`;
+    expect(readCars([`${A} ${carMessage(car)}`, stray])).toEqual({ cars: [], stray });
+    // A merge of another commit than the one it names.
+    expect(readCars([`${B} ${carMessage(car)}`]).cars).toEqual([]);
   });
   it('passes only when every workflow passed', () => {
     expect(combine(['success', 'success'])).toBe('success');
@@ -135,10 +139,13 @@ if (path === 'merges') {
 }
 if ((m = /^pulls\/(\d+)\/merge$/.exec(path))) {
   const main = git('rev-parse', 'main');
+  if (s.pulls.find((p) => p.number === Number(m[1])).open === false) fail('405 already merged');
   git('update-ref', 'refs/heads/main', merged(main, field('sha'), [main], 'landed #' + m[1]));
   s.pulls.find((p) => p.number === Number(m[1])).open = false;
+  if (s.loseAnswers) { fs.writeFileSync(stateFile, JSON.stringify(s)); fail('502'); }
   out({ merged: true });
 }
+if ((m = /^pulls\/(\d+)$/.exec(path))) out({ merged: !s.pulls.find((p) => p.number === Number(m[1])).open });
 fail('unexpected call: ' + verb + ' ' + url);
 `;
 
@@ -279,6 +286,13 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
     const six = read().pulls.find((p) => p.number === 6);
     expect(six?.comments).toHaveLength(1);
     expect(six?.comments[0]).toContain('fails on top of the current main');
+  });
+
+  it('goes on when a merge went through but its answer was lost', () => {
+    open(2, 'apps/web/two.ts');
+    writeFileSync(state, JSON.stringify({ ...read(), loseAnswers: true }));
+    expect(next()).toContain('merge queue: 1 landed');
+    expect(landed()).toEqual(['landed #2']);
   });
 
   it('leaves a conflicting one off the train and tells it once main has the other', () => {

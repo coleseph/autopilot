@@ -25,31 +25,49 @@ export interface Train {
   readonly head: string;
   readonly base: string;
   readonly cars: readonly Car[];
+  /** The branch holds something the queue did not put there. */
+  readonly stray?: string;
 }
 
 export const carMessage = (c: Car): string => `merge-train: #${c.number} at ${c.sha}`;
 
-/** The cars named by the branch's own commits, oldest first. Undefined when a commit is not one. */
-export function readCars(subjects: readonly string[]): Car[] | undefined {
+/**
+ * The cars on the branch, oldest first, from lines of `<second parent> <subject>`. A commit counts only
+ * when it merges the very commit it names; the first other one is returned as `stray`.
+ */
+export function readCars(lines: readonly string[]): { cars: Car[]; stray?: string } {
   const cars: Car[] = [];
-  for (const s of subjects) {
-    const m = /^merge-train: #(\d+) at ([0-9a-f]{40})$/u.exec(s);
-    if (m === null) return undefined;
-    cars.push({ number: Number(m[1]), sha: m[2] ?? '' });
+  for (const line of lines) {
+    const m = /^([0-9a-f]{40}) merge-train: #(\d+) at \1$/u.exec(line);
+    if (m === null) return { cars: [], stray: line };
+    cars.push({ number: Number(m[2]), sha: m[1] ?? '' });
   }
-  return cars;
+  return { cars };
 }
 
 /** The train on the remote. A branch that does not read as one has no cars. */
 export function currentTrain(): Train | undefined {
   if (git(['ls-remote', 'origin', `refs/heads/${TRAIN}`]).trim() === '') return undefined;
   git(['fetch', '-q', 'origin', `+refs/heads/${TRAIN}:${REF}`]);
-  const log = git(['log', '--first-parent', '--reverse', '--format=%s', `origin/main..${REF}`]);
-  const cars = readCars(log.split('\n').filter((l) => l !== '')) ?? [];
+  // %P lists the parents: main's side first, then the pull request's commit.
+  const log = git([
+    'log',
+    '--first-parent',
+    '--reverse',
+    '--format=%P%x09%s',
+    `origin/main..${REF}`,
+  ]);
+  const { cars, stray } = readCars(
+    log
+      .split('\n')
+      .filter((l) => l !== '')
+      .map((l) => l.replace(/^[^\t]*?([0-9a-f]*)\t/u, '$1 ')),
+  );
   return {
     head: git(['rev-parse', REF]).trim(),
     base: git(['rev-parse', `${REF}~${cars.length}`]).trim(),
     cars,
+    ...(stray === undefined ? {} : { stray }),
   };
 }
 
@@ -77,6 +95,8 @@ export function nextStep(
   ready: ReadonlyMap<number, string>,
   tests: () => TestResult,
 ): TrainStep {
+  if (train.stray !== undefined)
+    return { do: 'drop', why: `it holds a commit the queue did not make: ${train.stray}` };
   const [first] = train.cars;
   if (first === undefined) return { do: 'drop', why: 'it is empty' };
   if (train.base !== main) return { do: 'drop', why: 'main moved' };

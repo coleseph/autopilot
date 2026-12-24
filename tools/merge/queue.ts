@@ -248,16 +248,21 @@ function readyPulls(dryRun: boolean): github.Pull[] {
   });
 }
 
-/** False when this token may not land it: only a session's own token can change workflow files. */
+/** False when it did not land, such as when this token may not change workflow files. */
 function land(p: github.Pull): boolean {
   try {
     github.squashMerge(p);
-    log(`#${p.number} landed`);
-    return true;
   } catch {
-    log(`#${p.number} could not be merged with this token: run \`pnpm merge:next\` from a session`);
-    return false;
+    // The merge may have gone through and only its answer got lost.
+    if (!github.isMerged(p.number)) {
+      log(
+        `#${p.number} could not be merged with this token: run \`pnpm merge:next\` from a session`,
+      );
+      return false;
+    }
   }
+  log(`#${p.number} landed`);
+  return true;
 }
 
 /** The ready pull requests that nothing on main has touched since they were tested. */

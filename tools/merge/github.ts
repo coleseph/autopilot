@@ -129,6 +129,9 @@ export function mainResult(): string {
   return workflow_runs.find((r) => r.conclusion !== 'cancelled')?.conclusion ?? 'missing';
 }
 
+export const isMerged = (n: number): boolean =>
+  api(z.object({ merged: z.boolean() }), `pulls/${n}`).merged;
+
 export function squashMerge(p: Pull): void {
   // Right after another merge GitHub answers "Base branch was modified" for a few seconds.
   for (let tries = 1; ; tries += 1) {
