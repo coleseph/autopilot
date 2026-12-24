@@ -29,11 +29,15 @@ export function uuidToTraceId(uuid: string): string {
   return uuid.replaceAll('-', '');
 }
 
-/** The active trace id as a UUID, or null outside a span. Writers take it from here, never from callers. */
+/**
+ * The active trace id in its W3C 32-hex form (the same value as the API's `req.id` and every
+ * `trace_id` column, T-805), or null outside a span. For log lines only: a row that is written to
+ * the database takes its id from `currentOrigin()`, which throws without one.
+ */
 export function currentTraceId(): string | null {
   const ctx = trace.getActiveSpan()?.spanContext();
   if (!ctx || ctx.traceId === ZERO_TRACE) return null;
-  return traceIdToUuid(ctx.traceId);
+  return ctx.traceId;
 }
 
 export function currentSpanId(): string | null {

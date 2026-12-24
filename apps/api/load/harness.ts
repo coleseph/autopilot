@@ -15,6 +15,7 @@ import { seedHotPaths, seedOutbox } from '@autopilot/db/seed-hot-paths';
 import { HOT_ROUTES, judgeAll } from './budgets';
 import { measureAll, type LoadUser } from './measure';
 
+import { currentOrigin } from '@autopilot/observability';
 const num = (name: string, fallback: number) => Number(process.env[name] ?? fallback);
 const secret = (name: string) => `${name}-`.padEnd(40, 'k');
 
@@ -68,7 +69,7 @@ async function outboxThroughput(
   let claimed = 0;
   for (;;) {
     const batch = await data.withSystemTx(
-      { scope: 'outbox_drain', reason: 'load baseline', traceId: randomUUID() },
+      { scope: 'outbox_drain', reason: 'load baseline', trace: currentOrigin() },
       (tx) => claimOutbox(tx, 50),
     );
     if (batch.length === 0) break;

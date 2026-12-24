@@ -11,7 +11,7 @@ export interface BillingService {
    * A Stripe Checkout URL for the product (no open transaction: calls Stripe). 409 when the account
    * already has a paid plan, 503 when Stripe fails.
    */
-  checkout(userId: string, product: BillingProduct, traceId: string): Promise<{ url: string }>;
+  checkout(userId: string, product: BillingProduct): Promise<{ url: string }>;
   /** A Customer Portal URL (step-up checked by the route). 409 when there is no customer yet. */
-  portal(userId: string, traceId: string): Promise<{ url: string }>;
+  portal(userId: string): Promise<{ url: string }>;
 }

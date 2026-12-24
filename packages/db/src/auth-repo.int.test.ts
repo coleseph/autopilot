@@ -22,6 +22,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const DAY = 86_400_000;
 const h = (s: string) => keyedHash('test-pepper-0123456789abcdef', s);
 
@@ -372,7 +373,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
   it('findUserIdByWorkosId resolves through the function', async () => {
     const found = await withSystemTx(
       wdb,
-      { scope: 'auth_identity', reason: 'test', traceId: 'trace-1' },
+      { scope: 'auth_identity', reason: 'test', trace: testTraceOrigin() },
       (tx) => findUserIdByWorkosId(tx, 'w_a'),
     );
     expect(found).toBe(a);

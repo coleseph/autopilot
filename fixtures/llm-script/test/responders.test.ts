@@ -29,12 +29,15 @@ import {
   tailorResume,
   type LlmRoute,
 } from '@autopilot/llm-gateway';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createSystemTestTransport, FIXTURE_FAIL_MODEL, RESPONDERS } from '../src/index.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const USER = '0190f000-0000-7000-8000-00000000000a';
 const ROLE: SourceRole = {
   id: '0190f000-0000-7000-8000-0000000000a1',

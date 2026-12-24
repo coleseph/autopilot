@@ -34,6 +34,11 @@ export interface WebContext {
   readonly ca: number;
   /** An identity link awaits the user's confirmation. */
   readonly lp?: true;
+  /**
+   * Created by a phone hand-off sign-in (T-901 section 2.3, T-902): the browser had no session, so
+   * the session ends once the pairing or step-up code is issued.
+   */
+  readonly mf?: true;
 }
 
 export interface WebSession {
@@ -43,6 +48,8 @@ export interface WebSession {
   readonly authTime: number;
   readonly csrfToken: string | undefined;
   readonly linkPending: boolean;
+  /** The session was created by a phone hand-off sign-in (WebContext.mf). */
+  readonly mobileFlow: boolean;
   /** Display only (the shell's account label). Never log it. */
   readonly displayName?: string;
   readonly stepUp: { method: StepUpMethod; at: number } | undefined;
@@ -106,6 +113,11 @@ export interface ResolveOutput {
 }
 
 /** Resolve the caller's web session from cookies. Pushes any cookie changes onto `out.cookies`. */
+/** The provider refreshed the sealed session: send the new one back. */
+function refreshedSessionCookie(sealed: string): ResolveOutput['cookies'][number] {
+  return { name: COOKIE.session, value: sealed, options: { maxAgeSeconds: SESSION_ABSOLUTE_S } };
+}
+
 export async function resolveWebSession(
   s: AuthServices,
   cookies: Record<string, string>,
@@ -142,13 +154,7 @@ export async function resolveWebSession(
     await s.provider.revokeSession(session.sid);
     return { kind: 'invalid', reason: 'idle' };
   }
-  if (loaded.refreshedSealed) {
-    out.cookies.push({
-      name: COOKIE.session,
-      value: loaded.refreshedSealed,
-      options: { maxAgeSeconds: SESSION_ABSOLUTE_S },
-    });
-  }
+  if (loaded.refreshedSealed) out.cookies.push(refreshedSessionCookie(loaded.refreshedSealed));
   if (nowS - ctx.seen > SEEN_REFRESH_S || cookies[COOKIE.context] === undefined) {
     ctx = { ...ctx, seen: nowS };
     out.cookies.push(contextCookie(s, ctx));
@@ -164,6 +170,7 @@ export async function resolveWebSession(
       authTime: session.authTime,
       csrfToken: csrfValid(s, session.sid, csrf) ? csrf : undefined,
       linkPending: ctx.lp === true,
+      mobileFlow: ctx.mf === true,
       ...(user.firstName === undefined ? {} : { displayName: user.firstName }),
       stepUp: acceptGrant(s, readGrant(s, cookies[COOKIE.stepUp]), ctx.uid, session.sid, nowS, out),
     },

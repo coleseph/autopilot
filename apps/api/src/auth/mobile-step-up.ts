@@ -65,8 +65,10 @@ export async function startMobileStepUp(
   const ticket = randomBytes(32).toString('base64url');
   const record: TicketRecord = { u: actor.userId, p: actor.pairingId, c: codeChallenge };
   await s.kv.set(ticketKey(ticket), JSON.stringify(record), MOBILE_STEP_UP_TICKET_TTL_S);
+  // The ticket rides in the fragment, which the browser never sends to a server, so it stays out
+  // of web access logs, caches and Referer (T-902).
   const url = new URL('/m/step-up', s.redirectUri);
-  url.searchParams.set('t', ticket);
+  url.hash = new URLSearchParams({ t: ticket }).toString();
   return { url: url.href, expiresIn: MOBILE_STEP_UP_TICKET_TTL_S };
 }
 

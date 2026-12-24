@@ -4,7 +4,7 @@
  */
 import { allowAllConsent } from '../testing.js';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { createMemoryCache } from '../cache.js';
@@ -12,6 +12,9 @@ import { RERANK_TOP_N, RerankMatchesOutput, rerankMatches } from '../routes/rera
 import { ROUTING_TABLE } from '../routing.js';
 import { fakeTransport, reply } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const USER_A = '0190f000-0000-7000-8000-00000000000a';
 const USER_B = '0190f000-0000-7000-8000-00000000000b';
 

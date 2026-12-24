@@ -12,9 +12,12 @@ import {
   type TestDatabase,
 } from '@autopilot/db/testing';
 import type { DataAccess } from '@autopilot/db';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runIntentSeed } from './seed.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('intents.seed_catalog on the worker login', () => {
   let tdb: TestDatabase;
   let data: DataAccess & { close(): Promise<void> };

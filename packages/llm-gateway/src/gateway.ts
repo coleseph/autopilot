@@ -13,7 +13,7 @@
  *   6. refusal / truncation / schema checks, each a typed error with a ledger row
  *   7. ledger row with tokens and cost; cache store
  */
-import { currentTraceId, type Logger } from '@autopilot/observability';
+import { currentOrigin, type Logger } from '@autopilot/observability';
 import {
   DEFAULT_LIMITS,
   createMemoryBudget,
@@ -74,8 +74,8 @@ export interface GatewayDeps {
   /** Route spend for the default in-process budget store only. */
   readonly routeSpend?: RouteSpendCounter;
   readonly cache?: ResponseCache;
-  /** Current trace id; defaults to T-105's `currentTraceId` (null outside a span). */
-  readonly traceId?: () => string | null;
+  /** Current trace id; defaults to the origin in scope and throws without one (T-805). */
+  readonly traceId?: () => string;
   readonly now?: () => Date;
   /** Provider failure handling (T-712). One gateway per process shares one breaker and limiter. */
   readonly retry?: RetryPolicy;
@@ -380,7 +380,7 @@ export function createGateway(deps: GatewayDeps): Gateway & BatchGateway {
         routeSpend: deps.routeSpend ?? createMemoryRouteSpend(),
       }),
     cache: deps.cache,
-    traceId: deps.traceId ?? currentTraceId,
+    traceId: deps.traceId ?? (() => currentOrigin().traceId),
     now: deps.now ?? (() => new Date()),
     retry: deps.retry ?? DEFAULT_RETRY,
     breaker: deps.breaker ?? createBreaker(),

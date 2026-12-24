@@ -9,7 +9,7 @@ import {
 import { auditEvents, type DataAccess, type Hmac, type Tx } from '@autopilot/db';
 import { z } from 'zod';
 import type { Logger } from './logger.js';
-import { currentTraceId } from './tracing.js';
+import { currentOrigin } from './origin.js';
 
 const AuditEventSchema = z.object({
   userId: z.uuid().nullable(),
@@ -31,11 +31,49 @@ export interface AuditEvent {
 }
 
 /**
+ * Audit actions that happen before a web session exists (T-805 design section 4): a failed sign-in,
+ * a lockout and the new-device notice (the auth sink's event names). A rejected T-802 client
+ * assertion is a security log line, not an audit row, so it needs no entry. They record
+ * `session_id: none`. Any other action from a web request without a session is a bug and throws.
+ * Closed on purpose: adding an action here is a reviewed change, and each has a test.
+ */
+export const PRE_SESSION_AUDIT_ACTIONS = [
+  'auth.sign_in.failure',
+  'auth.lockout',
+  'auth.device.new',
+] as const;
+
+export class AuditSessionMissingError extends Error {
+  constructor(action: string) {
+    super(`audit ${action}: a web request without a session may only write a pre-session action`);
+    this.name = 'AuditSessionMissingError';
+  }
+}
+
+/**
+ * Resolves the trace id and session id of an audit row from the origin in scope. Throws
+ * `NoActiveSpanError` with no origin and `AuditSessionMissingError` for a web request with no
+ * session writing anything outside the allowlist, before any row is written.
+ */
+export function auditOrigin(action: string): { traceId: string; sessionId: string | null } {
+  const origin = currentOrigin();
+  if (origin.kind !== 'request') return { traceId: origin.traceId, sessionId: null };
+  const pre = (PRE_SESSION_AUDIT_ACTIONS as readonly string[]).includes(action);
+  if (pre) return { traceId: origin.traceId, sessionId: null };
+  if (origin.audience === 'web' && origin.sessionId === null) {
+    throw new AuditSessionMissingError(action);
+  }
+  return { traceId: origin.traceId, sessionId: origin.sessionId };
+}
+
+/**
  * Writes one audit row in the caller's transaction, so the action and its audit row commit
- * or roll back together. `trace_id` comes from the active span, never from the caller.
+ * or roll back together. `trace_id` and `session_id` come from the origin in scope, never from the
+ * caller; with no origin nothing is written.
  */
 export async function writeAudit(tx: Tx, event: AuditEvent, logger?: Logger): Promise<void> {
   const parsed = AuditEventSchema.parse(event);
+  const { traceId, sessionId } = auditOrigin(parsed.action);
   await tx.insert(auditEvents).values({
     userId: parsed.userId,
     actor: parsed.actor,
@@ -43,7 +81,8 @@ export async function writeAudit(tx: Tx, event: AuditEvent, logger?: Logger): Pr
     targetType: parsed.target?.type ?? null,
     targetId: parsed.target?.id ?? null,
     reason: parsed.reason ?? null,
-    traceId: currentTraceId(),
+    traceId,
+    sessionId,
     ipHash: event.ipHash ?? null,
   });
   logger?.info('audit', {

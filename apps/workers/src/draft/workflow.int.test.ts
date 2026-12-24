@@ -222,7 +222,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
     const id = await newApp('auto', newProfile);
     await run(id);
     const again = await data.withUserTx(user, (tx) =>
-      gateAutoLaneOnCover(tx, { userId: user, applicationId: id, traceId: null }),
+      gateAutoLaneOnCover(tx, { userId: user, applicationId: id, trace: testTraceOrigin() }),
     );
     expect(again).toBe('moved'); // already routed: only a `drafted` row is touched
     const audit = await q<{ n: number }>(

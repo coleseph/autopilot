@@ -636,7 +636,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
 
   describe('outbox', () => {
     const drain = <T>(fn: Parameters<typeof withSystemTx<T>>[2]) =>
-      withSystemTx(wdb, { scope: 'outbox_drain', reason: 'test', traceId: 't' }, fn);
+      withSystemTx(wdb, { scope: 'outbox_drain', reason: 'test', trace: testTraceOrigin() }, fn);
 
     it('dedupes on the idempotency key and rejects non-id payload fields', async () => {
       const key = `k-${randomUUID()}`;

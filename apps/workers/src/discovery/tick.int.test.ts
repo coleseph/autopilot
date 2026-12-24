@@ -19,9 +19,12 @@ import {
   type SourceConnector,
   type Transport,
 } from '@autopilot/sources';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runDiscovery } from './tick.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const connector: SourceConnector = {
   ats: 'fixture',
   mode: 'api',

@@ -53,7 +53,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 runAutoAttempt (real Postgres
 
   const q = async <T extends object>(sql: string, args: unknown[] = []): Promise<T[]> =>
     (await tdb.pool.query<T>(sql, args)).rows;
-  const sys = { scope: 'workflow_step' as const, userId: U, reason: 'test', traceId: 't' };
+  const sys = {
+    scope: 'workflow_step' as const,
+    userId: U,
+    reason: 'test',
+    trace: testTraceOrigin(),
+  };
 
   const launcher: RunnerLauncher = {
     launch: async (req) => {

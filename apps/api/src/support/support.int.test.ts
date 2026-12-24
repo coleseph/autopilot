@@ -8,11 +8,14 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { testDeps } from '../../test/helpers';
 import { buildApp } from '../app';
 import { createSupportService } from './service';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const A = randomUUID();
 const B = randomUUID();
 const STAFF = randomUUID();
@@ -190,7 +193,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-512 support access API (real Post
     );
     const g = (await create(A, { scopes: ['account'], duration: '1h' })).json<{ id: string }>();
     await tdb.pool.query(
-      "select set_config('app.staff_id', $1, false), set_config('app.trace_id', 'tr', false)",
+      "select set_config('app.staff_id', $1, false), set_config('app.trace_id', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', false)",
       [STAFF],
     );
     await tdb.pool.query('select * from support_read_account($1, $2)', [A, g.id]);

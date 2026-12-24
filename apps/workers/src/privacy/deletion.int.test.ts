@@ -11,7 +11,7 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import {
   DeletionNotAllowedError,
   USER_OBJECT_PREFIXES,
@@ -20,6 +20,9 @@ import {
 } from './deletion.js';
 import { createMemoryDeletionLedger } from './ledger.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('account deletion (T-210)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;

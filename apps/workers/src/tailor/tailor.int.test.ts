@@ -22,9 +22,12 @@ import {
   type TransportResponse,
 } from '@autopilot/llm-gateway';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { tailorResumeForJob } from './tailor.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const USAGE = { inputTokens: 2_000, outputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 function scripted(
