@@ -34,8 +34,8 @@ describe('systemSpecs (T-728)', () => {
     expect(env('web').GOOGLE_OAUTH_CLIENT_ID).toBeUndefined();
     for (const name of ['api', 'general'])
       for (const v of Object.values(env(name)))
-        expect(v, 'no real Google project or client id').not.toMatch(
-          /\.apps\.googleusercontent\.com/,
+        expect(v.includes('apps.googleusercontent.com'), `no real Google client id in ${v}`).toBe(
+          false,
         );
   });
 
