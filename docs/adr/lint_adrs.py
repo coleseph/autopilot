@@ -4,7 +4,7 @@
 Checks every docs/adr/NNNN-*.md (except the template) for the required
 metadata lines and headings, that its status is Accepted/Proposed/Superseded,
 that the index lists it, and that every T-xxx id it cites exists in
-docs/plan/items.json. Exits non-zero with one line per problem.
+docs/plan/items.json or docs/plan/mobile/items.json. Exits non-zero with one line per problem.
 Standard library only so it runs before the monorepo scaffold exists.
 """
 from __future__ import annotations
@@ -25,7 +25,8 @@ ITEM_RE = re.compile(r"\bT-\d{3}\b")
 
 def lint(adr_dir: Path = ADR_DIR, items_path: Path = ITEMS) -> list[str]:
     problems: list[str] = []
-    known = {i["id"] for i in json.loads(items_path.read_text())}
+    mobile = items_path.parent / "mobile" / "items.json"
+    known = {i["id"] for p in (items_path, mobile) if p.exists() for i in json.loads(p.read_text())}
     index = (adr_dir / "README.md").read_text()
     files = sorted(p for p in adr_dir.glob("[0-9][0-9][0-9][0-9]-*.md") if not p.name.startswith("0000"))
     if not files:
