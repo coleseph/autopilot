@@ -4,6 +4,9 @@ import { Id, strict } from '../common';
 import { defineContract } from '../route';
 
 const WEB = ['web'] as ('web' | 'extension')[];
+// Every signed-in auth route is `externalIo`: its handler calls the identity provider and writes
+// through the auth stores, which open their own transactions. Run inside the route's user
+// transaction they nested and failed (TenantScopeError; T-728 found it at step-up verify).
 const ok = z.object({ ok: z.literal(true) });
 
 /**
@@ -49,6 +52,7 @@ export const authMe = defineContract({
     displayName: z.string().min(1).max(60).optional(),
   }),
   auth: { kind: 'authenticated', audiences: ['web', 'extension'] },
+  externalIo: true,
   rateLimit: 'auth',
 });
 
@@ -58,6 +62,7 @@ export const authSignOut = defineContract({
   path: '/v1/auth/sign-out',
   response: ok,
   auth: { kind: 'authenticated', audiences: WEB },
+  externalIo: true,
   rateLimit: 'auth',
 });
 
@@ -67,6 +72,7 @@ export const authSessionsList = defineContract({
   path: '/v1/auth/sessions',
   response: z.object({ items: z.array(SessionSummary) }),
   auth: { kind: 'authenticated', audiences: WEB },
+  externalIo: true,
 });
 
 export const authSessionsRevoke = defineContract({
@@ -76,6 +82,7 @@ export const authSessionsRevoke = defineContract({
   params: strict({ sessionId: z.string().min(1).max(128) }),
   response: ok,
   auth: { kind: 'owner', audiences: WEB, resource: 'session', idParam: 'sessionId' },
+  externalIo: true,
   rateLimit: 'auth',
 });
 
@@ -85,6 +92,7 @@ export const authSessionsRevokeOthers = defineContract({
   path: '/v1/auth/sessions/revoke-others',
   response: z.object({ revoked: z.number().int() }),
   auth: { kind: 'authenticated', audiences: WEB },
+  externalIo: true,
   stepUp: true,
   rateLimit: 'auth',
 });
@@ -95,6 +103,7 @@ export const authStepUpChallenge = defineContract({
   path: '/v1/auth/step-up/challenge',
   response: z.object({ challengeId: z.string() }),
   auth: { kind: 'authenticated', audiences: WEB },
+  externalIo: true,
   rateLimit: 'auth',
 });
 
@@ -105,6 +114,7 @@ export const authStepUpVerify = defineContract({
   body: strict({ challengeId: z.string().min(1).max(128), code: z.string().regex(/^\d{6}$/) }),
   response: z.object({ method: StepUpMethod }),
   auth: { kind: 'authenticated', audiences: WEB },
+  externalIo: true,
   rateLimit: 'auth',
 });
 
@@ -114,6 +124,7 @@ export const authLinkConfirm = defineContract({
   path: '/v1/auth/link/confirm',
   response: ok,
   auth: { kind: 'authenticated', audiences: WEB },
+  externalIo: true,
   stepUp: true,
   rateLimit: 'auth',
 });
@@ -124,6 +135,7 @@ export const authLinkDecline = defineContract({
   path: '/v1/auth/link/decline',
   response: ok,
   auth: { kind: 'authenticated', audiences: WEB },
+  externalIo: true,
   rateLimit: 'auth',
 });
 
@@ -137,6 +149,7 @@ export const authExtensionPair = defineContract({
   }),
   response: z.object({ code: z.string(), expiresIn: z.number().int() }),
   auth: { kind: 'authenticated', audiences: WEB },
+  externalIo: true,
   stepUp: true,
   rateLimit: 'auth',
 });
@@ -172,6 +185,7 @@ export const authDevicesList = defineContract({
   path: '/v1/auth/devices',
   response: z.object({ items: z.array(DeviceSummary) }),
   auth: { kind: 'authenticated', audiences: WEB },
+  externalIo: true,
 });
 
 export const authDevicesRevoke = defineContract({
@@ -181,5 +195,6 @@ export const authDevicesRevoke = defineContract({
   params: strict({ pairingId: Id }),
   response: ok,
   auth: { kind: 'owner', audiences: WEB, resource: 'device', idParam: 'pairingId' },
+  externalIo: true,
   rateLimit: 'auth',
 });

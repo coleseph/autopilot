@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@autopilot/agents": "workspace:*",
+    "@autopilot/ats-adapters": "workspace:*",
     "@autopilot/ats-core": "workspace:*",
     "@autopilot/billing": "workspace:*",
     "@autopilot/config": "workspace:*",

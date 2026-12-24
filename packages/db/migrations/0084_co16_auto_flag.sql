@@ -42,7 +42,7 @@ CREATE FUNCTION app_posting_auto_flag(p_job uuid, p_hash text, p_signals text[])
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
   SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
-  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = '' SET app.email_fingerprint = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = '' SET app.email_fingerprint = '' SET app.account_flags = ''
 AS $$
 DECLARE
   flag "posting_report_flags"%ROWTYPE;
@@ -93,7 +93,7 @@ CREATE FUNCTION app_posting_auto_clear(p_job uuid) RETURNS boolean
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
   SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
-  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = '' SET app.email_fingerprint = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = '' SET app.email_fingerprint = '' SET app.account_flags = ''
 AS $$
 DECLARE
   hit integer;

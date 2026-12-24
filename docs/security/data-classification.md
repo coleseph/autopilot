@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-106 tables, 1163 columns: 5 S3, 75 S2, 656 S1, 427 S0.
+107 tables, 1171 columns: 5 S3, 75 S2, 664 S1, 427 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -116,6 +116,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`notifications`](#notifications) | Platform | user | yes | S1 | T-509 | 90 days |
 | [`push_subscriptions`](#push_subscriptions) | Platform | user | yes | S2 | T-509 | until revoked or expired |
 | [`email_fingerprints`](#email_fingerprints) | Platform | user | yes | S2 | T-510 | with the user; a contact row with its profile |
+| [`account_flags`](#account_flags) | Platform | system | no | S1 | T-510 | with the user |
 | [`notification_unsubscribe_tokens`](#notification_unsubscribe_tokens) | Platform | system | yes | S2 | T-717 | with the user (deleted with the account) |
 | [`email_suppressions`](#email_suppressions) | Platform | system | yes | S2 | T-717 | kept indefinitely (delivery proof) |
 | [`email_soft_bounces`](#email_soft_bounces) | Platform | system | yes | S2 | T-717 | 7 days (pruned on write) |
@@ -1962,6 +1963,23 @@ CO-24 (AB-06): cross-user reuse is asked only through app_email_fingerprint_else
 | `source_id` | S1 |  | profile id for a contact row; null for the account email |
 | `canon_hmac` | S2 | H | HMAC-SHA-256 under K_email_fp of the canonical email; the address is never stored |
 | `key_version` | S0 |  | K_email_fp version; rows are compared only within one version |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### account_flags
+
+Owner **system** · RLS **no** · item T-510 · retention: with the user
+
+CO-27 (AB-06): reachable only through definer functions behind the app.account_flags gate; a user never reads their own flag. owner=system keeps it out of the user's data export on purpose: an export would reveal that another account shares the mailbox.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `kind` | S1 |  | shared_mailbox |
+| `cleared_at` | S1 |  | set when support clears the flag |
+| `cleared_by` | S1 |  | support staff id |
+| `cleared_ref` | S1 |  | support ticket reference |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

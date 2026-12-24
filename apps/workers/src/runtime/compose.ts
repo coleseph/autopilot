@@ -59,6 +59,7 @@ import {
   type ExportDownloadCleanupInput,
 } from '../privacy/index.js';
 import { runClosedJobSweep, runDiscovery } from '../discovery/index.js';
+import { runIntentSeed } from '../intents/seed.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
   practiceHandler,
@@ -132,6 +133,8 @@ export interface WorkerWiring {
   readonly retentionPurge?: boolean;
   /** Turns on the closed-job sweep (T-706): applications on a closed job go to needs_you. General service only. */
   readonly closedJobSweep?: boolean;
+  /** T-728: seeds the Question Intent Library (general role). */
+  readonly intentSeed?: boolean;
   /** Receives the ids of applications the closed-job sweep skipped (a persistent skip is a bug). */
   readonly onClosedJobSkipped?: (applicationIds: readonly string[]) => void;
   /**
@@ -298,6 +301,15 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
             run: async () => {
               const { deps, queue } = w.notifyEvents as NonNullable<WorkerWiring['notifyEvents']>;
               await pollEventsOnce(deps, queue);
+            },
+          },
+        }
+      : {}),
+    ...(w.intentSeed === true
+      ? {
+          'intents.seed_catalog': {
+            run: async () => {
+              await runIntentSeed({ data: w.data });
             },
           },
         }

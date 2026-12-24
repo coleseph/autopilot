@@ -553,6 +553,12 @@ table("email_fingerprints", "Platform", "user", "T-510", "with the user; a conta
     ("canon_hmac", "S2", "H", "HMAC-SHA-256 under K_email_fp of the canonical email; the address is never stored"),
     ("key_version", "S0", "", "K_email_fp version; rows are compared only within one version")),
     analytics=False, note="CO-24 (AB-06): cross-user reuse is asked only through app_email_fingerprint_elsewhere().")
+table("account_flags", "Platform", "system", "T-510", "with the user", U(
+    ("kind", "S1", "", "shared_mailbox"),
+    ("cleared_at", "S1", "", "set when support clears the flag"),
+    ("cleared_by", "S1", "", "support staff id"),
+    ("cleared_ref", "S1", "", "support ticket reference")),
+    analytics=False, note="CO-27 (AB-06): reachable only through definer functions behind the app.account_flags gate; a user never reads their own flag. owner=system keeps it out of the user's data export on purpose: an export would reveal that another account shares the mailbox.")
 table("notification_unsubscribe_tokens", "Platform", "system", "T-717", "with the user (deleted with the account)", [
     ("id", "S0", "", "uuid v7"), ("user_id", "S1", "", "FK; reached only through the notify_* definer functions"),
     ("token_hash", "S2", "H", "HMAC-SHA-256 under K_notify of the derived token; the token is never stored"),

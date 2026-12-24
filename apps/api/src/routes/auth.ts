@@ -407,8 +407,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     handler: async (ctx) => ({ items: await s().pairings.list(webActor(ctx.principal).userId) }),
   });
   defineRoute(app, authDevicesRevoke, {
-    ownership: async (_tx, principal, id) =>
-      (await s().pairings.list(principal.userId)).some((d) => d.pairingId === id),
+    ownership: (tx, principal, id) => s().pairings.ownsInTx(tx, principal.userId, id),
     handler: async (ctx) => {
       const ok = await revokeDevice(
         s(),

@@ -9,6 +9,10 @@ export const AUDIT_ACTIONS = [
   'auth.email.change',
   /** CO-24 (AB-06): another account holds the same mailbox. Kinds and a count bucket only. */
   'abuse.email_reuse',
+  /** CO-27: the account that raised the signal lost abuse-sensitive weight. No address, no hash. */
+  'abuse.account_flagged',
+  /** CO-27: support cleared the flag (grant, ticket, staff). */
+  'support.flag_clear',
   'extension.pair',
   'extension.revoke',
   'authz.denied',
@@ -102,6 +106,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'auth.factor.change': 'T-103',
   'auth.email.change': 'T-103',
   'abuse.email_reuse': 'T-510',
+  'abuse.account_flagged': 'T-510',
+  'support.flag_clear': 'T-510',
   'extension.pair': 'T-103',
   'extension.revoke': 'T-103',
   'authz.denied': 'T-108',
