@@ -184,9 +184,8 @@ function buildKeys(ctx: Ctx): Keys {
 }
 
 /**
- * T-103. The KV store is per process until T-709 (shared store); config refuses prod until then.
- * TODO(T-702): AppSecrets must carry AUTH_*_KEY, WORKOS_COOKIE_PASSWORD, the signing key and
- * CONTACT_KEYS (infra/src/constructs/secrets.ts has none of them yet).
+ * T-103. The KV store is per process until the API is wired to the shared Valkey store
+ * (packages/kv exists; only the workers use it so far); config refuses prod until then.
  */
 function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
   const { cfg } = ctx;

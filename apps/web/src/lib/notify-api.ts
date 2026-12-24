@@ -5,6 +5,8 @@
  */
 import { ApiError, callRoute, notifyUnsubscribe, UNSUBSCRIBE_KINDS } from '@autopilot/contracts';
 
+import type { SignRequest } from './client-assertion.js';
+
 export type UnsubscribeKind = (typeof UNSUBSCRIBE_KINDS)[number];
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
@@ -21,32 +23,16 @@ export const KIND_LABEL: Readonly<Record<UnsubscribeKind, string>> = {
   all: 'all',
 };
 
-const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
-/** Loose on purpose (hex groups and colons, at most 45 characters): the API's own parser decides. */
-const IPV6 = /^(?=[^:]*:)[0-9A-Fa-f:.]{2,45}$/;
-
 /**
- * The caller's address as the load balancer saw it: the last X-Forwarded-For entry (the hop the
- * ALB appended), never an earlier one the client typed. Anything that is not an IP is dropped.
- */
-export function clientIpOf(headers: Headers): string | null {
-  const last = headers.get('x-forwarded-for')?.split(',').pop()?.trim();
-  return (last !== undefined && IPV4.test(last)) || (last !== undefined && IPV6.test(last))
-    ? last
-    : null;
-}
-
-/**
- * The API limits per IP and sees only this server, so the client address is forwarded as
- * X-Forwarded-For. The API takes it from this task alone (its trusted hop count); a request that
- * reaches the API through the load balancer has its own value appended on the right.
+ * The API limits per visitor and sees only this server, so the call carries the signed client
+ * assertion (T-802, `client-assertion.ts`); the web no longer forwards X-Forwarded-For.
  */
 export async function sendUnsubscribe(
   apiOrigin: string | undefined,
   token: string,
   kind: UnsubscribeKind,
   fetchImpl?: typeof fetch,
-  clientIp?: string | null,
+  sign?: SignRequest,
 ): Promise<'ok' | 'invalid' | 'unavailable'> {
   if (apiOrigin === undefined) return 'unavailable';
   if (!TOKEN_PATTERN.test(token)) return 'invalid';
@@ -56,7 +42,8 @@ export async function sendUnsubscribe(
       { body: { token, kind } },
       {
         baseUrl: apiOrigin,
-        getAuth: () => (clientIp ? { 'x-forwarded-for': clientIp } : {}),
+        getAuth: () => ({}),
+        ...(sign ? { signRequest: sign } : {}),
         ...(fetchImpl ? { fetch: fetchImpl } : {}),
       },
     );

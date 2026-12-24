@@ -73,10 +73,9 @@ const ORDER: Record<string, number> = { new: 0, applied: 1, dismissed: 2 };
 export function createInsightsService(): InsightsService {
   return {
     async list(tx, userId): Promise<InsightsResponse> {
-      const [rows, facts] = await Promise.all([
-        listRecommendations(db(tx), userId),
-        loadOutcomeFacts(db(tx), userId),
-      ]);
+      // One query at a time: a transaction has one client (T-807).
+      const rows = await listRecommendations(db(tx), userId);
+      const facts = await loadOutcomeFacts(db(tx), userId);
       const items = rows
         .flatMap((r) => toView(r) ?? [])
         .sort((a, b) => (ORDER[a.status] ?? 3) - (ORDER[b.status] ?? 3));

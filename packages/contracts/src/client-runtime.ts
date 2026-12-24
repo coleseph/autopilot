@@ -17,6 +17,11 @@ export interface ClientOptions {
   fetch?: typeof fetch;
   /** Extra headers (extension bearer token, CSRF token). Never put S2/S3 data here. */
   getAuth?: () => Record<string, string> | Promise<Record<string, string>>;
+  /**
+   * T-802: headers that depend on the request itself (the web task's signed client assertion binds
+   * the method and path). Merged after `getAuth`; never put S2/S3 data here.
+   */
+  signRequest?: (method: string, path: string) => Record<string, string>;
   /** Validate responses with the contract's Zod schema. Enable in dev/test, skip in prod builds. */
   validateResponses?: boolean;
 }
@@ -61,13 +66,14 @@ export async function callRoute<C extends RouteContract>(
     accept: 'application/json',
     ...(await opts.getAuth?.()),
   };
+  const path = fill(contract.path, args.params);
+  Object.assign(headers, opts.signRequest?.(contract.method, path));
   const init: RequestInit = { method: contract.method, headers };
   if (args.body !== undefined) {
     headers['content-type'] = 'application/json';
     init.body = JSON.stringify(args.body);
   }
-  const url =
-    opts.baseUrl.replace(/\/$/, '') + fill(contract.path, args.params) + queryString(args.query);
+  const url = opts.baseUrl.replace(/\/$/, '') + path + queryString(args.query);
   const res = await doFetch(url, init);
   const json: unknown = await res.json();
   if (!res.ok && res.status !== 503) throw new ApiError(res.status, ErrorBody.parse(json));
