@@ -17,7 +17,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
-| G12 | Review carry-overs closed | blocking | 11 |
+| G12 | Review carry-overs closed | blocking | 10 |
 
 ## Open items
 
@@ -92,6 +92,5 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-16: TM-DSC-02: a scam-posting heuristic and a user report button for postings.
 - CO-17: TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to the target ATS host (SNI). The Auto lane stays off until both are done.
 - CO-18: TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller alarm from #438 is the compensating control until then).
-- CO-22: TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per session.
 - CO-24: AB-06: detect plus-address and contact-email reuse across accounts.
 - CO-26: TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same definition as the k >= 5 promotion rule.

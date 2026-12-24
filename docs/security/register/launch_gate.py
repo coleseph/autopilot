@@ -893,7 +893,7 @@ CARRYOVERS = [
      "summary": "TM-OBS-02: ship audit_events to the Object Lock store."},
     {"id": "CO-21", "sourcePr": 422, "status": "done", "fixPr": 452, "owner": "O2", "dueOn": "public-beta",
      "summary": "TM-AUT-01 / AB-15: notify the user of a sign-in from a new device."},
-    {"id": "CO-22", "sourcePr": 422, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+    {"id": "CO-22", "sourcePr": 422, "status": "done", "fixPr": 464, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per "
                 "session."},
     {"id": "CO-23", "sourcePr": 429, "status": "done", "fixPr": 446, "owner": "S5", "dueOn": "first-prod-deploy",

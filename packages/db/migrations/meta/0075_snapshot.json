@@ -1,5 +1,5 @@
 {
-  "id": "fc561f54-86d9-491a-a807-a5981f286ffb",
+  "id": "960c3a0b-d07d-4bba-9536-13ef3edf5ac8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -10838,6 +10838,12 @@
         "ip_hash": {
           "name": "ip_hash",
           "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
