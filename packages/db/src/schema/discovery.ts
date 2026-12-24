@@ -58,7 +58,10 @@ export const companies = pgTable(
     addedByUserId: uuid('added_by_user_id').references(() => users.id, { onDelete: 'set null' }), // S1
     ...timestamps(),
   },
-  (t) => [index('companies_normalized_name_idx').on(t.normalizedName)],
+  (t) => [
+    index('companies_added_by_user_id_idx').on(t.addedByUserId),
+    index('companies_normalized_name_idx').on(t.normalizedName),
+  ],
 );
 
 /** company_boards (global, T-304). Retention: kept; retired flag. */
@@ -158,6 +161,8 @@ export const jobs = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('jobs_enrich_batch_id_idx').on(t.enrichBatchId),
+
     uniqueIndex('jobs_source_external_key').on(t.sourceId, t.externalId),
     index('jobs_enrich_pending_idx')
       .on(t.enrichStatus, t.lastSeenAt)
@@ -379,5 +384,8 @@ export const savedLinks = pgTable(
     resolutionStatus: text('resolution_status'), // S1
     ...timestamps(),
   },
-  (t) => [index('saved_links_user_idx').on(t.userId)],
+  (t) => [
+    index('saved_links_resolved_job_id_idx').on(t.resolvedJobId),
+    index('saved_links_user_idx').on(t.userId),
+  ],
 );

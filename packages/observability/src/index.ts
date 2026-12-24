@@ -11,7 +11,13 @@ export {
   type TracingOptions,
 } from './init.js';
 export { DEFAULT_METRIC_NAMESPACE, EmfMetricExporter, emfLines } from './emf.js';
-export { bindDbMetrics, REVIEW_READY_BUCKETS_S, reviewReadyLatency } from './db-metrics.js';
+export {
+  bindDbMetrics,
+  dbPoolWait,
+  POOL_WAIT_BUCKETS_MS,
+  REVIEW_READY_BUCKETS_S,
+  reviewReadyLatency,
+} from './db-metrics.js';
 export {
   defineCounter,
   defineGauge,

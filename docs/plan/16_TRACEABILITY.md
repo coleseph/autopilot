@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 20 | 2 | 52 |
-| all | 395 | 44 | 2 | 349 |
+| 8 | 74 | 26 | 2 | 46 |
+| all | 395 | 50 | 2 | 343 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -589,7 +589,7 @@ goes up (`tools/plan/trace-baseline.json`).
 | Criterion | Text | Checked by |
 | --- | --- | --- |
 | T-701 AC 1 | `node apps/api/dist/main.js` and the worker entry start with only environment variables and serve /readyz | **untraced** |
-| T-701 AC 2 | Every outbox topic in OUTBOX_PAYLOADS has a handler in exactly one role, or is listed in UNCONSUMED_TOPICS with an open item | `apps/workers/src/runtime/compose-process.test.ts` worker composition (T-701 AC 2) > a gmail role without the Gmail settings refuses to boot rather than idle<br>`apps/workers/src/runtime/compose-process.test.ts` worker composition (T-701 AC 2) > batch enrichment is disabled by name while ENRICH_BATCH is off, never left…<br>`apps/workers/src/runtime/compose-process.test.ts` worker composition (T-701 AC 2) > each role runs its scheduled jobs; board crawling waits for the crawl budge…<br>and 4 more |
+| T-701 AC 2 | Every outbox topic in OUTBOX_PAYLOADS has a handler in exactly one role, or is listed in UNCONSUMED_TOPICS with an open item | `apps/workers/src/runtime/compose-process.test.ts` worker composition (T-701 AC 2) > a gmail role without the Gmail settings refuses to boot rather than idle<br>`apps/workers/src/runtime/compose-process.test.ts` worker composition (T-701 AC 2) > batch enrichment is disabled by name while ENRICH_BATCH is off, never left…<br>`apps/workers/src/runtime/compose-process.test.ts` worker composition (T-701 AC 2) > each role runs its scheduled jobs; board crawling waits for the crawl budge…<br>and 5 more |
 | T-701 AC 3 | A boot with a missing or malformed variable exits non-zero naming the variable and never prints a value | `apps/admin/src/boot.unit.test.ts` admin boot config (T-701 AC 3) > a dev environment passes without the break-glass broker<br>`apps/admin/src/boot.unit.test.ts` admin boot config (T-701 AC 3) > never prints a value<br>`apps/admin/src/boot.unit.test.ts` admin boot config (T-701 AC 3) > staging needs https, AUTOPILOT_ENV, the region and the broker<br>and 22 more |
 | T-701 AC 4 | No service factory in apps/api or apps/workers is referenced only by tests (script in tools/ci) | `tools/ci/dead-factories.test.ts` dead-factory check (T-701 AC 4) > fails on an unlisted dead factory and on a stale known gap<br>`tools/ci/dead-factories.test.ts` dead-factory check (T-701 AC 4) > finds exported factories referenced only by tests, in app sources only<br>`tools/ci/dead-factories.test.ts` dead-factory check (T-701 AC 4) > passes on this repository, and its own gap list does not count as a referen…<br>and 1 more |
 | T-701 AC 5 | `pnpm dev:stack` reaches a signed-in Today page locally with no cloud account | `tools/dev/dev-stack.test.ts` pnpm dev:stack (T-701 AC 5) > generates every missing secret once and keeps the ones already saved<br>`tools/dev/dev-stack.test.ts` pnpm dev:stack (T-701 AC 5) > gives each process an environment its own boot config accepts, sharing one KMS… |
@@ -935,11 +935,11 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-806 AC 1 | Catalog test: no foreign key without a covering index outside an allow-list where each entry has a reason | **untraced** |
-| T-806 AC 2 | Closing 1,000 jobs with 1,000,000 matches present uses an index scan on matches (EXPLAIN in the benchmark) | **untraced** |
-| T-806 AC 3 | With the pool exhausted, a request fails with 503 within the configured wait and the pool-wait metric is emitted | **untraced** |
-| T-806 AC 4 | autopilot_app cannot select companies.added_by_user_id (integration test on the real login) | **untraced** |
-| T-806 AC 5 | Migrations are expand-only and add the new indexes to the drift test | **untraced** |
+| T-806 AC 1 | Catalog test: no foreign key without a covering index outside an allow-list where each entry has a reason | `packages/db/src/fk-indexes.int.test.ts` T-806 AC 1: every foreign key has a covering index or an allow-list reason |
+| T-806 AC 2 | Closing 1,000 jobs with 1,000,000 matches present uses an index scan on matches (EXPLAIN in the benchmark) | `packages/db/src/fk-index-plans.int.test.ts` T-806 AC 2: per-job lookups and the foreign-key check on matches use matches_job_id_idx |
+| T-806 AC 3 | With the pool exhausted, a request fails with 503 within the configured wait and the pool-wait metric is emitted | `apps/api/src/plugins/error-handler.test.ts` pool exhaustion at the API (T-806) > T-806 AC 3: answers 503 with the unavailable code and no database detail<br>`packages/db/src/pool-wait.int.test.ts` T-806 AC 3: fails fast with an unavailable error and records the timeout |
+| T-806 AC 4 | autopilot_app cannot select companies.added_by_user_id (integration test on the real login) | `packages/db/src/fk-indexes.int.test.ts` T-806 AC 4: autopilot_app cannot read companies.added_by_user_id but reads the other columns |
+| T-806 AC 5 | Migrations are expand-only and add the new indexes to the drift test | `packages/db/src/fk-indexes.int.test.ts` T-806 AC 5: the migration only adds (indexes, role settings, a grant) and the new indexes are in the schema t… |
 
 ## T-807 One query at a time on a transaction (wave 8)
 
@@ -972,7 +972,7 @@ goes up (`tools/plan/trace-baseline.json`).
 | Criterion | Text | Checked by |
 | --- | --- | --- |
 | T-810 AC 1 | Each journey passes from a clean database and fails when its link is broken (one mutation per journey recorded in the PR) | **untraced** |
-| T-810 AC 2 | Journeys run in at most four shards and the system gate stays under 10 minutes | **untraced** |
+| T-810 AC 2 | Journeys run in at most four shards and the system gate stays under 10 minutes | `tools/system-test/report.test.ts` every journey file runs once across the shards (T-810 AC 2) > fails a file that ran nowhere, twice, or is not…<br>`tools/system-test/report.test.ts` every journey file runs once across the shards (T-810 AC 2) > lists the journey files in the repository, the…<br>`tools/system-test/report.test.ts` every journey file runs once across the shards (T-810 AC 2) > passes when each file ran in exactly one shard…<br>and 2 more |
 | T-810 AC 3 | No journey reaches a real host (egress guard) | **untraced** |
 | T-810 AC 4 | Journey 2 fails on the code as of audit 2 and passes after T-801 and T-802 | **untraced** |
 
