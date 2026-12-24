@@ -30,6 +30,11 @@ REVIEW = {
             "only for the pairing that asked for it'; 'a grant expires 5 minutes after the browser "
             "step-up: 299 s passes, 301 s does not'; 'a web user other than the ticket owner gets no "
             "code, and the ticket is spent'",
+            "Detection and recovery, #581: apps/api/test/auth/mobile-devices.test.ts 'every phone "
+            "pairing queues one notice; an extension pairing queues none' (the new-device notice, in "
+            "the pairing's own transaction); 'lists a phone as kind phone beside the extension'; 'a "
+            "web revoke of a phone is denied and audited as a phone, and the token stops at once'; "
+            "'revoking another device needs a step-up grant, and is then audited as that device'",
         ],
     },
 }
