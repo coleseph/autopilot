@@ -8,12 +8,7 @@ import { createDrizzleFilesRepo } from '../files/drizzle-repo';
 import { createFilesService } from '../files/service';
 import { MemoryObjectStore } from '../../test/files-doubles';
 import { randomUUID } from 'node:crypto';
-import {
-  applications,
-  createDataAccess,
-  flagSharedMailbox,
-  type DataAccess,
-} from '@autopilot/db';
+import { applications, createDataAccess, flagSharedMailbox, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
