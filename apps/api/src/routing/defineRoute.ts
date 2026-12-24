@@ -27,6 +27,8 @@ export class RouteRegistrationError extends Error {
 const RATE_LIMITS = {
   default: { max: 300, timeWindow: '1 minute' },
   auth: { max: 10, timeWindow: '1 minute' },
+  /** Session lookup (T-801): once per page render and server action, still per user. */
+  session: { max: 600, timeWindow: '1 minute' },
   upload: { max: 20, timeWindow: '1 minute' },
   llm: { max: 30, timeWindow: '1 minute' },
   /** Public recipient opt-out (T-604): 5 per IP per hour; a global daily cap is enforced in the service. */
