@@ -33,7 +33,7 @@ import {
   type Tx,
   requestMatchRefresh,
 } from '@autopilot/db';
-import { writeAudit, type Logger } from '@autopilot/observability';
+import { currentOrigin, writeAudit, type Logger } from '@autopilot/observability';
 import type { Database, UserTx } from '../deps';
 import type { ExperienceService, ImportKeyOpener, ItemPatchIn } from './types';
 
@@ -167,6 +167,7 @@ export function createExperienceService(opts: ExperienceServiceOptions): Experie
             userId,
             topic: 'workflow.resume_import',
             payload: { importId: row.id, userId },
+            trace: currentOrigin(),
             idempotencyKey: importOutboxKey(row.id),
           });
         }

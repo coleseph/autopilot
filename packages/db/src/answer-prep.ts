@@ -5,6 +5,7 @@
  * module. Refs use the fill-session grammar (`parseAnswerRef`): `answer:`, `override:`,
  * `account:email|legal_name|phone` and `file:`.
  */
+import type { TraceOrigin } from '@autopilot/contracts';
 import type { IntentInfo, StoredAnswer } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { enqueueOutbox } from './outbox.js';
@@ -184,7 +185,7 @@ export async function requestAnswerPrep(
   tx: Tx,
   userId: string,
   applicationId: string,
-  trace?: { traceparent: string; tracestate?: string | undefined },
+  trace: TraceOrigin,
 ): Promise<PrepRequestResult> {
   const res = await tx.execute<{ state: string; event_id: string | null; inputs_at: string }>(sql`
     SELECT a.state,
@@ -206,7 +207,8 @@ export async function requestAnswerPrep(
   const inserted = await enqueueOutbox(tx, {
     userId,
     topic: 'workflow.prepare_answers',
-    payload: { applicationId, userId, ...(trace ? { trace } : {}) },
+    payload: { applicationId, userId },
+    trace,
     idempotencyKey,
   });
   return inserted ? 'queued' : 'unchanged';

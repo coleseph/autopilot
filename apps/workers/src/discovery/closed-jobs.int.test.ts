@@ -3,6 +3,8 @@
  * reason `job_closed`, through the state machine, for the right user only. Applications that
  * are finished, on open jobs, or already in needs_you are left alone; a second run does nothing.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
 import { InvalidTransitionError } from '@autopilot/core';
 import { applyTransition, type DataAccess } from '@autopilot/db';
 import {
@@ -13,8 +15,10 @@ import {
 } from '@autopilot/db/testing';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runClosedJobSweep } from './closed-jobs.js';
+
+const it = originIt(vitestIt);
 
 const TERMS = JSON.stringify({
   v: 1,
@@ -58,7 +62,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-706 applications on a closed job'
             event,
             actor: 'system',
             ...(event === 'raise_needs_you' ? { reason: 'missing_answer' as const } : {}),
-            trace: { traceId: null },
+            trace: testTraceOrigin(),
           }),
       );
     return id;
@@ -147,7 +151,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-706 applications on a closed job'
                 applicationId: racing,
                 event: 'withdraw',
                 actor: 'system',
-                trace: { traceId: null },
+                trace: testTraceOrigin(),
               }),
           );
         return out;
@@ -172,7 +176,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-706 applications on a closed job'
             applicationId: drafting,
             event: 'draft_ready',
             actor: 'worker:test',
-            trace: { traceId: null },
+            trace: testTraceOrigin(),
           }),
       ),
     ).rejects.toBeInstanceOf(InvalidTransitionError);

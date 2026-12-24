@@ -3,6 +3,7 @@
  * the event and the outbox in one transaction; direct state writes are rejected
  * (AC 2); the outbox leases, retries and dedupes.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { InvalidTransitionError } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
@@ -41,7 +42,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
   let wdb: Database;
   const user = randomUUID();
   const actor = `user:${user}` as const;
-  const trace = { traceId: 'a'.repeat(32) };
+  const trace = testTraceOrigin('a'.repeat(32));
   let appId: string;
 
   const state = async (id = appId) =>
@@ -290,6 +291,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       const save = () =>
         withUserTx(db, user, (tx) =>
           saveApplicationDraft(tx, {
+            trace: testTraceOrigin(),
             userId: user,
             applicationId: appId,
             resume: { roles: [] },
@@ -440,6 +442,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
           uncited = await fact('Ran the on-call rota.');
           await withUserTx(db, user, (tx) =>
             saveApplicationDraft(tx, {
+              trace: testTraceOrigin(),
               userId: user,
               applicationId: appId,
               resume: { roles: [] },
@@ -480,6 +483,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
           );
           await withUserTx(db, user, (tx) =>
             saveApplicationDraft(tx, {
+              trace: testTraceOrigin(),
               userId: user,
               applicationId: appId,
               resume: { roles: [] },
@@ -639,6 +643,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       for (let i = 0; i < 2; i += 1) {
         await withUserTx(db, user, (tx) =>
           enqueueOutbox(tx, {
+            trace: testTraceOrigin(),
             userId: user,
             topic: 'workflow.draft',
             payload: { applicationId: appId, userId: user },
@@ -651,6 +656,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 state machine persistence', (
       await expect(
         withUserTx(db, user, (tx) =>
           enqueueOutbox(tx, {
+            trace: testTraceOrigin(),
             userId: user,
             topic: 'workflow.draft',
             payload: { applicationId: appId, userId: user, email: 'x@y.z' } as never,

@@ -3,6 +3,9 @@
  * recall, hard filters, knockouts, idempotent upserts, the profile ownership check, and DBOS
  * checkpoints that hold no user data (TM-DB-06). Part 3: the rerank step over a scripted model.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { randomUUID } from 'node:crypto';
 import {
   enqueueMatchRefresh,
@@ -27,9 +30,11 @@ import {
   type ModelTransport,
   type TransportRequest,
 } from '@autopilot/llm-gateway';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
 import { profileQueryText, registerMatchProfile } from './workflow.js';
+
+const it = originIt(vitestIt);
 
 const A = randomUUID();
 const B = randomUUID();
@@ -66,6 +71,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
   let lanes: ReturnType<typeof registerMatchProfile>;
   const modelRequests: TransportRequest[] = [];
   const embedder = createEmbedder({
+    consent: allowAllConsent(),
     transport: createReplayEmbeddingTransport(),
     ledger: createMemoryLedger(),
   });
@@ -196,6 +202,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     configureEngine({ systemDatabaseUrl: url, logLevel: 'error' });
     workflow = registerMatchProfile({ data, embedder, now: () => NOW }, 'test');
     const gateway = createGateway({
+      consent: allowAllConsent(),
       transport: scriptedRerank(modelRequests),
       ledger: createMemoryLedger(),
     });
@@ -393,14 +400,34 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
 
   it('coalesces refresh requests per profile and bucket in the outbox', async () => {
     for (let i = 0; i < 3; i++)
-      await data.withUserTx(A, (tx) => enqueueMatchRefresh(tx, A, profileA, '2026-12-19T12'));
-    await data.withUserTx(A, (tx) => enqueueMatchRefresh(tx, A, profileA, '2026-12-19T13'));
+      await data.withUserTx(A, (tx) =>
+        enqueueMatchRefresh(tx, A, profileA, '2026-12-19T12', testTraceOrigin()),
+      );
+    await data.withUserTx(A, (tx) =>
+      enqueueMatchRefresh(tx, A, profileA, '2026-12-19T13', testTraceOrigin()),
+    );
     const res = await q<{ payload: unknown }>(
       "SELECT payload FROM outbox WHERE topic = 'workflow.match_profile' ORDER BY idempotency_key",
     );
     expect(res.rows).toEqual([
-      { payload: { userId: A, profileId: profileA } },
-      { payload: { userId: A, profileId: profileA } },
+      {
+        payload: {
+          userId: A,
+          profileId: profileA,
+          trace: {
+            traceparent: expect.stringMatching(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/) as string,
+          },
+        },
+      },
+      {
+        payload: {
+          userId: A,
+          profileId: profileA,
+          trace: {
+            traceparent: expect.stringMatching(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/) as string,
+          },
+        },
+      },
     ]);
   });
 
@@ -506,10 +533,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
 
     it('enqueues onboarding once per profile ever and stamps match_enqueued_at', async () => {
       await q('UPDATE profiles SET match_enqueued_at = NULL WHERE id = $1', [profileA]);
-      expect(await data.withUserTx(A, (tx) => enqueueOnboardingMatches(tx, A))).toBe(1);
+      expect(
+        await data.withUserTx(A, (tx) => enqueueOnboardingMatches(tx, A, testTraceOrigin())),
+      ).toBe(1);
       const stamped = (await profileState(profileA))?.enqueued;
       expect(stamped).not.toBeNull();
-      expect(await data.withUserTx(A, (tx) => enqueueOnboardingMatches(tx, A))).toBe(0);
+      expect(
+        await data.withUserTx(A, (tx) => enqueueOnboardingMatches(tx, A, testTraceOrigin())),
+      ).toBe(0);
       // A repeat that enqueues nothing does not move the stamp.
       expect((await profileState(profileA))?.enqueued?.getTime()).toBe(stamped?.getTime());
       const keys = await q<{ k: string }>(

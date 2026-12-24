@@ -56,8 +56,21 @@ export const authMe = defineContract({
     linkPending: z.boolean(),
     /** The profile first name for the shell label; absent when the provider has none. */
     displayName: z.string().min(1).max(60).optional(),
+    /**
+     * AI consent (T-924). `ask` is true when the user has no answer or answered an older disclosure:
+     * the client shows the consent sheet once. `aiAllowed` is the flag every AI feature reads: a
+     * grant at the current version.
+     */
+    aiConsent: z.object({
+      ask: z.boolean(),
+      answer: z.enum(['granted', 'declined']).nullable(),
+      version: z.number().int().min(1),
+    }),
+    aiAllowed: z.boolean(),
   }),
   auth: { kind: 'authenticated', audiences: ['web', 'extension', 'mobile'] },
+  // externalIo (T-103, #493): the auth stores open their own transactions, so no route transaction
+  // may be open around the handler. It reads the AI consent answer in its own short transaction.
   externalIo: true,
   // Its own class (T-801): the web server looks the session up on every page render and action.
   rateLimit: 'session',
@@ -235,6 +248,57 @@ export const authMobileRefresh = defineContract({
   rateLimit: 'auth',
 });
 
+const MOBILE = ['mobile'] as Audience[];
+
+/**
+ * Mobile step-up, step 1 (T-901 section 2.1): the app asks for a single-use ticket bound to its
+ * pairing and a fresh PKCE challenge, and opens the returned web URL in the system browser.
+ */
+export const authMobileStepUpStart = defineContract({
+  id: 'auth.mobile_step_up_start',
+  method: 'POST',
+  path: '/v1/auth/mobile/step-up/start',
+  body: strict({ codeChallenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }),
+  response: z.object({ url: z.url(), expiresIn: z.number().int() }),
+  auth: { kind: 'authenticated', audiences: MOBILE },
+  externalIo: true,
+  rateLimit: 'auth',
+});
+
+/**
+ * Step 2 (web, a step-up route): after the browser stepped up, the web page trades the ticket for
+ * a one-time code bound to the ticket's pairing and challenge. Only the ticket's own user may.
+ */
+export const authMobileStepUpComplete = defineContract({
+  id: 'auth.mobile_step_up_complete',
+  method: 'POST',
+  path: '/v1/auth/mobile/step-up/complete',
+  body: strict({
+    ticket: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    redirectUri: z.url({ protocol: /^https$/ }).max(200),
+  }),
+  response: z.object({ code: z.string(), expiresIn: z.number().int() }),
+  auth: { kind: 'authenticated', audiences: WEB },
+  externalIo: true,
+  stepUp: true,
+  rateLimit: 'auth',
+});
+
+/** Step 3 (app): the code and its PKCE verifier, for a grant bound to this pairing (X-AP-Step-Up). */
+export const authMobileStepUp = defineContract({
+  id: 'auth.mobile_step_up',
+  method: 'POST',
+  path: '/v1/auth/mobile/step-up',
+  body: strict({
+    code: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    codeVerifier: z.string().min(43).max(128),
+  }),
+  response: z.object({ grant: z.string(), expiresIn: z.number().int() }),
+  auth: { kind: 'authenticated', audiences: MOBILE },
+  externalIo: true,
+  rateLimit: 'auth',
+});
+
 export const authDevicesList = defineContract({
   id: 'auth.devices_list',
   method: 'GET',
@@ -250,7 +314,8 @@ export const authDevicesRevoke = defineContract({
   path: '/v1/auth/devices/:pairingId',
   params: strict({ pairingId: Id }),
   response: ok,
-  auth: { kind: 'owner', audiences: WEB, resource: 'device', idParam: 'pairingId' },
+  // T-901 part 3: a phone may revoke itself; revoking another device needs its step-up grant.
+  auth: { kind: 'owner', audiences: ['web', 'mobile'], resource: 'device', idParam: 'pairingId' },
   externalIo: true,
   rateLimit: 'auth',
 });

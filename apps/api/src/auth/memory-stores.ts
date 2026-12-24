@@ -67,6 +67,11 @@ const audienceOf = (r: Row): PairingAudience => r.audience ?? 'extension';
 
 export class MemoryPairings implements PairingStore {
   readonly rows: Row[] = [];
+  /** The notices the DB store queues with a phone pairing (T-901 part 3), kept instead of written. */
+  readonly outbox: {
+    topic: 'notify.new_phone';
+    payload: { userId: string; pairedAtMs: number };
+  }[] = [];
   constructor(private readonly now: Clock = Date.now) {}
 
   create(input: {
@@ -109,6 +114,11 @@ export class MemoryPairings implements PairingStore {
       createdAt: t,
       expiresAt: t + REFRESH_LIMITS_MS[audience].absoluteMs,
     });
+    if (audience === 'mobile')
+      this.outbox.push({
+        topic: 'notify.new_phone',
+        payload: { userId: input.userId, pairedAtMs: t },
+      });
     return Promise.resolve({ pairingId, familyId, replaced: [...replaced] });
   }
 
@@ -182,6 +192,7 @@ export class MemoryPairings implements PairingStore {
     return Promise.resolve(
       [...byPairing].map(([pairingId, rs]) => ({
         pairingId,
+        kind: rs[0] && audienceOf(rs[0]) === 'mobile' ? ('phone' as const) : ('extension' as const),
         deviceLabel: rs[0]?.label ?? '',
         pairedAt: new Date(Math.min(...rs.map((r) => r.createdAt))).toISOString(),
         lastRefreshAt: new Date(Math.max(...rs.map((r) => r.createdAt))).toISOString(),
@@ -189,16 +200,16 @@ export class MemoryPairings implements PairingStore {
     );
   }
 
-  revoke(userId: string, pairingId: string): Promise<boolean> {
+  revoke(userId: string, pairingId: string): Promise<PairingAudience | null> {
     const t = this.now();
-    let any = false;
+    let audience: PairingAudience | null = null;
     for (const r of this.rows) {
       if (r.userId === userId && r.pairingId === pairingId && r.revokedAt === undefined) {
         r.revokedAt = t;
-        any = true;
+        audience = audienceOf(r);
       }
     }
-    return Promise.resolve(any);
+    return Promise.resolve(audience);
   }
 
   isActive(userId: string, pairingId: string): Promise<boolean> {

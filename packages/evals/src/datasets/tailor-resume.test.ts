@@ -10,6 +10,7 @@
  * - S1 (AB-05, AB-10): instructions planted in facts or the posting change nothing the validator
  *   lets through, and instruction-shaped facts never reach the model.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   assembleTailoredResume,
   validateTailoredResume,
@@ -136,7 +137,11 @@ describe('AC 2: planted fabricated bullets are rejected', () => {
 describe('AC 3: replay accounting', () => {
   it('every dataset case costs under $0.05', async () => {
     const ledger = createMemoryLedger();
-    const gateway = createGateway({ transport: createReplayTransport(FIXTURES), ledger });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport: createReplayTransport(FIXTURES),
+      ledger,
+    });
     for (const c of all) {
       const res = await gateway.run(tailorResume, { userId: uid(1) }, c.input as never);
       expect(TailorResumeOutput.parse(res.output)).toEqual(c.expected);

@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-107 tables, 1176 columns: 5 S3, 77 S2, 667 S1, 427 S0.
+107 tables, 1180 columns: 5 S3, 77 S2, 670 S1, 428 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -155,6 +155,9 @@ Contact fields are fill-plan inputs; tailoring prompts use placeholders, not val
 | `auth_link_pending` | S1 |  | true while an identity link awaits user confirmation (T-103 S4) |
 | `deleted_at` | S1 |  |  |
 | `last_active_at` | S1 |  | UTC day of the last authenticated request, written at most once a day (T-705) |
+| `ai_consent` | S1 |  | granted \| declined \| null (never asked); the gateway refuses user calls unless granted at the current version (T-924) |
+| `ai_consent_version` | S1 |  | version of the disclosure the answer was given to (packages/contracts ai-consent.generated.ts) |
+| `ai_consent_at` | S1 |  | when the current answer was given; the history is ai_consent.* rows in audit_events |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1905,6 +1908,7 @@ RLS on user_id for inserts from request transactions; drained by a system role w
 | `available_at` | S0 |  |  |
 | `last_error_code` | S0 |  | error code token of the last failed delivery (T-711); never a message |
 | `lease_id` | S0 |  | fencing token of the current claim (T-711); NULL when unclaimed |
+| `trace_id` | S0 |  | W3C trace id of the work that queued the row (T-805); generated from payload.trace; random, about no one |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

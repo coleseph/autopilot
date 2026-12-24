@@ -44,7 +44,7 @@ import {
   type ParsedAttemptToken,
   type Tx,
 } from '@autopilot/db';
-import { writeAudit } from '@autopilot/observability';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { planWithContext } from '../fill/plan';
 import { snapshotSubmittedApplication } from '../fill/snapshot';
 import type { AutoAttemptOptions, AutoAttemptService, IntentDecision } from './types';
@@ -223,10 +223,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
     };
   }
 
-  async function submitIntent(
-    authorization: string | undefined,
-    traceId: string,
-  ): Promise<IntentDecision> {
+  async function submitIntent(authorization: string | undefined): Promise<IntentDecision> {
     const token = tokenOf(authorization);
     // The user id in the token is a claim until the attempt row confirms it. KMS is I/O, so the key
     // is fetched before the transaction (the plan decrypt needs it), but only for the verified
@@ -282,7 +279,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
           event: 'start_submit',
           actor: 'worker:auto_runner',
           reason: 'lane_policy',
-          trace: { traceId },
+          trace: currentOrigin(),
         });
       } catch (err) {
         // The row is locked and `auto_ready` was checked above, so this is a race with a user
@@ -297,7 +294,6 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
   async function result(
     authorization: string | undefined,
     body: Parameters<AutoAttemptService['result']>[1],
-    traceId: string,
   ): Promise<void> {
     const token = tokenOf(authorization);
     // The data key is I/O: fetch it before the transaction. Only a submit needs it (snapshot), and
@@ -353,7 +349,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
         applicationId: settled.applicationId,
         event: 'submit_succeeded',
         actor: 'worker:auto_runner',
-        trace: { traceId },
+        trace: currentOrigin(),
       });
       await writeAudit(tx, {
         userId: settled.userId,

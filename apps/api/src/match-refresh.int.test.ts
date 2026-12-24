@@ -4,6 +4,7 @@
  * onboarding's targets step enqueues one first run per profile, and `users.last_active_at` is
  * written at most once per UTC day. Skipped when DATABASE_URL is unset.
  */
+import { originIt } from '@autopilot/observability/testing';
 import { randomUUID } from 'node:crypto';
 import { touchLastActive, type DataAccess } from '@autopilot/db';
 import {
@@ -12,11 +13,13 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { createExperienceService } from './experience/service';
 import { createOnboardingService } from './onboarding/service';
 import { createPreferencesService } from './preferences/service';
 import { createProfilesService } from './profiles/service';
+
+const it = originIt(vitestIt);
 
 const A = randomUUID();
 const B = randomUUID();

@@ -1,4 +1,5 @@
 /** gradeRubric: the offline eval judge route (T-113). */
+import { allowAllConsent } from '../testing.js';
 import { describe, expect, it } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
@@ -49,7 +50,11 @@ describe('gradeRubric route', () => {
     const transport = fakeTransport(() =>
       reply({ criteria: [{ id: 'tone', score: 5 }], approved: true }),
     );
-    const gateway = createGateway({ transport, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createMemoryLedger(),
+    });
     await expect(gateway.run(gradeRubric, { userId: null }, input)).rejects.toMatchObject({
       code: 'schema_invalid',
     });

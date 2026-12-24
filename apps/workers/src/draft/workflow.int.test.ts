@@ -4,8 +4,10 @@
  * fix starting a new run, a withdraw before or during the draft, a replayed run writing nothing
  * twice, and no draft, fact or posting text in any DBOS table (AC 4).
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import {
+  applyTransition,
   gateAutoLaneOnCover,
   loadApplicationDraft,
   resolveNeedsYouItem,
@@ -18,13 +20,17 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import type { CoverOutcome } from '../cover/cover.js';
 import type { TailorOutcome } from '../tailor/tailor.js';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
 import type { DraftDeps } from './draft.js';
-import { registerDraftWorkflow, type DraftWorkflowResult } from './workflow.js';
+import { raiseDeadDraft } from './dead.js';
+import { draftStartEventId, registerDraftWorkflow, type DraftWorkflowResult } from './workflow.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const BULLET = 'Moved the order service to PostgreSQL 16 without downtime.';
 const LETTER = 'Dear team, I moved the order service to PostgreSQL 16 without downtime.';
 
@@ -260,7 +266,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
       resolveNeedsYouItem(tx, {
         itemId: items[0]?.id as string,
         actor: `user:${user}`,
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
         resolution: { action: 'done' },
       }),
     );
@@ -270,6 +276,73 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
     script = { tailor: okTailor, cover: okCover };
     expect(await run(id)).toMatchObject({ kind: 'routed', state: 'awaiting_review' });
     expect(await draftOf(id)).not.toBeNull();
+  });
+
+  it('a requeued dead row racing the user’s retry: exactly one draft runs (T-810 condition 1)', async () => {
+    script = { tailor: okTailor, cover: okCover };
+    const id = (
+      await q<{ id: string }>(
+        "INSERT INTO applications (user_id, job_id, profile_id, state, lane, ats) VALUES ($1, $2, $3, 'matched', 'one_tap', 'greenhouse') RETURNING id",
+        [user, job, approvedProfile],
+      )
+    )[0]?.id as string;
+    await data.withUserTx(user, (tx) =>
+      applyTransition(tx, {
+        applicationId: id,
+        event: 'queue',
+        actor: `user:${user}`,
+        trace: testTraceOrigin(),
+      }),
+    );
+    const keys = async () =>
+      (
+        await q<{ key: string; payload: { applicationId: string; userId: string } }>(
+          "SELECT idempotency_key AS key, payload FROM outbox WHERE topic = 'workflow.draft' AND payload->>'applicationId' = $1 ORDER BY created_at, id",
+          [id],
+        )
+      ).map((r) => r.key);
+    const [deadKey] = await keys();
+    // Its delivery died: the dead hook raised needs-you; the user pressed done, back to queued.
+    await raiseDeadDraft(data, {
+      id: randomUUID(),
+      userId: user,
+      topic: 'workflow.draft',
+      payload: { applicationId: id, userId: user },
+      idempotencyKey: deadKey as string,
+      attempts: 8,
+      leaseId: randomUUID(),
+    });
+    const items = await q<{ id: string }>(
+      'SELECT id FROM needs_you_items WHERE application_id = $1 AND resolved_at IS NULL',
+      [id],
+    );
+    await data.withUserTx(user, (tx) =>
+      resolveNeedsYouItem(tx, {
+        itemId: items[0]?.id as string,
+        actor: `user:${user}`,
+        trace: testTraceOrigin(),
+        resolution: { action: 'done' },
+      }),
+    );
+    expect(await head(id)).toMatchObject({ state: 'queued' });
+    const [, retryKey] = await keys();
+    // Ops requeues the old dead row while the retry's row is delivered: both runs start at once.
+    const start = (key: string) => {
+      const startEventId = draftStartEventId(key) as string;
+      return workflow.run(
+        { applicationId: id, userId: user, startEventId },
+        { workflowId: key },
+      ) as Promise<DraftWorkflowResult>;
+    };
+    const before = tailorCalls.length;
+    const [stale, current] = await Promise.all([
+      start(deadKey as string),
+      start(retryKey as string),
+    ]);
+    expect(stale).toEqual({ kind: 'ended', at: 'current_run', state: 'superseded' });
+    expect(current).toMatchObject({ kind: 'routed', state: 'awaiting_review' });
+    expect(tailorCalls.length - before).toBe(1);
+    expect((await events(id)).filter((e) => e === 'start_draft')).toHaveLength(1);
   });
 
   it('a withdrawn application ends the run quietly, with no write (condition 1)', async () => {

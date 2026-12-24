@@ -1,17 +1,11 @@
 /** /v1/auth/* routes (T-103). Handlers are thin: they call the auth services and set cookies. */
 import { randomBytes } from 'node:crypto';
 import {
+  AI_CONSENT_VERSION,
   authCallback,
   clientBucket,
   authDevicesList,
   authDevicesRevoke,
-  authExtensionPair,
-  authExtensionRefresh,
-  EXTENSION_VERSION_HEADER,
-  authExtensionToken,
-  authMobilePairStart,
-  authMobileRefresh,
-  authMobileToken,
   authLinkConfirm,
   authLinkDecline,
   authMe,
@@ -30,8 +24,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { deviceLabel, ipPrefix } from '../auth/audit.js';
 import { COOKIE, hmac, safeEqual, signPayload, verifyPayload } from '../auth/cookies.js';
-import { completePairing, refresh, revokeDevice, startPairing } from '../auth/extension-tokens.js';
-import { completeMobilePairing, refreshMobile, startMobilePairing } from '../auth/mobile-tokens.js';
+import { revokeDevice } from '../auth/device-revoke.js';
 import { assertNotLocked, recordFailure, RULES } from '../auth/lockout.js';
 import {
   deviceBrowser,
@@ -51,7 +44,10 @@ import {
 } from '../auth/step-up.js';
 import { clearSessionCookies, contextCookie, csrfCookie } from '../auth/web-session.js';
 import type { Principal } from '../deps';
+import { requireStepUp } from '../routing/authz';
 import { defineRoute } from '../routing/defineRoute';
+import { registerExtensionRoutes } from './extension-routes.js';
+import { mobileActor, registerMobileRoutes } from './mobile-routes.js';
 
 interface SignInState {
   readonly n: string;
@@ -241,17 +237,27 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   });
 
   defineRoute(app, authMe, {
-    handler: (ctx) => {
+    handler: async (ctx) => {
       const p = ctx.principal;
       const fresh = (t: number | undefined) =>
         t !== undefined && Math.floor(s().now() / 1000) - t <= STEP_UP_MAX_AGE_S;
-      return Promise.resolve({
+      // AI consent (T-924 D6): one indexed read of the user's own row, in its own short transaction
+      // (the route is externalIo, so no request transaction is open and nothing nests).
+      const consent =
+        p === null
+          ? { ask: true, answer: null, version: AI_CONSENT_VERSION, allowed: false }
+          : await app.autopilot.db.withUserTx(p.userId, (tx) =>
+              app.autopilot.aiConsent.status(tx, p.userId),
+            );
+      return {
         userId: p?.userId ?? '',
         audience: p?.audience ?? 'web',
         stepUpFresh: fresh(p?.authTime) && fresh(p?.stepUp?.at),
         linkPending: p?.linkPending === true,
         ...(p?.displayName === undefined ? {} : { displayName: p.displayName }),
-      });
+        aiConsent: { ask: consent.ask, answer: consent.answer, version: consent.version },
+        aiAllowed: consent.allowed,
+      };
     },
   });
 
@@ -378,50 +384,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   defineRoute(app, authLinkConfirm, { handler: resolveLink('confirmed') });
   defineRoute(app, authLinkDecline, { handler: resolveLink('declined') });
 
-  defineRoute(app, authExtensionPair, {
-    handler: (ctx) =>
-      startPairing(s(), {
-        userId: webActor(ctx.principal).userId,
-        codeChallenge: ctx.body.codeChallenge,
-        deviceLabel: ctx.body.deviceLabel,
-      }),
-  });
-  // An outdated extension build gets no new tokens (T-510 CO-8): it is told to update first.
-  const versionOk = (v: string | undefined) =>
-    s().extensionVersion?.check({ [EXTENSION_VERSION_HEADER]: v }) ?? Promise.resolve();
-  defineRoute(app, authExtensionToken, {
-    handler: async (ctx) => {
-      await versionOk(ctx.extensionVersion);
-      return completePairing(
-        s(),
-        ctx.body.code,
-        ctx.body.codeVerifier,
-        ctx.traceId,
-        ctx.body.installationId,
-      );
-    },
-  });
-  defineRoute(app, authExtensionRefresh, {
-    handler: async (ctx) => {
-      await versionOk(ctx.extensionVersion);
-      return refresh(s(), ctx.body.refreshToken, ctx.traceId);
-    },
-  });
-
-  // Mobile app pairing (T-901). pair/start is a web route; token and refresh are public, like the
-  // extension's: the code, the PKCE verifier and the device-key proof are the credentials.
-  defineRoute(app, authMobilePairStart, {
-    handler: (ctx) => {
-      const actor = webActor(ctx.principal);
-      return startMobilePairing(s(), actor, ctx.body);
-    },
-  });
-  defineRoute(app, authMobileToken, {
-    handler: (ctx) => completeMobilePairing(s(), ctx.body, ctx.traceId),
-  });
-  defineRoute(app, authMobileRefresh, {
-    handler: (ctx) => refreshMobile(s(), ctx.body.refreshToken, ctx.mobileProof, ctx.traceId),
-  });
+  registerExtensionRoutes(app, s, webActor);
+  registerMobileRoutes(app, s, webActor);
 
   defineRoute(app, authDevicesList, {
     handler: async (ctx) => ({ items: await s().pairings.list(webActor(ctx.principal).userId) }),
@@ -429,12 +393,18 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   defineRoute(app, authDevicesRevoke, {
     ownership: (tx, principal, id) => s().pairings.ownsInTx(tx, principal.userId, id),
     handler: async (ctx) => {
-      const ok = await revokeDevice(
-        s(),
-        webActor(ctx.principal).userId,
-        ctx.params.pairingId,
-        ctx.traceId,
-      );
+      const principal = ctx.principal;
+      if (principal?.audience === 'mobile') {
+        // T-901 section 8 point 2: a phone may revoke itself without step-up; revoking any other
+        // device needs a fresh step-up grant (X-AP-Step-Up), as a step-up route would.
+        const self = mobileActor(principal).pairingId === ctx.params.pairingId;
+        if (!self) requireStepUp(principal, Math.floor(s().now() / 1000));
+      }
+      const userId =
+        principal?.audience === 'mobile'
+          ? mobileActor(principal).userId
+          : webActor(principal).userId;
+      const ok = await revokeDevice(s(), userId, ctx.params.pairingId, ctx.traceId);
       if (!ok) throw new AppError('not_found', 'Not found');
       return { ok: true as const };
     },

@@ -1,5 +1,5 @@
 {
-  "id": "e1f30067-3f99-4369-8fcb-a9e9b1dd9648",
+  "id": "1f03337f-2f2e-4b4e-8f30-0a7a8643fdda",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -645,6 +645,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "ai_consent": {
+          "name": "ai_consent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_consent_version": {
+          "name": "ai_consent_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_consent_at": {
+          "name": "ai_consent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -700,6 +718,10 @@
         "users_status_ck": {
           "name": "users_status_ck",
           "value": "\"users\".\"status\" in ('active', 'disabled', 'pending_deletion')"
+        },
+        "users_ai_consent_ck": {
+          "name": "users_ai_consent_ck",
+          "value": "(\"users\".\"ai_consent\" is null and \"users\".\"ai_consent_version\" is null and \"users\".\"ai_consent_at\" is null) or (\"users\".\"ai_consent\" in ('granted', 'declined') and \"users\".\"ai_consent_version\" >= 1 and \"users\".\"ai_consent_at\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -1881,6 +1903,21 @@
         }
       },
       "indexes": {
+        "profile_resume_variants_profile_id_idx": {
+          "name": "profile_resume_variants_profile_id_idx",
+          "columns": [
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "profile_resume_variants_user_idx": {
           "name": "profile_resume_variants_user_idx",
           "columns": [
@@ -2431,6 +2468,21 @@
         }
       },
       "indexes": {
+        "experience_facts_source_import_id_idx": {
+          "name": "experience_facts_source_import_id_idx",
+          "columns": [
+            {
+              "expression": "source_import_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "experience_facts_user_idx": {
           "name": "experience_facts_user_idx",
           "columns": [
@@ -2693,6 +2745,36 @@
         }
       },
       "indexes": {
+        "experience_items_source_file_id_idx": {
+          "name": "experience_items_source_file_id_idx",
+          "columns": [
+            {
+              "expression": "source_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "experience_items_source_import_id_idx": {
+          "name": "experience_items_source_import_id_idx",
+          "columns": [
+            {
+              "expression": "source_import_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "experience_items_user_idx": {
           "name": "experience_items_user_idx",
           "columns": [
@@ -2864,6 +2946,21 @@
         }
       },
       "indexes": {
+        "projects_source_import_id_idx": {
+          "name": "projects_source_import_id_idx",
+          "columns": [
+            {
+              "expression": "source_import_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "projects_user_idx": {
           "name": "projects_user_idx",
           "columns": [
@@ -3020,6 +3117,21 @@
         }
       },
       "indexes": {
+        "resume_imports_file_id_idx": {
+          "name": "resume_imports_file_id_idx",
+          "columns": [
+            {
+              "expression": "file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "resume_imports_user_idx": {
           "name": "resume_imports_user_idx",
           "columns": [
@@ -3193,6 +3305,21 @@
         }
       },
       "indexes": {
+        "skills_source_import_id_idx": {
+          "name": "skills_source_import_id_idx",
+          "columns": [
+            {
+              "expression": "source_import_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "skills_user_idx": {
           "name": "skills_user_idx",
           "columns": [
@@ -3861,6 +3988,21 @@
         }
       },
       "indexes": {
+        "companies_added_by_user_id_idx": {
+          "name": "companies_added_by_user_id_idx",
+          "columns": [
+            {
+              "expression": "added_by_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "companies_normalized_name_idx": {
           "name": "companies_normalized_name_idx",
           "columns": [
@@ -5382,6 +5524,21 @@
         }
       },
       "indexes": {
+        "jobs_enrich_batch_id_idx": {
+          "name": "jobs_enrich_batch_id_idx",
+          "columns": [
+            {
+              "expression": "enrich_batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "jobs_source_external_key": {
           "name": "jobs_source_external_key",
           "columns": [
@@ -5819,6 +5976,21 @@
         }
       },
       "indexes": {
+        "saved_links_resolved_job_id_idx": {
+          "name": "saved_links_resolved_job_id_idx",
+          "columns": [
+            {
+              "expression": "resolved_job_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "saved_links_user_idx": {
           "name": "saved_links_user_idx",
           "columns": [
@@ -5968,6 +6140,21 @@
         }
       },
       "indexes": {
+        "matches_job_id_idx": {
+          "name": "matches_job_id_idx",
+          "columns": [
+            {
+              "expression": "job_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "matches_profile_job_key": {
           "name": "matches_profile_job_key",
           "columns": [
@@ -6716,6 +6903,10 @@
         "application_events_to_state_ck": {
           "name": "application_events_to_state_ck",
           "value": "\"application_events\".\"to_state\" in ('discovered', 'matched', 'skipped', 'queued', 'drafting', 'drafted', 'awaiting_review', 'approved', 'auto_ready', 'manual_prep', 'needs_you', 'submitting', 'submitted', 'failed_retryable', 'failed_final', 'acknowledged', 'assessment', 'interview_requested', 'interviewing', 'rejected', 'offer', 'ghosted', 'withdrawn')"
+        },
+        "application_events_trace_id_w3c": {
+          "name": "application_events_trace_id_w3c",
+          "value": "\"application_events\".\"trace_id\" IS NULL OR \"application_events\".\"trace_id\" ~ '^[0-9a-f]{32}$'"
         }
       },
       "isRLSEnabled": false
@@ -6802,6 +6993,36 @@
         }
       },
       "indexes": {
+        "application_snapshots_cover_artifact_id_idx": {
+          "name": "application_snapshots_cover_artifact_id_idx",
+          "columns": [
+            {
+              "expression": "cover_artifact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "application_snapshots_resume_artifact_id_idx": {
+          "name": "application_snapshots_resume_artifact_id_idx",
+          "columns": [
+            {
+              "expression": "resume_artifact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "application_snapshots_user_idx": {
           "name": "application_snapshots_user_idx",
           "columns": [
@@ -6999,6 +7220,36 @@
         }
       },
       "indexes": {
+        "applications_match_id_idx": {
+          "name": "applications_match_id_idx",
+          "columns": [
+            {
+              "expression": "match_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "applications_profile_id_idx": {
+          "name": "applications_profile_id_idx",
+          "columns": [
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "applications_user_state_idx": {
           "name": "applications_user_state_idx",
           "columns": [
@@ -7201,6 +7452,21 @@
         }
       },
       "indexes": {
+        "artifacts_file_id_idx": {
+          "name": "artifacts_file_id_idx",
+          "columns": [
+            {
+              "expression": "file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "artifacts_user_idx": {
           "name": "artifacts_user_idx",
           "columns": [
@@ -7386,6 +7652,36 @@
         }
       },
       "indexes": {
+        "attempt_traces_application_id_idx": {
+          "name": "attempt_traces_application_id_idx",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "attempt_traces_trace_file_id_idx": {
+          "name": "attempt_traces_trace_file_id_idx",
+          "columns": [
+            {
+              "expression": "trace_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "attempt_traces_user_idx": {
           "name": "attempt_traces_user_idx",
           "columns": [
@@ -7542,6 +7838,21 @@
         }
       },
       "indexes": {
+        "auto_attempts_user_id_idx": {
+          "name": "auto_attempts_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "auto_attempts_application_idx": {
           "name": "auto_attempts_application_idx",
           "columns": [
@@ -7936,6 +8247,36 @@
         }
       },
       "indexes": {
+        "needs_you_items_application_id_idx": {
+          "name": "needs_you_items_application_id_idx",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "needs_you_items_user_id_idx": {
+          "name": "needs_you_items_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "needs_you_items_open_idx": {
           "name": "needs_you_items_open_idx",
           "columns": [
@@ -8586,6 +8927,21 @@
         }
       },
       "indexes": {
+        "undo_log_email_event_id_idx": {
+          "name": "undo_log_email_event_id_idx",
+          "columns": [
+            {
+              "expression": "email_event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "undo_log_user_idx": {
           "name": "undo_log_user_idx",
           "columns": [
@@ -8741,6 +9097,51 @@
         }
       },
       "indexes": {
+        "outcome_facts_application_id_idx": {
+          "name": "outcome_facts_application_id_idx",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "outcome_facts_profile_id_idx": {
+          "name": "outcome_facts_profile_id_idx",
+          "columns": [
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "outcome_facts_resume_variant_id_idx": {
+          "name": "outcome_facts_resume_variant_id_idx",
+          "columns": [
+            {
+              "expression": "resume_variant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "outcome_facts_user_idx": {
           "name": "outcome_facts_user_idx",
           "columns": [
@@ -9394,6 +9795,36 @@
         }
       },
       "indexes": {
+        "contacts_company_id_idx": {
+          "name": "contacts_company_id_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "contacts_job_id_idx": {
+          "name": "contacts_job_id_idx",
+          "columns": [
+            {
+              "expression": "job_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "contacts_user_idx": {
           "name": "contacts_user_idx",
           "columns": [
@@ -9580,6 +10011,36 @@
         }
       },
       "indexes": {
+        "interview_items_application_id_idx": {
+          "name": "interview_items_application_id_idx",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "interview_items_email_event_id_idx": {
+          "name": "interview_items_email_event_id_idx",
+          "columns": [
+            {
+              "expression": "email_event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "interview_items_user_idx": {
           "name": "interview_items_user_idx",
           "columns": [
@@ -9749,6 +10210,21 @@
         }
       },
       "indexes": {
+        "outbound_drafts_action_id_idx": {
+          "name": "outbound_drafts_action_id_idx",
+          "columns": [
+            {
+              "expression": "action_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "outbound_drafts_user_idx": {
           "name": "outbound_drafts_user_idx",
           "columns": [
@@ -9856,6 +10332,21 @@
         }
       },
       "indexes": {
+        "outreach_crawls_company_id_idx": {
+          "name": "outreach_crawls_company_id_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "outreach_crawls_user_company_key": {
           "name": "outreach_crawls_user_company_key",
           "columns": [
@@ -10084,6 +10575,21 @@
         }
       },
       "indexes": {
+        "practice_schedule_last_session_id_idx": {
+          "name": "practice_schedule_last_session_id_idx",
+          "columns": [
+            {
+              "expression": "last_session_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "practice_schedule_user_question_key": {
           "name": "practice_schedule_user_question_key",
           "columns": [
@@ -10322,6 +10828,36 @@
         }
       },
       "indexes": {
+        "practice_sessions_audio_file_id_idx": {
+          "name": "practice_sessions_audio_file_id_idx",
+          "columns": [
+            {
+              "expression": "audio_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "practice_sessions_prep_pack_id_idx": {
+          "name": "practice_sessions_prep_pack_id_idx",
+          "columns": [
+            {
+              "expression": "prep_pack_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "practice_sessions_user_idx": {
           "name": "practice_sessions_user_idx",
           "columns": [
@@ -10560,6 +11096,36 @@
         }
       },
       "indexes": {
+        "prep_packs_application_id_idx": {
+          "name": "prep_packs_application_id_idx",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "prep_packs_interview_item_id_idx": {
+          "name": "prep_packs_interview_item_id_idx",
+          "columns": [
+            {
+              "expression": "interview_item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "prep_packs_user_idx": {
           "name": "prep_packs_user_idx",
           "columns": [
@@ -10763,6 +11329,21 @@
         }
       },
       "indexes": {
+        "story_bank_item_id_idx": {
+          "name": "story_bank_item_id_idx",
+          "columns": [
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "story_bank_user_idx": {
           "name": "story_bank_user_idx",
           "columns": [
@@ -11638,6 +12219,21 @@
         }
       },
       "indexes": {
+        "email_fingerprints_source_id_idx": {
+          "name": "email_fingerprints_source_id_idx",
+          "columns": [
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "email_fingerprints_account_key": {
           "name": "email_fingerprints_account_key",
           "columns": [
@@ -12124,6 +12720,21 @@
         }
       },
       "indexes": {
+        "export_jobs_file_id_idx": {
+          "name": "export_jobs_file_id_idx",
+          "columns": [
+            {
+              "expression": "file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "export_jobs_user_idx": {
           "name": "export_jobs_user_idx",
           "columns": [
@@ -12797,6 +13408,21 @@
         }
       },
       "indexes": {
+        "llm_reservations_user_id_idx": {
+          "name": "llm_reservations_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "llm_reservations_route_open_idx": {
           "name": "llm_reservations_route_open_idx",
           "columns": [
@@ -13003,6 +13629,21 @@
         }
       },
       "indexes": {
+        "llm_spend_days_user_id_idx": {
+          "name": "llm_spend_days_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "llm_spend_days_user_day_key": {
           "name": "llm_spend_days_user_day_key",
           "columns": [
@@ -13361,6 +14002,16 @@
           "primaryKey": false,
           "notNull": false
         },
+        "trace_id": {
+          "name": "trace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "substring(\"payload\" -> 'trace' ->> 'traceparent' FROM 4 FOR 32)",
+            "type": "stored"
+          }
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -13388,6 +14039,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "outbox_trace_id_idx": {
+          "name": "outbox_trace_id_idx",
+          "columns": [
+            {
+              "expression": "trace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "trace_id IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

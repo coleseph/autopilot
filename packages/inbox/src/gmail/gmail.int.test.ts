@@ -3,6 +3,8 @@
  * (S1), dry-run and live triage (TM-INB-03, TM-INB-05), undo, disconnect with revoke and purge
  * (AC 3), and the no-body test across every sink (AC 2, S2, TM-INB-02).
  */
+import { originIt } from '@autopilot/observability/testing';
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import { randomUUID } from 'node:crypto';
 import { CredentialCipher, LocalKms } from '@autopilot/crypto';
 import {
@@ -28,13 +30,15 @@ import {
 } from '@autopilot/llm-gateway';
 import { createLogger, scrubSentryEvent } from '@autopilot/observability';
 import { captureLogs, installTestTracer } from '@autopilot/observability/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { createGatewayEmailModel } from '../classifier/classify.js';
 import { createGmailConnectService, type OAuthStateStore } from './connect.js';
 import { GoogleHttpError } from './google-http.js';
 import { createGmailWorker, type GmailWorker } from './worker.js';
 import { FakeGoogle } from './__tests__/fake-google.js';
 import { PUSH, pushSigner } from './__tests__/push-token.js';
+
+const it = originIt(vitestIt);
 
 /** Strings that must never reach a sink. */
 const SUBJECT_MARK = 'ZQXSUBJECTMARK';
@@ -195,7 +199,11 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
         `${String(i)}@x.test`,
       ]);
     svc = connectWith();
-    const gateway = createGateway({ transport, ledger: createDbLedger(workerData) });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createDbLedger(workerData),
+    });
     worker = createGmailWorker({
       data: workerData,
       oauth: google.oauth(),

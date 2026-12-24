@@ -64,6 +64,9 @@ export const fixtures: Record<string, RouteFixture> = {
   'outreach.startRun': {},
   'needsYou.list': {},
   'needsYou.resolve': { params: { itemId: R1 }, body: { action: 'done' } },
+  'aiConsent.get': {},
+  'aiConsent.put': { body: { answer: 'granted', version: 1, client: 'web' } },
+  'aiConsent.withdraw': {},
   'preferences.get': { params: P },
   'preferences.put': { params: P, body: { compFloor: 100000 } },
   'privacy.requestDeletion': { body: { confirm: 'DELETE' } },
@@ -168,7 +171,9 @@ export const fixtures: Record<string, RouteFixture> = {
     },
   },
   'auth.devices_list': {},
-  'auth.devices_revoke': { params: { pairingId: R1 } },
+  // The web owner revokes R1 first, so the mobile caller then finds it gone: 404 once authz let it
+  // in. mobile-devices.test.ts covers the phone's own revoke and its step-up rule.
+  'auth.devices_revoke': { params: { pairingId: R1 }, passStatus: 404 },
   // Gmail routes run against fakeGmail (not configured): 404 is a pass once authz let them in.
   'inbox.gmail_status': {},
   'inbox.gmail_connect_start': { passStatus: 404 },
@@ -203,6 +208,15 @@ export const fixtures: Record<string, RouteFixture> = {
       installationId: R1,
       devicePublicJwk: { kty: 'EC', crv: 'P-256', x: 'A'.repeat(43), y: 'A'.repeat(43) },
     },
+    passStatus: 400,
+  },
+  'auth.mobile_step_up_start': { body: { codeChallenge: 'A'.repeat(43) } },
+  'auth.mobile_step_up_complete': {
+    body: { ticket: 'A'.repeat(43), redirectUri: 'https://app.autopilot.test/m/callback' },
+    passStatus: 400,
+  },
+  'auth.mobile_step_up': {
+    body: { code: 'A'.repeat(43), codeVerifier: 'v'.repeat(43) },
     passStatus: 400,
   },
   'auth.mobile_refresh': { body: { refreshToken: 'ap_mrt_' + 'y'.repeat(40) }, passStatus: 401 },

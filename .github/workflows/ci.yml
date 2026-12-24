@@ -63,7 +63,14 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: pnpm lint
+      # T-818: warnings are counted per rule against tools/ci/lint-budget.json (a rise fails). On a
+      # pull request the budget file is also compared with the base's, so it cannot be raised.
+      - if: ${{ github.event_name != 'pull_request' }}
+        run: pnpm lint
+      - if: ${{ github.event_name == 'pull_request' }}
+        run: pnpm lint --base "origin/${BASE_REF}"
+        env:
+          BASE_REF: ${{ github.base_ref }}
       - run: pnpm format:check
       - run: pnpm boundaries
       - run: pnpm ci:dead-factories
@@ -440,6 +447,85 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm exec vitest run --project unit apps/api/test/authz-matrix.test.ts
+  mobile-changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      mobile: ${{ steps.diff.outputs.mobile }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        # Mobile jobs run only when apps/mobile or a package it imports changed (T-903).
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.event.merge_group.base_sha }}
+        run: bash tools/ci/mobile-changed.sh "$BASE" >> "$GITHUB_OUTPUT"
+  mobile-test:
+    needs: mobile-changes
+    env:
+      EXPO_NO_TELEMETRY: '1'
+    if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @autopilot/mobile typecheck
+      - run: pnpm --filter @autopilot/mobile test
+      - name: Metro bundles the app offline (one React, pnpm workspace)
+        run: pnpm --filter @autopilot/mobile export:check
+  mobile-android:
+    needs: mobile-changes
+    env:
+      EXPO_NO_TELEMETRY: '1'
+    if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      # Gradle, Maven Central and Google Maven are the only extra hosts; nothing here holds a secret.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443 release-assets.githubusercontent.com:443 services.gradle.org:443 downloads.gradle.org:443 plugins.gradle.org:443 plugins-artifacts.gradle.org:443 repo.maven.apache.org:443 repo1.maven.org:443 maven.google.com:443 dl.google.com:443 repo.reactnative.dev:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Generate the native project (dev variant, never committed)
+        working-directory: apps/mobile
+        env:
+          APP_VARIANT: dev
+        run: pnpm exec expo prebuild --platform android --no-install
+      - name: Unsigned debug APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-android-debug-${{ github.sha }}
+          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
   # T-728: the full-stack system test, as a reusable workflow so ci-ok waits for it (T-809).
   system:
     uses: ./.github/workflows/system.yml
@@ -535,6 +621,9 @@ jobs:
         fixtures-e2e,
         system,
         infra,
+        mobile-changes,
+        mobile-test,
+        mobile-android,
       ]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -542,7 +631,14 @@ jobs:
     steps:
       - name: Every required job succeeded
         env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
+          NEEDS: ${{ toJSON(needs) }}
+          MOBILE_CHANGED: ${{ needs.mobile-changes.outputs.mobile }}
         run: |
-          echo "$RESULTS"
-          if echo "$RESULTS" | grep -qE '"(failure|cancelled|skipped)"'; then exit 1; fi
+          echo "$NEEDS" | jq -c 'map_values(.result)'
+          # Every job but the two mobile build jobs must have succeeded: a skipped one fails.
+          if echo "$NEEDS" | jq -r 'del(."mobile-test", ."mobile-android") | .[].result' | grep -qvx success; then exit 1; fi
+          # Mobile jobs are skipped on purpose when the path filter says mobile is untouched, and
+          # must all succeed when it says changed (T-903).
+          want=skipped
+          if [ "$MOBILE_CHANGED" = "true" ]; then want=success; fi
+          if echo "$NEEDS" | jq -r '[."mobile-test", ."mobile-android"][].result' | grep -qvx "$want"; then exit 1; fi

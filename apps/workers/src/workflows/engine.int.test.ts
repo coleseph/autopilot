@@ -3,6 +3,7 @@
  * starts workflows exactly once, the ghost timer fires, and a human wait
  * (needs_you) resumes when the user answers.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { listOpenNeedsYou, resolveNeedsYouItem, type DataAccess } from '@autopilot/db';
 import {
@@ -48,7 +49,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 engine', () => {
           applicationId: id,
           event: event as never,
           actor,
-          trace: { traceId: null },
+          trace: testTraceOrigin(),
         }),
       );
     }
@@ -187,7 +188,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-107 engine', () => {
       resolveNeedsYouItem(tx, {
         itemId,
         actor,
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
         resolution: { action: 'done' },
       }),
     );

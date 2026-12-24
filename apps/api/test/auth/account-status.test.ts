@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { COOKIE } from '../../src/auth/cookies';
 import type { MemoryIdentities } from '../../src/auth/memory-stores';
 import { errorCode, Jar, makeStack, person, request, signInWithStepUp, type Stack } from './flow';
+import { pairPhone } from './mobile-flow';
 
 const b64u = (b: Buffer) => b.toString('base64url');
 
@@ -142,5 +143,28 @@ describe('a session whose account is gone', () => {
       body: { name: 'x' },
     });
     expect(res.statusCode).toBe(401);
+  });
+});
+
+describe('a phone (T-901) is held to the account status too', () => {
+  it('answers 403 pending_deletion in the grace period and 401 once the account is gone', async () => {
+    const stack = await makeStack();
+    const { tokens, web } = await pairPhone(stack, person());
+    const userId = (await request(stack, web, 'GET', '/v1/auth/me')).json<{ userId: string }>()
+      .userId;
+    const call = () =>
+      // A mobile route that is not on the grace-period allowlist.
+      request(stack, new Jar(), 'POST', '/v1/auth/mobile/step-up/start', {
+        bearer: tokens.accessToken,
+        body: { codeChallenge: 'A'.repeat(43) },
+      });
+    expect((await call()).statusCode).toBe(200);
+    identities(stack).status.set(userId, 'pending_deletion');
+    const held = await call();
+    expect(held.statusCode).toBe(403);
+    expect(errorCode(held)).toBe('pending_deletion');
+    identities(stack).status.set(userId, 'active');
+    identities(stack).deleted.add(userId);
+    expect((await call()).statusCode).toBe(401);
   });
 });

@@ -1,0 +1,26 @@
+{
+  "comment": "Every npm and workspace dependency of apps/mobile with the reason it is there. Adding one fails tools/ci/mobile-deps.test.ts until it is listed here, so each addition is a reviewed edit (T-903, in the spirit of ADR-0029's web guard). No analytics, advertising or crash-reporting SDK is ever allowed (MD-09).",
+  "dependencies": {
+    "@autopilot/contracts": "API request and response schemas shared with the server",
+    "@autopilot/core": "pure product rules the app shares with web (names are reviewed per use)",
+    "expo": "the Expo SDK runtime and CLI (MD-12: the SDK npm marks latest when T-903 began)",
+    "expo-constants": "reads the build's baked app config (variant and API origin)",
+    "expo-linking": "claimed HTTPS link handling for sign-in return (T-907)",
+    "expo-router": "file-based navigation",
+    "expo-status-bar": "status bar styling",
+    "react": "exactly one React for the app, pinned to the version Expo SDK 58 ships",
+    "react-native": "the native runtime, pinned to the version Expo SDK 58 ships",
+    "react-native-safe-area-context": "required by expo-router",
+    "react-native-screens": "required by expo-router"
+  },
+  "devDependencies": {
+    "@react-native/jest-preset": "peer of jest-expo",
+    "@testing-library/react-native": "component tests (MD-10)",
+    "@types/jest": "Jest globals for TypeScript",
+    "@types/react": "React types",
+    "jest": "test runner for apps/mobile only (MD-10)",
+    "jest-expo": "the supported way to run React Native tests (MD-10)",
+    "react-server-dom-webpack": "peer of jest-expo",
+    "test-renderer": "peer of @testing-library/react-native"
+  }
+}

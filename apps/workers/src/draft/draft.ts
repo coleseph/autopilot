@@ -11,7 +11,7 @@
  * latest run wins.
  */
 import { type DataAccess, loadApplicationTarget, saveDraftWhileDrafting } from '@autopilot/db';
-import { withSpan } from '@autopilot/observability';
+import { currentOrigin, withSpan } from '@autopilot/observability';
 import {
   composeCoverLetterForJob,
   type CoverDeps,
@@ -93,6 +93,7 @@ async function run(deps: DraftDeps, req: DraftRequest): Promise<DraftOutcome> {
       coverLetter: written === null ? null : { text: written.text, factIds: [...written.factIds] },
       fieldLabels: req.fieldLabels ?? {},
       promptVersion: resume.promptVersion,
+      trace: currentOrigin(),
       citedFactIds: [...resume.factIds, ...(written?.factIds ?? [])],
     }),
   );

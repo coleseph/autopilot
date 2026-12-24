@@ -8,11 +8,19 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-// The factory, and the file that declares the type.
+// The factory, the file that declares the type, and the test-only factory (checked below).
 const ALLOWED = new Set([
   'packages/observability/src/origin.ts',
   'packages/contracts/src/trace.ts',
+  'packages/contracts/src/trace-testing.ts',
 ]);
+
+/** Files that are tests or test support: they alone may import the test-only origin factory. */
+const isTestFile = (rel: string): boolean =>
+  /\.(test|test-d)\.tsx?$/u.test(rel) ||
+  /\/__tests__\//u.test(rel) ||
+  /\/test\//u.test(rel) ||
+  rel === 'packages/observability/src/test-support.ts';
 
 /** `kind: 'request' | 'workflow' | 'system'` next to `traceId` in one object literal. */
 export function originLiterals(text: string): number[] {
@@ -55,6 +63,28 @@ describe('TraceOrigin literals', () => {
           continue;
         for (const line of originLiterals(readFileSync(f, 'utf8')))
           bad.push(`${rel}:${String(line)}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('keeps the test-only origin factory out of production code', () => {
+    const bad: string[] = [];
+    for (const top of ['apps', 'packages']) {
+      for (const f of walk(join(root, top))) {
+        const rel = relative(root, f);
+        if (
+          !/\.tsx?$/u.test(rel) ||
+          isTestFile(rel) ||
+          rel === 'packages/contracts/src/trace-testing.ts'
+        )
+          continue;
+        if (
+          /testTraceOrigin|@autopilot\/contracts\/testing|trace-testing/u.test(
+            readFileSync(f, 'utf8'),
+          )
+        )
+          bad.push(rel);
       }
     }
     expect(bad).toEqual([]);

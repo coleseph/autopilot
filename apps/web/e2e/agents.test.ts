@@ -59,7 +59,14 @@ describe('agents (T-724)', () => {
       calls.push(`${req.method ?? ''} ${url}`);
       const m = /^\/v1\/agents\/actions\/([0-9a-f-]{36})\/(approve|reject|execute)$/.exec(url);
       if (url === '/v1/auth/me') {
-        send(200, { userId: USER, audience: 'web', stepUpFresh: false, linkPending: false });
+        send(200, {
+          userId: USER,
+          audience: 'web',
+          stepUpFresh: false,
+          aiAllowed: false,
+          aiConsent: { ask: false, answer: 'declined', version: 1 },
+          linkPending: false,
+        });
       } else if (url.startsWith('/v1/agents/actions?')) {
         send(200, {
           items: [

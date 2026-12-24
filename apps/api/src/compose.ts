@@ -83,6 +83,7 @@ import { createOnboardingService } from './onboarding/service.js';
 import { createNotifyService } from './notify/service.js';
 import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
+import { createAiConsentService } from './ai-consent/service.js';
 import { createCatalogService } from './catalog/service.js';
 import { createPrivacyService } from './privacy/service.js';
 import { createSessionRevoker } from './privacy/session-revoker.js';
@@ -305,6 +306,7 @@ function context(cfg: BootConfig, clients: ApiClients): Ctx {
   const data = createDataAccess({
     connectionString: cfg.DATABASE_URL,
     max: cfg.DB_POOL_MAX,
+    acquireTimeoutMs: cfg.DB_ACQUIRE_TIMEOUT_MS,
     applicationName: 'autopilot-api',
     // The API login is not a worker member (T-702): system scopes run as the narrow API role.
     systemRole: 'autopilot_api_system',
@@ -383,6 +385,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     }),
     profiles: createProfilesService({ emailReuse }),
     preferences: createPreferencesService(),
+    aiConsent: createAiConsentService(),
     catalog: createCatalogService(),
     support: createSupportService(),
     notifications: createNotificationsService({

@@ -3,6 +3,7 @@
  * through the real gateway so the route's output schema and the ledger apply, and the output of the
  * generating routes goes through the same provenance checks as a model's.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   assembleCoverLetter,
   assembleTailoredResume,
@@ -29,7 +30,10 @@ import {
   type LlmRoute,
 } from '@autopilot/llm-gateway';
 import { describe, expect, it } from 'vitest';
-import { createSystemTestTransport, RESPONDERS } from '../src/index.js';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createSystemTestTransport, FIXTURE_FAIL_MODEL, RESPONDERS } from '../src/index.js';
 
 const USER = '0190f000-0000-7000-8000-00000000000a';
 const ROLE: SourceRole = {
@@ -70,7 +74,11 @@ const DESCRIPTION = [
 
 function run<O>(route: LlmRoute<O>, input: unknown): Promise<{ output: O }> {
   const ledger = createMemoryLedger();
-  const gateway = createGateway({ transport: createSystemTestTransport(), ledger });
+  const gateway = createGateway({
+    consent: allowAllConsent(),
+    transport: createSystemTestTransport(),
+    ledger,
+  });
   return gateway.run(route, { userId: USER }, input).then((res) => {
     expect(ledger.rows[0]).toMatchObject({ transport: 'scripted', costUsdMicros: 0 });
     return res;
@@ -144,6 +152,24 @@ describe('generating responders cite only the facts they were given', () => {
     const out = assembleTailoredResume(output, selection, ctx);
     expect(out.dropped).toBe(0);
     expect([...out.factIds].sort()).toEqual(FACTS.map((f) => f.id).sort());
+  });
+
+  it('T-810: a fact carrying the failure marker gets an off-schema reply the gateway rejects', async () => {
+    const poisoned = FACTS.map((f, i) =>
+      i === 0 ? { ...f, text: `${f.text} ${FIXTURE_FAIL_MODEL}` } : f,
+    );
+    const selection = selectFacts(poisoned, [ROLE], POSTING.terms);
+    const input = toTailorRouteInput(selection, ['TypeScript'], POSTING, VOICE);
+    const ledger = createMemoryLedger();
+    const gateway = createGateway({
+      transport: createSystemTestTransport(),
+      ledger,
+      consent: allowAllConsent(),
+    });
+    await expect(gateway.run(tailorResume, { userId: USER }, input)).rejects.toMatchObject({
+      code: 'schema_invalid',
+    });
+    expect(ledger.rows.at(-1)).toMatchObject({ transport: 'scripted', outcome: 'schema_invalid' });
   });
 
   it('coverLetter passes the cover letter assembler', async () => {
@@ -272,5 +298,23 @@ describe('hostile input', () => {
         expect(performance.now() - t0, `${name} on ${s.slice(0, 12)}`).toBeLessThan(500);
       }
     }
+  });
+});
+
+describe('the failure marker stays a fixture (T-810 journey 6)', () => {
+  const root = fileURLToPath(new URL('../../../', import.meta.url));
+  const sources = (dir: string): string[] =>
+    readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      if (name === 'node_modules' || name.startsWith('.')) return [];
+      if (statSync(path).isDirectory()) return sources(path);
+      return /\.(ts|tsx|mts|js|mjs)$/.test(name) ? [path] : [];
+    });
+
+  it('no production package or app names FIXTURE_FAIL_MODEL', () => {
+    const named = ['apps', 'packages']
+      .flatMap((top) => sources(join(root, top)))
+      .filter((path) => readFileSync(path, 'utf8').includes(FIXTURE_FAIL_MODEL));
+    expect(named).toEqual([]);
   });
 });

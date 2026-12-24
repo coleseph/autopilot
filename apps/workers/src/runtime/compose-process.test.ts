@@ -10,7 +10,13 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { restrictWorkflowRegistration } from '../workflows/define.js';
 import { workflowAllowed, type WorkerRole } from '../workflows/roles.js';
 import { stagingEnv } from './__fixtures__/env.js';
-import { UNCONSUMED_TOPICS, workerOutboxHandlers, workerScheduledJobs } from './compose.js';
+import {
+  OUTBOX_DEAD_POLICY,
+  UNCONSUMED_TOPICS,
+  workerOutboxDeadHooks,
+  workerOutboxHandlers,
+  workerScheduledJobs,
+} from './compose.js';
 import { composeWorker, type ComposedWorker } from './compose-process.js';
 import { loadWorkerConfig, WORKER_GROUPS, workerGroupEnabled } from './config.js';
 import { roleHandlers, roleJobs } from './start.js';
@@ -28,6 +34,7 @@ function build(env: Record<string, string>, role: WorkerRole) {
       composed,
       topics: Object.keys(roleHandlers(role, workerOutboxHandlers(wiring))) as OutboxTopic[],
       jobs: Object.keys(roleJobs(role, workerScheduledJobs(wiring))),
+      deadHooks: Object.keys(workerOutboxDeadHooks(wiring)),
     };
   } finally {
     restrictWorkflowRegistration(null);
@@ -49,6 +56,17 @@ describe('worker composition (T-701 AC 2)', () => {
       const unconsumed = UNCONSUMED_TOPICS[topic] !== undefined;
       expect(roles, topic).toBe(unconsumed ? 0 : 1);
     }
+  });
+
+  it('every outbox topic chooses what its dead rows do, and each raise_needs_you topic has its hook (T-810)', () => {
+    expect(Object.keys(OUTBOX_DEAD_POLICY).sort()).toEqual([...OUTBOX_TOPICS].sort());
+    const raising = OUTBOX_TOPICS.filter((t) => OUTBOX_DEAD_POLICY[t] === 'raise_needs_you');
+    expect(raising).toEqual(['workflow.draft']);
+    // The hook lives in the role that drains the topic, beside its handler.
+    expect(general.deadHooks).toEqual(raising);
+    for (const t of raising) expect(general.topics).toContain(t);
+    expect(privacy.deadHooks).toEqual([]);
+    expect(gmail.deadHooks).toEqual([]);
   });
 
   it('batch enrichment is disabled by name while ENRICH_BATCH is off, never left unwired (T-713)', () => {

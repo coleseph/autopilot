@@ -24,6 +24,11 @@ export const MOBILE_PROOF_MAX_SKEW_S = 60;
 export const MOBILE_PROOF_HEADER = 'dpop';
 /** The only paths whose handler receives that header (T-901 T2b); every other route never sees it. */
 export const MOBILE_PROOF_PATHS = ['/v1/auth/mobile/refresh'] as const;
+/** Mobile step-up through the system browser (T-901 section 2.1). */
+export const MOBILE_STEP_UP_TICKET_TTL_S = 120;
+export const MOBILE_STEP_UP_CODE_TTL_S = 60;
+/** The header a mobile request carries its step-up grant in; the grant lasts STEP_UP_MAX_AGE_S. */
+export const MOBILE_STEP_UP_HEADER = 'x-ap-step-up';
 
 const b64u = (len: number) => z.string().regex(new RegExp(`^[A-Za-z0-9_-]{${String(len)}}$`));
 
@@ -48,6 +53,7 @@ export const STEP_UP_ROUTE_IDS = [
   'auth.sessions_revoke_others',
   'auth.extension_pair',
   'auth.link_confirm',
+  'auth.mobile_step_up_complete',
 ] as const;
 
 export const StepUpMethod = z.enum(['passkey', 'totp']);
@@ -69,8 +75,13 @@ export const SessionSummary = z.object({
 });
 export type SessionSummary = z.infer<typeof SessionSummary>;
 
+/** What a paired device is: the browser extension or a phone running the app (T-901 part 3). */
+export const DeviceKind = z.enum(['extension', 'phone']);
+export type DeviceKind = z.infer<typeof DeviceKind>;
+
 export const DeviceSummary = z.object({
   pairingId: z.uuid(),
+  kind: DeviceKind,
   deviceLabel: z.string(),
   pairedAt: z.iso.datetime(),
   lastRefreshAt: z.iso.datetime(),

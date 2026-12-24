@@ -110,6 +110,7 @@ export {
   afterCommit,
   assertNotInDbTx,
   currentDbScope,
+  currentUserTx,
   TenantScopeError,
   POLLING_SCOPES,
   USER_TX_ROLES,
@@ -129,11 +130,11 @@ export {
   applyTransition,
   ApplicationNotFoundError,
   ClientKeyReusedError,
+  latestDraftStartEventId,
   readApplicationHead,
   type ApplicationHead,
   type AppliedTransition,
   type ApplyTransitionInput,
-  type TraceRef,
 } from './applications.js';
 export {
   approvalIsCurrent,
@@ -220,6 +221,13 @@ export {
   type ReviewReadyLane,
   type ReviewReadyObserver,
 } from './review-ready.js';
+export {
+  DEFAULT_ACQUIRE_TIMEOUT_MS,
+  observePoolWait,
+  poolExhausted,
+  type PoolWaitObserver,
+  type PoolWaitOutcome,
+} from './pool-wait.js';
 export * from './application-drafts.js';
 export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export * from './experience-bank.js';
@@ -236,6 +244,7 @@ export * from './queue.js';
 export * from './billing.js';
 export * from './email-fingerprints.js';
 export * from './account-flags.js';
+export * from './ai-consent.js';
 export * from './audio-sweep.js';
 export * from './files-sweep.js';
 export * from './system-checks.js';

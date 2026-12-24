@@ -7,15 +7,16 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "turbo run typecheck && tsc -p tools/system-test && tsc -p tools/web-actions",
+    "typecheck": "turbo run typecheck && tsc -p tools/system-test && tsc -p tools/web-actions && tsc -p tools/flake && tsc -p fixtures/flake",
     "lint": "tsx tools/ci/lint.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run --project unit --project app-client --passWithNoTests",
+    "test:mobile": "pnpm --filter @autopilot/mobile test",
     "boundaries": "depcruise apps packages --config .dependency-cruiser.cjs",
     "gen:layout": "tsx tools/boundaries/layout.ts",
     "gen:layout:check": "tsx tools/boundaries/layout.ts --check",
-    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm test:e2e && pnpm boundaries && pnpm gen:api:check && pnpm gen:privacy:check && pnpm gen:capacity:check && pnpm evals",
+    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm test:mobile && pnpm test:e2e && pnpm boundaries && pnpm gen:api:check && pnpm gen:privacy:check && pnpm gen:capacity:check && pnpm evals",
     "test:integration": "vitest run --project integration --passWithNoTests",
     "test:coverage": "vitest run --project unit --project app-client --passWithNoTests --coverage --coverage.reportsDirectory=coverage/unit",
     "test:integration:coverage": "vitest run --project integration --passWithNoTests --coverage --coverage.reportsDirectory=coverage/integration",
