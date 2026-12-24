@@ -44,6 +44,7 @@ describe('ci-ok needs list', () => {
         'authz-matrix',
         'fixtures-e2e',
         'system',
+        'mutation',
         'infra',
       ].sort(),
     );
@@ -64,6 +65,20 @@ describe('ci-ok needs list', () => {
     const system = read('.github/workflows/system.yml');
     expect(system).toMatch(/\non:\n {2}workflow_call:/u);
     expect(system).not.toMatch(/\n {2}pull_request:/u);
+  });
+
+  it('calls mutation testing as a reusable workflow whose gate job passes when no module changed', () => {
+    expect(ci).toMatch(/\n {2}mutation:\n {4}uses: \.\/\.github\/workflows\/mutation\.yml/u);
+    const mutation = read('.github/workflows/mutation.yml');
+    expect(mutation).toMatch(/\non:\n {2}workflow_call:/u);
+    expect(mutation).not.toMatch(/\n {2}pull_request:/u);
+    const gate = mutation.slice(
+      mutation.indexOf('\n  mutation:\n'),
+      mutation.indexOf('\n  report:\n'),
+    );
+    expect(gate).toContain('if: ${{ always() }}');
+    expect(gate).toContain('test "$SELECT" = success');
+    expect(gate).toContain('test "$RESULT" = success || test "$RESULT" = skipped');
   });
 
   it('always runs the infra job and skips only its steps when nothing under infra changed', () => {
@@ -128,6 +143,7 @@ describe('scheduled workflows report failures', () => {
   for (const [file, job] of [
     ['.github/workflows/system.yml', 'system'],
     ['.github/workflows/nightly-load.yml', 'load'],
+    ['.github/workflows/mutation.yml', 'mutation'],
   ] as const) {
     it(`${file} opens or closes one issue from a report job`, () => {
       const text = read(file);

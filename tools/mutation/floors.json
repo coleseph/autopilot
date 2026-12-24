@@ -1,0 +1,9 @@
+{
+  "api-authz": 97.72,
+  "api-routing": 95.68,
+  "crypto": 95.66,
+  "policy": 98.04,
+  "provenance": 92.73,
+  "state-machine": 98.15,
+  "submit-guard": 96.48
+}

@@ -1,0 +1,117 @@
+# fixture hosts
+["127.0.0.1","localhost","[::1]","::1"]
+http://127.0.0.1:4100/x fixture=true
+http://localhost/x fixture=true
+http://LOCALHOST./x fixture=true
+http://[::1]:8080/x fixture=true
+http://127.0.0.2/x fixture=false
+http://localhost.example/x fixture=false
+not a url fixture=false
+URL object fixture=true
+
+# real employer domains (every entry, a subdomain, a look-alike)
+["greenhouse.io","lever.co","ashbyhq.com","smartrecruiters.com","recruitee.com","workable.com","myworkdayjobs.com","workday.com","icims.com","jobvite.com","bamboohr.com","linkedin.com","indeed.com","glassdoor.com"]
+greenhouse.io: bare=true sub=true upper=true lookalike=false suffix=false
+lever.co: bare=true sub=true upper=true lookalike=false suffix=false
+ashbyhq.com: bare=true sub=true upper=true lookalike=false suffix=false
+smartrecruiters.com: bare=true sub=true upper=true lookalike=false suffix=false
+recruitee.com: bare=true sub=true upper=true lookalike=false suffix=false
+workable.com: bare=true sub=true upper=true lookalike=false suffix=false
+myworkdayjobs.com: bare=true sub=true upper=true lookalike=false suffix=false
+workday.com: bare=true sub=true upper=true lookalike=false suffix=false
+icims.com: bare=true sub=true upper=true lookalike=false suffix=false
+jobvite.com: bare=true sub=true upper=true lookalike=false suffix=false
+bamboohr.com: bare=true sub=true upper=true lookalike=false suffix=false
+linkedin.com: bare=true sub=true upper=true lookalike=false suffix=false
+indeed.com: bare=true sub=true upper=true lookalike=false suffix=false
+glassdoor.com: bare=true sub=true upper=true lookalike=false suffix=false
+garbage employer=false
+URL object employer=true
+matchesDomain(a.b, a.b)=true
+matchesDomain(x.a.b, a.b)=true
+matchesDomain(xa.b, a.b)=false
+matchesDomain(a.b, x.a.b)=false
+
+# browser targets
+http://127.0.0.1:4100/greenhouse allowed=true
+https://localhost/a allowed=true
+ws://127.0.0.1:9229/devtools allowed=true
+wss://127.0.0.1/x allowed=false
+ftp://127.0.0.1/x allowed=false
+file:///etc/passwd allowed=false
+data:text/html,hi allowed=true
+blob:http://127.0.0.1/uuid allowed=true
+about:blank allowed=true
+https://boards.greenhouse.io/acme allowed=false
+http://example.com/ allowed=false
+nonsense allowed=false
+
+# deployment
+prod: {"env":"prod","isProd":true,"reasons":[]}
+prod spaced upper: {"env":"prod","isProd":true,"reasons":[]}
+staging: {"env":"staging","isProd":false,"reasons":["AUTOPILOT_ENV is staging"]}
+test: {"env":"test","isProd":false,"reasons":["AUTOPILOT_ENV is test"]}
+unknown env: {"env":"dev","isProd":false,"reasons":["AUTOPILOT_ENV is dev"]}
+no env: {"env":"dev","isProd":false,"reasons":["AUTOPILOT_ENV is dev"]}
+dev build: {"env":"dev","isProd":false,"reasons":["build target is dev"]}
+CI marker: {"env":"dev","isProd":false,"reasons":["test/CI markers present: CI"]}
+CI marker upper: {"env":"dev","isProd":false,"reasons":["test/CI markers present: CI"]}
+CI false: {"env":"prod","isProd":true,"reasons":[]}
+CI FALSE spaced: {"env":"prod","isProd":true,"reasons":[]}
+CI 0: {"env":"prod","isProd":true,"reasons":[]}
+CI empty: {"env":"prod","isProd":true,"reasons":[]}
+VITEST and CI: {"env":"dev","isProd":false,"reasons":["test/CI markers present: CI, VITEST"]}
+marker CI: ["test/CI markers present: CI"]
+marker GITHUB_ACTIONS: ["test/CI markers present: GITHUB_ACTIONS"]
+marker VITEST: ["test/CI markers present: VITEST"]
+marker VITEST_WORKER_ID: ["test/CI markers present: VITEST_WORKER_ID"]
+marker JEST_WORKER_ID: ["test/CI markers present: JEST_WORKER_ID"]
+marker PLAYWRIGHT_TEST_BASE_URL: ["test/CI markers present: PLAYWRIGHT_TEST_BASE_URL"]
+marker TEST_WORKER_INDEX: ["test/CI markers present: TEST_WORKER_INDEX"]
+marker NODE_TEST_CONTEXT: ["test/CI markers present: NODE_TEST_CONTEXT"]
+current with explicit env: {"env":"staging","isProd":false,"reasons":["build target is dev","AUTOPILOT_ENV is staging"]}
+current from this process is prod: false
+
+# submit gate: decision and log line
+prod greenhouse auto: {"allowed":true,"mode":"live","policyVersion":"lp-1"}
+    info submit_gate.allowed {"traceId":"trace-1","applicationId":"app-1","targetHost":"boards.greenhouse.io","env":"prod","allowed":true,"mode":"live","policyVersion":"lp-1"}
+prod lever auto: {"allowed":true,"mode":"live","policyVersion":"lp-1"}
+    info submit_gate.allowed {"traceId":"trace-1","applicationId":"app-1","targetHost":"jobs.lever.co","env":"prod","allowed":true,"mode":"live","policyVersion":"lp-1"}
+prod ashby auto: {"allowed":true,"mode":"live","policyVersion":"lp-1"}
+    info submit_gate.allowed {"traceId":"trace-1","applicationId":"app-1","targetHost":"jobs.ashbyhq.com","env":"prod","allowed":true,"mode":"live","policyVersion":"lp-1"}
+prod workday: {"allowed":false,"reason":"ats_not_allowlisted","detail":"acme.wd5.myworkdayjobs.com"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"acme.wd5.myworkdayjobs.com","env":"prod","allowed":false,"reason":"ats_not_allowlisted","detail":"acme.wd5.myworkdayjobs.com"}
+prod http: {"allowed":false,"reason":"insecure_target","detail":"live submits require https"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"boards.greenhouse.io","env":"prod","allowed":false,"reason":"insecure_target","detail":"live submits require https"}
+prod HTTPS upper: {"allowed":true,"mode":"live","policyVersion":"lp-1"}
+    info submit_gate.allowed {"traceId":"trace-1","applicationId":"app-1","targetHost":"boards.greenhouse.io","env":"prod","allowed":true,"mode":"live","policyVersion":"lp-1"}
+prod fixture: {"allowed":false,"reason":"fixture_target_in_prod","detail":"127.0.0.1"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"127.0.0.1","env":"prod","allowed":false,"reason":"fixture_target_in_prod","detail":"127.0.0.1"}
+prod garbage: {"allowed":false,"reason":"invalid_target","detail":"target URL does not parse"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":null,"env":"prod","allowed":false,"reason":"invalid_target","detail":"target URL does not parse"}
+prod challenge: {"allowed":false,"reason":"challenge_present","detail":"a challenge is on the page"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"boards.greenhouse.io","env":"prod","allowed":false,"reason":"challenge_present","detail":"a challenge is on the page"}
+prod killed: {"allowed":false,"reason":"kill_switch_on","detail":"auto.kill is on"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"boards.greenhouse.io","env":"prod","allowed":false,"reason":"kill_switch_on","detail":"auto.kill is on"}
+prod kill unreadable: {"allowed":false,"reason":"kill_switch_unreadable","detail":"flag store down"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"boards.greenhouse.io","env":"prod","allowed":false,"reason":"kill_switch_unreadable","detail":"flag store down"}
+prod kill unreadable non-error: {"allowed":false,"reason":"kill_switch_unreadable","detail":"unknown error"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"boards.greenhouse.io","env":"prod","allowed":false,"reason":"kill_switch_unreadable","detail":"unknown error"}
+prod one_tap: {"allowed":false,"reason":"lane_not_auto","detail":"lane is one_tap (lp-1)"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"boards.greenhouse.io","env":"prod","allowed":false,"reason":"lane_not_auto","detail":"lane is one_tap (lp-1)"}
+prod manual: {"allowed":false,"reason":"lane_not_auto","detail":"lane is manual (lp-1)"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"boards.greenhouse.io","env":"prod","allowed":false,"reason":"lane_not_auto","detail":"lane is manual (lp-1)"}
+prod lane throws: {"allowed":false,"reason":"lane_recheck_failed","detail":"db down"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"boards.greenhouse.io","env":"prod","allowed":false,"reason":"lane_recheck_failed","detail":"db down"}
+prod lane throws non-error: {"allowed":false,"reason":"lane_recheck_failed","detail":"unknown error"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"boards.greenhouse.io","env":"prod","allowed":false,"reason":"lane_recheck_failed","detail":"unknown error"}
+dev fixture auto: {"allowed":true,"mode":"fixture","policyVersion":"lp-1"}
+    info submit_gate.allowed {"traceId":"trace-1","applicationId":"app-1","targetHost":"127.0.0.1","env":"dev","allowed":true,"mode":"fixture","policyVersion":"lp-1"}
+dev real host: {"allowed":false,"reason":"non_prod_environment","detail":"not prod (build target is dev; AUTOPILOT_ENV is dev)"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"boards.greenhouse.io","env":"dev","allowed":false,"reason":"non_prod_environment","detail":"not prod (build target is dev; AUTOPILOT_ENV is dev)"}
+dev fixture challenge: {"allowed":false,"reason":"challenge_present","detail":"a challenge is on the page"}
+    warn submit_gate.refused {"traceId":"trace-1","applicationId":"app-1","targetHost":"127.0.0.1","env":"dev","allowed":false,"reason":"challenge_present","detail":"a challenge is on the page"}
+
+# console logger
+warn [["{\"level\":\"warn\",\"event\":\"guard.test\",\"a\":1}"]]
+info [["{\"level\":\"info\",\"event\":\"guard.test\",\"b\":2}"]]

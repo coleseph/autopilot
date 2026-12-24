@@ -42,6 +42,8 @@ export default defineConfig(
       'docs/plan/**',
       'tools/boundaries/fixtures/**',
       'tools/ci/fixtures/**',
+      '.stryker-tmp/**',
+      'reports/**',
       '.semgrep/**',
       '**/*.cjs',
       'packages/observability/src/classification.generated.ts',

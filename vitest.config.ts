@@ -3,7 +3,13 @@ import { defineConfig } from 'vitest/config';
 // Coverage instrumentation slows the compiler-based tests several times over (T-808).
 const coverageRun = process.argv.includes('--coverage');
 
-const exclude = ['**/node_modules/**', '**/dist/**', 'tools/boundaries/fixtures/**'];
+// .stryker-tmp holds T-816's mutation sandboxes (whole copies of the repo) while a run is going.
+const exclude = [
+  '**/node_modules/**',
+  '**/dist/**',
+  'tools/boundaries/fixtures/**',
+  '.stryker-tmp/**',
+];
 
 export default defineConfig({
   test: {

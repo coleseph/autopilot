@@ -1,0 +1,278 @@
+# scope groups per word
+"lead": lead
+"leads": lead
+"leading": lead
+"led": lead
+"leader": lead
+"leaders": lead
+"leadership": lead
+"misled": 
+"leaded": 
+"manage": manage
+"managed": manage
+"manager": manage
+"management": manage
+"mentor": mentor
+"mentored": mentor
+"coach": mentor
+"coached": mentor
+"supervise": supervise
+"supervisor": supervise
+"directed": direct
+"directing": direct
+"director": direct
+"directors": direct
+"direct": 
+"headed": head
+"head of": head
+"head": 
+"hire": hire
+"hired": hire
+"hires": hire
+"hiring": hire
+"recruited": hire
+"recruiting": hire
+"founded": found
+"founder": found
+"co-founded": found
+"cofounded": found
+"co-founder": found
+"owned": own
+"owner": own
+"owning": own
+"ownership": own
+"own": 
+"architect": architect
+"architected": architect
+"promoted": promote
+"promotion": promote
+"promotions": promote
+"promote": 
+"award": award
+"awarded": award
+"patent": patent
+"patented": patent
+"publish": publish
+"published": publish
+"certified": certify
+"certification": certify
+"revenue": revenue
+"profit": revenue
+"profits": revenue
+"budget": budget
+"budgets": budget
+"spearheaded": spearhead
+"oversaw": oversee
+"oversight": oversee
+"oversee": oversee
+"overseeing": oversee
+"drove": drive
+"drive": drive
+"drives": drive
+"driving": drive
+"driven": drive
+"driver": 
+"orchestrated": orchestrate
+"championed": champion
+"pioneered": pioneer
+"scaled": scale
+"scaling": scale
+"scale": 
+"grew": increase
+"grow": increase
+"grows": increase
+"growing": increase
+"grown": increase
+"growth": increase
+"increased": increase
+"boosted": increase
+"doubled": multiply
+"doubling": multiply
+"tripled": multiply
+"tripling": multiply
+"quadrupled": multiply
+"halved": multiply
+"halving": multiply
+"cut": reduce
+"cuts": reduce
+"cutting": reduce
+"lowered": reduce
+"slashed": reduce
+"reduced": reduce
+"decreased": reduce
+"save": save
+"saves": save
+"saved": save
+"saving": save
+"savings": save
+"sole": sole
+"solely": sole
+"single-handedly": sole
+"singlehandedly": sole
+"first": first
+"only": only
+"built": 
+"worked": 
+"designed": 
+"shipped": 
+"wrote": 
+"tested": 
+"": 
+"Lead": lead
+"MANAGED": manage
+
+# checkClaim: label: issues (code/severity/detail)
+empty: empty/block
+uncited: uncited/block
+unknown fact: unknown_fact/block/f-nope
+unknown and known fact: unknown_fact/block/f-nope
+duplicate citation: ok
+cross role: cross_role_citation/block/f-tools
+same role: ok
+length at the cap: ok
+length over the cap: too_long/block/401
+metric value backs a number: ok
+number not in a fact: invented_number/block/45
+written number counts: invented_number/block/2
+one is not a number: ok
+someone is not one: ok
+number from the fact text: ok
+number from a fact metric on another cited fact: ok
+posting term backed by text: ok
+posting term backed by a tool: ok
+posting term not backed: unsupported_term/block/graphql
+scope word backed: ok
+scope word not backed: unsupported_claim/block/lead
+scope word backed by another word of its group: ok
+two scope words, one backed: unsupported_claim/block/manage
+drift 3 words: ok
+drift 4 words: claim_drift/warn/4
+drift 7 words: claim_drift/block/9
+drift with neutral words: ok
+capitalised name in the middle: unsupported_claim/block/entity
+capitalised name backed: ok
+acronym: unsupported_claim/block/entity
+allowed acronym: ok
+plural acronym: unsupported_claim/block/entity
+dotted name: unsupported_claim/block/entity
+dotted name backed by a tool: ok
+domain not backed: unsupported_claim/block/entity
+link: unsupported_claim/block/entity
+address: unsupported_claim/block/entity
+www: unsupported_claim/block/entity
+month name allowed: ok
+first word common verb: ok
+first word -ed: ok
+first word -ing: ok
+first word -ly: ok
+first word a name: unsupported_claim/block/entity
+second sentence starts with a name: unsupported_claim/block/entity
+second sentence after a colon: ok
+second sentence common word: ok
+quoted capital word: ok
+posting company allowed: ok
+worked at the company: unsupported_claim/block/entity_history
+irregular past at the company: unsupported_claim/block/entity_history
+present history at the company: unsupported_claim/block/entity_history
+currently at the company: unsupported_claim/block/entity_history
+work at the company: unsupported_claim/block/entity_history
+wish to work at the company: ok
+short -ed word at the company: ok
+company named in the fact: ok
+empty allowed entity: ok
+dollar backed: ok
+dollar not backed: invented_number/block/2 unsupported_claim/block/currency
+euro instead of dollar: unsupported_claim/block/currency
+pound instead of dollar: unsupported_claim/block/currency
+yen instead of dollar: unsupported_claim/block/currency
+banned phrase: banned_phrase/block/synergy
+em dash: voice/warn/em_dash
+em dash allowed: ok
+exclamation: voice/warn/exclamation
+first person I: voice/warn/first_person
+first person my: voice/warn/first_person
+first person me: voice/warn/first_person
+not first person: ok
+voice null: ok
+drift 4 of many words: claim_drift/warn/4
+drift 4 of few words: claim_drift/warn/4
+drift 7 of many words: claim_drift/block/7
+drift 7 of few words: claim_drift/block/7
+drift 6 of few words: claim_drift/warn/6
+drift 5 of 10 words: claim_drift/warn/5
+drift 7 of 14 words: claim_drift/block/7
+metric exact: ok
+metric off by one: invented_number/block/41
+metric close: ok
+acronym two letters: unsupported_claim/block/entity
+acronym with ampersand: unsupported_claim/block/entity
+capital then digits: invented_number/block/1 unsupported_claim/block/entity
+one capital word mid sentence: unsupported_claim/block/entity
+capital word after a sentence end: unsupported_claim/block/entity
+ordinary word after a sentence end: ok
+common initial after a sentence end: ok
+adverb after a sentence end: ok
+dotted name supported: ok
+dotted name unsupported: unsupported_claim/block/entity
+domain inside a word: unsupported_claim/block/entity
+link mid word: unsupported_claim/block/entity
+www mid word: unsupported_claim/block/entity
+email address: unsupported_claim/block/entity
+extra spaces: ok
+supported tool trailing dot: ok
+allowed entity, worked: unsupported_claim/block/entity_history
+allowed entity, used (short ed): ok
+allowed entity, shipped: unsupported_claim/block/entity_history
+allowed entity, am: unsupported_claim/block/entity_history
+allowed entity, joined: unsupported_claim/block/entity_history
+allowed entity, join: unsupported_claim/block/entity unsupported_claim/block/entity_history
+allowed entity, works: unsupported_claim/block/entity_history
+allowed entity, to work: unsupported_claim/block/entity
+allowed entity, no history: unsupported_claim/block/entity_history
+allowed entity, empty entity: ok
+allowed entity, two words: claim_drift/warn/4 unsupported_claim/block/entity_history
+allowed entity, supported: ok
+drift 7 extra of 17: claim_drift/warn/7
+drift 7 extra of 14: claim_drift/warn/7
+drift 4 extra of 14: ok
+drift 6 extra of 20: ok
+drift 4 extra of 13: claim_drift/warn/4
+zero with a null metric: invented_number/block/0
+common word capitalised mid sentence: unsupported_claim/block/entity
+dot inside a word then common capital: unsupported_claim/block/entity
+two-letter acronym of a common word first: unsupported_claim/block/entity
+dotted name with a digit tail end: invented_number/block/2 unsupported_claim/block/entity
+name a fact ends a sentence with: ok
+acronym of a common word first: unsupported_claim/block/entity
+acronym ending in ed first: unsupported_claim/block/lead unsupported_claim/block/entity
+plural acronym of a common word first: unsupported_claim/block/entity
+capitalised common word first: ok
+acronym with a lower-case tail first: unsupported_claim/block/entity
+acronym with a lower-case head first: ok
+acronym with a digit first: invented_number/block/2 unsupported_claim/block/entity
+lower-case dotted name: unsupported_claim/block/entity
+lower-case domain: unsupported_claim/block/entity
+lower-case dotted name with digits: invented_number/block/3 unsupported_claim/block/entity
+dotted name with a digit head: ok
+dotted name with a digit tail: invented_number/block/0.2
+lower-case word, no dot: ok
+sentence end then capital word, double space: unsupported_claim/block/entity
+colon then capital word: unsupported_claim/block/entity
+dot inside a word then capital: unsupported_claim/block/entity
+weekday first word: ok
+preposition first word: ok
+role noun first word: ok
+common verb first word: ok
+ing word first: ok
+ly word first: ok
+ed inside a word first: unsupported_claim/block/entity
+www link first: unsupported_claim/block/entity
+metric fact without a value: invented_number/block/40
+metric fact with a null value: invented_number/block/40
+allowed entity, longer ed word: unsupported_claim/block/entity_history
+allowed entity, five letter ed: unsupported_claim/block/entity_history
+allowed entity, edited prefix: unsupported_claim/block/entity
+allowed entity, currently: unsupported_claim/block/entity_history
+allowed entity, working: unsupported_claim/block/entity_history
+allowed entity, hyphen word: unsupported_claim/block/entity
+allowed entity with space split: unsupported_claim/block/entity_history
