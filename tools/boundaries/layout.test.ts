@@ -12,7 +12,7 @@ const cruiser = createRequire(import.meta.url)(join(ROOT, '.dependency-cruiser.c
   forbidden: { name: string }[];
 };
 
-describe('workspace layout', () => {
+describe('workspace layout (T-819 AC 1)', () => {
   it('lists every app and package, and doc 04 section 2 matches it', () => {
     expect(check()).toEqual([]);
   });
