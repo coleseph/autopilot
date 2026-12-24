@@ -5,8 +5,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
-import { createDatabase, type Database } from './client.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
+import { type Database } from './client.js';
 import {
   applyMerge,
   createResumeImport,
@@ -30,6 +35,8 @@ const emptyPlan = (): MergeInput => ({
 describe.skipIf(DATABASE_URL === undefined)('T-203 experience repository', () => {
   let tdb: TestDatabase;
   let db: Database;
+  // System scopes run on the worker login: the app login cannot SET ROLE autopilot_worker.
+  let wdb: Database;
   const a = randomUUID();
   const b = randomUUID();
   let fileA = '';
@@ -46,7 +53,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 experience repository', () =>
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
+    wdb = await loginDatabase(tdb, 'worker');
     for (const [id, n] of [
       [a, 'a'],
       [b, 'b'],
@@ -104,7 +112,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 experience repository', () =>
     expect(second.row.id).toBe(first.row.id);
     expect(first.row.status).toBe('queued');
     const src = await withSystemTx(
-      db,
+      wdb,
       { scope: 'workflow_step', userId: a, reason: 'test', traceId: 't' },
       (tx) => loadImportSource(tx, first.row.id),
     );
@@ -163,7 +171,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 experience repository', () =>
       ],
     };
     const out = await withSystemTx(
-      db,
+      wdb,
       { scope: 'workflow_step', userId: a, reason: 'test', traceId: 't' },
       (tx) => applyMerge(tx, a, imp, plan),
     );
@@ -194,11 +202,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 experience repository', () =>
       { ...emptyPlan(), refreshFactSpans: [{ id: factA, span: [0, 5] as const }] },
     ]) {
       await expect(
-        withSystemTx(db, sys, (tx) => applyMerge(tx, b, impB, plan)),
+        withSystemTx(wdb, sys, (tx) => applyMerge(tx, b, impB, plan)),
       ).rejects.toBeInstanceOf(InvalidReferenceError);
     }
     await expect(
-      withSystemTx(db, sys, (tx) => applyMerge(tx, b, impA, emptyPlan())),
+      withSystemTx(wdb, sys, (tx) => applyMerge(tx, b, impA, emptyPlan())),
     ).rejects.toBeInstanceOf(InvalidReferenceError);
     const n = await tdb.pool.query(
       'SELECT count(*)::int AS n FROM experience_facts WHERE user_id = $1',

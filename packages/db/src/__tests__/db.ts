@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { createDataAccess, type DataAccessHandle } from '../access.js';
-import { createPool, type PoolOptions } from '../client.js';
+import { createDatabase, createPool, type Database, type PoolOptions } from '../client.js';
 import { runMigrations } from '../migrate.js';
 
 export const DATABASE_URL = process.env['DATABASE_URL'];
@@ -10,15 +10,20 @@ export const DATABASE_URL = process.env['DATABASE_URL'];
 /**
  * The deployed logins (migration 0057): `app` is autopilot_app_login (a member of autopilot_app),
  * `worker` is autopilot_worker_login and `privacy` is autopilot_privacy_login (both members of
- * autopilot_worker). CI's DATABASE_URL is a superuser, which may SET ROLE to anything and bypasses
+ * autopilot_worker), `ops` is autopilot_ops_login and `support` is autopilot_support_login. CI's DATABASE_URL is a superuser, which may SET ROLE to anything and bypasses
  * RLS, so a suite that only uses it cannot see a role or policy bug that RDS would hit (T-702).
  */
-export type LoginKind = 'app' | 'worker' | 'privacy';
+export type LoginKind = 'app' | 'worker' | 'privacy' | 'ops' | 'support';
 
-const LOGIN_GROUP: Record<LoginKind, 'autopilot_app' | 'autopilot_worker'> = {
+const LOGIN_GROUP: Record<
+  LoginKind,
+  'autopilot_app' | 'autopilot_worker' | 'autopilot_ops' | 'autopilot_support'
+> = {
   app: 'autopilot_app',
   worker: 'autopilot_worker',
   privacy: 'autopilot_worker',
+  ops: 'autopilot_ops',
+  support: 'autopilot_support',
 };
 
 export interface TestDatabase {
@@ -31,6 +36,8 @@ export interface TestDatabase {
    * uniquely for this database, and dropped by `drop()`.
    */
   loginUrl(kind: LoginKind): Promise<string>;
+  /** Pools a suite opened as a login; `drop()` ends them before the database goes. */
+  adopt(pool: pg.Pool): pg.Pool;
   drop(): Promise<void>;
 }
 
@@ -54,6 +61,23 @@ export async function loginDataAccess(
   });
 }
 
+/**
+ * A Drizzle handle on a throwaway login of the given kind, for suites that call `withUserTx(db, …)`
+ * or `withSystemTx(db, …)` directly. App logins run user transactions as autopilot_app; worker
+ * and privacy logins cannot SET ROLE autopilot_app, so a suite that mixes both opens one of each.
+ * Seeding and assertions that need to see every row use `tdb.pool` (the superuser).
+ */
+export async function loginDatabase(
+  tdb: TestDatabase,
+  kind: LoginKind,
+  options: Omit<PoolOptions, 'connectionString'> = {},
+): Promise<Database> {
+  const pool = tdb.adopt(
+    createPool({ max: 4, ...options, connectionString: await tdb.loginUrl(kind) }),
+  );
+  return createDatabase(pool);
+}
+
 function withDatabase(url: string, name: string): string {
   const u = new URL(url);
   u.pathname = `/${name}`;
@@ -73,6 +97,7 @@ export async function createTestDatabase(
   if (options.migrate !== false) await runMigrations(pool);
   const password = `pw_${randomUUID().replaceAll('-', '')}`;
   const logins = new Map<LoginKind, string>();
+  const adopted: pg.Pool[] = [];
   const roleFor = (kind: LoginKind) => `t_${kind}_${name.slice(-12)}`;
   return {
     pool,
@@ -97,7 +122,12 @@ export async function createTestDatabase(
       u.password = password;
       return u.href;
     },
+    adopt: (p) => {
+      adopted.push(p);
+      return p;
+    },
     drop: async () => {
+      await Promise.all(adopted.map((p) => p.end().catch(() => undefined)));
       await pool.end();
       const c = new pg.Client({ connectionString: DATABASE_URL });
       await c.connect();

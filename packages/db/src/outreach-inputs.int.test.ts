@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import {
   addUserContact,
   contactEmailHash,
@@ -29,6 +29,7 @@ import {
   seedApplication,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 const KEY = Buffer.from('k'.repeat(32));
@@ -81,7 +82,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 outreach inputs', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
     await tdb.pool.query(
       `INSERT INTO users (id, workos_user_id, email, display_name, legal_name)
        VALUES ($1, 'wos_a', 'a@example.test', NULL, 'Ada Lovelace'),

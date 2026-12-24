@@ -1,12 +1,12 @@
 /** Seeding the taxonomy into the catalog, and the consensus promotion run (T-205, AB-16). */
 import { randomUUID } from 'node:crypto';
+import { insertQuestionObservation, latestIntents, type DataAccess } from '@autopilot/db';
 import {
-  createDataAccess,
-  insertQuestionObservation,
-  latestIntents,
-  type DataAccess,
-} from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runConsensusPromotion, seedIntentCatalog } from './catalog.js';
 import { TAXONOMY } from './taxonomy/index.js';
@@ -22,7 +22,7 @@ describe.skipIf(DATABASE_URL === undefined)('intent catalog seed and promotion',
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    access = createDataAccess({ connectionString: url.href, max: 2 });
+    access = await loginDataAccess(tdb, 'worker', { max: 2 });
     for (const [i, id] of users.entries()) {
       await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,

@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chunks, WRITE_CHUNK } from './batch.js';
 import { mapTitlesToCatalog, mapTitleToCatalog } from './catalog/map.js';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import { ensureJobSources, upsertDiscoveredJobs, type DiscoveredJob } from './discovery.js';
 import { InvalidReferenceError } from './experience.js';
 import { getEnrichment, getEnrichments, insertEnrichment } from './enrichment.js';
@@ -16,7 +16,12 @@ import { saveMatches, type ScoredResult } from './match-repo.js';
 import { importTitleCatalog } from './seed/titles/import.js';
 import { withSystemTx, withUserTx, type Tx } from './tx.js';
 import { EMBEDDING_DIMS, upsertJobEmbeddings } from './vector.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 const terms: TermsFlags = {
   v: 1,
@@ -62,10 +67,12 @@ describe('chunks', () => {
 describe.skipIf(DATABASE_URL === undefined)('batched writes (T-714 AC 3)', () => {
   let tdb: TestDatabase;
   let db: Database;
+  // System scopes run on the worker login: the app login cannot SET ROLE autopilot_worker.
+  let wdb: Database;
   let sourceId: string;
   let boardId: string;
   const sys = <T>(fn: (tx: Tx) => Promise<T>) =>
-    withSystemTx(db, { scope: 'discovery', reason: 'test', traceId: randomUUID() }, fn);
+    withSystemTx(wdb, { scope: 'discovery', reason: 'test', traceId: randomUUID() }, fn);
 
   const job = (n: number, title = `Engineer ${String(n)}`): DiscoveredJob => ({
     externalId: `x${String(n)}`,
@@ -84,7 +91,8 @@ describe.skipIf(DATABASE_URL === undefined)('batched writes (T-714 AC 3)', () =>
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
+    wdb = await loginDatabase(tdb, 'worker');
     const ids = await sys((tx) =>
       ensureJobSources(tx, [{ key: 'fixture_ats', name: 'Fixture', terms, licenceNote: 'test' }]),
     );
