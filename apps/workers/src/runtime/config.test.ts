@@ -63,11 +63,8 @@ describe('worker boot config (T-701 AC 3)', () => {
   it('groups are all-or-nothing', () => {
     const full = stagingEnv('general');
     const privacy = stagingEnv('privacy');
-    // The staging fixture leaves board crawling and the audit export off; give those groups a value here.
-    const crawl: Record<string, string> = {
-      CRAWL_KV_URL: 'redis://127.0.0.1:6379',
-      AUDIT_EXPORT_BUCKET: 'autopilot-audit-export-test',
-    };
+    // The staging fixture leaves board crawling off; give the crawl group a value here.
+    const crawl: Record<string, string> = { CRAWL_KV_URL: 'redis://127.0.0.1:6379' };
     for (const [, keys] of Object.entries(WORKER_GROUPS)) {
       const [first, ...rest] = keys;
       const value = full[first] ?? privacy[first] ?? crawl[first];

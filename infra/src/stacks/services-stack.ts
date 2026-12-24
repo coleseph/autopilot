@@ -100,6 +100,8 @@ export class ServicesStack extends Stack {
       quarantineBucket: platform.storage.quarantine.bucketName,
       tracesBucket: platform.storage.traces.bucketName,
       deletionLedgerBucket: platform.storage.deletionLedger.bucketName,
+      auditExportBucket: platform.storage.auditExport.bucketName,
+      auditExportKeyArn: platform.keys.auditExport.keyArn,
       breakerFunction: broker.functionName,
       reviewerFunction: reviewer.functionName,
       dbAuditLogGroup: `/aws/rds/instance/${platform.database.instance.instanceIdentifier}/postgresql`,

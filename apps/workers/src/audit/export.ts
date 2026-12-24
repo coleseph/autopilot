@@ -194,7 +194,8 @@ export async function runAuditExport(deps: AuditExportDeps): Promise<AuditExport
     deps.log.info('audit export lag', {
       event: METRIC_EVENTS.auditExportLag,
       stream,
-      ageSeconds: read.cursor.oldestPendingSeconds,
+      // Seconds past the lag window: about 0 when healthy, growing while the export is stuck.
+      ageSeconds: Math.max(0, read.cursor.oldestPendingSeconds - LAG_SECONDS),
     });
     try {
       const s = await exportStream(deps, stream, read);

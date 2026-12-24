@@ -9,7 +9,12 @@ set -euo pipefail
 : "${COMMIT:?}" "${REPOSITORY:?}" "${GH_TOKEN:?}"
 
 [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "not a full commit sha: $COMMIT" >&2; exit 1; }
-git fetch --quiet origin main
+# No fetch here: both workflow jobs check out with fetch-depth 0, which already brings origin/main, so
+# this script needs no network path to the repository. A checkout without it fails closed below.
+git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null || {
+  echo "refusing: origin/main is not in this checkout (needs fetch-depth: 0)" >&2
+  exit 1
+}
 if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
   echo "refusing: $COMMIT is not on main" >&2
   exit 1

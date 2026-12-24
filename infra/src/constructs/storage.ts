@@ -30,6 +30,8 @@ export interface StorageProps {
   readonly logLock: EnvConfig['logLock'];
   readonly objectKey: kms.IKey;
   readonly logKey: kms.IKey;
+  /** The audit export key (CO-20): encrypts the Object Lock audit bucket only. */
+  readonly auditKey: kms.IKey;
   readonly retainData: boolean;
 }
 
@@ -68,6 +70,15 @@ export class Storage extends Construct {
    * deletion. Workers may only put; the restore operator may only list and read.
    */
   public readonly deletionLedger: s3.Bucket;
+  /**
+   * Audit export (CO-20, TM-OBS-02): gzip JSONL copies of audit_events and staff_audit_events with
+   * user ids replaced by pseudonyms, chained by SHA-256, under Object Lock for the table's own
+   * retention (compliance in prod). Workers may only put under `audit/` and `staff-audit/`; nobody
+   * may bypass governance retention; the MFA verifier role may list and read.
+   */
+  public readonly auditExport: s3.Bucket;
+  /** Assumed by a human (MFA required) to verify the audit export chain: list, read, decrypt only. */
+  public readonly auditVerifier: iam.Role;
   /**
    * Launch-gate evidence (T-510 3.3): provider assurance reports, pen-test reports and drill
    * notes. Confidential, so never in git. No application role may read or write it; operators
@@ -165,6 +176,113 @@ export class Storage extends Construct {
         },
       ],
     });
+
+    const auditLock =
+      lock.mode === 'compliance'
+        ? s3.ObjectLockRetention.compliance(Duration.days(RETENTION.auditExportDays))
+        : s3.ObjectLockRetention.governance(Duration.days(RETENTION.auditExportDays));
+    this.auditExport = new s3.Bucket(this, 'AuditExport', {
+      ...common,
+      encryption: s3.BucketEncryption.KMS,
+      encryptionKey: props.auditKey,
+      bucketKeyEnabled: true,
+      objectLockDefaultRetention: auditLock,
+      serverAccessLogsBucket: this.accessLogs,
+      serverAccessLogsPrefix: 'audit-export/',
+      lifecycleRules: [
+        abortUploads,
+        {
+          id: 'expire-after-lock',
+          expiration: Duration.days(RETENTION.auditExportDays + 1),
+          noncurrentVersionExpiration: Duration.days(RETENTION.auditExportDays + 1),
+        },
+      ],
+    });
+    // Nobody may shorten a governance lock, and nothing but an export object may be written.
+    this.auditExport.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'DenyBypassRetention',
+        effect: iam.Effect.DENY,
+        principals: [new iam.AnyPrincipal()],
+        actions: ['s3:BypassGovernanceRetention', 's3:PutObjectRetention', 's3:PutObjectLegalHold'],
+        resources: [this.auditExport.arnForObjects('*')],
+      }),
+    );
+    this.auditExport.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'DenyWritesOutsideExportPrefixes',
+        effect: iam.Effect.DENY,
+        principals: [new iam.AnyPrincipal()],
+        actions: ['s3:PutObject'],
+        notResources: [
+          this.auditExport.arnForObjects('audit/*'),
+          this.auditExport.arnForObjects('staff-audit/*'),
+        ],
+      }),
+    );
+    this.auditExport.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'DenyPutWithoutAuditKey',
+        effect: iam.Effect.DENY,
+        principals: [new iam.AnyPrincipal()],
+        actions: ['s3:PutObject'],
+        resources: [this.auditExport.arnForObjects('*')],
+        conditions: {
+          StringNotEquals: {
+            's3:x-amz-server-side-encryption': 'aws:kms',
+          },
+        },
+      }),
+    );
+    this.auditExport.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'DenyPutWithOtherKey',
+        effect: iam.Effect.DENY,
+        principals: [new iam.AnyPrincipal()],
+        actions: ['s3:PutObject'],
+        resources: [this.auditExport.arnForObjects('*')],
+        conditions: {
+          StringNotEqualsIfExists: {
+            's3:x-amz-server-side-encryption-aws-kms-key-id': props.auditKey.keyArn,
+          },
+        },
+      }),
+    );
+    this.auditVerifier = new iam.Role(this, 'AuditVerifierRole', {
+      description:
+        'Audit export verification: list, read and decrypt the Object Lock audit bucket. MFA required.',
+      assumedBy: new iam.AccountPrincipal(Stack.of(this).account).withConditions({
+        Bool: { 'aws:MultiFactorAuthPresent': 'true' },
+      }),
+      maxSessionDuration: Duration.hours(1),
+    });
+    this.auditVerifier.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'AuditExportList',
+        actions: ['s3:ListBucket', 's3:ListBucketVersions'],
+        resources: [this.auditExport.bucketArn],
+      }),
+    );
+    this.auditVerifier.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'AuditExportGet',
+        actions: ['s3:GetObject', 's3:GetObjectVersion'],
+        resources: [this.auditExport.arnForObjects('*')],
+      }),
+    );
+    this.auditVerifier.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'AuditExportDecrypt',
+        actions: ['kms:Decrypt'],
+        resources: [props.auditKey.keyArn],
+        conditions: {
+          StringEquals: {
+            'kms:ViaService': `s3.${Stack.of(this).region}.amazonaws.com`,
+            'kms:EncryptionContext:aws:s3:arn': this.auditExport.bucketArn,
+          },
+        },
+      }),
+    );
 
     this.restoreOperator = new iam.Role(this, 'RestoreOperatorRole', {
       description: 'Restore runbook: read the deletion ledger (list and get only). MFA required.',
