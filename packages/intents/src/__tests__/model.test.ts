@@ -1,4 +1,5 @@
 /** The model stage through the real gateway (replay-style fake transport, no network). */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   createGateway,
   createMemoryLedger,
@@ -23,7 +24,11 @@ describe('createGatewayClassifier', () => {
         });
       },
     };
-    const gateway = createGateway({ transport, ledger: createMemoryLedger() });
+    const gateway = createGateway({
+      consent: allowAllConsent(),
+      transport,
+      ledger: createMemoryLedger(),
+    });
     const classifier = createGatewayClassifier(gateway, { userId: null });
     const out = await classifier.classify('What made you apply?', [
       { key: 'why_this_role', label: 'Why this company or role' },

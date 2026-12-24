@@ -77,6 +77,7 @@ import { registerResumeImport, registerResumeImportPurge } from '../resume/index
 import { registerGhostTimer } from '../workflows/ghost.js';
 import { registerReadyReminder } from '../workflows/ready-reminder.js';
 import {
+  buildConsent,
   buildModels,
   kmsFor,
   localOnly,
@@ -127,6 +128,7 @@ function buildVoice(ctx: WorkerCtx): VoiceDeps | undefined {
       s3,
       outputBucket: clean,
       kmsKeyId: cfg.KMS_OBJECTS_KEY_ID,
+      consent: buildConsent(ctx),
     }),
     audio: createS3AudioStore({
       client: s3,

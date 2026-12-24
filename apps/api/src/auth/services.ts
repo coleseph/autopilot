@@ -125,3 +125,5 @@ export interface AuthServices {
 export const EXTENSION_AUDIENCE = 'autopilot-extension';
 /** `aud` of mobile access tokens (T-901 T1). */
 export const MOBILE_AUDIENCE = 'autopilot-mobile';
+/** `aud` of mobile step-up grants (T-901 section 2.1): never accepted as an access token. */
+export const MOBILE_STEP_UP_AUDIENCE = 'autopilot-mobile-step-up';

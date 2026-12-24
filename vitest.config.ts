@@ -3,7 +3,13 @@ import { defineConfig } from 'vitest/config';
 // Coverage instrumentation slows the compiler-based tests several times over (T-808).
 const coverageRun = process.argv.includes('--coverage');
 
-const exclude = ['**/node_modules/**', '**/dist/**', 'tools/boundaries/fixtures/**'];
+// apps/mobile runs on jest-expo (MD-10), never Vitest: pnpm test:mobile.
+const exclude = [
+  '**/node_modules/**',
+  '**/dist/**',
+  'tools/boundaries/fixtures/**',
+  'apps/mobile/**',
+];
 
 export default defineConfig({
   test: {
@@ -20,6 +26,8 @@ export default defineConfig({
         '**/test/**',
         '**/test-support/**',
         '**/fixtures/**',
+        // apps/mobile is measured by jest-expo, not Vitest, so it would read as 0% here (T-903).
+        'apps/mobile/**',
       ],
     },
     projects: [

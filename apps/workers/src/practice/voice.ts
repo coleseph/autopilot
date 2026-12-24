@@ -19,7 +19,13 @@ import {
   unlinkOwnAudio,
   type DataAccess,
 } from '@autopilot/db';
-import { jobUuid, newJobId, type SpeechToText, type SttWord } from '@autopilot/speech';
+import {
+  SttConsentError,
+  jobUuid,
+  newJobId,
+  type SpeechToText,
+  type SttWord,
+} from '@autopilot/speech';
 import type { AudioStore } from './audio-store.js';
 
 export interface VoiceDeps {
@@ -82,11 +88,21 @@ async function start(deps: VoiceDeps, req: Req): Promise<'started' | 'failed' | 
   );
   const jobId = `stt-${stored}`;
   // Starting an already started job id is the provider's idempotent no-op; a replay is harmless.
-  await deps.stt.start({
-    jobId,
-    object: { bucket: deps.cleanBucket, key: job.objectKey },
-    format: 'webm',
-  });
+  try {
+    await deps.stt.start({
+      jobId,
+      object: { bucket: deps.cleanBucket, key: job.objectKey },
+      format: 'webm',
+    });
+  } catch (err) {
+    // T-924: the user withdrew (or never granted) AI use, so nothing was sent to the provider. The
+    // answer is not transcribed; the session ends as failed and Settings explains why.
+    if (!(err instanceof SttConsentError)) throw err;
+    await deps.data.withUserTx(req.userId, (tx) =>
+      failPracticeSession(tx, req.sessionId, 'stt_failed'),
+    );
+    return 'failed';
+  }
   return 'started';
 }
 

@@ -4,6 +4,7 @@
  * title and upgrading makes it full and visible to the match recall (AC 3); the demand read
  * returns title ids only, and only under system scope `discovery`.
  */
+import { allowAllConsent } from '@autopilot/llm-gateway/testing';
 import {
   activeDemandTitleIds,
   ensureJobSources,
@@ -82,7 +83,11 @@ describe.skipIf(DATABASE_URL === undefined)('demand-driven enrichment (T-713)', 
   let profileId = '';
   const userId = randomUUID();
   const t = transport();
-  const gateway = createGateway({ transport: t, ledger: createMemoryLedger() });
+  const gateway = createGateway({
+    consent: allowAllConsent(),
+    transport: t,
+    ledger: createMemoryLedger(),
+  });
 
   const q = <R extends Record<string, unknown>>(text: string, args: unknown[] = []) =>
     tdb.pool.query<R>(text, args);

@@ -47,7 +47,9 @@ export type CoverNeedsYouReason =
   | 'model_refused'
   | 'over_budget'
   | 'model_failed'
-  | 'compose_failed';
+  | 'compose_failed'
+  /** T-924: the user has not allowed AI use at the current version (or withdrew). Not retried. */
+  | 'ai_consent_required';
 
 export type CoverOutcome =
   | {
@@ -139,6 +141,8 @@ async function run(deps: CoverDeps, req: CoverRequest): Promise<CoverOutcome> {
     try {
       result = await deps.gateway.run(coverLetter, { userId: req.userId }, { ...base, retry });
     } catch (err) {
+      if (isLlmError(err, 'consent_required'))
+        return { kind: 'needs_you', reason: 'ai_consent_required' };
       if (isLlmError(err, 'refused')) return { kind: 'needs_you', reason: 'model_refused' };
       if (isLlmError(err, 'over_budget') || isLlmError(err, 'budget_unavailable'))
         return { kind: 'needs_you', reason: 'over_budget' };

@@ -19,7 +19,7 @@ const bad = (code: string, name = 'tx', fn = 'all') => ({
   errors: [{ messageId: 'concurrent', data: { fn, name } }],
 });
 
-tester.run('no-concurrent-tx-queries', rule, {
+tester.run('no-concurrent-tx-queries (T-807 AC 2)', rule, {
   valid: [
     // Sequential awaits on one transaction.
     'async function f(tx) { const a = await tx.select(); const b = await tx.select(); return [a, b]; }',

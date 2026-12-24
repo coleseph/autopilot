@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDeps } from '../../test/helpers';
 import { buildApp } from '../app';
 import { createProfilesService } from '../profiles/service';
+import { createAiConsentService } from '../ai-consent/service';
 import { createPreferencesService } from './service';
 
 const A = randomUUID();
@@ -55,6 +56,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-204 preferences (real Postgres)',
         db: { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() },
         profiles: createProfilesService(),
         preferences: createPreferencesService(),
+        aiConsent: createAiConsentService(),
         principals: {
           resolve: (h) =>
             Promise.resolve(

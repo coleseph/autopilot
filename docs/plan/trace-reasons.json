@@ -1,0 +1,10 @@
+{
+  "T-807 AC 1": {
+    "kind": "manual",
+    "reason": "Read from the integration job log: no 'already executing a query' warning is printed; the lint rule keeps the cause out"
+  },
+  "T-807 AC 3": {
+    "kind": "manual",
+    "reason": "The existing suites pass unchanged in the same PRs; no test can assert the absence of a behaviour change"
+  }
+}
