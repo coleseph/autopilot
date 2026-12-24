@@ -281,6 +281,28 @@ function ratchet(baseRef: string): number {
   return errors.length === 0 ? 0 : 1;
 }
 
+/** Runs Stryker for one module (unless checkOnly) and reads its report; a failure is pushed to problems. */
+function measure(module: string, checkOnly: boolean, problems: string[]): MutationReport | null {
+  const out = join(ROOT, 'reports/mutation', module);
+  if (!checkOnly) {
+    const r = spawnSync('npx', ['stryker', 'run', 'tools/mutation/stryker.config.mjs'], {
+      cwd: ROOT,
+      stdio: 'inherit',
+      env: { ...process.env, MUTATION_MODULE: module, MUTATION_OUT: out },
+    });
+    if (r.status !== 0) {
+      problems.push(`${module}: stryker exited ${String(r.status)}`);
+      return null;
+    }
+  }
+  const path = join(out, 'mutation.json');
+  if (!existsSync(path)) {
+    problems.push(`${module}: no report at ${path}`);
+    return null;
+  }
+  return Report.parse(JSON.parse(readFileSync(path, 'utf8')));
+}
+
 function main(argv: string[]): number {
   const { base, ratchet: ratchetBase, named } = parseArgs(argv);
   if (ratchetBase) return ratchet(ratchetBase);
@@ -305,24 +327,8 @@ function main(argv: string[]): number {
   const rows: string[] = [];
   const problems: string[] = [];
   for (const module of selected) {
-    const out = join(ROOT, 'reports/mutation', module);
-    if (!argv.includes('--check-only')) {
-      const r = spawnSync('npx', ['stryker', 'run', 'tools/mutation/stryker.config.mjs'], {
-        cwd: ROOT,
-        stdio: 'inherit',
-        env: { ...process.env, MUTATION_MODULE: module, MUTATION_OUT: out },
-      });
-      if (r.status !== 0) {
-        problems.push(`${module}: stryker exited ${String(r.status)}`);
-        continue;
-      }
-    }
-    const path = join(out, 'mutation.json');
-    if (!existsSync(path)) {
-      problems.push(`${module}: no report at ${path}`);
-      continue;
-    }
-    const report = Report.parse(JSON.parse(readFileSync(path, 'utf8')));
+    const report = measure(module, argv.includes('--check-only'), problems);
+    if (report === null) continue;
     const res = check(module, report, floors[module], survivors[module] ?? []);
     problems.push(...res.problems);
     rows.push(

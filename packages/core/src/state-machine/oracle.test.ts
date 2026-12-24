@@ -42,6 +42,27 @@ const ACTORS: readonly Actor[] = [
 const USER_ACTOR = ACTORS[0] as (typeof ACTORS)[number];
 const short = (a: Actor): string => (a.startsWith('user:') ? 'user' : a);
 
+/** An effect as the golden file shows it: its topic plus any payload beyond the two ids. */
+function effectLine(e: { readonly topic: string; readonly payload: unknown }): string {
+  const p = e.payload as Record<string, unknown>;
+  const extra = Object.keys(p)
+    .filter((k) => k !== 'applicationId' && k !== 'userId')
+    .sort()
+    .map((k) => `${k}=${String(p[k])}`);
+  if (p.applicationId !== APP || p.userId !== USER) extra.push('WRONG_IDS');
+  return extra.length > 0 ? `${e.topic}(${extra.join(',')})` : e.topic;
+}
+
+/** A refusal as the golden file shows it: its code, flagged when the error's fields are off. */
+function refusalLine(err: InvalidTransitionError, state: ApplicationState, input: TransitionInput) {
+  const fields =
+    err.name === 'InvalidTransitionError' &&
+    err.from === state &&
+    err.event === input.event &&
+    err.message === `invalid transition: ${input.event} from ${state} (${err.code})`;
+  return `x ${err.code}${fields ? '' : ' BAD_ERROR'}`;
+}
+
 function outcome(
   state: ApplicationState,
   input: TransitionInput,
@@ -49,25 +70,12 @@ function outcome(
 ): string {
   try {
     const r = transition({ id: APP, userId: USER, state, lane }, input);
-    const effects = r.effects.map((e) => {
-      const p = e.payload as Record<string, unknown>;
-      const extra = Object.keys(p)
-        .filter((k) => k !== 'applicationId' && k !== 'userId')
-        .sort()
-        .map((k) => `${k}=${String(p[k])}`);
-      if (p.applicationId !== APP || p.userId !== USER) extra.push('WRONG_IDS');
-      return extra.length > 0 ? `${e.topic}(${extra.join(',')})` : e.topic;
-    });
+    const effects = r.effects.map(effectLine);
     const same = r.from === state && r.event === input.event && r.actor === input.actor;
     return `-> ${r.to} reason=${String(r.reason)} [${effects.join(' ')}]${same ? '' : ' MISMATCH'}`;
   } catch (err) {
     if (!(err instanceof InvalidTransitionError)) throw err;
-    const fields =
-      err.name === 'InvalidTransitionError' &&
-      err.from === state &&
-      err.event === input.event &&
-      err.message === `invalid transition: ${input.event} from ${state} (${err.code})`;
-    return `x ${err.code}${fields ? '' : ' BAD_ERROR'}`;
+    return refusalLine(err, state, input);
   }
 }
 
