@@ -11,12 +11,14 @@ import {
   DEVICE_COOKIE_MAX_AGE_S,
   deviceBrowser,
   deviceHash,
-  deviceKey,
   deviceOs,
   presentedDeviceId,
 } from '../../src/auth/devices';
 import { deviceLabel } from '../../src/auth/audit';
+import { deriveCounterSubkeys } from '../../src/auth/subkeys';
 import { Jar, makeStack, person, request, signIn, type Stack } from './flow';
+
+const deviceKey = (raw: string) => deriveCounterSubkeys(raw).device;
 
 const CHROME_WIN =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';

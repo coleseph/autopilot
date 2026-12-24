@@ -17,7 +17,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
-| G12 | Review carry-overs closed | blocking | 14 |
+| G12 | Review carry-overs closed | blocking | 13 |
 
 ## Open items
 
@@ -96,5 +96,4 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-20: TM-OBS-02: ship audit_events to the Object Lock store.
 - CO-22: TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per session.
 - CO-24: AB-06: detect plus-address and contact-email reuse across accounts.
-- CO-25: Derive the audit sink and lockout counter keys from AUTH_COUNTER_KEY with their own HKDF labels. The new-device hash already uses HKDF info autopilot/device/v1 (apps/api/src/auth/devices.ts).
 - CO-26: TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same definition as the k >= 5 promotion rule.

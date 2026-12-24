@@ -900,7 +900,7 @@ CARRYOVERS = [
                 "promotion. TM-SUP-02 stays Medium until the first live deploy run."},
     {"id": "CO-24", "sourcePr": 435, "status": "open", "fixPr": None, "owner": "O2", "dueOn": "public-beta",
      "summary": "AB-06: detect plus-address and contact-email reuse across accounts."},
-    {"id": "CO-25", "sourcePr": 443, "status": "open", "fixPr": None, "owner": "O2", "dueOn": "public-beta",
+    {"id": "CO-25", "sourcePr": 443, "status": "done", "fixPr": 467, "owner": "O2", "dueOn": "public-beta",
      "summary": "Derive the audit sink and lockout counter keys from AUTH_COUNTER_KEY with their own HKDF "
                 "labels. The new-device hash already uses HKDF info autopilot/device/v1 "
                 "(apps/api/src/auth/devices.ts)."},

@@ -32,7 +32,6 @@ import {
   deviceBrowser,
   deviceCookie,
   deviceHash,
-  deviceKey,
   deviceOs,
   newDeviceId,
   presentedDeviceId,
@@ -91,7 +90,7 @@ async function recordDevice(
   const deviceId = presentedDeviceId(ctx.cookies[COOKIE.device]) ?? newDeviceId();
   const kind = await svc.devices.recordSignIn({
     userId: who.userId,
-    deviceHash: deviceHash(deviceKey(svc.secrets.counterKey), who.userId, deviceId),
+    deviceHash: deviceHash(svc.secrets.deviceKey, who.userId, deviceId),
     signUp: who.signUp,
     browser: deviceBrowser(ctx.userAgent),
     os: deviceOs(ctx.userAgent),
