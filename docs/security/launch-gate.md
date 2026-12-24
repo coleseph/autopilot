@@ -57,7 +57,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 ### G8 Threat model and abuse cases re-reviewed
 
-- Residuals: 0 High, 22 Medium, 67 Low. The 'each High has an owner and a date' condition holds trivially while there are no High rows; every Medium is held to the same rule.
+- Residuals: 0 High, 21 Medium, 68 Low. The 'each High has an owner and a date' condition holds trivially while there are no High rows; every Medium is held to the same rule.
 
 ### G9 ATS and aggregator terms reviewed
 
@@ -91,10 +91,10 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-15: T-512: prod break-glass stays disabled until the review job runs. Code side done: the review function, the hourly privacy.breakglass_review job wired in the privacy worker (createReviewWiring), the privacy task's BREAKGLASS_* settings and grants, the page and heartbeat alarms, the bastion port forward, the SCP document (infra/org), and the <env>BreakglassReview=live switch that alone lets the admin task invoke the broker (infra/test/breakglass-wiring.test.ts). Left for cole: attach the SCP in the AWS organization, deploy, see the review job run green, then set BreakglassReview=live.
 - CO-16: TM-DSC-02: a scam-posting heuristic and a user report button for postings.
 - CO-17: TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to the target ATS host (SNI). The Auto lane stays off until both are done.
-- CO-18: TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller alarm from #438 is the compensating control until then).
 - CO-19: TM-KEY-02: a test that the user_id in every KMS encryption context on the request path equals the authenticated subject.
 - CO-20: TM-OBS-02: ship audit_events to the Object Lock store.
 - CO-21: TM-AUT-01 / AB-15: notify the user of a sign-in from a new device.
 - CO-22: TM-AUT-03: a session id on the autonomy audit event, so grant, use and revoke correlate per session.
 - CO-24: AB-06: detect plus-address and contact-email reuse across accounts.
 - CO-26: TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same definition as the k >= 5 promotion rule.
+- CO-28: TM-INB-01 / CO-18 follow-up: give autopilot_gmail_login its own narrow group role instead of autopilot_worker (today the tokens are KMS-sealed and only GmailWorkers can open them).

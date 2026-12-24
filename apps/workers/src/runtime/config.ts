@@ -212,6 +212,15 @@ export const ROLE_REQUIRED_OUTSIDE_DEV = {
     'DELETION_LEDGER_BUCKET',
     ...WORKER_GROUPS.breakglass,
   ],
+  // CO-18: mailbox sync, undo, disconnect and the poll. The only role that opens a refresh token
+  // in normal operation; it calls the classifier model and no embedding model.
+  gmail: [
+    'AWS_REGION',
+    'LLM_MODE',
+    'ANTHROPIC_API_KEY',
+    'KMS_CREDENTIALS_KEY_ID',
+    ...WORKER_GROUPS.gmail,
+  ],
 } as const satisfies Record<WorkerRole, readonly Key[]>;
 
 export function workerGroupEnabled(cfg: WorkerBootConfig, group: WorkerGroup): boolean {
@@ -220,11 +229,24 @@ export function workerGroupEnabled(cfg: WorkerBootConfig, group: WorkerGroup): b
 
 /**
  * The groups a role is held to. The privacy role uses only the Stripe secret key (subscription
- * cancel on deletion) and no Gmail sync settings, so those groups apply to the general role only.
+ * cancel on deletion) and no Gmail sync settings; the gmail role uses only the Gmail settings.
  */
 function groupsFor(role: WorkerRole): Partial<Record<WorkerGroup, readonly string[]>> {
-  if (role === 'general') return WORKER_GROUPS;
-  return { storage: WORKER_GROUPS.storage, breakglass: WORKER_GROUPS.breakglass };
+  if (role === 'gmail') return { gmail: WORKER_GROUPS.gmail };
+  if (role === 'privacy')
+    return { storage: WORKER_GROUPS.storage, breakglass: WORKER_GROUPS.breakglass };
+  return Object.fromEntries(Object.entries(WORKER_GROUPS).filter(([group]) => group !== 'gmail'));
+}
+
+/**
+ * CO-18 (TM-INB-01): the Gmail settings and the credentials key belong to the gmail role. The
+ * general role refuses them, so a leftover setting cannot quietly bring token decrypt back there.
+ */
+function gmailOnlyIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
+  if (cfg.WORKER_ROLE !== 'general') return [];
+  return (['KMS_CREDENTIALS_KEY_ID', ...WORKER_GROUPS.gmail] as const)
+    .filter((k) => hasValue(raw, k))
+    .map((k) => ({ path: k, message: 'is for the gmail role only (CO-18)' }));
 }
 
 /** The crawl store: IAM over TLS outside dev and test; a plain local Valkey only in dev and test. */
@@ -249,13 +271,19 @@ function llmIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
   const issues: Issue[] = [];
   if (cfg.LLM_MODE === 'record')
     issues.push({ path: 'LLM_MODE', message: 'record is for the eval harness, never a worker' });
-  if (!isLocalEnv(cfg.ENV) && cfg.WORKER_ROLE === 'general' && hasValue(raw, 'LLM_MODE'))
+  const callsModels = cfg.WORKER_ROLE === 'general' || cfg.WORKER_ROLE === 'gmail';
+  if (!isLocalEnv(cfg.ENV) && callsModels && hasValue(raw, 'LLM_MODE'))
     if (cfg.LLM_MODE !== 'live')
       issues.push({ path: 'LLM_MODE', message: 'must be live outside dev and test' });
   if (cfg.LLM_MODE === 'live') {
     if (cfg.LLM_ALLOW_LIVE === undefined)
       issues.push({ path: 'LLM_ALLOW_LIVE', message: 'is required when LLM_MODE=live' });
-    for (const k of ['ANTHROPIC_API_KEY', 'VOYAGE_API_KEY'] as const)
+    // The gmail role classifies mail and embeds nothing, so it is never given the Voyage key.
+    const keys =
+      cfg.WORKER_ROLE === 'gmail'
+        ? (['ANTHROPIC_API_KEY'] as const)
+        : (['ANTHROPIC_API_KEY', 'VOYAGE_API_KEY'] as const);
+    for (const k of keys)
       if (!hasValue(raw, k)) issues.push({ path: k, message: 'is required when LLM_MODE=live' });
   }
   return issues;
@@ -281,7 +309,7 @@ function awsIssues(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
   if (awsKeys.some((k) => hasValue(raw, k)) && !hasValue(raw, 'AWS_REGION'))
     issues.push({ path: 'AWS_REGION', message: 'is required when a KMS key or bucket is set' });
   if (
-    cfg.WORKER_ROLE === 'general' &&
+    cfg.WORKER_ROLE === 'gmail' &&
     workerGroupEnabled(cfg, 'gmail') &&
     !isLocalEnv(cfg.ENV) &&
     !hasValue(raw, 'KMS_CREDENTIALS_KEY_ID')
@@ -331,6 +359,7 @@ function crossChecks(raw: RawEnv, cfg: WorkerBootConfig): Issue[] {
     ...requiredOutsideLocal(cfg.ENV, raw, ROLE_REQUIRED_OUTSIDE_DEV[cfg.WORKER_ROLE]),
     ...llmIssues(raw, cfg),
     ...awsIssues(raw, cfg),
+    ...gmailOnlyIssues(raw, cfg),
     ...localOnlyIssues(cfg.ENV, raw, ['LOCAL_KMS_SEED']),
   ];
   if (

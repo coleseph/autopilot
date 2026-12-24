@@ -41,9 +41,12 @@ export interface ComputeProps {
 
 /**
  * `privacyWorkers` runs the same workers image with `WORKER_ROLE=privacy` (T-510 G11, ADR-0026): it
- * alone may unwrap user DEKs, so the fleet that parses hostile input (email, crawled pages) cannot.
+ * alone may unwrap user DEKs, so the fleets that parse hostile input (email, crawled pages) cannot.
+ * `gmailWorkers` runs it with `WORKER_ROLE=gmail` (CO-18, TM-INB-01): it alone opens Gmail refresh
+ * tokens in normal operation, so a crawler, ATS or resume compromise in `workers` cannot.
  */
-export type ServiceName = 'api' | 'workers' | 'privacyWorkers' | 'web' | 'admin' | 'scanner';
+export type ServiceName =
+  'api' | 'workers' | 'privacyWorkers' | 'gmailWorkers' | 'web' | 'admin' | 'scanner';
 
 /**
  * The database login each task role may connect as (T-702 part 2, migration 0057). One login per role:
@@ -53,6 +56,8 @@ export const DB_LOGIN_BY_SERVICE = {
   api: 'autopilot_app_login',
   workers: 'autopilot_worker_login',
   privacyWorkers: 'autopilot_privacy_login',
+  // CO-18: its own login on the autopilot_worker group, as the privacy fleet has (migration co18).
+  gmailWorkers: 'autopilot_gmail_login',
   admin: 'autopilot_support_login',
 } as const satisfies Partial<Record<ServiceName, string>>;
 export const MIGRATOR_LOGIN = 'autopilot_migrator_login';
@@ -78,11 +83,11 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
     'api-auth-keys',
     'contact-keys',
   ],
-  // Model and embedding calls, Gmail sync, billing sync, meter reporter, reconcile (K_billing).
+  // Model and embedding calls, billing sync, meter reporter, reconcile (K_billing). No Google
+  // client: Gmail sync moved to gmailWorkers (CO-18).
   workers: [
     'anthropic-api-key',
     'voyage-api-key',
-    'google-oauth-client',
     'stripe-secret-key',
     'stripe-billing-hmac-key',
     'notify-hmac-key',
@@ -93,6 +98,8 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
   ],
   // Account deletion hooks: WorkOS user, Google grant revoke, Stripe subscription cancel.
   privacyWorkers: ['workos-api-key', 'google-oauth-client', 'stripe-secret-key'],
+  // Gmail sync, undo, disconnect and the poll (CO-18): the token refresh and the mail classifier.
+  gmailWorkers: ['anthropic-api-key', 'google-oauth-client'],
   // The web app is a thin client of the API: it holds no credential of its own (T-702 5.1).
   web: [],
   // Staff sign-in through the WorkOS staff organization, and the session cookie seal (T-512).
@@ -168,6 +175,7 @@ export class Compute extends Construct {
       api: mkLogs('Api'),
       workers: mkLogs('Workers'),
       privacyWorkers: mkLogs('PrivacyWorkers'),
+      gmailWorkers: mkLogs('GmailWorkers'),
       web: mkLogs('Web'),
       admin: mkLogs('Admin'),
       scanner: mkLogs('Scanner'),
@@ -184,6 +192,7 @@ export class Compute extends Construct {
       api: this.createExecutionRole('Api', 'api', ecsTasks, props),
       workers: this.createExecutionRole('Workers', 'workers', ecsTasks, props),
       privacyWorkers: this.createExecutionRole('PrivacyWorkers', 'privacyWorkers', ecsTasks, props),
+      gmailWorkers: this.createExecutionRole('GmailWorkers', 'gmailWorkers', ecsTasks, props),
       web: this.createExecutionRole('Web', 'web', ecsTasks, props),
       admin: this.createExecutionRole('Admin', 'admin', ecsTasks, props),
       scanner: this.createExecutionRole('Scanner', 'scanner', ecsTasks, props),
@@ -357,7 +366,7 @@ export class Compute extends Construct {
     const workers = this.mkTaskRole(
       'Workers',
       assumedBy,
-      'Workers: traces, documents (read and write), resume sandbox; no user keys',
+      'Workers: traces, documents (read and write), resume sandbox; no user keys, no Gmail tokens',
     );
     workers.addToPolicy(dbConnect(DB_LOGIN_BY_SERVICE.workers));
     workers.addToPolicy(
@@ -377,15 +386,7 @@ export class Compute extends Construct {
       this.s3KeyUse(keys.objects, [buckets.traces, buckets.documents, buckets.quarantine]),
     );
     this.addScanAccess(workers, buckets);
-    // The inbox worker is the only code that opens a Gmail token (sync, undo, revoke on disconnect).
-    workers.addToPolicy(
-      new iam.PolicyStatement({
-        sid: 'GmailTokenOpen',
-        actions: ['kms:Decrypt'],
-        resources: [keys.credentials.keyArn],
-        conditions: gmailTokenContext,
-      }),
-    );
+    // No credentials-key statement here (CO-18, TM-INB-01): Gmail tokens open only in GmailWorkers.
 
     // Resume import (T-203): a fresh staging key per import, never a user DEK (ADR-0026 amendment).
     workers.addToPolicy(
@@ -416,6 +417,24 @@ export class Compute extends Construct {
       dbConnect(DB_LOGIN_BY_SERVICE.privacyWorkers),
     );
 
+    // Gmail workers (CO-18, TM-INB-01): mailbox sync, undo, disconnect and the poll. The only role
+    // that opens a Gmail token in normal operation; no bucket, no other key, no user DEK. The mail
+    // classifier reaches the model through the gateway with the API key secret, not through AWS.
+    const gmailWorkers = this.mkTaskRole(
+      'GmailWorkers',
+      assumedBy,
+      'Gmail workers: mailbox sync, undo, disconnect; opens Gmail refresh tokens only',
+    );
+    gmailWorkers.addToPolicy(dbConnect(DB_LOGIN_BY_SERVICE.gmailWorkers));
+    gmailWorkers.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'GmailTokenOpen',
+        actions: ['kms:Decrypt'],
+        resources: [keys.credentials.keyArn],
+        conditions: gmailTokenContext,
+      }),
+    );
+
     // The web app reaches the API only; it holds no AWS permission at all (T-702 5.1).
     const web = this.mkTaskRole(
       'Web',
@@ -432,9 +451,9 @@ export class Compute extends Construct {
     admin.addToPolicy(dbConnect(DB_LOGIN_BY_SERVICE.admin));
     // ClamAV makes outbound signature fetches only (freshclam); it needs no AWS permission.
     const scanner = this.mkTaskRole('Scanner', assumedBy, 'ClamAV scanner: no AWS permissions');
-    for (const role of [api, workers, privacyWorkers, web, admin, scanner])
+    for (const role of [api, workers, privacyWorkers, gmailWorkers, web, admin, scanner])
       role.addToPolicy(this.denyLogTampering(props));
-    return { api, workers, privacyWorkers, web, admin, scanner };
+    return { api, workers, privacyWorkers, gmailWorkers, web, admin, scanner };
   }
 
   /**
@@ -714,6 +733,7 @@ export class Compute extends Construct {
       api: mkSg('Api', 'API tasks: ingress from the load balancer only'),
       workers: mkSg('Workers', 'Workers: no ingress'),
       privacyWorkers: mkSg('PrivacyWorkers', 'Privacy workers: no ingress'),
+      gmailWorkers: mkSg('GmailWorkers', 'Gmail workers: no ingress'),
       web: mkSg('Web', 'Web tasks: ingress from the load balancer only'),
       admin: mkSg('Admin', 'Admin console: ingress from the internal load balancer only'),
       scanner: mkSg('Scanner', 'ClamAV: ingress from the services that scan, on 3310 only'),

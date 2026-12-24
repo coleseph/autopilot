@@ -3,7 +3,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import {
   SECRET_ENV,
@@ -322,7 +322,7 @@ describe('services stack', { timeout: 60_000 }, () => {
       pushSubscription: 'projects/autopilot-gmail/subscriptions/gmail-push',
     };
     const envOf = (
-      svc: 'api' | 'workers' | 'privacyWorkers' | 'admin',
+      svc: 'api' | 'workers' | 'privacyWorkers' | 'gmailWorkers' | 'admin',
       withNotify = false,
       withGmail = false,
     ): Record<string, string> => {
@@ -380,27 +380,42 @@ describe('services stack', { timeout: 60_000 }, () => {
       expect(env.VAPID_PUBLIC_KEY).toBe(vapid);
       expect(plainEnvironment('api', inputs).KMS_NOTIFY_KEY_ID).toBeUndefined();
     });
-    it('api and workers boot with the Gmail group set, and it is all or nothing', () => {
+    it('api and gmail workers boot with the Gmail group set, and it is all or nothing (CO-18)', () => {
       const api = envOf('api', false, true);
-      const workers = envOf('workers', false, true);
+      const gmailWorkers = envOf('gmailWorkers', false, true);
       expect(() => loadBootConfig(api)).not.toThrow();
-      expect(() => loadWorkerConfig(workers)).not.toThrow();
+      expect(() => loadWorkerConfig(gmailWorkers)).not.toThrow();
+      expect(gmailWorkers.WORKER_ROLE).toBe('gmail');
       expect(api.GMAIL_REDIRECT_URI).toBe('https://api.dev.example.test/v1/inbox/gmail/callback');
       expect(api.GMAIL_PUSH_AUDIENCE).toBe('https://api.dev.example.test/v1/webhooks/gmail');
-      expect(workers.GMAIL_PUSH_TOPIC).toBe(gmail.pushTopic);
+      expect(gmailWorkers.GMAIL_PUSH_TOPIC).toBe(gmail.pushTopic);
+      expect(gmailWorkers.DATABASE_URL).toContain('autopilot_gmail_login@');
       for (const name of [
         'GOOGLE_OAUTH_CLIENT_ID',
         'GOOGLE_OAUTH_CLIENT_SECRET',
         'GMAIL_REDIRECT_URI',
-      ])
+      ]) {
         expect(api[name], name).toBeDefined();
-      // Off: no variable of the group reaches either service.
-      for (const svc of ['api', 'workers'] as const) {
-        const off = envOf(svc);
-        expect(Object.keys(off).filter((k) => /^(GMAIL_|GOOGLE_)/u.test(k))).toEqual([]);
+        expect(gmailWorkers[name], name).toBeDefined();
       }
+      // The gmail workers embed nothing: no Voyage key, no bucket, no other KMS key.
+      expect(Object.keys(gmailWorkers).filter((k) => /^(VOYAGE_|S3_|KMS_)/u.test(k))).toEqual([
+        'KMS_CREDENTIALS_KEY_ID',
+      ]);
+      // The general workers never get the Gmail group or the credentials key, configured or not.
+      for (const withGmail of [false, true]) {
+        const workers = envOf('workers', false, withGmail);
+        expect(() => loadWorkerConfig(workers)).not.toThrow();
+        expect(
+          Object.keys(workers).filter((k) => /^(GMAIL_|GOOGLE_)|KMS_CREDENTIALS/u.test(k)),
+        ).toEqual([]);
+      }
+      // Off: no variable of the group reaches the API, and the gmail workers are not built.
+      const off = envOf('api');
+      expect(Object.keys(off).filter((k) => /^(GMAIL_|GOOGLE_)/u.test(k))).toEqual([]);
+      expect(() => plainEnvironment('gmailWorkers', inputs)).toThrow(/Gmail settings/);
       // The other services never see the Google client secret.
-      for (const svc of ['privacyWorkers', 'admin', 'web'] as const)
+      for (const svc of ['workers', 'privacyWorkers', 'admin', 'web'] as const)
         expect(secretEnvFor(svc, { notify: true, gmail: true }).map((f) => f.name)).not.toContain(
           'GOOGLE_OAUTH_CLIENT_SECRET',
         );
@@ -427,13 +442,67 @@ describe('Gmail wiring in the deployed task definitions', { timeout: 60_000 }, (
     devGmailPushTopic: 'projects/autopilot-gmail/topics/gmail-changes',
     devGmailPushSubscription: 'projects/autopilot-gmail/subscriptions/gmail-push',
   }).stacks.dev.services;
-  it('only api and workers get the Google client secret, and only when configured', () => {
-    const on = taskDefs(Template.fromStack(withGmail as NonNullable<typeof withGmail>));
+  const onTemplate = Template.fromStack(withGmail as NonNullable<typeof withGmail>);
+  it('only api and gmail workers get the Google client secret, and only when configured', () => {
+    const on = taskDefs(onTemplate);
     const off = taskDefs(t);
     const holders = (defs: typeof on): string[] =>
       defs.filter((d) => d.Container.includes('GOOGLE_OAUTH_CLIENT_SECRET')).map((d) => d.Family);
-    expect(holders(on).sort()).toEqual(['autopilot-dev-api', 'autopilot-dev-workers']);
+    expect(holders(on).sort()).toEqual(['autopilot-dev-api', 'autopilot-dev-gmail-workers']);
     expect(holders(off)).toEqual([]);
+  });
+
+  it('CO-18: the gmail workers run only with Gmail configured, on the workers image, as role gmail', () => {
+    const families = (tpl: Template) => taskDefs(tpl).map((d) => d.Family);
+    expect(families(t)).not.toContain('autopilot-dev-gmail-workers');
+    type Def = {
+      Properties: {
+        Family: string;
+        TaskRoleArn: unknown;
+        ContainerDefinitions: {
+          Image: unknown;
+          Environment?: { Name: string; Value: unknown }[];
+        }[];
+      };
+    };
+    const defs = Object.values(onTemplate.findResources('AWS::ECS::TaskDefinition')).map(
+      (r) => (r as Def).Properties,
+    );
+    const of = (family: string) => defs.find((d) => d.Family === `autopilot-dev-${family}`);
+    const def = of('gmail-workers');
+    expect(def).toBeDefined();
+    // The same workers image (one build, one scan), with its own task role.
+    expect(JSON.stringify(def?.ContainerDefinitions[0]?.Image)).toBe(
+      JSON.stringify(of('workers')?.ContainerDefinitions[0]?.Image),
+    );
+    expect(JSON.stringify(def?.TaskRoleArn)).toContain('GmailWorkers');
+    expect(
+      def?.ContainerDefinitions[0]?.Environment?.find((e) => e.Name === 'WORKER_ROLE')?.Value,
+    ).toBe('gmail');
+    onTemplate.hasResourceProperties('AWS::ECS::Service', {
+      ServiceName: 'autopilot-dev-gmail-workers',
+      DesiredCount: 1,
+    });
+  });
+
+  it('CO-18: pages when fewer than one gmail worker task runs for five minutes', () => {
+    onTemplate.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      MetricName: 'RunningTaskCount',
+      Threshold: 1,
+      ComparisonOperator: 'LessThanThreshold',
+      EvaluationPeriods: 5,
+      DatapointsToAlarm: 5,
+      TreatMissingData: 'breaching',
+      Dimensions: Match.arrayWith([
+        Match.objectLike({ Name: 'ServiceName', Value: Match.anyValue() }),
+      ]),
+      AlarmDescription: Match.stringLikeRegexp('gmail worker'),
+    });
+    expect(
+      Object.values(t.findResources('AWS::CloudWatch::Alarm')).filter((a) =>
+        JSON.stringify(a).includes('gmail worker'),
+      ),
+    ).toEqual([]);
   });
 });
 

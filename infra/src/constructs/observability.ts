@@ -444,7 +444,11 @@ export class Observability extends Construct {
     );
     // Per role: no scheduler of that role has checked in, so none of its jobs run or are checked.
     // A running privacy service must not hide a general service that is down (and vice versa).
-    for (const role of SCHEDULER_ROLES) {
+    // The gmail service runs only where Gmail is configured (CO-18), so its check is expected only there.
+    const roles = SCHEDULER_ROLES.filter(
+      (r) => r !== 'gmail' || props.config.services.gmail !== undefined,
+    );
+    for (const role of roles) {
       alarm(
         `scheduler-check-missing-${role}`,
         new cw.Metric({

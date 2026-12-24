@@ -72,12 +72,20 @@ describe.skipIf(DATABASE_URL === undefined)('bundled worker entry (T-701 AC 1)',
     await tdb.drop();
   });
 
+  // CO-18: the gmail role boots only with the Gmail settings; no connection exists, so it calls nobody.
+  const GMAIL: Record<string, string> = {
+    GOOGLE_OAUTH_CLIENT_ID: 'client-0123456789',
+    GOOGLE_OAUTH_CLIENT_SECRET: 'google-'.padEnd(40, 'k'),
+    GMAIL_REDIRECT_URI: 'https://api.example.test/v1/inbox/gmail/callback',
+    GMAIL_PUSH_TOPIC: 'projects/autopilot-test/topics/gmail',
+  };
   it.each([
-    ['general', 16], // + workflow.resume_import_purge (T-203), + workflow.draft (T-704), + application.approved and notify.ready_on_computer (T-732)
-    ['privacy', 2],
+    ['general', 16, {}], // + workflow.resume_import_purge (T-203), + workflow.draft (T-704), + application.approved and notify.ready_on_computer (T-732)
+    ['privacy', 2, {}],
+    ['gmail', 3, GMAIL], // gmail.sync, gmail.undo, gmail.disconnect (CO-18)
   ] as const)(
     '`node apps/workers/dist/main.js` runs the %s role, serves /readyz and stops on SIGTERM',
-    async (role, topics) => {
+    async (role, topics, extra: Readonly<Record<string, string>>) => {
       const port = await freePort();
       const child = spawn(process.execPath, [`${ROOT}apps/workers/dist/main.js`], {
         env: {
@@ -88,6 +96,7 @@ describe.skipIf(DATABASE_URL === undefined)('bundled worker entry (T-701 AC 1)',
           DB_POOL_MAX: '2',
           HEALTH_PORT: String(port),
           LOG_LEVEL: 'info',
+          ...extra,
         },
         stdio: ['ignore', 'pipe', 'pipe'],
       });

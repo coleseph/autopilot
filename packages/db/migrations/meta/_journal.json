@@ -512,6 +512,13 @@
       "when": 1798069478598,
       "tag": "0076_t510_known_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798072219690,
+      "tag": "0077_co18_gmail_login",
+      "breakpoints": true
     }
   ]
 }

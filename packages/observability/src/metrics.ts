@@ -43,7 +43,7 @@ export const METRIC_ATTRIBUTES = Object.freeze({
   model: oneOf(['sonnet', 'opus']),
   error_code: oneOf([...ERROR_CODES, 'timeout', 'unknown'], 'other'),
   host_class: oneOf(['ats_api', 'company']),
-  role: oneOf(['api', 'general', 'privacy', 'admin']),
+  role: oneOf(['api', 'general', 'privacy', 'gmail', 'admin']),
   lane: oneOf(['review', 'auto']),
   /** T-718 §4: the API latency SLO class; `standard` is every route outside the llm and upload classes. */
   latency_class: oneOf(['standard', 'llm']),

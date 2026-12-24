@@ -882,7 +882,7 @@ CARRYOVERS = [
     {"id": "CO-17", "sourcePr": 418, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "auto-lane-on",
      "summary": "TM-RUN-02: build and scan the runner image in images.yml, and pin runner egress per attempt to "
                 "the target ATS host (SNI). The Auto lane stays off until both are done."},
-    {"id": "CO-18", "sourcePr": 419, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
+    {"id": "CO-18", "sourcePr": 419, "status": "done", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
      "summary": "TM-INB-01: move Gmail token decrypt into a Gmail-only task role (the CredentialsKeyOtherCaller "
                 "alarm from #438 is the compensating control until then)."},
     {"id": "CO-19", "sourcePr": 421, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
@@ -903,4 +903,7 @@ CARRYOVERS = [
     {"id": "CO-26", "sourcePr": 450, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same "
                 "definition as the k >= 5 promotion rule."},
+    {"id": "CO-28", "sourcePr": None, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "gmail-ga",
+     "summary": "TM-INB-01 / CO-18 follow-up: give autopilot_gmail_login its own narrow group role instead of "
+                "autopilot_worker (today the tokens are KMS-sealed and only GmailWorkers can open them)."},
 ]

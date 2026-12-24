@@ -112,7 +112,7 @@ export const SPEND_FORECAST_ALARM_RATIO = 0.8;
 export const SCHEDULER_CHECK_MISSING_MINUTES = 15;
 
 /** Worker roles that run a scheduler; each has its own missing-check alarm (T-703). */
-export const SCHEDULER_ROLES = ['general', 'privacy'] as const;
+export const SCHEDULER_ROLES = ['general', 'privacy', 'gmail'] as const;
 
 /** T-714 §6.4: alarm when a host class stays above this share of its hourly cap for 3 hours. */
 export const CRAWL_BUDGET_USED_ALARM_RATIO = 0.8;

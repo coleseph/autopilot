@@ -5,21 +5,35 @@ BY = "O3 (signed by the watchdog on the PR)"
 
 REVIEW = {
     "TM-INB-01": {
-        # Stays Medium: the decrypting role is the general workers role, not a gmail-only role.
-        "reviewedOn": ON, "reviewer": BY, "residual": "Medium", "owner": "O3", "dueOn": "gmail-ga",
+        # Low since CO-18: only the Gmail-only role opens tokens in normal operation.
+        "reviewedOn": ON, "reviewer": BY, "residual": "Low",
         "evidence": [
             "#96 infra/test/policy.test.ts 'TM-INB-01: Gmail tokens use a dedicated key; the API can "
             "seal but never open them': 'API role: kms:Encrypt only, bound to the gmail_connections "
             "token context', 'no other statement can decrypt with the credentials key', 'has its own "
-            "key'; the privacy workers decrypt only for the deletion revoke",
+            "key'; the privacy workers decrypt only for the deletion revoke ('PrivacyWorkers role: "
+            "kms:Decrypt with the token context, for the deletion revoke only')",
+            "CO-18: the decrypting role is GmailWorkers, a Gmail-only ECS service (WORKER_ROLE=gmail): "
+            "infra/test/policy.test.ts 'GmailWorkers role: kms:Decrypt on the same key and context "
+            "(CO-18)', 'CO-18: the general Workers role has no statement on the credentials key at "
+            "all', 'CO-18: the GmailWorkers role holds only its login, the token open and the "
+            "log-tamper deny'; apps/workers/src/workflows/roles.test.ts 'only the gmail role claims "
+            "the Gmail topics and runs the Gmail poll (CO-18)'; apps/workers/src/runtime/config.test.ts "
+            "'the Gmail settings and the credentials key belong to the gmail role only (CO-18)'; "
+            "tools/boundaries/boundaries.test.ts 'fails when the gmail role composition reaches "
+            "crawler or sources code, even through another module (CO-18)'",
+            "Alarm: infra/test/policy.test.ts 'TM-INB-01: alarms on a Decrypt of the credentials key "
+            "by any caller but the gmail and privacy workers'; infra/test/services.test.ts 'CO-18: "
+            "pages when fewer than one gmail worker task runs for five minutes'",
             "#78 packages/inbox/src/gmail/gmail.int.test.ts 'connects in dry-run with the refresh "
             "token encrypted under the credentials key (AC 1)', 'stops processing at once, then "
             "revokes at Google and purges derived data', 'purges even when Google keeps failing'",
-            "Accepted residual (watchdog on #419): the decrypting role is the general Workers task role, "
-            "scoped by the token encryption context. Compensating control: #438 CredentialsKeyOtherCaller "
-            "alarm (infra/test/policy.test.ts 'TM-INB-01: alarms on a Decrypt of the credentials key by "
-            "any caller but the two worker roles'). Follow-up CO-18: a Gmail-only decrypt role before "
-            "Gmail goes GA.",
+            "Residual (accepted by the watchdog on CO-18): the gmail role still parses hostile email "
+            "next to the tokens. Gmail returns parsed JSON parts; packages/inbox decodes them in pure "
+            "JS with size, part and depth caps (packages/inbox/src/gmail/gmail.test.ts 'CO-18: "
+            "decodes only a bounded prefix of a huge body part, in pure JS', 'CO-18: walks at most "
+            "MAX_PARTS parts, so a message with endless parts stays cheap'), with no native parser "
+            "and no subprocess. Its database login shares the autopilot_worker grants until CO-28.",
         ],
     },
     "TM-INB-02": {

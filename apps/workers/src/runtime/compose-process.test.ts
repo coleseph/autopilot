@@ -41,10 +41,11 @@ afterAll(async () => {
 describe('worker composition (T-701 AC 2)', () => {
   const general = build(stagingEnv('general'), 'general');
   const privacy = build(stagingEnv('privacy'), 'privacy');
+  const gmail = build(stagingEnv('gmail'), 'gmail');
 
   it('every outbox topic has a handler in exactly one role, or an owner item', () => {
     for (const topic of OUTBOX_TOPICS) {
-      const roles = [general, privacy].filter((r) => r.topics.includes(topic)).length;
+      const roles = [general, privacy, gmail].filter((r) => r.topics.includes(topic)).length;
       const unconsumed = UNCONSUMED_TOPICS[topic] !== undefined;
       expect(roles, topic).toBe(unconsumed ? 0 : 1);
     }
@@ -63,7 +64,6 @@ describe('worker composition (T-701 AC 2)', () => {
       'discovery.dedupe',
       'discovery.embed_jobs',
       'discovery.enrich',
-      'inbox.gmail_poll',
       'match.fanout',
       'notify.ses_events',
       'ops.metrics_snapshot',
@@ -76,6 +76,26 @@ describe('worker composition (T-701 AC 2)', () => {
       'privacy.files_sweep',
       'privacy.retention_purge',
     ]);
+    expect(gmail.jobs).toEqual(['inbox.gmail_poll']);
+  });
+
+  it('the gmail role drains only the Gmail topics; the general role drains none of them (CO-18)', () => {
+    expect([...gmail.topics].sort()).toEqual(['gmail.disconnect', 'gmail.sync', 'gmail.undo']);
+    expect(general.topics.filter((t) => t.startsWith('gmail.'))).toEqual([]);
+    expect(gmail.composed.fallbacks).toEqual([]);
+    expect(gmail.composed.disabled).toEqual([]);
+  });
+
+  it('a gmail role without the Gmail settings refuses to boot rather than idle', () => {
+    const gmailKeys: readonly string[] = WORKER_GROUPS.gmail;
+    const env = Object.fromEntries(
+      Object.entries(stagingEnv('gmail')).filter(([k]) => !gmailKeys.includes(k)),
+    );
+    const composed = composeWorker(loadWorkerConfig({ ...env, ENV: 'dev', AUTOPILOT_ENV: 'dev' }), {
+      kms: new LocalKms(),
+    });
+    opened.push(composed);
+    expect(() => composed.build('gmail')).toThrow(/needs the Gmail settings/);
   });
 
   it('staging uses no stand-in; the resume import runs, board crawling is left off', () => {
@@ -90,7 +110,11 @@ describe('worker composition (T-701 AC 2)', () => {
   });
 
   it('every disabled tag survives the log redactor, so the boot warning names it', () => {
-    const tags = [...general.composed.disabled, ...privacy.composed.disabled];
+    const tags = [
+      ...general.composed.disabled,
+      ...privacy.composed.disabled,
+      ...gmail.composed.disabled,
+    ];
     for (const component of tags) expect(redactFields({ component }).component).toBe(component);
   });
 });

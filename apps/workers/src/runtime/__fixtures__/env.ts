@@ -7,7 +7,7 @@ const fakeApiKey = (name: string) => `${name}-`.padEnd(40, 'k');
 export const DB_URL = 'postgres://autopilot@127.0.0.1:54329/autopilot_dev';
 
 /** The smallest valid dev environment for a role: every stand-in. */
-export const devEnv = (role: 'general' | 'privacy'): Record<string, string> => ({
+export const devEnv = (role: 'general' | 'privacy' | 'gmail'): Record<string, string> => ({
   ENV: 'dev',
   WORKER_ROLE: role,
   DATABASE_URL: DB_URL,
@@ -19,50 +19,68 @@ const AWS: Record<string, string> = {
   S3_DOCUMENTS_BUCKET: 'autopilot-staging-documents',
 };
 
+/** The gmail role's settings (CO-18): the only role that holds them. */
+export const GMAIL_ENV: Record<string, string> = {
+  KMS_CREDENTIALS_KEY_ID: 'alias/autopilot/staging/credentials',
+  GOOGLE_OAUTH_CLIENT_ID: 'client-0123456789',
+  GOOGLE_OAUTH_CLIENT_SECRET: fakeApiKey('google'),
+  GMAIL_REDIRECT_URI: 'https://staging.autopilot.example/v1/inbox/callback',
+  GMAIL_PUSH_TOPIC: 'projects/autopilot-staging/topics/gmail',
+};
+
 /** A complete staging environment for a role, every integration on. */
-export const stagingEnv = (role: 'general' | 'privacy'): Record<string, string> => ({
-  ENV: 'staging',
-  AUTOPILOT_ENV: 'staging',
-  WORKER_ROLE: role,
-  DATABASE_URL: DB_URL,
-  WEB_ORIGIN: 'https://staging.autopilot.example',
-  ...AWS,
-  ...(role === 'general'
+export const stagingEnv = (role: 'general' | 'privacy' | 'gmail'): Record<string, string> =>
+  role === 'gmail'
     ? {
+        ENV: 'staging',
+        AUTOPILOT_ENV: 'staging',
+        WORKER_ROLE: role,
+        DATABASE_URL: DB_URL,
+        WEB_ORIGIN: 'https://staging.autopilot.example',
+        AWS_REGION: 'us-east-1',
         LLM_MODE: 'live',
         LLM_ALLOW_LIVE: '1',
         ANTHROPIC_API_KEY: fakeApiKey('anthropic'),
-        VOYAGE_API_KEY: fakeApiKey('voyage'),
-        CONTACT_KEYS: key32(7),
-        CLAMD_HOST: 'clamd.autopilot.internal',
-        CLAMD_PORT: '3310',
-        KMS_CREDENTIALS_KEY_ID: 'alias/autopilot/staging/credentials',
-        KMS_OBJECTS_KEY_ID: 'alias/autopilot/staging/objects',
-        KMS_IMPORT_KEY_ID: 'alias/autopilot/staging/import',
-        RESUME_EXTRACT_FUNCTION: 'autopilot-staging-resume-extract',
-        STRIPE_SECRET_KEY: fakeStripeKey('test'),
-        STRIPE_BILLING_HMAC_KEYS: key32(9),
-        GOOGLE_OAUTH_CLIENT_ID: 'client-0123456789',
-        GOOGLE_OAUTH_CLIENT_SECRET: fakeApiKey('google'),
-        GMAIL_REDIRECT_URI: 'https://staging.autopilot.example/v1/inbox/callback',
-        GMAIL_PUSH_TOPIC: 'projects/autopilot-staging/topics/gmail',
-        KMS_NOTIFY_KEY_ID: 'alias/autopilot/staging/notify',
-        NOTIFY_KEYS: key32(5),
-        SES_FROM_ADDRESS: 'notify@mail.staging.autopilot.example',
-        SES_CONFIGURATION_SET: 'autopilot-staging-notify',
-        NOTIFY_EVENTS_QUEUE_URL:
-          'https://sqs.us-east-1.amazonaws.com/111111111111/autopilot-staging-notify-events',
-        NOTIFY_VAPID_SECRET_ID: 'autopilot/staging/notify-vapid',
+        ...GMAIL_ENV,
       }
     : {
-        KMS_DATA_KEY_ID: 'alias/autopilot/staging/data',
-        KMS_CREDENTIALS_KEY_ID: 'alias/autopilot/staging/credentials',
-        WORKOS_API_KEY: fakeApiKey('workos'),
-        S3_TRACES_BUCKET: 'autopilot-staging-traces',
-        DELETION_LEDGER_BUCKET: 'autopilot-staging-deletion-ledger',
-        STRIPE_SECRET_KEY: fakeStripeKey('test'),
-        STRIPE_BILLING_HMAC_KEYS: key32(9),
-        BREAKGLASS_REVIEW_FUNCTION: 'autopilot-staging-breakglass-review',
-        BREAKGLASS_DB_LOG_GROUP: '/aws/rds/instance/autopilot-staging/postgresql',
-      }),
-});
+        ENV: 'staging',
+        AUTOPILOT_ENV: 'staging',
+        WORKER_ROLE: role,
+        DATABASE_URL: DB_URL,
+        WEB_ORIGIN: 'https://staging.autopilot.example',
+        ...AWS,
+        ...(role === 'general'
+          ? {
+              LLM_MODE: 'live',
+              LLM_ALLOW_LIVE: '1',
+              ANTHROPIC_API_KEY: fakeApiKey('anthropic'),
+              VOYAGE_API_KEY: fakeApiKey('voyage'),
+              CONTACT_KEYS: key32(7),
+              CLAMD_HOST: 'clamd.autopilot.internal',
+              CLAMD_PORT: '3310',
+              KMS_OBJECTS_KEY_ID: 'alias/autopilot/staging/objects',
+              KMS_IMPORT_KEY_ID: 'alias/autopilot/staging/import',
+              RESUME_EXTRACT_FUNCTION: 'autopilot-staging-resume-extract',
+              STRIPE_SECRET_KEY: fakeStripeKey('test'),
+              STRIPE_BILLING_HMAC_KEYS: key32(9),
+              KMS_NOTIFY_KEY_ID: 'alias/autopilot/staging/notify',
+              NOTIFY_KEYS: key32(5),
+              SES_FROM_ADDRESS: 'notify@mail.staging.autopilot.example',
+              SES_CONFIGURATION_SET: 'autopilot-staging-notify',
+              NOTIFY_EVENTS_QUEUE_URL:
+                'https://sqs.us-east-1.amazonaws.com/111111111111/autopilot-staging-notify-events',
+              NOTIFY_VAPID_SECRET_ID: 'autopilot/staging/notify-vapid',
+            }
+          : {
+              KMS_DATA_KEY_ID: 'alias/autopilot/staging/data',
+              KMS_CREDENTIALS_KEY_ID: 'alias/autopilot/staging/credentials',
+              WORKOS_API_KEY: fakeApiKey('workos'),
+              S3_TRACES_BUCKET: 'autopilot-staging-traces',
+              DELETION_LEDGER_BUCKET: 'autopilot-staging-deletion-ledger',
+              STRIPE_SECRET_KEY: fakeStripeKey('test'),
+              STRIPE_BILLING_HMAC_KEYS: key32(9),
+              BREAKGLASS_REVIEW_FUNCTION: 'autopilot-staging-breakglass-review',
+              BREAKGLASS_DB_LOG_GROUP: '/aws/rds/instance/autopilot-staging/postgresql',
+            }),
+      };

@@ -17,6 +17,7 @@ import {
   PRIVACY_TOPICS,
   SCHEDULED_JOB_ROLES,
   workflowAllowed,
+  WorkerRole,
   WorkerRoleError,
 } from '../workflows/roles.js';
 import { SCHEDULED_JOBS } from '@autopilot/contracts';
@@ -93,6 +94,7 @@ const WIRED_JOBS = [
   'privacy.files_sweep',
   'privacy.retention_purge',
 ];
+const GMAIL_JOBS = ['inbox.gmail_poll'];
 const GENERAL_JOBS = [
   'discovery.closed_job_sweep',
   'notify.ses_events',
@@ -104,7 +106,6 @@ const GENERAL_JOBS = [
   'discovery.dedupe',
   'match.fanout',
   'ops.metrics_snapshot',
-  'inbox.gmail_poll',
   'billing.reconcile',
   'billing.meter_report',
 ];
@@ -325,20 +326,23 @@ describe('scheduled jobs run only in their role (CO-13)', () => {
     }
     expect(entries.filter(([, r]) => r === 'general').map(([n]) => n)).toEqual(GENERAL_JOBS);
     for (const name of GENERAL_JOBS) expect(workflowAllowed('general', name), name).toBe(true);
+    expect(entries.filter(([, r]) => r === 'gmail').map(([n]) => n)).toEqual(GMAIL_JOBS);
+    for (const name of GMAIL_JOBS) expect(workflowAllowed('gmail', name), name).toBe(true);
   });
 
   it('each role refuses the other role’s jobs at boot', () => {
     for (const [name, role] of entries) {
-      const other = role === 'privacy' ? 'general' : 'privacy';
-      expect(jobAllowed(other, name), name).toBe(false);
-      expect(() => jobsForRole(other, { [name]: job })).toThrow(WorkerRoleError);
+      for (const other of WorkerRole.options.filter((r) => r !== role)) {
+        expect(jobAllowed(other, name), name).toBe(false);
+        expect(() => jobsForRole(other, { [name]: job })).toThrow(WorkerRoleError);
+      }
       expect(jobsForRole(role, { [name]: job })).toEqual({ [name]: job });
     }
     expect(jobsForRole('general', {})).toEqual({});
   });
 
   it('a job name not in the register is refused by both roles (default deny)', () => {
-    for (const role of ['general', 'privacy'] as const) {
+    for (const role of WorkerRole.options) {
       expect(jobAllowed(role, 'privacy.unlisted')).toBe(false);
       expect(jobAllowed(role, 'toString')).toBe(false);
       expect(() => jobsForRole(role, { 'privacy.unlisted': job })).toThrow(WorkerRoleError);
@@ -374,7 +378,7 @@ describe('scheduled jobs run only in their role (CO-13)', () => {
 
   it('scheduled jobs are wired only when their deps are given', () => {
     expect(Object.keys(workerScheduledJobs(full)).sort()).toEqual(
-      [...WIRED_JOBS, ...GENERAL_JOBS].sort(),
+      [...WIRED_JOBS, ...GENERAL_JOBS, ...GMAIL_JOBS].sort(),
     );
     expect(workerScheduledJobs({ data })).toEqual({});
     expect(Object.keys(roleJobs('general', workerScheduledJobs(full)))).toEqual(GENERAL_JOBS);
@@ -393,5 +397,11 @@ describe('scheduled jobs run only in their role (CO-13)', () => {
       engine: engine(),
     });
     expect([...privacy.jobs].sort()).toEqual(WIRED_JOBS);
+    const gmail = await startWorker({
+      env: { ...ENV, WORKER_ROLE: 'gmail' },
+      build: () => full,
+      engine: engine(),
+    });
+    expect([...gmail.jobs]).toEqual(GMAIL_JOBS);
   });
 });

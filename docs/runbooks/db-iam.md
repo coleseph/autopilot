@@ -8,10 +8,12 @@ Design: docs/design/T-702.md section 6.
 | api               | `autopilot_app_login`      | `autopilot_app`        |
 | workers (general) | `autopilot_worker_login`   | `autopilot_worker`     |
 | workers (privacy) | `autopilot_privacy_login`  | `autopilot_worker`     |
+| workers (gmail)   | `autopilot_gmail_login`    | `autopilot_worker`     |
 | admin             | `autopilot_support_login`  | `autopilot_support`    |
 | migrate task      | `autopilot_migrator_login` | `autopilot_migrator`   |
 
-The first four are created by migration 0057 (and given `rds_iam` where that role exists). The migrator
+The api, general, privacy and admin logins are created by migration 0057, and the gmail login by the
+CO-18 migration (`co18_gmail_login`); each is given `rds_iam` where that role exists. The migrator
 login is created once by hand.
 
 ## Service settings

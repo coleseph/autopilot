@@ -3176,6 +3176,372 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       "Type": "AWS::Logs::LogGroup",
       "UpdateReplacePolicy": "Delete",
     },
+    "ComputeGmailWorkersExecutionRoleCE049B29": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:ecs:us-east-1:111111111111:*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "ECS task execution (GmailWorkers): image pull, logs, its own secrets",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "ComputeGmailWorkersExecutionRoleDefaultPolicyD0E159DB": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+            },
+            {
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:BatchGetImage",
+                "ecr:GetDownloadUrlForLayer",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/*",
+            },
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "ComputeGmailWorkersLogs773423E2",
+                        "Arn",
+                      ],
+                    },
+                    ":*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "secretsmanager:DescribeSecret",
+                "secretsmanager:GetSecretValue",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Ref": "Secretsanthropicapikey30DB3C6A",
+                },
+                {
+                  "Ref": "Secretsgoogleoauthclient3E98DF68",
+                },
+              ],
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "secretsmanager.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysSecretsC2A8CD45",
+                  "Arn",
+                ],
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ComputeGmailWorkersExecutionRoleDefaultPolicyD0E159DB",
+        "Roles": [
+          {
+            "Ref": "ComputeGmailWorkersExecutionRoleCE049B29",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "ComputeGmailWorkersLogs773423E2": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysTelemetry16EF4CBE",
+            "Arn",
+          ],
+        },
+        "RetentionInDays": 90,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "ComputeGmailWorkersSg796A5CEC": {
+      "Properties": {
+        "GroupDescription": "Gmail workers: no ingress",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "0.0.0.0/0",
+            "Description": "HTTPS egress",
+            "FromPort": 443,
+            "IpProtocol": "tcp",
+            "ToPort": 443,
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::SecurityGroup",
+    },
+    "ComputeGmailWorkersSgtoAutopilotdevplatformDatabaseSg53052419543226E75AC9": {
+      "Properties": {
+        "Description": "Postgres",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "DatabaseSg463D33AF",
+            "GroupId",
+          ],
+        },
+        "FromPort": 5432,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeGmailWorkersSg796A5CEC",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 5432,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
+    "ComputeGmailWorkersTaskRoleB8F492E0": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:ecs:us-east-1:111111111111:*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Gmail workers: mailbox sync, undo, disconnect; opens Gmail refresh tokens only",
+        "RoleName": "autopilot-dev-gmail-workers-task",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "ComputeGmailWorkersTaskRoleDefaultPolicy011BF693": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "rds-db:connect",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
+                    {
+                      "Fn::GetAtt": [
+                        "DatabasePostgres277EF4CB",
+                        "DbiResourceId",
+                      ],
+                    },
+                    "/autopilot_gmail_login",
+                  ],
+                ],
+              },
+              "Sid": "RdsIamAuth",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:row_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:column": "enc_refresh_token",
+                  "kms:EncryptionContext:table": "gmail_connections",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysCredentials92347FCD",
+                  "Arn",
+                ],
+              },
+              "Sid": "GmailTokenOpen",
+            },
+            {
+              "Action": [
+                "cloudtrail:DeleteTrail",
+                "cloudtrail:PutEventSelectors",
+                "cloudtrail:StopLogging",
+                "cloudtrail:UpdateTrail",
+                "logs:Delete*",
+                "logs:PutRetentionPolicy",
+                "s3:BypassGovernanceRetention",
+                "s3:DeleteObject*",
+                "s3:PutBucket*",
+                "s3:PutLifecycleConfiguration",
+                "s3:PutObjectLegalHold",
+                "s3:PutObjectRetention",
+              ],
+              "Effect": "Deny",
+              "Resource": [
+                "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
+                "arn:aws:logs:us-east-1:111111111111:log-group:*",
+                {
+                  "Fn::GetAtt": [
+                    "StorageAccessLogs96FB524C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageAlbLogs52CE7A78",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageLogArchive3DBDF59D",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAccessLogs96FB524C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAlbLogs52CE7A78",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageLogArchive3DBDF59D",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "DenyLogTampering",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ComputeGmailWorkersTaskRoleDefaultPolicy011BF693",
+        "Roles": [
+          {
+            "Ref": "ComputeGmailWorkersTaskRoleB8F492E0",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
     "ComputeMigrateExecutionRole74CA64E5": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -5118,9 +5484,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Ref": "SecretscrawlkeysecretE7893AB9",
                 },
                 {
-                  "Ref": "Secretsgoogleoauthclient3E98DF68",
-                },
-                {
                   "Ref": "Secretsnotifyhmackey5666DFFE",
                 },
                 {
@@ -5298,7 +5661,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "Workers: traces, documents (read and write), resume sandbox; no user keys",
+        "Description": "Workers: traces, documents (read and write), resume sandbox; no user keys, no Gmail tokens",
         "RoleName": "autopilot-dev-workers-task",
         "Tags": [
           {
@@ -5500,27 +5863,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "ScanListVersions",
-            },
-            {
-              "Action": "kms:Decrypt",
-              "Condition": {
-                "Null": {
-                  "kms:EncryptionContext:row_id": "false",
-                  "kms:EncryptionContext:user_id": "false",
-                },
-                "StringEquals": {
-                  "kms:EncryptionContext:column": "enc_refresh_token",
-                  "kms:EncryptionContext:table": "gmail_connections",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::GetAtt": [
-                  "KeysCredentials92347FCD",
-                  "Arn",
-                ],
-              },
-              "Sid": "GmailTokenOpen",
             },
             {
               "Action": [
@@ -5821,7 +6163,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Something other than the workers or privacy workers role called Decrypt on the credentials key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected Gmail grants and follow the data key exposure playbook.",
+        "AlarmDescription": "Something other than the gmail workers or privacy workers role called Decrypt on the credentials key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected Gmail grants and follow the data key exposure playbook.",
         "AlarmName": "autopilot-dev-CredentialsKeyOtherCaller",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -5860,7 +6202,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
               {
                 "Fn::GetAtt": [
-                  "ComputeWorkersTaskRoleB74E1683",
+                  "ComputeGmailWorkersTaskRoleB8F492E0",
                   "Arn",
                 ],
               },
@@ -6485,6 +6827,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "SourceSecurityGroupId": {
           "Fn::GetAtt": [
             "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "ToPort": 5432,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "DatabaseSgfromAutopilotdevplatformComputeGmailWorkersSg48E9D53A5432AA531F1E": {
+      "Properties": {
+        "Description": "Postgres from gmail workers",
+        "FromPort": 5432,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "DatabaseSg463D33AF",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeGmailWorkersSg796A5CEC",
             "GroupId",
           ],
         },
@@ -16494,6 +16857,372 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       "Type": "AWS::Logs::LogGroup",
       "UpdateReplacePolicy": "Retain",
     },
+    "ComputeGmailWorkersExecutionRoleCE049B29": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:ecs:us-east-1:222222222222:*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "ECS task execution (GmailWorkers): image pull, logs, its own secrets",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "ComputeGmailWorkersExecutionRoleDefaultPolicyD0E159DB": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+            },
+            {
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:BatchGetImage",
+                "ecr:GetDownloadUrlForLayer",
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/*",
+            },
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "ComputeGmailWorkersLogs773423E2",
+                        "Arn",
+                      ],
+                    },
+                    ":*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "secretsmanager:DescribeSecret",
+                "secretsmanager:GetSecretValue",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Ref": "Secretsanthropicapikey30DB3C6A",
+                },
+                {
+                  "Ref": "Secretsgoogleoauthclient3E98DF68",
+                },
+              ],
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "secretsmanager.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysSecretsC2A8CD45",
+                  "Arn",
+                ],
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ComputeGmailWorkersExecutionRoleDefaultPolicyD0E159DB",
+        "Roles": [
+          {
+            "Ref": "ComputeGmailWorkersExecutionRoleCE049B29",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "ComputeGmailWorkersLogs773423E2": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysTelemetry16EF4CBE",
+            "Arn",
+          ],
+        },
+        "RetentionInDays": 90,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "ComputeGmailWorkersSg796A5CEC": {
+      "Properties": {
+        "GroupDescription": "Gmail workers: no ingress",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "0.0.0.0/0",
+            "Description": "HTTPS egress",
+            "FromPort": 443,
+            "IpProtocol": "tcp",
+            "ToPort": 443,
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "VpcId": {
+          "Ref": "NetworkVpc7FB7348F",
+        },
+      },
+      "Type": "AWS::EC2::SecurityGroup",
+    },
+    "ComputeGmailWorkersSgtoAutopilotprodplatformDatabaseSg11C0165C543299E9E817": {
+      "Properties": {
+        "Description": "Postgres",
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": [
+            "DatabaseSg463D33AF",
+            "GroupId",
+          ],
+        },
+        "FromPort": 5432,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ComputeGmailWorkersSg796A5CEC",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "ToPort": 5432,
+      },
+      "Type": "AWS::EC2::SecurityGroupEgress",
+    },
+    "ComputeGmailWorkersTaskRoleB8F492E0": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:ecs:us-east-1:222222222222:*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Gmail workers: mailbox sync, undo, disconnect; opens Gmail refresh tokens only",
+        "RoleName": "autopilot-prod-gmail-workers-task",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "ComputeGmailWorkersTaskRoleDefaultPolicy011BF693": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "rds-db:connect",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:aws:rds-db:us-east-1:222222222222:dbuser:",
+                    {
+                      "Fn::GetAtt": [
+                        "DatabasePostgres277EF4CB",
+                        "DbiResourceId",
+                      ],
+                    },
+                    "/autopilot_gmail_login",
+                  ],
+                ],
+              },
+              "Sid": "RdsIamAuth",
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "Null": {
+                  "kms:EncryptionContext:row_id": "false",
+                  "kms:EncryptionContext:user_id": "false",
+                },
+                "StringEquals": {
+                  "kms:EncryptionContext:column": "enc_refresh_token",
+                  "kms:EncryptionContext:table": "gmail_connections",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysCredentials92347FCD",
+                  "Arn",
+                ],
+              },
+              "Sid": "GmailTokenOpen",
+            },
+            {
+              "Action": [
+                "cloudtrail:DeleteTrail",
+                "cloudtrail:PutEventSelectors",
+                "cloudtrail:StopLogging",
+                "cloudtrail:UpdateTrail",
+                "logs:Delete*",
+                "logs:PutRetentionPolicy",
+                "s3:BypassGovernanceRetention",
+                "s3:DeleteObject*",
+                "s3:PutBucket*",
+                "s3:PutLifecycleConfiguration",
+                "s3:PutObjectLegalHold",
+                "s3:PutObjectRetention",
+              ],
+              "Effect": "Deny",
+              "Resource": [
+                "arn:aws:cloudtrail:us-east-1:222222222222:trail/*",
+                "arn:aws:logs:us-east-1:222222222222:log-group:*",
+                {
+                  "Fn::GetAtt": [
+                    "StorageAccessLogs96FB524C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageAlbLogs52CE7A78",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StorageLogArchive3DBDF59D",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAccessLogs96FB524C",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageAlbLogs52CE7A78",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageLogArchive3DBDF59D",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+              "Sid": "DenyLogTampering",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ComputeGmailWorkersTaskRoleDefaultPolicy011BF693",
+        "Roles": [
+          {
+            "Ref": "ComputeGmailWorkersTaskRoleB8F492E0",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
     "ComputeMigrateExecutionRole74CA64E5": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -18436,9 +19165,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Ref": "SecretscrawlkeysecretE7893AB9",
                 },
                 {
-                  "Ref": "Secretsgoogleoauthclient3E98DF68",
-                },
-                {
                   "Ref": "Secretsnotifyhmackey5666DFFE",
                 },
                 {
@@ -18616,7 +19342,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "Workers: traces, documents (read and write), resume sandbox; no user keys",
+        "Description": "Workers: traces, documents (read and write), resume sandbox; no user keys, no Gmail tokens",
         "RoleName": "autopilot-prod-workers-task",
         "Tags": [
           {
@@ -18818,27 +19544,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "ScanListVersions",
-            },
-            {
-              "Action": "kms:Decrypt",
-              "Condition": {
-                "Null": {
-                  "kms:EncryptionContext:row_id": "false",
-                  "kms:EncryptionContext:user_id": "false",
-                },
-                "StringEquals": {
-                  "kms:EncryptionContext:column": "enc_refresh_token",
-                  "kms:EncryptionContext:table": "gmail_connections",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::GetAtt": [
-                  "KeysCredentials92347FCD",
-                  "Arn",
-                ],
-              },
-              "Sid": "GmailTokenOpen",
             },
             {
               "Action": [
@@ -19139,7 +19844,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Something other than the workers or privacy workers role called Decrypt on the credentials key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected Gmail grants and follow the data key exposure playbook.",
+        "AlarmDescription": "Something other than the gmail workers or privacy workers role called Decrypt on the credentials key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected Gmail grants and follow the data key exposure playbook.",
         "AlarmName": "autopilot-prod-CredentialsKeyOtherCaller",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -19178,7 +19883,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
               {
                 "Fn::GetAtt": [
-                  "ComputeWorkersTaskRoleB74E1683",
+                  "ComputeGmailWorkersTaskRoleB8F492E0",
                   "Arn",
                 ],
               },
@@ -19812,6 +20517,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "SourceSecurityGroupId": {
           "Fn::GetAtt": [
             "ComputeApiSgAB2D61F4",
+            "GroupId",
+          ],
+        },
+        "ToPort": 5432,
+      },
+      "Type": "AWS::EC2::SecurityGroupIngress",
+    },
+    "DatabaseSgfromAutopilotprodplatformComputeGmailWorkersSg9D3FB6A15432725688DF": {
+      "Properties": {
+        "Description": "Postgres from gmail workers",
+        "FromPort": 5432,
+        "GroupId": {
+          "Fn::GetAtt": [
+            "DatabaseSg463D33AF",
+            "GroupId",
+          ],
+        },
+        "IpProtocol": "tcp",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ComputeGmailWorkersSg796A5CEC",
             "GroupId",
           ],
         },
