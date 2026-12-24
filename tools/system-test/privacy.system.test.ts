@@ -40,6 +40,17 @@ async function statusOf(call: Promise<unknown>): Promise<number> {
   return 200;
 }
 
+/** The status and error code of a refused call, or 200 and '' when it succeeds. */
+async function refusalOf(call: Promise<unknown>): Promise<string> {
+  try {
+    await call;
+  } catch (err) {
+    if (err instanceof ApiError) return `${String(err.status)} ${err.body.error.code}`;
+    throw err;
+  }
+  return '200';
+}
+
 /** Entry names and bytes of a STORE-method zip (the export writer's only method). */
 function unzip(buf: Uint8Array): Map<string, Uint8Array> {
   const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
@@ -154,10 +165,19 @@ run('journey 4: export, then deletion (T-810)', () => {
     expect(first.status).toBe('scheduled');
     expect(Date.parse(first.scheduledFor ?? '') - Date.now()).toBeGreaterThan(6 * 86_400_000);
     expect(await statusOf(otherTab?.auth.me({}) ?? Promise.resolve()), 'other browser').toBe(401);
+    // In the grace period her own session reaches only the status, cancel and auth routes.
+    expect(await refusalOf(api.profiles.list({ query: {} }))).toBe('403 pending_deletion');
+    expect(await refusalOf(api.applications.list({ query: {} }))).toBe('403 pending_deletion');
+    expect((await api.privacy.deletionStatus({})).status).toBe('scheduled');
+    expect((await api.auth.me({})).userId).toBe(dana.userId);
+    await stepUp(api);
     const cancelled = await api.privacy.cancelDeletion({});
     expect(cancelled.status).toBe('cancelled');
     expect((await api.privacy.deletionStatus({})).status).toBe('cancelled');
     expect((await api.auth.me({})).userId).toBe(dana.userId);
+    expect(await refusalOf(api.profiles.list({ query: {} })), 'cancelled: back to normal').toBe(
+      '200',
+    );
   });
 
   it('4. Dana asks again; once the grace period is over the engine deletes the account', async () => {
@@ -190,7 +210,7 @@ run('journey 4: export, then deletion (T-810)', () => {
     });
   });
 
-  it("5. Dana's rows and files are gone, her old session reads nothing, and the proof counts the objects", async () => {
+  it("5. Dana's rows and files are gone, her old session is signed out, and the proof counts the objects", async () => {
     const { s, api, userId } = need(dana);
     const users = await s.pool.query('SELECT 1 FROM users WHERE id = $1', [userId]);
     expect(users.rowCount).toBe(0);
@@ -201,10 +221,10 @@ run('journey 4: export, then deletion (T-810)', () => {
       ).toBe(0);
     expect(existsSync(join(s.objectDir, 'clean', 'users', userId)), 'clean objects').toBe(false);
     expect(existsSync(join(s.objectDir, 'clean', 'exports', userId)), 'export archive').toBe(false);
-    // Her old browser session reads nothing of hers. Ending it at deletion is the WorkOS hook's
-    // job (absent in dev); the API-side check is reported as a T-810 finding.
-    expect((await api.profiles.list({ query: {} })).items).toEqual([]);
-    expect((await api.applications.list({ query: {} })).items).toEqual([]);
+    // Her old browser session outlived the account: the principal step finds no user row, so it
+    // is a 401 and the provider session is revoked (T-810 auth fix).
+    expect(await refusalOf(api.auth.me({}))).toBe('401 unauthenticated');
+    expect(await refusalOf(api.profiles.list({ query: {} }))).toBe('401 unauthenticated');
     const proof = await s.pool.query<{ proof: { objectsDeleted?: number } | null }>(
       'SELECT proof FROM deletion_requests WHERE id = $1',
       [requestId],
