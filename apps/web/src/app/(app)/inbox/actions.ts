@@ -38,7 +38,14 @@ export async function undoAction(form: FormData): Promise<void> {
   if (!UUID.test(id)) redirect(`${PAGE}?error=invalid`);
   const res = await undoActivity(await serverDeps(), id);
   if (!res.ok) redirect(`${PAGE}?error=${res.reason}`);
-  redirect(`${PAGE}?notice=undone`);
+  // T-728: say when the application went back too, and when it stayed because it changed since.
+  const notice =
+    res.value === 'reverted'
+      ? 'undone_application'
+      : res.value === 'kept'
+        ? 'undone_kept'
+        : 'undone';
+  redirect(`${PAGE}?notice=${notice}`);
 }
 
 export async function disconnectAction(): Promise<void> {
