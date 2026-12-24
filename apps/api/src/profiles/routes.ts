@@ -25,10 +25,14 @@ function need<T>(v: T | null, what: string): T {
   return v;
 }
 
-const ctxOf = (c: { principal: Principal | null; traceId: string }): ProfileCtx => ({
-  userId: need(c.principal, 'principal').userId,
-  traceId: c.traceId,
-});
+const ctxOf = (c: { principal: Principal | null; traceId: string }): ProfileCtx => {
+  const principal = need(c.principal, 'principal');
+  return {
+    userId: principal.userId,
+    traceId: c.traceId,
+    ...(principal.sid !== undefined ? { sessionId: principal.sid } : {}),
+  };
+};
 
 /** Profile routes (docs/design/T-202.md section 9). All data access goes through deps.profiles inside the request's RLS transaction. */
 export function registerProfileRoutes(app: FastifyInstance): void {
