@@ -6,7 +6,7 @@ import { verifyAccessToken } from './extension-tokens.js';
 import { firstMismatch, readMobileStepUp } from './mobile-step-up.js';
 import { verifyMobileAccess } from './mobile-tokens.js';
 import type { AuthServices } from './services.js';
-import { clearSessionCookies, resolveWebSession } from './web-session.js';
+import { clearSessionCookies, resolveWebSession, type WebSession } from './web-session.js';
 
 const BEARER = /^Bearer ([A-Za-z0-9._-]+)$/;
 
@@ -89,6 +89,23 @@ async function mobilePrincipal(
   };
 }
 
+/** The web principal for a resolved session; optional flags appear only when set. */
+function webPrincipal(w: WebSession, status: 'active' | 'pending_deletion'): Principal {
+  return {
+    userId: w.userId,
+    audience: 'web',
+    sid: w.sid,
+    idpUserId: w.idpUserId,
+    authTime: w.authTime,
+    ...(w.csrfToken ? { csrfToken: w.csrfToken } : {}),
+    ...(w.stepUp ? { stepUp: w.stepUp } : {}),
+    ...(w.linkPending ? { linkPending: true } : {}),
+    ...(w.mobileFlow ? { mobileFlow: true as const } : {}),
+    ...(status === 'pending_deletion' ? { pendingDeletion: true } : {}),
+    ...(w.displayName === undefined ? {} : { displayName: w.displayName }),
+  };
+}
+
 export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
   return {
     async resolve(headers, out: SetCookie[] = [], ctx?: ResolveContext) {
@@ -147,20 +164,7 @@ export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
       // One primary-key read in the same step (T-810): the context cookie's uid is not proof that
       // the account still exists. A gone or disabled account ends the session everywhere.
       const status = await liveAccount(s, w.userId, { sid: w.sid, traceId, out, ctx });
-      const principal: Principal = {
-        userId: w.userId,
-        audience: 'web',
-        sid: w.sid,
-        idpUserId: w.idpUserId,
-        authTime: w.authTime,
-        ...(w.csrfToken ? { csrfToken: w.csrfToken } : {}),
-        ...(w.stepUp ? { stepUp: w.stepUp } : {}),
-        ...(w.linkPending ? { linkPending: true } : {}),
-        ...(w.mobileFlow ? { mobileFlow: true as const } : {}),
-        ...(status === 'pending_deletion' ? { pendingDeletion: true } : {}),
-        ...(w.displayName === undefined ? {} : { displayName: w.displayName }),
-      };
-      return principal;
+      return webPrincipal(w, status);
     },
 
     async pendingDeletionRefused(principal, ctx) {
