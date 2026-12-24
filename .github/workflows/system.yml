@@ -72,6 +72,8 @@ jobs:
       # storage.googleapis.com, so both are on the egress allowlist above.
       - run: pnpm exec playwright install chromium
       - name: System test (budget 10 minutes)
+        # bash with pipefail: without it the step exits with tee's 0 and a failing journey passes.
+        shell: bash
         run: |
           mkdir -p system-report
           start=$(date +%s%3N)
