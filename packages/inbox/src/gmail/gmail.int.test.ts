@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { CredentialCipher, LocalKms } from '@autopilot/crypto';
 import {
   claimOutbox,
+  createDataAccess,
   markOutboxDelivered,
   type DataAccess,
   type OutboxMessage,
@@ -78,6 +79,13 @@ const MAIL = {
 describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake Google)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
+  /**
+   * What the Gmail fleet itself runs on (CO-28): system and user transactions run as the narrow
+   * `autopilot_gmail` role (SET ROLE drops the test session's own privileges), so the whole suite
+   * below proves the group's grants and policies cover sync, undo, disconnect, purge, the poll, the
+   * outbox claim and the ledger. `data` stands in for the API, which does consent and push.
+   */
+  let workerData: DataAccess;
   const users = [randomUUID(), randomUUID(), randomUUID(), randomUUID()] as const;
   const [alice, bob, carol, dana] = users;
   const google = new FakeGoogle();
@@ -136,7 +144,7 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
   /** Delivers due gmail.* outbox messages to the worker, as the dispatcher does. */
   async function drain(): Promise<string[]> {
     const req = { scope: 'outbox_drain' as const, reason: 'test', traceId: 't' };
-    const msgs = await data.withSystemTx(req, (tx) =>
+    const msgs = await workerData.withSystemTx(req, (tx) =>
       claimOutbox(tx, 50, ['gmail.sync', 'gmail.undo', 'gmail.disconnect']),
     );
     for (const m of msgs as OutboxMessage<'gmail.sync' | 'gmail.undo' | 'gmail.disconnect'>[]) {
@@ -145,7 +153,7 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
       if (m.topic === 'gmail.undo') await worker.undo(p.userId, p.emailEventId ?? '');
       if (m.topic === 'gmail.disconnect') await worker.disconnect(p.userId, m.attempts);
     }
-    await data.withSystemTx(req, (tx) => markOutboxDelivered(tx, msgs));
+    await workerData.withSystemTx(req, (tx) => markOutboxDelivered(tx, msgs));
     return msgs.map((m) => m.topic);
   }
 
@@ -174,6 +182,12 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
     data = await loginDataAccess(tdb, 'worker', { max: 4 });
+    workerData = createDataAccess({
+      connectionString: url.href,
+      max: 4,
+      systemRole: 'autopilot_gmail',
+      userRole: 'autopilot_gmail',
+    });
     for (const [i, id] of users.entries())
       await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,
@@ -181,9 +195,9 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
         `${String(i)}@x.test`,
       ]);
     svc = connectWith();
-    const gateway = createGateway({ transport, ledger: createDbLedger(data) });
+    const gateway = createGateway({ transport, ledger: createDbLedger(workerData) });
     worker = createGmailWorker({
-      data,
+      data: workerData,
       oauth: google.oauth(),
       gmail: google.gmail(),
       opener: cipher,
@@ -194,6 +208,7 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
   });
 
   afterAll(async () => {
+    await workerData.close();
     await data.close();
     await tdb.drop();
   });
@@ -551,7 +566,7 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
   describe('no message content in any sink (AC 2, S2, TM-INB-02)', () => {
     it('Sentry: an error from a failing sync carries no content', async () => {
       const failing = createGmailWorker({
-        data,
+        data: workerData,
         oauth: google.oauth(),
         gmail: {
           ...google.gmail(),
@@ -639,7 +654,7 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
     it('purges even when Google keeps failing, after the retry budget', async () => {
       await svc.disconnect(alice);
       const flaky = createGmailWorker({
-        data,
+        data: workerData,
         oauth: {
           ...google.oauth(),
           revoke: () => Promise.reject(new GoogleHttpError(503, 'revoke')),
