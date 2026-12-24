@@ -126,6 +126,10 @@ describe('Service Connect TLS (V12.3.3)', { timeout: 60_000 }, () => {
     const deny = stmts.find((s) => s.Sid === 'DenyUseExceptServiceConnectTlsRole');
     expect(deny).toMatchObject({ Effect: 'Deny', Principal: { AWS: '*' } });
     expect(JSON.stringify(deny?.Condition)).toContain('aws:PrincipalArn');
+    // AWS service principals are not denied, so ECS and KMS grants can still rotate the secrets.
+    expect(deny?.Condition).toMatchObject({
+      BoolIfExists: { 'aws:PrincipalIsAWSService': 'false' },
+    });
     expect(JSON.stringify(deny?.Condition)).toContain('ServiceConnectTlsInfrastructureRole');
     expect(deny?.Action).toEqual(expect.arrayContaining(['kms:Decrypt', 'kms:GenerateDataKey']));
   });

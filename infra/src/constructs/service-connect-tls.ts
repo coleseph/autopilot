@@ -202,7 +202,13 @@ export class ServiceConnectTls extends Construct {
           'kms:GenerateDataKeyPairWithoutPlaintext',
         ],
         resources: ['*'],
-        conditions: { StringNotEquals: { 'aws:PrincipalArn': this.role.roleArn } },
+        // BoolIfExists keeps the deny off AWS service principals (a service calling on the role's behalf, KMS
+        // grants, service-linked roles), which would otherwise be refused and could break rotation. Callers that
+        // are not a service and not the role (every IAM role and user, root included) stay denied.
+        conditions: {
+          StringNotEquals: { 'aws:PrincipalArn': this.role.roleArn },
+          BoolIfExists: { 'aws:PrincipalIsAWSService': 'false' },
+        },
       }),
     );
 

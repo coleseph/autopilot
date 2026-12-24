@@ -63,6 +63,12 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
               "Sid": "AssumeCdkBootstrapRoles",
             },
             {
+              "Action": "secretsmanager:GetSecretValue",
+              "Effect": "Deny",
+              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
+              "Sid": "DenyServiceConnectTlsKeys",
+            },
+            {
               "Action": "ecr:GetAuthorizationToken",
               "Effect": "Allow",
               "Resource": "*",
@@ -12118,6 +12124,9 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 "kms:ReEncryptTo",
               ],
               "Condition": {
+                "BoolIfExists": {
+                  "aws:PrincipalIsAWSService": "false",
+                },
                 "StringNotEquals": {
                   "aws:PrincipalArn": {
                     "Fn::GetAtt": [
@@ -14833,6 +14842,12 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
               "Effect": "Allow",
               "Resource": "arn:aws:iam::222222222222:role/cdk-hnb659fds-*-role-222222222222-us-east-1",
               "Sid": "AssumeCdkBootstrapRoles",
+            },
+            {
+              "Action": "secretsmanager:GetSecretValue",
+              "Effect": "Deny",
+              "Resource": "arn:aws:secretsmanager:*:*:secret:ecs-sc!*",
+              "Sid": "DenyServiceConnectTlsKeys",
             },
             {
               "Action": "ecr:GetAuthorizationToken",
@@ -27216,6 +27231,9 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 "kms:ReEncryptTo",
               ],
               "Condition": {
+                "BoolIfExists": {
+                  "aws:PrincipalIsAWSService": "false",
+                },
                 "StringNotEquals": {
                   "aws:PrincipalArn": {
                     "Fn::GetAtt": [
