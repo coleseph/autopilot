@@ -11549,7 +11549,7 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "audience": { "type": "string", "enum": ["web", "extension"] },
+                    "audience": { "type": "string", "enum": ["web", "extension", "mobile"] },
                     "stepUpFresh": { "type": "boolean" },
                     "linkPending": { "type": "boolean" },
                     "displayName": { "type": "string", "minLength": 1, "maxLength": 60 }
@@ -11567,8 +11567,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "extension"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "extension", "mobile"] }
       }
     },
     "/v1/auth/sign-out": {
@@ -11978,6 +11978,177 @@
     "/v1/auth/extension/refresh": {
       "post": {
         "operationId": "auth.extension_refresh",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": { "type": "string", "minLength": 32, "maxLength": 256 }
+                },
+                "required": ["refreshToken"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": { "type": "string" },
+                    "refreshToken": { "type": "string" },
+                    "expiresIn": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["accessToken", "refreshToken", "expiresIn"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
+      }
+    },
+    "/v1/auth/mobile/pair/start": {
+      "post": {
+        "operationId": "auth.mobile_pair_start",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "codeChallenge": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+                  "redirectUri": { "type": "string", "maxLength": 200, "format": "uri" },
+                  "deviceLabel": { "type": "string", "minLength": 1, "maxLength": 80 }
+                },
+                "required": ["codeChallenge", "redirectUri", "deviceLabel"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "expiresIn": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["code", "expiresIn"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "cookieSession": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+      }
+    },
+    "/v1/auth/mobile/token": {
+      "post": {
+        "operationId": "auth.mobile_token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": { "type": "string", "minLength": 16, "maxLength": 128 },
+                  "codeVerifier": { "type": "string", "minLength": 43, "maxLength": 128 },
+                  "installationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "devicePublicJwk": {
+                    "type": "object",
+                    "properties": {
+                      "kty": { "type": "string", "const": "EC" },
+                      "crv": { "type": "string", "const": "P-256" },
+                      "x": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+                      "y": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+                    },
+                    "required": ["kty", "crv", "x", "y"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["code", "codeVerifier", "installationId", "devicePublicJwk"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": { "type": "string" },
+                    "refreshToken": { "type": "string" },
+                    "expiresIn": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["accessToken", "refreshToken", "expiresIn"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
+      }
+    },
+    "/v1/auth/mobile/refresh": {
+      "post": {
+        "operationId": "auth.mobile_refresh",
         "requestBody": {
           "required": true,
           "content": {

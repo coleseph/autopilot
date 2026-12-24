@@ -12,6 +12,10 @@ export interface LimitRule {
 export const RULES = {
   stepUpVerify: { scope: 'stepup', limit: 10, windowSeconds: 3600 },
   extensionRefresh: { scope: 'extrefresh', limit: 20, windowSeconds: 3600 },
+  /** Per user, like the extension's (T-901 T6). */
+  mobileRefresh: { scope: 'mobrefresh', limit: 20, windowSeconds: 3600 },
+  /** Per pairing: bad refresh proofs (T-901 T2b). A stolen token cannot be tried forever. */
+  mobileProof: { scope: 'mobproof', limit: 10, windowSeconds: 3600 },
   callbackFailure: { scope: 'cbfail', limit: 10, windowSeconds: 3600 },
 } as const satisfies Record<string, LimitRule>;
 

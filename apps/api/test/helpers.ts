@@ -600,7 +600,10 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
       resolve: (h): Promise<Principal | null> => {
         const user = h['x-test-user'];
         if (typeof user !== 'string') return Promise.resolve(null);
-        const audience = h['x-test-audience'] === 'extension' ? 'extension' : 'web';
+        const claimed = h['x-test-audience'];
+        const audience = claimed === 'extension' || claimed === 'mobile' ? claimed : 'web';
+        // A paired device (extension, mobile) has no web session: no sid, CSRF token or step-up.
+        if (audience !== 'web') return Promise.resolve({ userId: user, audience, pairingId: R1 });
         return Promise.resolve({
           userId: user,
           audience,

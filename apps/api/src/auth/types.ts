@@ -82,7 +82,15 @@ export type AuthEventName =
   | 'auth.extension_refresh'
   | 'auth.extension.refresh_reuse'
   | 'auth.extension.code_reuse'
-  | 'auth.extension.revoked';
+  | 'auth.extension.revoked'
+  | 'auth.mobile.paired'
+  | 'auth.mobile.pairing_replaced'
+  | 'auth.mobile_refresh'
+  | 'auth.mobile.refresh_reuse'
+  | 'auth.mobile.code_reuse'
+  | 'auth.mobile.proof_invalid'
+  | 'auth.mobile.proof_replay'
+  | 'auth.mobile.revoked';
 
 export interface AuthEvent {
   readonly name: AuthEventName;

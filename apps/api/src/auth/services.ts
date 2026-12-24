@@ -1,5 +1,5 @@
 /** Wiring record for the auth module (T-103 section 2). Built once at startup, or by tests. */
-import type { DeviceSummary } from '@autopilot/contracts';
+import type { DevicePublicJwk, DeviceSummary } from '@autopilot/contracts';
 import type { DeviceStore } from './devices.js';
 import type { ExtensionVersionGate } from './extension-version.js';
 import type { TokenSigner, TokenVerifierKeys } from './jwt.js';
@@ -42,8 +42,21 @@ export type RotateOutcome =
   | { readonly kind: 'reuse'; readonly userId: string; readonly pairingId: string }
   | { readonly kind: 'invalid' };
 
+/** Which client a pairing belongs to (T-901). Both live in extension_pairings. */
+export type PairingAudience = 'extension' | 'mobile';
+
+/** A phone's hardware key (T-901 T2b): its public JWK and RFC 7638 thumbprint. */
+export interface DeviceKey {
+  readonly jwk: DevicePublicJwk;
+  readonly thumbprint: string;
+}
+
 export interface PairingStore {
   create(input: {
+    /** Defaults to 'extension'. */
+    audience?: PairingAudience;
+    /** Required for, and only for, a mobile pairing. */
+    deviceKey?: DeviceKey;
     userId: string;
     deviceLabel: string;
     /** From the extension (T-726). Revokes the same user's older pairing of this install, atomically. */
@@ -51,12 +64,22 @@ export interface PairingStore {
     tokenHash: Uint8Array;
   }): Promise<{ pairingId: string; familyId: string; replaced: readonly string[] }>;
   rotate(input: {
+    /** The endpoint's audience: a token of another audience is invalid there. Defaults to 'extension'. */
+    audience?: PairingAudience;
     userId: string;
     presentedHash: Uint8Array;
     nextHash: Uint8Array;
     /** Bulk revocation floor: a pairing created before it cannot refresh (T-510 CO-8). */
     notBefore?: Date | null;
   }): Promise<RotateOutcome>;
+  /**
+   * The device key a mobile refresh token is bound to, or null. Reads only: no lock, no write, so
+   * a request whose proof fails leaves the token as it was (T-901 T2b).
+   */
+  deviceKey(input: {
+    userId: string;
+    presentedHash: Uint8Array;
+  }): Promise<(DeviceKey & { readonly pairingId: string }) | null>;
   list(userId: string): Promise<DeviceSummary[]>;
   /**
    * The owner check for a device route, inside the route's own user transaction (`tx`): opens no
@@ -78,8 +101,10 @@ export interface AuthServices {
   readonly secrets: AuthSecrets;
   readonly signer: TokenSigner;
   readonly verifierKeys: TokenVerifierKeys;
-  /** `iss` of extension access tokens. */
+  /** `iss` of extension access tokens, and the API's public origin; mobile tokens use `<issuer>/mobile`. */
   readonly issuer: string;
+  /** Exact claimed-HTTPS app links a mobile pairing may return to (T-901 T7). Empty: mobile pairing is off. */
+  readonly mobileRedirectUris?: readonly string[];
   /** Where the provider sends the browser back: the web app's /auth/callback, which calls the API. */
   readonly redirectUri: string;
   readonly now: Clock;
@@ -92,3 +117,5 @@ export interface AuthServices {
 }
 
 export const EXTENSION_AUDIENCE = 'autopilot-extension';
+/** `aud` of mobile access tokens (T-901 T1). */
+export const MOBILE_AUDIENCE = 'autopilot-mobile';

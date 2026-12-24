@@ -57,6 +57,33 @@ const WebhookSecrets = z
   .regex(/^whsec_[A-Za-z0-9]{16,}(,whsec_[A-Za-z0-9]{16,})?$/)
   .transform((raw) => raw.split(','));
 
+/**
+ * T-901 T7: exact claimed-HTTPS app links a mobile pairing may return to, comma separated. HTTPS
+ * only, no custom schemes, no query or fragment, at most 8. Unset: mobile pairing is refused.
+ */
+const MobileRedirectUris = z
+  .string()
+  .transform((raw) =>
+    raw
+      .split(',')
+      .map((u) => u.trim())
+      .filter(Boolean),
+  )
+  .pipe(
+    z
+      .array(
+        z
+          .url({ protocol: /^https$/ })
+          .max(200)
+          .refine((u) => {
+            const p = new URL(u);
+            return !p.search && !p.hash && !p.username && !p.password && p.href === u;
+          }, 'must be an exact https URL with no query, fragment or credentials'),
+      )
+      .min(1)
+      .max(8),
+  );
+
 export const BootSchema = ConfigSchema.extend({
   /** Must equal AUTOPILOT_ENV (the deployment signal the submit guard reads); checked below. */
   AUTOPILOT_ENV: z.enum(['dev', 'test', 'staging', 'prod']).optional(),
@@ -77,6 +104,7 @@ export const BootSchema = ConfigSchema.extend({
 
   /** Public origin of this API; the `iss` of extension tokens. */
   API_ORIGIN: z.url(),
+  MOBILE_REDIRECT_URIS: optional(MobileRedirectUris),
 
   AUTH_PROVIDER: z.enum(['workos', 'fake']).default('workos'),
   /** Dev and test only, with AUTH_PROVIDER=fake: sign in as this user with no hosted page (dev:stack). */
