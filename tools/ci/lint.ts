@@ -164,6 +164,12 @@ async function main(): Promise<void> {
     if (base) errors.push(...budgetRegressions(base, budget));
   }
   if (process.env.LINT_BUDGET_WRITE === '1') {
+    if (process.env.CI !== undefined) {
+      console.error(
+        'lint budget: LINT_BUDGET_WRITE rewrites the budget and is refused when CI is set',
+      );
+      process.exit(1);
+    }
     writeFileSync(
       BUDGET_FILE,
       `${JSON.stringify({ warnings: Object.fromEntries(Object.entries(counts).sort()) }, null, 2)}\n`,
