@@ -1,6 +1,6 @@
 /** Typed helpers over the AuditSink (T-103 section 8, ASVS V16.3.1). */
 import type { AuditSink, AuthEvent } from './types.js';
-import { DEVICE_BROWSER_NAMES, DEVICE_OS_NAMES } from '@autopilot/contracts';
+import { auditPrefix, DEVICE_BROWSER_NAMES, DEVICE_OS_NAMES } from '@autopilot/contracts';
 import { deviceBrowser, deviceOs } from './devices.js';
 
 /** Collects events for tests and local dev. */
@@ -27,9 +27,7 @@ export function eventLeaksSecret(event: AuthEvent): boolean {
 
 /** Coarse IP prefix: /24 for IPv4, /48 for IPv6 (S2). */
 export function ipPrefix(ip: string): string {
-  if (ip.includes(':')) return `${ip.split(':').slice(0, 3).join(':')}::/48`;
-  const [a, b, c] = ip.split('.');
-  return a && b && c ? `${a}.${b}.${c}.0/24` : 'unknown';
+  return auditPrefix(ip) || 'unknown';
 }
 
 /** "Chrome on macOS" style label; never the raw user agent. */
