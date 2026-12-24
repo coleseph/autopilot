@@ -21,7 +21,7 @@ describe.skipIf(DATABASE_URL === undefined)('privacy service (T-210)', () => {
     createPrivacyService({
       data,
       now: () => t0,
-      revokeSessions: (id) => {
+      revokeSessions: ({ userId: id }) => {
         revoked.push(id);
         return Promise.resolve();
       },

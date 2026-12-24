@@ -40,6 +40,27 @@ describe('cancelling a deletion after every session was revoked', () => {
     expect(cancel.json<{ status: string }>().status).toBe('cancelled');
   });
 
+  it('T-803: the request names the session it came from, so that one can stay', async () => {
+    const seen: (string | null | undefined)[] = [];
+    const privacy: PrivacyService = {
+      ...fakePrivacy,
+      requestDeletion: (_userId, keepSessionId) => {
+        seen.push(keepSessionId);
+        return Promise.resolve({ status: 'scheduled', requestedAt: null, scheduledFor: null });
+      },
+    };
+    const stack = await makeStack({ privacy });
+    const jar = new Jar();
+    await signInWithStepUp(stack, jar, person());
+    const res = await request(stack, jar, 'POST', '/v1/privacy/deletion', {
+      body: { confirm: 'DELETE' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(seen).toHaveLength(1);
+    expect(typeof seen[0]).toBe('string');
+    expect([...stack.auth.provider.sessions.keys()]).toContain(seen[0]);
+  });
+
   it('cancel and request without a fresh step-up are refused', async () => {
     const stack = await makeStack();
     const jar = new Jar();
