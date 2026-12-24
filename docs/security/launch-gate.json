@@ -62,7 +62,7 @@
       "title": "DEK unwrap isolated to a privacy worker role"
     },
     "G12": {
-      "blocking": 9,
+      "blocking": 8,
       "excepted": false,
       "ok": false,
       "title": "Review carry-overs closed"
