@@ -134,13 +134,22 @@ export class MemoryPairings implements PairingStore {
     presentedHash: Uint8Array;
     nextHash: Uint8Array;
     notBefore?: Date | null;
+    lateRetry?: { readonly windowMs: number; readonly maxPerWindow: number };
   }): Promise<RotateOutcome> {
     const t = this.now();
     const audience = input.audience ?? 'extension';
     const hash = Buffer.from(input.presentedHash).toString('hex');
     const row = this.rows.find((r) => r.hash === hash && r.userId === input.userId);
-    if (!row || row.revokedAt !== undefined || audienceOf(row) !== audience)
+    if (!row || audienceOf(row) !== audience) return Promise.resolve({ kind: 'invalid' });
+    const family = this.rows.filter((r) => r.familyId === row.familyId);
+    if (row.revokedAt !== undefined) {
+      // T-910: a successor a late retry revoked, presented again, means a second holder.
+      if (input.lateRetry && row.usedAt === undefined && family.some((r) => !r.revokedAt)) {
+        for (const r of family) r.revokedAt ??= t;
+        return Promise.resolve({ kind: 'reuse', userId: row.userId, pairingId: row.pairingId });
+      }
       return Promise.resolve({ kind: 'invalid' });
+    }
     if (row.expiresAt <= t || t - row.createdAt > REFRESH_LIMITS_MS[audience].idleMs)
       return Promise.resolve({ kind: 'invalid' });
     // Bulk revocation floor (T-510 CO-8): the pairing started with its family's first row.
@@ -165,12 +174,39 @@ export class MemoryPairings implements PairingStore {
         successor(SIBLING_TTL_MS);
         return Promise.resolve({ kind: 'ok', ...ref });
       }
-      for (const r of this.rows) if (r.familyId === row.familyId) r.revokedAt ??= t;
+      const gap = this.lateRetry(row, family, t, input.lateRetry);
+      if (gap !== null) {
+        successor(null);
+        return Promise.resolve({ kind: 'ok', ...ref, lateRetryGapMs: gap });
+      }
+      for (const r of family) r.revokedAt ??= t;
       return Promise.resolve({ kind: 'reuse', userId: row.userId, pairingId: row.pairingId });
     }
     row.usedAt = t;
     successor(null);
     return Promise.resolve({ kind: 'ok', ...ref });
+  }
+
+  /** The T-910 late retry, as in packages/db rotateRefreshToken: the gap, or null for a reuse. */
+  private lateRetry(
+    row: { readonly usedAt?: number },
+    family: { usedAt?: number; revokedAt?: number }[],
+    t: number,
+    policy: { readonly windowMs: number; readonly maxPerWindow: number } | undefined,
+  ): number | null {
+    const usedAt = row.usedAt;
+    if (!policy || usedAt === undefined || t - usedAt > policy.windowMs) return null;
+    if (family.some((r) => r !== row && r.usedAt !== undefined && r.usedAt >= usedAt)) return null;
+    const earlier = new Set(
+      family.flatMap((r) =>
+        r.usedAt === undefined && r.revokedAt !== undefined && r.revokedAt > t - policy.windowMs
+          ? [r.revokedAt]
+          : [],
+      ),
+    );
+    if (earlier.size >= policy.maxPerWindow) return null;
+    for (const r of family) if (r.usedAt === undefined) r.revokedAt ??= t;
+    return t - usedAt;
   }
 
   deviceKey(input: {
