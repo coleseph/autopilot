@@ -96,7 +96,14 @@ export const METRIC_EVENTS = {
   crawlBudgetUnavailable: 'crawl.budget_unavailable',
   /** T-714 §6.4: a host's use of its hourly cap (`ratio`, 0..1) by `hostClass`, after each start. */
   crawlHostBudgetUsed: 'crawl.host.budget_used',
+  /** T-713 section 6: open jobs waiting for the model, per pass; `level` is pending or basic. */
+  enrichBacklog: 'enrich.backlog',
+  /** T-713 section 6: a route's forecast daily spend (`forecastMicros`) and its share of the limit (`ratio`). */
+  spendForecast: 'llm.route.spend_forecast',
 } as const;
+
+/** T-713 section 6: alarm when a route's forecast stays above this share of its limit for 3 passes. */
+export const SPEND_FORECAST_ALARM_RATIO = 0.8;
 
 /**
  * The scheduler checks for stale jobs every minute in every worker task. When no check line
@@ -185,6 +192,11 @@ export const OPS_ALARMS = {
   workflowFailuresMinutes: 15,
   llmBudgetRefusals: 50,
   llmBudgetRefusalsMinutes: 60,
+  /** T-716 scanner: 3 failed scan attempts (clamd or object store) in 15 minutes. */
+  scanFailures: 3,
+  scanFailuresMinutes: 15,
+  /** T-716 scanner: clamd's signature database is older than a day (freshclam has stopped). */
+  scannerSignatureStaleSeconds: 86_400,
 } as const;
 
 /**
@@ -198,6 +210,8 @@ export const T718_ALARM_IDS = [
   'review-backlog-old',
   'workflow-failures',
   'llm-refusals-high',
+  'scan-failures',
+  'scanner-signature-stale',
   'api-latency-standard',
   'api-latency-llm',
   ...BURN_SLOS.flatMap((slo) => BURN_WINDOWS.map((w) => `slo-${slo}-burn-${w.severity}`)),
@@ -216,4 +230,6 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'review.backlog_oldest_seconds': [[]],
   'workflow.runs': [['outcome', 'workflow'], ['outcome']],
   'llm.calls': [['model', 'outcome'], ['outcome']],
+  'files.scans': [['outcome']],
+  'scanner.signature_age_seconds': [[]],
 };

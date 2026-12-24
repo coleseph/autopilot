@@ -354,3 +354,52 @@ export async function markBasicForUpgrade(
     RETURNING id`);
   return res.rows.map((r) => r.id);
 }
+
+export interface EnrichBacklog {
+  /** Open jobs waiting for their first enrichment pass. */
+  readonly pending: number;
+  /** Open basic jobs whose title an active profile targets (waiting for the model). */
+  readonly basicInDemand: number;
+  /** Open jobs written at either level, and the full ones among them (the demand share). */
+  readonly done: number;
+  readonly full: number;
+}
+
+const count = (v: unknown): number => Math.max(0, Number(v ?? 0));
+
+/** Counts for the backlog metric and the spend forecast (design section 6). Titles are ids only. */
+export async function enrichBacklog(
+  tx: Tx,
+  demandTitleIds: readonly string[],
+): Promise<EnrichBacklog> {
+  const res = await tx.execute<{
+    pending: string;
+    basic_in_demand: string;
+    done: string;
+    full: string;
+  }>(sql`
+    SELECT count(*) FILTER (WHERE enrich_status = 'pending') AS pending,
+           count(*) FILTER (WHERE enrich_status = 'done' AND enrich_level = 'basic'
+             AND title_id IN (SELECT jsonb_array_elements_text(${JSON.stringify(demandTitleIds)}::jsonb)::uuid))
+             AS basic_in_demand,
+           count(*) FILTER (WHERE enrich_status = 'done') AS done,
+           count(*) FILTER (WHERE enrich_status = 'done' AND enrich_level = 'full') AS full
+      FROM jobs WHERE closed_at IS NULL`);
+  const r = res.rows[0];
+  return {
+    pending: count(r?.pending),
+    basicInDemand: count(r?.basic_in_demand),
+    done: count(r?.done),
+    full: count(r?.full),
+  };
+}
+
+/** Mean model cost of one enrichment written in the last `days` days, or null when none cost anything. */
+export async function meanEnrichmentCostMicros(tx: Tx, days: number): Promise<number | null> {
+  const d = Math.min(Math.max(Math.trunc(days), 1), 90);
+  const res = await tx.execute<{ mean: string | null }>(sql`
+    SELECT avg(cost_usd_micros) AS mean FROM job_enrichments
+     WHERE cost_usd_micros > 0 AND created_at > now() - make_interval(days => ${d})`);
+  const m = res.rows[0]?.mean;
+  return m === null || m === undefined ? null : Math.ceil(Number(m));
+}

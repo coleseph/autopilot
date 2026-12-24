@@ -228,8 +228,14 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
     traceId: string,
   ): Promise<IntentDecision> {
     const token = tokenOf(authorization);
-    // KMS is I/O: fetch the key before the transaction (the plan decrypt needs it).
-    const key = await opts.keys.get(token.userId);
+    // The user id in the token is a claim until the attempt row confirms it. KMS is I/O, so the key
+    // is fetched before the transaction (the plan decrypt needs it), but only for the verified
+    // attempt's user, never for an unchecked claim (CO-19, TM-KEY-02).
+    const verified = await opts.db.withUserTx(token.userId, (t) =>
+      peekAttempt(db(t), token, 'bundle_served'),
+    );
+    if (verified === null) throw unauthorized();
+    const key = await opts.keys.get(verified.userId);
     return opts.db.withUserTx(token.userId, async (t) => {
       const tx = db(t);
       const attempt = await peekAttempt(tx, token, 'bundle_served');
@@ -294,8 +300,15 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
     traceId: string,
   ): Promise<void> {
     const token = tokenOf(authorization);
-    // The data key is I/O: fetch it before the transaction. Only a submit needs it (snapshot).
-    const key = body.outcome === 'submitted' ? await opts.keys.get(token.userId) : null;
+    // The data key is I/O: fetch it before the transaction. Only a submit needs it (snapshot), and
+    // only one that passed the click gate: the token's user id is a claim until the attempt row
+    // confirms it, so no key is requested for an unverified token (CO-19, TM-KEY-02). A submit
+    // report without that attempt state is stored as an anomaly below and needs no key.
+    const gate =
+      body.outcome === 'submitted'
+        ? await opts.db.withUserTx(token.userId, (t) => peekAttempt(db(t), token, 'submit_intent'))
+        : null;
+    const key = gate === null ? null : await opts.keys.get(gate.userId);
     await opts.db.withUserTx(token.userId, async (t) => {
       const tx = db(t);
       // A "submitted" report is believed only after the click gate passed for this attempt.
@@ -324,7 +337,10 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
           action: 'application.submit.anomaly',
           target: { type: 'application', id: settled.applicationId },
         });
-      if (stored.outcome !== 'submitted' || key === null) return;
+      if (stored.outcome !== 'submitted') return;
+      // The gate opened after the pre-check above (a concurrent click): no key was fetched, so
+      // the snapshot cannot be written. Roll back and let the runner report again.
+      if (key === null) throw new AppError('conflict', 'Try again');
       const app = await loadAutoApplication(tx, settled.userId, settled.applicationId);
       await snapshotSubmittedApplication(
         tx,

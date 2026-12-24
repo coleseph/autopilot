@@ -104,6 +104,8 @@ export async function loadQueueCandidates(
         AND m.score IS NOT NULL AND j.closed_at IS NULL ${afterClause}
         AND NOT EXISTS (SELECT 1 FROM applications a2
                         WHERE a2.user_id = ${userId} AND a2.job_id = m.job_id)
+        AND NOT EXISTS (SELECT 1 FROM posting_reports r
+                        WHERE r.user_id = ${userId} AND r.job_id = m.job_id)
       ORDER BY m.score DESC, m.job_id
       LIMIT ${max}
     )

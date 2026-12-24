@@ -1126,6 +1126,20 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
     }
   });
 
+  it('T-713: each paced route alarms when its spend forecast stays over 80% for 3 passes', () => {
+    for (const route of ['extractRequirements', 'extractKnockouts']) {
+      t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        AlarmName: `autopilot-prod-spend-forecast-high-${route}`,
+        MetricName: 'SpendForecastRatio',
+        Dimensions: [{ Name: 'Route', Value: route }],
+        Threshold: 0.8,
+        EvaluationPeriods: 3,
+        Period: 900,
+        AlarmActions: Match.anyValue(),
+      });
+    }
+  });
+
   it('the KV key secret is injected into the API only', () => {
     expect(SECRETS_BY_SERVICE.api).toContain('kv-key-secret');
     expect(SECRETS_BY_SERVICE.workers).not.toContain('kv-key-secret');
