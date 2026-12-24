@@ -29,7 +29,7 @@ jobs:
       - name: Scan main against the SLA
         id: sla
         run: |
-          osv-scanner scan source --lockfile pnpm-lock.yaml --config osv-scanner.toml --format json --output osv-report.json || true
+          bash tools/ci/osv-scan.sh osv-report.json
           if node --experimental-strip-types tools/ci/osv-sla.ts osv-report.json; then echo "breach=false" >> "$GITHUB_OUTPUT"; else echo "breach=true" >> "$GITHUB_OUTPUT"; fi
       - name: Open or update one issue per breach
         if: steps.sla.outputs.breach == 'true'
@@ -92,6 +92,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         if: env.STRIPE_TEST_SECRET_KEY != ''
+      - name: Say so when the suite does not run
+        if: env.STRIPE_TEST_SECRET_KEY == ''
+        run: echo "::warning::The Stripe suite did not run - the STRIPE_TEST_SECRET_KEY secret is not set."
       - name: Stripe test-mode suite
         if: env.STRIPE_TEST_SECRET_KEY != ''
         run: pnpm exec vitest run --project unit packages/billing/src/stripe.live.test.ts
