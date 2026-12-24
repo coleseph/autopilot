@@ -30,6 +30,7 @@ export const DEFINER_GATES = [
   'app.ops_metrics',
   'app.email_fingerprint',
   'app.audit_export',
+  'app.account_flags',
 ] as const;
 
 /**
