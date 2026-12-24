@@ -97,7 +97,10 @@ export type AuthEventName =
   | 'auth.mobile.refresh_retry'
   | 'auth.mobile.revoked'
   | 'auth.mobile.step_up'
-  | 'auth.mobile.step_up_mismatch';
+  | 'auth.mobile.step_up_mismatch'
+  | 'auth.mobile.flow_session_ended'
+  | 'auth.mobile.flow_session_kept'
+  | 'auth.mobile.flow_session_end_failed';
 
 export interface AuthEvent {
   readonly name: AuthEventName;

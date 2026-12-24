@@ -34,7 +34,9 @@ describe('T-510 ASVS logout evidence', () => {
     expect(shell.match(/<AccountActions \/>/gu)?.length).toBe(3);
 
     // No page outside (app) reads the session: they are public (login, auth callback, opt-out,
-    // published sites, health), so none of them can be a signed-in page without Sign out.
+    // published sites, health), so none of them can be a signed-in page without Sign out. The one
+    // exception is the phone hand-off (T-902): its actions read the session, and both of its cards
+    // carry Sign out.
     const outside = sources(appDir).filter(
       (f) => !relative(appDir, f).split(sep).includes('(app)'),
     );
@@ -42,6 +44,12 @@ describe('T-510 ASVS logout evidence', () => {
     const reading = outside.filter((f) =>
       /\b(requireSession|getSession)\b/u.test(readFileSync(f, 'utf8')),
     );
-    expect(reading.map((f) => relative(appDir, f))).toEqual([]);
+    expect(reading.map((f) => relative(appDir, f))).toEqual([join('m', 'actions.ts')]);
+    const handoff = read('../app/m/handoff-client.tsx');
+    for (const card of ['PairCard', 'StepUpCard']) {
+      const body =
+        new RegExp(`function ${card}\\([\\s\\S]*?\\n\\}\\n`, 'u').exec(handoff)?.[0] ?? '';
+      expect(body, card).toContain('<SignOutButton />');
+    }
   });
 });

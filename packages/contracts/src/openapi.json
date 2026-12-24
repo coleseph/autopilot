@@ -11778,6 +11778,12 @@
             "in": "query",
             "required": false,
             "schema": { "type": "string", "enum": ["true"] }
+          },
+          {
+            "name": "flow",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["mobile"] }
           }
         ],
         "responses": {

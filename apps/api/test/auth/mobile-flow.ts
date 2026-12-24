@@ -123,7 +123,9 @@ export const startTicket = async (stack: Stack, tokens: Tokens, verifier: string
   expect(expiresIn).toBe(120);
   const u = new URL(url);
   expect(u.pathname).toBe('/m/step-up');
-  return u.searchParams.get('t') ?? '';
+  // T-902: only in the fragment, never the query the web server would log.
+  expect(u.search).toBe('');
+  return new URLSearchParams(u.hash.slice(1)).get('t') ?? '';
 };
 
 /** The browser part: step up on the web, then trade the ticket for a code. */
