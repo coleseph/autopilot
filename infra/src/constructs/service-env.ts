@@ -60,9 +60,15 @@ export interface EnvInputs {
   readonly notifyKeyArn: string;
   /**
    * The shared KV store (T-709 cache, wired into the API by T-810): its TLS endpoint, the cache name
-   * IAM tokens are minted for, and the API's own cache user (limited to `ap:` keys).
+   * IAM tokens are minted for, the API's own cache user (limited to `ap:` keys), and the general
+   * workers' cache user (limited to `crawl:` keys, the shared crawl budget).
    */
-  readonly kv: { readonly endpoint: string; readonly cacheName: string; readonly apiUser: string };
+  readonly kv: {
+    readonly endpoint: string;
+    readonly cacheName: string;
+    readonly apiUser: string;
+    readonly workersUser: string;
+  };
   /**
    * Notification email and push (T-717 part 5c): `NotifyMail.workerEnvironment()`, present only when
    * the environment has a mail stack. The workers' notify settings are all or nothing (a partial
@@ -154,6 +160,11 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         // T-716: only the workers scan uploads, so only they know where clamd is.
         CLAMD_HOST: SCANNER_INTERNAL_HOST,
         CLAMD_PORT: String(CLAMD_PORT),
+        // T-714/T-810: board crawling's shared per-host budget, IAM over TLS as the workers' own
+        // cache user on `crawl:` keys. Without it discovery stays off (never a per-task budget).
+        CRAWL_KV_URL: `rediss://${i.kv.endpoint}`,
+        CRAWL_KV_USER: i.kv.workersUser,
+        CRAWL_KV_CACHE_NAME: i.kv.cacheName,
         ...(i.notify === undefined ? {} : { KMS_NOTIFY_KEY_ID: i.notifyKeyArn, ...i.notify }),
         // Outside prod the senders refuse everyone not listed; unset lists mean nobody (#351).
         ...(i.notify === undefined || env === 'prod'
@@ -274,6 +285,8 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('contact-keys', 'CONTACT_KEYS'),
     field('stripe-secret-key', 'STRIPE_SECRET_KEY'),
     field('stripe-billing-hmac-key', 'STRIPE_BILLING_HMAC_KEYS'),
+    // T-810: the crawl budget's key HMAC (never kv-key-secret, which stays with the API).
+    field('crawl-key-secret', 'CRAWL_KV_KEY_SECRET'),
   ],
   privacyWorkers: [
     field('workos-api-key', 'WORKOS_API_KEY'),
