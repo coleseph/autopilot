@@ -411,16 +411,19 @@ export class Observability extends Construct {
     });
     alarm('alb-5xx', alb5xx, { threshold: 10, description: 'Load balancer is returning 5xx' });
 
-    const queueAge = new cw.Metric({
-      namespace: NS.workers,
-      metricName: 'OldestAgeSeconds',
+    // The oldest due outbox row, from ops.metrics_snapshot (EMF). The log-filter metric this alarm used
+    // to watch (queue.depth) is published by nothing, so it never fired. The snapshot always reports a
+    // value, so missing data means the job stopped and counts as breaching.
+    const queueAge = emfMetric('outbox.oldest_pending_seconds', {
       statistic: 'Maximum',
-      period: Duration.minutes(5),
+      minutes: 5,
     });
     alarm('queue-stuck', queueAge, {
       threshold: QUEUE_STUCK_SECONDS,
       periods: 2,
-      description: 'The oldest queued job has waited too long (queue stuck)',
+      missing: cw.TreatMissingData.BREACHING,
+      description:
+        'The oldest due outbox row has waited too long, or the snapshot stopped reporting (queue stuck)',
     });
 
     const outboxDead = new cw.Metric({
