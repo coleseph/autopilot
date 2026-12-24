@@ -35,10 +35,24 @@ const resources = (s: Statement): string[] =>
 // The first Template.fromStack synthesizes the whole app, which takes longer than 5 s on CI runners.
 describe.each(['dev', 'prod'] as const)('%s deploy role', { timeout: 60_000 }, (env) => {
   it('has no action wildcard and allows only', () => {
-    for (const s of statements(env)) {
+    for (const s of statements(env).filter((x) => x.Sid !== 'DenyServiceConnectTlsKeys')) {
       expect(s.Effect).toBe('Allow');
       for (const a of actions(s)) expect(a, a).not.toMatch(/\*/);
     }
+  });
+
+  it('never reads the Service Connect TLS key secrets (V12.3.3)', () => {
+    const [policy] = Object.values(
+      Template.fromStack(built.stacks[env].ci).findResources('AWS::IAM::ManagedPolicy'),
+    );
+    const doc = (policy as { Properties: { PolicyDocument: { Statement: Statement[] } } })
+      .Properties.PolicyDocument.Statement;
+    expect(doc).toHaveLength(1);
+    expect(doc[0]?.Effect).toBe('Deny');
+    expect(actions(doc[0] as Statement)).toEqual(['secretsmanager:GetSecretValue']);
+    expect(resources(doc[0] as Statement)).toEqual([
+      '"arn:aws:secretsmanager:*:*:secret:ecs-sc!*"',
+    ]);
   });
 
   it('pushes only to the six autopilot repositories of its own account', () => {
