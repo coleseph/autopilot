@@ -28,3 +28,9 @@ def test_prefix_is_exact_so_t_40_is_not_t_409():
 def test_roadmap_headings_are_found():
     ids = [i for i, _ in status.roadmap_items(status.ROADMAP.read_text(encoding="utf-8"))]
     assert "T-727" in ids and len(ids) > 100
+
+
+def test_mobile_items_are_reported(capsys):
+    assert status.main(["T-901", "T-727"]) == 0
+    out = capsys.readouterr().out
+    assert "T-901" in out and "T-727" in out
