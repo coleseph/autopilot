@@ -38,12 +38,15 @@ export const SECRET_NAMES = [
   'AUTH_COUNTER_KEY',
   'LOCAL_KMS_SEED',
   'CONTACT_KEYS',
+  /** T-802: the web signs the visitor address with it and the API verifies (`1:<base64>`). */
+  'CLIENT_ASSERTION_KEYS',
 ] as const;
 type Secrets = Record<(typeof SECRET_NAMES)[number], string>;
 
 function freshSecret(name: (typeof SECRET_NAMES)[number]): string {
   if (name === 'LOCAL_KMS_SEED') return randomBytes(32).toString('base64');
-  if (name === 'CONTACT_KEYS') return `1:${randomBytes(32).toString('base64')}`;
+  if (name === 'CONTACT_KEYS' || name === 'CLIENT_ASSERTION_KEYS')
+    return `1:${randomBytes(32).toString('base64')}`;
   return randomBytes(36).toString('base64url');
 }
 
@@ -135,6 +138,7 @@ export function stackSpecs(databaseUrl: string, secrets: Secrets): ProcessSpec[]
         AUTH_CONTEXT_KEY: secrets.AUTH_CONTEXT_KEY,
         AUTH_REFRESH_PEPPER: secrets.AUTH_REFRESH_PEPPER,
         AUTH_COUNTER_KEY: secrets.AUTH_COUNTER_KEY,
+        CLIENT_ASSERTION_KEYS: secrets.CLIENT_ASSERTION_KEYS,
       },
       ready: `http://127.0.0.1:${PORTS.api}/readyz`,
       stage: 1,
@@ -157,6 +161,7 @@ export function stackSpecs(databaseUrl: string, secrets: Secrets): ProcessSpec[]
       env: {
         API_INTERNAL_ORIGIN: `http://127.0.0.1:${PORTS.api}`,
         NEXT_PUBLIC_API_ORIGIN: API,
+        CLIENT_ASSERTION_KEYS: secrets.CLIENT_ASSERTION_KEYS,
         NEXT_TELEMETRY_DISABLED: '1',
       },
       ready: `${WEB}/login`,
@@ -222,11 +227,17 @@ export const cookieHeader = (jar: Map<string, string>) =>
   [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
 
 /** Signs in through the web app like a browser; returns the cookie jar (session and CSRF). */
-export async function signInThroughWeb(web = WEB): Promise<Map<string, string>> {
+export async function signInThroughWeb(
+  web = WEB,
+  extraHeaders: Record<string, string> = {},
+): Promise<Map<string, string>> {
   const jar = new Map<string, string>();
   let url = `${web}/auth/login`;
   for (let hop = 0; hop < 5; hop++) {
-    const res = await fetch(url, { headers: { cookie: cookieHeader(jar) }, redirect: 'manual' });
+    const res = await fetch(url, {
+      headers: { ...extraHeaders, cookie: cookieHeader(jar) },
+      redirect: 'manual',
+    });
     absorb(jar, res);
     const next = res.headers.get('location');
     if (res.status < 300 || res.status >= 400 || next === null) break;

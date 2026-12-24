@@ -265,7 +265,7 @@ export function loadBootConfig(env: RawEnv = process.env): BootConfig {
 
 /** The HTTP subset buildApp needs. */
 export function httpConfig(cfg: BootConfig): Config {
-  return ConfigSchema.parse({
+  const http = ConfigSchema.parse({
     ENV: cfg.ENV,
     HOST: cfg.HOST,
     PORT: String(cfg.PORT),
@@ -273,4 +273,8 @@ export function httpConfig(cfg: BootConfig): Config {
     WEB_ORIGIN: cfg.WEB_ORIGIN,
     EXTENSION_ORIGIN: cfg.EXTENSION_ORIGIN,
   });
+  // Already parsed by the boot config; the HTTP app verifies the web's client assertions with them (T-802).
+  return cfg.CLIENT_ASSERTION_KEYS === undefined
+    ? http
+    : { ...http, CLIENT_ASSERTION_KEYS: cfg.CLIENT_ASSERTION_KEYS };
 }
