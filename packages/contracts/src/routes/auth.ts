@@ -69,6 +69,9 @@ export const authMe = defineContract({
     aiAllowed: z.boolean(),
   }),
   auth: { kind: 'authenticated', audiences: ['web', 'extension', 'mobile'] },
+  // externalIo (T-103, #493): the auth stores open their own transactions, so no route transaction
+  // may be open around the handler. It reads the AI consent answer in its own short transaction.
+  externalIo: true,
   // Its own class (T-801): the web server looks the session up on every page render and action.
   rateLimit: 'session',
 });

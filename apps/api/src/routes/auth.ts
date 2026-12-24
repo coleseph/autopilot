@@ -246,11 +246,14 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       const p = ctx.principal;
       const fresh = (t: number | undefined) =>
         t !== undefined && Math.floor(s().now() / 1000) - t <= STEP_UP_MAX_AGE_S;
-      // AI consent (T-924 D6): one indexed read of the user's own row, in the request transaction.
+      // AI consent (T-924 D6): one indexed read of the user's own row, in its own short transaction
+      // (the route is externalIo, so no request transaction is open and nothing nests).
       const consent =
-        ctx.tx === null || p === null
+        p === null
           ? { ask: true, answer: null, version: AI_CONSENT_VERSION, allowed: false }
-          : await app.autopilot.aiConsent.status(ctx.tx, p.userId);
+          : await app.autopilot.db.withUserTx(p.userId, (tx) =>
+              app.autopilot.aiConsent.status(tx, p.userId),
+            );
       return {
         userId: p?.userId ?? '',
         audience: p?.audience ?? 'web',
