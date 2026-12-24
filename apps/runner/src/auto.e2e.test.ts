@@ -184,6 +184,18 @@ describe('prod request pin', () => {
     expect(prodRequestAllowed('https://greenhouse.io.evil.example/', host)).toBe(false);
     expect(prodRequestAllowed('not a url', host)).toBe(false);
   });
+
+  it('CO-17: allows only the target vendor exact hosts and the shared assets', () => {
+    const host = 'boards.greenhouse.io';
+    expect(prodRequestAllowed('https://boards-api.greenhouse.io/v1/x', host)).toBe(true);
+    expect(prodRequestAllowed('https://fonts.gstatic.com/a.woff2', host)).toBe(true);
+    // Another vendor, an unlisted vendor subdomain, a lookalike: all refused.
+    expect(prodRequestAllowed('https://jobs.lever.co/acme', host)).toBe(false);
+    expect(prodRequestAllowed('https://cdn.greenhouse.io/x.js', host)).toBe(false);
+    expect(prodRequestAllowed('https://evilboards.greenhouse.io/', host)).toBe(false);
+    // A target that is no vendor's exact target allows nothing at all.
+    expect(prodRequestAllowed('https://boards.greenhouse.io/', 'evil.example')).toBe(false);
+  });
 });
 
 describe('report delivery', () => {
