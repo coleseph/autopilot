@@ -77,4 +77,29 @@ describe('systemSpecs (T-728)', () => {
     });
     expect(s.map((x) => x.name)).not.toContain('web');
   });
+
+  it('T-810: a second API task runs the API with its login and settings on its own port', () => {
+    const s = systemSpecs({
+      databaseUrl: 'postgres://super@127.0.0.1/y',
+      logins: { api: 'postgres://app@127.0.0.1/y' },
+      fixtureOrigin: 'http://127.0.0.1:1',
+      objectDir: '/tmp/o',
+      secondApiPort: 8081,
+      extraEnv: { api: { KV_URL: 'redis://127.0.0.1:6379/9' }, api2: { KV_URL: 'redis://x/8' } },
+    });
+    const api = s.find((x) => x.name === 'api');
+    const api2 = s.find((x) => x.name === 'api2');
+    expect(api2?.command).toEqual(api?.command);
+    expect(api2?.ready).toBe('http://127.0.0.1:8081/readyz');
+    expect(api2?.env.PORT).toBe('8081');
+    expect(api?.env.PORT).toBe('8080');
+    expect(api2?.env.DATABASE_URL).toBe('postgres://app@127.0.0.1/y');
+    expect(api2?.env.GOOGLE_OAUTH_CLIENT_ID).toBe(api?.env.GOOGLE_OAUTH_CLIENT_ID);
+    expect(api2?.env.AUTH_CONTEXT_KEY).toBe(api?.env.AUTH_CONTEXT_KEY);
+    expect(api?.env.KV_URL).toBe('redis://127.0.0.1:6379/9');
+    expect(api2?.env.KV_URL).toBe('redis://x/8');
+    expect(
+      systemSpecs({ databaseUrl: 'x', fixtureOrigin: 'y', objectDir: 'z' }).map((x) => x.name),
+    ).not.toContain('api2');
+  });
 });

@@ -2,7 +2,7 @@ import type { AuthPolicy, RouteContract } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import { R1, USER_A, USER_B } from './helpers';
 
-export type Caller = 'owner' | 'other' | 'anonymous' | 'extension';
+export type Caller = 'owner' | 'other' | 'anonymous' | 'extension' | 'mobile';
 export type Expected = 'ok' | 401 | 403 | 404;
 
 export interface RouteFixture {
@@ -18,7 +18,7 @@ export function expected(policy: AuthPolicy, caller: Caller): Expected {
   if (policy.kind === 'public') return 'ok';
   if (policy.kind === 'system') return caller === 'anonymous' ? 401 : 403;
   if (caller === 'anonymous') return 401;
-  const audience = caller === 'extension' ? 'extension' : 'web';
+  const audience = caller === 'extension' || caller === 'mobile' ? caller : 'web';
   if (!policy.audiences.includes(audience)) return 403;
   if (policy.kind === 'owner' && caller === 'other') return 404;
   return 'ok';
@@ -32,12 +32,14 @@ const headersFor = (caller: Caller): Record<string, string> => {
       return { 'x-test-user': USER_B, 'x-csrf-token': 'csrf-1' };
     case 'extension':
       return { 'x-test-user': USER_A, 'x-test-audience': 'extension' };
+    case 'mobile':
+      return { 'x-test-user': USER_A, 'x-test-audience': 'mobile' };
     case 'anonymous':
       return {};
   }
 };
 
-export const CALLERS: Caller[] = ['owner', 'other', 'anonymous', 'extension'];
+export const CALLERS: Caller[] = ['owner', 'other', 'anonymous', 'extension', 'mobile'];
 
 export function missingFixtures(
   table: RouteContract[],

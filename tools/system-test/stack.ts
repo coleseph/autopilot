@@ -43,6 +43,11 @@ export interface SystemStackOptions {
   readonly extraEnv?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /** The run's generated secrets; fresh when left out (T-810 journeys read them back). */
   readonly secrets?: Secrets;
+  /**
+   * T-810 journey 7: a second API task, `api2`, on this port: the API's command, login and env
+   * (extraEnv `api` first, then `api2`), as a second Fargate task behind the load balancer would be.
+   */
+  readonly secondApiPort?: number;
 }
 
 export interface SystemStack {
@@ -94,18 +99,34 @@ function withGmailWorker(specs: ProcessSpec[]): ProcessSpec[] {
   return [...specs, gmail];
 }
 
+/** A second API task with the first one's command and env on its own port (T-810 journey 7). */
+function withSecondApi(specs: ProcessSpec[], port: number | undefined): ProcessSpec[] {
+  const api = specs.find((s) => s.name === 'api');
+  if (api === undefined || port === undefined) return specs;
+  const api2: ProcessSpec = {
+    ...api,
+    name: 'api2',
+    env: { ...api.env, PORT: String(port) },
+    ready: `http://127.0.0.1:${String(port)}/readyz`,
+  };
+  return [...specs, api2];
+}
+
 /** Adds the system-test settings to the dev-stack specs. Pure, so it is unit-tested. */
 export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
   const secrets = opts.secrets ?? mergeSecrets('').secrets;
   const scale = String(opts.scheduleScale ?? 600);
-  return withGmailWorker(stackSpecs(opts.databaseUrl, secrets))
+  return withSecondApi(withGmailWorker(stackSpecs(opts.databaseUrl, secrets)), opts.secondApiPort)
     .filter((s) => !(opts.skip ?? []).includes(s.name))
     .map((spec) => {
+      // The second API task is the API: same login, same settings, then its own overrides.
+      const role = spec.name === 'api2' ? 'api' : spec.name;
       const env: Record<string, string> = {
         ...spec.env,
         NODE_OPTIONS: `--import ${GUARD}`,
-        ...(opts.logins?.[spec.name] === undefined ? {} : { DATABASE_URL: opts.logins[spec.name] }),
-        ...(opts.extraEnv?.[spec.name] ?? {}),
+        ...(opts.logins?.[role] === undefined ? {} : { DATABASE_URL: opts.logins[role] }),
+        ...(opts.extraEnv?.[role] ?? {}),
+        ...(role === spec.name ? {} : (opts.extraEnv?.[spec.name] ?? {})),
       };
       // Next dev asks the npm registry for its latest version at boot. A registry on a closed
       // loopback port fails fast, stays inside the guard, and Next carries on (staleness unknown).
@@ -118,7 +139,7 @@ export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
       if (spec.name === 'general' || spec.name === 'privacy' || spec.name === 'gmail')
         env.SCHEDULE_SCALE = scale;
       // D8: the Gmail group on, pointed at the fixture Google (FIXTURE_NETWORK_ORIGIN routes it).
-      if (spec.name === 'api' || spec.name === 'gmail') Object.assign(env, GMAIL_ENV[spec.name]);
+      if (role === 'api' || role === 'gmail') Object.assign(env, GMAIL_ENV[role]);
       // D12': the gmail worker's mail classifier uses the same deterministic responders.
       if (spec.name === 'gmail') env.LLM_MODE = 'scripted';
       if (spec.name === 'general') {

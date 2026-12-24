@@ -3,6 +3,7 @@ import { AppError } from '@autopilot/contracts';
 import type { Principal, PrincipalResolver, ResolveContext } from '../deps';
 import { clearCookie, COOKIE, parseCookies, type SetCookie } from './cookies.js';
 import { verifyAccessToken } from './extension-tokens.js';
+import { verifyMobileAccess } from './mobile-tokens.js';
 import type { AuthServices } from './services.js';
 import { clearSessionCookies, resolveWebSession } from './web-session.js';
 
@@ -57,6 +58,20 @@ export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
         throw new AppError('unauthenticated', 'Authentication required');
       }
       if (bearer !== undefined) {
+        // The audience comes from the token that verified, never from an unverified claim
+        // (T-901 T4): a mobile token verifies only against the mobile `aud` and `iss`.
+        const mobile = bearer ? await verifyMobileAccess(s, bearer) : { kind: 'none' as const };
+        if (mobile.kind === 'inactive') {
+          throw new AppError('unauthenticated', 'Authentication required');
+        }
+        if (mobile.kind === 'ok') {
+          return {
+            userId: mobile.claims.sub,
+            audience: 'mobile',
+            pairingId: mobile.claims.pid,
+            tokenId: mobile.claims.jti,
+          };
+        }
         // Checked before the token: an outdated build is told to update, not to re-pair.
         await s.extensionVersion?.check(headers);
         const claims = bearer ? await verifyAccessToken(s, bearer) : null;

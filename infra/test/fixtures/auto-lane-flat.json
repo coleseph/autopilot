@@ -6365,6 +6365,7 @@
     "Secrets/client-assertion-key/Resource": "AWS::SecretsManager::Secret 85cfdeb0c6bfb12f",
     "Secrets/contact-keys/Policy/Resource": "AWS::SecretsManager::ResourcePolicy 35409e4d6476ea4b",
     "Secrets/contact-keys/Resource": "AWS::SecretsManager::Secret 440682dd62c9ee9d",
+    "Secrets/crawl-key-secret/Policy/Resource": "AWS::SecretsManager::ResourcePolicy 16025a69d2951973",
     "Secrets/crawl-key-secret/Resource": "AWS::SecretsManager::Secret 0951ae476a4be7bc",
     "Secrets/email-fingerprint-key/Policy/Resource": "AWS::SecretsManager::ResourcePolicy 85af27bd156263eb",
     "Secrets/email-fingerprint-key/Resource": "AWS::SecretsManager::Secret d3e046a4c7ca2439",

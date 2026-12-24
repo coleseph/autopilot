@@ -5,6 +5,7 @@ import {
   auditEvents,
   createPairing,
   enqueueOutbox,
+  findRefreshDeviceKey,
   recordSignInDevice,
   insertUser,
   isPairingActive,
@@ -24,7 +25,7 @@ import {
 } from '@autopilot/db';
 import { injectCarrier } from '@autopilot/observability';
 import type { DeviceStore } from './devices.js';
-import { REFRESH_IDLE_MS, REFRESH_ABSOLUTE_MS } from './limits.js';
+import { REFRESH_LIMITS_MS } from './limits.js';
 import type { AuditSink, AuthEvent, Clock } from './types.js';
 import type { IdentityStore, PairingStore } from './services.js';
 import { createFloorGate, type FloorGate } from './not-before.js';
@@ -55,27 +56,37 @@ export function createDbIdentityStore(access: DataAccess): IdentityStore {
 
 export function createDbPairingStore(access: DataAccess, now: Clock = Date.now): PairingStore {
   return {
-    create: (input) =>
-      access.withUserTx(input.userId, (tx) =>
+    create: (input) => {
+      const audience = input.audience ?? 'extension';
+      return access.withUserTx(input.userId, (tx) =>
         createPairing(tx, {
           userId: input.userId,
+          audience,
+          ...(input.deviceKey ? { deviceKey: input.deviceKey } : {}),
           deviceLabel: input.deviceLabel,
           installationId: input.installationId,
           tokenHash: asHmac(input.tokenHash),
           now: new Date(now()),
-          absoluteMs: REFRESH_ABSOLUTE_MS,
+          absoluteMs: REFRESH_LIMITS_MS[audience].absoluteMs,
         }),
-      ),
-    rotate: (input) =>
-      access.withUserTx(input.userId, (tx) =>
+      );
+    },
+    rotate: (input) => {
+      const audience = input.audience ?? 'extension';
+      return access.withUserTx(input.userId, (tx) =>
         rotateRefreshToken(tx, {
+          audience,
           presentedHash: asHmac(input.presentedHash),
           nextHash: asHmac(input.nextHash),
           now: new Date(now()),
-          idleMs: REFRESH_IDLE_MS,
-          absoluteMs: REFRESH_ABSOLUTE_MS,
+          ...REFRESH_LIMITS_MS[audience],
           notBefore: input.notBefore ?? null,
         }),
+      );
+    },
+    deviceKey: (input) =>
+      access.withUserTx(input.userId, (tx) =>
+        findRefreshDeviceKey(tx, asHmac(input.presentedHash), 'mobile'),
       ),
     list: async (userId) => {
       const rows = await access.withUserTx(userId, (tx) => listDevices(tx, new Date(now())));
