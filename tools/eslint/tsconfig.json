@@ -5,5 +5,5 @@
     "declaration": false,
     "types": ["node"]
   },
-  "include": ["*.test.ts"]
+  "include": ["*.test.ts", "*.d.mts"]
 }
