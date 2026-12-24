@@ -11,6 +11,9 @@ rules:
         # The T-728 system journey seeds and checks its own throwaway database, like an
         # integration test does; it is test-only and never part of a built app.
         - 'tools/system-test/*.system.test.ts'
+        # T-810: the later journeys' shared setup and user steps, on the same throwaway database.
+        - 'tools/system-test/harness.ts'
+        - 'tools/system-test/steps/user.ts'
     patterns:
       - pattern-either:
           - pattern: |-

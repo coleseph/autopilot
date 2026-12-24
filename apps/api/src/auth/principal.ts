@@ -15,6 +15,38 @@ function bearerOf(header: string | string[] | undefined): string | null | undefi
   return BEARER.exec(value ?? '')?.[1] ?? null;
 }
 
+/**
+ * The account's status, read in the principal step on the users primary key (T-810). A gone or
+ * disabled account is unauthenticated; for a web session the provider session is also revoked, the
+ * cookies cleared and the event audited (no user id: the row may be gone).
+ */
+async function liveAccount(
+  s: AuthServices,
+  userId: string,
+  web?: { sid: string; traceId: string; out: SetCookie[]; ctx: ResolveContext | undefined },
+): Promise<'active' | 'pending_deletion'> {
+  const status = await s.identities.accountStatus(userId);
+  if (status === 'active' || status === 'pending_deletion') return status;
+  if (web) {
+    const report = (err: unknown) => {
+      web.ctx?.onSideEffectError?.(err);
+    };
+    await s.provider.revokeSession(web.sid).catch(report);
+    await s.audit
+      .record({
+        name: 'auth.session.account_gone',
+        userId: null,
+        traceId: web.traceId,
+        subjectId: web.sid,
+        outcome: 'denied',
+        detail: status ?? 'missing',
+      })
+      .catch(report);
+    web.out.push(...clearSessionCookies());
+  }
+  throw new AppError('unauthenticated', 'Authentication required');
+}
+
 export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
   return {
     async resolve(headers, out: SetCookie[] = [], ctx?: ResolveContext) {
@@ -44,11 +76,14 @@ export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
         await s.extensionVersion?.check(headers);
         const claims = bearer ? await verifyAccessToken(s, bearer) : null;
         if (!claims) throw new AppError('unauthenticated', 'Authentication required');
+        // The account itself is checked on every request, not only at pairing (T-810).
+        const status = await liveAccount(s, claims.sub);
         return {
           userId: claims.sub,
           audience: 'extension',
           pairingId: claims.pid,
           tokenId: claims.jti,
+          ...(status === 'pending_deletion' ? { pendingDeletion: true } : {}),
         };
       }
       if (!hasSession) return null;
@@ -76,6 +111,9 @@ export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
       }
       if (resolved.kind === 'none') return null;
       const w = resolved.session;
+      // One primary-key read in the same step (T-810): the context cookie's uid is not proof that
+      // the account still exists. A gone or disabled account ends the session everywhere.
+      const status = await liveAccount(s, w.userId, { sid: w.sid, traceId, out, ctx });
       const principal: Principal = {
         userId: w.userId,
         audience: 'web',
@@ -85,11 +123,30 @@ export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
         ...(w.csrfToken ? { csrfToken: w.csrfToken } : {}),
         ...(w.stepUp ? { stepUp: w.stepUp } : {}),
         ...(w.linkPending ? { linkPending: true } : {}),
+        ...(status === 'pending_deletion' ? { pendingDeletion: true } : {}),
         ...(w.displayName === undefined ? {} : { displayName: w.displayName }),
       };
       return principal;
     },
+
+    async pendingDeletionRefused(principal, ctx) {
+      // Once per session (web) or pairing (extension) for the session's longest life.
+      const subject = principal.sid ?? principal.pairingId;
+      if (!subject) return;
+      const first = await s.kv.setNx(`pdr:${subject}`, '1', PENDING_REFUSAL_AUDIT_TTL_S);
+      if (!first) return;
+      await s.audit.record({
+        name: 'auth.account.pending_deletion_refused',
+        userId: principal.userId,
+        traceId: ctx.traceId,
+        subjectId: subject,
+        outcome: 'denied',
+      });
+    },
   };
 }
+
+/** The once-per-session audit marker outlives any session: 30 days covers the deletion grace period. */
+const PENDING_REFUSAL_AUDIT_TTL_S = 30 * 86_400;
 
 export { clearCookie };

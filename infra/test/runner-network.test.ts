@@ -20,10 +20,10 @@ import {
   vendorNetVar,
   vendorPinRules,
 } from '../src/constructs/runner-network.js';
-import { build, resources, RUNNER_CONTEXT, type CfnResource } from './helpers.js';
+import { build, allResources, RUNNER_CONTEXT, type CfnResource } from './helpers.js';
 
 const built = build(RUNNER_CONTEXT);
-const all = resources(built.stacks.dev.platform);
+const all = allResources(built.stacks.dev.platform);
 const byType = (t: string, idPrefix = 'RunnerNetwork'): CfnResource[] =>
   all.filter(([id, r]) => r.Type === t && id.startsWith(idPrefix)).map(([, r]) => r);
 const props = (r: CfnResource | undefined): Record<string, any> => (r?.Properties ?? {}) as never;

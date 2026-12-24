@@ -15,8 +15,13 @@ import {
   type PoolAuth,
 } from '@autopilot/db';
 
-/** The group role both worker logins inherit; DBOS grants it use of the `dbos` schema it creates. */
-export const DBOS_APPLICATION_ROLE = 'autopilot_worker';
+/**
+ * The group roles whose logins run DBOS; DBOS grants each of them use of the `dbos` schema it
+ * creates. The Gmail fleet has its own group role (CO-28), so a login that is a member of only that
+ * role still reaches the schema once it leaves autopilot_worker. `DBOS.migrate` is idempotent, so
+ * the second call only adds that role's grants.
+ */
+export const DBOS_APPLICATION_ROLES = ['autopilot_worker', 'autopilot_gmail'] as const;
 
 /**
  * Creates or upgrades the DBOS system schema once, here, so no service has to. Two worker services
@@ -29,7 +34,10 @@ export async function migrateDbosSchema(
   auth?: PoolAuth,
   migrate: typeof DBOS.migrate = (u, o) => DBOS.migrate(u, o),
 ): Promise<void> {
-  if (auth === undefined) return migrate(url, { applicationRole: DBOS_APPLICATION_ROLE });
+  if (auth === undefined) {
+    for (const applicationRole of DBOS_APPLICATION_ROLES) await migrate(url, { applicationRole });
+    return;
+  }
   // DBOS takes only a URL, and its logger or a driver error may echo it. So the URL carries no secret:
   // the token goes in PGPASSWORD (read by the driver, never printed) for the duration of the call, and
   // the CA file is named in the URL (a path, not a secret).
@@ -39,7 +47,8 @@ export async function migrateDbosSchema(
   const previous = process.env['PGPASSWORD'];
   process.env['PGPASSWORD'] = token;
   try {
-    await migrate(withToken.href, { applicationRole: DBOS_APPLICATION_ROLE });
+    for (const applicationRole of DBOS_APPLICATION_ROLES)
+      await migrate(withToken.href, { applicationRole });
   } finally {
     if (previous === undefined) delete process.env['PGPASSWORD'];
     else process.env['PGPASSWORD'] = previous;

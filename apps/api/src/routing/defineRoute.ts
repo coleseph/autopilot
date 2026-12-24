@@ -1,5 +1,6 @@
 import {
   AppError,
+  clientBucket,
   DEFAULT_BODY_LIMIT_BYTES,
   EXTENSION_VERSION_HEADER,
   MOBILE_PROOF_HEADER,
@@ -29,6 +30,8 @@ export class RouteRegistrationError extends Error {
 const RATE_LIMITS = {
   default: { max: 300, timeWindow: '1 minute' },
   auth: { max: 10, timeWindow: '1 minute' },
+  /** Session lookup (T-801): once per page render and server action, still per user. */
+  session: { max: 600, timeWindow: '1 minute' },
   upload: { max: 20, timeWindow: '1 minute' },
   llm: { max: 30, timeWindow: '1 minute' },
   /** Public recipient opt-out (T-604): 5 per IP per hour; a global daily cap is enforced in the service. */
@@ -186,11 +189,11 @@ export function defineRoute<const C extends RouteContract>(
       query: parse(contract.query, req.query),
       body: parse(contract.body, contract.body ? (req.body ?? undefined) : undefined),
       principal,
-      ip: req.ip,
+      ip: req.client.ip ?? '',
       traceId: req.id,
       setStatus: (code: number) => void reply.status(code),
       cookies: parseCookies(req.headers.cookie),
-      userAgent: req.headers['user-agent'] ?? '',
+      userAgent: req.client.ua,
       extensionVersion: singleHeader(req.headers[EXTENSION_VERSION_HEADER]),
       mobileProof: (MOBILE_PROOF_PATHS as readonly string[]).includes(contract.path)
         ? singleHeader(req.headers[MOBILE_PROOF_HEADER])
@@ -275,9 +278,9 @@ export function defineRoute<const C extends RouteContract>(
                 keyGenerator: rateKey,
               },
       },
-      onRequest: (req, _reply, done) => {
+      onRequest: async (req) => {
+        const csrf = req.headers['x-csrf-token'];
         try {
-          const csrf = req.headers['x-csrf-token'];
           enforceAuthn(
             contract,
             req.principal,
@@ -285,9 +288,16 @@ export function defineRoute<const C extends RouteContract>(
             typeof csrf === 'string' ? csrf : undefined,
             Math.floor(Date.now() / 1000),
           );
-          done();
         } catch (err) {
-          done(err as Error);
+          if (err instanceof AppError && err.code === 'pending_deletion' && req.principal) {
+            // Audited at most once per session (T-810); a failed write never changes the answer.
+            await app.autopilot.principals
+              .pendingDeletionRefused?.(req.principal, { traceId: req.id })
+              .catch((auditErr: unknown) => {
+                app.autopilot.logger.error({ traceId: req.id, err: auditErr }, 'audit failed');
+              });
+          }
+          throw err;
         }
       },
       handler: run,
@@ -312,5 +322,5 @@ function singleHeader(v: string | string[] | undefined): string | undefined {
 }
 
 function rateKey(req: FastifyRequest): string {
-  return req.principal ? `u:${req.principal.userId}` : `ip:${req.ip}`;
+  return req.principal ? `u:${req.principal.userId}` : clientBucket(req.client.ip);
 }

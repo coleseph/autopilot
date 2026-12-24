@@ -4,7 +4,7 @@ import type { z } from 'zod';
 export type Audience = 'web' | 'extension' | 'mobile';
 export type ResourceKind = string;
 export type RateClass =
-  'default' | 'auth' | 'upload' | 'llm' | 'optout' | 'render' | 'report' | 'none';
+  'default' | 'auth' | 'session' | 'upload' | 'llm' | 'optout' | 'render' | 'report' | 'none';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Every route declares one; there is no default (T-108 section 2). */

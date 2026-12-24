@@ -257,6 +257,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-101 schema and security', () => {
         'autopilot_app_login',
         'autopilot_breakglass',
         'autopilot_breakglass_login',
+        'autopilot_gmail',
         'autopilot_gmail_login',
         'autopilot_migrator',
         'autopilot_ops',

@@ -66,6 +66,10 @@ export type AuthEventName =
   | 'auth.session.expired_idle'
   | 'auth.session.expired_absolute'
   | 'auth.session.revoked_floor'
+  /** T-810: a session or token outlived its account; the provider session is revoked. */
+  | 'auth.session.account_gone'
+  /** T-810: a user in the deletion grace period reached a route off the allowlist (once per session). */
+  | 'auth.account.pending_deletion_refused'
   | 'auth.step_up.required'
   | 'auth.step_up.success'
   | 'auth.step_up.failure'

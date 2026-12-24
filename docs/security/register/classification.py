@@ -275,7 +275,10 @@ table("posting_report_flags", "Matching", "global", "T-301", "with the job", G(
     ("auto_signals", "S0", "", "closed scam signal codes from the automatic score, never posting text (CO-16 part 2)"),
     ("auto_flagged_at", "S0", "", "set when the automatic score flags the posting; the feed hides it until cleared"),
     ("auto_cleared_at", "S0", "", "set when a reviewer clears the automatic flag; the same content is not flagged again"),
-    ("auto_content_hash", "S0", "", "the posting content hash that was flagged")),
+    ("auto_content_hash", "S0", "", "the posting content hash that was flagged"),
+    ("auto_cleared_by", "S1", "", "staff member who cleared the automatic flag (support_clear_posting_flag); meaningful only while auto_cleared_at is set"),
+    ("auto_cleared_ref", "S1", "", "support ticket reference of that clear"),
+    ("auto_cleared_reason", "S1", "", "closed-list reason code of that clear")),
     analytics=False, note="CO-16 part 1 counter; holds no user id.")
 
 # ---------------------------------------------------------------- Applying

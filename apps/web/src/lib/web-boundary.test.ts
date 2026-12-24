@@ -10,9 +10,15 @@ import { describe, expect, it } from 'vitest';
 
 const WEB_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const WEB_SRC = fileURLToPath(new URL('..', import.meta.url));
+const APP_CLIENT_SRC = fileURLToPath(
+  new URL('../../../../packages/app-client/src', import.meta.url),
+);
 
 /** Runtime dependencies web may have. A store, model, cloud, crypto or ATS package never goes here. */
 export const ALLOWED_DEPENDENCIES: ReadonlySet<string> = new Set([
+  // The shared calls and view models (MD-04, T-904). It is held to point 6 itself: it calls only the
+  // API through callRoute, and has no fetch of its own (checked below).
+  '@autopilot/app-client',
   '@autopilot/contracts',
   '@autopilot/core',
   '@autopilot/observability',
@@ -24,10 +30,13 @@ export const ALLOWED_DEPENDENCIES: ReadonlySet<string> = new Set([
 
 /** Bare module specifiers web source may import (prefix match on the package name). */
 export const ALLOWED_IMPORTS: readonly string[] = [
+  '@autopilot/app-client',
   '@autopilot/contracts',
   '@autopilot/core',
   '@autopilot/observability/redact',
   '@autopilot/ui',
+  /** T-802: only `lib/client-assertion.ts` signs the visitor address with an HMAC (checked below). */
+  'node:crypto',
   'next',
   'react',
   'react-dom',
@@ -162,6 +171,11 @@ export function fetchViolations(
   return out;
 }
 
+/** Any call of a function named fetch, whatever the argument (T-904: the shared client has none). */
+export function rawFetchCalls(text: string): string[] {
+  return [...stripComments(text).matchAll(/\bfetch\)?\s*\(/g)].map((m) => m[0]);
+}
+
 describe('apps/web stays a thin client (ADR-0029)', () => {
   const files = sources(WEB_SRC);
   const read = (f: string) => readFileSync(f, 'utf8');
@@ -183,8 +197,31 @@ describe('apps/web stays a thin client (ADR-0029)', () => {
     expect(bad).toEqual([]);
   });
 
+  it('T-802: only the client-assertion module (and tests) imports node:crypto', () => {
+    const bad = files
+      .filter((f) => !/\.test\.tsx?$/u.test(f) && rel(f) !== 'src/lib/client-assertion.ts')
+      .filter((f) => /node:crypto/u.test(read(f)))
+      .map(rel);
+    expect(bad).toEqual([]);
+  });
+
   it('T-733: web takes only allowlisted names from @autopilot/core', () => {
     const bad = files.flatMap((f) => coreNameViolations(read(f)).map((s) => `${rel(f)}: ${s}`));
+    expect(bad).toEqual([]);
+  });
+
+  it('T-904: the shared client takes only allowlisted names from @autopilot/core', () => {
+    const shared = sources(APP_CLIENT_SRC);
+    expect(shared.length).toBeGreaterThan(5);
+    const bad = shared.flatMap((f) => coreNameViolations(read(f)).map((s) => `${f}: ${s}`));
+    expect(bad).toEqual([]);
+  });
+
+  it('T-904: the shared client has no fetch of its own (the fakes under testing/ and the type declarations aside)', () => {
+    const shared = sources(APP_CLIENT_SRC).filter(
+      (f) => !f.includes('/testing/') && !f.endsWith('.d.ts'),
+    );
+    const bad = shared.filter((f) => rawFetchCalls(read(f)).length > 0);
     expect(bad).toEqual([]);
   });
 
@@ -197,6 +234,15 @@ describe('apps/web stays a thin client (ADR-0029)', () => {
 });
 
 describe('the guard fails on planted violations', () => {
+  it('T-904: a fetch call, and an unlisted core name, in the shared client are refused', () => {
+    expect(rawFetchCalls('const r = await fetch(url);')).toHaveLength(1);
+    expect(rawFetchCalls('await (opts.fetch ?? fetch)(u);')).toHaveLength(1);
+    expect(rawFetchCalls('// fetch(url) is not allowed\nconst x = 1;')).toHaveLength(0);
+    expect(coreNameViolations("import { transition } from '@autopilot/core';")).toEqual([
+      'transition',
+    ]);
+  });
+
   it('T-733: a database dependency is refused', () => {
     expect(
       dependencyViolations({ dependencies: { next: '1', '@autopilot/db': 'workspace:*' } }),

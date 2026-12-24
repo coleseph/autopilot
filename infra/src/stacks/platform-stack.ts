@@ -58,6 +58,8 @@ export class PlatformStack extends Stack {
   /** Service Connect TLS for the workers to clamd link (ASVS V12.3.3). */
   public readonly serviceConnectTls: ServiceConnectTls;
   public readonly serviceConnectTlsStack: NestedStack;
+  /** The Auto lane's runner network, attempt API and runner; set only where the lane is deployed. */
+  public autoLaneStack: NestedStack | undefined;
   public readonly adminEndpoint: AdminEndpoint | undefined;
   public readonly attemptApi: AttemptApiEndpoint | undefined;
   public readonly cache: Cache;
@@ -188,13 +190,17 @@ export class PlatformStack extends Stack {
       const runnerCidr = { dev: '10.30.0.0/23', staging: '10.32.0.0/23', prod: '10.31.0.0/23' }[
         config.name
       ];
-      runnerNetwork = new RunnerNetwork(this, 'RunnerNetwork', {
+      // A nested stack: the lane's runner VPC, firewalls, attempt API and runner are ~120 resources, and
+      // the platform stack was within a handful of the 500 cap (T-409 follow-up, F-34). Only built
+      // where the lane is deployed, so the other environments' templates do not change.
+      const lane = (this.autoLaneStack = new NestedStack(this, 'AutoLane'));
+      runnerNetwork = new RunnerNetwork(lane, 'RunnerNetwork', {
         config,
         logKey: this.keys.telemetry,
         cidr: runnerCidr,
         extraDnsNames: [hostName],
       });
-      const attemptApi = new AttemptApiEndpoint(this, 'AttemptApi', {
+      const attemptApi = new AttemptApiEndpoint(lane, 'AttemptApi', {
         vpc,
         runnerVpc: runnerNetwork.vpc,
         hostName,
@@ -210,7 +216,7 @@ export class PlatformStack extends Stack {
         ec2.Port.tcp(443),
         'Attempt API endpoint (PrivateLink)',
       );
-      const runner = new AutoRunner(this, 'AutoRunner', {
+      const runner = new AutoRunner(lane, 'AutoRunner', {
         config,
         vpc: runnerNetwork.vpc,
         cluster: this.compute.cluster,
@@ -226,6 +232,7 @@ export class PlatformStack extends Stack {
         // sets it, and prod synth fails without it.
         egressIsolated: true,
       });
+      runner.allowLogDelivery(this.storage.accessLogs);
       runner.grantLauncher(this.compute.taskRoles.workers, this.compute.cluster, this.keys.secrets);
     }
 

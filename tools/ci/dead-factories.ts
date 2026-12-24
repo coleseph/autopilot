@@ -107,9 +107,88 @@ export function checkFactories(
   ];
 }
 
+// T-803 (audit 2 F-28): an optional function-typed dependency that no composition root supplies is
+// a signal computed and dropped. The privacy service took `revokeSessions?` and the root never
+// passed it, so a deletion request left every session live; three billing signals had the same
+// shape. A member counts as supplied when a composition root (compose*, boot*, main, start or
+// app in apps/api, apps/workers or apps/admin) names it as a property. Otherwise it is listed here
+// with why and who supplies it. The list only shrinks: a waiver whose member is now supplied (or
+// gone) fails the check.
+const HOOK_APPS = ['apps/api/src', 'apps/workers/src', 'apps/admin/src'];
+const ROOT_FILE = /(?:^|\/)(?:compose[^/]*|boot[^/]*|main|start|app)\.ts$/u;
+const DEPENDENCY_INTERFACE =
+  /export interface (\w+(?:Deps|Options|Opts|Wiring))\b[^{]*\{([\s\S]*?)\n\}/gu;
+const OPTIONAL_FUNCTION = /^\s*(?:readonly\s+)?(\w+)\?:\s*(?:\(|\w+<[^>]*>\s*\()/gmu;
+
+export interface UnwiredHook {
+  readonly key: string;
+  readonly file: string;
+}
+
+/** Optional function-typed members of dependency interfaces that no composition root names. */
+export function findUnwiredHooks(sources: ReadonlyMap<string, string>): UnwiredHook[] {
+  const live = [...sources].filter(
+    ([file]) => !isTestFile(file) && HOOK_APPS.some((r) => file.startsWith(`${r}/`)),
+  );
+  const roots = live
+    .filter(([file]) => ROOT_FILE.test(file))
+    .map(([, text]) => text)
+    .join('\n');
+  const out: UnwiredHook[] = [];
+  for (const [file, text] of live) {
+    for (const iface of text.matchAll(DEPENDENCY_INTERFACE)) {
+      for (const member of (iface[2] ?? '').matchAll(OPTIONAL_FUNCTION)) {
+        const name = member[1] ?? '';
+        if (!new RegExp(`\\b${name}\\s*[:,]`, 'u').test(roots))
+          out.push({ key: `${iface[1] ?? ''}.${name}`, file });
+      }
+    }
+  }
+  return out.sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/**
+ * Known unwired hooks, each with why and who supplies it. Test seams are defaults the production
+ * code replaces with its own behaviour; the rest are real signals waiting on an item.
+ */
+export const KNOWN_UNWIRED_HOOKS: Readonly<Record<string, string>> = Object.freeze({
+  'BuildOptions.extraRoutes': 'test seam: routes only tests add; production adds none',
+  'AgentRunDeps.killSwitchFor': 'test seam: production uses the database kill switch default',
+  'DraftDeps.tailor': 'test seam: production uses tailorResumeForJob',
+  'DraftDeps.cover': 'test seam: production uses composeCoverLetterForJob',
+  'WorkerWiring.onClosedJobSkipped':
+    'T-803 follow-up: log and count the ids the closed-job sweep skipped (a race, never permanent)',
+  'WorkerWiring.onRun': 'supplied inside breakglass/aws.ts, not by a root file',
+  'StartWorkerOptions.exit': 'test seam: production exits the process',
+  'SchedulerOptions.random': 'test seam: production uses Math.random for jitter',
+});
+
+/** Problems: unwired hooks not in the waiver list, and waivers whose hook is wired or gone. */
+export function checkHooks(
+  unwired: readonly UnwiredHook[],
+  known: Readonly<Record<string, string>> = KNOWN_UNWIRED_HOOKS,
+): string[] {
+  const keys = new Set(unwired.map((h) => h.key));
+  return [
+    ...unwired
+      .filter((h) => known[h.key] === undefined)
+      .map(
+        (h) =>
+          `${h.file}: ${h.key} is optional and no composition root supplies it (supply it, make it required, or list it in KNOWN_UNWIRED_HOOKS with the item)`,
+      ),
+    ...Object.keys(known)
+      .filter((k) => !keys.has(k))
+      .map((k) => `${k} is wired or gone: remove it from KNOWN_UNWIRED_HOOKS`),
+  ];
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL('../../', import.meta.url));
-  const problems = checkFactories(findDeadFactories(loadSources(root)));
+  const sources = loadSources(root);
+  const problems = [
+    ...checkFactories(findDeadFactories(sources)),
+    ...checkHooks(findUnwiredHooks(sources)),
+  ];
   for (const p of problems) process.stderr.write(`${p}\n`);
   process.exitCode = problems.length > 0 ? 1 : 0;
 }
