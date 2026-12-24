@@ -67,6 +67,8 @@ jobs:
       - run: pnpm format:check
       - run: pnpm boundaries
       - run: pnpm ci:dead-factories
+      # T-819: a TODO must name an open roadmap item (needs full history: fetch-depth 0 above).
+      - run: pnpm ci:todos
   unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
