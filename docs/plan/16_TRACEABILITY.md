@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 18 | 2 | 54 |
-| all | 395 | 42 | 2 | 351 |
+| 8 | 74 | 21 | 2 | 51 |
+| all | 395 | 45 | 2 | 348 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -971,10 +971,10 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-810 AC 1 | Each journey passes from a clean database and fails when its link is broken (one mutation per journey recorded in the PR) | **untraced** |
+| T-810 AC 1 | Each journey passes from a clean database and fails when its link is broken (one mutation per journey recorded in the PR) | `tools/system-test/browse.system.test.ts` 4. no process left loopback and no S3 field reached a log (T-810 AC 1, 3)<br>`tools/system-test/caps.system.test.ts` 5. no journey call reached a real host, and no S3 field reached a log (T-810 AC 1, 3)<br>`tools/system-test/privacy.system.test.ts` 7. no process left loopback and no S3 field reached a log (T-810 AC 1, 3)<br>and 4 more |
 | T-810 AC 2 | Journeys run in at most four shards and the system gate stays under 10 minutes | `tools/system-test/report.test.ts` every journey file runs once across the shards (T-810 AC 2) > fails a file that ran nowhere, twice, or is not…<br>`tools/system-test/report.test.ts` every journey file runs once across the shards (T-810 AC 2) > lists the journey files in the repository, the…<br>`tools/system-test/report.test.ts` every journey file runs once across the shards (T-810 AC 2) > passes when each file ran in exactly one shard…<br>and 2 more |
-| T-810 AC 3 | No journey reaches a real host (egress guard) | **untraced** |
-| T-810 AC 4 | Journey 2 fails on the code as of audit 2 and passes after T-801 and T-802 | **untraced** |
+| T-810 AC 3 | No journey reaches a real host (egress guard) | `tools/system-test/browse.system.test.ts` 4. no process left loopback and no S3 field reached a log (T-810 AC 1, 3)<br>`tools/system-test/caps.system.test.ts` 5. no journey call reached a real host, and no S3 field reached a log (T-810 AC 1, 3)<br>`tools/system-test/journey.system.test.ts` 9. no process left loopback, no S3 field reached a log, and the sensitive actions are audited (T-810 AC 3)<br>and 5 more |
+| T-810 AC 4 | Journey 2 fails on the code as of audit 2 and passes after T-801 and T-802 | `tools/system-test/browse.system.test.ts` 2. 30 page loads and 10 actions inside a minute, and still signed in (T-810 AC 4)<br>`tools/system-test/browse.system.test.ts` 3. one address spends its sign-in limit; another address is not affected (T-810 AC 4) |
 
 ## T-811 Web server actions tested against the real API (wave 8)
 

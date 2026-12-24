@@ -550,7 +550,7 @@ run('core journey (T-728)', () => {
     if (out.expected === 'unchanged') expect(out.after.state).toBe(out.before.state);
     else expect(out.after).toEqual({ state: 'needs_you', reason: 'job_closed' });
   });
-  it('9. no process left loopback, no S3 field reached a log, and the sensitive actions are audited', async () => {
+  it('9. no process left loopback, no S3 field reached a log, and the sensitive actions are audited (T-810 AC 3)', async () => {
     if (pool === undefined || stack === undefined || ctx.applicationId === undefined)
       throw new Error('earlier steps did not run');
     const db = pool;
