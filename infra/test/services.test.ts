@@ -68,6 +68,73 @@ describe('services stack', { timeout: 60_000 }, () => {
     for (const n of ['api', 'web', 'admin', 'scanner']) expect(workerRole(n), n).toBeUndefined();
   });
 
+  it('T-702: prod general workers step between one and four tasks on the oldest outbox row; dev and the other services do not', () => {
+    const prodBuilt = build({
+      ...SERVICES_CONTEXT,
+      prodDomain: 'example.test',
+      prodAdminCertificateArn:
+        'arn:aws:acm:us-east-1:222222222222:certificate/44444444-4444-4444-4444-444444444444',
+      prodCertificateArn:
+        'arn:aws:acm:us-east-1:222222222222:certificate/55555555-5555-5555-5555-555555555555',
+      prodWorkosClientId: 'client_prod',
+      prodWorkosStaffOrgId: 'org_prod',
+      prodStaffEmailDomain: 'example.test',
+    });
+    const prodServices = prodBuilt.stacks.prod.services;
+    if (prodServices === undefined) throw new Error('prod services stack not built');
+    const prod = Template.fromStack(prodServices);
+    const targets = Object.values(
+      prod.findResources('AWS::ApplicationAutoScaling::ScalableTarget'),
+    ).map(
+      (r) =>
+        (r as { Properties: { MinCapacity: number; MaxCapacity: number; ResourceId: unknown } })
+          .Properties,
+    );
+    const workersTarget = targets.filter((x) => JSON.stringify(x.ResourceId).includes('workers'));
+    // The privacy service's id also contains "workers"; the general one is the 1..4 target.
+    expect(workersTarget.filter((x) => x.MinCapacity === 1 && x.MaxCapacity === 4)).toHaveLength(1);
+    expect(targets.filter((x) => x.MaxCapacity === 4 && x.MinCapacity === 1)).toHaveLength(1);
+    const policies = Object.values(
+      prod.findResources('AWS::ApplicationAutoScaling::ScalingPolicy'),
+    ).map(
+      (r) =>
+        (r as { Properties: { PolicyType: string; StepScalingPolicyConfiguration?: unknown } })
+          .Properties,
+    );
+    const steps = policies
+      .filter((x) => x.PolicyType === 'StepScaling')
+      .map(
+        (x) =>
+          x.StepScalingPolicyConfiguration as { StepAdjustments: { ScalingAdjustment: number }[] },
+      );
+    expect(steps.map((x) => x.StepAdjustments[0]?.ScalingAdjustment).sort()).toEqual([-1, 1]);
+    const alarms = Object.values(prod.findResources('AWS::CloudWatch::Alarm')).map(
+      (r) =>
+        (
+          r as {
+            Properties: {
+              MetricName?: string;
+              Threshold?: number;
+              EvaluationPeriods: number;
+              ComparisonOperator: string;
+            };
+          }
+        ).Properties,
+    );
+    const out = alarms.find(
+      (a) => a.MetricName === 'outbox.oldest_pending_seconds' && a.Threshold === 120,
+    );
+    const inn = alarms.find(
+      (a) => a.MetricName === 'outbox.oldest_pending_seconds' && a.Threshold === 30,
+    );
+    expect(out).toMatchObject({ EvaluationPeriods: 3, ComparisonOperator: 'GreaterThanThreshold' });
+    expect(inn).toMatchObject({ EvaluationPeriods: 15, ComparisonOperator: 'LessThanThreshold' });
+    // dev keeps one task of each.
+    expect(
+      Object.keys(t.findResources('AWS::ApplicationAutoScaling::ScalableTarget')),
+    ).toHaveLength(0);
+  });
+
   it('is not built without the domain, certificates and WorkOS values', () => {
     expect(build(TEST_CONTEXT).stacks.dev.services).toBeUndefined();
   });
