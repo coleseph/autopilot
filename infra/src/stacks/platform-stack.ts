@@ -1,6 +1,7 @@
-import { CfnOutput, Stack, type StackProps } from 'aws-cdk-lib';
+import { CfnOutput, NestedStack, Stack, type StackProps } from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
+import type * as iam from 'aws-cdk-lib/aws-iam';
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import type * as logs from 'aws-cdk-lib/aws-logs';
 import type * as sns from 'aws-cdk-lib/aws-sns';
@@ -30,6 +31,7 @@ import { ResumeSandbox } from '../constructs/resume-sandbox.js';
 import { deployRoleName, migrateFamily } from '../names.js';
 import { Observability } from '../constructs/observability.js';
 import { AppSecrets } from '../constructs/secrets.js';
+import { ServiceConnectTls } from '../constructs/service-connect-tls.js';
 import { Storage } from '../constructs/storage.js';
 
 export interface PlatformStackProps extends StackProps {
@@ -53,6 +55,9 @@ export class PlatformStack extends Stack {
   public readonly edge: Edge;
   public readonly registry: Registry;
   public readonly breakglass: Breakglass;
+  /** Service Connect TLS for the workers to clamd link (ASVS V12.3.3). */
+  public readonly serviceConnectTls: ServiceConnectTls;
+  public readonly serviceConnectTlsStack: NestedStack;
   public readonly adminEndpoint: AdminEndpoint | undefined;
   public readonly attemptApi: AttemptApiEndpoint | undefined;
   public readonly cache: Cache;
@@ -262,6 +267,34 @@ export class PlatformStack extends Stack {
       databaseSecurityGroup: this.database.securityGroup,
     });
     this.database.allowFrom(bastion.securityGroup, 'Postgres from the break-glass bastion');
+    // V12.3.3: TLS between the workers and clamd. No role but ECS's own may read the proxies' private keys.
+    // A nested stack keeps the CA, role, key and alarm out of this stack's resource count (the 450 limit).
+    this.serviceConnectTlsStack = new NestedStack(this, 'ServiceConnectTlsStack');
+    this.serviceConnectTls = new ServiceConnectTls(
+      this.serviceConnectTlsStack,
+      'ServiceConnectTls',
+      {
+        envName: config.name,
+        retainData,
+        trailLogGroup: audit.trailLogGroup,
+        topic: observability.topic,
+      },
+    );
+    ServiceConnectTls.denySecretRead(
+      this,
+      'DenyServiceConnectTlsKeys',
+      ...Object.values(this.compute.taskRoles),
+      ...Object.values(this.compute.executionRoles),
+      this.compute.migrate.executionRole,
+      this.compute.migrate.taskRole,
+      breakglass.role,
+      breakglass.consoleRole,
+      breakglass.reviewer.role as iam.IRole,
+      breakglass.broker.role as iam.IRole,
+      this.storage.auditVerifier,
+      this.storage.restoreOperator,
+      bastion.role,
+    );
     this.breakglass = breakglass;
     const { services } = config;
     if (services.adminCertificateArn !== undefined) {

@@ -18,7 +18,7 @@ export class CompositionError extends Error {
 /** Network clients a test may replace; production builds them from the config. */
 export interface ApiClients {
   readonly kms?: KeyManagementService;
-  readonly s3?: { readonly client: S3Client; readonly downloadClient: S3Client };
+  readonly s3?: { readonly client: S3Client };
   readonly fetch?: Fetch;
 }
 

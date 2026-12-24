@@ -24,6 +24,7 @@ export interface BastionProps {
  */
 export class Bastion extends Construct {
   public readonly instance: ec2.Instance;
+  public readonly role: iam.Role;
   public readonly securityGroup: ec2.SecurityGroup;
 
   constructor(scope: Construct, id: string, props: BastionProps) {
@@ -47,10 +48,10 @@ export class Bastion extends Construct {
     );
 
     // The SSM agent's own channel, and nothing else. These actions have no resource type.
-    const role = new iam.Role(this, 'InstanceRole', {
+    const role = (this.role = new iam.Role(this, 'InstanceRole', {
       assumedBy: new iam.ServicePrincipal('ec2.amazonaws.com'),
       description: 'Break-glass bastion: SSM agent channel only; no data, key or database access',
-    });
+    }));
     role.addToPolicy(
       new iam.PolicyStatement({
         sid: 'SsmAgentChannel',

@@ -5,8 +5,13 @@
  * written at most once per UTC day. Skipped when DATABASE_URL is unset.
  */
 import { randomUUID } from 'node:crypto';
-import { createDataAccess, touchLastActive, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { touchLastActive, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createExperienceService } from './experience/service';
 import { createOnboardingService } from './onboarding/service';
@@ -45,7 +50,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-705 match refresh triggers (real 
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    data = createDataAccess({ connectionString: url.href });
+    data = await loginDataAccess(tdb, 'app');
     experience = createExperienceService({
       db: { withUserTx: (u, fn) => data.withUserTx(u, fn), ping: () => Promise.resolve() },
     });

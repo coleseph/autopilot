@@ -4,18 +4,13 @@
  * audit rows. Skipped when DATABASE_URL is unset.
  */
 import { randomUUID } from 'node:crypto';
-import {
-  createDataAccess,
-  insertInterviewItem,
-  savePrepPack,
-  upsertStories,
-  type DataAccess,
-} from '@autopilot/db';
+import { insertInterviewItem, savePrepPack, upsertStories, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   seedApplication,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -71,7 +66,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-601 prep pack routes (real Postgr
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    data = createDataAccess({ connectionString: url.href });
+    data = await loginDataAccess(tdb, 'app');
     for (const [id, n] of [
       [A, 'a'],
       [B, 'b'],
