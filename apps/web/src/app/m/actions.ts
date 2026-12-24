@@ -142,29 +142,41 @@ export async function codeStepUpAction(params: HandoffParams): Promise<HandoffSt
 }
 
 /**
- * Trades the ticket for the app's code. With a challenge and code, verifies the authenticator code
- * first and uses the grant it returns; otherwise relies on a grant the browser already holds (a
- * passkey step-up that just came back).
+ * Trades the ticket for the app's code with the step-up grant the browser already holds (a passkey
+ * step-up that just came back). With no grant, the API refuses it as step_up_required.
  */
-export async function completeStepUpAction(
-  params: HandoffParams,
-  challengeId = '',
-  code = '',
-): Promise<HandoffStep> {
+export async function completeStepUpAction(params: HandoffParams): Promise<HandoffStep> {
   const h = checked('step-up', params);
   if (h === null || h.kind !== 'step-up') return { status: 'error', reason: 'invalid' };
   const gate = await signedIn(h);
   if (gate !== null) return gate;
-  const deps = await serverDeps();
-  let stepUpCookie = '';
-  if (challengeId !== '') {
-    if (!/^\d{6}$/.test(code)) return { status: 'error', reason: 'invalid' };
-    const verified = await verifyStepUp(deps, challengeId, code);
-    if (!verified.ok) return { status: 'error', reason: verified.reason };
-    await applyCookies(verified.value.setCookies);
-    stepUpCookie = verified.value.cookieHeader;
-  }
-  const res = await completePhoneStepUp(deps, h, stepUpCookie);
+  return tradeTicket(h, '');
+}
+
+/** Verifies the authenticator code first, then trades the ticket with the grant it returned. */
+export async function codeVerifyStepUpAction(
+  params: HandoffParams,
+  challengeId: string,
+  code: string,
+): Promise<HandoffStep> {
+  const h = checked('step-up', params);
+  if (h === null || h.kind !== 'step-up') return { status: 'error', reason: 'invalid' };
+  if (!/^\d{6}$/.test(code) || !/^[A-Za-z0-9_-]{1,128}$/.test(challengeId))
+    return { status: 'error', reason: 'invalid' };
+  const gate = await signedIn(h);
+  if (gate !== null) return gate;
+  const verified = await verifyStepUp(await serverDeps(), challengeId, code);
+  if (!verified.ok) return { status: 'error', reason: verified.reason };
+  await applyCookies(verified.value.setCookies);
+  return tradeTicket(h, verified.value.cookieHeader);
+}
+
+/** The API decides: it accepts the ticket only with a fresh step-up grant for this session. */
+async function tradeTicket(
+  h: Extract<Handoff, { kind: 'step-up' }>,
+  stepUpCookie: string,
+): Promise<HandoffStep> {
+  const res = await completePhoneStepUp(await serverDeps(), h, stepUpCookie);
   await applyCookies(res.setCookies);
   if (res.ok) return { status: 'return', url: returnUrl(h, { code: res.value.code }) };
   return { status: 'error', reason: res.reason };

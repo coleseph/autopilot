@@ -9,11 +9,12 @@
 import { Button, Card, ErrorState } from '@autopilot/ui';
 import { useEffect, useState, useTransition } from 'react';
 import { SignOutButton } from '../../components/sign-out-button.js';
-import { handoffFailureText } from '../../lib/mobile-pair-text.js';
+import { HANDOFF_KEYS, handoffFailureText } from '../../lib/mobile-pair-text.js';
 import type { HandoffKind } from '../../lib/mobile-pair-text.js';
 import {
   approvePairAction,
   codeStepUpAction,
+  codeVerifyStepUpAction,
   completeStepUpAction,
   declineAction,
   openHandoffAction,
@@ -32,9 +33,14 @@ function readFragment(): HandoffParams | null {
   if (hash === '') return null;
   // The request leaves the URL before anything else runs, so it is not kept in history.
   window.history.replaceState(null, '', window.location.pathname);
-  const out: Record<string, string> = {};
-  for (const [k, v] of new URLSearchParams(hash)) out[k] = v;
-  return out;
+  const query = new URLSearchParams(hash);
+  // Only the known keys, by name: no key from the URL ever becomes a property name.
+  return Object.fromEntries(
+    HANDOFF_KEYS.flatMap((k) => {
+      const v = query.get(k);
+      return v === null ? [] : [[k, v] as const];
+    }),
+  );
 }
 
 export function HandoffEntry({ kind }: { readonly kind: HandoffKind }) {
@@ -196,7 +202,7 @@ function CodeForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => completeStepUpAction(params, challengeId, code));
+        run(() => codeVerifyStepUpAction(params, challengeId, code));
       }}
     >
       <label>

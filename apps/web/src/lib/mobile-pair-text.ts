@@ -1,6 +1,15 @@
 /** Phone hand-off kinds and failure text (T-902). No server imports, so the browser part can use it. */
 export type HandoffKind = 'pair' | 'step-up';
 
+/** The only fragment keys a hand-off reads; any other key is dropped, never copied. */
+export const HANDOFF_KEYS = [
+  'redirect_uri',
+  'code_challenge',
+  'state',
+  'device_label',
+  't',
+] as const;
+
 /** What the hand-off pages show for each failure; never an API message or trace id. */
 export const HANDOFF_FAILURE_TEXT: Readonly<Record<string, string>> = {
   signed_out: 'Your session has ended. Sign in again to continue.',
