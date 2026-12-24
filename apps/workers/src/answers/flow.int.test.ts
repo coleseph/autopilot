@@ -7,7 +7,6 @@ import { randomUUID } from 'node:crypto';
 import type { FormField, FormSchema } from '@autopilot/ats-core';
 import {
   applyTransition,
-  createDataAccess,
   recordFormSchema,
   requestAnswerPrep,
   type DataAccess,
@@ -17,6 +16,7 @@ import {
   DATABASE_URL,
   TEST_TERMS_FLAGS,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import type { Gateway } from '@autopilot/llm-gateway';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -121,7 +121,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 answer preparation (real Post
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({ connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href });
+    data = await loginDataAccess(tdb, 'worker');
     for (const [id, n] of [
       [A, 'a'],
       [B, 'b'],

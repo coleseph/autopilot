@@ -2,8 +2,13 @@
  * T-210 deletion workflow on the real DBOS engine and Postgres: the scheduler starts only due
  * requests, runs each once, and the workflow deletes the account.
  */
-import { createDataAccess, createWrappedKeyStore, type DataAccess } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { createWrappedKeyStore, type DataAccess } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DeletionDeps } from './deletion.js';
@@ -35,7 +40,7 @@ describe.skipIf(DATABASE_URL === undefined)('account deletion workflow (T-210)',
   beforeAll(async () => {
     tdb = await createTestDatabase();
     const url = new URL(`/${tdb.name}`, DATABASE_URL).href;
-    data = createDataAccess({ connectionString: url, max: 6 });
+    data = await loginDataAccess(tdb, 'privacy', { max: 6 });
     for (const id of [due, notDue])
       await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [
         id,

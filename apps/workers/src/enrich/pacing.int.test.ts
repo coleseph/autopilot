@@ -5,7 +5,6 @@
  * forecast without ever failing the pass.
  */
 import {
-  createDataAccess,
   ensureJobSources,
   importTitleCatalog,
   upsertDiscoveredJobs,
@@ -17,6 +16,7 @@ import {
   createTestDatabase,
   DATABASE_URL,
   type TestDatabase,
+  loginDataAccess,
 } from '@autopilot/db/testing';
 import {
   createGateway,
@@ -122,10 +122,7 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment pacing and forecast (T-7
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    data = createDataAccess({
-      connectionString: new URL(`/${tdb.name}`, DATABASE_URL).href,
-      max: 4,
-    });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     await importTitleCatalog(tdb.pool, []);
     const ids = await data.withSystemTx(
       { scope: 'discovery', reason: 'test', traceId: 't' },
