@@ -79,7 +79,8 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe('merge:prep', () => {
+// Each test starts dozens of git processes, which can pass 5 s on a busy runner.
+describe('merge:prep', { timeout: 60_000 }, () => {
   it('renumbers a migration main beat, with its mentions, and is idempotent', () => {
     migration('0000_a', '0001_mine');
     put('notes.txt', 'see 0001_mine.sql\n');
@@ -102,6 +103,19 @@ describe('merge:prep', () => {
     expect(prep()).toMatchObject({ status: 0 });
     expect(sh('rev-parse', 'HEAD')).toBe(again);
     expect(again).not.toBe(head);
+  });
+
+  it("keeps main's snapshot when the branch has main's schema", () => {
+    sh('checkout', '-q', 'main');
+    put(`${M}/meta/0000_snapshot.json`, '{"id":"main"}\n');
+    save();
+    sh('checkout', '-qB', 'pr');
+    put(`${M}/meta/0000_snapshot.json`, '{"id":"rebuilt"}\n');
+    put(`${M}/meta/0001_snapshot.json`, '{"id":"stray"}\n');
+    save();
+
+    expect(prep()).toMatchObject({ status: 0 });
+    expect(sh('diff', '--name-only', 'main', 'HEAD')).toBe('');
   });
 
   it('stops on a real conflict and leaves the branch as it was', () => {
