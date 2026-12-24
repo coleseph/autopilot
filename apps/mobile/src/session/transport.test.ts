@@ -15,7 +15,12 @@ import { fromBase64url } from './encoding';
 import { createFakeAuthApi } from './testing/fake-api';
 import { memoryVault, scriptedBrowser, testPorts } from './testing/ports';
 import { CONFIG, signedIn } from './testing/setup';
-import { ATTEMPT_TIMEOUT_MS, createTokenKeeper, LOST_RESPONSE_RETRIES_MS } from './tokens';
+import {
+  ATTEMPT_TIMEOUT_MS,
+  createTokenKeeper,
+  LOST_RESPONSE_BUDGET_MS,
+  LOST_RESPONSE_RETRIES_MS,
+} from './tokens';
 import { createBearerTransport, ForeignOriginError } from './transport';
 
 const MARKER = 'grant-value-for-one-call';
@@ -83,7 +88,7 @@ describe('T-904 transport contract: the phone bearer transport', () => {
 });
 
 describe('T-910 test 2: one refresh at a time', () => {
-  it('100 concurrent calls with an expired access token make exactly one refresh (acceptance 1)', async () => {
+  it('100 concurrent calls with an expired access token make exactly one refresh (T-910 AC 1)', async () => {
     const r = await signedIn();
     r.api.expireAccess();
     const opts = await r.session.transport.options();
@@ -101,7 +106,7 @@ describe('T-910 test 2: one refresh at a time', () => {
     expect(r.api.refreshCount()).toBe(1);
   });
 
-  it('a lost response is retried with the same token at 0, 1 and 3 s, inside the grace', async () => {
+  it('a lost response is retried with the same token at 0, 1 and 2 s, inside the grace', async () => {
     const r = await signedIn();
     const old = r.ports.vault.peek()?.refreshToken ?? '';
     r.api.refreshes('lose', 'down');
@@ -127,7 +132,7 @@ describe('T-910 test 2: one refresh at a time', () => {
     expect(new Set(jtis).size).toBe(3);
   });
 
-  it('a transient refusal backs off and keeps the session; it never signs out', async () => {
+  it('a transient refusal backs off and keeps the session; it never signs out (T-910 AC 6)', async () => {
     const r = await signedIn();
     r.api.refreshes(503, 429);
     r.api.expireAccess();
@@ -181,11 +186,12 @@ describe('T-910 test 2: one refresh at a time', () => {
     r.ports.clock.fireTimeouts();
     await call;
     expect(r.ports.clock.timeouts.every((ms) => ms === ATTEMPT_TIMEOUT_MS)).toBe(true);
-    // Worst case, the last attempt leaves no later than 10 s after the first one did.
+    // Worst case, the last attempt leaves no later than 9 s after the first one did: 1 s inside the grace.
     const waits = LOST_RESPONSE_RETRIES_MS.reduce<number>((a, b) => a + b, 0);
     expect(ATTEMPT_TIMEOUT_MS * (LOST_RESPONSE_RETRIES_MS.length - 1) + waits).toBeLessThanOrEqual(
-      10_000,
+      LOST_RESPONSE_BUDGET_MS,
     );
+    expect(LOST_RESPONSE_BUDGET_MS).toBeLessThanOrEqual(9000);
     expect(r.api.sent.filter((s) => s.url.endsWith('/refresh'))).toHaveLength(2);
     expect(r.session.view().state).toBe('signed_in');
   });
