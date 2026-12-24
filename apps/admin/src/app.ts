@@ -50,7 +50,7 @@ function addSecurityHeaders(app: FastifyInstance): void {
  * T-805: every admin request runs inside its own span, so a staff audit row always has a real
  * trace id (the admin has no inbound trace to adopt).
  */
-function addRequestTrace(app: FastifyInstance): void {
+export function addRequestTrace(app: FastifyInstance): void {
   const traces = new WeakMap<object, RequestTrace>();
   app.addHook('onRequest', (req, _reply, done) => {
     const t = startRequestTrace({ traceId: newTraceId(), name: 'admin request' });
