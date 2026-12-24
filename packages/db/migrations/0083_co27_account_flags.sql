@@ -240,11 +240,11 @@ BEGIN
 END $$;
 --> statement-breakpoint
 COMMENT ON TABLE "account_flags" IS 'owner=system item=T-510';--> statement-breakpoint
-COMMENT ON COLUMN "account_flags"."id" IS 'class=S0 flags=';--> statement-breakpoint
+COMMENT ON COLUMN "account_flags"."id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "account_flags"."user_id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "account_flags"."kind" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "account_flags"."cleared_at" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "account_flags"."cleared_by" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "account_flags"."cleared_ref" IS 'class=S1 flags=';--> statement-breakpoint
-COMMENT ON COLUMN "account_flags"."created_at" IS 'class=S0 flags=';--> statement-breakpoint
-COMMENT ON COLUMN "account_flags"."updated_at" IS 'class=S0 flags=';
+COMMENT ON COLUMN "account_flags"."created_at" IS 'class=S1 flags=';--> statement-breakpoint
+COMMENT ON COLUMN "account_flags"."updated_at" IS 'class=S1 flags=';
