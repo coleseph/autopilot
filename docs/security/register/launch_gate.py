@@ -128,10 +128,10 @@ EVIDENCE = {
     ],
     "V8.2.1": [
         {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects a route with no auth declaration"},
-        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension, mobile} (real route table)"},
+        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension, mobile, mobile_other} (real route table)"},
     ],
     "V8.2.2": [
-        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension, mobile} (real route table)"},
+        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension, mobile, mobile_other} (real route table)"},
         {"kind": "test", "path": "apps/api/test/defineRoute.test.ts", "name": "rejects owner route without ownership fn"},
     ],
     "V13.4.4": [
@@ -372,7 +372,7 @@ EVIDENCE = {
         {"kind": "test", "path": "apps/api/test/auth/audit-and-boundary.test.ts", "name": "a sign-in, step-up and sign-out each record one event with a trace id and no secrets"},
     ],
     "V8.3.1": [
-        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension, mobile} (real route table)"},
+        {"kind": "test", "path": "apps/api/test/authz-matrix.test.ts", "name": "every route x {owner, other, anonymous, extension, mobile, mobile_other} (real route table)"},
     ],
     "V15.3.3": [
         {"kind": "test", "path": "apps/api/test/behaviour.test.ts", "name": "unknown request key returns 400 without echoing input"},

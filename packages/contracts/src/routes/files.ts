@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract } from '../route';
+import { defineContract, withMobile } from '../route';
 
 /** Purposes a client may upload. Server-generated purposes (artifact, trace, export) never take client bytes. */
 export const UploadPurpose = z.enum(['resume', 'writing_sample', 'audio']);
@@ -25,7 +25,7 @@ export const filesCreateUpload = defineContract({
     uploadHeaders: z.record(z.string(), z.string()),
     expiresInSeconds: z.number().int(),
   }),
-  auth: { kind: 'authenticated', audiences: ['web'] },
+  auth: withMobile({ kind: 'authenticated', audiences: ['web'] }),
   rateLimit: 'upload',
   // The service records the row in its own transaction, then presigns (T-728 found the nesting).
   externalIo: true,
@@ -37,7 +37,7 @@ export const filesComplete = defineContract({
   path: '/v1/files/:id/complete',
   params: strict({ id: Id }),
   response: z.object({ fileId: Id, status: ScanStatus }),
-  auth: { kind: 'owner', audiences: ['web'], resource: 'file', idParam: 'id' },
+  auth: withMobile({ kind: 'owner', audiences: ['web'], resource: 'file', idParam: 'id' }),
   rateLimit: 'upload',
   externalIo: true,
 });
@@ -54,7 +54,7 @@ export const filesGet = defineContract({
     purpose: z.string().max(40),
     sizeBytes: z.number().int().nonnegative().nullable(),
   }),
-  auth: { kind: 'owner', audiences: ['web'], resource: 'file', idParam: 'id' },
+  auth: withMobile({ kind: 'owner', audiences: ['web'], resource: 'file', idParam: 'id' }),
   // The service reads the row in its own transaction.
   externalIo: true,
 });
