@@ -3,7 +3,7 @@
  * these through withUserTx / withSystemTx and never builds its own queries.
  */
 import { createHmac, randomUUID } from 'node:crypto';
-import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 import { extensionPairings, users, type DevicePublicJwk } from './schema/identity.js';
 import type { Hmac } from './schema/columns.js';
@@ -50,6 +50,8 @@ export type RotateResult =
       readonly userId: string;
       readonly pairingId: string;
       readonly familyId: string;
+      /** Set when this was a late retry (T-910): ms since the presented token was first used. */
+      readonly lateRetryGapMs?: number;
     }
   | { readonly kind: 'reuse'; readonly userId: string; readonly pairingId: string }
   | { readonly kind: 'invalid' };
@@ -66,6 +68,13 @@ export interface RotateInput {
   readonly absoluteMs: number;
   /** Bulk revocation floor (T-510 CO-8): a pairing created before it can no longer refresh. */
   readonly notBefore?: Date | null;
+  /**
+   * T-910 section 5.3, device-bound (mobile) tokens only, and only after the device proof passed:
+   * a used token presented again after the grace, whose successors were never used, is a lost
+   * response and not a theft. Its unused successors are revoked and a fresh one is issued, at most
+   * `maxPerWindow` times per family per `windowMs`. Absent: any such repeat is a reuse.
+   */
+  readonly lateRetry?: { readonly windowMs: number; readonly maxPerWindow: number };
 }
 
 /** Look up our user id for a provider user id. Runs only under the auth_identity scope; goes through app_auth_user_id(), which returns the id and nothing else. */
@@ -193,8 +202,18 @@ export async function rotateRefreshToken(tx: Tx, input: RotateInput): Promise<Ro
     .limit(1)
     .for('update');
   const row = found[0];
-  if (!row?.refreshFamilyId || !row.pairingId || row.revokedAt) return { kind: 'invalid' };
+  if (!row?.refreshFamilyId || !row.pairingId) return { kind: 'invalid' };
   if (row.audience !== (input.audience ?? 'extension')) return { kind: 'invalid' };
+  if (row.revokedAt) {
+    // T-910: a successor that a late retry revoked was never used by the device that retried, so
+    // someone else holds it. Every other revocation covers the whole family. A grace sibling that
+    // simply expired is not here: expiry never sets revoked_at, so it falls to the expiry check.
+    if (input.lateRetry && !row.usedAt && (await familyLive(tx, row.refreshFamilyId))) {
+      await revokeFamily(tx, row.refreshFamilyId, input.now);
+      return { kind: 'reuse', userId: row.userId, pairingId: row.pairingId };
+    }
+    return { kind: 'invalid' };
+  }
   const nowMs = input.now.getTime();
   const [head] = await tx
     .select({ createdAt: sql<Date>`min(${extensionPairings.createdAt})` })
@@ -216,6 +235,8 @@ export async function rotateRefreshToken(tx: Tx, input: RotateInput): Promise<Ro
       await insertSuccessor(tx, row, input, SIBLING_TTL_MS);
       return { kind: 'ok', ...ref };
     }
+    const late = await lateRetry(tx, row, row.usedAt, input);
+    if (late !== null) return { kind: 'ok', ...ref, lateRetryGapMs: late };
     await revokeFamily(tx, row.refreshFamilyId, input.now);
     return { kind: 'reuse', userId: row.userId, pairingId: row.pairingId };
   }
@@ -225,6 +246,65 @@ export async function rotateRefreshToken(tx: Tx, input: RotateInput): Promise<Ro
     .where(eq(extensionPairings.id, row.id));
   await insertSuccessor(tx, row, input, null);
   return { kind: 'ok', ...ref };
+}
+
+/** True while some token of the family is not revoked. */
+async function familyLive(tx: Tx, familyId: string): Promise<boolean> {
+  const live = await tx
+    .select({ id: extensionPairings.id })
+    .from(extensionPairings)
+    .where(
+      and(eq(extensionPairings.refreshFamilyId, familyId), isNull(extensionPairings.revokedAt)),
+    )
+    .limit(1);
+  return live.length > 0;
+}
+
+/**
+ * The T-910 late retry, or null when this repeat is a reuse. Every row of the family is locked
+ * first, so a successor's first use racing this retry is serialised with it: either the use comes
+ * first and this sees it (a reuse), or the successor is revoked here and its later use is a reuse.
+ */
+async function lateRetry(
+  tx: Tx,
+  row: typeof extensionPairings.$inferSelect,
+  usedAt: Date,
+  input: RotateInput,
+): Promise<number | null> {
+  const policy = input.lateRetry;
+  const familyId = row.refreshFamilyId;
+  const nowMs = input.now.getTime();
+  const gapMs = nowMs - usedAt.getTime();
+  if (!policy || !familyId || gapMs > policy.windowMs) return null;
+  const family = await tx
+    .select({
+      id: extensionPairings.id,
+      usedAt: extensionPairings.usedAt,
+      revokedAt: extensionPairings.revokedAt,
+    })
+    .from(extensionPairings)
+    .where(eq(extensionPairings.refreshFamilyId, familyId))
+    .orderBy(extensionPairings.id)
+    .for('update');
+  // A successor was used: two holders have used this family.
+  if (family.some((r) => r.id !== row.id && r.usedAt && r.usedAt.getTime() >= usedAt.getTime()))
+    return null;
+  // Each earlier late retry revoked its unused successors together, at one instant.
+  const since = nowMs - policy.windowMs;
+  const earlier = new Set(
+    family.flatMap((r) =>
+      !r.usedAt && r.revokedAt && r.revokedAt.getTime() > since ? [r.revokedAt.getTime()] : [],
+    ),
+  );
+  if (earlier.size >= policy.maxPerWindow) return null;
+  const unused = family.filter((r) => !r.usedAt && !r.revokedAt).map((r) => r.id);
+  if (unused.length > 0)
+    await tx
+      .update(extensionPairings)
+      .set({ revokedAt: input.now })
+      .where(and(inArray(extensionPairings.id, unused), isNull(extensionPairings.revokedAt)));
+  await insertSuccessor(tx, row, input, null);
+  return gapMs;
 }
 
 async function insertSuccessor(
