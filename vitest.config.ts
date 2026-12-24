@@ -1,5 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
+// Coverage instrumentation slows the compiler-based tests several times over (T-808).
+const coverageRun = process.argv.includes('--coverage');
+
 const exclude = ['**/node_modules/**', '**/dist/**', 'tools/boundaries/fixtures/**'];
 
 export default defineConfig({
@@ -25,6 +28,7 @@ export default defineConfig({
         oxc: { jsx: { runtime: 'automatic' } },
         test: {
           name: 'unit',
+          testTimeout: coverageRun ? 60_000 : 5_000,
           include: ['**/*.test.{ts,tsx}'],
           exclude: [
             ...exclude,
