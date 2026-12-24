@@ -81,12 +81,9 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
           await enqueueOutbox(tx, {
             userId: input.userId,
             topic: 'notify.new_phone',
-            payload: {
-              userId: input.userId,
-              pairedAtMs: at.getTime(),
-            },
-            idempotencyKey: `new_phone:${made.pairingId}`,
+            payload: { userId: input.userId, pairedAtMs: at.getTime() },
             trace: currentOrigin(),
+            idempotencyKey: `new_phone:${made.pairingId}`,
           });
         }
         return made;
