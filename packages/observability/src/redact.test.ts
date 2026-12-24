@@ -110,3 +110,49 @@ describe('scrubString', () => {
     expect(scrubString('a '.repeat(3000)).length).toBeLessThan(2100);
   });
 });
+
+describe('closed-set cause fields (security events)', () => {
+  it('keeps code and reason when both are tokens from the closed sets', () => {
+    expect(redactFields({ code: 'pending_deletion', reason: 'no_keys' })).toEqual({
+      code: 'pending_deletion',
+      reason: 'no_keys',
+    });
+    expect(redactFields({ code: 'ownership_denied' })).toEqual({ code: 'ownership_denied' });
+  });
+
+  it('drops free text, wrong-set tokens and non-strings, and counts each as an unknown key', () => {
+    const before = unknownKeyCount();
+    const out = redactFields({
+      code: 'jane.doe@example.com',
+      reason: 'the token for user 42 was bad',
+    } as never);
+    expect(out).toEqual({});
+    expect(redactFields({ code: 'no_keys', reason: 'forbidden' } as never)).toEqual({});
+    expect(redactFields({ code: 7, reason: { a: 1 } } as never)).toEqual({});
+    expect(unknownKeyCount() - before).toBe(6);
+  });
+
+  it('shows both on the log line of a denial', () => {
+    const log = captureLogs();
+    const logger = createLogger({
+      service: 'api',
+      env: 'test',
+      version: 'x',
+      destination: log.stream,
+    });
+    logger.warn('request denied', {
+      event: 'control.bypass_attempt',
+      code: 'pending_deletion',
+      reason: 'no_keys',
+    });
+    logger.warn('request denied', {
+      event: 'control.bypass_attempt',
+      code: 'forbidden',
+      reason: 'free text here',
+    } as never);
+    const [a, b] = log.lines();
+    expect(a).toMatchObject({ code: 'pending_deletion', reason: 'no_keys' });
+    expect(b).toMatchObject({ code: 'forbidden' });
+    expect(b).not.toHaveProperty('reason');
+  });
+});
