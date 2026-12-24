@@ -8,6 +8,7 @@ import {
   CLIENT_ERROR_MAX_BYTES,
   CLIENT_ERROR_PER_MINUTE,
   createWindow,
+  isReportableRoute,
   parseClientError,
 } from '../../../lib/client-error.js';
 import { logClientError } from '../../../lib/web-observability.js';
@@ -20,6 +21,6 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (length > CLIENT_ERROR_MAX_BYTES) return new NextResponse(null, { status: 413 });
   const report = parseClientError(await request.text());
   if (report === undefined) return new NextResponse(null, { status: 400 });
-  if (allow()) logClientError(report);
+  if (isReportableRoute(report.route) && allow()) logClientError(report);
   return new NextResponse(null, { status: 204 });
 }

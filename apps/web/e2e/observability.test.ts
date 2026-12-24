@@ -103,6 +103,10 @@ describe('client error beacon in a production build', () => {
       level: 'warn',
     });
     expect(stdoutLines(server).join('\n')).not.toContain('jane@example.com');
+    // A report that names a phone page (/m/*) is acknowledged and dropped (T-902 keeps secrets in the URL).
+    expect((await post('{"errorClass":"PhoneError","route":"/m/callback"}')).status).toBe(204);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(stdoutLines(server).join('\n')).not.toContain('PhoneError');
     expect((await post('{"errorClass":"Error","route":"/","message":"x"}')).status).toBe(400);
     expect((await post('x'.repeat(600))).status).toBe(413);
     expect((await post('{}', { origin: 'https://evil.example' })).status).toBe(403);

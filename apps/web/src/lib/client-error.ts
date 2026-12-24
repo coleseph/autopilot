@@ -15,6 +15,14 @@ export interface ClientErrorReport {
   readonly route: string;
 }
 
+/**
+ * The phone pages (/m/*) carry pairing codes, step-up tickets and state in the URL fragment (T-902),
+ * so nothing is reported from them, and the server drops a report that names one.
+ */
+export function isReportableRoute(pathname: string): boolean {
+  return !/^\/m(?:[/?#]|$)/.test(pathname);
+}
+
 const ID_SEGMENT = /^(?:[0-9a-f]{8}-[0-9a-f-]{27}|\d+|[\w-]{20,})$/i;
 
 /** A pathname without query or fragment, at most six segments, ids replaced: `/review/:id`. */
