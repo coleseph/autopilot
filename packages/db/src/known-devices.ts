@@ -96,8 +96,22 @@ async function markHeldNotified(tx: Tx, userId: string, now: Date): Promise<numb
   const res = await tx.execute(sql`
     UPDATE known_devices SET notified_at = ${now.toISOString()}::timestamptz
      WHERE user_id = ${userId} AND notified_at IS NULL
+       AND first_seen_at <= ${now.toISOString()}::timestamptz
     RETURNING id`);
   return res.rows.length;
+}
+
+/**
+ * Held devices first seen at or before `upTo` (D6 summary). The worker counts, sends, then calls
+ * `flushHeldDevices` with the same `upTo`: a failed send leaves the rows held for the retry, and a
+ * device held after `upTo` keeps its own summary.
+ */
+export async function countHeldDevices(tx: Tx, userId: string, upTo: Date): Promise<number> {
+  const res = await tx.execute<{ n: number }>(sql`
+    SELECT count(*)::int AS n FROM known_devices
+     WHERE user_id = ${userId} AND notified_at IS NULL
+       AND first_seen_at <= ${upTo.toISOString()}::timestamptz`);
+  return res.rows[0]?.n ?? 0;
 }
 
 /** First and last seen dates of the user's known devices, for the privacy export (D7). No hashes. */

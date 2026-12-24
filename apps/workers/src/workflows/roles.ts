@@ -76,8 +76,13 @@ export function handlersForRole(role: WorkerRole, handlers: OutboxHandlers): Out
   return handlers;
 }
 
-/** DBOS executor id for a role, so a service recovers only workflows it registered. */
-export const executorIdFor = (role: WorkerRole): string => `autopilot-workers-${role}`;
+/**
+ * DBOS executor id for a role, so a service recovers only workflows it registered. With worker slots
+ * (T-702) the id also names the slot: slot 0 keeps the role-wide id (workflows already pending under
+ * it are recovered by whoever takes slot 0), the others add the number.
+ */
+export const executorIdFor = (role: WorkerRole, slot = 0): string =>
+  slot === 0 ? `autopilot-workers-${role}` : `autopilot-workers-${role}-${String(slot)}`;
 
 /**
  * Scheduled jobs and the one role allowed to run each (launch gate CO-13). Every job here touches

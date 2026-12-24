@@ -1,6 +1,7 @@
 import { Duration, Stack, type StackProps } from 'aws-cdk-lib';
+import * as appscaling from 'aws-cdk-lib/aws-applicationautoscaling';
 import * as cw from 'aws-cdk-lib/aws-cloudwatch';
-import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
+import { ApplicationScalingAction, SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
@@ -9,6 +10,7 @@ import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import { SERVICE_NAMESPACE, type ServiceName } from '../constructs/compute.js';
 import type { ImageDigests } from '../constructs/registry.js';
+import { emfMetric } from '../constructs/slo-alarms.js';
 import {
   ADMIN_PORT,
   API_PORT,
@@ -127,6 +129,7 @@ export class ServicesStack extends Stack {
     this.services = { api, web, workers, privacyWorkers, admin, scanner };
     this.route(api, web, admin);
     this.scale(api, web);
+    this.scaleWorkers(workers);
     this.scannerAlarm(scanner);
   }
 
@@ -396,7 +399,7 @@ export class ServicesStack extends Stack {
 
   /**
    * api and web scale on requests per task and CPU in prod (min 2, so two AZs); dev stays at one.
-   * The workers stay at one task per role until DBOS executor identity is settled (design Q1).
+   * The general workers scale separately (scaleWorkers); the privacy workers, admin and scanner stay at one.
    */
   private scale(api: ecs.FargateService, web: ecs.FargateService): void {
     if (!this.prod) return;
@@ -414,6 +417,53 @@ export class ServicesStack extends Stack {
     };
     wire(api, 8, 200, 'Api');
     wire(web, 6, 100, 'Web');
+  }
+
+  /**
+   * General workers (T-702, executor slots): one to four tasks, stepped on the oldest due outbox row,
+   * which is the backlog the dispatcher cannot keep up with. +1 task when it has been over 120 s for 3
+   * minutes; -1 when it has been under 30 s for 15 minutes. Each task takes an executor slot
+   * (WORKER_MAX_SLOTS is twice the maximum, so a rolling deploy can start tasks before old ones stop).
+   * Missing data never scales in: it counts as not below 30 s, so a stopped snapshot job takes the scale-in alarm to OK rather than leaving it in ALARM (which would keep stepping the fleet down).
+   */
+  private scaleWorkers(workers: ecs.FargateService): void {
+    if (!this.prod) return;
+    const target = workers.autoScaleTaskCount({ minCapacity: 1, maxCapacity: 4 });
+    const step = (id: string, change: number, cooldown: Duration): ApplicationScalingAction => {
+      const action = new appscaling.StepScalingAction(this, `Workers${id}Action`, {
+        scalingTarget: target,
+        adjustmentType: appscaling.AdjustmentType.CHANGE_IN_CAPACITY,
+        metricAggregationType: appscaling.MetricAggregationType.MAXIMUM,
+        cooldown,
+      });
+      action.addAdjustment(
+        change > 0 ? { lowerBound: 0, adjustment: change } : { upperBound: 0, adjustment: change },
+      );
+      return new ApplicationScalingAction(action);
+    };
+    const age = emfMetric('outbox.oldest_pending_seconds', { statistic: 'Maximum' });
+    const out = new cw.Alarm(this, 'WorkersBacklogHigh', {
+      alarmDescription:
+        'Oldest due outbox row over 120 s for 3 minutes: add a general worker task.',
+      metric: age,
+      threshold: 120,
+      comparisonOperator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      evaluationPeriods: 3,
+      datapointsToAlarm: 3,
+      treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+    });
+    out.addAlarmAction(step('Out', 1, Duration.seconds(120)));
+    const inn = new cw.Alarm(this, 'WorkersBacklogLow', {
+      alarmDescription:
+        'Oldest due outbox row under 30 s for 15 minutes: remove a general worker task.',
+      metric: age,
+      threshold: 30,
+      comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+      evaluationPeriods: 15,
+      datapointsToAlarm: 15,
+      treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+    });
+    inn.addAlarmAction(step('In', -1, Duration.seconds(300)));
   }
 
   private targetGroup(id: string): elbv2.ApplicationTargetGroup {

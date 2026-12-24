@@ -11,7 +11,7 @@ CREATE OR REPLACE FUNCTION app_match_fanout(p_batch integer, p_inactive_days int
   SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
   SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
   SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
-  SET app.match_fanout = '' SET app.ops_metrics = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
 AS $$
 #variable_conflict use_column
 DECLARE

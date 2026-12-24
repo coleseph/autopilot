@@ -83,7 +83,11 @@ function scripted(script: () => Script): ModelTransport & { calls: Record<string
       calls[req.route] = (calls[req.route] ?? 0) + 1;
       const s = script();
       const body =
-        req.route === 'extractRequirements' ? s.requirements(req.user) : s.knockouts(req.user);
+        req.route === 'extractRequirements'
+          ? s.requirements(req.user)
+          : req.route === 'extractJobFacts'
+            ? { ...(s.requirements(req.user) as object), ...(s.knockouts(req.user) as object) }
+            : s.knockouts(req.user);
       if (body instanceof Error) return Promise.reject(body);
       return Promise.resolve(ok(body));
     },
@@ -454,5 +458,47 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
     const r = await row('n1');
     expect(r['enrich_status']).toBe('done');
     expect(r['remote_type']).toBe('remote');
+  });
+  it('AC 2: the combined route makes at least half as many model calls per new job as the two old routes', async () => {
+    const corpus = (tag: string): DiscoveredJob[] =>
+      Array.from({ length: 6 }, (_, n) =>
+        job({
+          externalId: `ac2-${tag}-${String(n)}`,
+          canonicalUrl: `https://boards.example/ac2-${tag}-${String(n)}`,
+          descriptionText: `${POSTING}\n\nTeam note ${tag}-${String(n)}: distinct posting.`,
+        }),
+      );
+    const perJob = async (tag: string, combinedRoute: boolean) => {
+      await upsert(1, corpus(tag));
+      const t = scripted(() => GOOD);
+      const gateway = createGateway({ transport: t, ledger: createMemoryLedger() });
+      const summary = await runEnrichPass(
+        { data, gateway, ...(combinedRoute ? { combinedRoute } : {}) },
+        { enrichAll: true },
+      );
+      expect(summary).toMatchObject({ claimed: 6, enriched: 6, cacheHits: 0 });
+      const calls = Object.values(t.calls).reduce((a, b) => a + b, 0);
+      expect(calls).toBe(summary.modelCalls);
+      return { perJob: calls / 6, routes: Object.keys(t.calls) };
+    };
+    const old = await perJob('old', false);
+    const combined = await perJob('new', true);
+    expect(old).toEqual({ perJob: 2, routes: ['extractRequirements', 'extractKnockouts'] });
+    expect(combined).toEqual({ perJob: 1, routes: ['extractJobFacts'] });
+    expect(combined.perJob).toBeLessThanOrEqual(old.perJob / 2);
+    // The same facts land in the same tables whichever route made them.
+    const a = await row('ac2-old-0');
+    const b = await row('ac2-new-0');
+    expect([b['n_req'], b['n_ko'], b['seniority']]).toEqual([
+      a['n_req'],
+      a['n_ko'],
+      a['seniority'],
+    ]);
+    const route = await tdb.pool.query<{ route: string; prompt_version: string | null }>(
+      `SELECT r.route, r.prompt_version FROM job_requirements r JOIN jobs j ON j.id = r.job_id
+        WHERE j.external_id = 'ac2-new-0'`,
+    );
+    expect(route.rows[0]?.route).toBe('extractJobFacts');
+    expect(route.rows[0]?.prompt_version).toBeTruthy();
   });
 });
