@@ -23,6 +23,8 @@ A labelled pull request from this repository lands when:
 - `ci-ok`, the `CodeQL` job and the code-scanning result (also named `CodeQL`) passed on its head commit;
 - nothing that landed since it last took main can affect it: no common file, no common workspace, no workspace that one side builds on, and no build or CI file on one side with code on the other. Otherwise it needs step 1 and a fresh run;
 - the watchdog approved the change as it now stands, when it touches an invariant carrier (doc 09 section 3) or the test lock holds something. Taking main or renumbering a migration keeps the approval; any other edit voids it;
+- the second reviewer approved it, when its number is odd, with a comment that starts `Second Opus review: APPROVED at <sha>`. The same rule voids it;
+- neither reviewer's last verdict asks for changes. One reviewer's approval does not lift the other's request;
 - the last finished `ci` run on main passed. The pull request that repairs main carries `fixes-main`, which also puts it first.
 
 A check that is `missing` makes the pull request wait. Both `CodeQL` checks run on every pull request, docs-only ones included, so a missing one means the run did not start: look for a merge conflict first (GitHub starts no checks on a conflicted pull request), then run step 1 again.

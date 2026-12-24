@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { changesBetween, fingerprint, git } from './diff.ts';
 import * as github from './github.ts';
 import { isGenerated } from './prep.ts';
-import { approvalFor, testChangesReason, type Approval } from './review.ts';
+import { reviewsFor, testChangesReason, type Approval } from './review.ts';
 import { lockBetween } from './test-lock.ts';
 
 export const QUEUE_LABEL = 'merge-queue';
@@ -165,11 +165,12 @@ function factsOf(p: github.Pull, deps: Deps, mainResult: string): Facts {
   const base = git(['merge-base', 'origin/main', sha]).trim();
   const ours = names(base, sha);
   const lock = lockBetween('origin/main', sha);
-  const needsReview = lock.held.length > 0 || ours.some(isCarrier);
-  const print = needsReview ? ownWork(sha) : '';
-  const review = needsReview
-    ? approvalFor(github.verdicts(p.number), (at) => ownWork(at) === print, lock.held.length > 0)
-    : undefined;
+  const held = lock.held.length > 0;
+  const review = reviewsFor(
+    { number: p.number, needsWatchdog: held || ours.some(isCarrier), testChanges: held },
+    github.verdicts(p.number),
+    (at) => ownWork(at) === ownWork(sha),
+  );
   return {
     labels: p.labels,
     draft: p.draft,
@@ -181,7 +182,7 @@ function factsOf(p: github.Pull, deps: Deps, mainResult: string): Facts {
     overlap: overlap(ours, names(base, 'origin/main'), deps),
     review,
     lockIsStale:
-      lock.held.length > 0 &&
+      held &&
       review?.ok === true &&
       testChangesReason(p.body) !== undefined &&
       github.checkResult(sha, 'test-lock') === 'failure',
