@@ -118,6 +118,7 @@ export class ServicesStack extends Stack {
         endpoint: `${platform.cache.cache.attrEndpointAddress}:${platform.cache.cache.attrEndpointPort}`,
         cacheName: platform.cache.cacheName,
         apiUser: platform.cache.userId,
+        workersUser: platform.cache.workersUserId,
       },
       ...(mail === undefined ? {} : { notify: mail.mail.workerEnvironment() }),
       ...(config.services.gmail === undefined ? {} : { gmail: config.services.gmail }),
