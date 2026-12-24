@@ -104,6 +104,17 @@ module.exports = {
       },
     },
     {
+      name: 'mobile-imports-only-contracts-core-app-client',
+      comment:
+        'apps/mobile (T-903) may import packages/contracts, packages/core and packages/app-client and nothing else from the workspace: no db, crypto, llm-gateway or server code can reach a phone. Its npm dependencies are held to an allowlist by tools/ci/mobile-deps.test.ts.',
+      severity: 'error',
+      from: { path: '(^|/)apps/mobile/' },
+      to: {
+        path: `${PKG}`,
+        pathNot: [`${PKG}contracts/`, `${PKG}core/`, `${PKG}app-client/`],
+      },
+    },
+    {
       name: 'no-production-imports-fixtures',
       comment:
         'Production code never imports test fixtures (T-728 D12 amendment): the scripted model answers in fixtures/llm-script load only through a computed dev-only import. Tests may, and so may the runner soak harness (a loopback dev tool, T-409).',

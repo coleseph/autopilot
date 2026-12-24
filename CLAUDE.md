@@ -30,7 +30,7 @@ Always:
 
 ## Layout and boundaries
 
-See docs/plan/04_ARCHITECTURE.md section 2. `apps/*` may import `packages/*`; packages never import apps; `packages/core` imports only `packages/contracts`; llm-gateway is imported only through its `src/index.ts`.
+See docs/plan/04_ARCHITECTURE.md section 2. `apps/*` may import `packages/*`; packages never import apps; `packages/core` imports only `packages/contracts`; `apps/mobile` imports only `packages/contracts`, `packages/core` and `packages/app-client`, its dependencies sit on `apps/mobile/deps-allowlist.json`, and it runs jest-expo (`pnpm test:mobile`), never Vitest; llm-gateway is imported only through its `src/index.ts`.
 
 ## Definition of done
 

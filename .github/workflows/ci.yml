@@ -378,6 +378,112 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm exec vitest run --project unit apps/api/test/authz-matrix.test.ts
+  mobile-changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      mobile: ${{ steps.diff.outputs.mobile }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        # Mobile jobs run only when apps/mobile or a package it imports changed (T-903).
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.event.merge_group.base_sha }}
+        run: bash tools/ci/mobile-changed.sh "$BASE" >> "$GITHUB_OUTPUT"
+  mobile-test:
+    needs: mobile-changes
+    if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @autopilot/mobile typecheck
+      - run: pnpm --filter @autopilot/mobile test
+      - name: Metro bundles the app offline (one React, pnpm workspace)
+        run: pnpm --filter @autopilot/mobile export:check
+  mobile-android:
+    needs: mobile-changes
+    if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      # Gradle, Maven Central and Google Maven are the only extra hosts; nothing here holds a secret.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443 release-assets.githubusercontent.com:443 services.gradle.org:443 downloads.gradle.org:443 plugins.gradle.org:443 plugins-artifacts.gradle.org:443 repo.maven.apache.org:443 repo1.maven.org:443 maven.google.com:443 dl.google.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Generate the native project (dev variant, never committed)
+        working-directory: apps/mobile
+        env:
+          APP_VARIANT: dev
+        run: pnpm exec expo prebuild --platform android --no-install
+      - name: Unsigned debug APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-android-debug-${{ github.sha }}
+          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+  mobile-ios:
+    needs: mobile-changes
+    if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
+    # harden-runner cannot block egress on macOS runners, so this job holds no secrets and only
+    # read access, and it builds unsigned for the simulator.
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Generate the native project (dev variant, never committed)
+        working-directory: apps/mobile
+        env:
+          APP_VARIANT: dev
+        run: pnpm exec expo prebuild --platform ios --no-install
+      - name: Unsigned simulator build
+        working-directory: apps/mobile/ios
+        run: |
+          xcodebuild -workspace *.xcworkspace -scheme "$(ls -d *.xcworkspace | sed 's/.xcworkspace//')" \
+            -configuration Debug -sdk iphonesimulator -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-ios-simulator-${{ github.sha }}
+          path: apps/mobile/ios/build/Build/Products/Debug-iphonesimulator/*.app
+          if-no-files-found: error
+          retention-days: 14
   ci-ok:
     if: ${{ always() }}
     needs:
@@ -395,6 +501,10 @@ jobs:
         gates-selftest,
         rls-drift,
         authz-matrix,
+        mobile-changes,
+        mobile-test,
+        mobile-android,
+        mobile-ios,
       ]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -403,6 +513,14 @@ jobs:
       - name: Every required job succeeded
         env:
           RESULTS: ${{ toJSON(needs.*.result) }}
+          MOBILE_CHANGED: ${{ needs.mobile-changes.outputs.mobile }}
+          MOBILE_RESULTS: ${{ needs.mobile-test.result }} ${{ needs.mobile-android.result }} ${{ needs.mobile-ios.result }}
         run: |
           echo "$RESULTS"
+          # The mobile jobs are skipped on purpose when the path filter says mobile is untouched;
+          # when it says changed they must have succeeded like every other job (T-903).
+          if [ "$MOBILE_CHANGED" != "true" ]; then
+            if echo "$MOBILE_RESULTS" | grep -qE '(failure|cancelled|success)'; then exit 1; fi
+            RESULTS="${RESULTS//\"skipped\"/\"success\"}"
+          fi
           if echo "$RESULTS" | grep -qE '"(failure|cancelled|skipped)"'; then exit 1; fi

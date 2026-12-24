@@ -1,6 +1,12 @@
 import { defineConfig } from 'vitest/config';
 
-const exclude = ['**/node_modules/**', '**/dist/**', 'tools/boundaries/fixtures/**'];
+// apps/mobile runs on jest-expo (MD-10), never Vitest: pnpm test:mobile.
+const exclude = [
+  '**/node_modules/**',
+  '**/dist/**',
+  'tools/boundaries/fixtures/**',
+  'apps/mobile/**',
+];
 
 export default defineConfig({
   test: {
