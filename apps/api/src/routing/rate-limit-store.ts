@@ -12,7 +12,12 @@ import { KvUnavailableError, type KvStore } from '@autopilot/kv';
 type Result = { current: number; ttl: number };
 type Callback = (err: Error | null, res?: Result) => void;
 
-/** Rate classes that answer 503 when the shared store is down (T-709, watchdog review on #251). */
+/**
+ * Rate classes that answer 503 when the shared store is down (T-709, watchdog review on #251).
+ * `session` (T-801, `auth.me`) is deliberately not here: the principal is already authenticated before
+ * the limiter runs, so failing closed would answer 503 to a signed-in person on every page render
+ * during a store outage and recreate the sign-out bug. It falls back to the local share instead.
+ */
 export const FAIL_CLOSED_CLASSES: ReadonlySet<string> = new Set(['auth', 'llm']);
 
 /** What `child` reads from the merged per-route options: the route and its contract's class. */
