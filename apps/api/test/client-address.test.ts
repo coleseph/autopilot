@@ -10,6 +10,7 @@ import {
   type ClientAssertionPayload,
 } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
+import { verifyAssertion } from '../src/routing/client';
 import { testApp, testConfig, warnings } from './helpers';
 
 const KEY = Buffer.alloc(32, 7);
@@ -149,4 +150,16 @@ describe('T-802 the visitor address comes only from the web assertion', () => {
     expect((await from('2001:db8:1:2:ffff::9')).statusCode).toBe(429);
     expect((await from('2001:db8:1:3::1')).statusCode).toBe(200);
   }, 60_000);
+
+  it('cuts an oversized user agent on a character boundary', () => {
+    const key = { version: 1, key: Buffer.alloc(32, 1) };
+    const ua = `${'a'.repeat(511)}é`; // the two-byte character straddles byte 512
+    const v = verifyAssertion(
+      assertion({ ua }, { key: key.key }),
+      [key],
+      { method: 'GET', url: '/v1/auth/ping' },
+      Date.now(),
+    );
+    expect(v.ok && v.client.ua).toBe('a'.repeat(511));
+  });
 });

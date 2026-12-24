@@ -5,7 +5,12 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = join(__dirname, '..', 'src');
 const ALLOWED = new Set(['routing/client.ts']);
-const FORBIDDEN = [/\b(?:req|request)\.ip\b/u, /x-forwarded-for/iu];
+const FORBIDDEN = [
+  /\b(?:req|request)\.ip\b/u,
+  /x-forwarded-for/iu,
+  /\bsocket\.remoteAddress\b/u,
+  /\braw\.headers\b/u,
+];
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -19,7 +24,7 @@ function files(dir: string): string[] {
 }
 
 describe('client address guard', () => {
-  it('only routing/client.ts reads req.ip or x-forwarded-for', () => {
+  it('only routing/client.ts reads req.ip, the socket address or x-forwarded-for', () => {
     const hits = files(SRC)
       .filter((p) => !ALLOWED.has(relative(SRC, p)))
       .filter((p) => FORBIDDEN.some((re) => re.test(readFileSync(p, 'utf8'))))

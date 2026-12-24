@@ -55,18 +55,23 @@ export const clientAssertionRejected = defineCounter({
   attributes: ['assertion_reason'],
 });
 
+/** At most 512 bytes, cut on a character boundary (a split character would leave a U+FFFD). */
 const truncate = (s: string): string =>
-  Buffer.from(s).subarray(0, CLIENT_ASSERTION_MAX_UA_BYTES).toString();
+  Buffer.from(s)
+    .subarray(0, CLIENT_ASSERTION_MAX_UA_BYTES)
+    .toString()
+    .replace(/\uFFFD+$/u, '');
 
-type Verdict = { ok: true; client: ClientInfo } | { ok: false; reason: RejectReason };
+type Verdict = { ok: true; client: ClientInfo } | { ok: false; reason: RejectReason | 'absent' };
 
 /** Pure: the verdict on one request's assertion header. */
 export function verifyAssertion(
-  header: string | string[],
+  header: string | string[] | undefined,
   keys: readonly AssertionKey[],
   req: { method: string; url: string },
   nowMs: number,
 ): Verdict {
+  if (header === undefined) return { ok: false, reason: 'absent' };
   if (keys.length === 0) return { ok: false, reason: 'no_keys' };
   if (typeof header !== 'string') return { ok: false, reason: 'duplicate' };
   if (Buffer.byteLength(header) > CLIENT_ASSERTION_MAX_HEADER_BYTES)
@@ -98,6 +103,24 @@ export function verifyAssertion(
   };
 }
 
+/** What one request's identity is: the verified assertion when there is one, otherwise the proxy path. */
+export function resolveClient(
+  req: Pick<FastifyRequest, 'headers' | 'method' | 'url' | 'ip'>,
+  keys: readonly AssertionKey[],
+  nowMs: number,
+  onReject: (reason: RejectReason) => void,
+): ClientInfo {
+  const verdict = verifyAssertion(req.headers[CLIENT_ASSERTION_HEADER], keys, req, nowMs);
+  if (verdict.ok) return verdict.client;
+  // An absent header is the normal case and is not a rejection.
+  if (verdict.reason !== 'absent') onReject(verdict.reason);
+  return {
+    ip: normalizeClientAddress(req.ip),
+    ua: truncate(typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : ''),
+    source: 'proxy',
+  };
+}
+
 /** Registers the hook that sets `req.client` on every request. Call before any route. */
 export function registerClientResolution(
   app: FastifyInstance,
@@ -106,22 +129,10 @@ export function registerClientResolution(
 ): void {
   app.decorateRequest('client', null as unknown as ClientInfo);
   app.addHook('onRequest', (req: FastifyRequest, _reply, done) => {
-    const header = req.headers[CLIENT_ASSERTION_HEADER];
-    if (header !== undefined) {
-      const verdict = verifyAssertion(header, keys, req, now());
-      if (verdict.ok) {
-        req.client = verdict.client;
-        done();
-        return;
-      }
-      clientAssertionRejected.add(1, { assertion_reason: verdict.reason });
-      logSecurityEvent(app, req, 'client_assertion_rejected', { reason: verdict.reason });
-    }
-    req.client = {
-      ip: normalizeClientAddress(req.ip),
-      ua: truncate(typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : ''),
-      source: 'proxy',
-    };
+    req.client = resolveClient(req, keys, now(), (reason) => {
+      clientAssertionRejected.add(1, { assertion_reason: reason });
+      logSecurityEvent(app, req, 'client_assertion_rejected', { reason });
+    });
     done();
   });
 }
