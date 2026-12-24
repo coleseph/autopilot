@@ -17,6 +17,7 @@ import { createDbBudget, createDbSharedCache } from '../db-budget.js';
 import { createMemoryCache } from '../cache.js';
 import type { LlmGatewayError } from '../errors.js';
 import { createGateway, type Gateway } from '../gateway.js';
+import { createLimiter } from '../resilience.js';
 import { createMemoryLedger } from '../ledger.js';
 import { fakeTransport, publicRoute, reply, userRoute, USER_A } from './support.js';
 
@@ -86,6 +87,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-712 database budgets and shared c
         ledger: createMemoryLedger(),
         budget: createDbBudget(data),
         limits,
+        // The hold is taken before the per-process concurrency limit (8 by default). The race
+        // decides which process wins the 10 holds; when more than 8 land on one, the rest wait in
+        // its limiter, never reach the transport, and the count below never reaches 50. Room for
+        // every call keeps this test about the budget alone.
+        limiter: createLimiter({ maxConcurrent: 50, maxQueueMs: 30_000 }),
       });
     const [g1, g2] = [make(p1), make(p2)];
     let refusedSoFar = 0;

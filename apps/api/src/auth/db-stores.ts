@@ -58,18 +58,35 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
   return {
     create: (input) => {
       const audience = input.audience ?? 'extension';
-      return access.withUserTx(input.userId, (tx) =>
-        createPairing(tx, {
+      const at = new Date(now());
+      return access.withUserTx(input.userId, async (tx) => {
+        const made = await createPairing(tx, {
           userId: input.userId,
           audience,
           ...(input.deviceKey ? { deviceKey: input.deviceKey } : {}),
           deviceLabel: input.deviceLabel,
           installationId: input.installationId,
           tokenHash: asHmac(input.tokenHash),
-          now: new Date(now()),
+          now: at,
           absoluteMs: REFRESH_LIMITS_MS[audience].absoluteMs,
-        }),
-      );
+        });
+        // T-901 part 3: every phone pairing sends the new-device notice, queued in the same
+        // transaction, so a pairing can never exist without its notice.
+        if (audience === 'mobile') {
+          const trace = injectCarrier();
+          await enqueueOutbox(tx, {
+            userId: input.userId,
+            topic: 'notify.new_phone',
+            payload: {
+              userId: input.userId,
+              pairedAtMs: at.getTime(),
+              ...(trace ? { trace } : {}),
+            },
+            idempotencyKey: `new_phone:${made.pairingId}`,
+          });
+        }
+        return made;
+      });
     },
     rotate: (input) => {
       const audience = input.audience ?? 'extension';
@@ -92,6 +109,7 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
       const rows = await access.withUserTx(userId, (tx) => listDevices(tx, new Date(now())));
       return rows.map((r) => ({
         pairingId: r.pairingId,
+        kind: r.audience === 'mobile' ? ('phone' as const) : ('extension' as const),
         deviceLabel: r.deviceLabel,
         pairedAt: r.pairedAt.toISOString(),
         lastRefreshAt: r.lastRefreshAt.toISOString(),

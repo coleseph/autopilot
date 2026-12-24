@@ -303,13 +303,16 @@ export async function verifyPairingAccess(
 /** Revokes one device: the store row, then the deny set so access tokens stop at once. */
 export async function revokePairedDevice(
   s: AuthServices,
-  kind: PairingKind,
+  kinds: readonly PairingKind[],
   userId: string,
   pairingId: string,
   traceId: string,
 ): Promise<boolean> {
-  const done = await s.pairings.revoke(userId, pairingId);
-  if (!done) return false;
+  const audience = await s.pairings.revoke(userId, pairingId);
+  if (audience === null) return false;
+  // Denied and audited as the pairing's own kind: a phone gets its TTL and `auth.mobile.revoked`.
+  const kind = kinds.find((k) => k.audience === audience);
+  if (!kind) throw new Error(`no pairing kind for audience ${audience}`);
   await deny(s, kind, pairingId);
   await s.audit.record({
     name: kind.events.revoked,
