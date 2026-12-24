@@ -39,6 +39,8 @@ export interface System {
   readonly databaseUrl: string;
   readonly fixtures: SystemFixtures;
   readonly stack: SystemStack;
+  /** The dev object directory the API and workers share (DEV_OBJECT_DIR). */
+  readonly objectDir: string;
   /** Signs in as `email` through the web app (the dev sign-in reads the user file). */
   signInAs(email: string): Promise<{ api: Api; jar: Map<string, string> }>;
   /** Prints the fixture misses and the processes' error lines; call from afterEach on failure. */
@@ -121,6 +123,7 @@ export async function bootSystem(opts: BootOptions = {}): Promise<System> {
       databaseUrl,
       fixtures: fx,
       stack: st,
+      objectDir: dir,
       signInAs: (email) => signIn({ as: email, userFile }),
       dump: () => {
         process.stdout.write(`[fixtures] misses ${JSON.stringify(fx.misses)}\n`);

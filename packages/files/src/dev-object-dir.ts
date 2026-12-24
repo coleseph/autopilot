@@ -103,6 +103,12 @@ export interface DevObjectDir {
   ): Promise<DevObjectMeta>;
   /** Deletes one version, or every version when none is given. Missing is not an error. */
   delete(bucket: DevBucket, key: string, versionId?: string): Promise<void>;
+  /**
+   * Deletes every object and version under `prefix` (which ends in `/`), as a versioned S3 delete
+   * by prefix does; returns how many versions were removed. A symlink anywhere under the prefix
+   * fails the call before anything is deleted.
+   */
+  deletePrefix(bucket: DevBucket, prefix: string): Promise<number>;
   presign(
     method: 'PUT' | 'GET',
     bucket: DevBucket,
@@ -310,6 +316,30 @@ export async function openDevObjectDir(
     await rm(join(dir, `m${String(n)}.json`), { force: true });
   }
 
+  /** Version files under `dir`; throws symlink on any symlink in the tree. */
+  async function countVersions(dir: string): Promise<number> {
+    let n = 0;
+    for (const entry of await readdir(dir)) {
+      const at = join(dir, entry);
+      const st = await lstat(at);
+      if (st.isSymbolicLink()) throw new DevObjectError('symlink');
+      if (st.isDirectory()) n += await countVersions(at);
+      else if (/^v\d+$/.test(entry)) n += 1;
+    }
+    return n;
+  }
+
+  async function deletePrefix(bucket: DevBucket, prefix: string): Promise<number> {
+    if (!prefix.endsWith('/')) throw new DevObjectError('bad_key');
+    const dir = await objectDir(bucket, prefix.slice(0, -1), false);
+    const st = await lstatOrNull(dir);
+    if (st === null) return 0;
+    if (st.isSymbolicLink() || !st.isDirectory()) throw new DevObjectError('symlink');
+    const n = await countVersions(dir);
+    await rm(dir, { recursive: true, force: true });
+    return n;
+  }
+
   const sign = (fields: readonly string[]): string =>
     createHmac('sha256', signKey).update(fields.join('\n')).digest('hex');
 
@@ -329,6 +359,7 @@ export async function openDevObjectDir(
     head,
     get,
     delete: del,
+    deletePrefix,
     async copy(from, to) {
       const meta = await head(from.bucket, from.key, from.versionId);
       const bytes = await get(from.bucket, from.key, { versionId: from.versionId });

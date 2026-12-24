@@ -36,6 +36,7 @@ import {
   registerExportDownloadCleanup,
 } from '../privacy/workflow.js';
 import { kmsFor, localOnly, s3Client, type WorkerCtx } from './boot-context.js';
+import { createDevExportStore, createDevObjectEraser, devObjects } from './dev-objects.js';
 import type { WorkerWiring } from './compose.js';
 import { workerGroupEnabled } from './config.js';
 
@@ -63,6 +64,17 @@ interface Stores {
 
 function buildStores(ctx: WorkerCtx): Stores {
   const { cfg } = ctx;
+  const dev = workerGroupEnabled(cfg, 'storage') ? undefined : devObjects(ctx);
+  if (dev !== undefined) {
+    // T-810: the directory the API and the general worker share, so an export this worker builds
+    // is the one the API's download route reads, and a deletion erases what the user uploaded.
+    localOnly(ctx, 'an in-memory deletion ledger', 'memory-deletion-ledger');
+    return {
+      exports: createDevExportStore(dev),
+      objects: createDevObjectEraser(dev),
+      ledger: createMemoryDeletionLedger(),
+    };
+  }
   if (!workerGroupEnabled(cfg, 'storage')) {
     localOnly(ctx, 'in-memory export and deletion stores', 'memory-privacy-stores');
     return {

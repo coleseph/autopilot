@@ -5,8 +5,8 @@
  * user and export; a missing key fails closed and stores nothing.
  */
 import { buildExportPlan, exportTempKey, fileObjectRef } from '@autopilot/core';
-import { KeyUnavailableError, UserKey } from '@autopilot/crypto';
-import { encryptField, type DataAccess } from '@autopilot/db';
+import { KeyUnavailableError, StagingKey, UserKey } from '@autopilot/crypto';
+import { encryptField, resumeTextRef, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -218,6 +218,65 @@ describe.skipIf(DATABASE_URL === undefined)('data export archive (T-210 part 5)'
         idempotency_key: `export_ready:${exportId}`,
       },
     ]);
+  });
+
+  it('withholds resume text still under its import staging key, and says so in the manifest (T-810)', async () => {
+    // The first day after an upload: the worker staged the extracted text under a per-import key
+    // that only the API can open (ADR-0026). The resume itself is in the archive as a file.
+    const staged = randomUUID();
+    const promoted = randomUUID();
+    const stagingKey = new StagingKey(a, staged, randomBytes(32));
+    await q(
+      `INSERT INTO resume_imports (id, user_id, status, enc_extracted_text, wrapped_key, staged_at)
+       VALUES ($1, $2, 'review', $3, decode('bb','hex'), now())`,
+      [staged, a, Buffer.from(stagingKey.encrypt(resumeTextRef(a, staged), 'STAGED-TEXT'))],
+    );
+    await q(
+      `INSERT INTO resume_imports (id, user_id, status, enc_extracted_text) VALUES ($1, $2, 'done', $3)`,
+      [promoted, a, Buffer.from(encryptField(keyA, resumeTextRef(a, promoted), 'PROMOTED-TEXT'))],
+    );
+    try {
+      const exportId = await queued(a);
+      const out = await runExport(deps(), a, exportId);
+      const sealed = stored.get(out.objectKey);
+      if (sealed === undefined) throw new Error('nothing stored');
+      const files = readZip(keyA.decrypt(exportArchiveRef(a, exportId), sealed));
+      const imports = JSON.parse(files.get('tables/resume_imports.json') ?? '[]') as ExportRow[];
+      const text = (id: string) => imports.find((r) => r['id'] === id)?.['enc_extracted_text'];
+      expect(text(promoted)).toBe('PROMOTED-TEXT');
+      expect(text(staged)).toBeNull();
+      expect([...files.values()].join('\n')).not.toContain('STAGED-TEXT');
+      const manifest = JSON.parse(files.get('manifest.json') ?? '{}') as { withheld?: unknown };
+      expect(manifest.withheld).toEqual([
+        {
+          table: 'resume_imports',
+          column: 'enc_extracted_text',
+          rows: 1,
+          reason: 'staged_import_text',
+        },
+      ]);
+    } finally {
+      await q('DELETE FROM resume_imports WHERE id = ANY($1)', [[staged, promoted]]);
+    }
+  });
+
+  it('still fails closed on any other ciphertext it cannot open (T-810)', async () => {
+    const id = randomUUID();
+    const otherKey = new UserKey(a, 1, randomBytes(32));
+    await q(
+      `INSERT INTO resume_imports (id, user_id, status, enc_extracted_text) VALUES ($1, $2, 'done', $3)`,
+      [id, a, Buffer.from(encryptField(otherKey, resumeTextRef(a, id), 'WRONG-KEY'))],
+    );
+    try {
+      const exportId = await queued(a);
+      const before = stored.size;
+      await expect(runExport(deps(), a, exportId)).rejects.toThrow();
+      expect(stored.size).toBe(before);
+      const status = await q('SELECT status FROM export_jobs WHERE id = $1', [exportId]);
+      expect(status.rows[0]).toEqual({ status: 'failed' });
+    } finally {
+      await q('DELETE FROM resume_imports WHERE id = $1', [id]);
+    }
   });
 
   it('fails closed when a file object is missing: status failed, nothing stored', async () => {

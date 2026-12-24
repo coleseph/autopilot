@@ -82,6 +82,29 @@ export function omittedEntries(plan: readonly ExportTablePlan[]): OmittedEntry[]
   );
 }
 
+/**
+ * Values left out row by row, with the count (T-810 finding). The only kind: resume text the worker
+ * staged under a per-import key that only the API opens (ADR-0026). It is purged or promoted to the
+ * user's DEK within a day, and the resume it came from is in the archive as a file. Any other value
+ * that does not open still fails the export (design 4).
+ */
+export const WITHHELD = [
+  { table: 'resume_imports', column: 'enc_extracted_text', reason: 'staged_import_text' },
+] as const;
+export type WithheldReason = (typeof WITHHELD)[number]['reason'];
+
+export interface WithheldEntry {
+  table: string;
+  column: string;
+  rows: number;
+  reason: WithheldReason;
+}
+
+/** The reason a value of this column may be withheld, or undefined when it never may be. */
+export function withheldReason(table: string, column: string): WithheldReason | undefined {
+  return WITHHELD.find((w) => w.table === table && w.column === column)?.reason;
+}
+
 export interface ExportManifest {
   exportId: string;
   userId: string;
@@ -90,6 +113,8 @@ export interface ExportManifest {
   tables: Record<string, number>;
   files: number;
   omitted: OmittedEntry[];
+  /** Present only when a value was withheld. */
+  withheld?: WithheldEntry[];
 }
 
 export function buildManifest(args: {
@@ -99,6 +124,7 @@ export function buildManifest(args: {
   plan: readonly ExportTablePlan[];
   rowCounts: Readonly<Record<string, number>>;
   files: number;
+  withheld?: readonly WithheldEntry[];
 }): ExportManifest {
   const tables: Record<string, number> = {};
   for (const t of args.plan) if (!t.excluded) tables[t.table] = args.rowCounts[t.table] ?? 0;
@@ -110,5 +136,8 @@ export function buildManifest(args: {
     tables,
     files: args.files,
     omitted: omittedEntries(args.plan),
+    ...(args.withheld !== undefined && args.withheld.length > 0
+      ? { withheld: [...args.withheld] }
+      : {}),
   };
 }

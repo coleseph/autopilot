@@ -6,6 +6,8 @@ import {
   EXCLUDED_TABLES,
   omittedEntries,
   userOwnedTables,
+  WITHHELD,
+  withheldReason,
 } from './export-manifest.js';
 import { REGISTER, REGISTER_HASH } from './register.generated.js';
 
@@ -79,5 +81,26 @@ describe('export plan', () => {
     expect(m.tables['profiles']).toBe(0);
     expect(m.tables).not.toHaveProperty('attempt_traces');
     expect(m.generatedAt).toBe('2026-12-19T00:00:00.000Z');
+  });
+
+  it('withholds only staged resume text, and only lists withheld values when there are any (T-810)', () => {
+    expect(withheldReason('resume_imports', 'enc_extracted_text')).toBe('staged_import_text');
+    expect(withheldReason('answers', 'enc_value')).toBeUndefined();
+    expect(withheldReason('resume_imports', 'stats')).toBeUndefined();
+    // Every withheld column is one the plan decrypts, so a renamed column cannot slip through.
+    for (const w of WITHHELD)
+      expect(
+        plan.find((t) => t.table === w.table)?.columns.find((c) => c.name === w.column)?.treatment,
+      ).toBe('decrypt');
+    const base = { exportId: 'e1', userId: 'u1', now: new Date(0), plan, rowCounts: {}, files: 0 };
+    expect(buildManifest(base)).not.toHaveProperty('withheld');
+    expect(buildManifest({ ...base, withheld: [] })).not.toHaveProperty('withheld');
+    const entry = {
+      table: 'resume_imports',
+      column: 'enc_extracted_text',
+      rows: 1,
+      reason: 'staged_import_text',
+    } as const;
+    expect(buildManifest({ ...base, withheld: [entry] }).withheld).toEqual([entry]);
   });
 });
