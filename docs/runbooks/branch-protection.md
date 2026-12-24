@@ -40,7 +40,7 @@ JSON
 | `install`        | the lockfile is not deduped or `--frozen-lockfile` fails                                                |
 | `typecheck`      | `pnpm typecheck` fails                                                                                  |
 | `lint`           | ESLint, Prettier or dependency-cruiser fails                                                            |
-| `unit`           | Vitest unit project fails                                                                               |
+| `unit`           | 2 shards: the Vitest unit or app-client project fails                                                   |
 | `integration`    | 3 shards, one database each: tests fail on Postgres 16 + pgvector, or an outbound call works            |
 | `semgrep`        | any custom rule in `.semgrep/` or an OWASP/TypeScript pack rule matches                                 |
 | `gitleaks`       | a secret appears in the PR's commit range                                                               |

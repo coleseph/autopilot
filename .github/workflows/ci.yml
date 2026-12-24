@@ -77,6 +77,12 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
   unit:
+    # T-814 AC 2: two shards. Unsharded, the job took 302 s on this branch against a 309 s main
+    # median, short of the 25% cut, because 47% of the run is module import (F-39).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -93,10 +99,12 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup
       # T-808: the coverage job merges this with the integration run and enforces the floors.
-      - run: pnpm test:coverage
+      - run: pnpm test:coverage --shard="${SHARD}/2"
+        env:
+          SHARD: ${{ matrix.shard }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-unit
+          name: coverage-unit-${{ matrix.shard }}
           path: coverage/unit/coverage-final.json
           if-no-files-found: error
           retention-days: 7
