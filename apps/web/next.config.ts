@@ -5,6 +5,10 @@ import type { NextConfig } from 'next';
 // the repository root, so workspace packages are included. Other builds are unchanged.
 const standalone = process.env.NEXT_OUTPUT === 'standalone';
 
+// Two years, subdomains, no preload. Kept equal to HSTS_VALUE in src/lib/csp.ts by a unit test (the
+// config loader does not resolve the repository's `.js` import specifiers).
+const HSTS_VALUE = 'max-age=63072000; includeSubDomains';
+
 const config: NextConfig = {
   reactStrictMode: true,
   ...(standalone
@@ -20,7 +24,19 @@ const config: NextConfig = {
   // The service worker is served from the app origin with the widest scope it may claim ('/'), and is
   // never cached for long, so a fixed worker reaches people at their next visit (T-731).
   headers() {
+    // T-804: every response of a production build (pages, route handlers, static files) carries HSTS.
+    // Staging and prod are production builds; `next dev` and plain-http local runs send none.
+    const hsts =
+      process.env.NODE_ENV === 'production'
+        ? [
+            {
+              source: '/:path*',
+              headers: [{ key: 'Strict-Transport-Security', value: HSTS_VALUE }],
+            },
+          ]
+        : [];
     return Promise.resolve([
+      ...hsts,
       {
         source: '/sw.js',
         headers: [

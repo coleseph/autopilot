@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { clearClientCaches } from './client-cache.js';
-import { buildCsp, newNonce, securityHeaders } from './csp.js';
+import { buildCsp, HSTS_VALUE, newNonce, securityHeaders } from './csp.js';
 import { findSection, isActive, NAV_SECTIONS } from './nav.js';
 import { scrubReport } from './scrub.js';
 import { e2eSessionAllowed } from './session.js';
@@ -163,5 +163,41 @@ describe('test-session gate', () => {
     expect(e2eSessionAllowed({ AUTOPILOT_E2E_SESSION: '1', AUTOPILOT_ENV: 'staging' })).toBe(false);
     expect(e2eSessionAllowed({ AUTOPILOT_E2E_SESSION: '1' })).toBe(false);
     expect(e2eSessionAllowed({ AUTOPILOT_ENV: 'test' })).toBe(false);
+  });
+});
+
+describe('HSTS and violation reports (T-804)', () => {
+  it('names the API report route in a production CSP, and not in development or with no API origin', () => {
+    const csp = buildCsp({ nonce: 'n', dev: false, apiOrigin: 'https://api.example.test' });
+    expect(csp).toContain('report-uri https://api.example.test/v1/csp-report');
+    expect(
+      buildCsp({ nonce: 'n', dev: true, apiOrigin: 'https://api.example.test' }),
+    ).not.toContain('report-uri');
+    expect(buildCsp({ nonce: 'n', dev: false })).not.toContain('report-uri');
+  });
+
+  it('keeps no unsafe-inline or unsafe-eval with the report directive added (AC 4)', () => {
+    const csp = buildCsp({ nonce: 'n', dev: false, apiOrigin: 'https://api.example.test' });
+    expect(csp).not.toContain('unsafe-inline');
+    expect(csp).not.toContain('unsafe-eval');
+  });
+
+  it('sends Strict-Transport-Security on every path of a production build, and not otherwise', async () => {
+    const config = (await import('../../next.config.js')).default;
+    const headersFor = async (env: string) => {
+      vi.stubEnv('NODE_ENV', env);
+      const rules = await (config.headers?.() ?? Promise.resolve([]));
+      vi.unstubAllEnvs();
+      return rules.filter((r) =>
+        r.headers.some((h) => h.key.toLowerCase() === 'strict-transport-security'),
+      );
+    };
+    const prod = await headersFor('production');
+    expect(prod).toHaveLength(1);
+    expect(prod[0]?.source).toBe('/:path*');
+    expect(prod[0]?.headers).toEqual([{ key: 'Strict-Transport-Security', value: HSTS_VALUE }]);
+    expect(HSTS_VALUE).toBe('max-age=63072000; includeSubDomains');
+    expect(await headersFor('development')).toEqual([]);
+    expect(await headersFor('test')).toEqual([]);
   });
 });

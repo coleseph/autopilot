@@ -4,7 +4,16 @@ import type { z } from 'zod';
 export type Audience = 'web' | 'extension' | 'mobile';
 export type ResourceKind = string;
 export type RateClass =
-  'default' | 'auth' | 'session' | 'upload' | 'llm' | 'optout' | 'render' | 'report' | 'none';
+  | 'default'
+  | 'auth'
+  | 'session'
+  | 'upload'
+  | 'llm'
+  | 'optout'
+  | 'render'
+  | 'report'
+  | 'csp'
+  | 'none';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Every route declares one; there is no default (T-108 section 2). */
@@ -50,6 +59,8 @@ export const PUBLIC_PATH_ALLOWLIST = [
   '/v1/notify/unsubscribe',
   '/v1/webhooks/stripe',
   '/v1/internal/auto-attempt/*',
+  // T-804: browsers post CSP violation reports here without a session.
+  '/v1/csp-report',
 ] as const;
 
 /**
@@ -70,3 +81,13 @@ export const EXTERNAL_BEARER_PATHS = [
  * the handler receives the raw bytes and the named signature header, and verifies them itself.
  */
 export const RAW_BODY_PATHS = { '/v1/webhooks/stripe': 'stripe-signature' } as const;
+
+/**
+ * Public paths whose body is a browser report, not a client's JSON (T-804). Browsers send CSP
+ * reports as `application/csp-report` (report-uri) or `application/reports+json` (report-to), so
+ * these paths take those types as well as JSON. The body is read raw and never trusted: the
+ * handler keeps a few closed fields from it and drops the rest.
+ */
+export const REPORT_BODY_PATHS = {
+  '/v1/csp-report': ['application/json', 'application/csp-report', 'application/reports+json'],
+} as const;

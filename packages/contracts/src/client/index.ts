@@ -129,6 +129,9 @@ export function createClient(opts: ClientOptions) {
       markSuppressed: (...a: ArgsTuple<R['contacts.markSuppressed']>) =>
         callRoute(routes['contacts.markSuppressed'], a[0], opts),
     },
+    csp: {
+      report: (...a: ArgsTuple<R['csp.report']>) => callRoute(routes['csp.report'], a[0], opts),
+    },
     experience: {
       factCreate: (...a: ArgsTuple<R['experience.factCreate']>) =>
         callRoute(routes['experience.factCreate'], a[0], opts),

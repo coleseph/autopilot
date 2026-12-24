@@ -176,6 +176,18 @@ export class SloAlarms extends Construct {
           'The scanner signature database is more than 24 hours old, unreadable, or not reported for 15 minutes',
       },
     );
+    // T-804: a blocked script in production is an attack or our own regression, so a sustained rate
+    // of CSP violation reports pages someone. Quiet pages report nothing, so no data is fine.
+    alarm(
+      'csp-violations-sustained',
+      emfMetric('web.csp.violations', { minutes: OPS_ALARMS.cspViolationsPeriodMinutes }),
+      {
+        threshold: OPS_ALARMS.cspViolations,
+        periods: OPS_ALARMS.cspViolationsPeriods,
+        datapoints: OPS_ALARMS.cspViolationsPeriods,
+        description: `Browsers reported ${String(OPS_ALARMS.cspViolations)} or more CSP violations in each of ${String(OPS_ALARMS.cspViolationsPeriods)} periods of ${String(OPS_ALARMS.cspViolationsPeriodMinutes)} minutes`,
+      },
+    );
     // §5.2 latency SLOs: p95 over target in 3 of 5 one-minute periods (no burn rate).
     for (const [cls, target] of [
       ['standard', SLO.latencyStandardMs],

@@ -47,7 +47,20 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
     const n =
       Object.keys(t.findResources('AWS::CloudWatch::Alarm')).length +
       Object.keys(t.findResources('AWS::CloudWatch::CompositeAlarm')).length;
-    expect(n).toBe(10 + BURN_SLOS.length * BURN_WINDOWS.length * 3);
+    expect(n).toBe(11 + BURN_SLOS.length * BURN_WINDOWS.length * 3);
+  });
+
+  it('has the CSP violation alarm on the reported rate, and no data is not an alarm (T-804)', () => {
+    expect(named('csp-violations-sustained')).toMatchObject({
+      Namespace: EMF_NAMESPACE,
+      MetricName: 'web.csp.violations',
+      Statistic: 'Sum',
+      Period: OPS_ALARMS.cspViolationsPeriodMinutes * 60,
+      Threshold: OPS_ALARMS.cspViolations,
+      EvaluationPeriods: OPS_ALARMS.cspViolationsPeriods,
+      DatapointsToAlarm: OPS_ALARMS.cspViolationsPeriods,
+      TreatMissingData: 'notBreaching',
+    });
   });
 
   it('has each §5.1 threshold alarm with its rule', () => {
