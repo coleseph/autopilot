@@ -11,6 +11,7 @@
  * group has any test.
  *
  *   node --experimental-strip-types tools/flake/report.ts <out.md> <run.json>...
+ *   node --experimental-strip-types tools/flake/report.ts --wrap <seed> <vitest.json> <run.json>
  *
  * Each run file is `{ seed, report }`, where report is vitest's `--reporter=json` output. That
  * keeps the seed beside the result, so the issue says how to replay the failing order.
@@ -107,13 +108,60 @@ export function issueBody(report: FlakeReport): string {
   return lines.join('\n') + '\n';
 }
 
+/** Pairs one vitest JSON report with the seed it ran under. A missing report is a run that died. */
+export function wrapRun(seed: number, reportText: string | undefined): Run {
+  if (reportText === undefined) throw new Error('no vitest report: the run did not finish');
+  const report = JSON.parse(reportText) as VitestJson;
+  if (!Array.isArray(report.testResults)) throw new Error('not a vitest JSON report');
+  return { seed, report };
+}
+
 function main(args: readonly string[]): number {
-  const [out, ...files] = args;
+  if (args[0] === '--wrap') {
+    const [, seedText, input, output] = args;
+    const seed = Number(seedText);
+    if (!Number.isSafeInteger(seed) || input === undefined || output === undefined) {
+      console.error('usage: report.ts --wrap <seed> <vitest.json> <run.json>');
+      return 2;
+    }
+    let text: string | undefined;
+    try {
+      text = readFileSync(input, 'utf8');
+    } catch {
+      text = undefined;
+    }
+    writeFileSync(output, JSON.stringify(wrapRun(seed, text)));
+    return 0;
+  }
+  // --expect <n>: the number of runs the night planned. Fewer files means a run died before it
+  // wrote its report, and the passing rest must not read as a clean night (it would close the issue).
+  let expected: number | undefined;
+  let rest = args;
+  if (args[0] === '--expect') {
+    expected = Number(args[1]);
+    rest = args.slice(2);
+    if (!Number.isSafeInteger(expected) || expected < 1) {
+      console.error('usage: report.ts [--expect <n>] <out.md> <run.json>...');
+      return 2;
+    }
+  }
+  const [out, ...files] = rest;
   if (out === undefined || files.length === 0) {
-    console.error('usage: report.ts <out.md> <run.json>...');
+    console.error('usage: report.ts [--expect <n>] <out.md> <run.json>...');
     return 2;
   }
-  const runs = files.map((f) => JSON.parse(readFileSync(f, 'utf8')) as Run);
+  if (expected !== undefined && files.length !== expected) {
+    const msg = `only ${String(files.length)} of ${String(expected)} shuffled runs left a report: a run died, so this night proves nothing`;
+    writeFileSync(out, `${msg}\n`);
+    console.error(msg);
+    return 2;
+  }
+  const runs = files.map((f) => {
+    const run = JSON.parse(readFileSync(f, 'utf8')) as Partial<Run>;
+    if (typeof run.seed !== 'number' || !Array.isArray(run.report?.testResults))
+      throw new Error(`${f} is not a run file: wrap vitest's report with --wrap first`);
+    return run as Run;
+  });
   const report = findFlakes(runs);
   writeFileSync(out, issueBody(report));
   for (const f of [...report.flaky, ...report.failing])
