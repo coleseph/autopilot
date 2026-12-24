@@ -42,6 +42,16 @@ regexTarget = "line"
 regexes = ['''^\s*"fixtureKey": "[a-f0-9]{24}",$''']
 condition = "AND"
 [[rules.allowlists]]
+description = "PR #482 (V12.3.3): the private CA's key algorithm EC_prime256v1 beside a KeyAlgorithm property reads as a key to the generic rule. It is an algorithm name, not a credential. Scoped to the CA construct, its test and the infra snapshot, to the generic rule, and to the exact property with that literal; any other line in these files is still scanned"
+paths = [
+  '''infra/src/constructs/service-connect-tls\.ts$''',
+  '''infra/test/service-connect-tls\.test\.ts$''',
+  '''infra/test/__snapshots__/snapshot\.test\.ts\.snap$''',
+]
+regexTarget = "line"
+regexes = ['''^\s*"?[Kk]eyAlgorithm"?: ['"]EC_prime256v1['"],?$''']
+condition = "AND"
+[[rules.allowlists]]
 description = "History only: fake test credential in a removed auth test helper"
 commits = ["d9442e913b5f8e2bcb413ca6f7dfaa8f97322fe4"]
 

@@ -202,9 +202,11 @@ export class ServiceConnectTls extends Construct {
           'kms:GenerateDataKeyPairWithoutPlaintext',
         ],
         resources: ['*'],
-        // BoolIfExists keeps the deny off AWS service principals (a service calling on the role's behalf, KMS
-        // grants, service-linked roles), which would otherwise be refused and could break rotation. Callers that
-        // are not a service and not the role (every IAM role and user, root included) stay denied.
+        // BoolIfExists keeps the deny off AWS service principals acting as themselves (for example
+        // secretsmanager.amazonaws.com), which would otherwise be refused and could break rotation. A
+        // service-linked role is an IAM role, not a service principal, so it stays denied: if the first staging
+        // rotation shows ECS using AWSServiceRoleForECS, add an ArnNotLike on that role. Every IAM role and
+        // user, root included, stays denied.
         conditions: {
           StringNotEquals: { 'aws:PrincipalArn': this.role.roleArn },
           BoolIfExists: { 'aws:PrincipalIsAWSService': 'false' },
