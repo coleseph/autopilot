@@ -1,18 +1,12 @@
 /**
  * The general role's wiring (T-701 part 1b, ADR-0026): every workflow that parses hostile input or
- * calls a model. Its task role has no data-key statement, so nothing here may unwrap a user DEK.
+ * calls a model. Its task role has no data-key statement and no credentials-key statement, so
+ * nothing here may unwrap a user DEK or open a Gmail refresh token (mail lives in boot-gmail, CO-18).
  */
 import { createStripeAdapter } from '@autopilot/billing';
 import { freshChecksGuard, VOICE_PRACTICE_CHECKS, isLocalEnv } from '@autopilot/config';
-import { CredentialCipher, ImportKeyService } from '@autopilot/crypto';
+import { ImportKeyService } from '@autopilot/crypto';
 import { readSystemCheck } from '@autopilot/db';
-import {
-  createGatewayEmailModel,
-  createGmailApi,
-  createGmailWorker,
-  createGoogleOAuth,
-  type GmailWorker,
-} from '@autopilot/inbox';
 import {
   createGatewayClassifier,
   createMatcher,
@@ -47,6 +41,7 @@ import {
 import { registerPrepareAnswers } from '../answers/workflow.js';
 import { registerDraftWorkflow } from '../draft/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
+import { billingSignalHooks } from '../billing/signals.js';
 import { registerBillingSync } from '../billing/sync.js';
 import { createWorkerDiscoveryRuntime, deferredCrawlStore } from '../discovery/index.js';
 import { fixtureResolver, fixtureTransport } from '../discovery/fixture-transport.js';
@@ -114,34 +109,6 @@ function outreachUserAgent(ctx: WorkerCtx): string {
     ctx.cfg.OUTREACH_USER_AGENT ??
     `Autopilot/1.0 (+${new URL('/about/outreach', ctx.cfg.WEB_ORIGIN).href})`
   );
-}
-
-/** T-504: mailbox sync and triage. Opens sealed refresh tokens with the credentials key. */
-function buildGmail(ctx: WorkerCtx, gateway: Gateway): GmailWorker | undefined {
-  const { cfg } = ctx;
-  if (!workerGroupEnabled(cfg, 'gmail')) {
-    ctx.disabled.push('gmail.*', 'inbox.gmail_poll');
-    return undefined;
-  }
-  const { kms, keyId } = kmsFor(
-    ctx,
-    cfg.KMS_CREDENTIALS_KEY_ID,
-    'Gmail credentials',
-    'credentials',
-  );
-  return createGmailWorker({
-    data: ctx.data,
-    oauth: createGoogleOAuth(ctx.fetch, {
-      clientId: cfg.GOOGLE_OAUTH_CLIENT_ID ?? '',
-      clientSecret: cfg.GOOGLE_OAUTH_CLIENT_SECRET ?? '',
-      redirectUri: cfg.GMAIL_REDIRECT_URI ?? '',
-    }),
-    gmail: createGmailApi(ctx.fetch),
-    opener: new CredentialCipher(kms, keyId),
-    topicName: cfg.GMAIL_PUSH_TOPIC ?? '',
-    model: (userId) => createGatewayEmailModel(gateway, userId),
-    logger: ctx.log,
-  });
 }
 
 /** T-602: Transcribe and the audio store when the buckets and the objects key are set. */
@@ -250,6 +217,7 @@ function buildBilling(ctx: WorkerCtx) {
     return undefined;
   }
   const stripe = createStripeAdapter({ secretKey: cfg.STRIPE_SECRET_KEY ?? '' });
+  const hooks = billingSignalHooks(ctx.log);
   const sync = registerBillingSync({
     data: ctx.data,
     stripe,
@@ -258,8 +226,15 @@ function buildBilling(ctx: WorkerCtx) {
   return {
     sync,
     jobs: {
-      reconcile: { data: ctx.data, workflow: sync, stripe },
-      meter: { data: ctx.data, stripe },
+      // T-803: the three signals the jobs raise are logged and counted, not dropped.
+      reconcile: {
+        data: ctx.data,
+        workflow: sync,
+        stripe,
+        onStale: hooks.onStale,
+        onDuplicateCustomers: hooks.onDuplicateCustomers,
+      },
+      meter: { data: ctx.data, stripe, onExpired: hooks.onExpired },
     },
   };
 }
@@ -472,7 +447,6 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
   const billing = buildBilling(ctx);
   const discovery = buildDiscovery(ctx);
   const built = buildNotify(ctx);
-  const gmail = buildGmail(ctx, gateway);
   return {
     data,
     workflows: {
@@ -504,7 +478,6 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     },
     ...(built ? { notify: built.notify } : {}),
     ...(built?.events ? { notifyEvents: built.events } : {}),
-    ...(gmail ? { gmail } : {}),
     // Scheduled work (T-703 part 2).
     ...(discovery ? { discovery } : {}),
     closedJobSweep: true,

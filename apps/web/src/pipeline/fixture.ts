@@ -43,6 +43,7 @@ function make(state: ApplicationState, i: number): PipelineApplication {
             },
           ]
         : [],
+    postingUnderReview: false,
   };
 }
 

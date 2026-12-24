@@ -152,12 +152,31 @@ export function buildModels(ctx: WorkerCtx): {
   embedder: Embedder;
 } {
   const { cfg } = ctx;
+  const ledger = createDbLedger(ctx.data);
+  const gateway = buildGateway(ctx, ledger);
+  const embedding = selectEmbeddingTransport({
+    LLM_MODE: cfg.LLM_MODE,
+    LLM_ALLOW_LIVE: cfg.LLM_ALLOW_LIVE,
+    CI: cfg.CI,
+    VOYAGE_API_KEY: cfg.VOYAGE_API_KEY,
+  });
+  return { gateway, embedder: createEmbedder({ transport: embedding.transport, ledger }) };
+}
+
+/**
+ * The model gateway alone, for a role that calls models but embeds nothing (the gmail role, CO-18):
+ * it is never handed the embedding key.
+ */
+export function buildGateway(
+  ctx: WorkerCtx,
+  ledger = createDbLedger(ctx.data),
+): Gateway & BatchGateway {
+  const { cfg } = ctx;
   const modeEnv = { LLM_MODE: cfg.LLM_MODE, LLM_ALLOW_LIVE: cfg.LLM_ALLOW_LIVE, CI: cfg.CI };
   const mode = resolveMode(modeEnv);
   if (mode === 'record') throw new WorkerCompositionError('LLM_MODE=record is never a worker mode');
   if (mode === 'replay') localOnly(ctx, 'replayed model answers', 'replay-llm');
   if (mode === 'scripted') localOnly(ctx, 'scripted model answers', 'scripted-llm');
-  const ledger = createDbLedger(ctx.data);
   const transport =
     mode === 'live'
       ? createAnthropicTransport(
@@ -166,17 +185,13 @@ export function buildModels(ctx: WorkerCtx): {
       : mode === 'scripted'
         ? lazyScriptedTransport()
         : createReplayTransport(cfg.LLM_REPLAY_DIR);
-  const embedding = selectEmbeddingTransport({ ...modeEnv, VOYAGE_API_KEY: cfg.VOYAGE_API_KEY });
-  return {
-    gateway: createGateway({
-      transport,
-      ledger,
-      // The route-day cap must hold across worker tasks, so every process uses the atomic database
-      // budget (T-712). The shared response cache is for the batch path (T-713 part 3b), whose
-      // answers must survive between runs, so it stays behind that flag.
-      budget: createDbBudget(ctx.data),
-      ...(cfg.ENRICH_BATCH === '1' ? { cache: createDbSharedCache(ctx.data) } : {}),
-    }),
-    embedder: createEmbedder({ transport: embedding.transport, ledger }),
-  };
+  return createGateway({
+    transport,
+    ledger,
+    // The route-day cap must hold across worker tasks, so every process uses the atomic database
+    // budget (T-712). The shared response cache is for the batch path (T-713 part 3b), whose
+    // answers must survive between runs, so it stays behind that flag.
+    budget: createDbBudget(ctx.data),
+    ...(cfg.ENRICH_BATCH === '1' ? { cache: createDbSharedCache(ctx.data) } : {}),
+  });
 }

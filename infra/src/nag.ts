@@ -1,4 +1,4 @@
-import { CfnElement, type Stack, Token, Validations } from 'aws-cdk-lib';
+import { CfnElement, Names, Stack, Token, Validations } from 'aws-cdk-lib';
 import type { IConstruct } from 'constructs';
 import type { EnvName } from './config.js';
 import { USER_OBJECT_PREFIXES } from './constructs/storage.js';
@@ -20,6 +20,11 @@ interface Ctx {
   readonly previousAccount: string | undefined;
   /** `<LogicalId.Arn>` for the construct at this path, as cdk-nag prints it. */
   readonly arnOf: (path: string) => string;
+  /**
+   * The same ARN as the platform stack's own resources see it when the construct lives in a nested
+   * stack: `<NestedStackLogicalId.Outputs.Name>`, the output CDK creates for the reference.
+   */
+  readonly arnFromParent: (path: string) => string;
 }
 
 const IAM5 = 'AwsSolutions::AwsSolutions-IAM5';
@@ -77,7 +82,7 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     ],
     reason: RESOURCE_SCOPED,
   },
-  ...['Web', 'Admin', 'Scanner'].map((name): Ack => ({
+  ...['GmailWorkers', 'Web', 'Admin', 'Scanner'].map((name): Ack => ({
     path: `Compute/${name}ExecutionRole`,
     ids: (c) => [
       res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
@@ -101,16 +106,22 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       'The environment holds only non-secret settings (IAM auth switch, region, database host and login). ' +
       'The task has no password: it signs a short-lived token with its task role.',
   },
-  ...['apiTask', 'webTask', 'workersTask', 'privacy-workersTask', 'adminTask', 'scannerTask'].map(
-    (path) => ({
-      path,
-      ids: () => ['AwsSolutions::AwsSolutions-ECS2'],
-      reason:
-        'The plain environment holds only settings (hosts, regions, ARNs, bucket names, ports); every ' +
-        'credential is a Secrets Manager field injected by the execution role (test/services.test.ts keeps ' +
-        'secret names out of it).',
-    }),
-  ),
+  ...[
+    'apiTask',
+    'webTask',
+    'workersTask',
+    'privacy-workersTask',
+    'gmail-workersTask',
+    'adminTask',
+    'scannerTask',
+  ].map((path) => ({
+    path,
+    ids: () => ['AwsSolutions::AwsSolutions-ECS2'],
+    reason:
+      'The plain environment holds only settings (hosts, regions, ARNs, bucket names, ports); every ' +
+      'credential is a Secrets Manager field injected by the execution role (test/services.test.ts keeps ' +
+      'secret names out of it).',
+  })),
   {
     path: 'Compute/ApiTaskRole',
     ids: (c) => [
@@ -154,7 +165,7 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
             `arn:aws:ecs:${c.region}:${c.account}:task-definition/autopilot-${c.envName}-auto-runner:*`,
           ),
           res(`arn:aws:ecs:${c.region}:${c.account}:task/<ComputeCluster4F8E5F81>/*`),
-          res(`${c.arnOf('AutoRunner/Handoff')}/attempts/*`),
+          res(`${c.arnFromParent('AutoLane/AutoRunner/Handoff')}/attempts/*`),
         ];
       } catch {
         return [];
@@ -165,16 +176,16 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       'cluster, and write or delete per-attempt env files under attempts/ in the hand-off bucket (never read them).',
   },
   {
-    path: 'AutoRunner/ExecutionRole',
+    path: 'AutoLane/AutoRunner/ExecutionRole',
     ids: (c) => [
       res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
-      res(`${c.arnOf('AutoRunner/Logs')}:*`),
-      res(`${c.arnOf('AutoRunner/Handoff')}/attempts/*`),
+      res(`${c.arnOf('AutoLane/AutoRunner/Logs')}:*`),
+      res(`${c.arnOf('AutoLane/AutoRunner/Handoff')}/attempts/*`),
     ],
     reason: RESOURCE_SCOPED,
   },
   {
-    path: 'AWS679f53fac002430cb0da5b7982bd2287',
+    path: 'AutoLane/AWS679f53fac002430cb0da5b7982bd2287',
     ids: () => [
       `${IAM4}[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]`,
       'AwsSolutions::AwsSolutions-L1',
@@ -185,14 +196,14 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       'runtime is managed by the CDK version this repo pins.',
   },
   {
-    path: 'AttemptApi/Nlb',
+    path: 'AutoLane/AttemptApi/Nlb',
     ids: () => ['AwsSolutions::AwsSolutions-ELB2'],
     reason:
       'NLB access logs exist only for TLS listeners; this NLB passes TCP through to the internal ALB, which ' +
       'logs every request (access logs on AttemptApi/Alb) after terminating TLS.',
   },
   {
-    path: 'AutoRunner/Task',
+    path: 'AutoLane/AutoRunner/Task',
     ids: () => ['AwsSolutions::AwsSolutions-ECS2'],
     reason:
       'Only ENV and the private attempt API URL are set, neither a secret. The per-attempt token is never ' +
@@ -354,7 +365,18 @@ export function applySuppressions(stack: Stack, envName: EnvName, previousAccoun
         .reduce<IConstruct>((n, part) => n.node.findChild(part), node);
       const cfn = target.node.defaultChild;
       if (!(cfn instanceof CfnElement)) throw new Error(`No CloudFormation resource at ${path}`);
-      return `<${stack.getLogicalId(cfn)}.Arn>`;
+      return `<${Stack.of(cfn).getLogicalId(cfn)}.Arn>`;
+    },
+    arnFromParent: (path) => {
+      const [first, ...rest] = path.split('/');
+      const lane = stack.node.findChild(first ?? '');
+      const target = rest.reduce<IConstruct>((n, part) => n.node.findChild(part), lane);
+      const cfn = target.node.defaultChild;
+      const nestedResource = (lane as unknown as { nestedStackResource?: CfnElement })
+        .nestedStackResource;
+      if (!(cfn instanceof CfnElement) || nestedResource === undefined)
+        throw new Error(`No nested CloudFormation resource at ${path}`);
+      return `<${stack.getLogicalId(nestedResource)}.Outputs.${Names.uniqueId(cfn)}Arn>`;
     },
   };
   for (const ack of ACKNOWLEDGEMENTS) {

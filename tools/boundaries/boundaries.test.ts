@@ -42,6 +42,12 @@ describe('dependency-cruiser boundary rules', () => {
     expect(cruise('bad').out).toContain('documents-depends-only-on-contracts-and-core');
   });
 
+  it('fails when a unit imports a package its layout entry does not list (T-819)', () => {
+    const r = cruise('bad');
+    expect(r.out).toContain('allowed-imports-packages-billing');
+    expect(r.out).toContain('packages/billing/src/b.ts');
+  });
+
   it('fails when production code imports the scripted model answers (T-728)', () => {
     expect(cruise('bad').out).toContain('no-production-imports-fixtures');
     expect(cruise('bad').out).toContain('soak-imports-only-fixtures-ats');
@@ -58,6 +64,10 @@ describe('dependency-cruiser boundary rules', () => {
 
   it('fails when the copy-sheet service reaches the model gateway, even through another module (T-732)', () => {
     expect(cruise('bad').out).toContain('copy-sheet-never-reaches-a-model');
+  });
+
+  it('fails when the gmail role composition reaches crawler or sources code, even through another module (CO-18)', () => {
+    expect(cruise('bad').out).toContain('gmail-role-imports-no-hostile-web-parsers');
   });
 
   it('fails when the extension reaches the submit step or server packages (T-408)', () => {

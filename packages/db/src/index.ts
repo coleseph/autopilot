@@ -45,6 +45,7 @@ export {
 } from './posting-reports.js';
 export {
   AUTO_FLAG_SIGNALS,
+  applicationPostingFlagged,
   applyAutoFlag,
   clearAutoFlag,
   listScamCandidates,

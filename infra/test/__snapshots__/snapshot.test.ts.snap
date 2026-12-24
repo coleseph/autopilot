@@ -5321,9 +5321,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Ref": "SecretscrawlkeysecretE7893AB9",
                 },
                 {
-                  "Ref": "Secretsgoogleoauthclient3E98DF68",
-                },
-                {
                   "Ref": "Secretsnotifyhmackey5666DFFE",
                 },
                 {
@@ -5501,7 +5498,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "Workers: traces, documents (read and write), resume sandbox; no user keys",
+        "Description": "Workers: traces, documents (read and write), resume sandbox; no user keys, no Gmail tokens",
         "RoleName": "autopilot-dev-workers-task",
         "Tags": [
           {
@@ -5767,27 +5764,6 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 ],
               },
               "Sid": "AuditExportKeyUse",
-            },
-            {
-              "Action": "kms:Decrypt",
-              "Condition": {
-                "Null": {
-                  "kms:EncryptionContext:row_id": "false",
-                  "kms:EncryptionContext:user_id": "false",
-                },
-                "StringEquals": {
-                  "kms:EncryptionContext:column": "enc_refresh_token",
-                  "kms:EncryptionContext:table": "gmail_connections",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::GetAtt": [
-                  "KeysCredentials92347FCD",
-                  "Arn",
-                ],
-              },
-              "Sid": "GmailTokenOpen",
             },
             {
               "Action": [
@@ -6088,7 +6064,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Something other than the workers or privacy workers role called Decrypt on the credentials key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected Gmail grants and follow the data key exposure playbook.",
+        "AlarmDescription": "Something other than the gmail workers or privacy workers role called Decrypt on the credentials key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected Gmail grants and follow the data key exposure playbook.",
         "AlarmName": "autopilot-dev-CredentialsKeyOtherCaller",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -6124,21 +6100,14 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   "Arn",
                 ],
               },
-              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
-              {
-                "Fn::GetAtt": [
-                  "ComputeWorkersTaskRoleB74E1683",
-                  "Arn",
-                ],
-              },
-              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
               {
                 "Fn::GetAtt": [
                   "ComputePrivacyWorkersTaskRole48638454",
                   "Arn",
                 ],
               },
-              "")) || ($.userIdentity.type != "AssumedRole")) }",
+              "") || ($.userIdentity.type != "AssumedRole")) }",
             ],
           ],
         },
@@ -19931,9 +19900,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Ref": "SecretscrawlkeysecretE7893AB9",
                 },
                 {
-                  "Ref": "Secretsgoogleoauthclient3E98DF68",
-                },
-                {
                   "Ref": "Secretsnotifyhmackey5666DFFE",
                 },
                 {
@@ -20111,7 +20077,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
           "Version": "2012-10-17",
         },
-        "Description": "Workers: traces, documents (read and write), resume sandbox; no user keys",
+        "Description": "Workers: traces, documents (read and write), resume sandbox; no user keys, no Gmail tokens",
         "RoleName": "autopilot-prod-workers-task",
         "Tags": [
           {
@@ -20377,27 +20343,6 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 ],
               },
               "Sid": "AuditExportKeyUse",
-            },
-            {
-              "Action": "kms:Decrypt",
-              "Condition": {
-                "Null": {
-                  "kms:EncryptionContext:row_id": "false",
-                  "kms:EncryptionContext:user_id": "false",
-                },
-                "StringEquals": {
-                  "kms:EncryptionContext:column": "enc_refresh_token",
-                  "kms:EncryptionContext:table": "gmail_connections",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::GetAtt": [
-                  "KeysCredentials92347FCD",
-                  "Arn",
-                ],
-              },
-              "Sid": "GmailTokenOpen",
             },
             {
               "Action": [
@@ -20698,7 +20643,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "Ref": "ObservabilityAlarmTopicF724909D",
           },
         ],
-        "AlarmDescription": "Something other than the workers or privacy workers role called Decrypt on the credentials key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected Gmail grants and follow the data key exposure playbook.",
+        "AlarmDescription": "Something other than the gmail workers or privacy workers role called Decrypt on the credentials key (Gmail refresh tokens). Find the caller in CloudTrail, revoke the affected Gmail grants and follow the data key exposure playbook.",
         "AlarmName": "autopilot-prod-CredentialsKeyOtherCaller",
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
@@ -20734,21 +20679,14 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   "Arn",
                 ],
               },
-              "") && ((($.userIdentity.sessionContext.sessionIssuer.arn != "",
-              {
-                "Fn::GetAtt": [
-                  "ComputeWorkersTaskRoleB74E1683",
-                  "Arn",
-                ],
-              },
-              "") && ($.userIdentity.sessionContext.sessionIssuer.arn != "",
+              "") && (($.userIdentity.sessionContext.sessionIssuer.arn != "",
               {
                 "Fn::GetAtt": [
                   "ComputePrivacyWorkersTaskRole48638454",
                   "Arn",
                 ],
               },
-              "")) || ($.userIdentity.type != "AssumedRole")) }",
+              "") || ($.userIdentity.type != "AssumedRole")) }",
             ],
           ],
         },

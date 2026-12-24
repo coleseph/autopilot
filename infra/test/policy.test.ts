@@ -6,7 +6,15 @@ import { RETENTION, loadConfig } from '../src/config.js';
 import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
 import { USER_OBJECT_PREFIXES } from '../src/constructs/storage.js';
 import { APP_SECRET_NAMES } from '../src/constructs/secrets.js';
-import { allStacks, asArray, build, nestedStacks, resources } from './helpers.js';
+import {
+  allStacks,
+  asArray,
+  build,
+  GMAIL_CONTEXT,
+  nestedStacks,
+  resources,
+  TEST_CONTEXT,
+} from './helpers.js';
 
 const built = build();
 const stacks = allStacks(built);
@@ -1030,7 +1038,8 @@ describe('T-112 follow-up: alarms can publish to the encrypted topic', () => {
 });
 
 describe('TM-INB-01: Gmail tokens use a dedicated key; the API can seal but never open them', () => {
-  const platform = built.stacks.prod.platform;
+  // With Gmail configured, so the gmail workers' role exists (CO-18).
+  const platform = build({ ...TEST_CONTEXT, ...GMAIL_CONTEXT }).stacks.prod.platform;
   const policies = [...resources(platform)]
     .filter(([, r]) => r.Type === 'AWS::IAM::Policy')
     .map(([id, r]) => ({ id, statements: statementsOf(r.Properties ?? {}) }));
@@ -1049,12 +1058,47 @@ describe('TM-INB-01: Gmail tokens use a dedicated key; the API can seal but neve
     expect(JSON.stringify(found[0]?.statement)).toContain('gmail_connections');
   });
 
-  it('Workers role: kms:Decrypt on the same key and context', () => {
+  it('GmailWorkers role: kms:Decrypt on the same key and context (CO-18)', () => {
     const found = sid('GmailTokenOpen');
     expect(found).toHaveLength(1);
-    expect(found[0]?.policy).toMatch(/Workers/);
-    expect(found[0]?.policy).not.toMatch(/PrivacyWorkers/);
+    expect(found[0]?.policy).toMatch(/^ComputeGmailWorkersTaskRole/);
     expect(found[0]?.statement.Action).toBe('kms:Decrypt');
+    expect(JSON.stringify(found[0]?.statement)).toContain('gmail_connections');
+  });
+
+  it('CO-18: the general Workers role has no statement on the credentials key at all', () => {
+    const keyId = [...resources(platform)].find(
+      ([id, r]) => r.Type === 'AWS::KMS::Key' && id.includes('Credentials'),
+    )?.[0];
+    expect(keyId).toBeDefined();
+    const general = policies.filter((p) => /^ComputeWorkersTaskRole/.test(p.id));
+    expect(general).toHaveLength(1);
+    const onKey = general.flatMap((p) =>
+      p.statements.filter((st) => JSON.stringify(st).includes(keyId ?? '?')),
+    );
+    expect(onKey).toEqual([]);
+  });
+
+  it('CO-18: the GmailWorkers role holds only its login, the token open and the log-tamper deny', () => {
+    const gmail = policies.filter((p) => /^ComputeGmailWorkersTaskRole/.test(p.id));
+    expect(gmail).toHaveLength(1);
+    const statements = gmail.flatMap((p) => p.statements) as {
+      Sid?: string;
+      Effect?: string;
+      Action?: unknown;
+      Resource?: unknown;
+    }[];
+    expect(statements.map((st) => st.Sid).sort()).toEqual([
+      'DenyLogTampering',
+      'GmailTokenOpen',
+      'RdsIamAuth',
+    ]);
+    const allowed = statements
+      .filter((st) => st.Effect !== 'Deny')
+      .flatMap((st) => asArray(st.Action));
+    expect(allowed.sort()).toEqual(['kms:Decrypt', 'rds-db:connect']);
+    const login = statements.find((st) => st.Sid === 'RdsIamAuth');
+    expect(JSON.stringify(login?.Resource)).toMatch(/\/autopilot_gmail_login"/);
   });
 
   it('no other statement can decrypt with the credentials key', () => {
@@ -1395,8 +1439,22 @@ describe('T-717: push secrets use a dedicated key; the API seals, the workers op
     });
   });
 
-  it('TM-INB-01: alarms on a Decrypt of the credentials key by any caller but the two worker roles', () => {
+  it('CO-18: without Gmail configured there is no gmail workers role, and only the privacy workers are excepted', () => {
     const t = Template.fromStack(platform);
+    expect(
+      Object.keys(t.toJSON().Resources as object).filter((id) => /GmailWorkers/.test(id)),
+    ).toEqual([]);
+    const filters = Object.values(t.findResources('AWS::Logs::MetricFilter')).filter((f) =>
+      JSON.stringify(f).includes('CredentialsKeyOtherCaller'),
+    );
+    expect(filters).toHaveLength(1);
+    const pattern = JSON.stringify(filters[0]);
+    expect(pattern.match(/sessionIssuer\.arn\s*!=/g)).toHaveLength(1);
+    expect(pattern).toContain('ComputePrivacyWorkersTaskRole');
+  });
+
+  it('TM-INB-01: alarms on a Decrypt of the credentials key by any caller but the gmail and privacy workers', () => {
+    const t = Template.fromStack(build({ ...TEST_CONTEXT, ...GMAIL_CONTEXT }).stacks.prod.platform);
     const filters = Object.values(t.findResources('AWS::Logs::MetricFilter')).filter((f) =>
       JSON.stringify(f).includes('CredentialsKeyOtherCaller'),
     );
@@ -1404,11 +1462,12 @@ describe('T-717: push secrets use a dedicated key; the API seals, the workers op
     const pattern = JSON.stringify(filters[0]);
     expect(pattern).toContain('Decrypt');
     expect(pattern).toContain('KeysCredentials');
-    // Workers and privacy workers are excluded; the API role and identities with no session
-    // issuer (user, root) still count.
+    // Gmail and privacy workers are excluded (CO-18); the general workers, the API role and
+    // identities with no session issuer (user, root) still count.
     expect(pattern.match(/sessionIssuer\.arn\s*!=/g)).toHaveLength(2);
-    expect(pattern).toContain('ComputeWorkersTaskRole');
+    expect(pattern).toContain('ComputeGmailWorkersTaskRole');
     expect(pattern).toContain('ComputePrivacyWorkersTaskRole');
+    expect(pattern).not.toContain('ComputeWorkersTaskRole');
     expect(pattern).not.toContain('ComputeApiTaskRole');
     expect(pattern).toMatch(/userIdentity\.type\s*!=\s*\\"AssumedRole\\"/);
     t.hasResourceProperties('AWS::CloudWatch::Alarm', {

@@ -13,7 +13,7 @@ if os.path.exists(_sec):
 byid={i['id']:i for i in I}
 for i in I:
     for d in i['deps']: assert d in byid,(i['id'],d)
-WAVES={0:"W0 — Foundations and guardrails",1:"W1 — Platform primitives",2:"W2 — Profile, onboarding and answers",3:"W3 — Discovery and matching",4:"W4 — Tailoring and applying",5:"W5 — Inbox, tracking, insights, billing and launch gate",6:"W6 — Interview coach and agents",7:"W7 — Audit 1 remediation: make it run, then make it scale"}
+WAVES={0:"W0 — Foundations and guardrails",1:"W1 — Platform primitives",2:"W2 — Profile, onboarding and answers",3:"W3 — Discovery and matching",4:"W4 — Tailoring and applying",5:"W5 — Inbox, tracking, insights, billing and launch gate",6:"W6 — Interview coach and agents",7:"W7 — Audit 1 remediation: make it run, then make it scale",8:"W8 — Audit 2 remediation: prove it, trace it, keep it fast"}
 MODEL={"O":"Opus 5.5","OS":"Opus 5.5 design → Sonnet 5.5 impl","S":"Sonnet 5.5"}
 LANE={"P":"Platform","S":"Security","D":"Data & discovery","A":"Apply engine","U":"User-facing UI","I":"Inbox & insights","C":"Coach & agents"}
 # layers
@@ -41,7 +41,7 @@ def model_label(i):
 # ---------- 08 roadmap ----------
 o=[]
 o.append("# 08 — Implementation roadmap\n")
-o.append("Waves W0–W7, each item a `T-xxx` block. Every item names its model (doc 09 explains why), its lane, what it depends on, which open decisions block it, the hot file group it shares with other items (doc 10 collision rules), and its acceptance criteria and tests (the definition of done with doc 06 §6).\n")
+o.append("Waves W0–W8, each item a `T-xxx` block. Every item names its model (doc 09 explains why), its lane, what it depends on, which open decisions block it, the hot file group it shares with other items (doc 10 collision rules), and its acceptance criteria and tests (the definition of done with doc 06 §6).\n")
 o.append("**Reading protocol for a coding session.** (1) repo `CLAUDE.md`; (2) your item block here; (3) the ADRs it cites; (4) the architecture section it touches in doc 04 and the security rules in doc 05; (5) the actual code. The code is the truth; if it contradicts the block, stop and report rather than improvise.\n")
 o.append("**Security acceptance** lines come from the T-005 register (`docs/security/register/item_security.py`) and are part of the definition of done. `TM-*` ids are threats in `docs/security/threat-model.md`; `AB-*` ids are abuse cases in `docs/security/abuse-cases.md`.\n")
 cnt=collections.Counter(i['model'] for i in I)
@@ -61,7 +61,8 @@ gates={0:"Repo, CI security gates, cloud session setup, fixtures and the real-em
 4:"A One-tap application can be tailored with provenance, reviewed, filled by the extension on a fixture and on cole's own real application, submitted by the user, and snapshotted. Auto runner exists but stays off.",
 5:"Inbox Phase 1 works, statuses update, insights show, billing and caps enforced; launch gate T-510 passed → public beta.",
 6:"Interview coach and agents live behind approvals.",
-7:"Findings in doc 12 closed: every process starts from environment variables and is deployed, discovery to review runs unattended and is proven by the full-stack system test (T-728), auth state and limits are shared across tasks, failures are visible, every navigation section has a real screen, and capacity numbers exist."}
+7:"Findings in doc 12 closed: every process starts from environment variables and is deployed, discovery to review runs unattended and is proven by the full-stack system test (T-728), auth state and limits are shared across tasks, failures are visible, every navigation section has a real screen, and capacity numbers exist.",
+8:"Findings in doc 14 closed: an active user stays signed in and limits key on the real visitor, coverage is measured and ratcheted, browser and system tests gate every merge, each acceptance criterion points at a test, one trace id follows an action through every process, and the web tier is observable."}
 for w in range(len(WAVES)): o.append(f"- **{WAVES[w]}:** {gates[w]}")
 o.append(f"\n**Critical path** (size-weighted): {' → '.join(crit[1])}.\n")
 for w in range(len(WAVES)):
