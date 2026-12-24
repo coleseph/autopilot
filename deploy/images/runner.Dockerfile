@@ -7,7 +7,7 @@
 # Chromium security fix ships by bumping Playwright; `autopilot.chromium.revision` below must equal
 # that revision (tools/build/dockerfiles.test.ts). Chromium needs glibc, NSS, fonts and friends, so
 # the runtime is Ubuntu 24.04 (a Playwright-supported OS) with only Playwright's own dependency list,
-# then flattened onto scratch with every shell, apt, dpkg and perl binary and every setuid bit gone.
+# then flattened onto scratch with every shell, awk, apt, dpkg and perl binary and every setuid bit gone.
 # Fargate gives no unprivileged user namespaces, so Chromium's own sandbox cannot start: the runner
 # launches with chromiumSandbox false and the container is the boundary (read-only root, all
 # capabilities dropped, uid 65532, /tmp the only writable path, no AWS credentials, own VPC).
@@ -41,7 +41,8 @@ RUN node /app/node_modules/playwright-core/cli.js install-deps chromium-headless
  && chmod -R a+rX,go-w /ms-playwright /app \
  && rm -f /usr/bin/sh /usr/bin/dash /usr/bin/bash /usr/bin/rbash /usr/bin/perl /usr/bin/perl5* \
           /usr/bin/apt /usr/bin/apt-get /usr/bin/apt-cache /usr/bin/apt-config /usr/bin/apt-key \
-          /usr/bin/apt-mark /usr/bin/dpkg /usr/bin/dpkg-* /usr/bin/su /usr/bin/passwd
+          /usr/bin/apt-mark /usr/bin/dpkg /usr/bin/dpkg-* /usr/bin/su /usr/bin/passwd \
+          /usr/bin/awk /usr/bin/mawk
 
 # One flat layer: nothing removed above survives in a lower layer.
 FROM scratch

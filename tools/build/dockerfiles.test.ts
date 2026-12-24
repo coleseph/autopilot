@@ -103,7 +103,7 @@ describe('runner Dockerfile (CO-17, TM-RUN-02)', () => {
 
   it('removes every shell, the package tools and setuid bits before flattening', () => {
     const run = l.filter((x) => x.startsWith('RUN ')).join('\n');
-    for (const bin of ['sh', 'dash', 'bash', 'rbash', 'perl', 'apt-get', 'dpkg', 'su'])
+    for (const bin of ['sh', 'dash', 'bash', 'rbash', 'perl', 'apt-get', 'dpkg', 'su', 'awk'])
       expect(run).toContain(`/usr/bin/${bin} `);
     expect(run).toContain('-perm /6000 -exec chmod a-s');
   });

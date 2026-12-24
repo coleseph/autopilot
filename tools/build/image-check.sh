@@ -23,6 +23,16 @@ for sh in /bin/sh /bin/bash /usr/bin/sh /usr/bin/bash /bin/dash; do
   fi
 done
 
+# Other interpreters a dependency could bring back (checked by path, so no shell is needed).
+found="$(docker run --rm --entrypoint "$node" "$image" -e "
+  const fs = require('node:fs');
+  const bins = ['awk', 'mawk', 'gawk', 'python3', 'python', 'perl', 'ruby', 'busybox'];
+  const hits = [];
+  for (const d of ['/bin', '/usr/bin', '/usr/local/bin', '/sbin', '/usr/sbin'])
+    for (const b of bins) if (fs.existsSync(d + '/' + b)) hits.push(d + '/' + b);
+  console.log(hits.join(' '));")"
+[ -z "$found" ] || fail "the image has an interpreter ($found)"
+
 if docker run --rm "${harden[@]}" --entrypoint "$node" "$image" \
   -e "require('node:fs').writeFileSync('/app/probe','x')" >/dev/null 2>&1; then
   fail "wrote to /app on a read-only root"
@@ -67,6 +77,22 @@ case "$app" in
         console.log(await p.evaluate(() => document.getElementById('x').textContent));
         await b.close();")" || fail "headless Chromium did not start under the hardening flags"
     [ "$out" = rendered ] || fail "headless Chromium rendered '$out'"
+    # The setuid/setgid strip, checked on the built image rather than the Dockerfile text.
+    suid="$(docker run --rm --network none --entrypoint "$node" "$image" -e "
+      const fs = require('node:fs');
+      const hits = [];
+      const walk = (d) => {
+        let es;
+        try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+        for (const e of es) {
+          const p = d === '/' ? '/' + e.name : d + '/' + e.name;
+          if (e.isDirectory()) { if (!['/proc', '/sys', '/dev'].includes(p)) walk(p); }
+          else if (e.isFile() && (fs.lstatSync(p).mode & 0o6000) !== 0) hits.push(p);
+        }
+      };
+      walk('/');
+      console.log(hits.join(' '));")"
+    [ -z "$suid" ] || fail "setuid/setgid files remain ($suid)"
     ;;
   *) fail "unknown app" ;;
 esac
