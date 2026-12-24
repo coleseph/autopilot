@@ -10,10 +10,12 @@
  * Every output line is kept per process, for the step 9 checks (refusal count, error lines, the
  * S3-field log patterns). Fresh secrets every run; nothing is written outside the run directory.
  *
- * Known gap: every process connects with the given DATABASE_URL, which in CI is the postgres
- * image's superuser. That hides a failed `SET ROLE autopilot_app` and bypasses RLS for queries that
- * do not set a role. Switch to the deployed non-superuser logins once S4's worker role fix lands
- * (docs/design/T-728.md section 5).
+ * Database logins (T-728 part 3, design section 5): `logins` gives each service its own
+ * deployed-shaped login (NOSUPERUSER, NOBYPASSRLS, a member of its group role only), as the
+ * runbook db-iam.md table assigns them: api the app login, the general worker the worker login,
+ * the privacy worker the privacy login. A superuser connection would hide a failed
+ * `SET ROLE autopilot_app` and bypass RLS for any query that sets no role. `databaseUrl` stays
+ * the fallback for a process the map leaves out.
  */
 import type { ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +25,8 @@ const GUARD = fileURLToPath(new URL('./egress-guard.mjs', import.meta.url));
 
 export interface SystemStackOptions {
   readonly databaseUrl: string;
+  /** DATABASE_URL per process name, for the deployed-shaped logins. */
+  readonly logins?: Readonly<Record<string, string>>;
   readonly fixtureOrigin: string;
   readonly objectDir: string;
   readonly scheduleScale?: number;
@@ -67,6 +71,7 @@ export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
       const env: Record<string, string> = {
         ...spec.env,
         NODE_OPTIONS: `--import ${GUARD}`,
+        ...(opts.logins?.[spec.name] === undefined ? {} : { DATABASE_URL: opts.logins[spec.name] }),
         ...(opts.extraEnv?.[spec.name] ?? {}),
       };
       // Next dev asks the npm registry for its latest version at boot. A registry on a closed
@@ -100,22 +105,25 @@ export async function startSystemStack(opts: SystemStackOptions): Promise<System
     if (process.env['SYSTEM_TEST_VERBOSE'] === '1')
       process.stdout.write(`${`[${name}]`.padEnd(10)}${line}\n`);
   };
+  // Waits for 'close', not 'exit': the pipes close only once every process in the group has
+  // exited, so the grandchildren's last lines (the egress guard's exit count) are captured too.
+  const closed = new WeakSet<ChildProcess>();
   const stop = async () => {
     await Promise.all(
       children.map(
         (child) =>
           new Promise<void>((resolve) => {
-            if (child.exitCode !== null || child.pid === undefined) {
+            if (closed.has(child) || child.pid === undefined) {
               resolve();
               return;
             }
-            child.once('exit', () => {
+            child.once('close', () => {
               resolve();
             });
             try {
               process.kill(-child.pid, 'SIGTERM');
             } catch {
-              resolve();
+              // The leader is gone; 'close' still fires once the group's pipes shut.
             }
             setTimeout(() => {
               try {
@@ -124,6 +132,8 @@ export async function startSystemStack(opts: SystemStackOptions): Promise<System
                 // gone
               }
             }, 10_000).unref();
+            // A process that left the group could hold a pipe open; never wait on it forever.
+            setTimeout(resolve, 20_000).unref();
           }),
       ),
     );
@@ -136,6 +146,7 @@ export async function startSystemStack(opts: SystemStackOptions): Promise<System
           .filter((s) => s.stage === stage)
           .map(async (spec) => {
             const child = launch(spec, sink);
+            child.once('close', () => closed.add(child));
             children.push(child);
             await waitReady(spec.ready, child, 240_000).catch((err: unknown) => {
               const tail = (logs.get(spec.name) ?? []).slice(-20).join('\n');
