@@ -908,7 +908,8 @@ CARRYOVERS = [
     {"id": "CO-26", "sourcePr": 450, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same "
                 "definition as the k >= 5 promotion rule."},
-    {"id": "CO-27", "sourcePr": 468, "status": "open", "fixPr": None, "owner": "S2", "dueOn": "public-beta",
-     "summary": "AB-06: act on the abuse.email_reuse signal (hold or cap an account that shares a mailbox); "
-                "CO-24 only flags."},
+    {"id": "CO-27", "sourcePr": 468, "status": "done", "fixPr": 486, "owner": "S2", "dueOn": "public-beta",
+     "summary": "AB-06: the account that arrives second on a shared mailbox is flagged; a flagged account "
+                "loses abuse-sensitive weight (posting reports, exemplar promotion), is invisible to "
+                "every user-facing role, and support can clear it with a grant and a ticket."},
 ]
