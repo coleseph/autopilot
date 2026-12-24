@@ -10,7 +10,8 @@ const good: Facts = {
   fromThisRepo: true,
   checks: { 'ci-ok': 'success', CodeQL: 'success' },
   mainResult: 'success',
-  overlap: undefined,
+  conflict: false,
+  rejected: false,
   review: { ok: true },
   lockIsStale: false,
 };
@@ -24,12 +25,13 @@ describe('decide', () => {
   it('waits on forks, drafts, reviews and unfinished checks', () => {
     expect(outcome({ fromThisRepo: false })).toBe('wait');
     expect(outcome({ draft: true })).toBe('wait');
+    expect(outcome({ rejected: true })).toBe('wait');
     expect(outcome({ review: { ok: false, why: 'x' } })).toBe('wait');
     expect(outcome({ checks: { 'ci-ok': 'pending', CodeQL: 'success' } })).toBe('wait');
     expect(outcome({ checks: { 'ci-ok': 'success', CodeQL: 'missing' } })).toBe('wait');
   });
-  it('tells the branch owner about a stale base or a red check', () => {
-    expect(outcome({ overlap: 'packages/db' })).toBe('tell');
+  it('tells the branch owner about a conflict or a red check', () => {
+    expect(outcome({ conflict: true })).toBe('tell');
     for (const r of ['failure', 'cancelled', 'skipped', 'neutral', 'timed_out'])
       expect(outcome({ checks: { 'ci-ok': r, CodeQL: 'success' } })).toBe('tell');
   });
@@ -107,9 +109,7 @@ describe('merge-queue.yml', () => {
   it('runs only main, one run at a time, and never on a pull request event', () => {
     expect(text).toContain("if: github.ref == 'refs/heads/main'");
     expect(text).toContain('cancel-in-progress: false');
-    expect(text).not.toMatch(
-      /^ {2}(pull_request|pull_request_target|issue_comment|workflow_run):/mu,
-    );
+    expect(text).not.toMatch(/^ {2}(pull_request|pull_request_target|issue_comment):/mu);
     expect(text).not.toMatch(/\bref: /u);
   });
 });

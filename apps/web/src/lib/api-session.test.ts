@@ -32,7 +32,7 @@ describe('fetchSession', () => {
         });
       },
     });
-    expect(session).toEqual({ userId: ID, linkPending: false });
+    expect(session).toEqual({ userId: ID, linkPending: false, aiAsk: true, aiAllowed: false });
     expect(seen).toEqual([
       {
         url: 'http://api.test:3001/v1/auth/me',
@@ -56,7 +56,13 @@ describe('fetchSession', () => {
           displayName: 'Ada',
         }),
     });
-    expect(named).toEqual({ userId: ID, linkPending: false, displayName: 'Ada' });
+    expect(named).toEqual({
+      userId: ID,
+      linkPending: false,
+      aiAsk: true,
+      aiAllowed: false,
+      displayName: 'Ada',
+    });
     const bad = await fetchSession({
       apiOrigin: 'http://api.test',
       cookieHeader,
