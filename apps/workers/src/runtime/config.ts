@@ -59,6 +59,13 @@ export const WorkerBootSchema = z.object({
   DB_IAM_AUTH: optional(z.literal('1')),
   DB_SSL_CA_FILE: optional(z.string().min(1)),
 
+  /**
+   * How many executor slots this role may use (T-702). Set, the task leases a slot at boot and runs DBOS
+   * under that slot's executor id; unset (dev, tests), one fixed executor id per role as before. Size it
+   * to twice the desired count so a rolling deploy can start a task before the old one stops.
+   */
+  WORKER_MAX_SLOTS: optional(z.coerce.number().int().min(1).max(64)),
+
   /** Liveness and readiness for the container health check; loopback by default. */
   HEALTH_HOST: z.string().default('127.0.0.1'),
   HEALTH_PORT: z.coerce.number().int().min(0).max(65535).default(8081),

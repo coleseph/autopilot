@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-101 tables, 1120 columns: 5 S3, 73 S2, 648 S1, 394 S0.
+102 tables, 1129 columns: 5 S3, 73 S2, 648 S1, 403 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -97,6 +97,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`audit_events`](#audit_events) | Platform | user | yes | S2 | T-105 | 3 years; user-subject rows deleted with the user except deletion proof |
 | [`llm_calls`](#llm_calls) | Platform | user | yes | S1 | T-106 | 18 months |
 | [`job_runs`](#job_runs) | Platform | system | yes | S0 | T-703 | kept (one row per scheduled job) |
+| [`worker_slots`](#worker_slots) | Platform | system | no | S0 | T-702 | kept (a handful of rows per worker role) |
 | [`llm_spend_days`](#llm_spend_days) | Platform | system | no | S1 | T-712 | 35 days (pruned by llm_budget_reserve) |
 | [`llm_reservations`](#llm_reservations) | Platform | system | no | S1 | T-712 | 2 days (pruned by llm_budget_reserve) |
 | [`llm_batches`](#llm_batches) | Platform | system | no | S0 | T-713 | 30 days |
@@ -1627,6 +1628,24 @@ Scheduler leases (T-703): written only under system scope job_scheduler; no user
 | `last_started_at` | S0 |  |  |
 | `last_ok_at` | S0 |  |  |
 | `last_error_code` | S0 |  | error code token of the last failed run; never a message |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### worker_slots
+
+Owner **system** · RLS **no** · item T-702 · retention: kept (a handful of rows per worker role)
+
+Executor slots (T-702): no RLS and no privilege for the worker role; only the app_worker_slot_* SECURITY DEFINER functions under system scope worker_slots touch it. No user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role` | S0 |  | worker role token (general, privacy) |
+| `slot` | S0 |  |  |
+| `holder` | S0 |  | worker task id holding the lease |
+| `lease_id` | S0 |  | fencing token of the current lease |
+| `lease_until` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+| `swept_at` | S0 |  | when a sweep last recovered this slot's workflows |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

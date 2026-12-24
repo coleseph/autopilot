@@ -62,6 +62,15 @@ configured` with what stays off):
 - Gmail (general): `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`,
   `GMAIL_REDIRECT_URI`, `GMAIL_PUSH_TOPIC`; plus `KMS_CREDENTIALS_KEY_ID` outside dev
   and test. With it the general role also runs `inbox.gmail_poll`.
+- Executor slots (T-702): `WORKER_MAX_SLOTS` (1 to 64; the deployed services set it, dev and tests
+  leave it unset). Set, the task leases a slot of its role at boot (waiting up to two minutes for one to
+  free up, then failing to start) and runs DBOS under that slot's executor id; it renews every 10 s
+  and, if no renewal succeeds for 40 s or one reports the lease lost, stops the engine and exits (log
+  `worker.slot.lost`). On SIGTERM the engine stops first and then the slot is released. Every task
+  sweeps slots nobody holds and recovers their workflows (`worker.slot.recovered`, alarmed at 3 an hour).
+  Slot 0 uses the role-wide executor id `autopilot-workers-<role>`; the others add `-<n>`. To look at
+  the leases use the migration's functions under scope `worker_slots` (the table has no grants); to
+  free a stuck slot by hand wait 70 s after its holder died, or delete the row as the migrator.
 - Crawl store (general, T-703 part 2b): `CRAWL_KV_URL`, `CRAWL_KV_KEY_SECRET`
   (`crawl-key-secret`, never the API's `kv-key-secret`). With `rediss://` also
   `CRAWL_KV_USER` (output `KvWorkersUser`), `CRAWL_KV_CACHE_NAME` and `AWS_REGION`:
