@@ -21,3 +21,11 @@ numbers; T-809 puts them under the merge gate.
 
 Raise a floor in the same PR that adds tests: run the two commands, read the table, and set the floor
 to the new value rounded down.
+
+## packages/app-client (T-904)
+
+`pnpm test:coverage` runs the `app-client` vitest project next to `unit`, so its tests count in the
+merged report. The package has a floor of its own, and its shipped logic (`files`, `outcome`,
+`run`, `step-up`, `trace`) is listed as carriers at 90% lines and 80% branches. The `src/testing`
+helpers are not carriers: most of their uncovered branches are the failure arms that only fire when
+a transport breaks the contract, which the planted transports reach in part.
