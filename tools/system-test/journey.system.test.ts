@@ -167,6 +167,7 @@ run('core journey (T-728)', () => {
       api: await tdb.loginUrl('app'),
       general: await tdb.loginUrl('worker'),
       privacy: await tdb.loginUrl('privacy'),
+      gmail: await tdb.loginUrl('gmail'),
     };
     objectDir = mkdtempSync(join(tmpdir(), 'system-objects-'));
     fixtures = await startSystemFixtures({

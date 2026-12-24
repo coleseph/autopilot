@@ -6,6 +6,14 @@ import type { EmailMessage } from '../classifier/classify.js';
 import type { Message, MessagePart } from './types.js';
 
 const MAX_TEXT = 200_000;
+/**
+ * The most base64 characters decoded from one body part (CO-18): enough for the HTML cap below
+ * (MAX_TEXT * 2 characters, up to 4 bytes each in UTF-8), so a 25 MB part is never decoded whole.
+ * A multiple of 4, so the prefix is whole base64 quanta.
+ */
+export const MAX_ENCODED = Math.ceil((MAX_TEXT * 2 * 4 * 4) / 3 / 4) * 4;
+/** The most MIME parts one message walk visits (CO-18): a message with endless parts stays cheap. */
+export const MAX_PARTS = 200;
 
 function header(part: MessagePart, name: string): string | undefined {
   const lower = name.toLowerCase();
@@ -17,9 +25,11 @@ function headers(part: MessagePart, name: string): string[] {
   return (part.headers ?? []).filter((h) => h.name.toLowerCase() === lower).map((h) => h.value);
 }
 
-function decode(data: string | undefined): string {
+/** Base64url to text, pure JS, bounded: only the first MAX_ENCODED characters are decoded. */
+export function decodePart(data: string | undefined): string {
   if (data === undefined) return '';
-  return Buffer.from(data.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+  const head = data.slice(0, MAX_ENCODED);
+  return Buffer.from(head.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
 }
 
 const ENTITIES: Readonly<Record<string, string>> = {
@@ -64,17 +74,26 @@ export function htmlToText(input: string): string {
   return out.replace(/&(nbsp|amp|lt|gt|quot|#39);/gi, (m) => ENTITIES[m.toLowerCase()] ?? m);
 }
 
-/** Depth-first: the first text/plain part wins; otherwise the first text/html, converted. */
-function bodyText(part: MessagePart, depth = 0): { plain?: string; html?: string } {
-  if (depth > 10) return {};
+/**
+ * Depth-first: the first text/plain part wins; otherwise the first text/html, converted. At most
+ * 10 levels deep and MAX_PARTS parts in all (`budget` is shared by the whole walk).
+ */
+function bodyText(
+  part: MessagePart,
+  depth = 0,
+  budget = { left: MAX_PARTS },
+): { plain?: string; html?: string } {
+  if (depth > 10 || budget.left <= 0) return {};
+  budget.left -= 1;
   const type = (part.mimeType ?? '').toLowerCase();
   if (type === 'text/plain' && part.body?.data !== undefined)
-    return { plain: decode(part.body.data) };
+    return { plain: decodePart(part.body.data) };
   if (type === 'text/html' && part.body?.data !== undefined)
-    return { html: decode(part.body.data) };
+    return { html: decodePart(part.body.data) };
   let html: string | undefined;
   for (const child of part.parts ?? []) {
-    const got = bodyText(child, depth + 1);
+    if (budget.left <= 0) break;
+    const got = bodyText(child, depth + 1, budget);
     if (got.plain !== undefined) return got;
     html ??= got.html;
   }

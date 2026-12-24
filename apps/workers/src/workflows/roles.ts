@@ -1,15 +1,19 @@
 /**
- * Worker roles (T-510 G11, ADR-0026). One `apps/workers` image runs as two ECS services:
+ * Worker roles (T-510 G11, ADR-0026, CO-18). One `apps/workers` image runs as three ECS services:
  *
- * - `general`: everything that parses hostile input (email, crawled pages, ATS forms). Its task
- *   role holds no data-key statement, so it can never unwrap a user's DEK.
- * - `privacy`: data export, export-download cleanup, account deletion and every scheduled job
+ * - `general`: everything that parses hostile input from the open web (crawled pages, ATS forms,
+ *   resumes). Its task role holds no data-key statement and no credentials-key statement, so it can
+ *   never unwrap a user's DEK or open a Gmail refresh token.
+ * - `gmail`: mailbox sync, undo, disconnect and the poll (`GMAIL_TOPICS`, `inbox.gmail_poll`). Its
+ *   task role (`GmailWorkers`) is the only one that opens Gmail refresh tokens in normal operation
+ *   (CO-18, TM-INB-01), so a crawler, ATS or resume compromise does not reach them.
+ * - `privacy`: data export, export-download cleanup, account deletion and the bulk scheduled jobs
  *   (`SCHEDULED_JOB_ROLES`, CO-13). Its task role (`PrivacyWorkers`) is the only worker role with
- *   `EnvelopeKeysUnwrapOnly`.
+ *   `EnvelopeKeysUnwrapOnly`, and opens a Gmail token only to revoke the grant on account deletion.
  *
  * `drainOutboxOnce` claims only the topics it has handlers for, so the handler map is the topic
  * allow-list. `handlersForRole` refuses a map that strays outside the role, and each role uses its
- * own DBOS executor id so neither service recovers the other's workflows.
+ * own DBOS executor id so no service recovers another's workflows.
  */
 import {
   SCHEDULED_JOB_NAMES,
@@ -20,7 +24,7 @@ import {
 import { z } from 'zod';
 import type { OutboxHandlers } from './dispatcher.js';
 
-export const WorkerRole = z.enum(['general', 'privacy']);
+export const WorkerRole = z.enum(['general', 'privacy', 'gmail']);
 export type WorkerRole = z.infer<typeof WorkerRole>;
 
 /** Outbox topics only the privacy service may claim. */
@@ -29,11 +33,35 @@ export const PRIVACY_TOPICS = [
   'workflow.export_download_cleanup',
 ] as const satisfies readonly OutboxTopic[];
 
+/** Outbox topics only the gmail service may claim (CO-18): each one opens a refresh token. */
+export const GMAIL_TOPICS = [
+  'gmail.sync',
+  'gmail.undo',
+  'gmail.disconnect',
+] as const satisfies readonly OutboxTopic[];
+
 /** Workflow name prefixes only the privacy service may register (account deletion, exports). */
 export const PRIVACY_WORKFLOW_PREFIXES = ['account.deletion', 'privacy.'] as const;
 
-const isPrivacyTopic = (topic: string): boolean =>
-  (PRIVACY_TOPICS as readonly string[]).includes(topic);
+/** Workflow name prefixes only the gmail service may register (none are defined today). */
+export const GMAIL_WORKFLOW_PREFIXES = ['gmail.', 'inbox.gmail'] as const;
+
+const hasPrefix = (prefixes: readonly string[], name: string): boolean =>
+  prefixes.some((p) => name === p || name.startsWith(p));
+
+/** The one role that owns `topic`. Every topic belongs to exactly one role. */
+export function topicRole(topic: string): WorkerRole {
+  if ((PRIVACY_TOPICS as readonly string[]).includes(topic)) return 'privacy';
+  if ((GMAIL_TOPICS as readonly string[]).includes(topic)) return 'gmail';
+  return 'general';
+}
+
+/** The one role that may register the workflow called `name`. */
+export function workflowRole(name: string): WorkerRole {
+  if (hasPrefix(PRIVACY_WORKFLOW_PREFIXES, name)) return 'privacy';
+  if (hasPrefix(GMAIL_WORKFLOW_PREFIXES, name)) return 'gmail';
+  return 'general';
+}
 
 export class WorkerRoleError extends Error {
   constructor(message: string) {
@@ -48,19 +76,19 @@ export class WorkerRoleError extends Error {
  */
 export function workerRoleFromEnv(env: Readonly<Record<string, string | undefined>>): WorkerRole {
   const parsed = WorkerRole.safeParse(env['WORKER_ROLE']);
-  if (!parsed.success) throw new WorkerRoleError('WORKER_ROLE must be "general" or "privacy"');
+  if (!parsed.success)
+    throw new WorkerRoleError('WORKER_ROLE must be "general", "privacy" or "gmail"');
   return parsed.data;
 }
 
 /** True when `role` may claim `topic`. */
 export function topicAllowed(role: WorkerRole, topic: OutboxTopic): boolean {
-  return role === 'privacy' ? isPrivacyTopic(topic) : !isPrivacyTopic(topic);
+  return topicRole(topic) === role;
 }
 
 /** True when `role` may register the workflow called `name`. */
 export function workflowAllowed(role: WorkerRole, name: string): boolean {
-  const privacy = PRIVACY_WORKFLOW_PREFIXES.some((p) => name === p || name.startsWith(p));
-  return role === 'privacy' ? privacy : !privacy;
+  return workflowRole(name) === role;
 }
 
 /**
@@ -89,8 +117,9 @@ export const executorIdFor = (role: WorkerRole, slot = 0): string =>
  * user data in bulk (deletes rows, erases objects, or notifies users about access), so they run in
  * the privacy service and not in the service that parses hostile input. The one exception is
  * `discovery.closed_job_sweep`, which only moves applications through the state machine and so runs
- * in the general service, keeping the privacy role narrow (CO-13, ADR-0024). A name not listed
- * here is refused by both roles (default deny). The list, cadences and timeouts live in
+ * in the general service, keeping the privacy role narrow (CO-13, ADR-0024), and
+ * `inbox.gmail_poll`, which opens refresh tokens and so runs in the gmail service (CO-18). A name
+ * not listed here is refused by every role (default deny). The list, cadences and timeouts live in
  * `SCHEDULED_JOBS` (@autopilot/contracts, T-703); a new job is added there first.
  */
 export const SCHEDULED_JOB_ROLES: Readonly<Record<ScheduledJobName, WorkerRole>> = Object.freeze(
