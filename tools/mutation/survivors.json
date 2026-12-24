@@ -783,14 +783,14 @@
     {
       "file": "packages/core/src/state-machine/transition.ts",
       "mutator": "ConditionalExpression",
-      "original": "input.undoTo === undefined",
+      "original": "input.revertTo === undefined",
       "reason": "Equivalent: Set.has(undefined) is false, so the `=== undefined ||` guard only short-circuits a check that already rejects undefined.",
       "replacement": "false"
     },
     {
       "file": "packages/core/src/state-machine/transition.ts",
       "mutator": "ConditionalExpression",
-      "original": "input.revertTo === undefined",
+      "original": "input.undoTo === undefined",
       "reason": "Equivalent: Set.has(undefined) is false, so the `=== undefined ||` guard only short-circuits a check that already rejects undefined.",
       "replacement": "false"
     },
@@ -807,6 +807,13 @@
       "original": "reason === null",
       "reason": "Equivalent: these Sets hold strings only, so Set.has(null) is false and the `reason !== null` / `reason === null` guard never changes the outcome.",
       "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/state-machine/transition.ts",
+      "mutator": "MethodExpression",
+      "original": "DRAFT_START.eventTo.some((e) => e.event === event && e.to === to)",
+      "reason": "Equivalent while DRAFT_START.eventTo holds one frozen entry: some and every agree on a one-element list. A second draft path (T-810 note above DRAFT_START) makes it killable, and the oracle then fails until a test pins it.",
+      "replacement": "DRAFT_START.eventTo.every(e => e.event === event && e.to === to)"
     }
   ],
   "submit-guard": [
