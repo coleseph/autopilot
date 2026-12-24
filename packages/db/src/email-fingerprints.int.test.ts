@@ -5,7 +5,7 @@
  */
 import { createHmac, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase } from './client.js';
+import { type Database } from './client.js';
 import {
   deleteContactFingerprints,
   emailReuseElsewhere,
@@ -19,6 +19,7 @@ import {
   DATABASE_URL,
   sqlState,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 const fp = (email: string, version = 1): VersionedHmac => ({
@@ -32,7 +33,8 @@ describe.skipIf(DATABASE_URL === undefined)('CO-24 email fingerprints', () => {
   let tdb: TestDatabase;
   const [a, b, c] = [randomUUID(), randomUUID(), randomUUID()] as const;
   const profile = new Map<string, string>();
-  const db = () => createDatabase(tdb.pool);
+  let appDb: Database;
+  const db = () => appDb;
   const q = async <T extends Record<string, unknown>>(text: string, values: unknown[] = []) =>
     (await tdb.pool.query<T>(text, values)).rows;
   const account = (u: string, email: string, version = 1) =>
@@ -64,6 +66,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-24 email fingerprints', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
+    appDb = await loginDatabase(tdb, 'app');
     for (const [i, id] of [a, b, c].entries()) {
       await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,

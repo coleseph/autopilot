@@ -14,11 +14,11 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** Never raise this. Lower it as the list shrinks. */
-const GRANDFATHER_MAX = 60;
+const GRANDFATHER_MAX = 7;
 
 const ROOT = join(import.meta.dirname, '..', '..', '..', '..');
 const FACADE = /\b(createDataAccess|withUserTx|withSystemTx|withSystemTxIfAny|withGlobalReadTx)\(/;
-const REAL_LOGIN = /\b(loginDataAccess|loginUrl)\(|CREATE ROLE [^;]*NOBYPASSRLS/;
+const REAL_LOGIN = /\b(loginDataAccess|loginDatabase|loginUrl)\(|CREATE ROLE [^;]*NOBYPASSRLS/;
 
 function intSuites(dir: string, out: string[] = []): string[] {
   for (const e of readdirSync(dir, { withFileTypes: true })) {

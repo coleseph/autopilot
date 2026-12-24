@@ -1,10 +1,15 @@
 /** llm_calls repository (T-106): user rows under RLS, shared rows via llm_ledger_shared. */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import { insertLlmCall, sumLlmCostSince, type LlmCallInsert } from './llm-ledger.js';
 import { withSystemTx, withUserTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 function row(userId: string | null, cost: number): LlmCallInsert {
   return {
@@ -25,13 +30,16 @@ function row(userId: string | null, cost: number): LlmCallInsert {
 describe.skipIf(DATABASE_URL === undefined)('llm_calls ledger repository', () => {
   let tdb: TestDatabase;
   let db: Database;
+  // System scopes run on the worker login: the app login cannot SET ROLE autopilot_worker.
+  let wdb: Database;
   const a = randomUUID();
   const b = randomUUID();
   const since = new Date(Date.now() - 60_000);
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
+    wdb = await loginDatabase(tdb, 'worker');
     for (const [id, n] of [
       [a, 'a'],
       [b, 'b'],
@@ -66,7 +74,7 @@ describe.skipIf(DATABASE_URL === undefined)('llm_calls ledger repository', () =>
 
   it('writes shared (user-less) rows through the llm_ledger_shared scope', async () => {
     await withSystemTx(
-      db,
+      wdb,
       { scope: 'llm_ledger_shared', reason: 'test shared row', traceId: randomUUID() },
       (tx) => insertLlmCall(tx, row(null, 700)),
     );

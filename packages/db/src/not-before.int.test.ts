@@ -4,26 +4,33 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import { getNotBeforeFloors, setNotBefore, type NotBeforeKey } from './not-before.js';
 import { withGlobalReadTx, withOpsTx, withUserTx } from './tx.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 bulk revocation floors', () => {
   let tdb: TestDatabase;
   let db: Database;
+  let odb: Database;
   const user = randomUUID();
   const staff = `support:${randomUUID()}`;
   const ops = { reason: 'incident', traceId: 'trace-ops' };
   const set = (key: NotBeforeKey, at: Date | null, actor = staff) =>
-    withOpsTx(db, ops, (tx) => setNotBefore(tx, { key, at, actor, traceId: 't1' }));
+    withOpsTx(odb, ops, (tx) => setNotBefore(tx, { key, at, actor, traceId: 't1' }));
   const read = () => withUserTx(db, user, (tx) => getNotBeforeFloors(tx));
   const readGlobal = () => withGlobalReadTx(db, (tx) => getNotBeforeFloors(tx));
   const T = new Date('2026-12-19T10:00:00.000Z');
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
+    odb = await loginDatabase(tdb, 'ops');
     await tdb.pool.query(
       "INSERT INTO users (id, workos_user_id, email) VALUES ($1, 'wos_u', 'u@x.test')",
       [user],

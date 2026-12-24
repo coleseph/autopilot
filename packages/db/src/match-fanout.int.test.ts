@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import { matchFanoutBatch, type MatchFanoutCounts } from './match-fanout.js';
 import { withSystemTx } from './tx.js';
 import {
@@ -14,6 +14,7 @@ import {
   DATABASE_URL,
   sqlState,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 const TERMS = JSON.stringify({
@@ -102,7 +103,7 @@ describe.skipIf(DATABASE_URL === undefined)('match fan-out (T-705 section 5)', (
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'worker');
     const fam = await one(
       "INSERT INTO title_families (name, track) VALUES ('Fan-out', 'tech') RETURNING id",
     );

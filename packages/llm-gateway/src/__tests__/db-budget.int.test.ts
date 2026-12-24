@@ -3,8 +3,13 @@
  * processes. They share one atomic budget (AC 1, AC 2) and one shared response cache (AC 2),
  * and the shared cache holds only all-S0 route output (AC 4).
  */
-import { createDataAccess, type DataAccessHandle } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccessHandle } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMemoryBudget } from '../budget.js';
 import { createDbBudget, createDbSharedCache } from '../db-budget.js';
@@ -25,8 +30,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-712 database budgets and shared c
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    p1 = createDataAccess({ connectionString: url.href, max: 6 });
-    p2 = createDataAccess({ connectionString: url.href, max: 6 });
+    p1 = await loginDataAccess(tdb, 'worker', { max: 6 });
+    p2 = await loginDataAccess(tdb, 'worker', { max: 6 });
     await tdb.pool.query(
       "INSERT INTO users (id, workos_user_id, email) VALUES ($1, 'wos_a', 'a@x.test')",
       [USER_A],

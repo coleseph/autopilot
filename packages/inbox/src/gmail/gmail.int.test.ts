@@ -7,12 +7,16 @@ import { randomUUID } from 'node:crypto';
 import { CredentialCipher, LocalKms } from '@autopilot/crypto';
 import {
   claimOutbox,
-  createDataAccess,
   markOutboxDelivered,
   type DataAccess,
   type OutboxMessage,
 } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import {
   createDbLedger,
   createGateway,
@@ -167,7 +171,7 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    data = createDataAccess({ connectionString: url.href, max: 4 });
+    data = await loginDataAccess(tdb, 'worker', { max: 4 });
     for (const [i, id] of users.entries())
       await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
         id,

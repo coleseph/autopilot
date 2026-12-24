@@ -1,7 +1,7 @@
 /** Atomic model budgets and the shared response cache (T-712, migration 0049). */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import {
   getSharedCacheEntry,
   putSharedCacheEntry,
@@ -17,11 +17,14 @@ import {
   sqlState,
   DATABASE_URL,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-712 llm budgets', () => {
   let tdb: TestDatabase;
   let db: Database;
+  // System scopes run on the worker login: the app login cannot SET ROLE autopilot_worker.
+  let wdb: Database;
   const alice = randomUUID();
   const bob = randomUUID();
   const shared = { scope: 'llm_ledger_shared' as const, reason: 'test', traceId: 'trace-t712' };
@@ -38,7 +41,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-712 llm budgets', () => {
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
+    wdb = await loginDatabase(tdb, 'worker');
     for (const [id, n] of [
       [alice, 'a'],
       [bob, 'b'],
@@ -120,7 +124,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-712 llm budgets', () => {
       ),
     ).rejects.toThrow('no open reservation');
     await expect(
-      withSystemTx(db, shared, (tx) =>
+      withSystemTx(wdb, shared, (tx) =>
         releaseBudget(tx, { reservationId: r.reservationId, shared: true }),
       ),
     ).rejects.toThrow('no open reservation');
@@ -145,11 +149,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-712 llm budgets', () => {
   });
 
   it('reserves shared calls only under llm_ledger_shared with no user, as the worker', async () => {
-    const r = await withSystemTx(db, shared, (tx) =>
+    const r = await withSystemTx(wdb, shared, (tx) =>
       reserveSharedBudget(tx, { route: 'sharedRoute', worstMicros: 1000, routeLimitMicros: 5000 }),
     );
     if (!r.ok) throw new Error('expected a reservation');
-    await withSystemTx(db, shared, (tx) =>
+    await withSystemTx(wdb, shared, (tx) =>
       settleBudget(tx, { reservationId: r.reservationId, actualMicros: 500, shared: true }),
     );
     const call = "SELECT * FROM llm_budget_reserve_shared('sharedRoute', 1, 5000)";
@@ -187,7 +191,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-712 llm budgets', () => {
 
   it('stores only shared keys in the shared cache and drops expired entries', async () => {
     const key = `shared:${'a'.repeat(24)}`;
-    await withSystemTx(db, shared, (tx) =>
+    await withSystemTx(wdb, shared, (tx) =>
       putSharedCacheEntry(tx, { key, route: 'enrich', value: { a: 1 }, ttlSeconds: 60 }),
     );
     // Another process (here: an app transaction) reads the same entry.

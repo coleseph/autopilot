@@ -1,6 +1,11 @@
 /** T-713 part 3 over Postgres: a batch takes one 25-hour shared hold and settles at the batch price. */
-import { createDataAccess, type DataAccessHandle } from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+import { type DataAccessHandle } from '@autopilot/db';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDbBudget, createDbSharedCache } from '../db-budget.js';
 import { createFakeBatchTransport } from '../fake-batch.js';
@@ -17,7 +22,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 database batch holds', () => 
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    data = createDataAccess({ connectionString: url.href, max: 6 });
+    data = await loginDataAccess(tdb, 'worker', { max: 6 });
   });
   afterAll(async () => {
     await data.close();

@@ -4,13 +4,13 @@
  * accounts do not count. This runs the real promotion over the real definer, not the pure policy.
  */
 import { randomUUID } from 'node:crypto';
+import { insertQuestionObservation, latestIntents, type DataAccess } from '@autopilot/db';
 import {
-  createDataAccess,
-  insertQuestionObservation,
-  latestIntents,
-  type DataAccess,
-} from '@autopilot/db';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDataAccess,
+} from '@autopilot/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runConsensusPromotion, seedIntentCatalog } from './catalog.js';
 import { ESTABLISHED_MIN_OBSERVATIONS, PROMOTION_K } from './review.js';
@@ -70,7 +70,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 shared mapping promotion thre
     tdb = await createTestDatabase();
     const url = new URL(DATABASE_URL ?? '');
     url.pathname = `/${tdb.name}`;
-    access = createDataAccess({ connectionString: url.href, max: 2 });
+    access = await loginDataAccess(tdb, 'worker', { max: 2 });
     await seedIntentCatalog(access, caller);
     const latest = await access.withSystemTx(
       { scope: 'intent_catalog', reason: 'policy', traceId: 't' },

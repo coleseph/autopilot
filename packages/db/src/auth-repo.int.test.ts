@@ -9,10 +9,16 @@ import {
   revokePairing,
   rotateRefreshToken,
 } from './auth-repo.js';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import { findUserIdByWorkosId } from './auth-repo.js';
 import { withSystemTx, withUserTx } from './tx.js';
-import { asRole, createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  asRole,
+  createTestDatabase,
+  DATABASE_URL,
+  type TestDatabase,
+  loginDatabase,
+} from './__tests__/db.js';
 
 const DAY = 86_400_000;
 const h = (s: string) => keyedHash('test-pepper-0123456789abcdef', s);
@@ -20,6 +26,8 @@ const h = (s: string) => keyedHash('test-pepper-0123456789abcdef', s);
 describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository', () => {
   let tdb: TestDatabase;
   let db: Database;
+  // System scopes run on the worker login: the app login cannot SET ROLE autopilot_worker.
+  let wdb: Database;
   const a = randomUUID();
   const b = randomUUID();
   // created_at defaults to the database clock, so the test clock starts at real time.
@@ -29,7 +37,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'app');
+    wdb = await loginDatabase(tdb, 'worker');
     for (const [id, n] of [
       [a, 'a'],
       [b, 'b'],
@@ -184,7 +193,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
 
   it('findUserIdByWorkosId resolves through the function', async () => {
     const found = await withSystemTx(
-      db,
+      wdb,
       { scope: 'auth_identity', reason: 'test', traceId: 'trace-1' },
       (tx) => findUserIdByWorkosId(tx, 'w_a'),
     );

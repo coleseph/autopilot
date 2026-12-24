@@ -1,6 +1,6 @@
 /** llm_budget_remaining (T-713 part 4, migration 0074). */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from './client.js';
+import { type Database } from './client.js';
 import {
   releaseBudget,
   reserveSharedBudget,
@@ -14,6 +14,7 @@ import {
   sqlState,
   DATABASE_URL,
   type TestDatabase,
+  loginDatabase,
 } from './__tests__/db.js';
 
 describe.skipIf(DATABASE_URL === undefined)('T-713 llm_budget_remaining', () => {
@@ -29,7 +30,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 llm_budget_remaining', () => 
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
-    db = createDatabase(tdb.pool);
+    db = await loginDatabase(tdb, 'worker');
   });
   afterAll(async () => {
     await tdb.drop();
