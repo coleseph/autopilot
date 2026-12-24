@@ -692,7 +692,7 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-712 AC 1 | 50 concurrent calls against a budget with room for 10 make at most 10 model calls (integration) | `packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > fails closed when the budget store is down, and never calls the model<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > lets at most the calls that fit reach the model when 50 run at once<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > passes the user, route and limits to the store<br>and 5 more |
+| T-712 AC 1 | 50 concurrent calls against a budget with room for 10 make at most 10 model calls (integration) | `packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > fails closed when the budget store is down, and never calls the model<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > lets at most the calls that fit reach the model when 50 run at once<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > passes the user, route and limits to the store<br>and 6 more |
 | T-712 AC 2 | Route spend and shared cache survive a restart and are shared by two processes | **untraced** |
 | T-712 AC 3 | A 400 is not retried; a 429 is retried after Retry-After; five consecutive 529s open the breaker | **untraced** |
 | T-712 AC 4 | No S2/S3 value is written to the cache table (classification test) | **untraced** |
