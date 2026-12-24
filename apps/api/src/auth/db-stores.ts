@@ -10,6 +10,7 @@ import {
   isPairingActive,
   keyedHash,
   listDevices,
+  ownsActivePairing,
   revokePairing,
   rotateRefreshToken,
   setAuthLinkPending,
@@ -83,9 +84,8 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
         lastRefreshAt: r.lastRefreshAt.toISOString(),
       }));
     },
-    // RLS scopes listDevices to the transaction's user.
-    ownsInTx: async (tx, _userId, pairingId) =>
-      (await listDevices(tx as Tx, new Date(now()))).some((r) => r.pairingId === pairingId),
+    ownsInTx: (tx, userId, pairingId) =>
+      ownsActivePairing(tx as Tx, userId, pairingId, new Date(now())),
     revoke: (userId, pairingId) =>
       access.withUserTx(userId, (tx) => revokePairing(tx, userId, pairingId, new Date(now()))),
     isActive: (userId, pairingId) =>
