@@ -105,6 +105,12 @@ describe('loadBootConfig (T-701)', () => {
     });
   });
 
+  it('T-702: refuses a bucket name with a dot, which breaks virtual-hosted TLS', () => {
+    for (const name of ['S3_DOCUMENTS_BUCKET', 'S3_QUARANTINE_BUCKET'])
+      expect(paths({ ...STAGING_ENV, [name]: 'autopilot.prod.documents' })).toContain(name);
+    expect(issues({ ...STAGING_ENV, S3_DOCUMENTS_BUCKET: 'autopilot-prod-documents' })).toEqual([]);
+  });
+
   it('never echoes a value, even a malformed secret', () => {
     const marker = 'leak-marker-9f3c';
     const env = {
