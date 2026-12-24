@@ -23,16 +23,26 @@ import {
   type HandoffStep,
 } from './actions.js';
 
-type View =
+export type View =
   | { readonly kind: 'loading' }
   | { readonly kind: 'missing' }
   | { readonly kind: 'step'; readonly step: HandoffStep };
 
-function readFragment(): HandoffParams | null {
-  const hash = window.location.hash.slice(1);
+/** The parts of `window` the hand-off touches, so tests can pass their own. */
+export interface PageWindow {
+  readonly location: {
+    readonly hash: string;
+    readonly pathname: string;
+    assign(url: string): void;
+  };
+  readonly history: { replaceState(data: null, unused: string, url: string): void };
+}
+
+export function readFragment(win: PageWindow): HandoffParams | null {
+  const hash = win.location.hash.slice(1);
   if (hash === '') return null;
   // The request leaves the URL before anything else runs, so it is not kept in history.
-  window.history.replaceState(null, '', window.location.pathname);
+  win.history.replaceState(null, '', win.location.pathname);
   const query = new URLSearchParams(hash);
   // Only the known keys, by name: no key from the URL ever becomes a property name.
   return Object.fromEntries(
@@ -43,6 +53,12 @@ function readFragment(): HandoffParams | null {
   );
 }
 
+/** A full navigation for sign-in or the return link, so the app's claimed link can take it. */
+export function follow(step: HandoffStep, win: Pick<PageWindow, 'location'>): void {
+  if (step.status === 'sign_in') win.location.assign(step.to);
+  else if (step.status === 'return') win.location.assign(step.url);
+}
+
 export function HandoffEntry({ kind }: { readonly kind: HandoffKind }) {
   const [params, setParams] = useState<HandoffParams | null>(null);
   const [view, setView] = useState<View>({ kind: 'loading' });
@@ -51,15 +67,13 @@ export function HandoffEntry({ kind }: { readonly kind: HandoffKind }) {
   const run = (fn: () => Promise<HandoffStep>) => {
     start(async () => {
       const step = await fn();
-      if (step.status === 'sign_in') window.location.assign(step.to);
-      // A full navigation, so the app's claimed link (or the system auth session) can take it.
-      else if (step.status === 'return') window.location.assign(step.url);
+      follow(step, window);
       setView({ kind: 'step', step });
     });
   };
 
   useEffect(() => {
-    const p = readFragment();
+    const p = readFragment(window);
     if (p === null) {
       setView({ kind: 'missing' });
       return;
@@ -69,6 +83,23 @@ export function HandoffEntry({ kind }: { readonly kind: HandoffKind }) {
     // Runs once per page load, on purpose.
   }, []);
 
+  return <HandoffView kind={kind} view={view} params={params} busy={busy} run={run} />;
+}
+
+/** What the page shows for each step: no state of its own beyond the form fields. */
+export function HandoffView({
+  kind,
+  view,
+  params,
+  busy,
+  run,
+}: {
+  readonly kind: HandoffKind;
+  readonly view: View;
+  readonly params: HandoffParams | null;
+  readonly busy: boolean;
+  readonly run: (fn: () => Promise<HandoffStep>) => void;
+}) {
   if (view.kind === 'missing')
     return (
       <ErrorState
