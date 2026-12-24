@@ -220,7 +220,7 @@ ABUSE = [
 ("AB-06", "Multi-accounting to evade caps or free tiers",
  "One person opens many accounts.",
  "Many emails or Google accounts, same device and payment method.",
- "Verified email or Google identity; one active subscription per payment fingerprint; Gmail connection unique per mailbox; signup rate limits. Not built: plus-address and contact-email reuse detection across accounts (CO-24).",
+ "Verified email or Google identity; one active subscription per payment fingerprint; Gmail connection unique per mailbox; signup rate limits. Plus-address and contact-email reuse across accounts is detected by keyed fingerprints and flagged for review (CO-24). Not built: acting on the flag (CO-27).",
  ["T-103", "T-508", "T-504"], "Same mailbox, card or legal name across accounts."),
 ("AB-07", "Applying on behalf of other people (agency farms)",
  "A 'recruiter' runs many candidates through one account.",

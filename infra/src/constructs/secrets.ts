@@ -17,6 +17,8 @@ export const APP_SECRET_NAMES = [
   'kv-key-secret',
   // T-717: K_notify, the HMAC key for unsubscribe tokens and email suppression hashes (32+ bytes).
   'notify-hmac-key',
+  // CO-24 (AB-06): K_email_fp, the HMAC key for email fingerprints (`1:<base64>`, 32+ random bytes).
+  'email-fingerprint-key',
   // T-714: HMAC key for the workers' crawl budget keys (32+ random bytes); never the auth key.
   'crawl-key-secret',
   // T-702: seals the admin console's session cookie (32+ random bytes, base64).
