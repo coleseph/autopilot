@@ -23,7 +23,7 @@ import {
   type Hmac,
   type Tx,
 } from '@autopilot/db';
-import { currentOrigin } from '@autopilot/observability';
+import { auditOrigin, currentOrigin } from '@autopilot/observability';
 import type { DeviceStore } from './devices.js';
 import { REFRESH_LIMITS_MS } from './limits.js';
 import type { AuditSink, AuthEvent, Clock } from './types.js';
@@ -108,29 +108,35 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
 
 /** Writes audit_events rows: in the user's scope when the account is known, else under audit_auth_anon. */
 export function createDbAuditSink(access: DataAccess, pepper: Uint8Array | string): AuditSink {
-  const row = (e: AuthEvent) => ({
-    userId: e.userId,
-    actor: e.userId ? 'user' : 'anonymous',
-    action: e.name,
-    targetType: e.subjectId ? 'auth_subject' : null,
-    targetId: e.subjectId ?? null,
-    reason: [e.outcome, e.detail].filter(Boolean).join(':'),
-    traceId: e.traceId,
-    /** `e.ip` is already a coarse prefix (S2); only its keyed hash is stored. */
-    ipHash: e.ip && e.ip !== 'unknown' ? keyedHash(pepper, e.ip) : null,
-  });
+  const row = (e: AuthEvent) => {
+    const o = auditOrigin(e.name);
+    return {
+      userId: e.userId,
+      actor: e.userId ? 'user' : 'anonymous',
+      action: e.name,
+      targetType: e.subjectId ? 'auth_subject' : null,
+      targetId: e.subjectId ?? null,
+      reason: [e.outcome, e.detail].filter(Boolean).join(':'),
+      traceId: o.traceId,
+      sessionId: o.sessionId,
+      /** `e.ip` is already a coarse prefix (S2); only its keyed hash is stored. */
+      ipHash: e.ip && e.ip !== 'unknown' ? keyedHash(pepper, e.ip) : null,
+    };
+  };
   return {
     async record(event) {
+      // Resolved first, so a missing origin or session writes nothing at all.
+      const values = row(event);
       if (event.userId) {
         await access.withUserTx(event.userId, async (tx) => {
-          await tx.insert(auditEvents).values(row(event));
+          await tx.insert(auditEvents).values(values);
         });
         return;
       }
       await access.withSystemTx(
-        { scope: 'audit_auth_anon', reason: event.name, traceId: event.traceId },
+        { scope: 'audit_auth_anon', reason: event.name, traceId: values.traceId },
         async (tx) => {
-          await tx.insert(auditEvents).values(row(event));
+          await tx.insert(auditEvents).values(values);
         },
       );
     },
