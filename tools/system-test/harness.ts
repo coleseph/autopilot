@@ -39,6 +39,8 @@ export interface BootOptions {
   readonly extraEnv?: SystemStackOptions['extraEnv'];
   /** Override a process's login (a mutation run gives the API the superuser, for example). */
   readonly logins?: Readonly<Record<string, string>>;
+  /** Boot a second API task on this port (T-810 journey 7). */
+  readonly secondApiPort?: number;
 }
 
 export interface System {
@@ -120,6 +122,7 @@ export async function bootSystem(opts: BootOptions = {}): Promise<System> {
       logins,
       fixtureOrigin: fixtures.origin,
       objectDir: dir,
+      ...(opts.secondApiPort === undefined ? {} : { secondApiPort: opts.secondApiPort }),
       extraEnv: {
         ...opts.extraEnv,
         api: { AUTH_DEV_USER_FILE: userFile, ...opts.extraEnv?.['api'] },

@@ -3,6 +3,8 @@ import {
   clientBucket,
   DEFAULT_BODY_LIMIT_BYTES,
   EXTENSION_VERSION_HEADER,
+  MOBILE_PROOF_HEADER,
+  MOBILE_PROOF_PATHS,
   EXTERNAL_BEARER_PATHS,
   MAX_BODY_LIMIT_BYTES,
   PUBLIC_PATH_ALLOWLIST,
@@ -56,6 +58,8 @@ export interface HandlerContext<C extends RouteContract> {
   userAgent: string;
   /** The browser extension's claimed version header (T-510 CO-8), or undefined. */
   extensionVersion: string | undefined;
+  /** The mobile refresh proof header, only on MOBILE_PROOF_PATHS (T-901 T2b); undefined elsewhere. */
+  mobileProof: string | undefined;
   /**
    * The raw Authorization header, only on EXTERNAL_BEARER_PATHS (public routes that verify a
    * third party's token themselves); undefined on every other route.
@@ -191,6 +195,9 @@ export function defineRoute<const C extends RouteContract>(
       cookies: parseCookies(req.headers.cookie),
       userAgent: req.client.ua,
       extensionVersion: singleHeader(req.headers[EXTENSION_VERSION_HEADER]),
+      mobileProof: (MOBILE_PROOF_PATHS as readonly string[]).includes(contract.path)
+        ? singleHeader(req.headers[MOBILE_PROOF_HEADER])
+        : undefined,
       authorization: externalBearer ? req.headers.authorization : undefined,
       rawBody: rawHeader !== null && Buffer.isBuffer(req.body) ? req.body : undefined,
       signature: rawHeader !== null ? singleHeader(req.headers[rawHeader]) : undefined,
