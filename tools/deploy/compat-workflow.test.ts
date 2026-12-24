@@ -20,12 +20,14 @@ describe('the compatibility workflow (T-815)', () => {
     expect(rehearsal).toContain('tools/system-test/journey.system.test.ts');
     expect(rehearsal).toContain(String.raw`-t '\b[1-5]\. '`);
     // The path filter that decides `run` on a PR, and that every other trigger runs unconditionally.
-    const m = /grep -qE '(\^packages\/db\/\([^']+\)\/)'/u.exec(compat);
+    const m = /grep -qE '(\^\(packages[^']+)'/u.exec(compat);
     expect(m).not.toBeNull();
     const filter = new RegExp(m?.[1] ?? '', 'u');
     expect(filter.test('packages/db/migrations/0100_x.sql')).toBe(true);
     expect(filter.test('packages/db/migrations/meta/_journal.json')).toBe(true);
     expect(filter.test('packages/db/src/schema/jobs.ts')).toBe(true);
+    expect(filter.test('tools/deploy/compat.ts')).toBe(true);
+    expect(filter.test('.github/workflows/compat.yml')).toBe(true);
     expect(filter.test('apps/web/src/a.ts')).toBe(false);
     expect(compat).toContain('if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "merge_group" ]');
   });
