@@ -135,6 +135,9 @@ jobs:
       - name: Generate the native project (prod variant, never committed)
         working-directory: apps/mobile
         run: pnpm exec expo prebuild --platform android --no-install
+      # D13: every Maven and Gradle plugin artifact must match its committed SHA-256.
+      - name: Locked native dependencies
+        run: bash tools/ci/mobile-native-locks.sh apply android apps/mobile/android
       - name: No over-the-air updates, release build unsigned
         run: |
           bash tools/ci/mobile-no-ota.sh apps/mobile/android
@@ -256,7 +259,9 @@ jobs:
         working-directory: apps/mobile
         run: |
           pnpm exec expo prebuild --platform ios --no-install
-          (cd ios && pod install)
+          # D13: --deployment installs exactly the committed Podfile.lock and fails on any drift.
+          bash ../../tools/ci/mobile-native-locks.sh apply ios ios
+          (cd ios && pod install --deployment)
       - name: No over-the-air updates
         run: bash tools/ci/mobile-no-ota.sh apps/mobile/ios
       - name: Unsigned device archive and a simulator build from the same sources

@@ -152,3 +152,22 @@ record the incident (docs/runbooks/incident-response.md).
   run the workflow by hand to confirm, and close the issue.
 - The Android upload key (25 years) and App Store Connect API keys do not expire. The Play access
   token lives 10 to 15 minutes and is made fresh on each run.
+
+## Native locks
+
+The generated `ios/` and `android/` projects are never committed (Expo CNG), so their dependency
+locks live in `apps/mobile/native/`: `Podfile.lock` and Gradle's `verification-metadata.xml`
+(SHA-256 of every Maven artifact and Gradle plugin). The store build copies them in
+(`tools/ci/mobile-native-locks.sh apply`), runs `pod install --deployment`, and lets Gradle verify
+every download. Anything not in the locks fails the build.
+
+When a PR changes the app's dependencies, the `mobile-native-locks` workflow runs on it, resolves
+both platforms from scratch and fails if the result differs from the committed locks. To refresh:
+
+1. Read the diff of the new locks in the run's artifacts. A new pod or Maven artifact should match a
+   dependency change in the same PR.
+2. `gh run download <run id> -p 'native-locks-*' -D /tmp/locks && cp /tmp/locks/*/* apps/mobile/native/`
+3. Commit both files in the same PR. They are reviewed like code.
+
+The workflow can also be dispatched by hand on any branch to refresh the locks without a dependency
+change, for example to pick up a CocoaPods CDN fix.
