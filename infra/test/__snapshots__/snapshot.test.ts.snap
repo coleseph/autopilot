@@ -246,11 +246,11 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
               "Condition": {
                 "StringEquals": {
                   "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                  "token.actions.githubusercontent.com:environment": "mobile-release-dev",
+                  "token.actions.githubusercontent.com:environment": "mobile-release",
                 },
                 "StringLike": {
                   "token.actions.githubusercontent.com:job_workflow_ref": "coleseph/autopilot/.github/workflows/mobile-release.yml@refs/tags/mobile-v*",
-                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:mobile-release-dev:ref:refs/tags/mobile-v*",
+                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:mobile-release:ref:refs/tags/mobile-v*",
                 },
               },
               "Effect": "Allow",
@@ -14222,7 +14222,11 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               ],
             },
             {
-              "Action": "s3:PutObject",
+              "Action": [
+                "s3:DeleteObject*",
+                "s3:PutObject",
+                "s3:PutObjectAcl",
+              ],
               "Condition": {
                 "ArnNotEquals": {
                   "aws:PrincipalArn": "arn:aws:iam::111111111111:role/autopilot-dev-mobile-symbols",
@@ -14246,7 +14250,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                   ],
                 ],
               },
-              "Sid": "DenyPutExceptReleaseRole",
+              "Sid": "DenyWritesExceptReleaseRole",
             },
           ],
           "Version": "2012-10-17",
@@ -15230,11 +15234,11 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
               "Condition": {
                 "StringEquals": {
                   "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                  "token.actions.githubusercontent.com:environment": "mobile-release-prod",
+                  "token.actions.githubusercontent.com:environment": "mobile-release",
                 },
                 "StringLike": {
                   "token.actions.githubusercontent.com:job_workflow_ref": "coleseph/autopilot/.github/workflows/mobile-release.yml@refs/tags/mobile-v*",
-                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:mobile-release-prod:ref:refs/tags/mobile-v*",
+                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:mobile-release:ref:refs/tags/mobile-v*",
                 },
               },
               "Effect": "Allow",
@@ -29532,7 +29536,11 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               ],
             },
             {
-              "Action": "s3:PutObject",
+              "Action": [
+                "s3:DeleteObject*",
+                "s3:PutObject",
+                "s3:PutObjectAcl",
+              ],
               "Condition": {
                 "ArnNotEquals": {
                   "aws:PrincipalArn": "arn:aws:iam::222222222222:role/autopilot-prod-mobile-symbols",
@@ -29556,7 +29564,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   ],
                 ],
               },
-              "Sid": "DenyPutExceptReleaseRole",
+              "Sid": "DenyWritesExceptReleaseRole",
             },
           ],
           "Version": "2012-10-17",

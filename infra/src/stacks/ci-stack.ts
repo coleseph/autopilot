@@ -31,19 +31,19 @@ const GITHUB_OIDC_HOST = 'token.actions.githubusercontent.com';
 
 /** OIDC `sub` for a deploy job in `environment` running on refs/heads/main. */
 /**
- * OIDC `sub` pattern for the phone release workflow (T-939) of one environment: only a job in the
- * `mobile-release-<env>` GitHub environment, on a `mobile-v*` tag. The repository's subject template
+ * OIDC `sub` pattern for the phone release workflow (T-939): only a job in the `mobile-release`
+ * GitHub environment (never the dev or prod deploy environments), on a `mobile-v*` tag. The repository's subject template
  * is [repo, context, ref] (docs/runbooks/infra.md), so the tag is part of `sub` and the match is a
  * pattern. The trust also pins the GitHub-specific claims STS validates (IAM "Available keys for
  * OIDC federation"): `environment` exactly, and `job_workflow_ref` to the release workflow at a
- * release tag. One environment per account: a dev release cannot write prod.
+ * release tag. Every account's role trusts that one environment.
  */
-export function symbolsUploadSubject(environment: string): string {
-  return `repo:${GITHUB_REPO}:environment:${MOBILE_RELEASE_ENVIRONMENT(environment)}:ref:refs/tags/mobile-v*`;
+export function symbolsUploadSubject(): string {
+  return `repo:${GITHUB_REPO}:environment:${MOBILE_RELEASE_ENVIRONMENT}:ref:refs/tags/mobile-v*`;
 }
 
 /** The workflow file at a release tag, as the `job_workflow_ref` claim names it. */
-export function symbolsUploadWorkflowRef(): string {
+function symbolsUploadWorkflowRef(): string {
   return `${GITHUB_REPO}/.github/workflows/mobile-release.yml@refs/tags/mobile-v*`;
 }
 
@@ -115,10 +115,10 @@ export class CiStack extends Stack {
       assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
         StringEquals: {
           [`${GITHUB_OIDC_HOST}:aud`]: 'sts.amazonaws.com',
-          [`${GITHUB_OIDC_HOST}:environment`]: MOBILE_RELEASE_ENVIRONMENT(config.name),
+          [`${GITHUB_OIDC_HOST}:environment`]: MOBILE_RELEASE_ENVIRONMENT,
         },
         StringLike: {
-          [`${GITHUB_OIDC_HOST}:sub`]: symbolsUploadSubject(config.name),
+          [`${GITHUB_OIDC_HOST}:sub`]: symbolsUploadSubject(),
           [`${GITHUB_OIDC_HOST}:job_workflow_ref`]: symbolsUploadWorkflowRef(),
         },
       }),

@@ -413,14 +413,15 @@ export class Storage extends Construct {
         },
       ],
     });
-    // Only the release workflow's role may write a symbol file, whatever any IAM policy says.
+    // Only the release workflow's role may write, overwrite or delete a symbol file, whatever any IAM
+    // policy says. Lifecycle expiry is S3's own and is not a principal's request.
     const account = Stack.of(this).account || Aws.ACCOUNT_ID;
     this.mobileSymbols.addToResourcePolicy(
       new iam.PolicyStatement({
-        sid: 'DenyPutExceptReleaseRole',
+        sid: 'DenyWritesExceptReleaseRole',
         effect: iam.Effect.DENY,
         principals: [new iam.AnyPrincipal()],
-        actions: ['s3:PutObject'],
+        actions: ['s3:PutObject', 's3:PutObjectAcl', 's3:DeleteObject*'],
         resources: [this.mobileSymbols.arnForObjects('*')],
         conditions: {
           ArnNotEquals: {

@@ -61,14 +61,11 @@ The `autopilot-<env>` dashboard has a "Phone app" row:
 The release workflow (T-939) uploads the Hermes source maps, the iOS dSYM and the Android R8
 mapping to that bucket. It uses its own role, `autopilot-<env>-mobile-symbols`, which may only put
 under `symbols/`. GitHub can assume that role only from the `mobile-release.yml` workflow, in the
-`mobile-release-<env>` environment, on a `mobile-v*` tag: the role trust checks `sub`,
-`environment` and `job_workflow_ref`. The bucket policy denies every other principal a put, and the
-main-branch deploy role has no access to the bucket. Two GitHub settings close the rest, and they
-need a repository admin:
-
-- Create the `mobile-release-dev` and `mobile-release-prod` environments and restrict their
-  deployment branches and tags to `mobile-v*` tags.
-- Add a tag ruleset on `mobile-v*` so that only admins may create, update or delete those tags.
+`mobile-release` environment, on a `mobile-v*` tag: the role trust checks `sub`, `environment` and
+`job_workflow_ref`. The bucket policy denies every other principal a put, an ACL change or a
+delete, and the main-branch deploy roles have no access to the bucket. The `mobile-release`
+environment's protection (only `mobile-v*` tags, and only admins may push them) is in
+`mobile-release.md`.
 
 The symbols are never GitHub Actions artifacts: the repository is public. The bucket keeps them
 400 days, longer than a release stays in the stores.

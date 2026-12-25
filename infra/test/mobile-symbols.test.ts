@@ -51,15 +51,19 @@ describe.each(['dev', 'prod'] as const)('%s mobile symbols', { timeout: 60_000 }
     });
   });
 
-  it('denies every put except by the release role, so no IAM grant can add a writer', () => {
+  it('denies every put, ACL change and delete except by the release role, so no IAM grant can add a writer', () => {
     const policies = Object.values(platform.findResources('AWS::S3::BucketPolicy')).filter((p) =>
-      JSON.stringify(p).includes('DenyPutExceptReleaseRole'),
+      JSON.stringify(p).includes('DenyWritesExceptReleaseRole'),
     ) as { Properties: { PolicyDocument: { Statement: Statement[] } } }[];
     expect(policies).toHaveLength(1);
     const deny = policies[0]?.Properties.PolicyDocument.Statement.find(
-      (s) => s.Sid === 'DenyPutExceptReleaseRole',
+      (s) => s.Sid === 'DenyWritesExceptReleaseRole',
     ) as Statement & { Principal: unknown };
-    expect(deny).toMatchObject({ Effect: 'Deny', Action: 's3:PutObject', Principal: { AWS: '*' } });
+    expect(deny).toMatchObject({
+      Effect: 'Deny',
+      Action: ['s3:DeleteObject*', 's3:PutObject', 's3:PutObjectAcl'],
+      Principal: { AWS: '*' },
+    });
     expect(deny.Condition).toEqual({
       ArnNotEquals: {
         'aws:PrincipalArn': `arn:aws:iam::${account}:role/${mobileSymbolsUploadRoleName(env)}`,
@@ -86,10 +90,10 @@ describe.each(['dev', 'prod'] as const)('%s mobile symbols', { timeout: 60_000 }
     expect(upload?.Properties.AssumeRolePolicyDocument.Statement[0]?.Condition).toEqual({
       StringEquals: {
         'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-        'token.actions.githubusercontent.com:environment': `mobile-release-${env}`,
+        'token.actions.githubusercontent.com:environment': 'mobile-release',
       },
       StringLike: {
-        'token.actions.githubusercontent.com:sub': symbolsUploadSubject(env),
+        'token.actions.githubusercontent.com:sub': symbolsUploadSubject(),
         'token.actions.githubusercontent.com:job_workflow_ref':
           'coleseph/autopilot/.github/workflows/mobile-release.yml@refs/tags/mobile-v*',
       },
@@ -101,8 +105,8 @@ describe.each(['dev', 'prod'] as const)('%s mobile symbols', { timeout: 60_000 }
     expect(JSON.stringify(deploy?.Properties.AssumeRolePolicyDocument)).not.toMatch(
       /mobile|refs\/tags/u,
     );
-    expect(symbolsUploadSubject(env)).toMatch(
-      /:environment:mobile-release-(dev|prod):ref:refs\/tags\/mobile-v\*$/u,
+    expect(symbolsUploadSubject()).toMatch(
+      /^repo:coleseph\/autopilot:environment:mobile-release:ref:refs\/tags\/mobile-v\*$/u,
     );
     const policies = Object.values(ci.findResources('AWS::IAM::Policy')) as {
       Properties: { Roles: { Ref: string }[]; PolicyDocument: { Statement: Statement[] } };
