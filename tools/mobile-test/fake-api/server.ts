@@ -95,8 +95,16 @@ class Harness {
       this.byName.get(this.active)?.start() ?? new Map<string, (req: unknown) => unknown>();
   }
 
-  handler(id: string): ((req: unknown) => unknown) | undefined {
-    return this.bound.get(id);
+  /**
+   * Runs the fixture bound to a contract id. The handler is found by comparing against the table's
+   * own keys, so what runs never depends on a name taken from the request.
+   */
+  run(
+    id: string,
+    request: unknown,
+  ): { readonly found: false } | { readonly found: true; readonly result: unknown } {
+    for (const [key, fn] of this.bound) if (key === id) return { found: true, result: fn(request) };
+    return { found: false };
   }
 
   scenarioName(): string {
@@ -140,14 +148,14 @@ async function handle(h: Harness, req: IncomingMessage, res: ServerResponse): Pr
   }
   const { contract, userId, request } = checked.ready;
   const id = contract.id;
-  const handler = h.handler(id);
-  if (!handler) {
+  const ran = h.run(id, request);
+  if (!ran.found) {
     h.violate('no_fixture', id, at);
     h.record({ contract: id, status: 501, userId }, at);
     send(res, 501, envelope('internal', `scenario ${h.scenarioName()} has no fixture for ${id}`));
     return;
   }
-  const result = handler(request);
+  const result = ran.result;
   if (isFailure(result)) {
     const known = (ERROR_CODES as readonly string[]).includes(result.code);
     if (!known)
