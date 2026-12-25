@@ -31,7 +31,13 @@ export function registerBillingRoutes(app: FastifyInstance): void {
       return svc().checkout(uid(c), c.body);
     },
   });
-  defineRoute(app, billingPortal, { handler: (c) => svc().portal(uid(c)) });
+  defineRoute(app, billingPortal, {
+    handler: (c) =>
+      svc().portal(
+        uid(c),
+        need(c.principal, 'principal').audience === 'mobile' ? 'app' : undefined,
+      ),
+  });
   defineRoute(app, billingStripeWebhook, {
     handler: async (c) => {
       await svc().receiveStripeEvent(c.rawBody, c.signature);

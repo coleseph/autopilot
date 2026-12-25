@@ -13,6 +13,9 @@ export interface BillingService {
    * 403 `purchase_links_off` while that platform's switch is on or unreadable (T-933).
    */
   checkout(userId: string, input: CheckoutInput): Promise<{ url: string }>;
-  /** A Customer Portal URL (step-up checked by the route). 409 when there is no customer yet. */
-  portal(userId: string): Promise<{ url: string }>;
+  /**
+   * A Customer Portal URL (step-up checked by the route). 409 when there is no customer yet. From the
+   * app it uses the mobile portal configuration and answers 503 when that is unset (T-933).
+   */
+  portal(userId: string, from?: 'app'): Promise<{ url: string }>;
 }

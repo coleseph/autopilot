@@ -40,6 +40,8 @@ export interface BillingCheckoutOptions {
   readonly stripe: StripePort;
   /** WEB_ORIGIN: the only base for success, cancel and return URLs (no open redirect). */
   readonly webOrigin: string;
+  /** STRIPE_PORTAL_CONFIG_MOBILE: the portal configuration the app opens. Unset: the app's portal is unavailable. */
+  readonly portalConfigMobile?: string;
   readonly logger: Logger;
   readonly now?: () => Date;
 }
@@ -142,7 +144,10 @@ function checkoutFlow(o: BillingCheckoutOptions) {
       return { url };
     },
 
-    async portal(userId: string) {
+    async portal(userId: string, from?: 'app') {
+      // The app never falls back to the web configuration, which may allow plan switching.
+      if (from === 'app' && o.portalConfigMobile === undefined)
+        throw new AppError('unavailable', 'Billing is not available in the app yet');
       const customerId = await sync(userId, 'open billing portal', async (tx) => {
         const id = await loadBillingCustomerId(tx, userId);
         if (id !== null) {
@@ -157,7 +162,11 @@ function checkoutFlow(o: BillingCheckoutOptions) {
       });
       if (customerId === null) throw new AppError('conflict', 'This account has no subscription');
       const url = await viaStripe('create_portal', () =>
-        o.stripe.createPortalSession(customerId, page('')),
+        o.stripe.createPortalSession(
+          customerId,
+          page(''),
+          from === 'app' ? o.portalConfigMobile : undefined,
+        ),
       );
       return { url };
     },
@@ -188,7 +197,7 @@ export function createBillingService(opts: BillingServiceOptions = {}): BillingS
       await opts.webhook(rawBody, signature);
     },
     checkout: (userId, input) => configured().checkout(userId, input),
-    portal: (userId) => configured().portal(userId),
+    portal: (userId, from) => configured().portal(userId, from),
     async get(tx, userId) {
       const t = db(tx);
       const links = await purchaseLinks(t);

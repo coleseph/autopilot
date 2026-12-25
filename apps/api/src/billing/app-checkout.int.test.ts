@@ -90,6 +90,7 @@ describe.skipIf(DATABASE_URL === undefined)(
               data,
               stripe,
               webOrigin: `${ORIGIN}/ignored/path`,
+              portalConfigMobile: 'bpc_mobile12345',
               logger: {
                 info: (o) => logs.push(o),
                 warn: (o) => logs.push(o),
@@ -232,7 +233,7 @@ describe.skipIf(DATABASE_URL === undefined)(
       expect(back.statusCode).toBe(200);
     });
 
-    it('the portal opens to the app with step-up once there is a customer, whatever the switch says', async () => {
+    it('the portal opens to the app with step-up on the mobile configuration, whatever the switch says', async () => {
       const u = await addUser();
       // The web checkout links the Stripe customer the portal needs.
       expect(
@@ -243,6 +244,11 @@ describe.skipIf(DATABASE_URL === undefined)(
       const res = await post(u, '/v1/billing/portal', { mobile: true, stepUp: true });
       expect(res.statusCode).toBe(200);
       expect(res.json<{ url: string }>().url).toMatch(/^https:\/\/billing\.stripe\.com\//);
+      expect(stripe.portals.at(-1)?.configurationId).toBe('bpc_mobile12345');
+      // Web keeps the account's default portal configuration.
+      const web = await post(u, '/v1/billing/portal', { stepUp: true });
+      expect(web.statusCode).toBe(200);
+      expect(stripe.portals.at(-1)).not.toHaveProperty('configurationId');
       await setSwitch('billing.links.off.ios', false);
       await setSwitch('billing.links.off.android', false);
     });

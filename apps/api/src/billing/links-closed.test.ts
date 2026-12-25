@@ -33,4 +33,18 @@ describe('T-933 purchase links fail closed', () => {
     }
     expect(stripe.checkouts).toEqual([]);
   });
+
+  it('an app portal without the mobile configuration is unavailable and never calls Stripe', async () => {
+    const stripe = new FakeStripe();
+    const svc = createBillingService({
+      checkout: {
+        data: {} as unknown as Pick<DataAccess, 'withUserTx' | 'withSystemTx'>,
+        stripe,
+        webOrigin: 'https://app.autopilot.test',
+        logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
+      },
+    });
+    await expect(svc.portal('u1', 'app')).rejects.toMatchObject({ code: 'unavailable' });
+    expect(stripe.portals).toEqual([]);
+  });
 });
