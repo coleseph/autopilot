@@ -4,8 +4,10 @@
  * visitor travels, and the server checks every field again, because anyone can post to this route.
  */
 import { ClientErrorBeacon } from '@autopilot/contracts';
+import { CLIENT_ERROR_PATH, isReportableRoute } from './client-error-path.js';
 
-export const CLIENT_ERROR_PATH = '/beacon/error';
+export { CLIENT_ERROR_PATH, isReportableRoute };
+
 export const CLIENT_ERROR_MAX_BYTES = 512;
 /** Fixed window per process: a flood of beacons cannot flood the logs. */
 export const CLIENT_ERROR_PER_MINUTE = 120;
@@ -13,14 +15,6 @@ export const CLIENT_ERROR_PER_MINUTE = 120;
 export interface ClientErrorReport {
   readonly errorClass: string;
   readonly route: string;
-}
-
-/**
- * The phone pages (/m/*) carry pairing codes, step-up tickets and state in the URL fragment (T-902),
- * so nothing is reported from them, and the server drops a report that names one.
- */
-export function isReportableRoute(pathname: string): boolean {
-  return !/^\/m(?:[/?#]|$)/.test(pathname);
 }
 
 const ID_SEGMENT = /^(?:[0-9a-f]{8}-[0-9a-f-]{27}|\d+|[\w-]{20,})$/i;

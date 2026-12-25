@@ -1,6 +1,6 @@
 'use client';
 
-import { CLIENT_ERROR_PATH, isReportableRoute } from './client-error.js';
+import { CLIENT_ERROR_PATH, isReportableRoute } from './client-error-path.js';
 
 /** Tells the server which screen failed: the error class and the route, never the message or the query. */
 export function reportClientError(error: Error): void {
