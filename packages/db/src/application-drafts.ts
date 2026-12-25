@@ -4,6 +4,7 @@
  * application workflow after the provenance validator passed; read by the review route. Call
  * inside withUserTx (RLS) or, from a worker with no user session, withSystemTx.
  */
+import type { TraceOrigin } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
 import { ApplicationNotOwnedError } from './application-answers.js';
 import { reviseIfApproved } from './approval.js';
@@ -25,6 +26,8 @@ export interface DraftInput {
    * store the new list in the same statement.
    */
   readonly citedFactIds: readonly string[];
+  /** Where the write came from (T-805); an approved application moving back to review records it. */
+  readonly trace: TraceOrigin;
 }
 
 export interface DraftRow {
@@ -49,7 +52,7 @@ export async function saveApplicationDraft(tx: Tx, input: DraftInput): Promise<v
     applicationId: input.applicationId,
     actor: 'worker:draft',
     reason: 'draft_edited',
-    trace: { traceId: null },
+    trace: input.trace,
   });
   await tx.execute(sql`
     INSERT INTO application_drafts
@@ -81,7 +84,7 @@ export async function gateAutoLaneOnCover(
   input: {
     readonly userId: string;
     readonly applicationId: string;
-    readonly traceId: string | null;
+    readonly trace: TraceOrigin;
   },
 ): Promise<LaneGateOutcome> {
   const res = await tx.execute<{
@@ -107,7 +110,7 @@ export async function gateAutoLaneOnCover(
   await tx.execute(sql`
     INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason, trace_id)
     VALUES (${input.userId}, 'system:draft', 'application.lane_demoted', 'application',
-            ${input.applicationId}, 'cover_template_unapproved', ${input.traceId})`);
+            ${input.applicationId}, 'cover_template_unapproved', ${input.trace.traceId})`);
   return 'demoted';
 }
 

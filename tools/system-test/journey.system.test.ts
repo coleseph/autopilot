@@ -19,7 +19,7 @@ import { runMigrate } from '../../apps/api/src/migrate-main.js';
 import { createTestDatabase, type TestDatabase } from '../../packages/db/src/__tests__/db.js';
 import { importTitleCatalog } from '../../packages/db/src/seed/titles/import.js';
 import { makePdf, RESUME_LINES } from '../../apps/workers/src/resume/sandbox/__tests__/fixtures.js';
-import { API, signIn, WEB, type Api } from './session.js';
+import { API, grantAi, newTrace, signIn, traced, WEB, type Api } from './session.js';
 import { egressSummary, s3LogFindings } from './steps/checks.js';
 import { closeJobByRemovingPosting, type ClosureDb } from './steps/closure.js';
 import {
@@ -41,6 +41,7 @@ import {
   unpackedExtensionId,
   type ExtensionBrowser,
 } from './steps/extension.js';
+import { findByTrace, traceGaps, type TraceDb } from './steps/trace.js';
 import { step, timings, waitFor } from './wait.js';
 
 const BASE = process.env['DATABASE_URL'];
@@ -48,6 +49,53 @@ const BASE = process.env['DATABASE_URL'];
 if (BASE === undefined && process.env['CI'] === 'true')
   throw new Error('DATABASE_URL is unset in CI: the system journey would be skipped');
 const run = describe.runIf(BASE !== undefined);
+
+/** T-805 AC 2's reads (raw SQL stays in this file: semgrep sql-raw-outside-db). */
+function traceDb(db: pg.Pool): TraceDb {
+  return {
+    events: async (t) =>
+      (
+        await db.query<{ event: string }>(
+          'SELECT event FROM application_events WHERE trace_id = $1',
+          [t],
+        )
+      ).rows.map((r) => r.event),
+    audit: async (t) =>
+      (
+        await db.query<{ action: string }>('SELECT action FROM audit_events WHERE trace_id = $1', [
+          t,
+        ])
+      ).rows.map((r) => r.action),
+    outbox: async (t) =>
+      (
+        await db.query<{ topic: string; key: string }>(
+          'SELECT topic, idempotency_key AS key FROM outbox WHERE trace_id = $1',
+          [t],
+        )
+      ).rows,
+    workflows: async (keys) =>
+      (
+        await db.query<{ id: string }>(
+          'SELECT workflow_uuid AS id FROM dbos.workflow_status WHERE workflow_uuid = ANY($1)',
+          [keys],
+        )
+      ).rows.map((r) => r.id),
+    steps: async (keys) =>
+      (
+        await db.query<{ id: string }>(
+          'SELECT DISTINCT workflow_uuid AS id FROM dbos.operation_outputs WHERE workflow_uuid = ANY($1)',
+          [keys],
+        )
+      ).rows.map((r) => r.id),
+    llmCalls: async (t) =>
+      (
+        await db.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM llm_calls WHERE trace_id = $1',
+          [t],
+        )
+      ).rows[0]?.n ?? 0,
+  };
+}
 
 /** Raw SQL seams for step 8 (semgrep allows SQL only in this file). */
 /** Step 7b's reads (raw SQL stays in this file: semgrep sql-raw-outside-db). */
@@ -148,6 +196,9 @@ run('core journey (T-728)', () => {
     draftVersion?: number;
     coverPending?: boolean;
     approved?: boolean;
+    /** T-805 AC 2: the traces the journey sent with the accept and approve calls. */
+    acceptTrace?: ReturnType<typeof newTrace>;
+    approveTrace?: ReturnType<typeof newTrace>;
   } = {};
 
   beforeAll(async () => {
@@ -224,7 +275,14 @@ run('core journey (T-728)', () => {
 
   it('1. signs in and finishes onboarding', async () => {
     if (pool === undefined) throw new Error('setup did not run');
-    ({ api } = await step('sign in', signIn));
+    ({ api } = await step('sign in', () => signIn({ grantAi: false })));
+    // T-924 test 8: a new user is asked, and AI stays off until they answer. The journey answers
+    // "Allow AI" at the consent step, before the resume import needs a model.
+    const before = await api.auth.me({});
+    expect(before.aiAllowed, 'AI is off before the user answers').toBe(false);
+    expect(before.aiConsent.ask).toBe(true);
+    await step('allow AI', () => grantAi(api));
+    expect((await api.auth.me({})).aiAllowed, 'AI is on after Allow AI').toBe(true);
     const { rows } = await pool.query<{ id: string }>(
       `SELECT id FROM title_catalog WHERE lower(title) = 'software engineer' LIMIT 1`,
     );
@@ -356,7 +414,10 @@ run('core journey (T-728)', () => {
     if (pool === undefined || ctx.matchId === undefined)
       throw new Error('earlier steps did not run');
     const db = pool;
-    const accepted = await api.queue.accept({ params: { matchId: ctx.matchId } });
+    ctx.acceptTrace = newTrace();
+    const accepted = await traced(api, ctx.acceptTrace.traceparent).queue.accept({
+      params: { matchId: ctx.matchId },
+    });
     expect(accepted.created).toBe(true);
     const applicationId = accepted.applicationId;
     ctx.applicationId = applicationId;
@@ -394,7 +455,8 @@ run('core journey (T-728)', () => {
     // The first cover letter needs its own approval before the application can be approved.
     if (ctx.coverPending)
       await api.applications.reviewApproveCover({ params: { applicationId }, body: {} });
-    const approved = await api.applications.reviewApprove({
+    ctx.approveTrace = newTrace();
+    const approved = await traced(api, ctx.approveTrace.traceparent).applications.reviewApprove({
       params: { applicationId },
       body: { clientKey: randomUUID(), draftVersion: ctx.draftVersion },
     });
@@ -550,6 +612,15 @@ run('core journey (T-728)', () => {
     if (out.expected === 'unchanged') expect(out.after.state).toBe(out.before.state);
     else expect(out.after).toEqual({ state: 'needs_you', reason: 'job_closed' });
   });
+  it('8b. one trace id finds the accept and the approve everywhere they went (T-805 AC 2)', async () => {
+    if (pool === undefined || ctx.acceptTrace === undefined)
+      throw new Error('earlier steps did not run');
+    if (ctx.approveTrace === undefined) throw new Error('the approve step did not run');
+    const ids = { accept: ctx.acceptTrace.traceId, approve: ctx.approveTrace.traceId };
+    const found = await findByTrace(traceDb(pool), ids);
+    expect(traceGaps(found), JSON.stringify(found)).toEqual([]);
+  });
+
   it('9. no process left loopback, no S3 field reached a log, and the sensitive actions are audited (T-810 AC 3)', async () => {
     if (pool === undefined || stack === undefined || ctx.applicationId === undefined)
       throw new Error('earlier steps did not run');

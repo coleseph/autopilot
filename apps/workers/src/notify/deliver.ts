@@ -27,7 +27,7 @@ import {
   type OutboxMessage,
   type Tx,
 } from '@autopilot/db';
-import { createLogger, currentTraceId, type Logger } from '@autopilot/observability';
+import { createLogger, type Logger } from '@autopilot/observability';
 import { and, eq, gte, isNull, sql } from 'drizzle-orm';
 import type { OutboxHandlers } from '../workflows/dispatcher.js';
 import {
@@ -35,6 +35,7 @@ import {
   billingBlockedContent,
   exportReadyContent,
   needsYouContent,
+  newPhoneContent,
   newSignInContent,
   newSignInSummaryContent,
   NOTIFY_STATES,
@@ -56,6 +57,7 @@ import {
   type PushTarget,
 } from './senders.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export interface NotifyDeps {
   readonly data: DataAccess;
   readonly email: EmailSender;
@@ -95,7 +97,7 @@ const request = (userId: string, reason: string) =>
     scope: 'notification_send' as const,
     userId,
     reason,
-    traceId: currentTraceId() ?? 'notify',
+    trace: currentOrigin(),
   }) as const;
 
 async function loadUser(
@@ -460,6 +462,8 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
         newSignInContent(p.browser, p.os, p.others),
       );
     },
+    'notify.new_phone': (message: OutboxMessage<'notify.new_phone'>) =>
+      deliverNotification(deps, message.payload.userId, message.idempotencyKey, newPhoneContent()),
     'notify.new_sign_in_summary': async (message: OutboxMessage<'notify.new_sign_in_summary'>) => {
       await sendNewSignInSummary(deps, message.payload.userId, message.idempotencyKey);
     },

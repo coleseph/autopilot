@@ -23,6 +23,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const SHA = 'a'.repeat(64);
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
@@ -36,7 +37,7 @@ describe.skipIf(DATABASE_URL === undefined)('audit export (CO-20)', () => {
   const q = (text: string, values: unknown[] = []) =>
     tdb.pool.query<Record<string, string | number | null>>(text, values);
   const run = <T>(fn: Parameters<typeof withSystemTx<T>>[2]) =>
-    withSystemTx(db, { scope: 'audit_export', reason: 'test', traceId: randomUUID() }, fn);
+    withSystemTx(db, { scope: 'audit_export', reason: 'test', trace: testTraceOrigin() }, fn);
   const nextDay = (): string => {
     day += 1;
     return `2026-02-${String(day).padStart(2, '0')}`;

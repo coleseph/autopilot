@@ -16,11 +16,10 @@
  */
 import type { UserKeyring } from '@autopilot/crypto';
 import { auditEvents, deletionRequests, users, type DataAccess } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
 import { and, eq, inArray } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
 import type { DeletionLedgerReader } from './ledger.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export interface ReapplyDeps {
   readonly data: DataAccess;
   readonly keyring: Pick<UserKeyring, 'shred'>;
@@ -41,12 +40,12 @@ export interface ReapplyResult {
   readonly sources: { readonly ledger: number; readonly restored: number; readonly source: number };
 }
 
-const traceId = () => currentTraceId() ?? randomUUID();
+const trace = () => currentOrigin();
 
 /** User ids of every completed deletion (cross-user list: the deletion_scheduler scope only). */
 export async function completedDeletionUserIds(data: DataAccess): Promise<string[]> {
   const rows = await data.withSystemTx(
-    { scope: 'deletion_scheduler', reason: 'list completed deletions', traceId: traceId() },
+    { scope: 'deletion_scheduler', reason: 'list completed deletions', trace: trace() },
     (tx) =>
       tx
         .selectDistinct({ userId: deletionRequests.userId })
@@ -73,7 +72,7 @@ function isMissingUser(err: unknown): boolean {
 async function stillPresent(data: DataAccess, userId: string): Promise<boolean> {
   try {
     const rows = await data.withSystemTx(
-      { scope: 'account_deletion', userId, reason: 'post-restore check', traceId: traceId() },
+      { scope: 'account_deletion', userId, reason: 'post-restore check', trace: trace() },
       (tx) => tx.select({ id: users.id }).from(users).where(eq(users.id, userId)),
     );
     return rows.length > 0;
@@ -97,7 +96,7 @@ async function redelete(deps: ReapplyDeps, userId: string, known: Known): Promis
       scope: 'account_deletion',
       userId,
       reason: 're-apply deletion after restore',
-      traceId: traceId(),
+      trace: trace(),
     },
     async (tx) => {
       // Close what the snapshot left open, so the scheduler never retries a deleted account.
@@ -130,7 +129,7 @@ async function redelete(deps: ReapplyDeps, userId: string, known: Known): Promis
         targetType: 'user',
         targetId: userId,
         reason: 'policy',
-        traceId: currentTraceId() ?? null,
+        traceId: currentOrigin().traceId,
       });
       await tx.delete(users).where(eq(users.id, userId));
     },
@@ -140,7 +139,7 @@ async function redelete(deps: ReapplyDeps, userId: string, known: Known): Promis
 /** Requests the snapshot caught `running`, back to `scheduled`; returns their ids. */
 async function rescheduleRunning(data: DataAccess): Promise<string[]> {
   const rows = await data.withSystemTx(
-    { scope: 'deletion_scheduler', reason: 're-run deletions cut by restore', traceId: traceId() },
+    { scope: 'deletion_scheduler', reason: 're-run deletions cut by restore', trace: trace() },
     (tx) =>
       tx
         .update(deletionRequests)

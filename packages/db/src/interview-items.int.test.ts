@@ -1,4 +1,5 @@
 /** T-506 interview queue repository against real Postgres: idempotent per email, RLS, status moves. */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Database } from './client.js';
@@ -57,6 +58,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview items', () => {
     provider: 'calendly' as const,
     senderVerified: true,
     replyBy: new Date('2026-12-22T23:59:59Z'),
+    trace: testTraceOrigin(),
     ...over,
   });
 

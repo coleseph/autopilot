@@ -30,6 +30,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 async function sqlCode(pool: TestDatabase['pool'], text: string, values: unknown[]) {
   try {
     await pool.query(text, values);
@@ -75,7 +76,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 auto_attempts', () => {
     const token = newAttemptToken(userId);
     await withSystemTx(
       wdb,
-      { scope: 'workflow_step', userId, reason: 'test', traceId: 't1' },
+      { scope: 'workflow_step', userId, reason: 'test', trace: testTraceOrigin() },
       (tx) => issueAttempt(tx, { userId, applicationId, targetHost: HOST, token }),
     );
     return { applicationId, token, parsed: parseAttemptToken(token.token) as ParsedAttemptToken };
@@ -130,7 +131,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 auto_attempts', () => {
     const token = newAttemptToken(a);
     await withSystemTx(
       wdb,
-      { scope: 'workflow_step', userId: a, reason: 'test', traceId: 't1' },
+      { scope: 'workflow_step', userId: a, reason: 'test', trace: testTraceOrigin() },
       (tx) =>
         issueAttempt(tx, { userId: a, applicationId, targetHost: HOST, token, ttlSeconds: -1 }),
     );
@@ -143,7 +144,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 auto_attempts', () => {
     await expect(
       withSystemTx(
         wdb,
-        { scope: 'workflow_step', userId: a, reason: 'test', traceId: 't1' },
+        { scope: 'workflow_step', userId: a, reason: 'test', trace: testTraceOrigin() },
         (tx) =>
           issueAttempt(tx, {
             userId: a,
@@ -162,7 +163,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 auto_attempts', () => {
     const token = newAttemptToken(a);
     await withSystemTx(
       wdb,
-      { scope: 'workflow_step', userId: a, reason: 'test', traceId: 't1' },
+      { scope: 'workflow_step', userId: a, reason: 'test', trace: testTraceOrigin() },
       (tx) =>
         issueAttempt(tx, { userId: a, applicationId, targetHost: HOST, token, ttlSeconds: 86_400 }),
     );
@@ -178,7 +179,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 auto_attempts', () => {
     await expect(
       withSystemTx(
         wdb,
-        { scope: 'workflow_step', userId: a, reason: 'test', traceId: 't1' },
+        { scope: 'workflow_step', userId: a, reason: 'test', trace: testTraceOrigin() },
         (tx) =>
           issueAttempt(tx, {
             userId: a,
@@ -216,7 +217,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 auto_attempts', () => {
     const before = await issue();
     await asUser(a, (tx) => claimBundle(tx, before.parsed));
     const sys = <T>(fn: (tx: Parameters<Parameters<typeof withUserTx>[2]>[0]) => Promise<T>) =>
-      withSystemTx(wdb, { scope: 'workflow_step', userId: a, reason: 'test', traceId: 't1' }, fn);
+      withSystemTx(
+        wdb,
+        { scope: 'workflow_step', userId: a, reason: 'test', trace: testTraceOrigin() },
+        fn,
+      );
     expect(
       await sys((tx) => closeAttempt(tx, before.parsed.attemptId, { outcome: 'timeout' })),
     ).toBe('expired');
@@ -244,7 +249,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 auto_attempts', () => {
     const { parsed } = await issue();
     await withSystemTx(
       wdb,
-      { scope: 'workflow_step', userId: a, reason: 'test', traceId: 't1' },
+      { scope: 'workflow_step', userId: a, reason: 'test', trace: testTraceOrigin() },
       (tx) => recordTask(tx, parsed.attemptId, 'arn:aws:ecs:us-east-1:1:task/runner/abc'),
     );
     const row = await asUser(a, (tx) => getAttempt(tx, parsed.attemptId));

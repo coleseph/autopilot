@@ -54,7 +54,7 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { isLlmError, parseResume, type Gateway } from '@autopilot/llm-gateway';
-import { currentTraceId, writeAudit } from '@autopilot/observability';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 import { defineWorkflow } from '../workflows/define.js';
@@ -121,6 +121,41 @@ function sha256(s: string): string {
   return createHash('sha256').update(s).digest('hex');
 }
 
+/** Decrypts the stored resume text and destroys the key in every case. */
+function decryptImportText(
+  key: Parameters<typeof decryptField>[0],
+  input: ResumeImportInput,
+  enc: Parameters<typeof decryptField>[2],
+): string {
+  try {
+    return decryptField<string>(key, TEXT_REF(input.userId, input.importId), enc);
+  } finally {
+    key.destroy();
+  }
+}
+
+/** The counts an import records when it reaches review. */
+function importStats(
+  proposed: {
+    roles: number;
+    facts: number;
+    factsDropped: number;
+    factsRewritten: number;
+  },
+  merged: { itemsNew: number; itemsMatched: number; factsNew: number; factsMatched: number },
+) {
+  return {
+    roles: proposed.roles,
+    facts: proposed.facts,
+    facts_dropped: proposed.factsDropped,
+    facts_rewritten: proposed.factsRewritten,
+    items_new: merged.itemsNew,
+    items_matched: merged.itemsMatched,
+    facts_new: merged.factsNew,
+    facts_matched: merged.factsMatched,
+  };
+}
+
 /** `variant` only lets tests register several copies with different deps in one process. */
 export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
   const sys = <T>(input: ResumeImportInput, name: string, fn: (tx: Tx) => Promise<T>) =>
@@ -129,7 +164,7 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
         scope: 'workflow_step',
         userId: input.userId,
         reason: `workflow ${DBOS.workflowID ?? ''} resume_import.${name}`.trim(),
-        traceId: currentTraceId() ?? `wf:${DBOS.workflowID ?? 'none'}`,
+        trace: currentOrigin(),
       },
       fn,
     );
@@ -190,14 +225,19 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
               findResumeName(text),
               await loadAccountNames(tx, input.userId),
             );
-            await storeImportText(tx, input.importId, {
-              encExtractedText: encryptField(key, TEXT_REF(input.userId, input.importId), text),
-              wrappedKey: wrapped,
-              textSha256: hash,
-              textLength: text.length,
-              nameCheck,
-              extractorVersion: `${result.extractorVersion}/${NORMALIZER_VERSION}`,
-            });
+            await storeImportText(
+              tx,
+              input.importId,
+              {
+                encExtractedText: encryptField(key, TEXT_REF(input.userId, input.importId), text),
+                wrappedKey: wrapped,
+                textSha256: hash,
+                textLength: text.length,
+                nameCheck,
+                extractorVersion: `${result.extractorVersion}/${NORMALIZER_VERSION}`,
+              },
+              currentOrigin(),
+            );
             if (nameCheck === 'mismatch') {
               await writeAudit(tx, {
                 userId: input.userId,
@@ -233,16 +273,7 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
           // Promoted or purged before parsing: the worker cannot read the user's DEK.
           if (loaded.wrappedKey === null) throw new StepFailure('extraction_failed');
           const key = await deps.importKeys.open(input.userId, input.importId, loaded.wrappedKey);
-          let original: string;
-          try {
-            original = decryptField<string>(
-              key,
-              TEXT_REF(input.userId, input.importId),
-              loaded.enc,
-            );
-          } finally {
-            key.destroy();
-          }
+          const original = decryptImportText(key, input, loaded.enc);
           const redaction = redactForModel(original, findResumeName(original)?.span);
           const parsed = await deps.gateway
             .run(parseResume, { userId: input.userId }, { resume: redaction.text })
@@ -265,16 +296,7 @@ export function registerResumeImport(deps: ResumeImportDeps, variant?: string) {
               })),
             };
             await applyMerge(tx, input.userId, input.importId, merge);
-            const stats = {
-              roles: validated.stats.roles,
-              facts: validated.stats.facts,
-              facts_dropped: validated.stats.factsDropped,
-              facts_rewritten: validated.stats.factsRewritten,
-              items_new: plan.stats.itemsNew,
-              items_matched: plan.stats.itemsMatched,
-              facts_new: plan.stats.factsNew,
-              facts_matched: plan.stats.factsMatched,
-            };
+            const stats = importStats(validated.stats, plan.stats);
             await finishImport(tx, input.importId, 'review', stats, parsed.promptVersion);
             await writeAudit(tx, {
               userId: input.userId,
@@ -347,7 +369,7 @@ export function registerResumeImportPurge(
             scope: 'workflow_step',
             userId,
             reason: `workflow ${DBOS.workflowID ?? ''} resume_import.purge`.trim(),
-            traceId: currentTraceId() ?? `wf:${DBOS.workflowID ?? 'none'}`,
+            trace: currentOrigin(),
           },
           (tx) => purgeStagedImportText(tx, importId),
         ),

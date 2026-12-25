@@ -22,6 +22,10 @@ export interface Session {
   readonly linkPending: boolean;
   /** The profile first name for the account label, when the provider has one. */
   readonly displayName?: string;
+  /** AI consent (T-924): the person has no answer for the current disclosure, so Today asks once. */
+  readonly aiAsk: boolean;
+  /** A grant at the current version; AI features read this and otherwise show "Turn on AI". */
+  readonly aiAllowed: boolean;
 }
 
 export interface ApiSessionDeps {
@@ -64,6 +68,8 @@ export async function fetchSession(deps: ApiSessionDeps): Promise<Session | null
       ? {
           userId: me.userId,
           linkPending: me.linkPending,
+          aiAsk: me.aiConsent.ask,
+          aiAllowed: me.aiAllowed,
           ...(me.displayName === undefined ? {} : { displayName: me.displayName }),
         }
       : null;

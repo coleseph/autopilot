@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /** First-login onboarding progress (T-208, docs/plan/07_UX_SPEC.md section 1). The server owns the resume position. */
 const AUTH_WEB: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
@@ -8,6 +8,7 @@ const AUTH_WEB: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
 export const OnboardingStepId = z.enum([
   'titles',
   'profile',
+  'ai_consent',
   'resume',
   'fact_review',
   'standard_questions',
@@ -39,7 +40,7 @@ export const onboardingGet = defineContract({
   method: 'GET',
   path: '/v1/onboarding',
   response: OnboardingView,
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 /** Records a step's outcome. Only the current or an earlier step can be recorded; only skippable steps can be skipped. */
@@ -50,5 +51,5 @@ export const onboardingRecordStep = defineContract({
   params: strict({ step: OnboardingStepId }),
   body: strict({ outcome: z.enum(['done', 'skipped']) }),
   response: OnboardingView,
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });

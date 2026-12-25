@@ -21,6 +21,15 @@ function run(core: Record<string, string>, mobile: string, changed: boolean): nu
 const ok = Object.fromEntries(CORE.map((k) => [k, 'success']));
 
 describe('ci-ok (T-903)', () => {
+  it('fails when the needs context is empty or unreadable (T-809)', () => {
+    for (const NEEDS of ['', '{}', 'null', 'not json'])
+      expect(
+        spawnSync('bash', ['-ec', script], {
+          env: { ...process.env, NEEDS, MOBILE_CHANGED: 'false' },
+          stdio: 'ignore',
+        }).status,
+      ).not.toBe(0);
+  });
   it('found the step script', () => {
     expect(script).toContain('MOBILE_CHANGED');
   });

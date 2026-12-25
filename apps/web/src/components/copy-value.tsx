@@ -44,6 +44,54 @@ interface RevealProps {
   readonly messages?: Readonly<Record<string, string>>;
 }
 
+function Revealed({
+  label,
+  value,
+  copied,
+  onCopied,
+  onHide,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly copied: boolean;
+  readonly onCopied: (copied: boolean) => void;
+  readonly onHide: () => void;
+}) {
+  return (
+    <>
+      <p>
+        <output aria-label={label}>{value}</output>
+      </p>
+      <p>
+        <Button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard.writeText(value).then(() => {
+              onCopied(true);
+            });
+          }}
+        >
+          Copy {label}
+        </Button>{' '}
+        <Button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard.writeText('').then(() => {
+              onCopied(false);
+            });
+          }}
+        >
+          Clear clipboard
+        </Button>{' '}
+        <Button type="button" onClick={onHide}>
+          Hide
+        </Button>
+      </p>
+      <p role="status">{copied ? CLIPBOARD_NOTE : ''}</p>
+    </>
+  );
+}
+
 /**
  * A hidden answer shown on a tap (T-732 §4). The value comes back from a server action into this
  * component's state only, so it is never in the page's HTML. It is cleared after two minutes or
@@ -94,41 +142,14 @@ export function RevealField({ label, reveal, stepUpHref, messages = {} }: Reveal
     );
   }
   return (
-    <>
-      <p>
-        <output aria-label={label}>{value}</output>
-      </p>
-      <p>
-        <Button
-          type="button"
-          onClick={() => {
-            void navigator.clipboard.writeText(value).then(() => {
-              setCopied(true);
-            });
-          }}
-        >
-          Copy {label}
-        </Button>{' '}
-        <Button
-          type="button"
-          onClick={() => {
-            void navigator.clipboard.writeText('').then(() => {
-              setCopied(false);
-            });
-          }}
-        >
-          Clear clipboard
-        </Button>{' '}
-        <Button
-          type="button"
-          onClick={() => {
-            setValue(null);
-          }}
-        >
-          Hide
-        </Button>
-      </p>
-      <p role="status">{copied ? CLIPBOARD_NOTE : ''}</p>
-    </>
+    <Revealed
+      label={label}
+      value={value}
+      copied={copied}
+      onCopied={setCopied}
+      onHide={() => {
+        setValue(null);
+      }}
+    />
   );
 }

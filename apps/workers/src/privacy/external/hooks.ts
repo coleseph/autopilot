@@ -10,7 +10,6 @@
  * - `site.unpublish`: removes every published portfolio site. With no publisher configured it fails
  *   closed if a published site exists, so a deleted account never leaves a public page behind.
  */
-import { randomUUID } from 'node:crypto';
 import { getGmailConnection, portfolioSites, users, type DataAccess, type Tx } from '@autopilot/db';
 import {
   GoogleHttpError,
@@ -18,16 +17,16 @@ import {
   type CredentialOpener,
   type GoogleOAuth,
 } from '@autopilot/inbox';
-import { currentTraceId } from '@autopilot/observability';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import type { SitePublisher } from '../../site/publish.js';
 import type { ExternalDeletionHook } from '../hooks.js';
 
+import { currentOrigin } from '@autopilot/observability';
 type Data = Pick<DataAccess, 'withSystemTx'>;
 
 function asDeletion<T>(data: Data, userId: string, reason: string, fn: (tx: Tx) => Promise<T>) {
   return data.withSystemTx(
-    { scope: 'account_deletion', userId, reason, traceId: currentTraceId() ?? randomUUID() },
+    { scope: 'account_deletion', userId, reason, trace: currentOrigin() },
     fn,
   );
 }

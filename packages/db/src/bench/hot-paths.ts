@@ -9,6 +9,7 @@
  * runs it, and a laptop can run a tenth (BENCH_JOBS=50000 BENCH_USERS=1000).
  */
 import { randomUUID } from 'node:crypto';
+import type pg from 'pg';
 import { performance } from 'node:perf_hooks';
 import { createDatabase } from '../client.js';
 import { titleCandidates } from '../match-repo.js';
@@ -36,6 +37,24 @@ async function time(iterations: number, fn: (i: number) => Promise<unknown>): Pr
     ms.push(performance.now() - t0);
   }
   return ms.sort((a, b) => a - b);
+}
+
+/**
+ * T-806 AC 2: per-job work on matches (job close, purge, the foreign-key check on a job delete)
+ * must use matches_job_id_idx at this size, not scan the table.
+ */
+async function matchesJobIdPlan(
+  pool: Pick<pg.Pool, 'query'>,
+): Promise<{ usesIndex: boolean; planText: string }> {
+  const sample = await pool.query<{ id: string }>(
+    'SELECT job_id AS id FROM matches ORDER BY job_id LIMIT 1',
+  );
+  const jobPlan = await pool.query<{ 'QUERY PLAN': string }>(
+    'EXPLAIN (COSTS OFF) SELECT 1 FROM matches WHERE job_id = $1',
+    [sample.rows[0]?.id],
+  );
+  const planText = jobPlan.rows.map((r) => r['QUERY PLAN']).join(' ');
+  return { usesIndex: planText.includes('matches_job_id_idx'), planText };
 }
 
 async function main(): Promise<void> {
@@ -83,7 +102,11 @@ async function main(): Promise<void> {
       const p95 = percentile(ms, 95);
       return { name, p50: percentile(ms, 50).toFixed(1), p95: p95.toFixed(1), p95Ms: p95, budget };
     });
-    const failed = rows.some((r) => r.p95Ms > budget);
+    const { usesIndex, planText } = await matchesJobIdPlan(tdb.pool);
+    console.log(
+      `matches by job_id: ${usesIndex ? 'index scan' : `NOT an index scan (${planText})`}`,
+    );
+    const failed = !usesIndex || rows.some((r) => r.p95Ms > budget);
     console.table(rows.map((r) => ({ name: r.name, p50: r.p50, p95: r.p95, budget: r.budget })));
     console.log(`run ${randomUUID()}: ${failed ? 'OVER BUDGET' : 'within budget'}`);
     if (failed) process.exitCode = 1;

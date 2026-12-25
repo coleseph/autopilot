@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 21 | 2 | 51 |
-| all | 395 | 45 | 2 | 348 |
+| 8 | 74 | 38 | 6 | 30 |
+| all | 395 | 62 | 6 | 327 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -692,7 +692,7 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-712 AC 1 | 50 concurrent calls against a budget with room for 10 make at most 10 model calls (integration) | `packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > fails closed when the budget store is down, and never calls the model<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > lets at most the calls that fit reach the model when 50 run at once<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > passes the user, route and limits to the store<br>and 5 more |
+| T-712 AC 1 | 50 concurrent calls against a budget with room for 10 make at most 10 model calls (integration) | `packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > fails closed when the budget store is down, and never calls the model<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > lets at most the calls that fit reach the model when 50 run at once<br>`packages/llm-gateway/src/__tests__/budget-holds.test.ts` gateway: budget holds (T-712 AC 1) > passes the user, route and limits to the store<br>and 6 more |
 | T-712 AC 2 | Route spend and shared cache survive a restart and are shared by two processes | **untraced** |
 | T-712 AC 3 | A 400 is not retried; a 429 is retried after Retry-After; five consecutive 529s open the breaker | **untraced** |
 | T-712 AC 4 | No S2/S3 value is written to the cache table (classification test) | **untraced** |
@@ -927,7 +927,7 @@ goes up (`tools/plan/trace-baseline.json`).
 | Criterion | Text | Checked by |
 | --- | --- | --- |
 | T-805 AC 1 | `enqueueOutbox` and `transition` do not compile without a trace origin; no production call passes a null trace id (grep test) | **untraced** |
-| T-805 AC 2 | For the system journey, one query by trace id returns the API request, the outbox row, the workflow steps, the llm_calls rows and the appli… | **untraced** |
+| T-805 AC 2 | For the system journey, one query by trace id returns the API request, the outbox row, the workflow steps, the llm_calls rows and the appli… | `tools/system-test/journey.system.test.ts` 8b. one trace id finds the accept and the approve everywhere they went (T-805 AC 2)<br>`tools/system-test/steps/trace.test.ts` trace step (T-805 AC 2) > finds nothing missing when every store holds the trace ids |
 | T-805 AC 3 | Every audit event written from a web request has trace_id and session_id | **untraced** |
 | T-805 AC 4 | The web server sends traceparent on every API call and the API adopts it | **untraced** |
 
@@ -935,11 +935,11 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-806 AC 1 | Catalog test: no foreign key without a covering index outside an allow-list where each entry has a reason | **untraced** |
-| T-806 AC 2 | Closing 1,000 jobs with 1,000,000 matches present uses an index scan on matches (EXPLAIN in the benchmark) | **untraced** |
-| T-806 AC 3 | With the pool exhausted, a request fails with 503 within the configured wait and the pool-wait metric is emitted | **untraced** |
-| T-806 AC 4 | autopilot_app cannot select companies.added_by_user_id (integration test on the real login) | **untraced** |
-| T-806 AC 5 | Migrations are expand-only and add the new indexes to the drift test | **untraced** |
+| T-806 AC 1 | Catalog test: no foreign key without a covering index outside an allow-list where each entry has a reason | `packages/db/src/fk-indexes.int.test.ts` T-806 AC 1: every foreign key has a covering index or an allow-list reason |
+| T-806 AC 2 | Closing 1,000 jobs with 1,000,000 matches present uses an index scan on matches (EXPLAIN in the benchmark) | `packages/db/src/fk-index-plans.int.test.ts` T-806 AC 2: per-job lookups and the foreign-key check on matches use matches_job_id_idx |
+| T-806 AC 3 | With the pool exhausted, a request fails with 503 within the configured wait and the pool-wait metric is emitted | `apps/api/src/plugins/error-handler.test.ts` pool exhaustion at the API (T-806) > T-806 AC 3: answers 503 with the unavailable code and no database detail<br>`packages/db/src/pool-wait.int.test.ts` T-806 AC 3: fails fast with an unavailable error and records the timeout |
+| T-806 AC 4 | autopilot_app cannot select companies.added_by_user_id (integration test on the real login) | `packages/db/src/fk-indexes.int.test.ts` T-806 AC 4: autopilot_app cannot read companies.added_by_user_id but reads the other columns |
+| T-806 AC 5 | Migrations are expand-only and add the new indexes to the drift test | `packages/db/src/fk-indexes.int.test.ts` T-806 AC 5: the migration only adds (indexes, role settings, a grant) and the new indexes are in the schema t… |
 
 ## T-807 One query at a time on a transaction (wave 8)
 
@@ -997,18 +997,18 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-813 AC 1 | A route that exceeds its JavaScript budget fails the check (self-test with a planted import) | **untraced** |
-| T-813 AC 2 | Budgets are committed with today's values plus 10% and can only be raised with a reason in the file | **untraced** |
-| T-813 AC 3 | Server render of each core page makes no more API calls than its budget | **untraced** |
+| T-813 AC 1 | A route that exceeds its JavaScript budget fails the check (self-test with a planted import) | `apps/web/e2e/budget.test.ts` JavaScript per route group (production build) > T-813 AC 1: a planted import over the budget fails the check… |
+| T-813 AC 2 | Budgets are committed with today's values plus 10% and can only be raised with a reason in the file | `apps/web/e2e/budget.test.ts` the budget file > T-813 AC 2: %s: limits are within 10% of the baseline or say why<br>`apps/web/e2e/budget.test.ts` the budget file > T-813 AC 2: refuses a raised limit without a reason (self-test) |
+| T-813 AC 3 | Server render of each core page makes no more API calls than its budget | `apps/web/e2e/budget.test.ts` API calls per server render > T-813 AC 3: %s renders within its API call budget |
 
 ## T-814 Test suite speed and flake control (wave 8)
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-814 AC 1 | No setTimeout-based sleep in unit tests outside the allow-list (lint) | **untraced** |
-| T-814 AC 2 | Unit wall time drops by at least 25% on the CI runner, integration by at least 40% | **untraced** |
-| T-814 AC 3 | Three shuffled runs are green on main before the change is merged | **untraced** |
-| T-814 AC 4 | The flake job reports a planted order-dependent test | **untraced** |
+| T-814 AC 1 | No setTimeout-based sleep in unit tests outside the allow-list (lint) | `tools/eslint/no-test-sleep.test.ts` no-test-sleep: no real-time sleep in a unit test (T-814 AC 1) |
+| T-814 AC 2 | Unit wall time drops by at least 25% on the CI runner, integration by at least 40% | manual: A wall-time drop is measured, not asserted: the unit and integration job durations on the CI runner before an… |
+| T-814 AC 3 | Three shuffled runs are green on main before the change is merged (design decision 2026-12-24: unit tests shuffled one by one, integration… | manual: Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body… |
+| T-814 AC 4 | The flake job reports a planted order-dependent test | `tools/flake/report.test.ts` flake reporter > names the planted order-dependent test from real shuffled runs, and only it (T-814 AC 4) |
 
 ## T-815 Previous release runs on the new schema (wave 8)
 
@@ -1030,19 +1030,19 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-817 AC 1 | A thrown server error produces one structured log line with digest and trace id and no S2 or S3 value (test with a planted secret in the er… | **untraced** |
-| T-817 AC 2 | The digest a user sees finds that line | **untraced** |
-| T-817 AC 3 | Web 5xx and error-rate alarms exist in infra and are covered by the alarm tests | **untraced** |
-| T-817 AC 4 | No raw console output from the web server in a production build (test) | **untraced** |
+| T-817 AC 1 | A thrown server error produces one structured log line with digest and trace id and no S2 or S3 value (test with a planted secret in the er… | `apps/web/e2e/observability.test.ts` one trace id per request > T-817 AC 1: the error line and the API call of the same request share one trace id…<br>`apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 1 and 2: a thrown error is one structured line with a digest a…<br>`apps/web/src/lib/request-error.test.ts` onRequestError line (T-817) > T-817 AC 1: keeps the caller trace id, an API error code (never its message) an…<br>and 4 more |
+| T-817 AC 2 | The digest a user sees finds that line | `apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 1 and 2: a thrown error is one structured line with a digest a… |
+| T-817 AC 3 | Web 5xx and error-rate alarms exist in infra and are covered by the alarm tests | `infra/test/slo-alarms.test.ts` T-718 SLO alarms and dashboard > T-817 AC 3: has the web error-rate alarm on errors over requests, quiet peri… |
+| T-817 AC 4 | No raw console output from the web server in a production build (test) | `apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 4: every line the server writes after it starts is structured<br>`apps/web/src/lib/request-error.test.ts` console output (T-817) > T-817 AC 4: console calls become structured lines without their text |
 
 ## T-818 Lint warning budget and the largest files (wave 8)
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-818 AC 1 | CI fails when the count of any tracked warning rises | **untraced** |
-| T-818 AC 2 | apps/admin/src/app.ts is under 400 lines and the admin test suite passes unchanged | **untraced** |
-| T-818 AC 3 | The warning total drops by at least 60 in this item | **untraced** |
-| T-818 AC 4 | The unused-export count is recorded and ratcheted | **untraced** |
+| T-818 AC 1 | CI fails when the count of any tracked warning rises | `tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > counts warnings per rule and ignores errors<br>`tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > fails on a warning from a rule that has no budget<br>`tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > fails when the count of any tracked rule rises<br>and 3 more |
+| T-818 AC 2 | apps/admin/src/app.ts is under 400 lines and the admin test suite passes unchanged | `apps/admin/src/app-size.unit.test.ts` admin app size (T-818 AC 2) > keeps app.ts under 400 lines, with the routes in their own modules |
+| T-818 AC 3 | The warning total drops by at least 60 in this item | manual: The warning total fell from 282 to 222 (60 fewer); tools/ci/lint-budget.json records it and the lint job fail… |
+| T-818 AC 4 | The unused-export count is recorded and ratcheted | later-part: Part 2 adds the unused-export report and its ratchet |
 
 ## T-819 Documentation and tooling drift (wave 8)
 

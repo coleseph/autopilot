@@ -10,6 +10,7 @@ import { registerRequestMetrics } from './plugins/metrics';
 import { parseQuery } from './plugins/query';
 import { genRequestId } from './plugins/request-id';
 import { registerSecurityHeaders } from './plugins/security';
+import { sessionRef } from './auth/session-ref';
 import { registerRoutes } from './routes/index';
 import { registerClientResolution } from './routing/client';
 import { kvRateLimitStore } from './routing/rate-limit-store';
@@ -110,10 +111,9 @@ export async function buildApp(deps: AppDeps, opts: BuildOptions = {}): Promise<
       },
     });
     if (req.principal !== null) {
-      const { audience, sid, pairingId } = req.principal;
       bindRequestPrincipal({
-        audience,
-        sessionId: sid ?? (pairingId === undefined ? null : `pair:${pairingId}`),
+        audience: req.principal.audience,
+        sessionId: sessionRef(req.principal),
       });
     }
   });

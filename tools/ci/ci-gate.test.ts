@@ -24,6 +24,14 @@ const ciOkNeeds = (): string[] => {
     .filter((s) => s !== '');
 };
 
+describe('limits compared with the base (T-809)', () => {
+  it('reads them from the main that was merged into the checkout, not from one that moved on', () => {
+    expect(ci.match(/--base "HEAD\^1"/gu)).toHaveLength(2);
+    expect(ci).toContain('base="HEAD^1"');
+    expect(ci).not.toMatch(/origin\/\$\{?BASE_REF/u);
+  });
+});
+
 describe('ci-ok needs list', () => {
   it('pins the exact set of gate jobs, browser tests, system journey and infra included', () => {
     expect([...ciOkNeeds()].sort()).toEqual(
@@ -31,6 +39,7 @@ describe('ci-ok needs list', () => {
         'install',
         'typecheck',
         'lint',
+        'test-lock',
         'unit',
         'integration',
         'coverage',

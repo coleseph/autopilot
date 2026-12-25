@@ -23,9 +23,9 @@ export function registerBillingRoutes(app: FastifyInstance): void {
   defineRoute(app, billingGet, { handler: (c) => svc().get(tx(c), uid(c)) });
   // externalIo: no transaction is open while these call Stripe.
   defineRoute(app, billingCheckout, {
-    handler: (c) => svc().checkout(uid(c), c.body.product, c.traceId),
+    handler: (c) => svc().checkout(uid(c), c.body.product),
   });
-  defineRoute(app, billingPortal, { handler: (c) => svc().portal(uid(c), c.traceId) });
+  defineRoute(app, billingPortal, { handler: (c) => svc().portal(uid(c)) });
   defineRoute(app, billingStripeWebhook, {
     handler: async (c) => {
       await svc().receiveStripeEvent(c.rawBody, c.signature);

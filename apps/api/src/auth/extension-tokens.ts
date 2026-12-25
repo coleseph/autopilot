@@ -14,7 +14,6 @@ import {
   ACTIVE_CACHE_S,
   exchangePairingCode,
   refreshTokenUser as tokenUser,
-  revokePairedDevice,
   rotatePairingRefresh,
   startPairingCode,
   verifyPairingAccess,
@@ -94,7 +93,3 @@ export async function denyPairings(
     await s.kv.delete(`act:pair:${id}`);
   }
 }
-
-/** Revokes one device: the store row, then the deny set so access tokens stop at once. */
-export const revokeDevice = (s: AuthServices, userId: string, pairingId: string, traceId: string) =>
-  revokePairedDevice(s, EXTENSION_KIND, userId, pairingId, traceId);

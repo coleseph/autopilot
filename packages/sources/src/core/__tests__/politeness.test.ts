@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { Fetcher } from '../fetcher.js';
 import { HostLimiter, parseRetryAfter, politeFetcher, type Clock } from '../politeness.js';
 
-const sleep = (ms: number) =>
-  new Promise<void>((r) => {
-    setTimeout(r, ms);
-  });
+/** Yields `n` macrotasks: scrambles interleavings without reading a clock (T-814). */
+const yieldTimes = async (n: number) => {
+  for (let i = 0; i < n; i += 1) await new Promise<void>((r) => setImmediate(r));
+};
 
 describe('HostLimiter load test', () => {
   it('never exceeds the per-host rate or concurrency with 300 concurrent callers on 3 hosts', async () => {
@@ -19,7 +19,7 @@ describe('HostLimiter load test', () => {
         now: () => t,
         // Advance after a macrotask so a caller that just acquired records its start first.
         sleep: async (ms) => {
-          await sleep(0);
+          await yieldTimes(1);
           t += ms;
         },
       };
@@ -39,7 +39,7 @@ describe('HostLimiter load test', () => {
         const n = (active.get(host) ?? 0) + 1;
         active.set(host, n);
         peak = Math.max(peak, n);
-        await sleep(Math.floor(Math.random() * 3));
+        await yieldTimes(Math.floor(Math.random() * 3));
         active.set(host, (active.get(host) ?? 1) - 1);
       });
     });

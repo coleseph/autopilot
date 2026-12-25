@@ -25,6 +25,11 @@ export const STEP_COPY: Record<OnboardingStepId, StepCopy> = {
     href: '/profiles',
     linkLabel: 'Create your profile',
   },
+  ai_consent: {
+    what: 'Choose whether AI may use your profile text to draft and match. Allowing and not now are equal choices, and you can change it any time in Settings.',
+    href: '/settings',
+    linkLabel: 'Review the AI details',
+  },
   resume: {
     what: 'Upload a PDF or DOCX resume. We turn it into roles and facts that every application draws from.',
     href: '/experience',

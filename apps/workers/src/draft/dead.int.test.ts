@@ -20,16 +20,18 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { withExtractedContext } from '@autopilot/observability';
+import { withWorkflowTrace } from '@autopilot/observability';
 import { installTestTracer } from '@autopilot/observability/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { createOutboxDispatcher, drainOutboxOnce } from '../workflows/dispatcher.js';
 import { draftDeadHook, raiseDeadDraft } from './dead.js';
 import { draftStartEventId } from './workflow.js';
 
-const TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
-const TRACE_UUID = '4bf92f35-77b3-4da6-a3ce-929d0e0e4736';
-const carrier = { traceparent: `00-${TRACE}-00f067aa0ba902b7-01` };
+import { originIt } from '@autopilot/observability/testing';
+
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+const it = originIt(vitestIt);
+const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
 
 describe.skipIf(DATABASE_URL === undefined)('dead workflow.draft delivery (T-810)', () => {
   let tdb: TestDatabase;
@@ -53,7 +55,7 @@ describe.skipIf(DATABASE_URL === undefined)('dead workflow.draft delivery (T-810
         applicationId: id,
         event: 'queue',
         actor: `user:${user}`,
-        trace: { traceId: null, carrier },
+        trace: testTraceOrigin(TRACE_ID),
       }),
     );
     return id;
@@ -75,7 +77,9 @@ describe.skipIf(DATABASE_URL === undefined)('dead workflow.draft delivery (T-810
       leaseId: randomUUID(),
     }));
   const hook = (m: OutboxMessage<'workflow.draft'>) =>
-    withExtractedContext(m.payload.trace, 'test dead hook', () => raiseDeadDraft(data, m));
+    withWorkflowTrace(m.payload.trace, 'test dead hook', m.idempotencyKey, () =>
+      raiseDeadDraft(data, m),
+    );
   const state = async (id: string) =>
     (await q<{ state: string }>('SELECT state FROM applications WHERE id = $1', [id]))[0]?.state;
   const openItems = (id: string) =>
@@ -98,7 +102,7 @@ describe.skipIf(DATABASE_URL === undefined)('dead workflow.draft delivery (T-810
       resolveNeedsYouItem(tx, {
         itemId,
         actor: `user:${user}`,
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
         resolution: { action: 'done' },
       }),
     );
@@ -173,14 +177,14 @@ describe.skipIf(DATABASE_URL === undefined)('dead workflow.draft delivery (T-810
     expect(await openItems(id)).toMatchObject([{ reason: 'delivery_failed', workflow_id: null }]);
     // Through core/state-machine.transition, by the outbox worker, inside the row's trace.
     expect(await raised(id)).toEqual([
-      { actor: 'worker:outbox', reason: 'draft_failed', trace_id: TRACE_UUID },
+      { actor: 'worker:outbox', reason: 'draft_failed', trace_id: TRACE_ID },
     ]);
     expect(await audits(id)).toEqual([
       {
         actor: 'system:outbox',
         target_type: 'application',
         reason: 'policy',
-        trace_id: TRACE_UUID,
+        trace_id: TRACE_ID,
       },
     ]);
     const notify = await q<{ topic: string }>(
@@ -232,7 +236,7 @@ describe.skipIf(DATABASE_URL === undefined)('dead workflow.draft delivery (T-810
         applicationId: id,
         event: 'withdraw',
         actor: `user:${user}`,
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
       }),
     );
     expect(await hook(row)).toBe('moved');

@@ -72,6 +72,8 @@ jobs:
       # storage.googleapis.com, so both are on the egress allowlist above.
       - run: pnpm exec playwright install chromium
       - name: System test (budget 10 minutes)
+        # bash with pipefail: without it the step exits with tee's 0 and a failing journey passes.
+        shell: bash
         run: |
           mkdir -p system-report
           start=$(date +%s%3N)
@@ -146,9 +148,10 @@ jobs:
       - name: Every journey file ran once
         run: node --experimental-strip-types tools/system-test/report.ts --check-shards system-timings .
 
-  # T-809: failed runs open or update one issue; the next green run closes it.
+  # T-809: failed runs open or update one issue; the next green run closes it. Inside `ci` the
+  # workflow is `ci`, also when the merge queue dispatches it on main or on its train.
   report:
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.workflow == 'system')) }}
     needs: system
     runs-on: ubuntu-24.04
     timeout-minutes: 5

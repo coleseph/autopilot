@@ -4,6 +4,7 @@
  * fix starting a new run, a withdraw before or during the draft, a replayed run writing nothing
  * twice, and no draft, fact or posting text in any DBOS table (AC 4).
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import {
   applyTransition,
@@ -19,7 +20,7 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import type { CoverOutcome } from '../cover/cover.js';
 import type { TailorOutcome } from '../tailor/tailor.js';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
@@ -27,6 +28,9 @@ import type { DraftDeps } from './draft.js';
 import { raiseDeadDraft } from './dead.js';
 import { draftStartEventId, registerDraftWorkflow, type DraftWorkflowResult } from './workflow.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const BULLET = 'Moved the order service to PostgreSQL 16 without downtime.';
 const LETTER = 'Dear team, I moved the order service to PostgreSQL 16 without downtime.';
 
@@ -218,7 +222,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
     const id = await newApp('auto', newProfile);
     await run(id);
     const again = await data.withUserTx(user, (tx) =>
-      gateAutoLaneOnCover(tx, { userId: user, applicationId: id, traceId: null }),
+      gateAutoLaneOnCover(tx, { userId: user, applicationId: id, trace: testTraceOrigin() }),
     );
     expect(again).toBe('moved'); // already routed: only a `drafted` row is touched
     const audit = await q<{ n: number }>(
@@ -262,7 +266,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
       resolveNeedsYouItem(tx, {
         itemId: items[0]?.id as string,
         actor: `user:${user}`,
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
         resolution: { action: 'done' },
       }),
     );
@@ -287,7 +291,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
         applicationId: id,
         event: 'queue',
         actor: `user:${user}`,
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
       }),
     );
     const keys = async () =>
@@ -316,7 +320,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
       resolveNeedsYouItem(tx, {
         itemId: items[0]?.id as string,
         actor: `user:${user}`,
-        trace: { traceId: null },
+        trace: testTraceOrigin(),
         resolution: { action: 'done' },
       }),
     );

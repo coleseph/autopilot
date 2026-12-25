@@ -37,7 +37,7 @@ export interface LedgerRow {
   readonly promptVersion: string;
   readonly cacheHit: boolean;
   readonly outcome: LedgerOutcome;
-  readonly traceId: string | null;
+  readonly traceId: string;
   /** Which transport answered; `scripted` rows come only from the system test and cost nothing. */
   readonly transport?: TransportKind;
 }

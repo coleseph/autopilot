@@ -22,7 +22,7 @@ import {
   type DataAccess,
   type OutboxMessage,
 } from '@autopilot/db';
-import { currentTraceId, injectCarrier } from '@autopilot/observability';
+import { currentOrigin } from '@autopilot/observability';
 import type { OutboxDeadHook } from '../workflows/dispatcher.js';
 import { draftStartEventId } from './workflow.js';
 
@@ -41,7 +41,8 @@ export async function raiseDeadDraft(
   const { applicationId, userId } = message.payload;
   const eventId = draftStartEventId(message.idempotencyKey);
   if (eventId === null) throw new AppError('internal', 'workflow.draft row has no start event');
-  const traceId = currentTraceId();
+  const origin = currentOrigin();
+  const { traceId } = origin;
   return data.withUserTx(userId, async (tx): Promise<DraftDeadOutcome> => {
     if ((await latestDraftStartEventId(tx, applicationId)) !== eventId) return 'superseded';
     const head = await readApplicationHead(tx, applicationId);
@@ -52,7 +53,7 @@ export async function raiseDeadDraft(
         event: 'raise_needs_you',
         actor: ACTOR,
         reason: 'draft_failed',
-        trace: { traceId, carrier: injectCarrier() },
+        trace: origin,
       });
     } catch (err) {
       if (err instanceof InvalidTransitionError) return 'moved';

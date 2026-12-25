@@ -219,6 +219,13 @@ export const OPS_ALARMS = {
   cspViolations: 25,
   cspViolationsPeriodMinutes: 5,
   cspViolationsPeriods: 3,
+  /** T-817: the web server answers 5% or more of its requests with an error, in 3 of 3 periods of 5 minutes, once it has 20 requests a period. */
+  webErrorRate: 0.05,
+  webErrorRateMinRequests: 20,
+  webErrorRatePeriodMinutes: 5,
+  webErrorRatePeriods: 3,
+  /** T-817: targets (web and API) return 10 or more 5xx in each of 2 periods of 5 minutes. */
+  target5xx: 10,
 } as const;
 
 /**
@@ -235,6 +242,7 @@ export const T718_ALARM_IDS = [
   'scan-failures',
   'scanner-signature-stale',
   'csp-violations-sustained',
+  'web-error-rate',
   'api-latency-standard',
   'api-latency-llm',
   ...BURN_SLOS.flatMap((slo) => BURN_WINDOWS.map((w) => `slo-${slo}-burn-${w.severity}`)),
@@ -256,4 +264,6 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'files.scans': [['outcome']],
   'scanner.signature_age_seconds': [[]],
   'web.csp.violations': [['csp_directive'], []],
+  'web.requests': [[]],
+  'web.request.errors': [['web_kind'], []],
 };

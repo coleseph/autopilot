@@ -22,6 +22,62 @@ const answers: readonly [RegExp, unknown][] = [
   [/^POST \/v1\/jobs\/[^/]+\/report$/u, { jobId: ID, reported: true, created: true }],
 ];
 
+// Agents (T-905).
+const agentsAnswers: readonly [RegExp, unknown][] = [
+  [/^GET \/v1\/agents\/actions$/u, { items: [], nextCursor: null }],
+  [/^POST \/v1\/agents\/actions\/[^/]+\/approve$/u, { id: ID, status: 'approved' }],
+  [/^POST \/v1\/agents\/actions\/[^/]+\/reject$/u, { id: ID, status: 'rejected' }],
+  [
+    /^POST \/v1\/agents\/actions\/[^/]+\/execute$/u,
+    { id: ID, handoff: { channel: 'copy', text: 'hello' } },
+  ],
+];
+
+const SESSION = {
+  id: ID,
+  mode: 'voice',
+  status: 'transcribing',
+  failure: null,
+  questionKey: 'common:q1',
+  questionText: 'Q',
+  transcript: null,
+  score: null,
+  createdAt: '2026-12-19T00:00:00.000Z',
+};
+const VOICE = { available: true, consented: true, secondsLeft: 60, maxAnswerSeconds: 180 };
+
+// Practice (T-905) and the file routes its voice answers use.
+const practiceAnswers: readonly [RegExp, unknown][] = [
+  [
+    /^GET \/v1\/practice\/queue$/u,
+    { items: [{ questionKey: 'common:q1', questionText: 'Q', reason: 'common', box: null }] },
+  ],
+  [/^POST \/v1\/practice\/sessions$/u, SESSION],
+  [/^GET \/v1\/practice\/sessions\/[^/]+$/u, SESSION],
+  [/^POST \/v1\/practice\/sessions\/[^/]+\/answer$/u, SESSION],
+  [/^DELETE \/v1\/practice\/sessions\/[^/]+$/u, { ok: true }],
+  [/^GET \/v1\/practice\/voice$/u, VOICE],
+  [/^PUT \/v1\/practice\/voice\/consent$/u, VOICE],
+  [
+    /^POST \/v1\/files\/uploads$/u,
+    {
+      fileId: ID,
+      uploadUrl: 'https://store.test/put',
+      uploadHeaders: { 'x-amz-tagging': 'retention=24h' },
+      expiresInSeconds: 300,
+    },
+  ],
+  [/^POST \/v1\/files\/[^/]+\/complete$/u, { fileId: ID, status: 'pending' }],
+  [/^GET \/v1\/files\/[^/]+$/u, { fileId: ID, status: 'clean', purpose: 'audio', sizeBytes: 3 }],
+];
+
+// Contacts (T-905).
+const contactsAnswers: readonly [RegExp, unknown][] = [
+  [/^GET \/v1\/contacts$/u, { items: [], nextCursor: null }],
+  [/^POST \/v1\/contacts$/u, { result: 'added' }],
+  [/^POST \/v1\/contacts\/suppress$/u, { ok: true }],
+];
+
 export interface FakeApi {
   readonly seen: string[];
   readonly bodies: string[];
@@ -36,7 +92,9 @@ export function createFakeApi(): FakeApi {
     const key = `${init?.method ?? 'GET'} ${url.pathname}`;
     seen.push(key);
     if (typeof init?.body === 'string') bodies.push(init.body);
-    const hit = answers.find(([re]) => re.test(key));
+    const hit = [...answers, ...agentsAnswers, ...practiceAnswers, ...contactsAnswers].find(
+      ([re]) => re.test(key),
+    );
     return Promise.resolve(
       new Response(JSON.stringify(hit ? hit[1] : { error: { code: 'not_found' } }), {
         status: hit ? 200 : 404,

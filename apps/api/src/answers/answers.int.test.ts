@@ -9,7 +9,7 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { testDeps } from '../../test/helpers';
 import { buildApp } from '../app';
 import type { Database } from '../deps';
@@ -17,6 +17,9 @@ import { MemoryKv } from '@autopilot/kv';
 import { createRevealBudget } from './reveal-budget';
 import { createAnswersService } from './service';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const A = randomUUID();
 const B = randomUUID();
 const SELF_ID = [
@@ -110,6 +113,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-206 answer bank (real Postgres)',
                 ? {
                     userId: h['x-test-user'],
                     audience: 'web' as const,
+                    sid: 'sid-answers',
                     csrfToken: 'csrf-1',
                     authTime: now,
                     ...(h['x-test-stepup']

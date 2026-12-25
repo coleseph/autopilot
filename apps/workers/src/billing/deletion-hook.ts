@@ -7,12 +7,11 @@
  * a user with no customer has nothing to do. The customer itself is kept in Stripe, because its
  * invoices are financial records we must retain.
  */
-import { randomUUID } from 'node:crypto';
 import type { StripePort } from '@autopilot/billing';
 import { loadBillingCustomerId, type DataAccess } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
 import type { ExternalDeletionHook } from '../privacy/hooks.js';
 
+import { currentOrigin } from '@autopilot/observability';
 const ENDED = new Set(['canceled', 'incomplete_expired']);
 
 export interface StripeDeletionHookDeps {
@@ -29,7 +28,7 @@ export function stripeDeletionHook(deps: StripeDeletionHookDeps): ExternalDeleti
           scope: 'billing_sync',
           userId,
           reason: 'cancel Stripe subscriptions before account deletion',
-          traceId: currentTraceId() ?? randomUUID(),
+          trace: currentOrigin(),
         },
         (tx) => loadBillingCustomerId(tx, userId),
       );

@@ -14,11 +14,15 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
 import { reconcileBilling } from './reconcile.js';
 import { registerBillingSync } from './sync.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const NOW = new Date('2026-12-19T12:00:00Z');
 const KEY = randomBytes(32);
 const KEY2 = randomBytes(32);
@@ -239,7 +243,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing.sync workflow', () =>
       scope: 'billing_sync' as const,
       userId,
       reason: 'test unique violation',
-      traceId: 'test',
+      trace: testTraceOrigin(),
     });
     let release: () => void = () => undefined;
     const held = new Promise<void>((r) => {

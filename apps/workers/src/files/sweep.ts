@@ -15,10 +15,10 @@ import {
   requeueStalledScans,
   type DataAccess,
 } from '@autopilot/db';
-import { currentTraceId, writeAudit } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
+import { writeAudit } from '@autopilot/observability';
 import type { QuarantineStore } from './quarantine-store.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export const FILES_SWEEP_BATCH = 100;
 export const FILES_SWEEP_MAX_BATCHES = 50;
 
@@ -32,6 +32,27 @@ export interface FilesSweepSummary {
   readonly requeued: number;
 }
 
+async function auditSweep(
+  data: DataAccess,
+  request: { readonly scope: 'files_sweep'; readonly trace: ReturnType<typeof currentOrigin> },
+  deleted: number,
+  failed: number,
+): Promise<void> {
+  await data.withSystemTx({ ...request, reason: 'files sweep audit' }, (tx) =>
+    writeAudit(tx, {
+      userId: null,
+      actor: 'system:files_sweep',
+      action: 'data.delete',
+      target: {
+        type: 'system_scope',
+        id:
+          failed > 0 ? `files.abandoned:${deleted}:failed${failed}` : `files.abandoned:${deleted}`,
+      },
+      reason: 'retention',
+    }),
+  );
+}
+
 export async function runFilesSweep(deps: {
   readonly data: DataAccess;
   readonly store: QuarantineStore;
@@ -40,7 +61,7 @@ export async function runFilesSweep(deps: {
 }): Promise<FilesSweepSummary> {
   const batchSize = deps.batchSize ?? FILES_SWEEP_BATCH;
   const maxBatches = deps.maxBatches ?? FILES_SWEEP_MAX_BATCHES;
-  const request = { scope: 'files_sweep' as const, traceId: currentTraceId() ?? randomUUID() };
+  const request = { scope: 'files_sweep' as const, trace: currentOrigin() };
   let deleted = 0;
   let failed = 0;
   let more = false;
@@ -80,22 +101,6 @@ export async function runFilesSweep(deps: {
     (tx) => requeueStalledScans(tx, FILES_SWEEP_BATCH),
   );
 
-  if (deleted > 0 || failed > 0) {
-    await deps.data.withSystemTx({ ...request, reason: 'files sweep audit' }, (tx) =>
-      writeAudit(tx, {
-        userId: null,
-        actor: 'system:files_sweep',
-        action: 'data.delete',
-        target: {
-          type: 'system_scope',
-          id:
-            failed > 0
-              ? `files.abandoned:${deleted}:failed${failed}`
-              : `files.abandoned:${deleted}`,
-        },
-        reason: 'retention',
-      }),
-    );
-  }
+  if (deleted > 0 || failed > 0) await auditSweep(deps.data, request, deleted, failed);
   return { deleted, failed, more, requeued };
 }

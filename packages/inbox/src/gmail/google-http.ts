@@ -98,33 +98,44 @@ export function createGoogleOAuth(fetch: Fetch, cfg: GoogleOAuthConfig): GoogleO
   };
 }
 
+async function gmailCall<T>(
+  fetch: Fetch,
+  op: string,
+  token: string,
+  path: string,
+  schema: z.ZodType<T> | null,
+  init: { method?: string; body?: unknown } = {},
+): Promise<T> {
+  const res = await fetch(`${GMAIL}${path}`, {
+    method: init.method ?? 'GET',
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+    redirect: 'error',
+  });
+  if (op === 'history.list' && res.status === 404) throw new HistoryGoneError();
+  if (res.status === 401) throw new GoogleHttpError(401, op);
+  if (!res.ok) throw new GoogleHttpError(res.status, op);
+  if (schema === null) return undefined as T;
+  return schema.parse(await res.json());
+}
+
+function gmailId(v: string): string {
+  if (!/^[0-9a-f]{1,32}$/i.test(v)) throw new Error('invalid gmail id');
+  return v;
+}
+
 export function createGmailApi(fetch: Fetch): GmailApi {
-  const call = async <T>(
+  const call = <T>(
     op: string,
     token: string,
     path: string,
     schema: z.ZodType<T> | null,
-    init: { method?: string; body?: unknown } = {},
-  ): Promise<T> => {
-    const res = await fetch(`${GMAIL}${path}`, {
-      method: init.method ?? 'GET',
-      headers: {
-        authorization: `Bearer ${token}`,
-        ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
-      },
-      ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-      redirect: 'error',
-    });
-    if (op === 'history.list' && res.status === 404) throw new HistoryGoneError();
-    if (res.status === 401) throw new GoogleHttpError(401, op);
-    if (!res.ok) throw new GoogleHttpError(res.status, op);
-    if (schema === null) return undefined as T;
-    return schema.parse(await res.json());
-  };
-  const id = (v: string) => {
-    if (!/^[0-9a-f]{1,32}$/i.test(v)) throw new Error('invalid gmail id');
-    return v;
-  };
+    init?: { method?: string; body?: unknown },
+  ) => gmailCall(fetch, op, token, path, schema, init);
+  const id = gmailId;
   return {
     getProfile: (t) => call('profile', t, '/profile', Profile),
     listHistory: (t, start, page) => {

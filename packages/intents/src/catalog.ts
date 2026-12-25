@@ -1,3 +1,4 @@
+import type { TraceOrigin } from '@autopilot/db';
 /**
  * The taxonomy as catalog rows (question_intents + intent_lexicon), the seed that writes them,
  * and the review run that promotes exemplars. Both run in the intent_catalog system scope.
@@ -39,13 +40,13 @@ export function catalogRows(taxonomy: readonly IntentDef[] = TAXONOMY): IntentVe
 }
 
 export interface SystemCaller {
-  readonly traceId: string;
+  readonly trace: TraceOrigin;
 }
 
 export async function seedIntentCatalog(db: DataAccess, caller: SystemCaller): Promise<number> {
   const rows = catalogRows();
   return db.withSystemTx(
-    { scope: 'intent_catalog', reason: 'policy', traceId: caller.traceId },
+    { scope: 'intent_catalog', reason: 'policy', trace: caller.trace },
     async (tx) => {
       let inserted = 0;
       for (const row of rows) if (await insertIntentVersion(tx, row)) inserted += 1;
@@ -72,7 +73,7 @@ export async function runConsensusPromotion(
   const lexicon = createLexicon(TAXONOMY);
   const establishedBefore = new Date(caller.now.getTime() - ESTABLISHED_AFTER_DAYS * 86_400_000);
   return db.withSystemTx(
-    { scope: 'intent_catalog', reason: 'policy', traceId: caller.traceId },
+    { scope: 'intent_catalog', reason: 'policy', trace: caller.trace },
     async (tx) => {
       const candidates = await listExemplarCandidates(tx, {
         establishedBefore,

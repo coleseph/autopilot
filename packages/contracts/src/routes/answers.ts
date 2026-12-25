@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Page, PageQuery, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * Standard answers and the voluntary self-ID screen (T-206). Self-ID answers are S3: they are stored
@@ -33,7 +33,7 @@ export const answersList = defineContract({
   path: '/v1/answers',
   query: PageQuery,
   response: Page(AnswerItem),
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 export const answersPut = defineContract({
@@ -43,7 +43,7 @@ export const answersPut = defineContract({
   params: KeyParams,
   body: strict({ value: z.string().trim().min(1).max(2000) }),
   response: AnswerItem,
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 export const SelfIdQuestionOut = z.object({
@@ -61,7 +61,7 @@ export const selfIdStatus = defineContract({
   method: 'GET',
   path: '/v1/self-id',
   response: z.object({ questions: z.array(SelfIdQuestionOut), complete: z.boolean() }),
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 export const selfIdGet = defineContract({
@@ -70,7 +70,7 @@ export const selfIdGet = defineContract({
   path: '/v1/self-id/:intentKey',
   params: KeyParams,
   response: z.object({ intentKey: IntentKey, choices: z.array(z.string()) }),
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
   stepUp: true,
   externalIo: true,
 });
@@ -82,6 +82,6 @@ export const selfIdPut = defineContract({
   params: KeyParams,
   body: strict({ choices: z.array(z.string().min(1).max(60)).min(1).max(8) }),
   response: z.object({ intentKey: IntentKey, answered: z.literal(true) }),
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
   externalIo: true,
 });

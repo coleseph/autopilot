@@ -19,17 +19,18 @@ import {
   type DataAccess,
   type OutboxMessage,
 } from '@autopilot/db';
-import {
-  createLogger,
-  currentTraceId,
-  withExtractedContext,
-  type Logger,
-} from '@autopilot/observability';
+import { createLogger, withWorkflowTrace, type Logger } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { WorkflowDefinition } from './define.js';
 import { NEEDS_YOU_TOPIC } from './steps.js';
-import { outboxDeadHooks, outboxDeliveries, outboxDeliveryDuration } from '../runtime/metrics.js';
+import {
+  outboxDeadHooks,
+  outboxDeliveries,
+  outboxDeliveryDuration,
+  outboxTraceMissing,
+} from '../runtime/metrics.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export type OutboxHandler<T extends OutboxTopic> = (message: OutboxMessage<T>) => Promise<void>;
 export type OutboxHandlers = { [T in OutboxTopic]?: OutboxHandler<T> };
 
@@ -71,7 +72,7 @@ export function forwardNeedsYouResolution(
         scope: 'workflow_step',
         userId,
         reason: 'forward needs-you resolution',
-        traceId: currentTraceId() ?? 'outbox',
+        trace: currentOrigin(),
       },
       (tx) => waitingWorkflowOf(tx, itemId),
     );
@@ -190,7 +191,7 @@ export function createOutboxDispatcher(
   const request = (reason: string) => ({
     scope: 'outbox_drain' as const,
     reason,
-    traceId: currentTraceId() ?? 'outbox',
+    trace: currentOrigin(),
   });
   const bump = (m: Map<string, number>, k: string, d: number) => {
     const n = (m.get(k) ?? 0) + d;
@@ -205,8 +206,11 @@ export function createOutboxDispatcher(
     const hook = options.deadHooks?.[message.topic] as OutboxDeadHook<OutboxTopic> | undefined;
     if (hook === undefined) return;
     try {
-      await withExtractedContext(message.payload.trace, `outbox dead ${message.topic}`, () =>
-        hook(message),
+      await withWorkflowTrace(
+        message.payload.trace,
+        `outbox dead ${message.topic}`,
+        message.idempotencyKey,
+        () => hook(message),
       );
       outboxDeadHooks.add(1, { topic: message.topic, outcome: 'ok' });
     } catch (err) {
@@ -259,6 +263,7 @@ export function createOutboxDispatcher(
 
   async function run(message: OutboxMessage): Promise<void> {
     const handler = handlers[message.topic] as OutboxHandler<OutboxTopic> | undefined;
+    if (message.payload.trace === undefined) outboxTraceMissing.add(1, { topic: message.topic });
     const every = Math.max(250, Math.floor((leaseSeconds * 1000) / 3));
     const lease = { lost: false };
     const heartbeat = setInterval(() => {
@@ -284,9 +289,10 @@ export function createOutboxDispatcher(
     let errorCode: string | null;
     try {
       // The handler runs, and a failure is logged, inside the message's trace: the line carries its id.
-      errorCode = await withExtractedContext(
+      errorCode = await withWorkflowTrace(
         message.payload.trace,
         `outbox ${message.topic}`,
+        message.idempotencyKey,
         async (): Promise<string | null> => {
           try {
             if (handler === undefined) throw new AppError('internal', 'no handler for topic');
