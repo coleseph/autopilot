@@ -13,6 +13,7 @@ import {
   raiseApplicationNeedsYou,
   readApplicationHead,
   type DataAccess,
+  type Tx,
 } from '@autopilot/db';
 import { currentOrigin } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
@@ -54,6 +55,12 @@ export interface TransitionStepInput {
   readonly event: ApplicationEvent;
   readonly worker: string;
   readonly reason?: TransitionReason;
+  /**
+   * Writes that must commit with the transition, in its transaction: a needs_you state and its
+   * queue item (T-410) are never visible apart. Runs only when the transition applies; an
+   * `already_applied` attempt committed them together before.
+   */
+  readonly withTransition?: (tx: Tx) => Promise<unknown>;
 }
 
 export type TransitionOutcome =
@@ -100,6 +107,7 @@ export function transitionStep(
               ...(input.reason ? { reason: input.reason } : {}),
               trace: currentOrigin(),
             });
+            await input.withTransition?.(tx);
             return { kind: 'applied', to: applied.to };
           } catch (err) {
             if (err instanceof InvalidTransitionError)
@@ -116,8 +124,8 @@ export const NEEDS_YOU_TOPIC = 'needs_you.resolution';
 export type NeedsYouResolution = 'resolved' | 'withdraw';
 
 /**
- * Human wait: move the application to needs_you, raise its needs-you queue item
- * (T-410) naming this workflow, then wait (durably, across restarts) for the
+ * Human wait: move the application to needs_you and, in the same transaction, raise its
+ * needs-you queue item (T-410) naming this workflow, then wait (durably, across restarts) for the
  * user's resolution message sent with `DBOS.send(workflowId, resolution,
  * NEEDS_YOU_TOPIC)` (the worker forwards `workflow.needs_you_resolved`). Returns 'timeout' if none arrives in time;
  * the application then stays in needs_you for the user.
@@ -129,29 +137,20 @@ export async function waitForUser(
     readonly timeoutSeconds: number;
   },
 ): Promise<NeedsYouResolution | 'timeout'> {
+  // The queue item the user resolves (T-410) commits with the state; it names this workflow so the
+  // resolution reaches it.
   const raised = await transitionStep(data, 'raise_needs_you', {
     ...input,
     event: 'raise_needs_you',
+    withTransition: (tx) =>
+      raiseApplicationNeedsYou(tx, {
+        userId: input.userId,
+        applicationId: input.applicationId,
+        reason: input.reason,
+        workflowId: DBOS.workflowID ?? 'no-workflow',
+      }),
   });
   if (raised.kind === 'not_applicable') return 'timeout';
-  // The queue item the user resolves (T-410); it names this workflow so the resolution reaches it.
-  await step('raise_needs_you_item', () =>
-    data.withSystemTx(
-      {
-        scope: 'workflow_step',
-        userId: input.userId,
-        reason: `workflow ${DBOS.workflowID ?? ''} raise_needs_you_item`.trim(),
-        trace: currentOrigin(),
-      },
-      (tx) =>
-        raiseApplicationNeedsYou(tx, {
-          userId: input.userId,
-          applicationId: input.applicationId,
-          reason: input.reason,
-          workflowId: DBOS.workflowID ?? 'no-workflow',
-        }),
-    ),
-  );
   const message = await DBOS.recv<NeedsYouResolution>(NEEDS_YOU_TOPIC, input.timeoutSeconds);
   if (message === null) return 'timeout';
   const event = message === 'withdraw' ? 'withdraw' : 'resolve_needs_you';

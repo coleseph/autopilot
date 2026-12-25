@@ -278,6 +278,33 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
     expect(await draftOf(id)).not.toBeNull();
   });
 
+  it('needs_you and its item commit together: no moment shows the state without the item (T-810)', async () => {
+    // A deferred check runs at each commit: an application left in needs_you with no open item
+    // fails that transaction. Writing the item in a later step would trip it.
+    await q(`CREATE FUNCTION test_needs_you_has_item() RETURNS trigger LANGUAGE plpgsql
+      SECURITY DEFINER AS $$ BEGIN
+        IF NEW.state = 'needs_you' AND NOT EXISTS (SELECT 1 FROM needs_you_items i
+             WHERE i.application_id = NEW.id AND i.resolved_at IS NULL) THEN
+          RAISE EXCEPTION 'application % is needs_you with no open item', NEW.id;
+        END IF;
+        RETURN NULL;
+      END $$`);
+    await q(`CREATE CONSTRAINT TRIGGER test_needs_you_has_item AFTER UPDATE OF state ON applications
+      DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION test_needs_you_has_item()`);
+    try {
+      script = {
+        tailor: () => Promise.resolve({ kind: 'needs_you', reason: 'over_budget' }),
+        cover: okCover,
+      };
+      const id = await newApp('one_tap', approvedProfile);
+      expect(await run(id)).toEqual({ kind: 'needs_you', reason: 'over_budget' });
+      expect(await head(id)).toMatchObject({ state: 'needs_you' });
+    } finally {
+      await q('DROP TRIGGER test_needs_you_has_item ON applications');
+      await q('DROP FUNCTION test_needs_you_has_item()');
+    }
+  });
+
   it('a requeued dead row racing the user’s retry: exactly one draft runs (T-810 condition 1)', async () => {
     script = { tailor: okTailor, cover: okCover };
     const id = (
