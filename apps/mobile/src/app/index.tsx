@@ -1,9 +1,13 @@
-import { Link } from 'expo-router';
+import { Link, Redirect } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { isFakeApiBuild } from '../config/fake-call';
 import { isSessionReady } from '../session/ready';
+import { useOptionalSession } from '../shell/session-binding';
 
+/** The sign-in gate (T-910). A signed-in person goes straight on to Today (T-912 part 4). */
 export default function Index() {
+  const session = useOptionalSession();
+  if (session?.view.state === 'signed_in') return <Redirect href="/today" />;
   return (
     <View style={styles.root}>
       <Text accessibilityRole="header" testID="home-title" style={styles.title}>

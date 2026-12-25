@@ -43,6 +43,21 @@ password page. Ctrl-C stops every process.
   runs it after the integration tests, with `DEV_STACK_DATABASE_URL` pointing at its Postgres.
 - `LOCAL_KMS_SEED` and `AUTH_DEV_EMAIL` are refused outside dev and test.
 
+## Try the product with made-up jobs (`pnpm demo`)
+
+`pnpm demo` runs the system test's stack for a person to click through: six jobs at made-up
+companies, a scripted AI and a made-up inbox. It needs no account and no key. Every process has the
+egress guard, so it cannot reach an employer, Google or a model. The first start takes a few minutes.
+
+- Open <http://localhost:3000/auth/login>. The account has a sample resume, matches, one draft to
+  review and a triaged inbox. A page that asks for a 6-digit code takes `123456`.
+- `pnpm demo --new` starts with an empty account, to walk through onboarding. Skip the Gmail step:
+  its button opens the real Google page, which refuses the made-up client.
+- Every run starts from a new database and removes it on Ctrl-C, so nothing you type is kept.
+- `pnpm demo --check` boots, seeds, loads Today and stops. It uses the same ports as
+  `pnpm dev:stack`, so run one at a time. `DEMO_DATABASE_URL` replaces the local dev database.
+- On Windows, run it in WSL and open the address in the Windows browser.
+
 ## Seed
 
 `scripts/seed/seed.sql` is idempotent and currently enables `vector` and `pgcrypto`. T-101 adds schema and migrations.

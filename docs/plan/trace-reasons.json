@@ -80,5 +80,10 @@
     "kind": "later-part",
     "reason": "T-921 is built in four parts after its design; the part that builds the form or guard this criterion is about names it in a test title and removes this entry",
     "until": "2026-12-31"
+  },
+  "T-932 AC 2": {
+    "kind": "later-part",
+    "reason": "T-932 lands in parts (part 1 is deletion and the export request); the export download needs a design that writes nothing to the app's container (T-911 R1), and the part that proves this criterion names it in a test title and replaces this entry",
+    "until": "2026-12-31"
   }
 }
