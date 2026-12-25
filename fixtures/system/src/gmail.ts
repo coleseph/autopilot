@@ -151,6 +151,49 @@ export function createFakeGoogle(opts: { address: string }): FakeGoogle {
     ...(format === 'raw' ? { raw: m.raw } : { payload: m.payload }),
   });
 
+  function historyReply(req: GoogleRequest): GoogleReply {
+    const start = req.query.get('startHistoryId') ?? '';
+    if (!/^[0-9]{1,20}$/.test(start)) return { status: 404, json: { error: { code: 404 } } };
+    const size = Math.min(Math.max(Number(req.query.get('maxResults') ?? '100'), 1), 500);
+    const offset = Number(req.query.get('pageToken') ?? '0');
+    if (!Number.isInteger(offset) || offset < 0) return { status: 400 };
+    const added = [...messages.values()]
+      .filter((m) => m.historyId > Number(start) && m.labelIds.includes('INBOX'))
+      .sort((a, b) => a.historyId - b.historyId);
+    const page = added.slice(offset, offset + size);
+    return {
+      status: 200,
+      json: {
+        historyId: String(history),
+        ...(offset + size < added.length ? { nextPageToken: String(offset + size) } : {}),
+        history: page.map((m) => ({
+          id: String(m.historyId),
+          messagesAdded: [{ message: { id: m.id, threadId: m.threadId, labelIds: m.labelIds } }],
+        })),
+      },
+    };
+  }
+
+  /** Lists labels or creates one; any other method on /labels falls through to the 404 below. */
+  function labelsReply(req: GoogleRequest): GoogleReply | undefined {
+    if (req.method === 'GET')
+      return {
+        status: 200,
+        json: { labels: [...labels].map(([id, name]) => ({ id, name })) },
+      };
+    if (req.method === 'POST') {
+      const body = JSON.parse(req.body || '{}') as { name?: unknown };
+      if (typeof body.name !== 'string' || body.name === '' || body.name.length > 200)
+        return { status: 400 };
+      const existing = [...labels].find(([, n]) => n === body.name);
+      if (existing !== undefined) return { status: 409 };
+      const id = `Label_${String(labels.size + 1)}`;
+      labels.set(id, body.name);
+      return { status: 200, json: { id, name: body.name } };
+    }
+    return undefined;
+  }
+
   function gmail(req: GoogleRequest, path: string): GoogleReply {
     if (!bearerOk(req.headers)) return { status: 401, json: { error: { code: 401 } } };
     if (req.method === 'GET' && path === '/profile')
@@ -158,28 +201,7 @@ export function createFakeGoogle(opts: { address: string }): FakeGoogle {
         status: 200,
         json: { emailAddress: address, historyId: String(history), messagesTotal: messages.size },
       };
-    if (req.method === 'GET' && path === '/history') {
-      const start = req.query.get('startHistoryId') ?? '';
-      if (!/^[0-9]{1,20}$/.test(start)) return { status: 404, json: { error: { code: 404 } } };
-      const size = Math.min(Math.max(Number(req.query.get('maxResults') ?? '100'), 1), 500);
-      const offset = Number(req.query.get('pageToken') ?? '0');
-      if (!Number.isInteger(offset) || offset < 0) return { status: 400 };
-      const added = [...messages.values()]
-        .filter((m) => m.historyId > Number(start) && m.labelIds.includes('INBOX'))
-        .sort((a, b) => a.historyId - b.historyId);
-      const page = added.slice(offset, offset + size);
-      return {
-        status: 200,
-        json: {
-          historyId: String(history),
-          ...(offset + size < added.length ? { nextPageToken: String(offset + size) } : {}),
-          history: page.map((m) => ({
-            id: String(m.historyId),
-            messagesAdded: [{ message: { id: m.id, threadId: m.threadId, labelIds: m.labelIds } }],
-          })),
-        },
-      };
-    }
+    if (req.method === 'GET' && path === '/history') return historyReply(req);
     const one = /^\/messages\/([^/]+)(\/modify)?$/.exec(path);
     if (one?.[1] !== undefined) {
       const id = one[1];
@@ -200,21 +222,8 @@ export function createFakeGoogle(opts: { address: string }): FakeGoogle {
       return { status: 200, json: view(m, 'full') };
     }
     if (path === '/labels') {
-      if (req.method === 'GET')
-        return {
-          status: 200,
-          json: { labels: [...labels].map(([id, name]) => ({ id, name })) },
-        };
-      if (req.method === 'POST') {
-        const body = JSON.parse(req.body || '{}') as { name?: unknown };
-        if (typeof body.name !== 'string' || body.name === '' || body.name.length > 200)
-          return { status: 400 };
-        const existing = [...labels].find(([, n]) => n === body.name);
-        if (existing !== undefined) return { status: 409 };
-        const id = `Label_${String(labels.size + 1)}`;
-        labels.set(id, body.name);
-        return { status: 200, json: { id, name: body.name } };
-      }
+      const reply = labelsReply(req);
+      if (reply !== undefined) return reply;
     }
     if (req.method === 'POST' && path === '/watch')
       return { status: 200, json: { historyId: String(history), expiration: watchExpiry() } };

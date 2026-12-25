@@ -44,6 +44,59 @@ interface Props {
 const one = (v: string | string[] | undefined): string | undefined =>
   typeof v === 'string' ? v : undefined;
 
+function QueueActions({ item }: { item: QueueItem }) {
+  return (
+    <Stack gap="3">
+      <ActionForm action={acceptAction} submitLabel="Add to my applications" pendingText="Adding…">
+        <input type="hidden" name="matchId" value={item.matchId} />
+      </ActionForm>
+      <ActionForm
+        action={skipAction}
+        submitLabel="Skip"
+        variant="secondary"
+        pendingText="Skipping…"
+      >
+        <input type="hidden" name="matchId" value={item.matchId} />
+        <label>
+          Skip because{' '}
+          <Select name="reason" defaultValue="not_interested">
+            {SKIP_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </label>
+      </ActionForm>
+      <details>
+        <summary>Report this posting</summary>
+        <ActionForm
+          action={reportAction}
+          submitLabel="Report and hide"
+          variant="danger"
+          pendingText="Reporting…"
+        >
+          <input type="hidden" name="jobId" value={item.jobId} />
+          <label>
+            Why{' '}
+            <Select name="reason" defaultValue="scam">
+              {REPORT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label>
+            Anything we should know (optional)
+            <Textarea name="note" rows={2} maxLength={POSTING_REPORT_NOTE_MAX} />
+          </label>
+        </ActionForm>
+      </details>
+    </Stack>
+  );
+}
+
 function Card1({ item }: { item: QueueItem }) {
   const ghost = ghostLevel(item.ghostScore);
   return (
@@ -73,61 +126,67 @@ function Card1({ item }: { item: QueueItem }) {
             <Badge>{GHOST_TEXT[ghost]}</Badge> {ghostDetail(item.ghostReasons)}
           </p>
         )}
-        <Stack gap="3">
-          <ActionForm
-            action={acceptAction}
-            submitLabel="Add to my applications"
-            pendingText="Adding…"
-          >
-            <input type="hidden" name="matchId" value={item.matchId} />
-          </ActionForm>
-          <ActionForm
-            action={skipAction}
-            submitLabel="Skip"
-            variant="secondary"
-            pendingText="Skipping…"
-          >
-            <input type="hidden" name="matchId" value={item.matchId} />
-            <label>
-              Skip because{' '}
-              <Select name="reason" defaultValue="not_interested">
-                {SKIP_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          </ActionForm>
-          <details>
-            <summary>Report this posting</summary>
-            <ActionForm
-              action={reportAction}
-              submitLabel="Report and hide"
-              variant="danger"
-              pendingText="Reporting…"
-            >
-              <input type="hidden" name="jobId" value={item.jobId} />
-              <label>
-                Why{' '}
-                <Select name="reason" defaultValue="scam">
-                  {REPORT_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <label>
-                Anything we should know (optional)
-                <Textarea name="note" rows={2} maxLength={POSTING_REPORT_NOTE_MAX} />
-              </label>
-            </ActionForm>
-          </details>
-        </Stack>
+        <QueueActions item={item} />
       </Card>
     </li>
   );
+}
+
+const feedHref = (profile: string, lane: FeedLane) => `/jobs?profile=${profile}&lane=${lane}`;
+
+/** The cap line, the lane tabs and the jobs of the chosen lane. */
+function LaneFeed({
+  profileId,
+  lane,
+  remaining,
+  groups,
+}: {
+  profileId: string;
+  lane: FeedLane;
+  remaining: { day: number; week: number };
+  groups: ReturnType<typeof splitByLane>;
+}) {
+  return (
+    <>
+      <p>
+        You can start {String(remaining.day)} more today and {String(remaining.week)} more this week
+        for this profile.
+      </p>
+      <LinkTabs
+        label="Lanes"
+        items={LANES.map((l) => ({
+          href: feedHref(profileId, l),
+          label: LANE_LABEL[l],
+          count: groups[l].length,
+          current: l === lane,
+        }))}
+      />
+      <section aria-labelledby="lane-heading">
+        <h2 id="lane-heading">{LANE_LABEL[lane]}</h2>
+        <p>{LANE_BLURB[lane]}</p>
+        {groups[lane].length === 0 ? (
+          <EmptyState
+            title={`No ${LANE_LABEL[lane]} jobs right now`}
+            description="New matches show up here as they are found and scored."
+          />
+        ) : (
+          <ul>
+            {groups[lane].map((item) => (
+              <Card1 key={item.matchId} item={item} />
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
+
+/** The profile named in the URL, else the default one, else the first. */
+function chooseProfile<P extends { readonly id: string; readonly isDefault: boolean }>(
+  active: readonly P[],
+  wanted: string | undefined,
+): P | undefined {
+  return active.find((p) => p.id === wanted) ?? active.find((p) => p.isDefault) ?? active[0];
 }
 
 export default async function JobsPage({ searchParams }: Props) {
@@ -157,13 +216,10 @@ export default async function JobsPage({ searchParams }: Props) {
       </>
     );
   }
-  const chosen =
-    active.find((p) => p.id === one(q.profile)) ?? active.find((p) => p.isDefault) ?? active[0];
-  const profile = chosen ?? active[0];
+  const profile = chooseProfile(active, one(q.profile));
   if (profile === undefined) return null;
   const lane = parseLane(one(q.lane));
   const feed = await loadFeed(deps, profile.id);
-  const href = (p: string, l: FeedLane) => `/jobs?profile=${p}&lane=${l}`;
   const groups = feed.ok ? splitByLane(feed.value.items) : null;
 
   return (
@@ -172,7 +228,7 @@ export default async function JobsPage({ searchParams }: Props) {
       <LinkTabs
         label="Profiles"
         items={active.map((p) => ({
-          href: href(p.id, lane),
+          href: feedHref(p.id, lane),
           label: p.name,
           current: p.id === profile.id,
         }))}
@@ -183,37 +239,12 @@ export default async function JobsPage({ searchParams }: Props) {
           description={FAILURE_TEXT[feed.ok ? 'unavailable' : feed.reason]}
         />
       ) : (
-        <>
-          <p>
-            You can start {String(feed.value.remaining.day)} more today and{' '}
-            {String(feed.value.remaining.week)} more this week for this profile.
-          </p>
-          <LinkTabs
-            label="Lanes"
-            items={LANES.map((l) => ({
-              href: href(profile.id, l),
-              label: LANE_LABEL[l],
-              count: groups[l].length,
-              current: l === lane,
-            }))}
-          />
-          <section aria-labelledby="lane-heading">
-            <h2 id="lane-heading">{LANE_LABEL[lane]}</h2>
-            <p>{LANE_BLURB[lane]}</p>
-            {groups[lane].length === 0 ? (
-              <EmptyState
-                title={`No ${LANE_LABEL[lane]} jobs right now`}
-                description="New matches show up here as they are found and scored."
-              />
-            ) : (
-              <ul>
-                {groups[lane].map((item) => (
-                  <Card1 key={item.matchId} item={item} />
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
+        <LaneFeed
+          profileId={profile.id}
+          lane={lane}
+          remaining={feed.value.remaining}
+          groups={groups}
+        />
       )}
     </>
   );

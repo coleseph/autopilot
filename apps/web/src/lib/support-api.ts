@@ -121,6 +121,7 @@ export async function verifyStepUp(
         'content-type': 'application/json',
         accept: 'application/json',
         cookie: own,
+        ...deps.sign?.('POST', authStepUpVerify.path),
         ...(csrf === undefined ? {} : { 'x-csrf-token': csrf }),
       },
       body: JSON.stringify({ challengeId, code }),

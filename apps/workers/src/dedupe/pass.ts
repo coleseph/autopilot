@@ -24,6 +24,67 @@ export interface DedupeSummary {
 
 const KINDS = new Set(['onsite', 'hybrid', 'remote']);
 
+type Candidate = Awaited<ReturnType<typeof listFingerprintCandidates>>[number];
+
+/** Fingerprints one job, links it to the same posting if one is open, and scores how ghostly it looks. */
+async function dedupeOne(tx: Tx, job: Candidate, now: Date, summary: DedupeSummary): Promise<void> {
+  const locations: LocationPart[] = job.locations.map((l) => ({
+    city: l.city,
+    region: l.region,
+    country: l.country,
+    kind: KINDS.has(l.kind) ? (l.kind as LocationPart['kind']) : null,
+  }));
+  const fp = fingerprint({
+    company: job.company,
+    normalizedTitle: job.normalizedTitle,
+    locations,
+    rawLocation: job.rawLocation,
+    description: job.description,
+  });
+  const peers = (await findBlockPeers(tx, fp.block, job.id)).filter((p) =>
+    sameJob(fp.value, p.fingerprint),
+  );
+  const born = job.firstSeenAt?.getTime() ?? now.getTime();
+  // Open peers are the same live posting listed twice; closed ones that ended before this
+  // one appeared mean the posting was republished.
+  const open = peers.filter((p) => p.closedAt === null);
+  const earlierClosed = peers.filter((p) => p.closedAt !== null && p.closedAt.getTime() <= born);
+  const repostCount =
+    earlierClosed.length === 0 ? 0 : Math.max(...earlierClosed.map((p) => p.repostCount)) + 1;
+
+  let duplicateOf: string | null = null;
+  const canonicalPeer = open.find((p) => p.duplicateOf === null) ?? open[0];
+  const olderPeer = canonicalPeer && (canonicalPeer.firstSeenAt?.getTime() ?? 0) <= born;
+  if (canonicalPeer && olderPeer) duplicateOf = canonicalPeer.duplicateOf ?? canonicalPeer.id;
+  else if (open.length > 0)
+    await repointDuplicates(
+      tx,
+      open.map((p) => p.id),
+      job.id,
+    );
+
+  const url = checkApplyUrl(job.canonicalUrl ?? '', job.companyDomain);
+  const ghost = ghostScore({
+    now,
+    postedAt: job.postedAt,
+    firstSeenAt: job.firstSeenAt,
+    repostCount,
+    descriptionLength: job.description.length,
+    applyUrlTrusted: url.trusted,
+    reportCount: 0,
+  });
+  await applyDedupeResult(tx, job.id, {
+    fingerprint: fp.value,
+    duplicateOf,
+    repostCount,
+    ghostScore: ghost.score,
+    ghostReasons: ghost.reasons,
+  });
+  summary.fingerprinted += 1;
+  if (duplicateOf !== null) summary.duplicates += 1;
+  if (repostCount > 0) summary.reposts += 1;
+}
+
 export async function runDedupePass(
   data: DataAccess,
   options: { limit?: number; now?: () => Date } = {},
@@ -38,65 +99,7 @@ export async function runDedupePass(
     },
     async (tx: Tx) => {
       const candidates = await listFingerprintCandidates(tx, options.limit ?? 200);
-      for (const job of candidates) {
-        const locations: LocationPart[] = job.locations.map((l) => ({
-          city: l.city,
-          region: l.region,
-          country: l.country,
-          kind: KINDS.has(l.kind) ? (l.kind as LocationPart['kind']) : null,
-        }));
-        const fp = fingerprint({
-          company: job.company,
-          normalizedTitle: job.normalizedTitle,
-          locations,
-          rawLocation: job.rawLocation,
-          description: job.description,
-        });
-        const peers = (await findBlockPeers(tx, fp.block, job.id)).filter((p) =>
-          sameJob(fp.value, p.fingerprint),
-        );
-        const born = job.firstSeenAt?.getTime() ?? now.getTime();
-        // Open peers are the same live posting listed twice; closed ones that ended before this
-        // one appeared mean the posting was republished.
-        const open = peers.filter((p) => p.closedAt === null);
-        const earlierClosed = peers.filter(
-          (p) => p.closedAt !== null && p.closedAt.getTime() <= born,
-        );
-        const repostCount =
-          earlierClosed.length === 0 ? 0 : Math.max(...earlierClosed.map((p) => p.repostCount)) + 1;
-
-        let duplicateOf: string | null = null;
-        const canonicalPeer = open.find((p) => p.duplicateOf === null) ?? open[0];
-        const olderPeer = canonicalPeer && (canonicalPeer.firstSeenAt?.getTime() ?? 0) <= born;
-        if (canonicalPeer && olderPeer) duplicateOf = canonicalPeer.duplicateOf ?? canonicalPeer.id;
-        else if (open.length > 0)
-          await repointDuplicates(
-            tx,
-            open.map((p) => p.id),
-            job.id,
-          );
-
-        const url = checkApplyUrl(job.canonicalUrl ?? '', job.companyDomain);
-        const ghost = ghostScore({
-          now,
-          postedAt: job.postedAt,
-          firstSeenAt: job.firstSeenAt,
-          repostCount,
-          descriptionLength: job.description.length,
-          applyUrlTrusted: url.trusted,
-          reportCount: 0,
-        });
-        await applyDedupeResult(tx, job.id, {
-          fingerprint: fp.value,
-          duplicateOf,
-          repostCount,
-          ghostScore: ghost.score,
-          ghostReasons: ghost.reasons,
-        });
-        summary.fingerprinted += 1;
-        if (duplicateOf !== null) summary.duplicates += 1;
-        if (repostCount > 0) summary.reposts += 1;
-      }
+      for (const job of candidates) await dedupeOne(tx, job, now, summary);
     },
   );
   return summary;
