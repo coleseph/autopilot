@@ -272,7 +272,7 @@ describe('T-910 test 4: the phone session against the real API', () => {
     expect(reopened.view()).toEqual({ state: 'signed_out', notice: 'revoked' });
   });
 
-  it('a 429 from the refresh rate limit is transient: the session and its token stay (T-910 AC 6)', async () => {
+  it('a 429 from the refresh rate limit is transient: the session and its token stay', async () => {
     const stack = await makeStack();
     const p = await phoneOn(stack);
     const held = p.ports.vault.peek()?.refreshToken;
