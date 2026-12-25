@@ -1,5 +1,5 @@
 /** T-913: the shared prompt shows the action, confirms, and offers enrolment when there is no factor. */
-import { act, screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { createStepUp } from './controller';
 import { STEP_UP_COPY } from './copy';
 import { StepUpProvider } from './prompt';
@@ -43,8 +43,10 @@ describe('T-913 the step-up prompt', () => {
     await act(async () => {
       await userEvent.press(screen.getByText(STEP_UP_COPY.confirm));
     });
+    await waitFor(() => {
+      expect(result).toEqual({ ok: true, value: 1 });
+    });
     expect(runs).toEqual([true, false]);
-    expect(result).toEqual({ ok: true, value: 1 });
     expect(screen.queryByText(STEP_UP_COPY.title)).toBeNull();
   });
 
