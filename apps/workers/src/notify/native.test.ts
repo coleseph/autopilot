@@ -15,7 +15,9 @@ import {
   type PushTarget,
 } from './senders.js';
 
-const NID = randomUUID();
+// A UUID whose last group is a long digit run: about 1 in 20 random ones are, and the body
+// tripwire must not mistake it for a leaked identifier.
+const NID = '5f0c2e7a-91b4-4d3e-8a6f-123456789012';
 const APNS_TOKEN = 'ab'.repeat(32);
 const FCM_TOKEN = 'fcm-token:'.padEnd(140, 'x');
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
