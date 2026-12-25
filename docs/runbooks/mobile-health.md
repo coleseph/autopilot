@@ -74,8 +74,10 @@ workflow step assumes the role (T-939):
 - They hold no signing or store secrets.
 - The upload job's environment name is pinned in `mobile-release.test.ts`.
 
-The symbols are never GitHub Actions artifacts: the repository is public. The bucket keeps them
-400 days, longer than a release stays in the stores.
+The repository is public, so symbols leave CI only as a 1-day artifact (`symbols-<buildId>`)
+verified against the build attestation: the upload job checks the download's sha256 against the
+attested one before any put. The bucket keeps them 400 days, longer than a release stays in the
+stores.
 
 ## Native crashes
 

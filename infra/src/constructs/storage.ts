@@ -80,8 +80,9 @@ export class Storage extends Construct {
   public readonly auditExport: s3.Bucket;
   /**
    * T-936 D7: the phone app's symbols (Hermes source maps, iOS dSYMs, Android R8 mappings) by build
-   * id. Private: never a GitHub Actions artifact, because the repository is public. The CI deploy
-   * role may only put under `symbols/`; no application role may read it; operators read it
+   * id. Private: the repository is public, so symbols leave CI only as a 1-day artifact verified
+   * against the build attestation. Only the release upload role may put under `symbols/`; no
+   * application role may read it; operators read it
    * through SSO to symbolicate a crash (`pnpm mobile:symbolicate`). Kept 400 days.
    */
   public readonly mobileSymbols: s3.Bucket;
