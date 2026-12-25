@@ -104,6 +104,15 @@ export function redactColumn(column: string, value: unknown): Redaction {
   return s === undefined ? DROP : { emit: true, value: s };
 }
 
+const isCount = (v: unknown): boolean => Number.isSafeInteger(v) && (v as number) >= 0;
+
+/** T-936 D4: stack positions only. Anything but a short list of integer triples is dropped whole. */
+function framesValue(v: unknown): readonly (readonly number[])[] | undefined {
+  if (!Array.isArray(v) || v.length > MAX_ARRAY) return undefined;
+  const ok = v.every((f: unknown) => Array.isArray(f) && f.length === 3 && f.every(isCount));
+  return ok ? (v as (readonly number[])[]).map((f) => [...f]) : undefined;
+}
+
 function safeValue(v: unknown): unknown {
   if (typeof v === 'number' || typeof v === 'boolean') return v;
   if (typeof v === 'string' && v.length <= 128 && !/\s/.test(v)) return scrubString(v);
@@ -116,6 +125,12 @@ export function redactFields(fields: LogFields | undefined): Record<string, unkn
   if (!fields) return out;
   for (const [key, value] of Object.entries(fields)) {
     if (key === 'cols') continue;
+    if (key === 'frames') {
+      const frames = framesValue(value);
+      if (frames === undefined) unknownKeys += 1;
+      else out[key] = frames;
+      continue;
+    }
     const closed = CLOSED_SET_KEYS[key];
     if (closed !== undefined) {
       if (typeof value === 'string' && closed.has(value)) out[key] = value;

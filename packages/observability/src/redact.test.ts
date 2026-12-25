@@ -156,3 +156,37 @@ describe('closed-set cause fields (security events)', () => {
     expect(b).not.toHaveProperty('reason');
   });
 });
+
+describe('stack frames (T-936 D4)', () => {
+  it('keeps at most 50 [bundle, line, column] integer triples', () => {
+    const frames = [
+      [0, 1042, 17],
+      [1, 88, 0],
+    ] as const;
+    expect(redactFields({ frames })).toEqual({
+      frames: [
+        [0, 1042, 17],
+        [1, 88, 0],
+      ],
+    });
+    const fifty = Array.from({ length: 50 }, () => [0, 1, 1] as const);
+    expect(redactFields({ frames: fifty })['frames']).toHaveLength(50);
+  });
+
+  it('drops the whole list when any frame is not three non-negative integers, or there are too many', () => {
+    const before = unknownKeyCount();
+    const bad: unknown[] = [
+      [[0, 1, 'onPress']],
+      [[0, 1]],
+      [[0, 1, 2, 3]],
+      [[0, -1, 2]],
+      [[0, 1.5, 2]],
+      [{ b: 0, l: 1, c: 2 }],
+      'at onPress (App.tsx:12:3)',
+      Array.from({ length: 51 }, () => [0, 1, 1]),
+    ];
+    for (const frames of bad)
+      expect(redactFields({ frames } as unknown as Parameters<typeof redactFields>[0])).toEqual({});
+    expect(unknownKeyCount() - before).toBe(bad.length);
+  });
+});

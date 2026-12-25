@@ -41,6 +41,7 @@ const DEFERRED: Readonly<Record<string, { item: string; why: string }>> = {
 const APP_ONLY: Readonly<Record<string, string>> = {
   'auth.mobile_step_up_start': 'starts the system-browser step-up (T-901)',
   'auth.mobile_step_up': 'exchanges the step-up code for a grant (T-901)',
+  'client.events': "the phone's crash and health events (T-936); the web has no such reporter",
 };
 
 interface Contract {

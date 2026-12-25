@@ -11,7 +11,11 @@
  */
 import {
   CLIENT_ASSERTION_REJECT_REASONS,
+  CLIENT_CRASH_KINDS,
+  CLIENT_PLATFORMS,
   CSP_DIRECTIVES,
+  MOBILE_APP_RELEASES,
+  MOBILE_SCREENS,
   ERROR_CODES,
   OUTBOX_TOPICS,
   routes,
@@ -41,14 +45,15 @@ export const UNMATCHED_ROUTE = 'unmatched';
 export const METRIC_ATTRIBUTES = Object.freeze({
   route: oneOf([...Object.keys(routes), UNMATCHED_ROUTE], UNMATCHED_ROUTE),
   method: oneOf(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
-  status_class: oneOf(['2xx', '3xx', '4xx', '5xx']),
+  /** `network` is a phone call that got no response (T-936 `call.failed` with status 0). */
+  status_class: oneOf(['2xx', '3xx', '4xx', '5xx', 'network']),
   outcome: { kind: 'outcome' },
   topic: oneOf(OUTBOX_TOPICS),
   job: oneOf(Object.keys(SCHEDULED_JOBS)),
   /** Workflow names are code constants (`account.deletion`, `workflow.match_profile`). */
   workflow: { kind: 'pattern', re: /^[a-z][a-z0-9_.]{2,60}$/ },
   model: oneOf(['sonnet', 'opus']),
-  error_code: oneOf([...ERROR_CODES, 'timeout', 'unknown'], 'other'),
+  error_code: oneOf([...ERROR_CODES, 'timeout', 'unknown', 'none'], 'other'),
   host_class: oneOf(['ats_api', 'company']),
   role: oneOf(['api', 'general', 'privacy', 'gmail', 'admin']),
   lane: oneOf(['review', 'auto']),
@@ -71,6 +76,11 @@ export const METRIC_ATTRIBUTES = Object.freeze({
   latency_class: oneOf(['standard', 'llm']),
   /** T-817: what the web server was doing when a request failed. */
   web_kind: oneOf(['render', 'action', 'route', 'proxy'], 'other'),
+  /** T-936: the phone's platform, release, screen and crash kind (closed lists; other releases are `other`). */
+  platform: oneOf(CLIENT_PLATFORMS),
+  app_version: oneOf(MOBILE_APP_RELEASES, 'other'),
+  screen: oneOf(MOBILE_SCREENS, 'other'),
+  crash_kind: oneOf(CLIENT_CRASH_KINDS),
 } satisfies Record<string, Domain>);
 export type MetricAttribute = keyof typeof METRIC_ATTRIBUTES;
 
