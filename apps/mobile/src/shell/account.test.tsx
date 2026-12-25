@@ -97,6 +97,35 @@ describe('account menu (T-912 D3)', () => {
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 
+  it('sign out, then sign in as another user: the next person finds an empty cache', async () => {
+    const client = new QueryClient();
+    const session = fakeSession(signedIn('userA'));
+    await render(
+      <SessionBinding session={session} client={client}>
+        <AccountMenu />
+      </SessionBinding>,
+    );
+    client.set('jobs.feed:{}', { title: 'A only' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Account menu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+    await act(async () => {
+      session.finishSignOut();
+      await Promise.resolve();
+    });
+    await act(() => {
+      session.emit({ state: 'signed_out' });
+    });
+    await act(() => {
+      session.emit(signedIn('userB'));
+    });
+    expect(client.get('jobs.feed:{}')).toBeUndefined();
+    client.set('jobs.feed:{}', { title: 'B only' });
+    await act(() => {
+      session.emit(signedIn('userB'));
+    });
+    expect(client.get('jobs.feed:{}')).toBeDefined();
+  });
+
   it('shows the account entry in a header only when a session is mounted', async () => {
     const view = await render(<ScreenHeader title="Jobs" />);
     expect(screen.queryByRole('button', { name: 'Account menu' })).toBeNull();
