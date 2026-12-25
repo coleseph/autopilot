@@ -6,5 +6,9 @@
   "Navigation, More menu, section shells": {
     "screen": "apps/mobile/src/app/(tabs)/_layout.tsx",
     "test": "apps/mobile/src/__tests__/tabs-layout.test.tsx"
+  },
+  "Agents": {
+    "screen": "apps/mobile/src/app/(tabs)/more/agents/index.tsx",
+    "test": "apps/mobile/src/agents/agents.test.tsx"
   }
 }
