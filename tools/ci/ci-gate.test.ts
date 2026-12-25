@@ -108,7 +108,10 @@ describe('ci-ok needs list', () => {
     expect(select).toContain("grep -qx 'mutation-floor-override'");
     expect(select).toContain('tools/mutation/run.ts --ratchet "$BASE"');
     const start = ci.indexOf('\n  mutation:\n');
-    const caller = ci.slice(start, ci.indexOf('\n  infra:\n', start));
+    const end = ci.indexOf('\n  infra:\n', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const caller = ci.slice(start, end);
     expect(caller).toContain('pull-requests: read');
   });
 

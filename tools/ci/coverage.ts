@@ -1,6 +1,6 @@
 // T-808: merged unit + integration coverage, a per-package floor that can only rise, 90/80 for the
 // invariant carriers, and 80% of changed lines covered. Inputs are the `coverage-final.json` files
-// vitest writes per project (coverage/unit, coverage/integration).
+// vitest writes per project (coverage/unit, coverage/integration), one artifact per CI shard (T-814).
 //
 //   tsx tools/ci/coverage.ts [--dir coverage] [--base origin/main]
 //
