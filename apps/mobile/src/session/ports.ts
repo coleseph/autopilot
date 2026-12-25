@@ -4,6 +4,7 @@
  * the real API auth module. Part 3 supplies the native adapters (T-911's secure store and device
  * key, expo-web-browser, expo-crypto, expo-file-system).
  */
+import type { Transport } from '@autopilot/app-client';
 import type { DevicePublicJwk } from '@autopilot/contracts';
 
 /** What the vault holds: secrets only (T-911 R2), plus the marker for a refresh in flight. */
@@ -84,6 +85,8 @@ export interface SessionPorts {
   readonly log?: (event: string, detail?: string) => void;
   /** Clears server data held in memory (the app-client query cache) on sign-out and wipe. */
   readonly onWipe?: () => void;
+  /** T-936 D9: each failed API call, by contract id and trace id (the telemetry queue). */
+  readonly onCallFailed?: Transport['onCallFailed'];
 }
 
 export interface SessionConfig {

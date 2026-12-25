@@ -26,6 +26,7 @@ import type { Session } from '../session/session';
 import type { StepUp, StepUpView } from '../session/step-up/controller';
 import { StepUpContext, StepUpProvider } from '../session/step-up/prompt';
 import { ThisPhoneProvider, type ThisPhone } from '../settings/environment';
+import { startSending, type SendingDeps } from '../telemetry/sender';
 import { LockedScreen } from './locked-screen';
 import { SessionBinding, useOptionalSession, useSession } from './session-binding';
 
@@ -93,6 +94,8 @@ interface Props {
   /** Tests pass their own cache; the app makes one for its lifetime. */
   readonly client?: QueryClient;
   readonly randomBytes: (n: number) => Uint8Array;
+  /** Sends the health events (T-936), only while signed in and unlocked. */
+  readonly telemetry?: Omit<SendingDeps, 'transport' | 'canSend'>;
   readonly children: ReactNode;
 }
 
@@ -166,6 +169,7 @@ function SessionData({
   screen,
   openLink,
   randomBytes,
+  telemetry,
   children,
 }: Omit<Props, 'source' | 'client'> & {
   readonly source: Extract<AppSource, { kind: 'session' }>;
@@ -195,6 +199,7 @@ function SessionData({
       }),
     [lock, end],
   );
+  useHealthSending(telemetry, session, lock, locked);
   return (
     <SessionBinding session={session} client={client} onSessionEnd={end}>
       {/* While locked, the app under the cover is hidden from VoiceOver and TalkBack too. */}
@@ -216,6 +221,25 @@ function SessionData({
       {locked ? <LockedScreen onUnlock={() => lock.unlock()} /> : null}
     </SessionBinding>
   );
+}
+
+/** Health events go out only while the session is signed in and the app is unlocked (T-936). */
+function useHealthSending(
+  telemetry: Props['telemetry'],
+  session: Session,
+  lock: LockPort,
+  locked: boolean,
+): void {
+  const isSignedIn = (): boolean => session.view().state === 'signed_in';
+  const signedIn = useSyncExternalStore((l) => session.subscribe(l), isSignedIn, isSignedIn);
+  useEffect(() => {
+    if (telemetry === undefined || !signedIn || locked) return;
+    return startSending({
+      ...telemetry,
+      transport: session.transport,
+      canSend: () => session.view().state === 'signed_in' && !lock.isLocked(),
+    });
+  }, [telemetry, signedIn, locked, session, lock]);
 }
 
 /** This phone's pairing and sign-out for the settings screens; sign-out also empties the cache. */

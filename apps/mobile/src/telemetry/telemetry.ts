@@ -1,8 +1,8 @@
 /**
  * Wiring for the phone's crash and health events (T-936 part 2). The crash handler goes in at
  * start-up, before any screen, so a crash on the first screen is kept. Sending starts only once
- * there is a session, because the route is for signed-in phones (D1): the session mount calls
- * `startSending` with its bearer transport, and stops it on sign-out.
+ * there is a session, because the route is for signed-in phones (D1): the root's data layer calls
+ * `startSending` (sender.ts) with its bearer transport, and stops it on sign-out and on lock.
  */
 import { run, type Transport } from '@autopilot/app-client';
 import {
@@ -12,7 +12,12 @@ import {
   type CallFailure,
   type ClientEvent,
 } from '@autopilot/contracts';
-import { installCrashHandler, type ErrorUtilsLike } from './crash';
+import {
+  installCrashHandler,
+  installRejectionTracker,
+  type ErrorUtilsLike,
+  type RejectionTrackerHost,
+} from './crash';
 import type { DeviceFields } from './device';
 import { EventQueue, type EventDraft } from './queue';
 import { currentScreen } from './screen';
@@ -39,12 +44,24 @@ export interface Telemetry {
   readonly queue: EventQueue;
   /** Hooks the global error handler. Returns the undo. */
   installCrashes(errorUtils: ErrorUtilsLike): () => void;
+  /** Hooks Hermes's unhandled rejection tracker; false when the runtime has none. */
+  installRejections(host: RejectionTrackerHost | undefined): boolean;
   /** For the bearer transport's `onCallFailed`. */
   readonly callFailed: (f: CallFailure & { readonly traceId: string }) => void;
   /** The first render is done: `app.start` with the cold start time. Once per session. */
   started(): void;
   /** Sends the pending crash, then every queued event, through the session's transport. */
   flush(transport: Transport): Promise<void>;
+}
+
+/** The transport without its failure hook: the events call itself is never reported, so a failing route cannot feed itself. */
+function quietOf(transport: Transport): Transport {
+  return {
+    kind: transport.kind,
+    preflight: (grant) => transport.preflight(grant),
+    options: (grant) => transport.options(grant),
+    randomBytes: (n) => transport.randomBytes(n),
+  };
 }
 
 export function createTelemetry(deps: TelemetryDeps): Telemetry {
@@ -68,6 +85,13 @@ export function createTelemetry(deps: TelemetryDeps): Telemetry {
           queue.add(draft);
         },
       }),
+    installRejections: (host) =>
+      installRejectionTracker({
+        host,
+        screen: currentScreen,
+        uptimeMs: sessionMs,
+        onRejection: (draft) => void queue.add(draft),
+      }),
     callFailed: (f) => {
       queue.add({
         name: 'call.failed',
@@ -89,13 +113,7 @@ export function createTelemetry(deps: TelemetryDeps): Telemetry {
         const crash = deps.pending.take();
         if (crash !== null) queue.keep(crash);
       }
-      // The events call itself is never reported, so a failing route cannot feed itself.
-      const quiet: Transport = {
-        kind: transport.kind,
-        preflight: (grant) => transport.preflight(grant),
-        options: (grant) => transport.options(grant),
-        randomBytes: (n) => transport.randomBytes(n),
-      };
+      const quiet = quietOf(transport);
       await queue.flush(async (events) => {
         const res = await run(quiet, (opts) =>
           callRoute(clientEvents, { body: { events: [...events] } }, opts),

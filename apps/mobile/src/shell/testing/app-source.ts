@@ -13,6 +13,7 @@ import {
   testPorts,
 } from '../../session/testing/ports';
 import { CONFIG } from '../../session/testing/setup';
+import type { SessionPorts } from '../../session/ports';
 import type { AppSource, LockPort } from '../app-data';
 
 type SessionSource = Extract<AppSource, { kind: 'session' }>;
@@ -48,6 +49,17 @@ function lockSignal() {
   return { signal, set: emit };
 }
 
+function failure(status: number): Response {
+  const traceId = 'ab'.repeat(16);
+  return new Response(JSON.stringify({ error: { code: 'unavailable', message: 'm', traceId } }), {
+    status,
+    headers: {
+      'content-type': 'application/json',
+      traceparent: `00-${traceId}-${'cd'.repeat(8)}-01`,
+    },
+  });
+}
+
 function urlOf(input: string | URL | Request): URL {
   return new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
 }
@@ -55,13 +67,20 @@ function urlOf(input: string | URL | Request): URL {
 export async function sessionSource(input: {
   readonly signIn: boolean;
   readonly answers?: Readonly<Record<string, unknown>>;
+  /** Told about each failed call (T-936 D9). */
+  readonly onCallFailed?: SessionPorts['onCallFailed'];
+  /** After sign-in, every auth.me answers this status (a failing API). */
+  readonly failWith?: number;
 }): Promise<SourceRig> {
   let clockNow = (): number => Date.now();
   const api = createFakeAuthApi(CONFIG.apiOrigin, { now: () => clockNow() });
   const seen: string[] = [];
   const answers = input.answers ?? {};
+  let failing = false;
   const fetch = ((req: string | URL | Request, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${urlOf(req).pathname}`;
+    if (failing && key === 'GET /v1/auth/me')
+      return Promise.resolve(failure(input.failWith ?? 503));
     if (!(key in answers)) return api.fetch(req, init);
     const bearer = new Headers(init?.headers).get('authorization')?.startsWith('Bearer ');
     seen.push(bearer === true ? `${key} bearer` : key);
@@ -79,9 +98,13 @@ export async function sessionSource(input: {
     firstRun: memoryFirstRun(true),
   });
   clockNow = () => ports.clock.now();
-  const session = createSession(ports, CONFIG);
+  const session = createSession(
+    input.onCallFailed === undefined ? ports : { ...ports, onCallFailed: input.onCallFailed },
+    CONFIG,
+  );
   await session.start();
   if (input.signIn) await session.signIn();
+  failing = input.failWith !== undefined;
   const stepUp = createStepUp({ ports, config: CONFIG, transport: session.transport });
   const lock = lockSignal();
   return {

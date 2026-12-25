@@ -17,6 +17,7 @@ import type { Clock, SessionConfig, SessionPorts } from '../session/ports';
 import { createSession } from '../session/session';
 import { createStepUp } from '../session/step-up/controller';
 import type { AppSource } from '../shell/app-data';
+import { appTelemetry } from '../telemetry';
 
 const clock: Clock = {
   now: () => Date.now(),
@@ -56,6 +57,8 @@ export function makeAppSession(): Extract<AppSource, { kind: 'session' }> {
     fetch: globalThis.fetch.bind(globalThis),
     // No sink yet: reason codes are dropped until a dev log viewer exists (T-911 R12).
     log: createLog(null),
+    // Failed calls are queued only; the root's data layer decides when anything is sent.
+    onCallFailed: appTelemetry.callFailed,
   };
   const session = createSession(ports, config);
   const stepUp = createStepUp({ ports, config, transport: session.transport });

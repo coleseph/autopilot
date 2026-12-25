@@ -239,6 +239,7 @@ export function createSession(ports: SessionPorts, given: SessionConfig): Sessio
     config,
     keeper,
     signedIn: () => view.state === 'signed_in' || view.state === 'link_pending',
+    ...(ports.onCallFailed ? { onCallFailed: ports.onCallFailed } : {}),
     onRefused: async () => {
       if (wiping === null && view.state !== 'signed_out') await wipe('revoked');
     },

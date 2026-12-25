@@ -103,3 +103,37 @@ export function installCrashHandler(deps: CrashDeps): () => void {
     deps.errorUtils.setGlobalHandler(previous);
   };
 }
+
+/** Hermes's promise rejection hook, as far as this module uses it. */
+export interface RejectionTrackerHost {
+  enablePromiseRejectionTracker?: (options: {
+    allRejections: boolean;
+    onUnhandled: (id: number, error: unknown) => void;
+  }) => void;
+}
+
+/**
+ * Records each unhandled promise rejection as an `app.crash` of kind `unhandled_rejection` (T-936
+ * D3), positions and class only. Release builds only: in development React Native's own tracker
+ * shows the warning, and Hermes keeps a single tracker.
+ */
+export function installRejectionTracker(deps: {
+  readonly host: RejectionTrackerHost | undefined;
+  readonly screen: () => MobileScreen;
+  readonly uptimeMs: () => number;
+  readonly onRejection: (draft: EventDraft) => void;
+}): boolean {
+  const enable = deps.host?.enablePromiseRejectionTracker;
+  if (enable === undefined) return false;
+  enable({
+    allRejections: true,
+    onUnhandled: (_id, error) => {
+      try {
+        deps.onRejection(crashDraft(error, 'unhandled_rejection', deps.screen(), deps.uptimeMs()));
+      } catch {
+        // Recording is best effort; the rejection itself is unaffected.
+      }
+    },
+  });
+  return true;
+}
