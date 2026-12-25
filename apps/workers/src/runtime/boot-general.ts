@@ -50,16 +50,20 @@ import { registerMatchProfile } from '../match/workflow.js';
 import {
   MemoryEmailSender,
   MemoryPushSender,
+  createNativePushEnabled,
   createPushGone,
   createPushTargetLoader,
   createSesEmailSender,
   createSqsQueue,
+  createNativeSenders,
   createWebPushSender,
   lazyPushTransport,
   loadVapid,
   parseAllowList,
+  pushRouter,
   restrictEmailSender,
   restrictPushTargets,
+  type PushSender,
   type EventDeps,
   type NotifyDeps,
   type QueueLike,
@@ -290,6 +294,48 @@ function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
   };
 }
 
+/** APNs and FCM senders (T-934): real only where their credentials are configured; the HTTP/2 session closes with the worker. */
+function buildNativeSenders(
+  ctx: WorkerCtx,
+  secrets: Parameters<typeof createNativeSenders>[0]['secrets'],
+) {
+  const native = createNativeSenders({
+    deployed: !isLocalEnv(ctx.cfg.ENV),
+    secrets,
+    apnsSecretId: ctx.cfg.NOTIFY_APNS_SECRET_ID,
+    fcm: {
+      projectId: ctx.cfg.NOTIFY_FCM_PROJECT_ID,
+      audience: ctx.cfg.NOTIFY_FCM_AUDIENCE,
+      serviceAccount: ctx.cfg.NOTIFY_FCM_SERVICE_ACCOUNT,
+      region: ctx.cfg.AWS_REGION ?? '',
+      // The SDK's own provider chain (the ECS task role); no network call until a send needs it.
+      credentials: () => new SecretsManagerClient(ctx.region).config.credentials(),
+    },
+    warn: (provider) => {
+      ctx.log.warn('native push is off for a provider', {
+        event: 'notify.native_push_off',
+        component: provider,
+      });
+    },
+  });
+  ctx.closers.push(() => {
+    native.close();
+    return Promise.resolve();
+  });
+  return native;
+}
+
+/** The providers that are on, by name, for the push router. */
+function nativeRoutes(native: { apns?: PushSender; fcm?: PushSender }): {
+  apns?: PushSender;
+  fcm?: PushSender;
+} {
+  return {
+    ...(native.apns === undefined ? {} : { apns: native.apns }),
+    ...(native.fcm === undefined ? {} : { fcm: native.fcm }),
+  };
+}
+
 /**
  * T-509 and T-717. With the whole notify group set (the notify key, K_notify, the SES sender and
  * configuration set, the events queue and the VAPID secret id), mail goes through SES and push
@@ -330,6 +376,7 @@ function buildNotify(
     appOrigin: new URL(cfg.WEB_ORIGIN).origin,
     onMetric: count,
   });
+  const native = buildNativeSenders(ctx, secrets);
   const targets = createPushTargetLoader({
     data: ctx.data,
     kms,
@@ -341,16 +388,20 @@ function buildNotify(
   const notify: NotifyDeps = {
     data: ctx.data,
     email: restricted ? restrictEmailSender(ses, allow, count) : ses,
-    push: createWebPushSender(lazyPushTransport(() => loadVapid(secrets, vapidId))),
+    push: pushRouter(
+      {
+        webpush: createWebPushSender(lazyPushTransport(() => loadVapid(secrets, vapidId))),
+        ...nativeRoutes(native),
+      },
+      createNativePushEnabled(ctx.data),
+    ),
     pushTargets: restricted ? restrictPushTargets(targets, allow, count) : targets,
     pushGone: createPushGone(ctx.data),
     notifyKeys: keys,
     log: ctx.log,
   };
-  const queue = createSqsQueue(
-    ctx.clients.sqs ?? new SQSClient(ctx.region),
-    cfg.NOTIFY_EVENTS_QUEUE_URL ?? '',
-  );
+  const sqs = ctx.clients.sqs ?? new SQSClient(ctx.region);
+  const queue = createSqsQueue(sqs, cfg.NOTIFY_EVENTS_QUEUE_URL ?? '');
   return { notify, events: { deps: { data: ctx.data, keys, onMetric: count }, queue } };
 }
 

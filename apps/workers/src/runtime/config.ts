@@ -164,6 +164,18 @@ export const WorkerBootSchema = z.object({
   ),
   /** The Secrets Manager id of the VAPID key pair (read on the first push). */
   NOTIFY_VAPID_SECRET_ID: optional(z.string().regex(/^[\w/+=.@-]{1,512}$/)),
+  /** The Secrets Manager id of the APNs key and ids (T-934). Optional: unset leaves APNs off in staging and prod. */
+  NOTIFY_APNS_SECRET_ID: optional(z.string().regex(/^[\w/+=.@-]{1,512}$/)),
+  /**
+   * FCM through Google workload identity federation (T-934 D6, D7): the Firebase project id, the
+   * federation provider's audience and the service account it impersonates. All three, or FCM is off.
+   * None is a secret; there is no Google key file.
+   */
+  NOTIFY_FCM_PROJECT_ID: optional(z.string().regex(/^[a-z][a-z0-9-]{4,29}$/)),
+  NOTIFY_FCM_AUDIENCE: optional(
+    z.string().regex(/^\/\/iam\.googleapis\.com\/[A-Za-z0-9/_.-]{10,300}$/),
+  ),
+  NOTIFY_FCM_SERVICE_ACCOUNT: optional(z.string().regex(/^[a-z0-9.@-]{10,120}$/)),
 
   /**
    * Outside prod the senders refuse everyone not listed here (T-717): `NOTIFY_ALLOW_EMAILS` is a

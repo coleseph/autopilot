@@ -1,12 +1,19 @@
+import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { isFakeApiBuild } from '../config/fake-call';
 import { isSessionReady } from '../session/ready';
 
 export default function Index() {
   return (
     <View style={styles.root}>
-      <Text accessibilityRole="header" style={styles.title}>
+      <Text accessibilityRole="header" testID="home-title" style={styles.title}>
         Autopilot
       </Text>
+      {isFakeApiBuild() ? (
+        <Link href="/more/insights" testID="home-insights-link">
+          Insights
+        </Link>
+      ) : null}
       {isSessionReady() ? (
         <Pressable accessibilityRole="button" style={styles.button}>
           <Text style={styles.buttonText}>Sign in</Text>

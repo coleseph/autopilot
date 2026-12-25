@@ -156,3 +156,113 @@ describe('closed-set cause fields (security events)', () => {
     expect(b).not.toHaveProperty('reason');
   });
 });
+
+describe('stack frames (T-936 D4)', () => {
+  it('keeps at most 50 [bundle, line, column] integer triples', () => {
+    const frames = [
+      [0, 1042, 17],
+      [1, 88, 0],
+    ] as const;
+    expect(redactFields({ frames })).toEqual({
+      frames: [
+        [0, 1042, 17],
+        [1, 88, 0],
+      ],
+    });
+    const fifty = Array.from({ length: 50 }, () => [0, 1, 1] as const);
+    expect(redactFields({ frames: fifty })['frames']).toHaveLength(50);
+  });
+
+  it('drops the whole list when any frame is not three non-negative integers, or there are too many', () => {
+    const before = unknownKeyCount();
+    const bad: unknown[] = [
+      [[0, 1, 'onPress']],
+      [[0, 1]],
+      [[0, 1, 2, 3]],
+      [[0, -1, 2]],
+      [[0, 1.5, 2]],
+      [{ b: 0, l: 1, c: 2 }],
+      'at onPress (App.tsx:12:3)',
+      Array.from({ length: 51 }, () => [0, 1, 1]),
+    ];
+    for (const frames of bad)
+      expect(redactFields({ frames } as unknown as Parameters<typeof redactFields>[0])).toEqual({});
+    expect(unknownKeyCount() - before).toBe(bad.length);
+  });
+});
+
+describe('CSP report fields (T-804 log line)', () => {
+  it('keeps a closed directive, a scheme+host or keyword blocked source, and a templated path', () => {
+    expect(
+      redactFields({
+        event: 'csp_violation',
+        directive: 'script-src-elem',
+        blocked: 'https://evil.example.net',
+        path: '/applications/:id/copy',
+      } as never),
+    ).toEqual({
+      event: 'csp_violation',
+      directive: 'script-src-elem',
+      blocked: 'https://evil.example.net',
+      path: '/applications/:id/copy',
+    });
+    for (const blocked of ['inline', 'eval', 'data', 'blob', 'browser-extension', 'other'])
+      expect(redactFields({ blocked } as never)).toEqual({ blocked });
+    expect(redactFields({ directive: 'other' } as never)).toEqual({ directive: 'other' });
+  });
+
+  it('drops anything outside those shapes and counts it', () => {
+    const before = unknownKeyCount();
+    const bad = {
+      directive: "script-src 'self' 'nonce-abc'",
+      blocked: 'https://evil.example.net/x.js?cookie=1',
+      path: '/applications/123?token=secret',
+    };
+    expect(redactFields(bad as never)).toEqual({});
+    expect(
+      redactFields({ blocked: 'jane@example.com', path: 'no-slash', directive: 7 } as never),
+    ).toEqual({});
+    expect(
+      redactFields({ blocked: 'https://u:p@host.example', path: `/${'a'.repeat(200)}` } as never),
+    ).toEqual({});
+    expect(unknownKeyCount() - before).toBe(8);
+  });
+
+  it('shows the three fields on the real logger line', () => {
+    const log = captureLogs();
+    const logger = createLogger({
+      service: 'api',
+      env: 'test',
+      version: 'x',
+      destination: log.stream,
+    });
+    logger.info('csp violation reported', {
+      event: 'csp_violation',
+      directive: 'img-src',
+      blocked: 'inline',
+      path: '/m/:id',
+    } as never);
+    expect(log.lines()[0]).toMatchObject({
+      event: 'csp_violation',
+      directive: 'img-src',
+      blocked: 'inline',
+      path: '/m/:id',
+    });
+  });
+
+  it('drops a path that carries a token-like or digit segment', () => {
+    const before = unknownKeyCount();
+    for (const path of [
+      '/u/3q2Zx9aaBBccDDeeFF',
+      '/u/abcdefghijklmnopqrstuvwxyzabcdefgh',
+      '/v1/x',
+      '/A/b',
+    ])
+      expect(redactFields({ path } as never)).toEqual({});
+    expect(unknownKeyCount() - before).toBe(4);
+    expect(redactFields({ path: '/u/:id' } as never)).toEqual({ path: '/u/:id' });
+    expect(redactFields({ path: '/settings/privacy' } as never)).toEqual({
+      path: '/settings/privacy',
+    });
+  });
+});

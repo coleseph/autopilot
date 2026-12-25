@@ -89,7 +89,11 @@ function redirectMode(
 }
 
 /** Init for the next hop, following the fetch spec's method rewrite for 301/302/303. */
-function nextHopInit(status: number, method: string, init: FetchInit | undefined): FetchInit {
+function nextHopInit(
+  status: number,
+  method: string,
+  init: FetchInit | undefined,
+): FetchInit & { method: string } {
   const rewrite =
     status === 303 ? method !== 'HEAD' : (status === 301 || status === 302) && method === 'POST';
   if (rewrite) {
@@ -100,6 +104,9 @@ function nextHopInit(status: number, method: string, init: FetchInit | undefined
   }
   return { ...init, method, redirect: 'manual' };
 }
+
+/** The fetch spec's redirect statuses; any other 3xx, Location or not, is a final response. */
+const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 
 /**
  * A fetch that applies the policy before any network I/O. Redirects are never
@@ -119,15 +126,16 @@ export function createGuardedFetch(
     let method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
     let response = await inner(input, { ...init, redirect: 'manual' });
     let hopInit = init;
-    for (let hop = 0; response.status >= 300 && response.status < 400; hop++) {
+    for (let hop = 0; REDIRECT_STATUSES.has(response.status); hop++) {
       const location = response.headers.get('location');
       if (location === null) return response;
       if (hop >= MAX_REDIRECTS) throw new TypeError(`too many redirects (> ${MAX_REDIRECTS})`);
       const next = new URL(location, url).href;
       const verdict = checkEgress(policy, next);
       if (!verdict.allowed) throw block(logger, verdict, 'fetch:redirect');
-      hopInit = nextHopInit(response.status, method, hopInit);
-      method = hopInit.method ?? 'GET';
+      const nextInit = nextHopInit(response.status, method, hopInit);
+      hopInit = nextInit;
+      method = nextInit.method;
       await response.body?.cancel();
       url = next;
       response = await inner(url, hopInit);

@@ -1,19 +1,13 @@
 /**
- * Server-side calls for the interview queue (T-506). Like the needs-you queue, every call goes
- * through the API with the visitor's own cookies and CSRF token; the API decides ownership.
+ * Server-side calls for the interview queue (T-506). The calls live in
+ * `@autopilot/app-client/interviews`; web supplies its cookie transport through `call()`.
  */
-import {
-  callRoute,
-  interviewsDismiss,
-  interviewsList,
-  interviewsSchedule,
-  interviewsThankYou,
-  type InterviewItem,
-} from '@autopilot/contracts';
+import * as api from '@autopilot/app-client/interviews';
+import type { InterviewItem } from '@autopilot/contracts';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
 
 export function loadInterviews(deps: SupportApiDeps): Promise<Outcome<readonly InterviewItem[]>> {
-  return call(deps, async (opts) => (await callRoute(interviewsList, undefined, opts)).items);
+  return api.loadInterviews((fn) => call(deps, fn));
 }
 
 export function scheduleInterview(
@@ -21,24 +15,13 @@ export function scheduleInterview(
   itemId: string,
   scheduledAt: string,
 ): Promise<Outcome<string>> {
-  return call(
-    deps,
-    async (opts) =>
-      (await callRoute(interviewsSchedule, { params: { itemId }, body: { scheduledAt } }, opts))
-        .status,
-  );
+  return api.scheduleInterview((fn) => call(deps, fn), itemId, scheduledAt);
 }
 
 export function thankYouSent(deps: SupportApiDeps, itemId: string): Promise<Outcome<string>> {
-  return call(
-    deps,
-    async (opts) => (await callRoute(interviewsThankYou, { params: { itemId } }, opts)).status,
-  );
+  return api.thankYouSent((fn) => call(deps, fn), itemId);
 }
 
 export function dismissInterview(deps: SupportApiDeps, itemId: string): Promise<Outcome<string>> {
-  return call(
-    deps,
-    async (opts) => (await callRoute(interviewsDismiss, { params: { itemId } }, opts)).status,
-  );
+  return api.dismissInterview((fn) => call(deps, fn), itemId);
 }

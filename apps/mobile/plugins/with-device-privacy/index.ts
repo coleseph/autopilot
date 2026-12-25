@@ -2,11 +2,12 @@
  * The device-privacy config plugin (T-911 R8, R9). It runs at prebuild and fixes, per variant:
  *
  * - Android: `allowBackup="false"`, `usesCleartextTraffic="false"` and a network security config
- *   that trusts the system CAs only, permits no cleartext and has no `debug-overrides`. Only the
- *   dev variant may reach the local API and Metro over http, and only on 127.0.0.1, 10.0.2.2 and
- *   localhost.
+ *   that trusts the system CAs only, permits no cleartext and has no `debug-overrides`. Only two
+ *   variants get a cleartext domain-config, with no subdomains: dev, for the local API and Metro
+ *   on 127.0.0.1, 10.0.2.2 and localhost, and e2e (T-908), for the fake API on 10.0.2.2 and
+ *   localhost. This is the only writer of the file, so the e2e entry that #644 added lives here.
  * - iOS: App Transport Security at its defaults (the Expo template allows arbitrary loads). Only
- *   the dev variant gets `NSAllowsLocalNetworking`.
+ *   the dev variant gets `NSAllowsLocalNetworking`; the e2e build is Android only.
  *
  * R1's URLCache and R8's Application Support exclusion are native start-up code, so they live in
  * the device-key module's app delegate subscriber (T-911 part 2), not here. The checks are in
@@ -22,19 +23,29 @@ import {
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export type PrivacyVariant = 'dev' | 'staging' | 'prod';
+export type PrivacyVariant = 'dev' | 'staging' | 'prod' | 'e2e';
 
 export const NSC_RESOURCE = 'network_security_config';
 /** The hosts a dev build may reach over http: the host loopback and the emulator's alias for it. */
 export const DEV_CLEARTEXT_HOSTS = ['127.0.0.1', '10.0.2.2', 'localhost'] as const;
+/** The hosts the e2e build may reach over http: the fake API on the host machine (T-908). */
+export const E2E_CLEARTEXT_HOSTS = ['10.0.2.2', 'localhost'] as const;
+
+/** The hosts a variant may reach over http. Release variants get none. */
+export function cleartextHosts(variant: PrivacyVariant): readonly string[] {
+  if (variant === 'dev') return DEV_CLEARTEXT_HOSTS;
+  if (variant === 'e2e') return E2E_CLEARTEXT_HOSTS;
+  return [];
+}
 
 /** Android's network security config for a variant. */
 export function networkSecurityConfigXml(variant: PrivacyVariant): string {
-  const dev =
-    variant === 'dev'
+  const hosts = cleartextHosts(variant);
+  const local =
+    hosts.length > 0
       ? [
           '  <domain-config cleartextTrafficPermitted="true">',
-          ...DEV_CLEARTEXT_HOSTS.map((h) => `    <domain includeSubdomains="false">${h}</domain>`),
+          ...hosts.map((h) => `    <domain includeSubdomains="false">${h}</domain>`),
           '  </domain-config>',
         ]
       : [];
@@ -47,7 +58,7 @@ export function networkSecurityConfigXml(variant: PrivacyVariant): string {
     '      <certificates src="system" />',
     '    </trust-anchors>',
     '  </base-config>',
-    ...dev,
+    ...local,
     '</network-security-config>',
     '',
   ].join('\n');

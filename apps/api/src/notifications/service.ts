@@ -7,7 +7,11 @@
  *   purpose: 'push' }; only the workers role may decrypt it. KMS is I/O, so it runs outside any
  *   transaction (T-102). The endpoint and keys are S2: never logged, and audit rows carry only the
  *   subscription id.
- * - A user keeps at most MAX_PUSH_SUBSCRIPTIONS; subscribing past that evicts the oldest.
+ * - A user keeps at most MAX_PUSH_SUBSCRIPTIONS web rows; subscribing past that evicts the oldest.
+ *
+ * Native push (T-934 section 5): a phone's APNs or FCM token is sealed under the same key with
+ * context { user_id, subscription_id, purpose: 'push' } and keyed-hashed (K_notify HMAC) for the
+ * cross-account claim. The pairing is the bearer's, passed in by the route; one row per pairing.
  */
 import {
   AppError,
@@ -16,13 +20,20 @@ import {
   resolveNotificationPrefs,
   storedNotificationPrefs,
   type NotificationPrefsViewValue,
+  type NativePushRegisterInput,
   type PushSubscribeInput,
 } from '@autopilot/contracts';
 import type { KeyManagementService } from '@autopilot/crypto';
 import { uuidv7 } from '@autopilot/crypto';
-import { pushSubscriptions, userSettings, type Ciphertext, type Tx } from '@autopilot/db';
+import {
+  keyedHash,
+  pushSubscriptions,
+  userSettings,
+  type Ciphertext,
+  type Tx,
+} from '@autopilot/db';
 import { writeAudit } from '@autopilot/observability';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../deps';
 import type { NotificationsService } from './types';
 
@@ -33,6 +44,15 @@ export interface NotificationsServiceOptions {
   readonly notifyKeyId: string | undefined;
   /** The VAPID public key the browser subscribes with. Public by design; unset until push is set up. */
   readonly vapidPublicKey?: string | undefined;
+  /** K_notify versions, newest first: the device-token hash uses the first. Unset: native push is off. */
+  readonly notifyHmacKeys?: readonly { readonly version: number; readonly key: Uint8Array }[];
+  /** Prod only: a sandbox APNs token is refused there. */
+  readonly production?: boolean;
+}
+
+/** The keyed hash of a device token (S2 H). Provider-scoped, so an APNs token never equals an FCM one. */
+export function deviceTokenHash(key: Uint8Array, provider: string, token: string) {
+  return keyedHash(key, `push-device-token/v1\n${provider}\n${token}`);
 }
 
 async function readPrefs(tx: Tx, userId: string): Promise<NotificationPrefsViewValue> {
@@ -47,7 +67,9 @@ async function readPrefs(tx: Tx, userId: string): Promise<NotificationPrefsViewV
 export function createNotificationsService(
   opts: NotificationsServiceOptions,
 ): NotificationsService {
-  const { db, kms, notifyKeyId, vapidPublicKey } = opts;
+  const { db, kms, notifyKeyId, vapidPublicKey, notifyHmacKeys, production } = opts;
+  const hashKey = [...(notifyHmacKeys ?? [])].sort((a, b) => b.version - a.version)[0]?.key;
+  const nativeAvailable = notifyKeyId !== undefined && hashKey !== undefined;
   return {
     async subscribePush(userId, input: PushSubscribeInput) {
       const url = parsePushEndpoint(input.endpoint);
@@ -85,7 +107,13 @@ export function createNotificationsService(
         const rows = await tx
           .select({ id: pushSubscriptions.id })
           .from(pushSubscriptions)
-          .where(eq(pushSubscriptions.userId, userId))
+          // Native rows are capped by pairings, not by this limit (T-934).
+          .where(
+            and(
+              eq(pushSubscriptions.userId, userId),
+              or(isNull(pushSubscriptions.provider), eq(pushSubscriptions.provider, 'webpush')),
+            ),
+          )
           .orderBy(asc(pushSubscriptions.createdAt), asc(pushSubscriptions.id));
         const evict = rows.slice(0, Math.max(0, rows.length - MAX_PUSH_SUBSCRIPTIONS));
         if (evict.length > 0) {
@@ -125,6 +153,116 @@ export function createNotificationsService(
         }
         return { removed: gone.length > 0 };
       });
+    },
+
+    async registerNativePush(userId, pairingId, input: NativePushRegisterInput) {
+      if (!nativeAvailable) throw new AppError('unavailable', 'Push is not available');
+      if (input.provider === 'apns' && production === true && input.apnsEnv !== 'production') {
+        throw new AppError('invalid_request', 'Invalid request', [
+          { path: 'apnsEnv', code: 'not_allowed' },
+        ]);
+      }
+      const id = uuidv7();
+      const sealed = await kms.encrypt(notifyKeyId, Buffer.from(input.token, 'utf8'), {
+        user_id: userId,
+        subscription_id: id,
+        purpose: 'push',
+      });
+      const hash = deviceTokenHash(hashKey, input.provider, input.token);
+      return db.withUserTx(userId, async (raw) => {
+        const tx = raw as Tx;
+        // The caller's own live mobile pairing: the bearer proved it, this closes the race with a revoke.
+        // FOR SHARE: a revoke (an UPDATE of these rows) that is mid-commit makes this wait and then
+        // re-read, so a push row is never written for a pairing revoked in between.
+        // Live: the caller's own mobile pairing, not revoked, and its family started after the
+        // `pairings.not_before` floor (`ops:revoke pairings` sets a floor and no `revoked_at`).
+        const live = await tx.execute(sql`
+          SELECT 1 FROM extension_pairings ep
+           WHERE ep.user_id = ${userId} AND ep.pairing_id = ${pairingId} AND ep.audience = 'mobile'
+             AND ep.revoked_at IS NULL
+             AND COALESCE((SELECT min(f.created_at) FROM extension_pairings f
+                            WHERE f.refresh_family_id = ep.refresh_family_id), ep.created_at)
+                 >= COALESCE((SELECT (ff.default_value #>> '{}')::timestamptz FROM feature_flags ff
+                               WHERE ff.key = 'pairings.not_before'), '-infinity'::timestamptz)
+           FOR SHARE OF ep`);
+        if (live.rows.length === 0) throw new AppError('forbidden', 'Forbidden');
+        // A phone handed to another account: the other account's row with this token goes (count only).
+        const claimed = await tx.execute<{ n: number }>(
+          sql`SELECT app_push_claim_native_token(${hash}) AS n`,
+        );
+        const moved = claimed.rows[0]?.n ?? 0;
+        await tx.delete(pushSubscriptions).where(
+          and(
+            eq(pushSubscriptions.userId, userId),
+            // This pairing's old token, and the same token on an older pairing of this user
+            // (a reinstall): the claim function only removes other accounts' rows.
+            or(
+              eq(pushSubscriptions.pairingId, pairingId),
+              eq(pushSubscriptions.deviceTokenHash, hash),
+            ),
+          ),
+        );
+        await tx.insert(pushSubscriptions).values({
+          id,
+          userId,
+          provider: input.provider,
+          pairingId,
+          encDeviceToken: sealed as Ciphertext,
+          deviceTokenHash: hash,
+          apnsEnv: input.provider === 'apns' ? input.apnsEnv : null,
+        });
+        await writeAudit(tx, {
+          userId,
+          actor: `user:${userId}`,
+          action: 'notify.push_native_registered',
+          target: { type: 'push_subscription', id },
+          reason: input.provider === 'apns' ? 'push_apns' : 'push_fcm',
+        });
+        if (moved > 0) {
+          await writeAudit(tx, {
+            userId,
+            actor: `user:${userId}`,
+            action: 'notify.push_token_moved',
+            target: { type: 'push_subscription', id },
+          });
+        }
+        return { ok: true as const };
+      });
+    },
+
+    async removeNativePush(raw, userId, pairingId) {
+      const tx = raw as Tx;
+      {
+        const gone = await tx
+          .delete(pushSubscriptions)
+          .where(
+            and(eq(pushSubscriptions.userId, userId), eq(pushSubscriptions.pairingId, pairingId)),
+          )
+          .returning({ id: pushSubscriptions.id });
+        for (const g of gone) {
+          await writeAudit(tx, {
+            userId,
+            actor: `user:${userId}`,
+            action: 'notify.push_native_removed',
+            target: { type: 'push_subscription', id: g.id },
+          });
+        }
+        return { ok: true as const };
+      }
+    },
+
+    async nativePushStatus(raw, userId, pairingId) {
+      const registered = await (async () => {
+        const rows = await (raw as Tx)
+          .select({ id: pushSubscriptions.id })
+          .from(pushSubscriptions)
+          .where(
+            and(eq(pushSubscriptions.userId, userId), eq(pushSubscriptions.pairingId, pairingId)),
+          )
+          .limit(1);
+        return rows.length > 0;
+      })();
+      return { available: nativeAvailable, registered };
     },
 
     getPrefs: (tx, userId) => readPrefs(tx as Tx, userId),

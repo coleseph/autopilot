@@ -49,6 +49,8 @@ export class NotifyMail extends Construct {
   public readonly fromAddress: string;
   /** The web push key pair, `{subject, publicKey, privateKey}` as JSON, set out of band. */
   public readonly vapidSecret: secretsmanager.Secret;
+  /** The APNs auth key and ids, `{teamId, keyId, bundleId, privateKey}` as JSON, set out of band (T-934). */
+  public readonly apnsSecret: secretsmanager.Secret;
   private readonly secretsKey: kms.IKey;
 
   constructor(scope: Construct, id: string, props: NotifyMailProps) {
@@ -188,6 +190,12 @@ export class NotifyMail extends Construct {
       encryptionKey: props.secretsKey,
       removalPolicy,
     });
+    this.apnsSecret = new secretsmanager.Secret(this, 'Apns', {
+      secretName: `autopilot/${envName}/notify-apns`,
+      description: `Autopilot ${envName}: Apple push (APNs) auth key and ids (set out of band)`,
+      encryptionKey: props.secretsKey,
+      removalPolicy,
+    });
     this.secretsKey = props.secretsKey;
 
     // What cole adds at the DNS host (the domain is not in Route 53 yet).
@@ -248,6 +256,14 @@ export class NotifyMail extends Construct {
         resources: [this.vapidSecret.secretArn],
       }),
     );
+    // The APNs key is read the same way, by the same role only (T-934 D8).
+    role.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        sid: 'NotifyApnsRead',
+        actions: ['secretsmanager:GetSecretValue'],
+        resources: [this.apnsSecret.secretArn],
+      }),
+    );
     role.addToPrincipalPolicy(
       new iam.PolicyStatement({
         sid: 'NotifyVapidKeyOpen',
@@ -279,6 +295,7 @@ export class NotifyMail extends Construct {
       SES_CONFIGURATION_SET: this.configurationSet.configurationSetName,
       NOTIFY_EVENTS_QUEUE_URL: this.queue.queueUrl,
       NOTIFY_VAPID_SECRET_ID: this.vapidSecret.secretName,
+      NOTIFY_APNS_SECRET_ID: this.apnsSecret.secretName,
     };
   }
 }

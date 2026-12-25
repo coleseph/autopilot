@@ -78,7 +78,7 @@ export default defineConfig({
       },
       {
         // Browser tests for the fake ATS fixtures (T-007). They need a Playwright browser, so CI
-        // runs them in the separate `fixtures-e2e` job. The UI gallery (T-719) renders JSX.
+        // runs them in the separate `fixtures-e2e` job (slow.yml). The UI gallery (T-719) renders JSX.
         oxc: { jsx: { runtime: 'automatic' } },
         test: {
           name: 'e2e',
@@ -88,6 +88,8 @@ export default defineConfig({
             'packages/*/src/**/*.e2e.test.ts',
             'apps/extension/e2e/**/*.e2e.test.ts',
             'apps/runner/src/**/*.e2e.test.ts',
+            'tools/mobile/**/*.e2e.test.ts',
+            'tools/mobile-test/**/*.e2e.test.ts',
           ],
           exclude,
           // One shared production build for the web e2e files (apps/web/e2e/support).

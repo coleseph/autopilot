@@ -374,10 +374,10 @@
     },
     {
       "file": "packages/core/src/provenance/claims.ts",
-      "mutator": "Regex",
-      "original": "/^\\p{L}[\\p{L}\\p{N}-]*\\.\\p{L}[\\p{L}\\p{N}.-]*$/u",
-      "reason": "Reviewed limit: these dotted-name variants differ only for tokens with a character outside the name class after the dot, which trimming at the token edges makes rare; the pinned cases (vue.js, example.com, web3.js, lib.v2) behave the same.",
-      "replacement": "/^\\p{L}[\\p{L}\\p{N}-]*\\.\\p{L}[\\p{L}\\p{N}.-]*/u"
+      "mutator": "ConditionalExpression",
+      "original": "next !== undefined",
+      "reason": "Equivalent: Set.has(undefined) is false, so the guard only narrows the type for ATTITUDE_NEXT.has(next).",
+      "replacement": "true"
     },
     {
       "file": "packages/core/src/provenance/claims.ts",
@@ -826,13 +826,6 @@
     },
     {
       "file": "packages/ats-core/src/guard/egress.ts",
-      "mutator": "StringLiteral",
-      "original": "'GET'",
-      "reason": "Equivalent: nextHopInit always returns an init with a method, so the `?? 'GET'` default never applies.",
-      "replacement": "\"\""
-    },
-    {
-      "file": "packages/ats-core/src/guard/egress.ts",
       "mutator": "ArrayDeclaration",
       "original": "[]",
       "reason": "Equivalent: an allowlist entry is compared as an exact host or *.suffix, and the mutant's placeholder string is not a valid host, so no request host can match it; with `&&` the policy gets undefined and checkEgress defaults it to [].",
@@ -844,13 +837,6 @@
       "original": "verdict.allowed",
       "reason": "Unreachable guard: block() is only ever called with a refused verdict; the throw documents and enforces that contract.",
       "replacement": "false"
-    },
-    {
-      "file": "packages/ats-core/src/guard/egress.ts",
-      "mutator": "LogicalOperator",
-      "original": "hopInit.method ?? 'GET'",
-      "reason": "Equivalent: nextHopInit always returns an init with a method, so the `?? 'GET'` default never applies.",
-      "replacement": "hopInit.method && 'GET'"
     },
     {
       "file": "packages/ats-core/src/guard/egress.ts",

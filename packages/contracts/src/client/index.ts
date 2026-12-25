@@ -129,6 +129,10 @@ export function createClient(opts: ClientOptions) {
       titlesSearch: (...a: ArgsTuple<R['catalog.titlesSearch']>) =>
         callRoute(routes['catalog.titlesSearch'], a[0], opts),
     },
+    client: {
+      events: (...a: ArgsTuple<R['client.events']>) =>
+        callRoute(routes['client.events'], a[0], opts),
+    },
     contacts: {
       add: (...a: ArgsTuple<R['contacts.add']>) => callRoute(routes['contacts.add'], a[0], opts),
       list: (...a: ArgsTuple<R['contacts.list']>) => callRoute(routes['contacts.list'], a[0], opts),
@@ -231,6 +235,12 @@ export function createClient(opts: ClientOptions) {
     notifications: {
       getPrefs: (...a: ArgsTuple<R['notifications.getPrefs']>) =>
         callRoute(routes['notifications.getPrefs'], a[0], opts),
+      nativePushStatus: (...a: ArgsTuple<R['notifications.nativePushStatus']>) =>
+        callRoute(routes['notifications.nativePushStatus'], a[0], opts),
+      registerNativePush: (...a: ArgsTuple<R['notifications.registerNativePush']>) =>
+        callRoute(routes['notifications.registerNativePush'], a[0], opts),
+      removeNativePush: (...a: ArgsTuple<R['notifications.removeNativePush']>) =>
+        callRoute(routes['notifications.removeNativePush'], a[0], opts),
       setPrefs: (...a: ArgsTuple<R['notifications.setPrefs']>) =>
         callRoute(routes['notifications.setPrefs'], a[0], opts),
       subscribePush: (...a: ArgsTuple<R['notifications.subscribePush']>) =>

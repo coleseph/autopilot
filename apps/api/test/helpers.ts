@@ -124,6 +124,9 @@ export const fakeSupport: SupportService = {
 export const fakeNotifications: NotificationsService = {
   subscribePush: () => Promise.resolve({ id: R1 }),
   unsubscribePush: () => Promise.resolve({ removed: true }),
+  registerNativePush: () => Promise.resolve({ ok: true }),
+  removeNativePush: () => Promise.resolve({ ok: true }),
+  nativePushStatus: () => Promise.resolve({ available: false, registered: false }),
   getPrefs: () =>
     Promise.resolve(
       resolveNotificationPrefs({ notificationPrefs: null, quietHours: null, timezone: null }),

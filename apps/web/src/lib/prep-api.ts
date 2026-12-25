@@ -1,59 +1,33 @@
 /**
- * Server-side calls for the interview prep pack (T-601). Every call goes through the API with the
- * visitor's own cookies and CSRF token; the API decides ownership. A rebuild that hits the daily
- * limit, or an item with no application, comes back as an outcome value, not an error.
+ * Server-side calls for the interview prep pack (T-601). The calls live in
+ * `@autopilot/app-client/interviews`; web supplies its cookie transport through `call()`.
  */
-import {
-  ApiError,
-  callRoute,
-  interviewsPrepPack,
-  interviewsPrepPackRegenerate,
-  storiesEdit,
-  storiesHide,
-  type PrepPack,
-  type PrepStory,
-} from '@autopilot/contracts';
+import * as api from '@autopilot/app-client/interviews';
+import type { PrepPack, PrepStory } from '@autopilot/contracts';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
 
-export function loadPrepPack(deps: SupportApiDeps, itemId: string): Promise<Outcome<PrepPack>> {
-  return call(deps, (opts) => callRoute(interviewsPrepPack, { params: { itemId } }, opts));
-}
+export type { StoryEditBody } from '@autopilot/app-client/interviews';
 
-export type RegenerateResult = 'building' | 'limited' | 'needs_link';
+export function loadPrepPack(deps: SupportApiDeps, itemId: string): Promise<Outcome<PrepPack>> {
+  return api.loadPrepPack((fn) => call(deps, fn), itemId);
+}
 
 export function regeneratePrepPack(
   deps: SupportApiDeps,
   itemId: string,
   stage: PrepPack['stage'],
-): Promise<Outcome<RegenerateResult>> {
-  return call(deps, async (opts) => {
-    try {
-      return (
-        await callRoute(interviewsPrepPackRegenerate, { params: { itemId }, body: { stage } }, opts)
-      ).status;
-    } catch (err) {
-      if (err instanceof ApiError && err.body.error.code === 'rate_limited') return 'limited';
-      if (err instanceof ApiError && err.body.error.code === 'conflict') return 'needs_link';
-      throw err;
-    }
-  });
+): Promise<Outcome<api.RegenerateResult>> {
+  return api.regeneratePrepPack((fn) => call(deps, fn), itemId, stage);
 }
-
-export type StoryEditBody = Partial<
-  Pick<PrepStory, 'title' | 'situation' | 'task' | 'action' | 'result'>
->;
 
 export function editStory(
   deps: SupportApiDeps,
   storyId: string,
-  body: StoryEditBody,
+  body: api.StoryEditBody,
 ): Promise<Outcome<PrepStory>> {
-  return call(deps, (opts) => callRoute(storiesEdit, { params: { storyId }, body }, opts));
+  return api.editStory((fn) => call(deps, fn), storyId, body);
 }
 
 export function hideStory(deps: SupportApiDeps, storyId: string): Promise<Outcome<true>> {
-  return call(
-    deps,
-    async (opts) => (await callRoute(storiesHide, { params: { storyId } }, opts)).hidden,
-  );
+  return api.hideStory((fn) => call(deps, fn), storyId);
 }

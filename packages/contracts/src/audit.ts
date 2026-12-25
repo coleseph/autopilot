@@ -86,6 +86,13 @@ export const AUDIT_ACTIONS = [
   'file.quarantined',
   'notify.push_subscribed',
   'notify.push_unsubscribed',
+  /** T-934: a phone registered, removed or moved its native push token. Provider in the reason, never the token. */
+  'notify.push_native_registered',
+  'notify.push_native_removed',
+  /** The same device token was claimed by another account; the old account's row is gone. No subject named. */
+  'notify.push_token_moved',
+  /** The provider said the token is gone and the row was deleted. */
+  'notify.push_gone',
   'notify.prefs_changed',
   'support.outbox.requeue',
   /**
@@ -184,6 +191,10 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'file.quarantined': 'T-716',
   'notify.push_subscribed': 'T-717',
   'notify.push_unsubscribed': 'T-717',
+  'notify.push_native_registered': 'T-934',
+  'notify.push_native_removed': 'T-934',
+  'notify.push_token_moved': 'T-934',
+  'notify.push_gone': 'T-934',
   'notify.prefs_changed': 'T-717',
   'support.outbox.requeue': 'T-711',
   'outbox.dead.raised': 'T-810',
@@ -246,6 +257,9 @@ export const AUDIT_REASONS = [
   'client_web',
   'client_ios',
   'client_android',
+  /** T-934: the push provider of a native token. */
+  'push_apns',
+  'push_fcm',
 ] as const;
 export type AuditReason = (typeof AUDIT_REASONS)[number];
 

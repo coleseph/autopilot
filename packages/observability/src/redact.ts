@@ -2,7 +2,11 @@
  * Classification-driven redaction (T-105 design section 2). The logger never guesses a
  * field's class from its name: values are either safe keys or register columns.
  */
-import { CLIENT_ASSERTION_REJECT_REASONS, SECURITY_EVENT_CODES } from '@autopilot/contracts';
+import {
+  CLIENT_ASSERTION_REJECT_REASONS,
+  CSP_DIRECTIVES,
+  SECURITY_EVENT_CODES,
+} from '@autopilot/contracts';
 import { COLUMNS } from './classification.generated.js';
 import { SAFE_KEYS, type LogFields } from './fields.js';
 import { MAX_STRING, scrubString } from '@autopilot/core/scrub';
@@ -16,13 +20,33 @@ export const MAX_DEPTH = 4;
 
 const SAFE_KEY_SET: ReadonlySet<string> = new Set(SAFE_KEYS);
 
+const member =
+  (tokens: readonly string[]): ((v: string) => boolean) =>
+  (v) =>
+    tokens.includes(v);
+
+/** T-804: a scheme and host (optional port) of an http(s) origin, or one of the report keywords. */
+const CSP_BLOCKED_KEYWORDS = ['inline', 'eval', 'data', 'blob', 'about', 'self', 'wasm-eval'];
+const CSP_BLOCKED_ORIGIN = /^https?:\/\/[A-Za-z0-9.-]{1,200}(?::\d{1,5})?$/;
+/** A route template: lower-case words or exactly `:id` (no digits, so no token fits), no query or fragment. */
+const ROUTE_TEMPLATE = /^(?:\/(?:[a-z][a-z-]{0,31}|:id)){0,6}\/?$/;
+
 /**
- * Fields that are kept only when the value is a member of a closed set of tokens. Free text, or a
- * token from another set, is dropped (and counted as an unknown key): a cause never carries content.
+ * Fields that are kept only when the value passes a closed check (a member of a fixed set, or a
+ * strict shape). Free text, or a token from another set, is dropped (and counted as an unknown key):
+ * a cause never carries content.
  */
-const CLOSED_SET_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
-  code: new Set<string>(SECURITY_EVENT_CODES),
-  reason: new Set<string>(CLIENT_ASSERTION_REJECT_REASONS),
+const CLOSED_SET_KEYS: Readonly<Record<string, (v: string) => boolean>> = {
+  code: member(SECURITY_EVENT_CODES),
+  reason: member(CLIENT_ASSERTION_REJECT_REASONS),
+  // T-804 csp_violation: the violated directive, the blocked source (origin or keyword) and the page route.
+  directive: member([...CSP_DIRECTIVES, 'other']),
+  blocked: (v) =>
+    CSP_BLOCKED_KEYWORDS.includes(v) ||
+    v === 'browser-extension' ||
+    v === 'other' ||
+    CSP_BLOCKED_ORIGIN.test(v),
+  path: (v) => v.length <= 120 && v.startsWith('/') && ROUTE_TEMPLATE.test(v),
 };
 const ID_LIKE = /^[\w.:@/-]{1,64}$/;
 const ISO_TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
@@ -88,6 +112,15 @@ export function redactColumn(column: string, value: unknown): Redaction {
   return s === undefined ? DROP : { emit: true, value: s };
 }
 
+const isCount = (v: unknown): boolean => Number.isSafeInteger(v) && (v as number) >= 0;
+
+/** T-936 D4: stack positions only. Anything but a short list of integer triples is dropped whole. */
+function framesValue(v: unknown): readonly (readonly number[])[] | undefined {
+  if (!Array.isArray(v) || v.length > MAX_ARRAY) return undefined;
+  const ok = v.every((f: unknown) => Array.isArray(f) && f.length === 3 && f.every(isCount));
+  return ok ? (v as (readonly number[])[]).map((f) => [...f]) : undefined;
+}
+
 function safeValue(v: unknown): unknown {
   if (typeof v === 'number' || typeof v === 'boolean') return v;
   if (typeof v === 'string' && v.length <= 128 && !/\s/.test(v)) return scrubString(v);
@@ -100,9 +133,15 @@ export function redactFields(fields: LogFields | undefined): Record<string, unkn
   if (!fields) return out;
   for (const [key, value] of Object.entries(fields)) {
     if (key === 'cols') continue;
+    if (key === 'frames') {
+      const frames = framesValue(value);
+      if (frames === undefined) unknownKeys += 1;
+      else out[key] = frames;
+      continue;
+    }
     const closed = CLOSED_SET_KEYS[key];
     if (closed !== undefined) {
-      if (typeof value === 'string' && closed.has(value)) out[key] = value;
+      if (typeof value === 'string' && closed(value)) out[key] = value;
       else unknownKeys += 1;
       continue;
     }

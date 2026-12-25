@@ -24,6 +24,11 @@ export const fixtures: Record<string, RouteFixture> = {
     },
   },
   'notifications.vapidKey': {},
+  'notifications.registerNativePush': {
+    body: { provider: 'apns', token: 'ab'.repeat(32), apnsEnv: 'sandbox' },
+  },
+  'notifications.removeNativePush': {},
+  'notifications.nativePushStatus': {},
   'notifications.unsubscribePush': {
     body: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc' },
   },
@@ -152,6 +157,23 @@ export const fixtures: Record<string, RouteFixture> = {
   'profiles.deleteOverride': { params: OVERRIDE },
   'profiles.resolved': { params: P },
   'auth.me': {},
+  'client.events': {
+    body: {
+      events: [
+        {
+          name: 'app.start',
+          at: 0,
+          platform: 'ios',
+          osMajor: 18,
+          appVersion: '1.0.0',
+          buildId: '0123456789ab',
+          coldStartMs: 900,
+          sample: 10,
+        },
+      ],
+    },
+    passStatus: 202,
+  },
   'auth.sign_out': {},
   'auth.sessions_list': {},
   'auth.sessions_revoke': { params: { sessionId: R1 }, passStatusFor: { mobile: 404 } },

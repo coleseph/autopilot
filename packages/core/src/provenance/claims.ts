@@ -216,7 +216,8 @@ function isUnsupportedName(
 ): boolean {
   if (LINKISH.test(raw)) return true;
   if (/^[A-Z][A-Z0-9&]+s?$/u.test(word) && /[A-Z].*[A-Z]/u.test(word)) return true; // acronym
-  if (/^\p{L}[\p{L}\p{N}-]*\.\p{L}[\p{L}\p{N}.-]*$/u.test(word)) return true; // product.name or domain
+  // product.name or domain; a leading digit ("3d.js") is still a name
+  if (/^[\p{L}\p{N}][\p{L}\p{N}-]*\.\p{L}[\p{L}\p{N}.-]*$/u.test(word)) return true;
   if (!/^\p{Lu}/u.test(word)) return false;
   if (!startsSentence) return true;
   return !COMMON_INITIAL.has(lower) && !ORDINARY_SUFFIX.test(lower);
@@ -293,13 +294,64 @@ const IRREGULAR_PAST = new Set(
   ),
 );
 
-const PRESENT_HISTORY = new Set(['am', 'currently', 'join', 'joined']);
+const PRESENT_HISTORY = new Set(['am', 'currently', 'joined']);
+/** First-person possessives and objects: with the entity they claim a tie to it ("my days at"). */
+const FIRST_PERSON = new Set(['my', 'our', 'me', 'us', 'mine', 'ours']);
+/**
+ * Nouns and verbs of past or returning work. They block on their own, so an attitude word ("inspired
+ * by my time at", "excited to rejoin") never hides a history claim.
+ */
+const HISTORY_WORDS = new Set(
+  'time years tenure internship intern stint alumni alumnus alumna former formerly previously rejoin return returning back again'.split(
+    ' ',
+  ),
+);
+
+/**
+ * Words ending in -ed that say how the writer feels, not what happened. One is not a past verb only
+ * when a preposition follows it ("excited to", "interested in"); "excited Globex engineers" still is.
+ */
+const ATTITUDE = new Set(
+  'excited interested thrilled delighted pleased inspired motivated impressed intrigued energized'.split(
+    ' ',
+  ),
+);
+const ATTITUDE_NEXT = new Set(['to', 'by', 'about', 'in', 'with', 'for', 'at']);
+/** Words ending in -ed that are never past tense. */
+const NOT_PAST = new Set(['hundred', 'speed', 'embed', 'exceed', 'proceed', 'succeed', 'indeed']);
+
+function pastByEnding(w: string, next: string | undefined): boolean {
+  if (!w.endsWith('ed') || w.length <= 4 || NOT_PAST.has(w)) return false;
+  return !(ATTITUDE.has(w) && next !== undefined && ATTITUDE_NEXT.has(next));
+}
 const WORKING = new Set(['work', 'works', 'working']);
+
+/** Words that make the entity right after them a destination: "to Globex", "join Globex". */
+const DESTINATION = new Set(['to', 'join']);
+
+/**
+ * A first-person possessive or object in a sentence naming the entity claims a tie to it ("my days
+ * at Globex", "my experience from Globex", "I owe my career to Globex"), whatever the noun, unless
+ * the sentence is a wish ("to <verb>" before the first mention) and every mention of the entity is
+ * a destination ("excited to bring my skills to Globex").
+ */
+function claimsTie(words: readonly string[], named: readonly string[]): boolean {
+  if (!words.some((w) => FIRST_PERSON.has(w))) return false;
+  const heads = new Set(named.map((e) => /\p{L}+/u.exec(e)?.[0]));
+  const at = words.flatMap((w, i) => (heads.has(w) ? [i] : []));
+  // No mention found (an entity with no letter head): the tie stands, it fails safe.
+  if (at.length === 0 || at.some((i) => !DESTINATION.has(String(words[i - 1])))) return true;
+  // The wish form: a "to <verb>" (not "to my") before the destination word of the first mention.
+  const before = words.slice(0, (at[0] ?? 0) - 1);
+  return !before.some((w, i) => w === 'to' && !FIRST_PERSON.has(String(words[i + 1])));
+}
 
 /**
  * An allowed entity (the posting's company or job title) may be named, but a claim of past or
  * present work there needs a fact that names it: "I worked at Globex" is invented unless a cited
- * fact says so. Any past-tense verb in a sentence that names an unsupported allowed entity blocks.
+ * fact says so. Any past-tense verb or history word in a sentence that names an unsupported allowed
+ * entity blocks; an attitude word followed by a preposition ("excited to") and a few -ed words that
+ * are never past tense do not count.
  */
 function checkAllowedEntityUse(
   text: string,
@@ -315,12 +367,13 @@ function checkAllowedEntityUse(
   const history = words.some(
     (w, i) =>
       IRREGULAR_PAST.has(w) ||
-      (w.endsWith('ed') && w.length > 4) ||
+      pastByEnding(w, words[i + 1]) ||
       // Present-tense history ("I work at", "I am at", "currently") unless it is a wish ("to work").
       PRESENT_HISTORY.has(w) ||
-      (WORKING.has(w) && words[i - 1] !== 'to'),
+      HISTORY_WORDS.has(w) ||
+      ((WORKING.has(w) || w === 'join') && words[i - 1] !== 'to'),
   );
-  if (history) add('unsupported_claim', 'block', 'entity_history');
+  if (history || claimsTie(words, named)) add('unsupported_claim', 'block', 'entity_history');
 }
 
 /** All issues for one claim. Empty means the claim is fully supported. */

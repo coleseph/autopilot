@@ -1,0 +1,297 @@
+name: compat
+# T-815 (F-40): the previous release must run on the new schema. Deploys migrate first and then roll
+# the services, and a failed smoke test rolls the services back but never the schema, so for a while
+# (and after any rollback) the release that was running meets the newer database. docs/design/T-815.md.
+# The targets are the PR's base plus the newest successful deployment of dev, staging and prod.
+#   compat-static    a catalog diff of the old and new schema; breaking changes need a `-- @contract`
+#                    line naming a release that is deployed everywhere (tools/deploy/compat.ts)
+#   compat-suite     each target's own integration tests, on the PR's migrations
+#   rollback-rehearsal  the oldest target's API and workers on the new schema, journey steps 1 to 5
+# PRs reach it as a reusable-workflow job of ci.yml, so `ci-ok` waits for it, and it does the work only
+# when migrations, the schema or this check changed. It also runs nightly against main. A failed nightly run opens or updates
+# one issue, and the next green run closes it (tools/ci/scheduled-issue.sh).
+on:
+  workflow_call:
+  schedule:
+    - cron: '47 4 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: compat-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  targets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      run: ${{ steps.changed.outputs.run }}
+      targets: ${{ steps.resolve.outputs.targets }}
+      oldest: ${{ steps.resolve.outputs.oldest }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Did migrations change?
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          # A PR compares with its base, a merge queue with its base, a push to main with the commit before it.
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          # Nightly and manual runs always check; so does any event with no usable base (a new branch).
+          if [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ] || [ -z "$BASE" ] \
+            || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2> /dev/null; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed="$(git diff --name-only "$BASE" HEAD)"
+          if printf '%s\n' "$changed" | grep -qE '^(packages/db/(migrations|src/schema)/|tools/deploy/(compat|catalog)|\.github/workflows/compat\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No migration or schema change; nothing to check."
+          fi
+      - name: Resolve the releases that can meet the new schema
+        id: resolve
+        if: steps.changed.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
+        run: |
+          targets=$(node --experimental-strip-types tools/deploy/compat-main.ts targets)
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          # The oldest target by commit time is the likeliest rollback; the rehearsal runs that one.
+          oldest=$(echo "$targets" | jq -r '.[]' | xargs git log --no-walk --format='%ct %H' | sort -n | head -1 | cut -d' ' -f2)
+          echo "oldest=$oldest" >> "$GITHUB_OUTPUT"
+          echo "targets: $targets (oldest $oldest)"
+
+  compat-static:
+    needs: targets
+    if: ${{ needs.targets.outputs.run == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+        env:
+          POSTGRES_USER: autopilot
+          POSTGRES_PASSWORD: autopilot
+          POSTGRES_DB: autopilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U autopilot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 registry-1.docker.io:443 ghcr.io:443 pkg-containers.githubusercontent.com:443 production.cloudflare.docker.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Check out every target's migrations
+        env:
+          TARGETS: ${{ needs.targets.outputs.targets }}
+        run: |
+          for sha in $(echo "$TARGETS" | jq -r '.[]'); do
+            git worktree add --detach "/tmp/compat/$sha" "$sha"
+          done
+      - name: Catalog diff against every target
+        env:
+          TARGETS: ${{ needs.targets.outputs.targets }}
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          # Roles are per server: start each folder's database from no autopilot_* roles.
+          COMPAT_RESET_ROLES: '1'
+        run: >-
+          node --experimental-strip-types tools/deploy/compat-main.ts diff
+          --new packages/db/migrations --targets-dir /tmp/compat --targets "$TARGETS"
+
+  compat-suite:
+    needs: targets
+    if: ${{ needs.targets.outputs.run == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.targets.outputs.targets) }}
+        # Two shards per target keep each near five minutes (the whole list is about ten).
+        shard: [1, 2]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+        env:
+          POSTGRES_USER: autopilot
+          POSTGRES_PASSWORD: autopilot
+          POSTGRES_DB: autopilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U autopilot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      valkey:
+        image: ghcr.io/valkey-io/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 registry-1.docker.io:443 ghcr.io:443 pkg-containers.githubusercontent.com:443 production.cloudflare.docker.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      # The old release's code and tests, on this PR's migrations: the old test helper migrates every
+      # test database from its own migrations folder, so overwriting that folder is the whole hook.
+      - name: Old release on the new migrations
+        env:
+          TARGET: ${{ matrix.target }}
+          SHARD: ${{ matrix.shard }}
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          VALKEY_URL: redis://localhost:6379/9
+          CI: 'true'
+        run: |
+          git worktree add --detach /tmp/old "$TARGET"
+          files=$(node --experimental-strip-types tools/deploy/compat-main.ts suite-files --root /tmp/old --fallback .)
+          rm -rf /tmp/old/packages/db/migrations
+          cp -r packages/db/migrations /tmp/old/packages/db/migrations
+          cd /tmp/old
+          pnpm install --frozen-lockfile --ignore-scripts
+          echo "$files" | xargs pnpm exec vitest run --project integration --shard="$SHARD/2"
+
+  rollback-rehearsal:
+    needs: targets
+    if: ${{ needs.targets.outputs.run == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+        env:
+          POSTGRES_USER: autopilot
+          POSTGRES_PASSWORD: autopilot
+          POSTGRES_DB: autopilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U autopilot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      valkey:
+        image: ghcr.io/valkey-io/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 registry-1.docker.io:443 ghcr.io:443 pkg-containers.githubusercontent.com:443 production.cloudflare.docker.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      # The oldest target's own system harness (its API, general, privacy and gmail workers) on a
+      # database migrated with this PR's migrations, through journey steps 1 to 5. Step 6 onwards
+      # (extension, Gmail, closure) touches no schema path steps 1 to 5 miss.
+      - name: Previous release on the new schema, journey steps 1 to 5
+        env:
+          OLDEST: ${{ needs.targets.outputs.oldest }}
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          VALKEY_URL: redis://localhost:6379/9
+          CI: 'true'
+          SYSTEM_TEST_VERBOSE: '1'
+          HTTP_PROXY: http://127.0.0.1:9
+          HTTPS_PROXY: http://127.0.0.1:9
+          NO_PROXY: 127.0.0.1,localhost,::1
+        run: |
+          git worktree add --detach /tmp/old "$OLDEST"
+          if [ ! -f /tmp/old/tools/system-test/journey.system.test.ts ]; then
+            echo "The oldest target ($OLDEST) predates the system harness; nothing to rehearse."; exit 0
+          fi
+          rm -rf /tmp/old/packages/db/migrations
+          cp -r packages/db/migrations /tmp/old/packages/db/migrations
+          cd /tmp/old
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm test:system tools/system-test/journey.system.test.ts -t '\b[1-5]\. '
+
+  # The one job ci-ok needs: a skipped job (no migration change) counts as passing, a failed one does not.
+  compat:
+    if: ${{ always() }}
+    needs: [targets, compat-static, compat-suite, rollback-rehearsal]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every compatibility job passed or had nothing to do
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -c 'map_values(.result)'
+          if echo "$NEEDS" | jq -r '.[].result' | grep -qvxE 'success|skipped'; then exit 1; fi
+          test "$(echo "$NEEDS" | jq -r '.targets.result')" = success
+
+  # A failed nightly run opens or updates one issue; the next green run closes it.
+  report:
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    needs: compat
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open, update or close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.compat.result }}
+        run: bash tools/ci/scheduled-issue.sh "nightly compatibility check" "$RESULT"

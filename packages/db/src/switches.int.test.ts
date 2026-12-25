@@ -240,4 +240,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
     );
     await expect(readMin()).rejects.toThrow('bad extension.min_version');
   });
+
+  it('T-934: the native push kill switch is an allowlisted switch, audited like the others', async () => {
+    await withOpsTx(odb, ops, (tx) =>
+      setGlobalSwitch(tx, {
+        key: 'notify.native_push.kill',
+        on: true,
+        actor: staff,
+        traceId: testTraceOrigin().traceId,
+      }),
+    );
+    expect(await read(['notify.native_push.kill'])).toBe(true);
+    const rows = await tdb.pool.query(
+      "SELECT action, target_id FROM audit_events WHERE target_id LIKE 'notify.native_push.kill=%'",
+    );
+    expect(rows.rows).toEqual([{ action: 'ops.switch', target_id: 'notify.native_push.kill=on' }]);
+  });
 });

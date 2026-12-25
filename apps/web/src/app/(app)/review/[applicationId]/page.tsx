@@ -1,6 +1,9 @@
+import { HANDOFF_DESKTOP, HANDOFF_PHONE } from '@autopilot/app-client/review';
 import { ActionForm, Badge, Card, ErrorState, PageHeader, Textarea } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { TurnOnAi } from '../../../../components/turn-on-ai.js';
+import { getSession } from '../../../../lib/session.js';
 import { ReviewUnavailableError, getReviewSource } from '../../../../review/source.js';
 import {
   MAX_BULLET_CHARS,
@@ -20,11 +23,6 @@ export const metadata: Metadata = { title: 'Review application' };
 export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-/** After approving at phone width: where to submit (T-732 §5). */
-const HANDOFF_PHONE =
-  "Open Autopilot in Chrome on your computer to submit. It's at the top of your list.";
-const HANDOFF_DESKTOP = 'It will open in the extension for you to submit.';
 
 interface Props {
   readonly params: Promise<{ applicationId: string }>;
@@ -264,7 +262,15 @@ export default async function ReviewPage({ params }: Props) {
   try {
     const data = await getReviewSource().load(applicationId);
     if (!data) notFound();
-    return <ReviewBody view={buildReviewView(data)} />;
+    const aiAllowed = (await getSession())?.aiAllowed === true;
+    return (
+      <>
+        {aiAllowed ? null : (
+          <TurnOnAi what="New tailored resumes and cover letters are not written while AI is off. This draft can still be reviewed." />
+        )}
+        <ReviewBody view={buildReviewView(data)} />
+      </>
+    );
   } catch (err) {
     if (!(err instanceof ReviewUnavailableError)) throw err;
     return (

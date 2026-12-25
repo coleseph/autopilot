@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import {
   DEV_CLEARTEXT_HOSTS,
+  E2E_CLEARTEXT_HOSTS,
   NSC_RESOURCE,
   networkSecurityConfigXml,
 } from '../../apps/mobile/plugins/with-device-privacy/index.ts';
@@ -26,7 +27,9 @@ interface Introspected {
   };
 }
 
-async function introspect(variant: 'dev' | 'staging' | 'prod'): Promise<Introspected> {
+async function introspect(variant: 'dev' | 'staging' | 'prod' | 'e2e'): Promise<Introspected> {
+  // The e2e build must point at the fake API on the host machine (T-908).
+  const origin = variant === 'e2e' ? 'http://10.0.2.2:4310' : undefined;
   const { stdout } = await run(
     'pnpm',
     ['exec', 'expo', 'config', '--type', 'introspect', '--json'],
@@ -37,8 +40,10 @@ async function introspect(variant: 'dev' | 'staging' | 'prod'): Promise<Introspe
         PATH: process.env['PATH'] ?? '',
         HOME: process.env['HOME'] ?? '',
         APP_VARIANT: variant,
-        API_ORIGIN: 'https://api.example.test',
-        WEB_ORIGIN: 'https://app.example.test',
+        API_ORIGIN: origin ?? 'https://api.example.test',
+        WEB_ORIGIN: origin ?? 'https://app.example.test',
+        // A prod build takes its version from the release tag (T-939).
+        ...(variant === 'prod' ? { APP_VERSION: '1.4.2', APP_BUILD_NUMBER: '1040203' } : {}),
         EXPO_OFFLINE: '1',
         EXPO_NO_TELEMETRY: '1',
       },
@@ -47,7 +52,12 @@ async function introspect(variant: 'dev' | 'staging' | 'prod'): Promise<Introspe
   return JSON.parse(stdout) as Introspected;
 }
 
-const resolved = Promise.all([introspect('dev'), introspect('staging'), introspect('prod')]);
+const resolved = Promise.all([
+  introspect('dev'),
+  introspect('staging'),
+  introspect('prod'),
+  introspect('e2e'),
+]);
 const application = (c: Introspected) =>
   c._internal.modResults.android.manifest.manifest.application[0]?.$ ?? {};
 const plist = (c: Introspected) => c._internal.modResults.ios.infoPlist;
@@ -86,6 +96,24 @@ describe('T-911 device privacy build config', () => {
     const hosts = [...xml.matchAll(/<domain [^>]*>([^<]+)<\/domain>/gu)].map((m) => m[1]);
     expect(hosts).toEqual([...DEV_CLEARTEXT_HOSTS]);
   });
+
+  it(
+    'e2e may reach the fake API on the host only, over Android',
+    { timeout: 120_000 },
+    async () => {
+      const [, , , e2e] = await resolved;
+      expect(application(e2e)).toMatchObject({
+        'android:usesCleartextTraffic': 'false',
+        'android:networkSecurityConfig': `@xml/${NSC_RESOURCE}`,
+      });
+      expect(plist(e2e)).not.toHaveProperty('NSAppTransportSecurity');
+      const xml = networkSecurityConfigXml('e2e');
+      const hosts = [...xml.matchAll(/<domain [^>]*>([^<]+)<\/domain>/gu)].map((m) => m[1]);
+      expect(hosts).toEqual([...E2E_CLEARTEXT_HOSTS]);
+      expect(xml.match(/cleartextTrafficPermitted="true"/gu)).toHaveLength(1);
+      expect(xml).not.toMatch(/includeSubdomains="true"|src="user"|debug-overrides/u);
+    },
+  );
 
   it('the release network security config trusts system CAs only, with no cleartext', () => {
     for (const variant of ['staging', 'prod'] as const) {

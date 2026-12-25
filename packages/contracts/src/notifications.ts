@@ -66,6 +66,55 @@ export const PushUnsubscribeBody = strict({
   endpoint: z.string().max(2048),
 });
 
+/**
+ * Native push (T-934, docs/design/T-934.md sections 1 and 5). A phone registers its APNs or FCM
+ * device token; the token is S2, so it is sealed and hashed server-side and never logged. The
+ * pairing comes from the bearer token, never from the body. In prod only `production` is accepted
+ * for APNs; the route checks that against its environment.
+ */
+export const NATIVE_PUSH_PROVIDERS = ['apns', 'fcm'] as const;
+export type NativePushProvider = (typeof NATIVE_PUSH_PROVIDERS)[number];
+
+export const NativePushRegisterBody = z.discriminatedUnion('provider', [
+  strict({
+    provider: z.literal('apns'),
+    token: z.string().regex(/^[0-9a-fA-F]{64,200}$/),
+    apnsEnv: z.enum(['sandbox', 'production']),
+  }),
+  strict({
+    provider: z.literal('fcm'),
+    token: z.string().regex(/^[A-Za-z0-9_:-]{100,4096}$/),
+  }),
+]);
+export type NativePushRegisterInput = z.infer<typeof NativePushRegisterBody>;
+
+/**
+ * The route's body: a route body must be one object, so the union's rules are applied as a
+ * refinement (apns needs `apnsEnv`, fcm refuses it, each token has its own shape). The service
+ * parses the result again with the union to narrow it.
+ */
+export const NativePushRouteBody = strict({
+  provider: z.enum(NATIVE_PUSH_PROVIDERS),
+  token: z.string().min(64).max(4096),
+  apnsEnv: z.enum(['sandbox', 'production']).optional(),
+}).refine((b) => NativePushRegisterBody.safeParse(b).success, { error: 'Invalid push token' });
+
+/**
+ * The only hosts the workers may reach for notifications: web push services (above) and, for native
+ * push, APNs, FCM and Google's token exchange for workload identity federation. Senders build their
+ * URLs from these constants, never from data.
+ */
+export const NOTIFY_EGRESS_HOSTS: readonly string[] = [
+  'api.push.apple.com',
+  'api.sandbox.push.apple.com',
+  'fcm.googleapis.com',
+  'sts.googleapis.com',
+  'iamcredentials.googleapis.com',
+];
+
+export const NativePushOk = strict({ ok: z.literal(true) });
+export const NativePushStatus = strict({ available: z.boolean(), registered: z.boolean() });
+
 export const PushSubscribed = strict({ id: z.uuid() });
 export const PushUnsubscribed = strict({ removed: z.boolean() });
 

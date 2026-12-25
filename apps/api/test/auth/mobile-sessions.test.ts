@@ -118,7 +118,7 @@ describe('T-906 session, device and deletion routes from a phone', () => {
     expect(errorCode(refused)).toBe('pending_deletion');
   });
 
-  it('CSRF stays required for web and is not asked of a phone (T-906 acceptance 2)', async () => {
+  it('CSRF stays required for web and is not asked of a phone (T-906 AC 2)', async () => {
     const stack = await makeStack();
     const { tokens, web } = await pairPhone(stack);
     const body = { name: 'From the phone' };

@@ -106,18 +106,37 @@ export function nextStep(
   return { do: 'halve', cars: train.cars.slice(0, Math.ceil(train.cars.length / 2)) };
 }
 
-/** Starts the tests that have not started and says how they stand. */
+/** How the newest run of a workflow on a commit stands. Undefined when there is none. */
+export function resultOf(workflow: string, sha: string): TestResult | undefined {
+  const run = github.runOf(workflow, sha);
+  if (run === undefined) return undefined;
+  if (run.status !== 'completed') return 'pending';
+  if (run.conclusion === 'success' || run.conclusion === 'cancelled') return run.conclusion;
+  return 'failure';
+}
+
+/**
+ * The run whose failed jobs deserve one more try: the cause is often a download that failed. Without
+ * it a pull request waits for a push, and a train is split, which costs everything on it a full round.
+ */
+export function failedOnce(workflow: string, sha: string): number | undefined {
+  if (resultOf(workflow, sha) !== 'failure') return undefined;
+  const run = github.runOf(workflow, sha);
+  return run?.run_attempt === 1 ? run.id : undefined;
+}
+
+/** Starts the tests that have not started, or failed only once, and says how they stand. */
 export function testTrain(sha: string): TestResult {
   return combine(
     TESTS.map((w) => {
-      const run = github.runOf(w, sha);
-      if (run === undefined) {
-        github.dispatch(w, TRAIN);
+      const again = failedOnce(w, sha);
+      if (again !== undefined) {
+        github.rerun(again);
         return 'pending';
       }
-      if (run.status !== 'completed') return 'pending';
-      if (run.conclusion === 'success' || run.conclusion === 'cancelled') return run.conclusion;
-      return 'failure';
+      const result = resultOf(w, sha);
+      if (result === undefined) github.dispatch(w, TRAIN);
+      return result ?? 'pending';
     }),
   );
 }
@@ -131,17 +150,36 @@ export function dropTrain(train: Train): void {
   github.deleteBranch(TRAIN);
 }
 
+/**
+ * Main after `sha` lands on `onto` as one commit, made here only. Undefined when that conflicts. A pull
+ * request that holds another one's commits merges cleanly on the train, which keeps history, but not on
+ * main, which has the other as a single new commit. Then only a part of the train would land.
+ */
+function landedOn(onto: string, sha: string): string | undefined {
+  try {
+    const tree = git(['merge-tree', '--write-tree', onto, sha]).split('\n')[0] ?? '';
+    const who = ['-c', 'user.name=merge-queue', '-c', 'user.email=merge-queue@localhost'];
+    return git([...who, 'commit-tree', tree, '-p', onto, '-m', 'rehearsal']).trim();
+  } catch {
+    return undefined;
+  }
+}
+
 /** Puts `cars` on a new train and starts its tests. Returns those that fit together. */
 export function buildTrain(cars: readonly Car[], main: string, log: (l: string) => void): Car[] {
   github.createBranch(TRAIN, main);
   const on: Car[] = [];
   let head = main;
+  let landed = main;
   for (const c of cars.slice(0, MAX_CARS)) {
-    const merged = github.mergeInto(TRAIN, c.sha, carMessage(c));
-    if (merged === undefined) log(`#${c.number} wait: conflicts with one ahead of it in the train`);
+    const after = landedOn(landed, c.sha);
+    const merged = after === undefined ? undefined : github.mergeInto(TRAIN, c.sha, carMessage(c));
+    if (after === undefined || merged === undefined)
+      log(`#${c.number} wait: conflicts with one ahead of it in the train`);
     else {
       on.push(c);
       head = merged;
+      landed = after;
     }
   }
   if (on.length === 0) github.deleteBranch(TRAIN);

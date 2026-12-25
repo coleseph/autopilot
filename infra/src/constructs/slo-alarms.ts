@@ -14,6 +14,7 @@ import { Construct } from 'constructs';
 import {
   BURN_WINDOWS,
   EMF_NAMESPACE,
+  MOBILE_HEALTH,
   OPS_ALARMS,
   SLO,
   badMinutesAt,
@@ -208,6 +209,54 @@ export class SloAlarms extends Construct {
         description: `The web server answered ${String(OPS_ALARMS.webErrorRate * 100)}% or more of its requests with an error in each of ${String(OPS_ALARMS.webErrorRatePeriods)} periods of ${String(OPS_ALARMS.webErrorRatePeriodMinutes)} minutes`,
       },
     );
+    // T-936 §5: the phone's crash-free sessions and cold start, per platform. Below the minimum
+    // sessions a window counts as crash-free (1), so one crash on a quiet night never pages.
+    const crashFree = (platform: string, minutes: number, minSessions: number) =>
+      new cw.MathExpression({
+        expression: `IF(s >= ${String(minSessions)}, 1 - FILL(c, 0) / s, 1)`,
+        usingMetrics: {
+          c: emfMetric('mobile.crashes', { dims: { platform, crash_kind: 'js_fatal' }, minutes }),
+          s: emfMetric('mobile.sessions', { dims: { platform }, minutes }),
+        },
+        period: Duration.minutes(minutes),
+        label: `${platform} crash-free sessions`,
+      });
+    for (const platform of MOBILE_HEALTH.platforms) {
+      alarm(
+        `mobile-crash-loop-${platform}`,
+        crashFree(platform, MOBILE_HEALTH.crashLoopMinutes, MOBILE_HEALTH.crashLoopMinSessions),
+        {
+          threshold: MOBILE_HEALTH.crashLoopBelow,
+          operator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+          description: `Page: ${platform} crash-free sessions are under ${String(MOBILE_HEALTH.crashLoopBelow * 100)}% over ${String(MOBILE_HEALTH.crashLoopMinutes)} minutes (at least ${String(MOBILE_HEALTH.crashLoopMinSessions)} sessions)`,
+        },
+      );
+      alarm(
+        `mobile-crash-free-${platform}`,
+        crashFree(platform, MOBILE_HEALTH.crashFreeMinutes, MOBILE_HEALTH.crashFreeMinSessions),
+        {
+          threshold: MOBILE_HEALTH.crashFreeTarget,
+          operator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+          description: `Ticket: ${platform} crash-free sessions are under ${String(MOBILE_HEALTH.crashFreeTarget * 100)}% over 24 hours (at least ${String(MOBILE_HEALTH.crashFreeMinSessions)} sessions)`,
+        },
+      );
+      alarm(
+        `mobile-cold-start-${platform}`,
+        emfMetric('mobile.cold_start', {
+          dims: { platform },
+          statistic: 'p95',
+          minutes: MOBILE_HEALTH.coldStartPeriodMinutes,
+        }),
+        {
+          threshold: MOBILE_HEALTH.coldStartP95Ms,
+          periods: MOBILE_HEALTH.coldStartPeriods,
+          datapoints: MOBILE_HEALTH.coldStartDatapoints,
+          operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+          description: `Ticket: ${platform} cold start p95 is over ${String(MOBILE_HEALTH.coldStartP95Ms)} ms in ${String(MOBILE_HEALTH.coldStartDatapoints)} of ${String(MOBILE_HEALTH.coldStartPeriods)} hours`,
+        },
+      );
+    }
+
     // §5.2 latency SLOs: p95 over target in 3 of 5 one-minute periods (no burn rate).
     for (const [cls, target] of [
       ['standard', SLO.latencyStandardMs],

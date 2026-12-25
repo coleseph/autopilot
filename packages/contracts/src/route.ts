@@ -13,6 +13,7 @@ export type RateClass =
   | 'render'
   | 'report'
   | 'csp'
+  | 'client_events'
   | 'none';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 

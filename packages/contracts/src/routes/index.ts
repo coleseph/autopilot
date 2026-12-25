@@ -85,6 +85,7 @@ import {
 import { needsYouList, needsYouResolve } from './needs-you';
 import { postingsReport } from './postings';
 import { cspReport } from './csp';
+import { clientEvents } from './client-events';
 import { queueAccept, queueList, queueSkip } from './queue';
 import { billingCheckout, billingGet, billingPortal, billingStripeWebhook } from './billing';
 import { openapiDoc } from './openapi';
@@ -150,6 +151,9 @@ import {
   notificationsSubscribePush,
   notificationsUnsubscribePush,
   notificationsVapidKey,
+  notificationsRegisterNativePush,
+  notificationsRemoveNativePush,
+  notificationsNativePushStatus,
 } from './notifications';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
 
@@ -234,6 +238,7 @@ export const routes = {
   'stories.hide': storiesHide,
   'postings.report': postingsReport,
   'csp.report': cspReport,
+  'client.events': clientEvents,
   'queue.list': queueList,
   'queue.accept': queueAccept,
   'queue.skip': queueSkip,
@@ -246,6 +251,9 @@ export const routes = {
   'notifications.getPrefs': notificationsGetPrefs,
   'notifications.setPrefs': notificationsSetPrefs,
   'notifications.vapidKey': notificationsVapidKey,
+  'notifications.registerNativePush': notificationsRegisterNativePush,
+  'notifications.removeNativePush': notificationsRemoveNativePush,
+  'notifications.nativePushStatus': notificationsNativePushStatus,
   'aiConsent.get': aiConsentGet,
   'aiConsent.put': aiConsentPut,
   'aiConsent.withdraw': aiConsentWithdraw,
