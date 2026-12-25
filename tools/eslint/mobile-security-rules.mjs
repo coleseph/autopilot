@@ -45,6 +45,9 @@ export const MOBILE_GUARDED_SYNTAX = [
 export const MOBILE_SENSITIVE_SCREENS = [
   'apps/mobile/src/app/(app)/self-id/**',
   'apps/mobile/src/app/(app)/answers/**',
+  // Where the screens and their routes are (T-923).
+  'apps/mobile/src/answers/**',
+  'apps/mobile/src/app/(tabs)/more/answers/**',
 ];
 
 export const MOBILE_TEXT_INPUT_PATH = {
