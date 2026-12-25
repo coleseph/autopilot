@@ -99,6 +99,7 @@ export function transitionStep(
           if (row.lastEvent?.event === input.event && row.lastEvent.actor === actor) {
             return { kind: 'already_applied', to: row.state };
           }
+          let to: ApplicationState;
           try {
             const applied = await applyTransition(tx, {
               applicationId: input.applicationId,
@@ -107,13 +108,15 @@ export function transitionStep(
               ...(input.reason ? { reason: input.reason } : {}),
               trace: currentOrigin(),
             });
-            await input.withTransition?.(tx);
-            return { kind: 'applied', to: applied.to };
+            to = applied.to;
           } catch (err) {
             if (err instanceof InvalidTransitionError)
               return { kind: 'not_applicable', state: row.state };
             throw err;
           }
+          // Outside the try: only applyTransition's own refusal means "no longer applies".
+          await input.withTransition?.(tx);
+          return { kind: 'applied', to };
         },
       ),
     { retry: { maxAttempts: 3 } },

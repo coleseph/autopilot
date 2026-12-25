@@ -406,6 +406,28 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
     expect(await events(id)).toEqual(['start_draft', 'withdraw']);
   });
 
+  it('a withdraw before a failed draft raises no item: the run ends quietly', async () => {
+    const id = await newApp('one_tap', approvedProfile);
+    script = {
+      tailor: async () => {
+        await tdb.pool.query(
+          `BEGIN; SELECT set_config('app.state_transition', '${id}', true);
+           UPDATE applications SET state = 'withdrawn' WHERE id = '${id}';
+           INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor)
+           VALUES ('${user}', '${id}', 'drafting', 'withdrawn', 'withdraw', 'user:${user}'); COMMIT;`,
+        );
+        return { kind: 'needs_you', reason: 'over_budget' };
+      },
+      cover: okCover,
+    };
+    expect(await run(id)).toEqual({ kind: 'ended', at: 'raise_needs_you', state: 'withdrawn' });
+    expect(await events(id)).toEqual(['start_draft', 'withdraw']);
+    expect(
+      await q('SELECT id FROM needs_you_items WHERE application_id = $1', [id]),
+      'no item for a withdrawn application',
+    ).toEqual([]);
+  });
+
   it('a replayed run with the same id writes nothing twice (AC 2)', async () => {
     script = { tailor: okTailor, cover: okCover };
     const id = await newApp('one_tap', approvedProfile);
