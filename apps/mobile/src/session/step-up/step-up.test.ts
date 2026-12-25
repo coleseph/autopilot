@@ -46,8 +46,8 @@ describe('T-913 step-up on the phone', () => {
     expect(MOBILE_STEP_UP_ROUTES.length).toBeGreaterThan(0);
   });
 
-  describe.each(MOBILE_STEP_UP_ROUTES.map((r) => [r.id]))('%s', (id) => {
-    it('asks, runs the browser step-up, and resumes the same action once with the grant', async () => {
+  describe.each(MOBILE_STEP_UP_ROUTES.map((r) => [r.id]))('T-913, AC 1: %s', (id) => {
+    it('T-913, AC 2: asks, runs the browser step-up, and resumes the same action once with the grant', async () => {
       const r = await signedIn();
       const stepUp = make(r);
       const pending = stepUp.perform(actionFor(r, id, `Label for ${id}`), 'screen-a');
@@ -64,7 +64,7 @@ describe('T-913 step-up on the phone', () => {
       expect(calls[1]?.url).toBe(calls[0]?.url);
     });
 
-    it('cancelling leaves everything unchanged: no browser result is used, no second call', async () => {
+    it('T-913, AC 3: cancelling leaves everything unchanged: no browser result is used, no second call', async () => {
       const r = await signedIn();
       const stepUp = make(r);
       const pending = stepUp.perform(actionFor(r, id), 'screen-a');
@@ -76,7 +76,7 @@ describe('T-913 step-up on the phone', () => {
       expect(r.api.grants).toHaveLength(0);
     });
 
-    it('changing the screen cancels it', async () => {
+    it('T-913, AC 2: changing the screen cancels it', async () => {
       const r = await signedIn();
       const stepUp = make(r);
       const pending = stepUp.perform(actionFor(r, id), 'screen-a');
@@ -90,7 +90,7 @@ describe('T-913 step-up on the phone', () => {
     });
   });
 
-  it('a screen change while the browser is open drops the grant unused', async () => {
+  it('T-913, AC 2: a screen change while the browser is open drops the grant unused', async () => {
     const r = await signedIn();
     const stepUp = make(r);
     const pending = stepUp.perform(actionFor(r, 'x'), 'screen-a');
