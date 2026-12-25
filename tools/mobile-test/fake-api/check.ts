@@ -45,12 +45,12 @@ export function issuesOf(error: z.ZodError): Violation['issues'] {
 }
 
 function queryObject(url: URL): Record<string, string | string[]> {
-  const out: Record<string, string | string[]> = {};
+  const out = new Map<string, string | string[]>();
   for (const key of new Set(url.searchParams.keys())) {
     const all = url.searchParams.getAll(key);
-    out[key] = all.length === 1 ? (all[0] ?? '') : all;
+    out.set(key, all.length === 1 ? (all[0] ?? '') : all);
   }
-  return out;
+  return Object.fromEntries(out);
 }
 
 function stop(

@@ -46,7 +46,7 @@ export type Handlers<S> = { [I in ContractId]?: Handler<I, S> };
 /** A bound scenario: a fresh state and one untyped function per contract id it answers. */
 export interface Scenario {
   readonly name: string;
-  start(): Record<string, (req: unknown) => unknown>;
+  start(): Map<string, (req: unknown) => unknown>;
 }
 
 /** Declares a scenario. `state` runs on every start and reset, so a flow always begins clean. */
@@ -59,12 +59,13 @@ export function defineScenario<S>(def: {
     name: def.name,
     start() {
       const state = def.state();
-      const bound: Record<string, (req: unknown) => unknown> = {};
+      const bound = new Map<string, (req: unknown) => unknown>();
       for (const [id, handler] of Object.entries(def.handlers)) {
-        bound[id] = (req) =>
+        bound.set(id, (req) =>
           typeof handler === 'function'
             ? (handler as (r: unknown, s: S) => unknown)(req, state)
-            : handler;
+            : handler,
+        );
       }
       return bound;
     },

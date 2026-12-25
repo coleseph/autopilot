@@ -39,8 +39,10 @@ async function readBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+/** Only a real HTTP status reaches `writeHead`, whatever a fixture or a code table produced. */
 function send(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { 'content-type': 'application/json' });
+  const safe = Number.isInteger(status) && status >= 200 && status <= 599 ? status : 500;
+  res.writeHead(safe, { 'content-type': 'application/json' });
   res.end(JSON.stringify(body));
 }
 
@@ -59,7 +61,7 @@ function envelope(code: ErrorCode, message: string, issues: Violation['issues'] 
 class Harness {
   violations: Violation[] = [];
   calls: CallRecord[] = [];
-  private bound: Record<string, (req: unknown) => unknown> = {};
+  private bound = new Map<string, (req: unknown) => unknown>();
   private active: string;
   private readonly byName: Map<string, Scenario>;
 
@@ -79,11 +81,12 @@ class Harness {
   reset(): void {
     this.violations = [];
     this.calls = [];
-    this.bound = this.byName.get(this.active)?.start() ?? {};
+    this.bound =
+      this.byName.get(this.active)?.start() ?? new Map<string, (req: unknown) => unknown>();
   }
 
   handler(id: string): ((req: unknown) => unknown) | undefined {
-    return this.bound[id];
+    return this.bound.get(id);
   }
 
   scenarioName(): string {

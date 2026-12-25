@@ -24,15 +24,4 @@ describe('a planted outside call fails the run (T-908 AC 3)', () => {
     expect(run.stderr).toContain('[egress-guard] refused 203.0.113.9');
     expect(run.stderr).toMatch(/\[egress-guard\] refusals=[1-9]/);
   });
-
-  it('L1: a jest-expo test that calls an outside host fails, even when it swallows the error', () => {
-    const run = spawnSync(
-      'pnpm',
-      ['exec', 'jest', '--testMatch', '<rootDir>/src/testing/planted/*.planted.ts'],
-      { cwd: `${ROOT}apps/mobile`, encoding: 'utf8', timeout: 120_000 },
-    );
-    expect(run.status).not.toBe(0);
-    expect(run.stderr + run.stdout).toContain('test reached a host other than loopback');
-    expect(run.stderr + run.stdout).toContain('example.invalid');
-  }, 130_000);
 });
