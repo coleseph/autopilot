@@ -23,6 +23,11 @@ export default function Index() {
           Experience
         </Link>
       ) : null}
+      {isFakeApiBuild() ? (
+        <Link href="/today" testID="home-today-link">
+          Today
+        </Link>
+      ) : null}
       {isSessionReady() && session?.signIn != null && session.view.state === 'signed_out' ? (
         <Pressable
           accessibilityRole="button"
