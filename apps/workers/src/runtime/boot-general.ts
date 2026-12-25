@@ -54,10 +54,12 @@ import {
   createPushTargetLoader,
   createSesEmailSender,
   createSqsQueue,
+  createNativeSenders,
   createWebPushSender,
   lazyPushTransport,
   loadVapid,
   parseAllowList,
+  pushRouter,
   restrictEmailSender,
   restrictPushTargets,
   type EventDeps,
@@ -330,6 +332,21 @@ function buildNotify(
     appOrigin: new URL(cfg.WEB_ORIGIN).origin,
     onMetric: count,
   });
+  const native = createNativeSenders({
+    deployed: !isLocalEnv(cfg.ENV),
+    secrets,
+    apnsSecretId: cfg.NOTIFY_APNS_SECRET_ID,
+    warn: (provider) => {
+      ctx.log.warn('native push is off for a provider', {
+        event: 'notify.native_push_off',
+        component: provider,
+      });
+    },
+  });
+  ctx.closers.push(() => {
+    native.close();
+    return Promise.resolve();
+  });
   const targets = createPushTargetLoader({
     data: ctx.data,
     kms,
@@ -341,7 +358,11 @@ function buildNotify(
   const notify: NotifyDeps = {
     data: ctx.data,
     email: restricted ? restrictEmailSender(ses, allow, count) : ses,
-    push: createWebPushSender(lazyPushTransport(() => loadVapid(secrets, vapidId))),
+    push: pushRouter({
+      webpush: createWebPushSender(lazyPushTransport(() => loadVapid(secrets, vapidId))),
+      ...(native.apns === undefined ? {} : { apns: native.apns }),
+      ...(native.fcm === undefined ? {} : { fcm: native.fcm }),
+    }),
     pushTargets: restricted ? restrictPushTargets(targets, allow, count) : targets,
     pushGone: createPushGone(ctx.data),
     notifyKeys: keys,
