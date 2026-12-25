@@ -92,6 +92,21 @@ allowed entity, history: Delighted to work with Globex again.: unsupported_claim
 allowed entity, history: Interested in Globex after years there.: claim_drift/warn/5 unsupported_claim/block/entity_history
 allowed entity, history: Pleased to be a former Globex engineer.: claim_drift/warn/4 unsupported_claim/block/entity_history
 allowed entity, history: Excited about my years at Globex.: claim_drift/warn/4 unsupported_claim/block/entity_history
+allowed entity, history: Inspired by my days at Globex.: unsupported_claim/block/entity_history
+allowed entity, history: Inspired by my Globex projects.: unsupported_claim/block/entity_history
+allowed entity, history: Excited about Globex since my role there.: claim_drift/warn/6 unsupported_claim/block/entity_history
+allowed entity, history: Excited about Globex, my old employer.: claim_drift/warn/5 unsupported_claim/block/entity_history
+allowed entity, history: Excited to my old Globex team.: unsupported_claim/block/entity_history
+allowed entity, history: My Globex badge, eager to grow.: unsupported_claim/block/increase claim_drift/warn/4 unsupported_claim/block/entity_history
+allowed entity, history: Globex is where our team grows.: unsupported_claim/block/increase unsupported_claim/block/entity_history
+allowed entity, history: Globex suits me.: unsupported_claim/block/entity_history
+allowed entity, history: Globex hosts us.: unsupported_claim/block/entity_history
+allowed entity, history: The Globex seat is mine.: unsupported_claim/block/entity_history
+allowed entity, history: The Globex badge is ours.: unsupported_claim/block/entity_history
+allowed entity, digits only: invented_number/block/1999 unsupported_claim/block/entity_history
+allowed entity, forward: Excited to join Globex.: ok
+allowed entity, forward: Excited to build search at Globex.: claim_drift/warn/4
+allowed entity, forward: Excited to bring my search skills to Globex.: claim_drift/warn/5
 allowed entity, excited to: ok
 allowed entity, excited by: ok
 allowed entity, excited about: ok

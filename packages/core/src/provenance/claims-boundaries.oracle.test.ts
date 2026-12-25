@@ -333,8 +333,33 @@ const CASES: readonly Case[] = [
     'Interested in Globex after years there.',
     'Pleased to be a former Globex engineer.',
     'Excited about my years at Globex.',
+    // A first-person possessive or object with the entity claims a tie to it, whatever the noun.
+    'Inspired by my days at Globex.',
+    'Inspired by my Globex projects.',
+    'Excited about Globex since my role there.',
+    'Excited about Globex, my old employer.',
+    'Excited to my old Globex team.',
+    'My Globex badge, eager to grow.',
+    'Globex is where our team grows.',
+    'Globex suits me.',
+    'Globex hosts us.',
+    'The Globex seat is mine.',
+    'The Globex badge is ours.',
   ].map((text): Case => [
     `allowed entity, history: ${text}`,
+    text,
+    ['f-tools'],
+    { allowedEntities: ['Globex'] },
+  ]),
+  // An entity with no letters still has the tie rule applied, never a crash.
+  ['allowed entity, digits only', 'My 1999 badge.', ['f-tools'], { allowedEntities: ['1999'] }],
+  // The forward-looking attitude form stays ok: "to <verb> ... <entity>".
+  ...[
+    'Excited to join Globex.',
+    'Excited to build search at Globex.',
+    'Excited to bring my search skills to Globex.',
+  ].map((text): Case => [
+    `allowed entity, forward: ${text}`,
     text,
     ['f-tools'],
     { allowedEntities: ['Globex'] },

@@ -294,7 +294,9 @@ const IRREGULAR_PAST = new Set(
   ),
 );
 
-const PRESENT_HISTORY = new Set(['am', 'currently', 'join', 'joined']);
+const PRESENT_HISTORY = new Set(['am', 'currently', 'joined']);
+/** First-person possessives and objects: with the entity they claim a tie to it ("my days at"). */
+const FIRST_PERSON = new Set(['my', 'our', 'me', 'us', 'mine', 'ours']);
 /**
  * Nouns and verbs of past or returning work. They block on their own, so an attitude word ("inspired
  * by my time at", "excited to rejoin") never hides a history claim.
@@ -325,6 +327,19 @@ function pastByEnding(w: string, next: string | undefined): boolean {
 const WORKING = new Set(['work', 'works', 'working']);
 
 /**
+ * A first-person possessive or object in a sentence naming the entity claims a tie to it ("my days
+ * at Globex", "Globex, my old employer"), whatever the noun, unless the entity follows the
+ * forward-looking "to <verb>" form ("excited to bring my skills to Globex").
+ */
+function claimsTie(words: readonly string[], named: readonly string[]): boolean {
+  if (!words.some((w) => FIRST_PERSON.has(w))) return false;
+  const heads = new Set(named.map((e) => /\p{L}+/u.exec(e)?.[0]));
+  const at = words.findIndex((w) => heads.has(w));
+  const toVerb = words.findIndex((w, i) => w === 'to' && !FIRST_PERSON.has(String(words[i + 1])));
+  return !(toVerb !== -1 && toVerb < at);
+}
+
+/**
  * An allowed entity (the posting's company or job title) may be named, but a claim of past or
  * present work there needs a fact that names it: "I worked at Globex" is invented unless a cited
  * fact says so. Any past-tense verb or history word in a sentence that names an unsupported allowed
@@ -349,9 +364,9 @@ function checkAllowedEntityUse(
       // Present-tense history ("I work at", "I am at", "currently") unless it is a wish ("to work").
       PRESENT_HISTORY.has(w) ||
       HISTORY_WORDS.has(w) ||
-      (WORKING.has(w) && words[i - 1] !== 'to'),
+      ((WORKING.has(w) || w === 'join') && words[i - 1] !== 'to'),
   );
-  if (history) add('unsupported_claim', 'block', 'entity_history');
+  if (history || claimsTie(words, named)) add('unsupported_claim', 'block', 'entity_history');
 }
 
 /** All issues for one claim. Empty means the claim is fully supported. */

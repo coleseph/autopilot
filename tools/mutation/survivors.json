@@ -381,6 +381,13 @@
     },
     {
       "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "EqualityOperator",
+      "original": "toVerb < at",
+      "reason": "Equivalent: toVerb and at index the same word only when the entity's first word is 'to', and no company or job title is.",
+      "replacement": "toVerb <= at"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
       "mutator": "Regex",
       "original": "/[^\\p{L}\\p{N}.&'-]+/u",
       "reason": "Equivalent: the variant without + only adds empty tokens, which are skipped as known (word === '') and keep the sentence state.",
