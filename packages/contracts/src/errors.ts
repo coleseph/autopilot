@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MobilePlatform } from './auth';
 
 export const ERROR_CODES = [
   'invalid_request',
@@ -96,6 +97,18 @@ export function compareExtensionVersions(a: string, b: string): number {
     if (d !== 0) return d;
   }
   return 0;
+}
+
+/**
+ * Headers the phone app sends on every API call: its own build version and its platform (T-914).
+ * The server refuses a phone build below the minimum an operator set for that platform
+ * (`mobile.min_version.<platform>`), with 426 `upgrade_required`. Like the extension's, this is the
+ * client's claim: it retires store builds, it does not stop a forged client (pairing revocation does).
+ */
+export const MOBILE_VERSION_HEADER = 'x-autopilot-app-version';
+export const MOBILE_PLATFORM_HEADER = 'x-autopilot-app-platform';
+export function isMobilePlatform(v: unknown): v is MobilePlatform {
+  return MobilePlatform.safeParse(v).success;
 }
 
 /**
