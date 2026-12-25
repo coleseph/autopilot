@@ -172,24 +172,6 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
               "Resource": "arn:aws:ssm:us-east-1:111111111111:parameter/autopilot/dev/deploy/*",
               "Sid": "LastGoodDigests",
             },
-            {
-              "Action": "s3:PutObject",
-              "Effect": "Allow",
-              "Resource": "arn:aws:s3:::autopilot-dev-mobile-symbols-111111111111/symbols/*",
-              "Sid": "MobileSymbolsPut",
-            },
-            {
-              "Action": "kms:GenerateDataKey",
-              "Condition": {
-                "StringEquals": {
-                  "kms:EncryptionContext:aws:s3:arn": "arn:aws:s3:::autopilot-dev-mobile-symbols-111111111111",
-                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": "arn:aws:kms:us-east-1:111111111111:key/*",
-              "Sid": "MobileSymbolsEncrypt",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -220,6 +202,80 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
         "Url": "https://token.actions.githubusercontent.com",
       },
       "Type": "AWS::IAM::OIDCProvider",
+    },
+    "MobileSymbolsUploadRoleDefaultPolicyF39AAB47": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:PutObject",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::autopilot-dev-mobile-symbols-111111111111/symbols/*",
+              "Sid": "MobileSymbolsPut",
+            },
+            {
+              "Action": "kms:GenerateDataKey",
+              "Condition": {
+                "StringEquals": {
+                  "kms:EncryptionContext:aws:s3:arn": "arn:aws:s3:::autopilot-dev-mobile-symbols-111111111111",
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "arn:aws:kms:us-east-1:111111111111:key/*",
+              "Sid": "MobileSymbolsEncrypt",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "MobileSymbolsUploadRoleDefaultPolicyF39AAB47",
+        "Roles": [
+          {
+            "Ref": "MobileSymbolsUploadRoleE1CB454D",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "MobileSymbolsUploadRoleE1CB454D": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                },
+                "StringLike": {
+                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:dev:ref:refs/tags/mobile-v*",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": {
+                  "Ref": "GithubOidc86785739",
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "GitHub Actions (coleseph/autopilot, environment dev) uploads phone release symbols",
+        "MaxSessionDuration": 3600,
+        "RoleName": "autopilot-dev-mobile-symbols-upload",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
     },
   },
   "Rules": {
@@ -15071,24 +15127,6 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
               "Resource": "arn:aws:ssm:us-east-1:222222222222:parameter/autopilot/prod/deploy/*",
               "Sid": "LastGoodDigests",
             },
-            {
-              "Action": "s3:PutObject",
-              "Effect": "Allow",
-              "Resource": "arn:aws:s3:::autopilot-prod-mobile-symbols-222222222222/symbols/*",
-              "Sid": "MobileSymbolsPut",
-            },
-            {
-              "Action": "kms:GenerateDataKey",
-              "Condition": {
-                "StringEquals": {
-                  "kms:EncryptionContext:aws:s3:arn": "arn:aws:s3:::autopilot-prod-mobile-symbols-222222222222",
-                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
-                },
-              },
-              "Effect": "Allow",
-              "Resource": "arn:aws:kms:us-east-1:222222222222:key/*",
-              "Sid": "MobileSymbolsEncrypt",
-            },
           ],
           "Version": "2012-10-17",
         },
@@ -15119,6 +15157,80 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
         "Url": "https://token.actions.githubusercontent.com",
       },
       "Type": "AWS::IAM::OIDCProvider",
+    },
+    "MobileSymbolsUploadRoleDefaultPolicyF39AAB47": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:PutObject",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::autopilot-prod-mobile-symbols-222222222222/symbols/*",
+              "Sid": "MobileSymbolsPut",
+            },
+            {
+              "Action": "kms:GenerateDataKey",
+              "Condition": {
+                "StringEquals": {
+                  "kms:EncryptionContext:aws:s3:arn": "arn:aws:s3:::autopilot-prod-mobile-symbols-222222222222",
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "arn:aws:kms:us-east-1:222222222222:key/*",
+              "Sid": "MobileSymbolsEncrypt",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "MobileSymbolsUploadRoleDefaultPolicyF39AAB47",
+        "Roles": [
+          {
+            "Ref": "MobileSymbolsUploadRoleE1CB454D",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "MobileSymbolsUploadRoleE1CB454D": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                },
+                "StringLike": {
+                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:prod:ref:refs/tags/mobile-v*",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": {
+                  "Ref": "GithubOidc86785739",
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "GitHub Actions (coleseph/autopilot, environment prod) uploads phone release symbols",
+        "MaxSessionDuration": 3600,
+        "RoleName": "autopilot-prod-mobile-symbols-upload",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
     },
   },
   "Rules": {

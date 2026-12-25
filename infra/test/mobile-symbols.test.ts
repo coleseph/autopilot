@@ -1,12 +1,13 @@
 /**
  * T-936 D7 (T-936 §5): the phone's symbols bucket is private, encrypted with the
- * object key, versioned, kept 400 days and written only by the deploy role under `symbols/`. No
+ * object key, versioned, kept 400 days and written only by a tag-scoped upload role under `symbols/`. No
  * platform role may read it; operators read it through SSO.
  */
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { RETENTION } from '../src/config.js';
-import { mobileSymbolsBucketName } from '../src/names.js';
+import { mobileSymbolsBucketName, mobileSymbolsUploadRoleName } from '../src/names.js';
+import { symbolsUploadSubject } from '../src/stacks/ci-stack.js';
 import { build, TEST_CONTEXT } from './helpers.js';
 
 const built = build();
@@ -55,18 +56,44 @@ describe.each(['dev', 'prod'] as const)('%s mobile symbols', { timeout: 60_000 }
       expect(JSON.stringify(platform.findResources(type)), type).not.toContain('MobileSymbols');
   });
 
-  it('the deploy role may only put under symbols/, and encrypt only through S3 for that bucket', () => {
-    const statements = (
-      Object.values(Template.fromStack(built.stacks[env].ci).findResources('AWS::IAM::Policy')) as {
-        Properties: { PolicyDocument: { Statement: Statement[] } };
-      }[]
-    ).flatMap((p) => p.Properties.PolicyDocument.Statement);
-    const touching = statements.filter((s) => JSON.stringify(s).includes(name));
-    expect(touching.map((s) => s.Sid).sort()).toEqual(['MobileSymbolsEncrypt', 'MobileSymbolsPut']);
-    const put = touching.find((s) => s.Sid === 'MobileSymbolsPut') as Statement;
+  it('only the tag-scoped upload role may put under symbols/, encrypting only through S3', () => {
+    const ci = Template.fromStack(built.stacks[env].ci);
+    const roles = ci.findResources('AWS::IAM::Role') as Record<
+      string,
+      { Properties: { RoleName: string; AssumeRolePolicyDocument: { Statement: Statement[] } } }
+    >;
+    const [uploadId, upload] = Object.entries(roles).find(
+      ([, r]) => r.Properties.RoleName === mobileSymbolsUploadRoleName(env),
+    ) ?? ['', undefined];
+    expect(upload).toBeDefined();
+    expect(upload?.Properties.AssumeRolePolicyDocument.Statement[0]?.Condition).toEqual({
+      StringEquals: { 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com' },
+      StringLike: { 'token.actions.githubusercontent.com:sub': symbolsUploadSubject(env) },
+    });
+    expect(symbolsUploadSubject(env)).toMatch(
+      /:environment:(dev|prod):ref:refs\/tags\/mobile-v\*$/u,
+    );
+    const policies = Object.values(ci.findResources('AWS::IAM::Policy')) as {
+      Properties: { Roles: { Ref: string }[]; PolicyDocument: { Statement: Statement[] } };
+    }[];
+    const touching = policies.flatMap((p) =>
+      p.Properties.PolicyDocument.Statement.filter((s) => JSON.stringify(s).includes(name)).map(
+        (s) => ({ s, roles: p.Properties.Roles.map((r) => r.Ref) }),
+      ),
+    );
+    // The deploy role (main-branch deploys) is granted nothing on the bucket.
+    for (const t of touching) expect(t.roles).toEqual([uploadId]);
+    const statements = policies
+      .filter((p) => p.Properties.Roles.some((r) => r.Ref === uploadId))
+      .flatMap((p) => p.Properties.PolicyDocument.Statement);
+    expect(statements.map((s) => s.Sid).sort()).toEqual([
+      'MobileSymbolsEncrypt',
+      'MobileSymbolsPut',
+    ]);
+    const put = statements.find((s) => s.Sid === 'MobileSymbolsPut') as Statement;
     expect(list(put.Action)).toEqual(['s3:PutObject']);
     expect(list(put.Resource)).toEqual([`arn:aws:s3:::${name}/symbols/*`]);
-    const enc = touching.find((s) => s.Sid === 'MobileSymbolsEncrypt') as Statement;
+    const enc = statements.find((s) => s.Sid === 'MobileSymbolsEncrypt') as Statement;
     expect(list(enc.Action)).toEqual(['kms:GenerateDataKey']);
     expect(enc.Condition).toEqual({
       StringEquals: {
@@ -74,7 +101,5 @@ describe.each(['dev', 'prod'] as const)('%s mobile symbols', { timeout: 60_000 }
         'kms:EncryptionContext:aws:s3:arn': `arn:aws:s3:::${name}`,
       },
     });
-    for (const s of statements)
-      for (const a of list(s.Action)) expect(a, a).not.toMatch(/^s3:(Get|List|Delete)/);
   });
 });

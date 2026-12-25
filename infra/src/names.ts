@@ -16,5 +16,8 @@ export const deployRoleName = (env: string): string => `autopilot-${env}-github-
 /** T-936 D7: the phone app's private symbols (source maps, dSYMs, R8 mappings). Named so CI can grant it. */
 export const mobileSymbolsBucketName = (env: string, account: string): string =>
   `autopilot-${env}-mobile-symbols-${account}`;
-/** The only prefix the deploy role may write under: `symbols/<buildId>/...`. */
+/** The phone release workflow's role (T-936 D7), separate from the deploy role. */
+export const mobileSymbolsUploadRoleName = (env: string): string =>
+  `autopilot-${env}-mobile-symbols-upload`;
+/** The only prefix the upload role may write under: `symbols/<buildId>/...`. */
 export const MOBILE_SYMBOLS_PREFIX = 'symbols/';

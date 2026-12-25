@@ -293,6 +293,17 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
         `arn:aws:cloudformation:${c.region}:${c.account}:stack/Autopilot-${c.envName}-platform/*`,
       ),
       res(`arn:aws:ssm:${c.region}:${c.account}:parameter/autopilot/${c.envName}/deploy/*`),
+      // Promotion decrypts the previous registry's image layers through ECR only (kms:ViaService); the
+      // key id is unknown here, so the resource is every key of that account in this region.
+      ...(c.previousAccount === undefined
+        ? []
+        : [res(`arn:aws:kms:${c.region}:${c.previousAccount}:key/*`)]),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'MobileSymbolsUploadRole',
+    ids: (c) => [
       // T-936 D7: put-only under symbols/ of the phone's symbols bucket; the object key holds the build id.
       res(
         `arn:aws:s3:::${mobileSymbolsBucketName(c.envName, c.account)}/${MOBILE_SYMBOLS_PREFIX}*`,
@@ -300,11 +311,6 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       // Encrypts those uploads only through S3 for that bucket (kms:ViaService and the encryption
       // context); the object key id is in the platform stack, so the resource is the account's keys.
       res(`arn:aws:kms:${c.region}:${c.account}:key/*`),
-      // Promotion decrypts the previous registry's image layers through ECR only (kms:ViaService); the
-      // key id is unknown here, so the resource is every key of that account in this region.
-      ...(c.previousAccount === undefined
-        ? []
-        : [res(`arn:aws:kms:${c.region}:${c.previousAccount}:key/*`)]),
     ],
     reason: RESOURCE_SCOPED,
   },

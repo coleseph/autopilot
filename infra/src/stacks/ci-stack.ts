@@ -11,6 +11,7 @@ import {
   migrateLogGroupName,
   MOBILE_SYMBOLS_PREFIX,
   mobileSymbolsBucketName,
+  mobileSymbolsUploadRoleName,
   platformStackName,
 } from '../names.js';
 import { taskRoleName } from '../org-guardrails.js';
@@ -28,6 +29,15 @@ export interface CiStackProps extends StackProps {
 const GITHUB_OIDC_HOST = 'token.actions.githubusercontent.com';
 
 /** OIDC `sub` for a deploy job in `environment` running on refs/heads/main. */
+/**
+ * OIDC `sub` pattern for the phone release workflow (T-939) in `environment`: only a release tag
+ * (`mobile-v<semver>`). The environment's deployment rule limits which tags may use it, and the
+ * tag ruleset limits who may push one (docs/runbooks/mobile-health.md).
+ */
+export function symbolsUploadSubject(environment: string): string {
+  return `repo:${GITHUB_REPO}:environment:${environment}:ref:refs/tags/mobile-v*`;
+}
+
 export function deploySubject(environment: string): string {
   return `repo:${GITHUB_REPO}:environment:${environment}:ref:refs/heads/main`;
 }
@@ -43,6 +53,8 @@ const CDK_QUALIFIER = 'hnb659fds';
  */
 export class CiStack extends Stack {
   public readonly deployRole: iam.Role;
+  /** T-936 D7: the phone release workflow's only AWS identity: put symbols, nothing else. */
+  public readonly symbolsUploadRole: iam.Role;
 
   constructor(scope: Construct, id: string, props: CiStackProps) {
     super(scope, id, props);
@@ -87,24 +99,34 @@ export class CiStack extends Stack {
     // platform role carries; ECS's infrastructure role is the only reader).
     ServiceConnectTls.denySecretRead(this, 'DenyServiceConnectTlsKeys', this.deployRole);
     this.grantPipeline(config.name);
+    this.symbolsUploadRole = new iam.Role(this, 'MobileSymbolsUploadRole', {
+      roleName: mobileSymbolsUploadRoleName(config.name),
+      description: `GitHub Actions (${GITHUB_REPO}, environment ${config.name}) uploads phone release symbols`,
+      maxSessionDuration: Duration.hours(1),
+      assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
+        StringEquals: { [`${GITHUB_OIDC_HOST}:aud`]: 'sts.amazonaws.com' },
+        StringLike: { [`${GITHUB_OIDC_HOST}:sub`]: symbolsUploadSubject(config.name) },
+      }),
+    });
     this.grantSymbolsUpload(config.name);
     if (props.promoteFrom !== undefined) this.grantPromotion(props.promoteFrom);
   }
 
   /**
    * T-936 D7: the release workflow (T-939) uploads a build's symbols under `symbols/<buildId>/`.
-   * Put only: no read, list or delete, and the key is usable only through S3 for this bucket.
+   * Put only: no read, list or delete, and the key is usable only through S3 for this bucket. The
+   * deploy role gets none of this: a main-branch deploy never writes symbols.
    */
   private grantSymbolsUpload(env: string): void {
     const bucketArn = `arn:aws:s3:::${mobileSymbolsBucketName(env, this.account || Aws.ACCOUNT_ID)}`;
-    this.deployRole.addToPolicy(
+    this.symbolsUploadRole.addToPolicy(
       new iam.PolicyStatement({
         sid: 'MobileSymbolsPut',
         actions: ['s3:PutObject'],
         resources: [`${bucketArn}/${MOBILE_SYMBOLS_PREFIX}*`],
       }),
     );
-    this.deployRole.addToPolicy(
+    this.symbolsUploadRole.addToPolicy(
       new iam.PolicyStatement({
         sid: 'MobileSymbolsEncrypt',
         actions: ['kms:GenerateDataKey'],
