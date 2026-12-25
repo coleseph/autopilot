@@ -6,7 +6,8 @@
  * the disk), shown by `SensitiveValue` (blocked from screenshots, hidden after two minutes or when
  * the app leaves the foreground) and dropped from memory when it hides again.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import {
   NOTICE_TEXT,
   OPTIONS_CHANGED_TEXT,
@@ -127,6 +128,15 @@ function useSelfId() {
   const [shown, setShown] = useState<Shown | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [last, setLast] = useState<'save' | 'reveal'>('save');
+  // Choices not yet saved leave memory when the app leaves the foreground (second review of #733).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') setPicks({});
+    });
+    return () => {
+      sub.remove();
+    };
+  }, []);
   const save = useWrite((call, a: { intentKey: string; choices: readonly string[] }) =>
     saveSelfId(call, a.intentKey, a.choices),
   );

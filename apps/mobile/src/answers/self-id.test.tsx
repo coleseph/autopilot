@@ -184,6 +184,19 @@ describe('Self-ID: a saved choice hides again', () => {
 });
 
 describe('Self-ID: states and the S3 input', () => {
+  it('clears a choice that was picked but not saved when the app goes to the background', async () => {
+    let listener: ((s: string) => void) | undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_t, fn) => {
+      listener = fn as (s: string) => void;
+      return { remove: () => undefined };
+    });
+    await rig({ [GET]: ok(status([question()])) }).mount(<SelfIdScreen onSelectSection={noop} />);
+    await userEvent.press(await screen.findByRole('radio', { name: 'Woman' }));
+    expect(screen.getByRole('radio', { name: 'Woman' })).toBeSelected();
+    await act(() => listener?.('background'));
+    expect(screen.getByRole('radio', { name: 'Woman' })).not.toBeSelected();
+  });
+
   it('shows loading, empty, error and rate limited like the other screens', async () => {
     await rig({ [GET]: 'pending' }).mount(<SelfIdScreen onSelectSection={noop} />);
     expect(screen.getByLabelText('Loading')).toBeOnTheScreen();

@@ -70,7 +70,7 @@ export const SCREENS = [
   { screen: 'answers', route: '/more/answers', scenario: 'answers.empty', ready: 'answers-ready' },
   {
     screen: 'self-id',
-    route: '/more/answers/self-id',
+    route: '/more/answers/selfid',
     scenario: 'selfid.basic',
     ready: 'self-id-ready',
   },
