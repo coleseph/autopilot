@@ -12,10 +12,11 @@
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { changesBetween, fingerprint, git } from './diff.ts';
+import { changesBetween, fileAt, fingerprint, git } from './diff.ts';
 import * as github from './github.ts';
-import { isGenerated, LOCKFILE } from './prep.ts';
+import { isGenerated, JOURNAL, LOCKFILE } from './prep.ts';
 import { prepStopped } from './publish.ts';
+import { extendsMain, Journal } from './renumber.ts';
 import { approvalFor, reviewsFor, testChangesReason, type Approval } from './review.ts';
 import { lockBetween } from './test-lock.ts';
 import * as train from './train.ts';
@@ -125,6 +126,8 @@ export interface Facts {
   readonly review: Approval | undefined;
   /** The test-lock job failed before the reason and the approval it wants were there. */
   readonly lockIsStale: boolean;
+  /** It rewrites journal entries of migrations that main already has. */
+  readonly journalRewritten?: boolean;
   /** The tests of slow.yml on this commit. Absent when they are not its own to run (see slowTests). */
   readonly slow?: SlowTests;
   /** This commit already failed on its own on top of main. */
@@ -160,6 +163,11 @@ export function decide(f: Facts): Decision {
     return {
       do: 'tell',
       why: 'this conflicts with main. Run `pnpm merge:prep --queue` on the branch.',
+    };
+  if (f.journalRewritten === true)
+    return {
+      do: 'tell',
+      why: 'this changes journal entries of migrations that are already on main. Restore them.',
     };
   if (f.rejected) return { do: 'wait', why: 'its tests fail on top of the current main' };
   if (f.review?.ok === false) return { do: 'wait', why: f.review.why };
@@ -213,6 +221,15 @@ function conflictsWithMain(sha: string): boolean {
   }
 }
 
+/** The approvals leave the journal out, because `merge:prep` rebuilds it, so it is checked here. */
+function rewritesJournal(sha: string): boolean {
+  const base = git(['merge-base', 'origin/main', sha]).trim();
+  const [before, after] = [base, sha].map((ref) => fileAt(ref, JOURNAL));
+  if (before === undefined || before === after) return false;
+  const read = (text: string): Journal => Journal.parse(JSON.parse(text));
+  return after === undefined || !extendsMain(read(before), read(after));
+}
+
 const SLOW = '.github/workflows/slow.yml';
 
 /**
@@ -263,6 +280,7 @@ function factsOf(p: github.Pull, mainResult: string): Facts {
       ? {}
       : { prep: prepStopped(comments, sha) ? ('stopped' as const) : ('auto' as const) }),
     review,
+    journalRewritten: rewritesJournal(sha),
     ...(slow === 'docs' || slow === 'train' ? {} : { slow }),
     lockIsStale:
       held &&

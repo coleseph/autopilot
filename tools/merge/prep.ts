@@ -17,7 +17,7 @@ import { addLabel, fromThisRepo, openPulls } from './github.ts';
 import { Journal, planMigrations, renameTags } from './renumber.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
-const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
+export const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
 const TRACE = 'docs/plan/16_TRACEABILITY.md';
 export const LOCKFILE = 'pnpm-lock.yaml';
 const MAIN = 'origin/main';
