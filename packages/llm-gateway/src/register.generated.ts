@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'ef3854e1091dbf36fe7ec491433d3c1d0af428d74143f381582bb5a4e49bc48f';
+export const REGISTER_HASH = '820b531d07982427e51a6398751c02d9fa3509a19c7bb40163fb974ab5a37c40';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -385,6 +385,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'extension_pairings.id': { cls: 'S1', flags: '' },
   'extension_pairings.installation_id': { cls: 'S1', flags: '' },
   'extension_pairings.pairing_id': { cls: 'S1', flags: '' },
+  'extension_pairings.platform': { cls: 'S1', flags: '' },
   'extension_pairings.refresh_family_id': { cls: 'S1', flags: '' },
   'extension_pairings.revoked_at': { cls: 'S1', flags: '' },
   'extension_pairings.token_hash': { cls: 'S2', flags: 'H' },

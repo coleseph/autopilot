@@ -25,6 +25,7 @@ export const fakeAnswers: readonly [RegExp, unknown][] = [
         {
           pairingId: ID,
           kind: 'phone',
+          platform: 'ios',
           deviceLabel: 'My phone',
           pairedAt: '2026-12-19T00:00:00.000Z',
           lastRefreshAt: '2026-12-19T01:00:00.000Z',

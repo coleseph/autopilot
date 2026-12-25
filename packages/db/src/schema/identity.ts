@@ -108,6 +108,8 @@ export const extensionPairings = pgTable(
     devicePublicJwk: jsonb('device_public_jwk').$type<DevicePublicJwk>(), // S2
     /** RFC 7638 thumbprint of devicePublicJwk. */
     deviceKeyThumbprint: text('device_key_thumbprint'), // S2
+    /** 'ios' or 'android' for a phone paired with a build that says so (T-931); the OS only, no model or version. Client-asserted: a display label only, never an input to authorization, rate limits or push routing (push routes by the token's provider). */
+    platform: text('platform'), // S1
     ...timestamps(),
   },
   (t) => [
@@ -118,6 +120,10 @@ export const extensionPairings = pgTable(
     check(
       'extension_pairings_public_jwk_ck',
       sql`${t.devicePublicJwk} IS NULL OR NOT (${t.devicePublicJwk} ? 'd')`,
+    ),
+    check(
+      'extension_pairings_platform_ck',
+      sql`${t.platform} IS NULL OR (${t.audience} = 'mobile' AND ${t.platform} IN ('ios', 'android'))`,
     ),
     index('extension_pairings_user_idx').on(t.userId),
     index('extension_pairings_family_idx').on(t.refreshFamilyId),
