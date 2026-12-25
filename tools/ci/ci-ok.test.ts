@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const text = readFileSync('.github/workflows/ci.yml', 'utf8');
 const block = /- name: Every required job succeeded[\s\S]*?run: \|\n((?: {10}.*\n?)+)/u.exec(text);
 const script = (block?.[1] ?? '').replace(/^ {10}/gmu, '');
-const MOBILE = ['mobile-test', 'mobile-android'];
+const MOBILE = ['mobile-test', 'mobile-android', 'mobile-release'];
 const CORE = ['install', 'typecheck', 'lint', 'unit', 'mobile-changes'];
 
 function run(core: Record<string, string>, mobile: string, changed: boolean): number | null {

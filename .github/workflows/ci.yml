@@ -577,6 +577,18 @@ jobs:
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+  # T-939: the store build as a dry run (prod variant, unsigned, smoke-checked, dry-run signed),
+  # so a release tag never meets a build that was not tested. iOS runs in mobile-ios.yml.
+  mobile-release:
+    needs: mobile-changes
+    if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
+    uses: ./.github/workflows/mobile-build.yml
+    permissions:
+      contents: read
+      checks: read
+    with:
+      release: false
+      ios: false
   # T-728: the full-stack system test, as a reusable workflow so ci-ok waits for it (T-809).
   system:
     uses: ./.github/workflows/system.yml
@@ -687,6 +699,7 @@ jobs:
         mobile-changes,
         mobile-test,
         mobile-android,
+        mobile-release,
       ]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -700,10 +713,10 @@ jobs:
           set -o pipefail
           # Fails here when the context is empty or unreadable, before a check could pass on nothing.
           echo "$NEEDS" | jq -ce 'if length > 2 then map_values(.result) else error("no jobs") end'
-          # Every job but the two mobile build jobs must have succeeded: a skipped one fails.
-          if echo "$NEEDS" | jq -r 'del(."mobile-test", ."mobile-android") | .[].result' | grep -qvx success; then exit 1; fi
+          # Every job but the mobile build jobs must have succeeded: a skipped one fails.
+          if echo "$NEEDS" | jq -r 'del(."mobile-test", ."mobile-android", ."mobile-release") | .[].result' | grep -qvx success; then exit 1; fi
           # Mobile jobs are skipped on purpose when the path filter says mobile is untouched, and
           # must all succeed when it says changed (T-903).
           want=skipped
           if [ "$MOBILE_CHANGED" = "true" ]; then want=success; fi
-          if echo "$NEEDS" | jq -r '[."mobile-test", ."mobile-android"][].result' | grep -qvx "$want"; then exit 1; fi
+          if echo "$NEEDS" | jq -r '[."mobile-test", ."mobile-android", ."mobile-release"][].result' | grep -qvx "$want"; then exit 1; fi

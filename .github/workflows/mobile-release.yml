@@ -1,0 +1,76 @@
+# Mobile store release (T-939, docs/design/T-939.md). A release starts only from a protected
+# annotated tag `mobile-v<semver>+<n>` pushed to a commit of green main (D1, D2); mobile-build.yml
+# verifies that and builds unsigned. The attest job, which runs no project code, attests the
+# unsigned artifacts. Signing and upload (part 3) run in protected environments that verify those
+# attestations first. `workflow_dispatch` from any ref is a dry run: it builds and dry-run signs,
+# attests nothing and uploads nothing.
+name: mobile-release
+
+on:
+  push:
+    tags: ['mobile-v*']
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: 'Also build the iOS archive (macOS runner)'
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: mobile-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    uses: ./.github/workflows/mobile-build.yml
+    permissions:
+      contents: read
+      checks: read
+    with:
+      release: ${{ github.event_name == 'push' }}
+      ios: ${{ github.event_name == 'push' || inputs.ios }}
+
+  # Attests in its own job, so the OIDC token never shares a runner with pnpm install or a build.
+  # Only a tag push attests: a dispatched dry run would publish attestations for builds nobody ships.
+  attest:
+    name: SBOM and provenance of the unsigned builds
+    needs: build
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            api.github.com:443 github.com:443 objects.githubusercontent.com:443 release-assets.githubusercontent.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 productionresultssa0.blob.core.windows.net:443 fulcio.sigstore.dev:443 rekor.sigstore.dev:443 tuf-repo-cdn.sigstore.dev:443
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-unsigned'
+          path: unsigned
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: unsigned
+          format: cyclonedx-json
+          output-file: sbom.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: 'unsigned/*/*.aab, unsigned/*/*.xcarchive.zip'
+          sbom-path: sbom.cdx.json
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'unsigned/*/*.aab, unsigned/*/*.xcarchive.zip'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 90
