@@ -1,153 +1,76 @@
 /**
- * Server-side calls for the Profiles screens (T-721): list, create, duplicate, archive and make
- * default. Ownership and every limit are decided by the API; this file only carries the visitor's
- * own cookies and CSRF token (callForm) and returns closed outcomes.
+ * Server-side calls for the Profiles screens (T-721). The calls live in
+ * `@autopilot/app-client/profiles`; web supplies its cookie transport through `call()`. Ownership
+ * and every limit are decided by the API.
  */
-import {
-  callRoute,
-  profilesArchive,
-  profilesCreate,
-  profilesDuplicate,
-  preferencesGet,
-  preferencesPut,
-  profilesGet,
-  profilesOverridesDelete,
-  profilesOverridesPut,
-  profilesResolved,
-  profilesList,
-  profilesMakeDefault,
-  profilesTitlesPut,
-  profilesUpdate,
-  catalogTitlesSearch,
-  type Preferences,
-  type Profile,
-  type TitleSearchResult,
-} from '@autopilot/contracts';
-import { callForm, type FormOutcome } from './form-api.js';
-import type { PreferencesBody } from './preferences-view.js';
+import * as api from '@autopilot/app-client/profiles';
+import type { Preferences, TitleSearchResult } from '@autopilot/contracts';
+import type { FormOutcome } from './form-api.js';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
 
 export type ApiDeps = SupportApiDeps;
-export type { Profile };
+export type { ProfileAction } from '@autopilot/app-client/profiles';
 
 export function loadProfiles(
   deps: ApiDeps,
   includeArchived: boolean,
-): Promise<Outcome<readonly Profile[]>> {
-  return call(
-    deps,
-    async (opts) =>
-      (
-        await callRoute(
-          profilesList,
-          { query: includeArchived ? { includeArchived: 'true' } : {} },
-          opts,
-        )
-      ).items,
-  );
+): Promise<Outcome<readonly api.Profile[]>> {
+  return api.loadProfiles((fn) => call(deps, fn), includeArchived);
 }
 
-export interface NewProfile {
-  readonly name: string;
-  readonly autonomy?: 'manual' | 'one_tap';
-  readonly dailyCap?: number;
-  readonly weeklyCap?: number;
+export function createProfile(
+  deps: ApiDeps,
+  input: api.NewProfile,
+): Promise<FormOutcome<api.Profile>> {
+  return api.createProfile((fn) => call(deps, fn), input);
 }
-
-export function createProfile(deps: ApiDeps, input: NewProfile): Promise<FormOutcome<Profile>> {
-  return callForm(deps, (opts) =>
-    callRoute(
-      profilesCreate,
-      {
-        body: {
-          name: input.name,
-          ...(input.autonomy === undefined ? {} : { autonomy: input.autonomy }),
-          ...(input.dailyCap === undefined ? {} : { dailyCap: input.dailyCap }),
-          ...(input.weeklyCap === undefined ? {} : { weeklyCap: input.weeklyCap }),
-        },
-      },
-      opts,
-    ),
-  );
-}
-
-export type ProfileAction = 'duplicate' | 'archive' | 'make_default';
-
-const ACTIONS = {
-  duplicate: profilesDuplicate,
-  archive: profilesArchive,
-  make_default: profilesMakeDefault,
-} as const;
 
 export function runProfileAction(
   deps: ApiDeps,
-  action: ProfileAction,
+  action: api.ProfileAction,
   profileId: string,
-): Promise<FormOutcome<Profile>> {
-  return callForm(deps, (opts) => callRoute(ACTIONS[action], { params: { profileId } }, opts));
+): Promise<FormOutcome<api.Profile>> {
+  return api.runProfileAction((fn) => call(deps, fn), action, profileId);
 }
 
-export function loadProfile(deps: ApiDeps, profileId: string): Promise<Outcome<Profile>> {
-  return call(deps, (opts) => callRoute(profilesGet, { params: { profileId } }, opts));
+export function loadProfile(deps: ApiDeps, profileId: string): Promise<Outcome<api.Profile>> {
+  return api.loadProfile((fn) => call(deps, fn), profileId);
 }
 
-export interface ProfileSettings {
-  readonly name: string;
-  readonly autonomy: 'manual' | 'one_tap' | null;
-  readonly dailyCap: number | null;
-  readonly weeklyCap: number | null;
-  readonly fitThreshold: number | null;
-  readonly contactEmailOverride: string | null;
-}
-
-/** Saves the whole settings form: a blank optional field clears the setting (null). */
 export function updateProfile(
   deps: ApiDeps,
   profileId: string,
-  input: ProfileSettings,
-): Promise<FormOutcome<Profile>> {
-  return callForm(deps, (opts) =>
-    callRoute(profilesUpdate, { params: { profileId }, body: input }, opts),
-  );
+  input: api.ProfileSettings,
+): Promise<FormOutcome<api.Profile>> {
+  return api.updateProfile((fn) => call(deps, fn), profileId, input);
 }
 
 export function saveTitles(
   deps: ApiDeps,
   profileId: string,
   titleIds: readonly string[],
-): Promise<FormOutcome<Profile>> {
-  return callForm(deps, (opts) =>
-    callRoute(
-      profilesTitlesPut,
-      {
-        params: { profileId },
-        body: { titles: titleIds.map((titleId, priority) => ({ titleId, priority })) },
-      },
-      opts,
-    ),
-  );
+): Promise<FormOutcome<api.Profile>> {
+  return api.saveTitles((fn) => call(deps, fn), profileId, titleIds);
 }
 
 export function searchTitles(deps: ApiDeps, q: string): Promise<Outcome<TitleSearchResult>> {
-  return call(deps, (opts) => callRoute(catalogTitlesSearch, { query: { q } }, opts));
+  return api.searchTitles((fn) => call(deps, fn), q);
 }
 
 export function loadPreferences(deps: ApiDeps, profileId: string): Promise<Outcome<Preferences>> {
-  return call(deps, (opts) => callRoute(preferencesGet, { params: { profileId } }, opts));
+  return api.loadPreferences((fn) => call(deps, fn), profileId);
 }
 
 export function savePreferences(
   deps: ApiDeps,
   profileId: string,
-  body: PreferencesBody,
+  body: api.PreferencesBody,
 ): Promise<FormOutcome<Preferences>> {
-  return callForm(deps, (opts) => callRoute(preferencesPut, { params: { profileId }, body }, opts));
+  return api.savePreferences((fn) => call(deps, fn), profileId, body);
 }
 
-export type Resolved = Awaited<ReturnType<typeof callRoute<typeof profilesResolved>>>;
-
-export function loadResolved(deps: ApiDeps, profileId: string): Promise<Outcome<Resolved>> {
-  return call(deps, (opts) => callRoute(profilesResolved, { params: { profileId } }, opts));
+export function loadResolved(deps: ApiDeps, profileId: string): Promise<Outcome<api.Resolved>> {
+  return api.loadResolved((fn) => call(deps, fn), profileId);
 }
 
 export function putOverride(
@@ -156,9 +79,7 @@ export function putOverride(
   intentKey: string,
   value: string,
 ): Promise<FormOutcome<unknown>> {
-  return callForm(deps, (opts) =>
-    callRoute(profilesOverridesPut, { params: { profileId, intentKey }, body: { value } }, opts),
-  );
+  return api.putOverride((fn) => call(deps, fn), profileId, intentKey, value);
 }
 
 export function deleteOverride(
@@ -166,7 +87,5 @@ export function deleteOverride(
   profileId: string,
   intentKey: string,
 ): Promise<FormOutcome<unknown>> {
-  return callForm(deps, (opts) =>
-    callRoute(profilesOverridesDelete, { params: { profileId, intentKey } }, opts),
-  );
+  return api.deleteOverride((fn) => call(deps, fn), profileId, intentKey);
 }
