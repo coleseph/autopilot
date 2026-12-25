@@ -233,6 +233,14 @@ def test_the_rules_hold_for_this_repository():
     assert tr.main(["--check"]) in (0, 3)  # 3 on a shallow clone
 
 
+def test_the_committed_doc_describes_the_rules_and_holds_no_criterion_table():
+    # The per-criterion matrix is built in CI and uploaded, never committed: a committed copy
+    # conflicts on every merge (docs/plan/16_TRACEABILITY.md, tools/merge/prep.ts).
+    doc = (tr.ROOT / "docs/plan/16_TRACEABILITY.md").read_text()
+    assert "| Criterion |" not in doc
+    assert "| T-" not in doc
+
+
 def test_the_matrix_prints_to_stdout_and_to_a_file(tmp_path, capsys):
     assert tr.main(["--print"]) == 0
     printed = capsys.readouterr().out

@@ -18,14 +18,12 @@ import { Journal, planMigrations, renameTags } from './renumber.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
 const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
-const TRACE = 'docs/plan/16_TRACEABILITY.md';
 export const LOCKFILE = 'pnpm-lock.yaml';
 const MAIN = 'origin/main';
 
 const isSnapshot = (p: string): boolean =>
   /^packages\/db\/migrations\/meta\/\d+_snapshot\.json$/u.test(p);
-export const isGenerated = (p: string): boolean =>
-  p === JOURNAL || p === TRACE || p === LOCKFILE || isSnapshot(p);
+export const isGenerated = (p: string): boolean => p === JOURNAL || p === LOCKFILE || isSnapshot(p);
 
 const run = (cmd: string, args: readonly string[], cwd = '.'): void => {
   execFileSync(cmd, [...args], { cwd, stdio: 'inherit' });
@@ -154,10 +152,6 @@ export function prep(now: number): void {
   renumber(start, now);
   refreshGenerated();
   commit('merge:prep: take main, number migrations and refresh generated files');
-  // After the merge commit: the matrix reads which items have merged from the branch's history.
-  run('pnpm', ['gen:trace']);
-  if (existsSync(TRACE)) git(['add', '--', TRACE]);
-  commit('merge:prep: refresh the traceability matrix');
 }
 
 function queue(): void {
