@@ -70,6 +70,9 @@ export const PUBLIC_PATH_ALLOWLIST = [
   '/openapi.json',
   '/v1/auth/*',
   '/v1/webhooks/gmail',
+  // T-926: the phone's Gmail connect, server to server from the web hand-off (each guarded by its own secret).
+  '/v1/inbox/gmail/flow',
+  '/v1/inbox/gmail/callback/stash',
   '/v1/optout',
   '/v1/notify/unsubscribe',
   '/v1/webhooks/stripe',

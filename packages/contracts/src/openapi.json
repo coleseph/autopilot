@@ -3982,6 +3982,251 @@
         "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
       }
     },
+    "/v1/inbox/gmail/connect/mobile": {
+      "post": {
+        "operationId": "inbox.gmail_connect_start_mobile",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clientChallenge": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+                },
+                "required": ["clientChallenge"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "url": { "type": "string", "format": "uri" } },
+                  "required": ["url"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["mobile"] }
+      }
+    },
+    "/v1/inbox/gmail/flow": {
+      "post": {
+        "operationId": "inbox.gmail_flow_begin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "ticket": { "type": "string", "pattern": "^[A-Za-z0-9_-]{32}$" } },
+                "required": ["ticket"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "googleUrl": { "type": "string", "format": "uri" },
+                    "flowCookie": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+                  },
+                  "required": ["googleUrl", "flowCookie"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
+      }
+    },
+    "/v1/inbox/gmail/callback/stash": {
+      "post": {
+        "operationId": "inbox.gmail_callback_stash",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "state": { "type": "string", "pattern": "^m\\.[A-Za-z0-9_-]{32}$" },
+                  "code": { "type": "string", "minLength": 1, "maxLength": 2048 },
+                  "declined": { "type": "boolean" },
+                  "flowCookie": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+                },
+                "required": ["state", "flowCookie"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "returnNonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+                  },
+                  "required": ["returnNonce"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
+      }
+    },
+    "/v1/inbox/gmail/callback/mobile": {
+      "post": {
+        "operationId": "inbox.gmail_connect_complete_mobile",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "state": { "type": "string", "pattern": "^m\\.[A-Za-z0-9_-]{32}$" },
+                  "clientVerifier": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43,128}$" },
+                  "returnNonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+                },
+                "required": ["state", "clientVerifier", "returnNonce"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connected": { "type": "boolean" },
+                    "status": {
+                      "type": "string",
+                      "enum": ["not_connected", "active", "revoked", "disconnecting", "error"]
+                    },
+                    "mode": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["dry_run", "active"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "connectedAt": { "type": ["string", "null"] },
+                    "lastSyncAt": { "type": ["string", "null"] },
+                    "declined": { "type": "boolean" }
+                  },
+                  "required": [
+                    "connected",
+                    "status",
+                    "mode",
+                    "connectedAt",
+                    "lastSyncAt",
+                    "declined"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["mobile"] }
+      }
+    },
+    "/v1/inbox/gmail/connect/mobile/cancel": {
+      "post": {
+        "operationId": "inbox.gmail_connect_cancel_mobile",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "state": { "type": "string", "pattern": "^m\\.[A-Za-z0-9_-]{32}$" }
+                },
+                "required": ["state"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["mobile"] }
+      }
+    },
     "/v1/inbox/gmail/mode": {
       "put": {
         "operationId": "inbox.gmail_mode_put",
