@@ -1,12 +1,6 @@
-import type { PipelineApplication } from './view.js';
+import type { PipelineApplication, ReadyApplication } from '@autopilot/app-client/applications';
 
-/** One application ready to submit on the user's computer (T-732 §5): names and a date only. */
-export interface ReadyApplication {
-  readonly id: string;
-  readonly title: string;
-  readonly company: string;
-  readonly approvedAt: string;
-}
+export type { ReadyApplication };
 
 export interface PipelineSource {
   list(): Promise<PipelineApplication[]>;

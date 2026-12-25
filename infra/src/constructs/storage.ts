@@ -1,9 +1,10 @@
-import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { Aws, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { RETENTION, type EnvConfig } from '../config.js';
+import { mobileSymbolsBucketName, mobileSymbolsUploadRoleName } from '../names.js';
 
 /** Tag on every practice-audio object (T-602 design section 3); the lifecycle rules key on it. */
 export const AUDIO_RETENTION_TAG = { key: 'retention', value: '24h' } as const;
@@ -77,6 +78,14 @@ export class Storage extends Construct {
    * may bypass governance retention; the MFA verifier role may list and read.
    */
   public readonly auditExport: s3.Bucket;
+  /**
+   * T-936 D7: the phone app's symbols (Hermes source maps, iOS dSYMs, Android R8 mappings) by build
+   * id. Private: the repository is public, so symbols leave CI only as a 1-day artifact verified
+   * against the build attestation. Only the release upload role may put under `symbols/`; no
+   * application role may read it; operators read it
+   * through SSO to symbolicate a crash (`pnpm mobile:symbolicate`). Kept 400 days.
+   */
+  public readonly mobileSymbols: s3.Bucket;
   /** Assumed by a human (MFA required) to verify the audit export chain: list, read, decrypt only. */
   public readonly auditVerifier: iam.Role;
   /**
@@ -386,6 +395,42 @@ export class Storage extends Construct {
       },
     ]);
     this.compliance = kmsBucket('Compliance', 'compliance', []);
+    this.mobileSymbols = new s3.Bucket(this, 'MobileSymbols', {
+      ...common,
+      // An environment that names no account synthesizes account-agnostic: resolve it at deploy.
+      bucketName: mobileSymbolsBucketName(props.envName, Stack.of(this).account || Aws.ACCOUNT_ID),
+      encryption: s3.BucketEncryption.KMS,
+      encryptionKey: props.objectKey,
+      bucketKeyEnabled: true,
+      serverAccessLogsBucket: this.accessLogs,
+      serverAccessLogsPrefix: 'mobile-symbols/',
+      lifecycleRules: [
+        abortUploads,
+        dropDeleteMarkers,
+        {
+          id: 'expire-symbols',
+          expiration: Duration.days(RETENTION.mobileSymbolsDays),
+          noncurrentVersionExpiration: Duration.days(30),
+        },
+      ],
+    });
+    // Only the release workflow's role may write, overwrite or delete a symbol file, whatever any IAM
+    // policy says. Lifecycle expiry is S3's own and is not a principal's request.
+    const account = Stack.of(this).account || Aws.ACCOUNT_ID;
+    this.mobileSymbols.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'DenyWritesExceptReleaseRole',
+        effect: iam.Effect.DENY,
+        principals: [new iam.AnyPrincipal()],
+        actions: ['s3:PutObject', 's3:PutObjectAcl', 's3:DeleteObject*'],
+        resources: [this.mobileSymbols.arnForObjects('*')],
+        conditions: {
+          ArnNotEquals: {
+            'aws:PrincipalArn': `arn:aws:iam::${account}:role/${mobileSymbolsUploadRoleName(props.envName)}`,
+          },
+        },
+      }),
+    );
     this.practiceAudio = kmsBucket('PracticeAudio', 'practice-audio', [
       {
         id: 'expire-practice-audio',

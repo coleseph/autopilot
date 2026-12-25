@@ -27,6 +27,7 @@ import {
   SLO,
 } from '@autopilot/observability/alert-rules';
 import type { EnvConfig } from '../config.js';
+import { mobileHealthWidgets } from './mobile-health-widgets.js';
 import { emfMetric, SloAlarms } from './slo-alarms.js';
 
 export interface ObservabilityProps {
@@ -897,6 +898,9 @@ export class Observability extends Construct {
         width: 6,
       }),
     );
+    // T-936: the phone's crash-free sessions, cold start, slow screens and failed calls.
+    this.dashboard.addWidgets(header('Phone app'));
+    this.dashboard.addWidgets(...mobileHealthWidgets());
     // Row 6: every alarm in this construct, not only the security ones.
     this.dashboard.addWidgets(header('Alarms'));
     this.dashboard.addWidgets(
