@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 const root = (p: string): string => fileURLToPath(new URL(`../../${p}`, import.meta.url));
 const read = (p: string): string => readFileSync(root(p), 'utf8');
 const ci = read('.github/workflows/ci.yml');
+const slow = read('.github/workflows/slow.yml');
 
 const jobNames = (text: string): string[] => {
   const body = text.slice(text.indexOf('\njobs:\n'));
@@ -36,6 +37,7 @@ describe('ci-ok needs list', () => {
   it('pins the exact set of gate jobs, browser tests, system journey and infra included', () => {
     expect([...ciOkNeeds()].sort()).toEqual(
       [
+        'tested',
         'install',
         'typecheck',
         'lint',
@@ -51,12 +53,10 @@ describe('ci-ok needs list', () => {
         'gates-selftest',
         'rls-drift',
         'authz-matrix',
-        'fixtures-e2e',
-        'system',
+        'slow',
         'infra',
         'mobile-changes',
         'mobile-test',
-        'mobile-android',
       ].sort(),
     );
   });
@@ -66,13 +66,13 @@ describe('ci-ok needs list', () => {
     expect([...ciOkNeeds()].sort()).toEqual([...others].sort());
   });
 
-  it('runs always and requires every job but the mobile build jobs to be exactly success', () => {
+  it('runs always and reads the result of every job', () => {
     expect(ci).toMatch(/ci-ok:\n {4}if: \$\{\{ always\(\) \}\}/u);
     expect(ci).toContain('grep -qvx success');
   });
 
   it('calls the system test as a reusable workflow and no longer triggers it on pull_request', () => {
-    expect(ci).toMatch(/\n {2}system:\n {4}uses: \.\/\.github\/workflows\/system\.yml/u);
+    expect(slow).toMatch(/\n {2}system:\n {4}uses: \.\/\.github\/workflows\/system\.yml/u);
     const system = read('.github/workflows/system.yml');
     expect(system).toMatch(/\non:\n {2}workflow_call:/u);
     expect(system).not.toMatch(/\n {2}pull_request:/u);
@@ -81,7 +81,9 @@ describe('ci-ok needs list', () => {
   it('always runs the infra job and skips only its steps when nothing under infra changed', () => {
     expect(existsInfraWorkflow()).toBe(false);
     const infra = ci.slice(ci.indexOf('\n  infra:\n'), ci.indexOf('\n  ci-ok:\n'));
-    expect(infra).not.toMatch(/\n {4}if:/u);
+    expect(infra.match(/\n {4}if:.*/gu)).toEqual([
+      "\n    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}",
+    ]);
     expect(infra).toContain("steps.changed.outputs.run == 'true'");
     expect(infra).toContain('pnpm --filter @autopilot/infra test');
     expect(infra).toContain('checkov -d cdk.out');
@@ -129,6 +131,73 @@ describe('infra change filter', () => {
       expect(filter.test(p)).toBe(true);
     }
     expect(filter.test('apps/web/src/a.ts')).toBe(false);
+  });
+});
+
+describe('slow tests (T-809)', () => {
+  it('slow-ok waits for every job of slow.yml', () => {
+    const needs =
+      /\n {2}slow-ok:\n[\s\S]*?needs:\s*\[([^\]]+)\]/u.exec(slow)?.[1]?.split(',') ?? [];
+    expect(needs.map((s) => s.trim()).sort()).toEqual(
+      jobNames(slow)
+        .filter((j) => j !== 'slow-ok')
+        .sort(),
+    );
+    expect(needs).toHaveLength(4);
+    expect(slow).toMatch(/slow-ok:\n {4}if: \$\{\{ always\(\) \}\}/u);
+  });
+
+  it('ci leaves them out on a pull request only', () => {
+    const job = ci.slice(ci.indexOf('\n  slow:\n'), ci.indexOf('\n  infra:\n'));
+    expect(job).toContain(
+      "if: ${{ !cancelled() && needs.tested.outputs.done != 'true' && github.event_name != 'pull_request' }}",
+    );
+    expect(job).toContain('uses: ./.github/workflows/slow.yml');
+  });
+
+  it('every job of ci.yml runs unless the train tested these files', () => {
+    // The skipped `tested` of a pull request would otherwise skip everything below it.
+    for (const name of jobNames(ci).filter((j) => j !== 'tested' && j !== 'ci-ok')) {
+      const job = ci.slice(ci.indexOf(`\n  ${name}:\n`) + 1);
+      expect(/^ {4}if: (.*)$/mu.exec(job)?.[1], name).toMatch(/^\$\{\{ !cancelled\(\) && /u);
+    }
+  });
+});
+
+describe('already-tested.sh', () => {
+  const run = (trees: Readonly<Record<string, string>>, status = 0): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'tested-'));
+    try {
+      writeFileSync(
+        join(dir, 'gh'),
+        `#!/usr/bin/env bash\nif [[ "$2" == *runs* ]]; then echo "${Object.keys(trees).join('\n')}"; exit ${status}; fi\ncase "$2" in\n${Object.entries(
+          trees,
+        )
+          .map(([sha, tree]) => `*/${sha}) echo ${tree};;`)
+          .join('\n')}\nesac\n`,
+      );
+      chmodSync(join(dir, 'gh'), 0o755);
+      return spawnSync('bash', [root('tools/ci/already-tested.sh')], {
+        cwd: root(''),
+        env: { ...process.env, PATH: `${dir}:${process.env.PATH ?? ''}`, GITHUB_REPOSITORY: 'o/r' },
+        encoding: 'utf8',
+      }).stdout.trim();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const tree = spawnSync('git', ['rev-parse', 'HEAD^{tree}'], {
+    cwd: root(''),
+    encoding: 'utf8',
+  }).stdout.trim();
+
+  it('says so only for the very same files', () => {
+    expect(run({ aaa: 'other', bbb: tree })).toBe('done=true');
+    expect(run({ aaa: 'other' })).toBe('done=false');
+  });
+  it('lets everything run when it cannot tell', () => {
+    expect(run({})).toBe('done=false');
+    expect(run({ aaa: tree }, 1)).toBe('done=false');
   });
 });
 
@@ -203,5 +272,38 @@ describe('scheduled-issue.sh', () => {
 
   it('leaves the issue alone on cancelled or skipped', () => {
     expect(run('cancelled', '7').some((c) => /^issue (close|create|comment)/u.test(c))).toBe(false);
+  });
+});
+
+describe('mobile-changed.sh', () => {
+  const git = (cwd: string, ...args: string[]): void => {
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], { cwd });
+  };
+
+  it('compares with where the branch left main when no base is given, and says yes on main', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mobile-'));
+    const changed = (): string =>
+      spawnSync('bash', [root('tools/ci/mobile-changed.sh'), ''], {
+        cwd: dir,
+        encoding: 'utf8',
+      }).stdout.trim();
+    const commit = (file: string): void => {
+      writeFileSync(join(dir, file), 'x');
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-qm', 'x');
+    };
+    try {
+      git(dir, 'init', '-q', '-b', 'main');
+      commit('a.txt');
+      expect(changed()).toBe('mobile=true');
+      git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+      expect(changed()).toBe('mobile=true');
+      commit('b.txt');
+      expect(changed()).toBe('mobile=false');
+      commit('pnpm-lock.yaml');
+      expect(changed()).toBe('mobile=true');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -76,7 +76,7 @@ export default defineConfig({
       },
       {
         // Browser tests for the fake ATS fixtures (T-007). They need a Playwright browser, so CI
-        // runs them in the separate `fixtures-e2e` job. The UI gallery (T-719) renders JSX.
+        // runs them in the separate `fixtures-e2e` job (slow.yml). The UI gallery (T-719) renders JSX.
         oxc: { jsx: { runtime: 'automatic' } },
         test: {
           name: 'e2e',

@@ -106,18 +106,22 @@ export function nextStep(
   return { do: 'halve', cars: train.cars.slice(0, Math.ceil(train.cars.length / 2)) };
 }
 
+/** How the newest run of a workflow on a commit stands. Undefined when there is none. */
+export function resultOf(workflow: string, sha: string): TestResult | undefined {
+  const run = github.runOf(workflow, sha);
+  if (run === undefined) return undefined;
+  if (run.status !== 'completed') return 'pending';
+  if (run.conclusion === 'success' || run.conclusion === 'cancelled') return run.conclusion;
+  return 'failure';
+}
+
 /** Starts the tests that have not started and says how they stand. */
 export function testTrain(sha: string): TestResult {
   return combine(
     TESTS.map((w) => {
-      const run = github.runOf(w, sha);
-      if (run === undefined) {
-        github.dispatch(w, TRAIN);
-        return 'pending';
-      }
-      if (run.status !== 'completed') return 'pending';
-      if (run.conclusion === 'success' || run.conclusion === 'cancelled') return run.conclusion;
-      return 'failure';
+      const result = resultOf(w, sha);
+      if (result === undefined) github.dispatch(w, TRAIN);
+      return result ?? 'pending';
     }),
   );
 }

@@ -210,6 +210,14 @@ export function cancelRun(id: number): void {
   }
 }
 
+/** Stops the `ci` runs on main that test another commit than its newest one. */
+export function cancelRunsBefore(tip: string): void {
+  const Runs = z.object({ workflow_runs: z.array(Run.extend({ head_sha: z.string() })) });
+  const { workflow_runs } = api(Runs, 'actions/workflows/ci.yml/runs?branch=main&per_page=20');
+  for (const r of workflow_runs)
+    if (r.status !== 'completed' && r.head_sha !== tip) cancelRun(r.id);
+}
+
 export function createBranch(name: string, sha: string): void {
   api(
     z.unknown(),
