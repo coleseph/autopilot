@@ -7,7 +7,7 @@ import {
   factBadges,
   monthValue,
   toReview,
-} from './experience-view.js';
+} from './view.js';
 
 const fact = (over: Partial<ExperienceFact> = {}): ExperienceFact => ({
   id: 'f',

@@ -1,4 +1,16 @@
 {
+  "Insights": {
+    "screen": "apps/mobile/src/insights/InsightsScreen.tsx",
+    "test": "apps/mobile/src/insights/InsightsScreen.test.tsx"
+  },
+  "Navigation, More menu, section shells": {
+    "screen": "apps/mobile/src/app/(tabs)/_layout.tsx",
+    "test": "apps/mobile/src/__tests__/tabs-layout.test.tsx"
+  },
+  "Agents": {
+    "screen": "apps/mobile/src/app/(tabs)/more/agents/index.tsx",
+    "test": "apps/mobile/src/agents/agents.test.tsx"
+  },
   "Application detail": {
     "screen": "apps/mobile/src/app/applications/[applicationId].tsx",
     "test": "apps/mobile/src/applications/applications.test.tsx"
@@ -6,10 +18,6 @@
   "Applications board and table": {
     "screen": "apps/mobile/src/app/(tabs)/applications/index.tsx",
     "test": "apps/mobile/src/applications/applications.test.tsx"
-  },
-  "Navigation, More menu, section shells": {
-    "screen": "apps/mobile/src/app/(tabs)/_layout.tsx",
-    "test": "apps/mobile/src/__tests__/tabs-layout.test.tsx"
   },
   "Review, edit, approve, skip": {
     "screen": "apps/mobile/src/app/review/[applicationId].tsx",

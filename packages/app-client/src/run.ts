@@ -1,4 +1,4 @@
-import type { ClientOptions } from '@autopilot/contracts';
+import type { CallFailure, ClientOptions } from '@autopilot/contracts';
 import { fail, ok, reasonOf, type Outcome } from './outcome.js';
 import type { StepUpGrant } from './step-up.js';
 import { newTraceparent } from './trace.js';
@@ -26,9 +26,18 @@ export async function run<T>(
     const traceparent = newTraceparent((n) => t.randomBytes(n), t.traceId?.());
     const opts = await t.options(grant);
     const ownAuth = opts.getAuth;
+    const traceId = traceparent.split('-')[1] ?? '';
+    const report = t.onCallFailed?.bind(t);
     return ok(
       await fn({
         ...opts,
+        ...(report === undefined
+          ? {}
+          : {
+              onCallFailed: (f: CallFailure) => {
+                report({ ...f, traceId });
+              },
+            }),
         getAuth: async () => ({
           ...withoutTraceparent((await ownAuth?.()) ?? {}),
           traceparent,

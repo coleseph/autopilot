@@ -1,4 +1,4 @@
-import { ApiError } from '@autopilot/contracts';
+import { ApiError, authMe, callRoute } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import { fail, ok, reasonOf } from './outcome.js';
 import { run } from './run.js';
@@ -94,6 +94,48 @@ describe('run', () => {
       ok: false,
       reason: 'signed_out',
     });
+  });
+  it('tells the transport about a failed call with the contract id and the trace id it carried (T-936 AC 3)', async () => {
+    const failures: unknown[] = [];
+    let sent = '';
+    const t = base({
+      onCallFailed: (f) => failures.push(f),
+      options: () =>
+        Promise.resolve({
+          baseUrl: 'https://api.test',
+          fetch: ((_url: string, init: { headers: Record<string, string> }) => {
+            sent = init.headers['traceparent'] ?? '';
+            return Promise.resolve(
+              new Response(
+                JSON.stringify({ error: { code: 'internal', message: 'x', traceId: 't' } }),
+                {
+                  status: 500,
+                },
+              ),
+            );
+          }) as unknown as typeof fetch,
+        }),
+    });
+    const out = await run(t, (opts) => callRoute(authMe, undefined, opts));
+    expect(out).toEqual({ ok: false, reason: 'unavailable' });
+    expect(failures).toEqual([
+      {
+        route: 'auth.me',
+        status: 500,
+        errorCode: 'internal',
+        durationMs: expect.any(Number) as number,
+        traceId: sent.split('-')[1],
+      },
+    ]);
+    expect(isValidTraceId(sent.split('-')[1] ?? '')).toBe(true);
+  });
+  it('leaves the call alone when the transport has no reporter', async () => {
+    let seen: unknown = 'unset';
+    await run(base(), (opts) => {
+      seen = opts.onCallFailed;
+      return Promise.resolve(1);
+    });
+    expect(seen).toBeUndefined();
   });
   it('reports a broken random source as unavailable instead of sending a made-up id', async () => {
     const out = await run(base({ randomBytes: (n) => new Uint8Array(n) }), () =>
