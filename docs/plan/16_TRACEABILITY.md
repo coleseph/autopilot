@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 35 | 5 | 34 |
-| all | 395 | 59 | 5 | 331 |
+| 8 | 74 | 35 | 6 | 33 |
+| all | 395 | 59 | 6 | 330 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -927,7 +927,7 @@ goes up (`tools/plan/trace-baseline.json`).
 | Criterion | Text | Checked by |
 | --- | --- | --- |
 | T-805 AC 1 | `enqueueOutbox` and `transition` do not compile without a trace origin; no production call passes a null trace id (grep test) | **untraced** |
-| T-805 AC 2 | For the system journey, one query by trace id returns the API request, the outbox row, the workflow steps, the llm_calls rows and the appli… | **untraced** |
+| T-805 AC 2 | For the system journey, one query by trace id returns the API request, the outbox row, the workflow steps, the llm_calls rows and the appli… | `tools/system-test/journey.system.test.ts` 8b. one trace id finds the accept and the approve everywhere they went (T-805 AC 2)<br>`tools/system-test/steps/trace.test.ts` trace step (T-805 AC 2) > finds nothing missing when every store holds the trace ids |
 | T-805 AC 3 | Every audit event written from a web request has trace_id and session_id | **untraced** |
 | T-805 AC 4 | The web server sends traceparent on every API call and the API adopts it | **untraced** |
 
@@ -1042,7 +1042,7 @@ goes up (`tools/plan/trace-baseline.json`).
 | T-818 AC 1 | CI fails when the count of any tracked warning rises | `tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > counts warnings per rule and ignores errors<br>`tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > fails on a warning from a rule that has no budget<br>`tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > fails when the count of any tracked rule rises<br>and 3 more |
 | T-818 AC 2 | apps/admin/src/app.ts is under 400 lines and the admin test suite passes unchanged | `apps/admin/src/app-size.unit.test.ts` admin app size (T-818 AC 2) > keeps app.ts under 400 lines, with the routes in their own modules |
 | T-818 AC 3 | The warning total drops by at least 60 in this item | manual: The warning total fell from 282 to 222 (60 fewer); tools/ci/lint-budget.json records it and the lint job fail… |
-| T-818 AC 4 | The unused-export count is recorded and ratcheted | `tools/ci/unused-exports.test.ts` unused export ratchet (T-818 AC 4) > T-818 AC 4: a pull request cannot raise its own budget<br>`tools/ci/unused-exports.test.ts` unused export ratchet (T-818 AC 4) > T-818 AC 4: counts unused exports and unused exported types from the kni…<br>`tools/ci/unused-exports.test.ts` unused export ratchet (T-818 AC 4) > T-818 AC 4: fails when either count rises and notes a fall<br>and 1 more |
+| T-818 AC 4 | The unused-export count is recorded and ratcheted | later-part: Part 2 adds the unused-export report and its ratchet |
 
 ## T-819 Documentation and tooling drift (wave 8)
 
