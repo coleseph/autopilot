@@ -7,6 +7,11 @@ import {
   APP_CLIENT_SYNTAX,
   appClientImportPatterns,
 } from './tools/eslint/app-client-rules.mjs';
+import {
+  MOBILE_SENSITIVE_SCREENS,
+  MOBILE_TEXT_INPUT_PATH,
+  mobileImportPatterns,
+} from './tools/eslint/mobile-security-rules.mjs';
 
 const MODEL_SDKS = {
   group: ['@anthropic-ai/*', 'openai', '@aws-sdk/client-bedrock*'],
@@ -25,6 +30,14 @@ const RAW_DB = {
   ],
   message:
     'Use @autopilot/db (createDataAccess, withUserTx, withSystemTx); no raw pools or clients.',
+};
+
+// T-908: the web-only stand-ins for native modules (`*.web.ts` under `web-stubs/`, used by the
+// screenshot export only) are reached by Metro's platform resolution and never by path.
+const WEB_STUBS = {
+  group: ['**/web-stubs/**', '**/*.web', '**/*.web.ts'],
+  message:
+    'Web stubs are picked by Metro for the screens export; never import one by path (T-908).',
 };
 // T-102: tenant settings are set only by packages/db/src/tx.ts, transaction-locally.
 const TENANT_GUC = {
@@ -207,29 +220,36 @@ export default defineConfig(
     },
   },
   {
-    // T-908: the web-only stand-ins for native modules (`*.web.ts` under `web-stubs/`, used by the
-    // screenshot export only) are reached by Metro's platform resolution and never by path, so
-    // no native build can import one by accident.
-    files: ['apps/mobile/src/**/*.{ts,tsx}'],
-    ignores: ['**/web-stubs/**'],
+    // T-911 section 5 (AC 4): storage, clipboard and the like only through src/security, and
+    // nothing printed: the app's one logger is src/security/log.ts (R12).
+    files: ['apps/mobile/src/**/*.ts', 'apps/mobile/src/**/*.tsx'],
+    rules: {
+      'no-console': 'error',
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [MODEL_SDKS, NO_APPS, RAW_DB, WEB_STUBS, ...mobileImportPatterns()],
+        },
+      ],
+    },
+  },
+  {
+    files: MOBILE_SENSITIVE_SCREENS,
     rules: {
       'no-restricted-imports': [
         'error',
         {
-          // Restated in full: flat config replaces `no-restricted-imports` for the files a block
-          // matches, so the base chokepoints (models, apps, raw db) must be listed again here.
-          patterns: [
-            MODEL_SDKS,
-            NO_APPS,
-            RAW_DB,
-            {
-              group: ['**/web-stubs/**', '**/*.web', '**/*.web.ts'],
-              message:
-                'Web stubs are picked by Metro for the screens export; never import one by path (T-908).',
-            },
-          ],
+          paths: [MOBILE_TEXT_INPUT_PATH],
+          patterns: [MODEL_SDKS, NO_APPS, RAW_DB, WEB_STUBS, ...mobileImportPatterns()],
         },
       ],
+    },
+  },
+  {
+    // The wrappers themselves, and their tests, which stand in for the native modules.
+    files: ['apps/mobile/src/security/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS, RAW_DB, WEB_STUBS] }],
     },
   },
   {
