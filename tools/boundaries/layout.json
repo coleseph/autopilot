@@ -133,7 +133,7 @@
   },
   "packages/observability": {
     "purpose": "OpenTelemetry setup, the redacting logger and the audit writer",
-    "mayImport": ["contracts", "db"]
+    "mayImport": ["contracts", "core", "db"]
   },
   "packages/sources": {
     "purpose": "Discovery connectors, the crawler policy and the job resolver",
