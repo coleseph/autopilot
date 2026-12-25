@@ -24,6 +24,11 @@ export const fixtures: Record<string, RouteFixture> = {
     },
   },
   'notifications.vapidKey': {},
+  'notifications.registerNativePush': {
+    body: { provider: 'apns', token: 'ab'.repeat(32), apnsEnv: 'sandbox' },
+  },
+  'notifications.removeNativePush': {},
+  'notifications.nativePushStatus': {},
   'notifications.unsubscribePush': {
     body: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc' },
   },

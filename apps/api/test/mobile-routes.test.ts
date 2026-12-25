@@ -42,6 +42,11 @@ const APP_ONLY: Readonly<Record<string, string>> = {
   'auth.mobile_step_up_start': 'starts the system-browser step-up (T-901)',
   'auth.mobile_step_up': 'exchanges the step-up code for a grant (T-901)',
   'client.events': "the phone's crash and health events (T-936); the web has no such reporter",
+  'notifications.registerNativePush': 'the phone registers its APNs or FCM token (T-934)',
+  'notifications.removeNativePush':
+    'the phone removes its push token when push is turned off (T-934)',
+  'notifications.nativePushStatus':
+    'the phone asks whether push is available and registered (T-934)',
 };
 
 interface Contract {

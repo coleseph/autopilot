@@ -11,6 +11,7 @@ import {
 import {
   auditEvents,
   deletionRequests,
+  dropNativePush,
   enqueueOutbox,
   exportJobs,
   extensionPairings,
@@ -182,6 +183,9 @@ export function createPrivacyService(opts: PrivacyServiceOptions): PrivacyServic
         });
         return view(row);
       });
+      // T-934: a revoked phone keeps no push token (its own transaction: the system scope has no grant).
+      if (pairingIds.length > 0)
+        await data.withUserTx(userId, (utx) => dropNativePush(utx, userId, pairingIds));
       await opts.revokeSessions({ userId, keepSessionId, pairingIds });
       return status;
     },
