@@ -29,6 +29,7 @@ export function realResumeUploadDeps(): ResumeUploadDeps {
         : { uri: a.uri, name: a.name, size: a.size ?? null, mimeType: a.mimeType ?? null };
     },
     copy: (from, to) => new File(from).copy(new File(to)),
+    sizeOf: (uri) => new File(uri).size,
     createTask: (target, fileUri, onProgress) => {
       return FileSystem.createUploadTask(
         target.uploadUrl,
