@@ -1,6 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 import { buildIdFromEnv, releaseFromEnv } from './src/config/release.ts';
-import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
+import { appLinkFilters, resolveVariant, returnLinkClaims } from './src/config/variants.ts';
 
 /**
  * Expo config for the three build variants (T-903). The API and web origins are baked into `extra` at build
@@ -38,11 +38,13 @@ const config: ExpoConfig = {
     versionCode: release.buildNumber,
     // No backup or device transfer of app data (T-911 R8); the plugin below also fixes it.
     allowBackup: false,
-    intentFilters: claims.intentFilters.map((f) => ({
-      ...f,
-      data: [...f.data],
-      category: [...f.category],
-    })),
+    intentFilters: [...claims.intentFilters, ...appLinkFilters(v.webOrigin, v.variant)].map(
+      (f) => ({
+        ...f,
+        data: [...f.data],
+        category: [...f.category],
+      }),
+    ),
   },
   plugins: [
     'expo-router',
