@@ -37,7 +37,7 @@ A labelled pull request from this repository lands when:
 
 ## Slow tests
 
-The browser tests, the full-system test and the Android build (`slow.yml`) do not run on every push. When a pull request is approved and its other checks passed, the queue starts them on the branch, and it lands only when they pass. Image builds start with them and are only shown. A documentation-only change needs none.
+The browser tests, the full-system test and the Android build (`slow.yml`) do not run on every push. When a pull request is approved and its other checks passed, the queue starts them on the branch, and it lands only when they pass. When they fail, the queue runs the failed jobs once more before it asks for a fix, because the cause is often a download that failed. Image builds start with them and are only shown. A documentation-only change needs none.
 
 To run them earlier, before asking for a review of something that touches those journeys: `gh api -X POST repos/coleseph/autopilot/actions/workflows/slow.yml/dispatches -f ref=<branch>`. The queue uses that result.
 
