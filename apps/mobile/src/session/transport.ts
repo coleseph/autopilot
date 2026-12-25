@@ -73,6 +73,8 @@ export function createBearerTransport(input: {
   readonly onRefused: () => Promise<void>;
   /** The render's trace id, joined by every call (T-904 section 4.1). */
   readonly traceId?: () => string | undefined;
+  /** T-936 D9: told about each failed call, with its contract id and trace id (the telemetry queue). */
+  readonly onCallFailed?: Transport['onCallFailed'];
 }): BearerTransport {
   const { ports, config, keeper } = input;
   const grants = createGrantStore<string>();
@@ -126,5 +128,6 @@ export function createBearerTransport(input: {
     randomBytes: (n) => ports.crypto.randomBytes(n),
     issueGrant: (value) => grants.issue(value),
     ...(input.traceId ? { traceId: input.traceId } : {}),
+    ...(input.onCallFailed ? { onCallFailed: input.onCallFailed } : {}),
   };
 }

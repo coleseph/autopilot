@@ -1,4 +1,4 @@
-import type { ClientOptions } from '@autopilot/contracts';
+import type { CallFailure, ClientOptions } from '@autopilot/contracts';
 import type { FailureReason } from './outcome.js';
 import type { StepUpGrant } from './step-up.js';
 
@@ -20,4 +20,10 @@ export interface Transport {
    * trace id, so every call in one render shares it. Mobile leaves it unset.
    */
   traceId?(): string | undefined;
+  /**
+   * Optional (T-936 D9): told once per failed call, with the contract id and the trace id the call
+   * carried, so the phone can send `call.failed`. The route comes from the contract, never a string
+   * a caller typed.
+   */
+  onCallFailed?(failure: CallFailure & { readonly traceId: string }): void;
 }
