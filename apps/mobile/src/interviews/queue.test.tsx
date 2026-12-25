@@ -175,7 +175,9 @@ describe('InterviewsScreen actions (T-927 part 1)', () => {
     expect(await screen.findByText('No interviews yet')).toBeTruthy();
     expect(r.posts().map((p) => p.key)).toEqual([`POST /v1/interviews/${id(2)}/dismiss`]);
   });
+});
 
+describe('InterviewsScreen failures and offline (T-927 part 1)', () => {
   it('keeps the item and says why when an action fails', async () => {
     const r = rig({
       [LIST]: list(upcoming),

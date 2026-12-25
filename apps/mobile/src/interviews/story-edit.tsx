@@ -41,6 +41,15 @@ function PartFields({
   );
 }
 
+function bodyOf(title: string, parts: Readonly<Record<string, string>>): StoryEditBody {
+  const body: StoryEditBody = { title: title.trim(), action: (parts.action ?? '').trim() };
+  for (const p of ['situation', 'task', 'result'] as const) {
+    const v = (parts[p] ?? '').trim();
+    if (v !== '') body[p] = v;
+  }
+  return body;
+}
+
 /**
  * Edit a story in your own words, in a sheet. The draft lives only in this component's memory:
  * it is never logged and never written to disk (T-911 R1). An empty situation, task or result is
@@ -70,12 +79,7 @@ export function StoryEditSheet({
       return;
     }
     setInvalid(false);
-    const body: StoryEditBody = { title: title.trim(), action: (parts.action ?? '').trim() };
-    for (const p of ['situation', 'task', 'result'] as const) {
-      const v = (parts[p] ?? '').trim();
-      if (v !== '') body[p] = v;
-    }
-    void onSave(body);
+    void onSave(bodyOf(title, parts));
   };
   return (
     <Sheet visible={visible} title="Edit in your words" onClose={onClose}>
