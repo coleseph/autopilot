@@ -16,6 +16,7 @@ import {
   CSP_DIRECTIVES,
   MOBILE_APP_RELEASES,
   MOBILE_SCREENS,
+  screenMetricKey,
   ERROR_CODES,
   OUTBOX_TOPICS,
   routes,
@@ -79,7 +80,7 @@ export const METRIC_ATTRIBUTES = Object.freeze({
   /** T-936: the phone's platform, release, screen and crash kind (closed lists; other releases are `other`). */
   platform: oneOf(CLIENT_PLATFORMS),
   app_version: oneOf(MOBILE_APP_RELEASES, 'other'),
-  screen: oneOf(MOBILE_SCREENS, 'other'),
+  screen: oneOf(MOBILE_SCREENS.map(screenMetricKey), 'other'),
   crash_kind: oneOf(CLIENT_CRASH_KINDS),
 } satisfies Record<string, Domain>);
 export type MetricAttribute = keyof typeof METRIC_ATTRIBUTES;

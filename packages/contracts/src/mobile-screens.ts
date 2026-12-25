@@ -4,8 +4,36 @@
  * `none` is a crash or a slow render before any screen has mounted. A route file without an id
  * here fails mobile-screens.test.ts, so a new screen cannot ship unnamed.
  */
-export const MOBILE_SCREENS = ['none', 'index'] as const;
+export const MOBILE_SCREENS = [
+  'none',
+  'index',
+  // T-912 tabs
+  '(tabs)/today/index',
+  '(tabs)/jobs/index',
+  '(tabs)/applications/index',
+  '(tabs)/interviews/index',
+  '(tabs)/more/index',
+  '(tabs)/more/agents/index',
+  '(tabs)/more/answers/index',
+  '(tabs)/more/experience/index',
+  '(tabs)/more/inbox/index',
+  '(tabs)/more/insights/index',
+  '(tabs)/more/profiles/index',
+  '(tabs)/more/settings/index',
+] as const;
 export type MobileScreen = (typeof MOBILE_SCREENS)[number];
+
+/**
+ * A screen id as a metric attribute value, which allows only `[A-Za-z0-9_.]`: route groups like
+ * `(tabs)/` are dropped, a trailing `/index` too, and `/` becomes `.` (`(tabs)/more/agents/index`
+ * is `more.agents`). Logs keep the full id.
+ */
+export function screenMetricKey(id: MobileScreen): string {
+  return id
+    .replace(/\([a-z]+\)\//gu, '')
+    .replace(/\/index$/u, '')
+    .replaceAll('/', '.');
+}
 
 /** The screen id of a route file path relative to apps/mobile/src/app, or null for a layout or special file. */
 export function screenIdOf(relativePath: string): string | null {

@@ -7312,7 +7312,25 @@
                                 "other"
                               ]
                             },
-                            "screen": { "type": "string", "enum": ["none", "index"] },
+                            "screen": {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "index",
+                                "(tabs)/today/index",
+                                "(tabs)/jobs/index",
+                                "(tabs)/applications/index",
+                                "(tabs)/interviews/index",
+                                "(tabs)/more/index",
+                                "(tabs)/more/agents/index",
+                                "(tabs)/more/answers/index",
+                                "(tabs)/more/experience/index",
+                                "(tabs)/more/inbox/index",
+                                "(tabs)/more/insights/index",
+                                "(tabs)/more/profiles/index",
+                                "(tabs)/more/settings/index"
+                              ]
+                            },
                             "uptimeMs": { "type": "integer", "minimum": 0, "maximum": 604800000 },
                             "frames": {
                               "maxItems": 50,
@@ -7358,7 +7376,25 @@
                               "pattern": "^(?:0|[1-9]\\d{0,3})\\.(?:0|[1-9]\\d{0,3})\\.(?:0|[1-9]\\d{0,3})$"
                             },
                             "buildId": { "type": "string", "pattern": "^[0-9a-f]{12}$" },
-                            "screen": { "type": "string", "enum": ["none", "index"] },
+                            "screen": {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "index",
+                                "(tabs)/today/index",
+                                "(tabs)/jobs/index",
+                                "(tabs)/applications/index",
+                                "(tabs)/interviews/index",
+                                "(tabs)/more/index",
+                                "(tabs)/more/agents/index",
+                                "(tabs)/more/answers/index",
+                                "(tabs)/more/experience/index",
+                                "(tabs)/more/inbox/index",
+                                "(tabs)/more/insights/index",
+                                "(tabs)/more/profiles/index",
+                                "(tabs)/more/settings/index"
+                              ]
+                            },
                             "renderMs": { "type": "integer", "minimum": 500, "maximum": 120000 },
                             "sample": {
                               "anyOf": [
