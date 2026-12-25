@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { createRecordTransport, createReplayTransport } from '../replay-transport.js';
@@ -12,6 +12,9 @@ import { extractRequirements } from '../routes/extract-requirements.js';
 import { GOLDEN_INPUT, GOLDEN_OUTPUT } from './golden.js';
 import { fakeTransport, reply } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const FIXTURES = fileURLToPath(new URL('../../fixtures', import.meta.url));
 
 describe('replay mode', () => {

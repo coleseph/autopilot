@@ -1,10 +1,13 @@
 /** T-713: the worker gateway reserves from the database budget, not a per-process one. */
 import { extractRequirements } from '@autopilot/llm-gateway';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it as vitestIt, vi } from 'vitest';
 import { devEnv } from './__fixtures__/env.js';
 import { buildModels, workerContext, type WorkerCtx } from './boot-context.js';
 import { loadWorkerConfig } from './config.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe('worker model gateway (T-712 / T-713)', () => {
   it('takes every shared hold from the database budget in the llm_ledger_shared scope', async () => {
     const ctx: WorkerCtx = workerContext(loadWorkerConfig(devEnv('general')), 'general', {});

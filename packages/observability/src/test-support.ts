@@ -55,6 +55,22 @@ export function withTestOrigin<T>(fn: () => Promise<T>): Promise<T> {
   return withSystemTrace('ops_script', () => fn());
 }
 
+/** `it.each` over rows (spread into the arguments, as vitest does) or single values. */
+export interface Each {
+  <T extends readonly unknown[] | [unknown]>(
+    cases: readonly T[],
+  ): (name: string, fn: (...args: T) => unknown, timeout?: number) => void;
+  <T>(cases: readonly T[]): (name: string, fn: (...args: T[]) => unknown, timeout?: number) => void;
+}
+
+/** A hook body (`beforeAll(originHook(async () => {...}))`) that runs under `withTestOrigin`. */
+export function originHook(fn: () => unknown): () => Promise<void> {
+  return () =>
+    withTestOrigin(async () => {
+      await fn();
+    });
+}
+
 /**
  * `it` that runs each test body under `withTestOrigin`: `const it = originIt(vitestIt)` in a test
  * file whose subject needs an origin.
@@ -70,14 +86,17 @@ export function originIt(base: typeof vitestIt) {
       ...(timeout === undefined ? [] : [timeout]),
     );
   };
-  /** `it.each` over a list of single values. */
-  const each =
-    <C>(cases: readonly C[]) =>
-    (name: string, fn: (c: C) => unknown): void => {
-      base.each(cases)(name, (c) =>
-        withTestOrigin(async () => {
-          await fn(c);
-        }),
+  /** `it.each` over rows (spread into the arguments, as vitest does) or single values. */
+  const each: Each =
+    (cases: readonly unknown[]) =>
+    (name: string, fn: (...args: never[]) => unknown, timeout?: number): void => {
+      base.each(cases)(
+        name,
+        (...args: unknown[]) =>
+          withTestOrigin(async () => {
+            await (fn as (...a: unknown[]) => unknown)(...args);
+          }),
+        timeout,
       );
     };
   return Object.assign(wrapped, { each });

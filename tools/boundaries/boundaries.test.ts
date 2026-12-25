@@ -72,6 +72,15 @@ describe('dependency-cruiser boundary rules', () => {
     expect(r.out).toContain('admin-imports-only-support-db');
   });
 
+  it('T-910: only the one session test in apps/api may import apps/mobile', () => {
+    // The good tree has apps/api/test/auth/mobile-session.test.ts importing apps/mobile and passes.
+    const r = cruise('bad');
+    expect(r.out).toContain('no-apps-cross-import');
+    expect(r.out).toContain('apps/api/test/auth/mobile-session.helper.ts');
+    expect(r.out).toContain('apps/api/src/uses-mobile.ts');
+    expect(r.out).not.toContain('apps/api/test/auth/mobile-session.test.ts');
+  });
+
   it('fails when apps/mobile imports a workspace package other than contracts, core and app-client (T-903)', () => {
     expect(cruise('bad').out).toContain('mobile-imports-only-contracts-core-app-client');
   });

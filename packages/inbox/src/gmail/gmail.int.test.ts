@@ -38,6 +38,7 @@ import { createGmailWorker, type GmailWorker } from './worker.js';
 import { FakeGoogle } from './__tests__/fake-google.js';
 import { PUSH, pushSigner } from './__tests__/push-token.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const it = originIt(vitestIt);
 
 /** Strings that must never reach a sink. */
@@ -147,7 +148,7 @@ describe.skipIf(DATABASE_URL === undefined)('Gmail integration (Postgres, fake G
 
   /** Delivers due gmail.* outbox messages to the worker, as the dispatcher does. */
   async function drain(): Promise<string[]> {
-    const req = { scope: 'outbox_drain' as const, reason: 'test', traceId: 't' };
+    const req = { scope: 'outbox_drain' as const, reason: 'test', trace: testTraceOrigin() };
     const msgs = await workerData.withSystemTx(req, (tx) =>
       claimOutbox(tx, 50, ['gmail.sync', 'gmail.undo', 'gmail.disconnect']),
     );

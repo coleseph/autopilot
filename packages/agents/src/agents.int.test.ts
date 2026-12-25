@@ -11,11 +11,15 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import type { KillSwitch } from './kill-switch.js';
 import { runAgent, type AgentStep } from './runner.js';
 import { approveAction, createDbRunStore, executeAction, rejectAction } from './service.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const FACT = '00000000-0000-4000-8000-0000000000aa';
 const email = (to: string) => ({
   kind: 'email',
@@ -120,7 +124,7 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
     const out = await run([draftStep('w1@acme.test')]);
     const [id] = out.actionIds;
     const approveAsWorker = db.withSystemTx(
-      { scope: 'workflow_step', userId: user, reason: 'policy', traceId: 't' },
+      { scope: 'workflow_step', userId: user, reason: 'policy', trace: testTraceOrigin() },
       (tx) => markActionApproved(tx, id ?? '', { sessionId: 'forged', now }),
     );
     const err = await approveAsWorker.catch(
@@ -129,7 +133,7 @@ describe.skipIf(DATABASE_URL === undefined)('agent runner and guardrails (Postgr
     expect(err).toMatchObject({ cause: { code: '42501' } });
     expect(await approveAction(apiDeps(), user, fresh, { actionId: id })).toEqual({ ok: true });
     const executed = await db.withSystemTx(
-      { scope: 'workflow_step', userId: user, reason: 'policy', traceId: 't' },
+      { scope: 'workflow_step', userId: user, reason: 'policy', trace: testTraceOrigin() },
       (tx) => markActionExecuted(tx, id ?? '', now),
     );
     expect(executed).toBe(true);

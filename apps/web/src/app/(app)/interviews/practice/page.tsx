@@ -1,5 +1,7 @@
 import { ActionForm, Badge, Button, EmptyState, ErrorState, PageHeader } from '@autopilot/ui';
 import type { Metadata } from 'next';
+import { TurnOnAi } from '../../../../components/turn-on-ai.js';
+import { getSession } from '../../../../lib/session.js';
 import { ERROR, NOTICE, REASON_LABEL } from '../../../../lib/practice-view.js';
 import { getPracticeSource } from '../../../../practice/source.js';
 import { setVoiceConsent, startPractice } from './actions.js';
@@ -21,6 +23,7 @@ export default async function PracticePage({ searchParams }: Props) {
   const source = getPracticeSource();
   const res = await source.queue();
   const voiceRes = await source.voiceStatus();
+  const aiAllowed = (await getSession())?.aiAllowed === true;
   const voice = voiceRes.ok && voiceRes.value.available ? voiceRes.value : null;
   if (!res.ok)
     return (
@@ -95,13 +98,17 @@ export default async function PracticePage({ searchParams }: Props) {
                   {REASON_LABEL[item.reason]}
                 </Badge>
               </p>
-              <form action={startPractice}>
-                <input type="hidden" name="questionKey" value={item.questionKey} />
-                <Button type="submit" variant="secondary">
-                  Practice this question
-                </Button>
-              </form>
-              {voice?.consented === true && voice.secondsLeft > 0 ? (
+              {aiAllowed ? (
+                <form action={startPractice}>
+                  <input type="hidden" name="questionKey" value={item.questionKey} />
+                  <Button type="submit" variant="secondary">
+                    Practice this question
+                  </Button>
+                </form>
+              ) : (
+                <TurnOnAi what="Feedback on your answer needs AI." />
+              )}
+              {aiAllowed && voice?.consented === true && voice.secondsLeft > 0 ? (
                 <form action={startPractice}>
                   <input type="hidden" name="questionKey" value={item.questionKey} />
                   <input type="hidden" name="mode" value="voice" />

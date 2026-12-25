@@ -1,11 +1,14 @@
+import { describe, expect, it as vitestIt } from 'vitest';
 import { allowAllConsent } from '../testing.js';
-import { describe, expect, it } from 'vitest';
 import { createMemoryRouteSpend } from '../budget.js';
 import { createMemoryCache } from '../cache.js';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger, type LedgerStore } from '../ledger.js';
 import { fakeTransport, publicRoute, reply, userRoute, USAGE, USER_A, USER_B } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const ok = reply({ knockouts: ['US work authorization'] });
 const job = { description: 'Must be authorized to work in the US.' };
 

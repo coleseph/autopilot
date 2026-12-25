@@ -11,12 +11,11 @@ import {
   type DataAccess,
   type Tx,
 } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
 import { checkApplyUrl } from './apply-url.js';
 import { fingerprint, sameJob, type LocationPart } from './fingerprint.js';
 import { ghostScore } from './ghost.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export interface DedupeSummary {
   fingerprinted: number;
   duplicates: number;
@@ -35,7 +34,7 @@ export async function runDedupePass(
     {
       scope: 'discovery',
       reason: 'dedupe and ghost-score jobs',
-      traceId: currentTraceId() ?? randomUUID(),
+      trace: currentOrigin(),
     },
     async (tx: Tx) => {
       const candidates = await listFingerprintCandidates(tx, options.limit ?? 200);

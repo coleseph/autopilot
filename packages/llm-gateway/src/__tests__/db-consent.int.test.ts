@@ -11,7 +11,7 @@ import {
   loginDataAccess,
   type TestDatabase,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { createMemoryCache } from '../cache.js';
 import { createDbConsent } from '../db-consent.js';
 import { isLlmError } from '../errors.js';
@@ -19,6 +19,9 @@ import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { fakeTransport, reply, userRoute } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 /** The port takes the current version from its caller; any positive integer exercises it. */
 const AI_CONSENT_VERSION = 2;
 

@@ -15,7 +15,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runConsensusPromotion, seedIntentCatalog } from './catalog.js';
 import { ESTABLISHED_MIN_OBSERVATIONS, PROMOTION_K } from './review.js';
 
-const caller = { traceId: 'trace-t510-promotion-k' };
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+const caller = { trace: testTraceOrigin() };
 const TEXT = 'what drew you to this team';
 const DAY = 86_400_000;
 
@@ -73,7 +74,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 shared mapping promotion thre
     access = await loginDataAccess(tdb, 'worker', { max: 2 });
     await seedIntentCatalog(access, caller);
     const latest = await access.withSystemTx(
-      { scope: 'intent_catalog', reason: 'policy', traceId: 't' },
+      { scope: 'intent_catalog', reason: 'policy', trace: testTraceOrigin() },
       (tx) => latestIntents(tx),
     );
     idOf = new Map(latest.map((l) => [l.key, l.id]));

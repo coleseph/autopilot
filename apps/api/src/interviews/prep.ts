@@ -19,7 +19,7 @@ import {
   type StoryRow,
   type Tx,
 } from '@autopilot/db';
-import { currentOrigin, currentTraceId } from '@autopilot/observability';
+import { currentOrigin } from '@autopilot/observability';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
@@ -213,7 +213,7 @@ export async function editOwnStory(
 ): Promise<PrepStory> {
   const story = await editStory(tx, userId, storyId, edit);
   if (story === null) throw new AppError('not_found', 'Not found');
-  await auditCoachAction(tx, userId, 'story.edited', 'story', storyId, currentTraceId() ?? null);
+  await auditCoachAction(tx, userId, 'story.edited', 'story', storyId, currentOrigin().traceId);
   const [out] = await withFacts(tx, userId, [story]);
   if (out === undefined) throw new AppError('not_found', 'Not found');
   return out;
@@ -225,6 +225,6 @@ export async function hideOwnStory(
   storyId: string,
 ): Promise<{ storyId: string; hidden: true }> {
   if (!(await hideStory(tx, userId, storyId))) throw new AppError('not_found', 'Not found');
-  await auditCoachAction(tx, userId, 'story.hidden', 'story', storyId, currentTraceId() ?? null);
+  await auditCoachAction(tx, userId, 'story.hidden', 'story', storyId, currentOrigin().traceId);
   return { storyId, hidden: true };
 }
