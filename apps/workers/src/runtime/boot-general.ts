@@ -50,6 +50,7 @@ import { registerMatchProfile } from '../match/workflow.js';
 import {
   MemoryEmailSender,
   MemoryPushSender,
+  createNativePushEnabled,
   createPushGone,
   createPushTargetLoader,
   createSesEmailSender,
@@ -367,11 +368,14 @@ function buildNotify(
   const notify: NotifyDeps = {
     data: ctx.data,
     email: restricted ? restrictEmailSender(ses, allow, count) : ses,
-    push: pushRouter({
-      webpush: createWebPushSender(lazyPushTransport(() => loadVapid(secrets, vapidId))),
-      ...(native.apns === undefined ? {} : { apns: native.apns }),
-      ...(native.fcm === undefined ? {} : { fcm: native.fcm }),
-    }),
+    push: pushRouter(
+      {
+        webpush: createWebPushSender(lazyPushTransport(() => loadVapid(secrets, vapidId))),
+        ...(native.apns === undefined ? {} : { apns: native.apns }),
+        ...(native.fcm === undefined ? {} : { fcm: native.fcm }),
+      },
+      createNativePushEnabled(ctx.data),
+    ),
     pushTargets: restricted ? restrictPushTargets(targets, allow, count) : targets,
     pushGone: createPushGone(ctx.data),
     notifyKeys: keys,
