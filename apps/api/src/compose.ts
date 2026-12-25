@@ -370,6 +370,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
   // One render service, so the web download and the extension fill share the in-flight cap.
   const documents = createDocumentsService({ db, keyring, store });
 
+  const notifyKeys = buildNotifyKeys(ctx);
   const deps: AppDeps = {
     config: httpConfig(cfg),
     logger,
@@ -391,6 +392,8 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     support: createSupportService(),
     notifications: createNotificationsService({
       db,
+      notifyHmacKeys: notifyKeys,
+      production: ctx.cfg.ENV === 'prod',
       kms: keys.kms,
       notifyKeyId: keys.notifyKeyId,
       vapidPublicKey: ctx.cfg.VAPID_PUBLIC_KEY,
@@ -414,7 +417,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
       revokeSessions: createSessionRevoker({ data, auth }),
     }),
     outreach: createOutreachService({ data, kv, keys: contactKeys, logger }),
-    notify: createNotifyService({ data, keys: buildNotifyKeys(ctx) }),
+    notify: createNotifyService({ data, keys: notifyKeys }),
     agents: createAgentsApiService({
       db: data,
       killSwitch: switches.agents,

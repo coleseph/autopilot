@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "turbo run typecheck && tsc -p tools/system-test && tsc -p tools/web-actions && tsc -p tools/flake && tsc -p tools/merge && tsc -p tools/mobile && tsc -p fixtures/flake && tsc -p tools/mutation",
+    "typecheck": "turbo run typecheck && tsc -p tools/system-test && tsc -p tools/web-actions && tsc -p tools/flake && tsc -p tools/merge && tsc -p tools/mobile && tsc -p fixtures/flake && tsc -p tools/mutation && tsc -p tools/mobile-test",
     "lint": "tsx tools/ci/lint.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -33,6 +33,7 @@
     "merge:prep": "node --experimental-strip-types --no-warnings tools/merge/prep.ts",
     "merge:next": "node --experimental-strip-types --no-warnings tools/merge/queue.ts",
     "merge:lock": "node --experimental-strip-types --no-warnings tools/merge/test-lock.ts",
+    "ci:unused-exports": "tsx tools/ci/unused-exports.ts",
     "ci:dead-factories": "node --experimental-strip-types tools/ci/dead-factories.ts",
     "test:e2e": "vitest run --project e2e",
     "test:system": "vitest run --project system",
@@ -67,6 +68,7 @@
     "dependency-cruiser": "^18.9.1",
     "esbuild": "0.28.2",
     "eslint": "^10.17.0",
+    "knip": "6.58.0",
     "pg": "^8.23.1",
     "playwright": "1.63.0",
     "prettier": "^3.10.3",
