@@ -1,5 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
-import { releaseFromEnv } from './src/config/release.ts';
+import { buildIdFromEnv, releaseFromEnv } from './src/config/release.ts';
 import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
 
 /**
@@ -58,7 +58,13 @@ const config: ExpoConfig = {
     ['./plugins/with-device-privacy/index.ts', { variant: v.variant }],
   ],
   experiments: { typedRoutes: true },
-  extra: { variant: v.variant, apiOrigin: v.apiOrigin, webOrigin: v.webOrigin },
+  // The commit the build came from (T-936): crash reports name it so they can be symbolicated.
+  extra: {
+    variant: v.variant,
+    apiOrigin: v.apiOrigin,
+    webOrigin: v.webOrigin,
+    buildId: buildIdFromEnv(process.env),
+  },
 };
 
 export default config;
