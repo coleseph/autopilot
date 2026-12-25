@@ -4220,5 +4220,34 @@
   ],
   "why": "Small cleanups with checks.",
   "round": 1
+ },
+ {
+  "id": "T-820",
+  "wave": 8,
+  "lane": "D",
+  "model": "O",
+  "review": true,
+  "size": "S",
+  "pri": "HIGH",
+  "deps": [],
+  "dec": [],
+  "hot": "packages/db",
+  "title": "The database keeps an agent draft as it was approved",
+  "delivers": "Found while reviewing the phone approval flow (T-930 AC 1, the user approves the text they read). 0002_security.sql grants UPDATE on outbound_drafts to autopilot_app and autopilot_worker, and the only trigger on it sets updated_at. The code never updates a draft (packages/db/src/agents.ts inserts it with the action), so what gets sent is the text that was approved only because no code path changes it. Deliver an expand-only migration with a BEFORE UPDATE trigger that refuses any change to a draft's content (channel, recipient name and email, subject, body, fact_ids) or to the row it belongs to (user_id, action_id), from creation, for every role; a catalog test that the trigger exists and is enabled; and an integration test that such an UPDATE by autopilot_app and by autopilot_worker is refused while the existing insert and retention delete still work.",
+  "acc": [
+   "An UPDATE that changes any content or ownership column of an outbound draft is refused for autopilot_app and autopilot_worker, before and after its action is approved",
+   "The catalog test fails when the trigger is missing, disabled or no longer BEFORE UPDATE on outbound_drafts",
+   "Inserting a pending action with its draft, and the retention purge's delete, still work"
+  ],
+  "tests": [
+   "packages/db integration test against real Postgres",
+   "Catalog test"
+  ],
+  "files": [
+   "packages/db/migrations/*",
+   "packages/db/src/*.int.test.ts"
+  ],
+  "why": "One trigger; Opus because packages/db is an invariant carrier.",
+  "round": 1
  }
 ]

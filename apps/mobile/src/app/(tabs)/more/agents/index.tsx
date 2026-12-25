@@ -1,5 +1,5 @@
-import { SectionPlaceholder } from '../../../../shell/SectionPlaceholder';
+import { AgentsScreen } from '../../../../agents/agents-screen';
 
 export default function Screen() {
-  return <SectionPlaceholder slug="agents" />;
+  return <AgentsScreen />;
 }

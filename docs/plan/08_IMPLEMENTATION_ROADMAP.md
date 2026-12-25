@@ -18,8 +18,8 @@ Waves W0–W8, each item a `T-xxx` block. Every item names its model (doc 09 exp
 | W5 — Inbox, tracking, insights, billing and launch gate | 13 | 4 | 4 | 5 | 0 / 9 / 4 / 0 | 4 / 4 |
 | W6 — Interview coach and agents | 7 | 1 | 3 | 3 | 0 / 5 / 2 / 0 | 1 / 2 |
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
-| W8 — Audit 2 remediation: prove it, trace it, keep it fast | 19 | 1 | 3 | 15 | 6 / 12 / 1 / 0 | 2 / 8 |
-| **Total** | **127** | **30** | **32** | **65** | 16 / 83 / 27 / 1 | 39 / 55 |
+| W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
+| **Total** | **128** | **31** | **32** | **65** | 17 / 83 / 27 / 1 | 39 / 56 |
 
 ## Wave gates
 
@@ -1709,3 +1709,15 @@ Waves W0–W8, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Tests:** Doc test | pytest for the shallow-clone case | Boundary self-test fixtures
 - **Files likely affected:** `docs/plan/04_ARCHITECTURE.md`, `.dependency-cruiser.cjs`, `tools/plan/status.py`, `apps/api/src/compose.ts`, `tools/boundaries/*`
 - **Why this model:** Small cleanups with checks.
+
+### T-820 — The database keeps an agent draft as it was approved
+
+- **Model:** Opus 5.5 · **Size:** S · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/db`
+- **Delivers:** Found while reviewing the phone approval flow (T-930 AC 1, the user approves the text they read). 0002_security.sql grants UPDATE on outbound_drafts to autopilot_app and autopilot_worker, and the only trigger on it sets updated_at. The code never updates a draft (packages/db/src/agents.ts inserts it with the action), so what gets sent is the text that was approved only because no code path changes it. Deliver an expand-only migration with a BEFORE UPDATE trigger that refuses any change to a draft's content (channel, recipient name and email, subject, body, fact_ids) or to the row it belongs to (user_id, action_id), from creation, for every role; a catalog test that the trigger exists and is enabled; and an integration test that such an UPDATE by autopilot_app and by autopilot_worker is refused while the existing insert and retention delete still work.
+- **Acceptance criteria:** (1) An UPDATE that changes any content or ownership column of an outbound draft is refused for autopilot_app and autopilot_worker, before and after its action is approved (2) The catalog test fails when the trigger is missing, disabled or no longer BEFORE UPDATE on outbound_drafts (3) Inserting a pending action with its draft, and the retention purge's delete, still work
+- **Tests:** packages/db integration test against real Postgres | Catalog test
+- **Files likely affected:** `packages/db/migrations/*`, `packages/db/src/*.int.test.ts`
+- **Why this model:** One trigger; Opus because packages/db is an invariant carrier.
