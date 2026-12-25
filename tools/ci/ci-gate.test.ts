@@ -227,6 +227,8 @@ describe('waking the merge queue (T-809)', () => {
       expect(jobOf(text)).toContain('uses: ./.github/workflows/wake-queue.yml');
     expect(wake).toContain('actions/workflows/merge-queue.yml/dispatches"');
     expect(wake).toContain('-f ref=main -f "inputs[run]=$GITHUB_RUN_ID"');
+    // A failure would turn the run of a green train red.
+    expect(wake).not.toContain('exit 1');
     // The queue would read a run that has not ended as pending, and stop.
     expect(queue).toContain('RUN: ${{ inputs.run }}');
   });

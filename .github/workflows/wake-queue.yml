@@ -21,11 +21,12 @@ jobs:
           allowed-endpoints: api.github.com:443
       - env:
           GH_TOKEN: ${{ github.token }}
-        # A failure here would make a green train look failed, so a GitHub hiccup gets two more tries.
+        # Not waking the queue says nothing about the tests, so it must not turn their run red: it warns,
+        # and the next run that ends, or the schedule, starts the queue.
         run: |
           for pause in 5 20 0; do
             if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/merge-queue.yml/dispatches" \
               -f ref=main -f "inputs[run]=$GITHUB_RUN_ID"; then exit 0; fi
             sleep "$pause"
           done
-          exit 1
+          echo "::warning::the merge queue was not started"

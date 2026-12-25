@@ -65,6 +65,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ inputs.run }}
         run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]] || exit 1
           for _ in $(seq 12); do
             status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .status)
             if [ "$status" = "completed" ]; then exit 0; fi
