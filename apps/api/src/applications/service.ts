@@ -19,9 +19,10 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { assertPostingNotFlagged } from './posting-flagged';
-import { postingTermsFrom, resumeVoiceRules, selfIdQuestion } from '@autopilot/core';
+import { postingTermsFrom, resumeVoiceRules } from '@autopilot/core';
 import { currentOrigin } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
+import { needsYou, resolveAnswers } from '../answers/resolved-answer';
 import type { UserTx } from '../deps';
 import { checkApplyUrl, type ReadyUrlOptions } from './ready';
 import { reviewApprove, reviewApproveCover, reviewEdit, reviewSkip } from './review-actions';
@@ -98,7 +99,11 @@ export function createApplicationsService(
       if (target?.jobId == null || draft === null) return null;
       const inputs = await loadTailoringInputs(db(tx), userId, target.jobId);
       if (inputs === null) return null;
-      const rows = await listReviewAnswers(db(tx), applicationId);
+      const rows = await resolveAnswers(
+        db(tx),
+        userId,
+        await listReviewAnswers(db(tx), applicationId),
+      );
       const cover = draft.coverLetter as { text: string; factIds: string[] } | null;
       const approval =
         cover === null || target.profileId === null
@@ -136,11 +141,11 @@ export function createApplicationsService(
           bannedPhrases: inputs.voice.bannedPhrases,
           voice: resumeVoiceRules(inputs.voice.styleFeatures),
         },
-        answers: rows.map((r) => {
-          // Self-ID and other sensitive intents: the value never leaves the server.
-          const sensitive =
-            r.sensitive || (r.intentKey !== null && selfIdQuestion(r.intentKey) !== undefined);
-          const needs = r.status === 'needs_you' || r.decision === 'needs_you';
+        answers: rows.map(({ row: r, shown }) => {
+          // Self-ID and other sensitive answers: the value never leaves the server. A row that is
+          // waiting for the user says so even when it is sensitive.
+          const sensitive = shown.kind === 'hidden';
+          const needs = needsYou(r);
           return {
             fieldLabel: draft.fieldLabels[r.fieldSignature] ?? 'Question',
             source: needs
@@ -152,7 +157,13 @@ export function createApplicationsService(
                   : r.answerRef?.startsWith('pack:') === true
                     ? ('pack' as const)
                     : ('bank' as const),
-            value: sensitive || needs ? null : r.value,
+            value: needs
+              ? null
+              : shown.kind === 'text'
+                ? shown.value
+                : shown.kind === 'file'
+                  ? shown.name
+                  : null,
             sensitive,
             factIds: [...r.factIds],
           };

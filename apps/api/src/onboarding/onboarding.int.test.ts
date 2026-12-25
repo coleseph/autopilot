@@ -88,6 +88,9 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
     await expect(record(a, 'standard_questions', 'done')).rejects.toThrow(
       /precondition_unmet:standard_questions/,
     );
+    await expect(record(a, 'standard_questions', 'done')).rejects.toMatchObject({
+      details: [{ path: 'step', code: 'precondition_unmet' }],
+    });
     selfIdDone = true;
     expect((await record(a, 'standard_questions', 'done')).currentStep).toBe('title_pack');
   });

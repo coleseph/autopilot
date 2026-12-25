@@ -1,6 +1,6 @@
 /** In-memory IdentityStore and PairingStore for tests and local development. Semantics match packages/db auth-repo. */
 import { randomUUID } from 'node:crypto';
-import type { DeviceSummary } from '@autopilot/contracts';
+import type { DeviceSummary, MobilePlatform } from '@autopilot/contracts';
 import type { AccountStatus } from '@autopilot/db';
 import { uuidv7 } from '@autopilot/crypto';
 import { NEW_DEVICE_NOTICES_PER_HOUR, NEW_DEVICE_WINDOW_MS } from '@autopilot/db';
@@ -55,6 +55,7 @@ interface Row {
   /** Absent means 'extension' (older test fixtures push rows directly). */
   audience?: PairingAudience;
   deviceKey?: DeviceKey;
+  platform?: MobilePlatform;
   userId: string;
   installationId?: string;
   hash: string;
@@ -83,6 +84,7 @@ export class MemoryPairings implements PairingStore {
   create(input: {
     audience?: PairingAudience;
     deviceKey?: DeviceKey;
+    platform?: MobilePlatform | undefined;
     userId: string;
     deviceLabel: string;
     installationId?: string | undefined;
@@ -111,6 +113,7 @@ export class MemoryPairings implements PairingStore {
     this.rows.push({
       audience,
       ...(input.deviceKey ? { deviceKey: input.deviceKey } : {}),
+      ...(input.platform ? { platform: input.platform } : {}),
       userId: input.userId,
       ...(input.installationId === undefined ? {} : { installationId: input.installationId }),
       hash: Buffer.from(input.tokenHash).toString('hex'),
@@ -235,6 +238,7 @@ export class MemoryPairings implements PairingStore {
       [...byPairing].map(([pairingId, rs]) => ({
         pairingId,
         kind: rs[0] && audienceOf(rs[0]) === 'mobile' ? ('phone' as const) : ('extension' as const),
+        platform: rs.find((r) => r.platform !== undefined)?.platform ?? null,
         deviceLabel: rs[0]?.label ?? '',
         pairedAt: new Date(Math.min(...rs.map((r) => r.createdAt))).toISOString(),
         lastRefreshAt: new Date(Math.max(...rs.map((r) => r.createdAt))).toISOString(),
