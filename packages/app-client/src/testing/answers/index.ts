@@ -1,0 +1,17 @@
+// Every section's fake answers, collected here. A new section adds its file and one import and one
+// entry below; `fake-api.ts` does not change.
+import { fakeAnswers as agents } from './agents.js';
+import { fakeAnswers as contacts } from './contacts.js';
+import { fakeAnswers as insights } from './insights.js';
+import { fakeAnswers as jobs } from './jobs.js';
+import { fakeAnswers as practice } from './practice.js';
+import { fakeAnswers as privacy } from './privacy.js';
+
+export const allFakeAnswers: readonly [RegExp, unknown][] = [
+  ...agents,
+  ...contacts,
+  ...insights,
+  ...jobs,
+  ...practice,
+  ...privacy,
+];
