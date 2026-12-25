@@ -1,6 +1,10 @@
 import {
   AppError,
+  NativePushRegisterBody,
   notificationsGetPrefs,
+  notificationsNativePushStatus,
+  notificationsRegisterNativePush,
+  notificationsRemoveNativePush,
   notificationsSetPrefs,
   notificationsSubscribePush,
   notificationsUnsubscribePush,
@@ -9,6 +13,14 @@ import {
 import type { FastifyInstance } from 'fastify';
 import type { Principal } from '../deps';
 import { defineRoute } from '../routing/defineRoute';
+
+/** The bearer's own pairing: never a body or path field (T-934). */
+function pairingOf(c: { principal: Principal | null }): string {
+  const p = need(c.principal, 'principal');
+  if (p.audience !== 'mobile' || p.pairingId === undefined)
+    throw new AppError('forbidden', 'Forbidden');
+  return p.pairingId;
+}
 
 function need<T>(v: T | null, what: string): T {
   if (v === null) throw new AppError('internal', `${what} missing in an authenticated route`);
@@ -24,6 +36,19 @@ export function registerNotificationsRoutes(app: FastifyInstance): void {
   });
   defineRoute(app, notificationsUnsubscribePush, {
     handler: (c) => svc().unsubscribePush(uid(c), c.body.endpoint),
+  });
+  defineRoute(app, notificationsRegisterNativePush, {
+    handler: (c) => {
+      const input = NativePushRegisterBody.safeParse(c.body);
+      if (!input.success) throw new AppError('invalid_request', 'Invalid request');
+      return svc().registerNativePush(uid(c), pairingOf(c), input.data);
+    },
+  });
+  defineRoute(app, notificationsRemoveNativePush, {
+    handler: (c) => svc().removeNativePush(c.tx, uid(c), pairingOf(c)),
+  });
+  defineRoute(app, notificationsNativePushStatus, {
+    handler: (c) => svc().nativePushStatus(c.tx, uid(c), pairingOf(c)),
   });
   defineRoute(app, notificationsGetPrefs, {
     handler: (c) => svc().getPrefs(c.tx, uid(c)),

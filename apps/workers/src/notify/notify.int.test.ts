@@ -89,7 +89,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-509 notifications', () => {
       now: () => clock,
       pushTargets: () =>
         Promise.resolve([
-          { endpoint: 'https://push.example.test/e', p256dh: 'k', authSecret: 's' },
+          {
+            provider: 'webpush',
+            endpoint: 'https://push.example.test/e',
+            p256dh: 'k',
+            authSecret: 's',
+          },
         ]),
     };
     await tdb.pool.query('DELETE FROM outbox');

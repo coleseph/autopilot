@@ -36,6 +36,7 @@ describe('AI consent (T-924)', () => {
   let answeredAt: string | null = null;
   let puts: unknown[] = [];
   let deletes = 0;
+  let limited = false;
 
   const consentView = () => ({
     version: AI_CONSENT_VERSION,
@@ -86,6 +87,12 @@ describe('AI consent (T-924)', () => {
         } else if (url === '/v1/ai-consent' && req.method === 'PUT') {
           const body = JSON.parse(raw) as { answer: 'granted' | 'declined'; version: number };
           puts.push(body);
+          if (limited) {
+            send(429, {
+              error: { code: 'rate_limited', message: 'x', traceId: 't', details: [] },
+            });
+            return;
+          }
           if (body.version !== AI_CONSENT_VERSION) {
             send(409, {
               error: { code: 'conflict', message: 'stale_disclosure', traceId: 't', details: [] },
@@ -102,6 +109,8 @@ describe('AI consent (T-924)', () => {
           send(200, { ...consentView(), stopped: ['Drafts'] });
         } else if (url === '/v1/onboarding') {
           send(200, onboarding());
+        } else if (url === '/v1/agents/actions') {
+          send(200, { items: [], nextCursor: null });
         } else if (url === '/v1/experience') {
           send(200, {
             items: [],
@@ -134,6 +143,7 @@ describe('AI consent (T-924)', () => {
     answeredAt = null;
     puts = [];
     deletes = 0;
+    limited = false;
   });
 
   const signedIn = () =>
@@ -228,6 +238,29 @@ describe('AI consent (T-924)', () => {
     await page.getByRole('button', { name: 'Allow AI' }).click();
     await page.getByText('The AI details changed while this page was open').waitFor();
     expect(answer).toBeNull();
+    await context.close();
+  });
+
+  it('a rate limit is a plain failure, not the "details changed" message', async () => {
+    limited = true;
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/onboarding`);
+    await page.getByRole('button', { name: 'Allow AI' }).click();
+    await page.getByText('Something went wrong on our side').first().waitFor();
+    expect(await page.getByText('The AI details changed').count()).toBe(0);
+    await context.close();
+  });
+
+  it('the agents screen says new drafts need AI while it is off, and not once it is on', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/agents`);
+    await page.getByTestId('turn-on-ai').waitFor();
+    answer = 'granted';
+    await page.goto(`${webBase}/agents`);
+    await page.getByRole('heading', { level: 1, name: 'Agents' }).waitFor();
+    expect(await page.getByTestId('turn-on-ai').count()).toBe(0);
     await context.close();
   });
 
