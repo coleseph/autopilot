@@ -5,28 +5,22 @@
  *
  * kind: `same` (same name, native body), `native` (a native pattern replaces it), `none` (no native
  * equivalent, with the reason) or `shared` (pure code that moves to a shared package).
- * `part` is the T-907 part that builds it: 2 and 3 are the PRs of this item, `built` once it exists.
  */
 export type ParityKind = 'same' | 'native' | 'none' | 'shared';
 
 export interface ParityRow {
   readonly kind: ParityKind;
-  /** The native export that stands in for it, when its name differs. */
-  readonly native?: string;
   readonly reason?: string;
-  readonly status: 'built' | 'part-2b' | 'part-3';
+  /** The native exports that stand in for it when they are not named like the web export. */
+  readonly exports?: readonly string[];
+  readonly status: 'built';
 }
 
-const built = (kind: ParityKind = 'same', native?: string): ParityRow => ({
+const built = (kind: ParityKind = 'same', exports?: readonly string[]): ParityRow => ({
   kind,
   status: 'built',
-  ...(native === undefined ? {} : { native }),
+  ...(exports === undefined ? {} : { exports }),
 });
-const later = (
-  status: 'part-2b' | 'part-3',
-  kind: ParityKind = 'same',
-  native?: string,
-): ParityRow => ({ kind, status, ...(native === undefined ? {} : { native }) });
 const none = (reason: string): ParityRow => ({ kind: 'none', reason, status: 'built' });
 
 export const PARITY: Readonly<Record<string, ParityRow>> = {
@@ -60,36 +54,36 @@ export const PARITY: Readonly<Record<string, ParityRow>> = {
   Cluster: built(),
   Grid: built(),
   PageHeader: built(),
-  ShellFrame: later('part-3', 'native', 'tab bar'),
-  NavDrawer: later('part-3', 'native', 'the More tab'),
-  AccountMenu: later('part-3'),
-  initialsOf: later('part-3', 'shared'),
-  ActionForm: later('part-3', 'native', 'useAction (packages/app-client, T-904)'),
+  ShellFrame: built('native', ['tabBarScreenOptions', 'useTabBarOptions']),
+  NavDrawer: built('native', ['MoreList']),
+  AccountMenu: built(),
+  initialsOf: built('shared'),
+  ActionForm: built('native', ['useAction']),
   Field: built(),
   ErrorSummary: built(),
   FormErrorsContext: built(),
   fieldId: built(),
-  fieldErrorsFrom: later('part-3', 'shared'),
+  fieldErrorsFrom: built('shared'),
   Input: built(),
   Textarea: built(),
-  Select: later('part-3', 'native', 'picker sheet'),
+  Select: built('native'),
   Checkbox: built(),
   RadioGroup: built(),
   Switch: built(),
-  FilterBar: later('part-3', 'native', 'chips plus a filter sheet'),
+  FilterBar: built('native'),
   InlineStatus: built(),
-  Dialog: later('part-3', 'native', 'bottom sheet'),
-  DialogPanel: later('part-3', 'native', 'bottom sheet'),
-  ConfirmDialog: later('part-3', 'native', 'system alert'),
+  Dialog: built('native'),
+  DialogPanel: built('native'),
+  ConfirmDialog: built('native'),
   ToastRegion: built(),
   ToastView: built(),
   useToast: built(),
-  Board: later('part-3', 'native', 'column pager'),
-  BoardCard: later('part-3', 'native', 'column pager'),
-  DataTable: later('part-3', 'native', 'card list'),
+  Board: built('native'),
+  BoardCard: built('native'),
+  DataTable: built('native'),
   Tabs: built(),
-  LinkTabs: later('part-3', 'native', 'segmented control'),
-  Pagination: later('part-3', 'native', 'load more'),
+  LinkTabs: built('native'),
+  Pagination: built('native'),
   StatTile: built(),
   StatGroup: built(),
   SkeletonText: built(),

@@ -23,19 +23,11 @@ describe('T-907 parity with packages/ui (criterion 1)', () => {
       if (row.kind === 'none') expect([name, (row.reason ?? '').length > 20]).toEqual([name, true]);
   });
 
-  it('exports a native component for every row marked built unless it has none', () => {
+  it('exports a native component for every row that has one', () => {
     const missing = Object.entries(PARITY)
-      .filter(([, row]) => row.status === 'built' && row.kind === 'same')
-      .map(([name]) => name)
+      .filter(([, row]) => row.kind !== 'none')
+      .flatMap(([name, row]) => row.exports ?? [name])
       .filter((name) => !(name in ui));
     expect(missing).toEqual([]);
-  });
-
-  it('keeps the rows still to build visible, so the last part can empty the list', () => {
-    const todo = Object.entries(PARITY)
-      .filter(([, row]) => row.status !== 'built')
-      .map(([name]) => name);
-    // Part 2b and part 3 delete from this list as they build; it is empty when T-907 is done.
-    expect(todo.length).toBeGreaterThan(0);
   });
 });

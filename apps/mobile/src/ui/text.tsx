@@ -2,6 +2,7 @@
  * Text in the theme's colours and type scale (T-907 D6). Font scaling stays on; only dense chrome
  * (badges, tab labels, the board column header) stops growing at 2x, and body text never does.
  */
+import type { ComponentRef, Ref } from 'react';
 import { Platform, Text as NativeText, type TextProps as NativeTextProps } from 'react-native';
 import { DENSE_TEXT_MAX_MULTIPLIER } from './accessibility';
 import { useTheme } from './theme';
@@ -25,6 +26,7 @@ export interface TextProps extends NativeTextProps {
   readonly mono?: boolean;
   /** Dense chrome caps its growth at 2x; body text must not set this. */
   readonly dense?: boolean;
+  readonly ref?: Ref<ComponentRef<typeof NativeText>>;
 }
 
 export function Text({
