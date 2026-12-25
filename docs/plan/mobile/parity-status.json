@@ -6,5 +6,9 @@
   "Application detail": {
     "screen": "apps/mobile/src/app/applications/[applicationId].tsx",
     "test": "apps/mobile/src/applications/applications.test.tsx"
+  },
+  "Review, edit, approve, skip": {
+    "screen": "apps/mobile/src/app/review/[applicationId].tsx",
+    "test": "apps/mobile/src/review/review.test.tsx"
   }
 }

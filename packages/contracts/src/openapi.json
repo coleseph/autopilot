@@ -7329,7 +7329,8 @@
                                 "(tabs)/more/insights/index",
                                 "(tabs)/more/profiles/index",
                                 "(tabs)/more/settings/index",
-                                "applications/[applicationId]"
+                                "applications/[applicationId]",
+                                "review/[applicationId]"
                               ]
                             },
                             "uptimeMs": { "type": "integer", "minimum": 0, "maximum": 604800000 },
@@ -7394,7 +7395,8 @@
                                 "(tabs)/more/insights/index",
                                 "(tabs)/more/profiles/index",
                                 "(tabs)/more/settings/index",
-                                "applications/[applicationId]"
+                                "applications/[applicationId]",
+                                "review/[applicationId]"
                               ]
                             },
                             "renderMs": { "type": "integer", "minimum": 500, "maximum": 120000 },
