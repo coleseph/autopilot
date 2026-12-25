@@ -1,4 +1,10 @@
-import { newTraceparent, run, type Call, type Transport } from '@autopilot/app-client';
+import {
+  newTraceparent,
+  run,
+  type Call,
+  type StepUpGrant,
+  type Transport,
+} from '@autopilot/app-client';
 
 /** What the data layer learns about one call besides its outcome. */
 export interface CallInfo {
@@ -14,6 +20,8 @@ export interface CallInfo {
 
 export interface ObservedCall {
   readonly call: Call;
+  /** The same watched call carrying one step-up grant (T-913); used only to resume a parked action. */
+  readonly callWith: (grant: StepUpGrant) => Call;
   readonly info: () => CallInfo;
 }
 
@@ -74,6 +82,7 @@ export function observeCall(transport: Transport, options: ObserveOptions = {}):
   };
   return {
     call: (fn) => run(watched, fn),
+    callWith: (grant) => (fn) => run(watched, fn, grant),
     info: () => ({ traceId, aborted: options.signal?.aborted === true, noResponse, responded }),
   };
 }
