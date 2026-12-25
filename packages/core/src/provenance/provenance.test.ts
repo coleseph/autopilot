@@ -504,3 +504,43 @@ describe('selectFacts', () => {
     });
   });
 });
+
+describe('entity rules found by mutation testing (T-816 follow-up)', () => {
+  const atGlobex = (text: string, ids = ['f1']) =>
+    checkClaim({ text, factIds: ids }, facts, { ...claimOpts, allowedEntities: ['Globex'] }).map(
+      (i) => `${i.code}${i.detail === undefined ? '' : `:${i.detail}`}`,
+    );
+  const HISTORY = 'unsupported_claim:entity_history';
+
+  it('an attitude word ending in -ed is not a claim of work at an allowed entity', () => {
+    expect(atGlobex('Excited to bring Redis caching to Globex')).not.toContain(HISTORY);
+    expect(atGlobex('Interested in Globex for its Redis scale')).not.toContain(HISTORY);
+    expect(atGlobex('Globex has a hundred Redis caches and speed matters')).not.toContain(HISTORY);
+  });
+
+  it('still blocks every claim of past or present work there', () => {
+    expect(atGlobex('Worked at Globex on Redis')).toContain(HISTORY);
+    expect(atGlobex('Reduced Globex latency with Redis')).toContain(HISTORY);
+    // The attitude word is a verb here: it says something happened at Globex.
+    expect(atGlobex('Impressed Globex with a Redis cache')).toContain(HISTORY);
+    expect(atGlobex('Excited Globex engineers about Redis')).toContain(HISTORY);
+    // An attitude word does not hide another past verb in the same sentence.
+    expect(atGlobex('Excited to join Globex after I reduced latency with Redis')).toContain(
+      HISTORY,
+    );
+    expect(atGlobex('Interested in Globex since I led Redis work')).toContain(HISTORY);
+  });
+
+  it('a dotted name that starts with a digit is a name the facts must contain', () => {
+    expect(codes('Built 3d.js dashboards on Postgres', ['f3'])).toContain(
+      'block:unsupported_claim:entity',
+    );
+    expect(codes('Built 3d.js dashboards on Postgres with 2.5x faster loads', ['f3'])).toContain(
+      'block:unsupported_claim:entity',
+    );
+    // Decimals and versions with no letter after the dot are numbers, not names.
+    expect(
+      codes('Built a TypeScript ETL pipeline that loads 2M rows nightly into Postgres', ['f3']),
+    ).toEqual([]);
+  });
+});

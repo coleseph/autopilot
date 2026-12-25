@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Call, FailureReason, Outcome } from '@autopilot/app-client';
+import type { CacheEntry } from './client';
 import { observeCall } from './observed-call';
 import { useData } from './provider';
 
@@ -58,19 +59,22 @@ export function useQuery<T>(key: string, load: (call: Call) => Promise<Outcome<T
       timeoutMs: READ_TIMEOUT_MS,
     });
     setRefreshing(true);
-    void loadRef.current(observed.call).then((outcome) => {
-      if (controller.signal.aborted) return;
-      const info = observed.info();
-      setRefreshing(false);
-      if (info.responded) client.markResponded();
-      if (outcome.ok) {
-        client.set(key, outcome.value);
-        setFailure(null);
-        return;
-      }
-      if (info.noResponse) client.markNoResponse();
-      setFailure({ key, reason: outcome.reason, traceId: info.traceId });
-    });
+    void loadRef
+      .current(observed.call)
+      .catch((): Outcome<T> => ({ ok: false, reason: 'unavailable' }))
+      .then((outcome) => {
+        if (controller.signal.aborted) return;
+        const info = observed.info();
+        setRefreshing(false);
+        if (info.responded) client.markResponded();
+        if (outcome.ok) {
+          client.set(key, outcome.value);
+          setFailure(null);
+          return;
+        }
+        if (info.noResponse) client.markNoResponse();
+        setFailure({ key, reason: outcome.reason, traceId: info.traceId });
+      });
   }, [client, transport, key]);
 
   useEffect(() => {
@@ -82,20 +86,27 @@ export function useQuery<T>(key: string, load: (call: Call) => Promise<Outcome<T
     };
   }, [client, key, fetchNow]);
 
-  const entry = client.get(key);
-  const offline = client.isOffline();
-  let state: QueryState<T>;
-  if (entry !== undefined) {
-    state = {
-      status: 'ready',
-      data: entry.value as T,
-      fetchedAt: entry.fetchedAt,
-      old: offline,
-    };
-  } else if (failure !== null && failure.key === key) {
-    state = { status: 'error', reason: failure.reason, traceId: failure.traceId, offline };
-  } else {
-    state = { status: 'loading' };
-  }
+  const state = deriveState<T>(client.get(key), failure, key, client.isOffline());
   return { state, refreshing, refresh: fetchNow };
+}
+
+interface Failure {
+  readonly key: string;
+  readonly reason: FailureReason;
+  readonly traceId: string;
+}
+
+function deriveState<T>(
+  entry: CacheEntry | undefined,
+  failure: Failure | null,
+  key: string,
+  offline: boolean,
+): QueryState<T> {
+  if (entry !== undefined) {
+    return { status: 'ready', data: entry.value as T, fetchedAt: entry.fetchedAt, old: offline };
+  }
+  if (failure !== null && failure.key === key) {
+    return { status: 'error', reason: failure.reason, traceId: failure.traceId, offline };
+  }
+  return { status: 'loading' };
 }

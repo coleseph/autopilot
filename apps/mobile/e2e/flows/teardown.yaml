@@ -1,0 +1,8 @@
+# Every flow ends here: it fails when the fake API recorded a contract or egress violation.
+appId: com.autopilotjobs.app.e2e
+---
+- stopRecording
+- runScript:
+    file: ../scripts/assert-no-violations.js
+    env:
+      CONTROL: ${CONTROL}

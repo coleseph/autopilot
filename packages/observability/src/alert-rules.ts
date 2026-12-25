@@ -229,6 +229,36 @@ export const OPS_ALARMS = {
 } as const;
 
 /**
+ * T-936 section 5: the phone's crash-free sessions SLO and its alarms, per platform. Crash-free is
+ * `1 - js_fatal crashes / sessions`; below the minimum sessions a window counts as crash-free, so a
+ * quiet night never pages on one crash.
+ */
+export const MOBILE_HEALTH = {
+  platforms: ['ios', 'android'],
+  /** docs/runbooks/slo.md: 99.5% crash-free sessions over 7 days, per platform. */
+  crashFreeTarget: 0.995,
+  /** mobile-crash-loop (page): under 97% over 30 minutes with at least 100 sessions. */
+  crashLoopBelow: 0.97,
+  crashLoopMinutes: 30,
+  crashLoopMinSessions: 100,
+  /** mobile-crash-free (ticket): under 99.5% over 24 hours with at least 500 sessions. */
+  crashFreeMinutes: 24 * 60,
+  crashFreeMinSessions: 500,
+  /** mobile-cold-start (ticket): p95 over 4 s in 3 of 5 hours. */
+  coldStartP95Ms: 4000,
+  coldStartPeriodMinutes: 60,
+  coldStartPeriods: 5,
+  coldStartDatapoints: 3,
+} as const;
+
+/** The T-936 alarm ids, one per platform each: `mobile-crash-loop-ios` and so on. */
+export const MOBILE_ALARM_IDS = [
+  'mobile-crash-loop',
+  'mobile-crash-free',
+  'mobile-cold-start',
+].flatMap((id) => MOBILE_HEALTH.platforms.map((p) => `${id}-${p}`));
+
+/**
  * Every T-718 alarm id (the alarm name is `autopilot-<env>-<id>`). docs/runbooks/slo.md has a
  * line for each, and a test checks it.
  */
@@ -243,6 +273,7 @@ export const T718_ALARM_IDS = [
   'scanner-signature-stale',
   'csp-violations-sustained',
   'web-error-rate',
+  ...MOBILE_ALARM_IDS,
   'api-latency-standard',
   'api-latency-llm',
   ...BURN_SLOS.flatMap((slo) => BURN_WINDOWS.map((w) => `slo-${slo}-burn-${w.severity}`)),
@@ -266,4 +297,7 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'web.csp.violations': [['csp_directive'], []],
   'web.requests': [[]],
   'web.request.errors': [['web_kind'], []],
+  'mobile.sessions': [['platform']],
+  'mobile.crashes': [['crash_kind', 'platform']],
+  'mobile.cold_start': [['platform']],
 };

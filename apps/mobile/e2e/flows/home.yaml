@@ -1,0 +1,8 @@
+# The T-903 home screen, through the real native app (T-908 layer L4). Elements are found by
+# testID, never by text, so a wording change does not break the flow.
+appId: com.autopilotjobs.app.e2e
+---
+- runFlow: setup.yaml
+- assertVisible:
+    id: home-title
+- runFlow: teardown.yaml

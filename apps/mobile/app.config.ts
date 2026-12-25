@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
+import { withE2eCleartext } from './plugins/e2e-cleartext.ts';
 import { releaseFromEnv } from './src/config/release.ts';
 import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
 
@@ -7,6 +8,8 @@ import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
  * time; the app reads it from there and nowhere else (src/config/runtime.ts).
  */
 const v = resolveVariant(process.env);
+// Inlined into the bundle by Metro (T-908): only an e2e build contains the e2e-only modules.
+process.env.EXPO_PUBLIC_APP_VARIANT ??= v.variant;
 const IOS_DEPLOYMENT_TARGET = '17.4';
 /** Android 10. */
 const ANDROID_MIN_SDK = 29;
@@ -49,6 +52,8 @@ const config: ExpoConfig = {
         android: { minSdkVersion: ANDROID_MIN_SDK, usesCleartextTraffic: false },
       },
     ],
+    // The e2e debug APK alone may use plain http, to 10.0.2.2 and localhost only (T-908).
+    ...(v.variant === 'e2e' ? [withE2eCleartext as unknown as string] : []),
   ],
   experiments: { typedRoutes: true },
   extra: { variant: v.variant, apiOrigin: v.apiOrigin, webOrigin: v.webOrigin },

@@ -125,6 +125,7 @@ export class ServicesStack extends Stack {
       ...(config.services.vapidPublicKey === undefined
         ? {}
         : { vapidPublicKey: config.services.vapidPublicKey }),
+      ...(config.services.fcm === undefined ? {} : { fcm: config.services.fcm }),
       version: images.api.slice('sha256:'.length, 'sha256:'.length + 12),
     };
 
