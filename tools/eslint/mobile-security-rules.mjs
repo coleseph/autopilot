@@ -1,0 +1,40 @@
+/**
+ * T-911 section 5 (AC 4): only apps/mobile/src/security/ may reach the phone's storage, clipboard,
+ * screen-capture, biometric and device-key modules, so a screen can never write S2 or S3 data to
+ * disk or copy it by mistake. The self-ID and answers screens must use SensitiveInput, never a
+ * bare TextInput. eslint.config.mjs applies these; tools/mobile-security-rules/rules.test.ts lints
+ * planted files to prove each one fires.
+ */
+const STORAGE_MESSAGE =
+  'Only apps/mobile/src/security/ may use storage, clipboard, screen-capture, biometric or device-key modules (T-911 R2, R7). Use its typed wrappers.';
+
+export const MOBILE_GUARDED_MODULES = [
+  'expo-secure-store',
+  'expo-clipboard',
+  'expo-file-system',
+  'expo-sqlite',
+  '@react-native-async-storage/*',
+  'react-native-mmkv',
+  'expo-screen-capture',
+  'expo-local-authentication',
+  'device-key',
+  '**/modules/device-key',
+  '**/modules/device-key/*',
+];
+
+/** The import patterns for apps/mobile/src outside security/. */
+export function mobileImportPatterns() {
+  return [{ group: MOBILE_GUARDED_MODULES, message: STORAGE_MESSAGE }];
+}
+
+/** The self-ID and answers screens: S3 and S2 values are typed only into SensitiveInput (R11). */
+export const MOBILE_SENSITIVE_SCREENS = [
+  'apps/mobile/src/app/(app)/self-id/**',
+  'apps/mobile/src/app/(app)/answers/**',
+];
+
+export const MOBILE_TEXT_INPUT_PATH = {
+  name: 'react-native',
+  importNames: ['TextInput'],
+  message: 'Use SensitiveInput from src/security on the self-ID and answers screens (T-911 R11).',
+};

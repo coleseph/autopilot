@@ -81,7 +81,7 @@ afterEach(() => {
 });
 
 describe('T-902 openHandoffAction', () => {
-  it('a request off the allowlist is invalid, whoever asks', async () => {
+  it('T-902 AC 1: a request off the allowlist is invalid, whoever asks', async () => {
     expect(
       await openHandoffAction('pair', { ...pair, redirect_uri: 'https://evil.test/m/callback' }),
     ).toEqual({ status: 'error', reason: 'invalid' });
