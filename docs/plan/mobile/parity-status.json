@@ -54,5 +54,9 @@
   "Contacts": {
     "screen": "apps/mobile/src/app/(tabs)/more/agents/contacts.tsx",
     "test": "apps/mobile/src/agents/contacts.test.tsx"
+  },
+  "Review, edit, approve, skip": {
+    "screen": "apps/mobile/src/app/review/[applicationId].tsx",
+    "test": "apps/mobile/src/review/review.test.tsx"
   }
 }
