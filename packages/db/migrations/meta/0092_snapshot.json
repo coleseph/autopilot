@@ -1,5 +1,5 @@
 {
-  "id": "88847b2e-16e6-472a-b427-862f3cc8604d",
+  "id": "75e82cd4-17fd-404c-8335-e18d2351bc52",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -13887,6 +13887,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "push_sent_to": {
+          "name": "push_sent_to",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -14305,6 +14312,37 @@
           "primaryKey": false,
           "notNull": false
         },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'webpush'"
+        },
+        "pairing_id": {
+          "name": "pairing_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "enc_device_token": {
+          "name": "enc_device_token",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "device_token_hash": {
+          "name": "device_token_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "apns_env": {
+          "name": "apns_env",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -14335,6 +14373,44 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "push_subscriptions_pairing_key": {
+          "name": "push_subscriptions_pairing_key",
+          "columns": [
+            {
+              "expression": "pairing_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"push_subscriptions\".\"pairing_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "push_subscriptions_token_key": {
+          "name": "push_subscriptions_token_key",
+          "columns": [
+            {
+              "expression": "provider",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "device_token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"push_subscriptions\".\"device_token_hash\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -14355,7 +14431,20 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "push_subscriptions_provider_ck": {
+          "name": "push_subscriptions_provider_ck",
+          "value": "\"push_subscriptions\".\"provider\" IN ('webpush', 'apns', 'fcm')"
+        },
+        "push_subscriptions_apns_env_ck": {
+          "name": "push_subscriptions_apns_env_ck",
+          "value": "\"push_subscriptions\".\"apns_env\" IS NULL OR \"push_subscriptions\".\"apns_env\" IN ('sandbox', 'production')"
+        },
+        "push_subscriptions_shape_ck": {
+          "name": "push_subscriptions_shape_ck",
+          "value": "CASE\n    WHEN \"push_subscriptions\".\"provider\" IS NULL OR \"push_subscriptions\".\"provider\" = 'webpush' THEN\n      \"push_subscriptions\".\"pairing_id\" IS NULL AND \"push_subscriptions\".\"enc_device_token\" IS NULL AND \"push_subscriptions\".\"device_token_hash\" IS NULL AND \"push_subscriptions\".\"apns_env\" IS NULL\n    WHEN \"push_subscriptions\".\"provider\" = 'apns' THEN\n      \"push_subscriptions\".\"pairing_id\" IS NOT NULL AND \"push_subscriptions\".\"enc_device_token\" IS NOT NULL AND \"push_subscriptions\".\"device_token_hash\" IS NOT NULL\n      AND \"push_subscriptions\".\"apns_env\" IS NOT NULL\n      AND \"push_subscriptions\".\"endpoint\" IS NULL AND \"push_subscriptions\".\"p256dh\" IS NULL AND \"push_subscriptions\".\"enc_auth_secret\" IS NULL\n    WHEN \"push_subscriptions\".\"provider\" = 'fcm' THEN\n      \"push_subscriptions\".\"pairing_id\" IS NOT NULL AND \"push_subscriptions\".\"enc_device_token\" IS NOT NULL AND \"push_subscriptions\".\"device_token_hash\" IS NOT NULL\n      AND \"push_subscriptions\".\"apns_env\" IS NULL\n      AND \"push_subscriptions\".\"endpoint\" IS NULL AND \"push_subscriptions\".\"p256dh\" IS NULL AND \"push_subscriptions\".\"enc_auth_secret\" IS NULL\n    ELSE false\n  END"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.staff_audit_events": {

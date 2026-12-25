@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '51a8fe5408c2d054aa906d9210a27fbecaaf6e59c54d82d6b774373fd5b74d91';
+export const REGISTER_HASH = 'ef3854e1091dbf36fe7ec491433d3c1d0af428d74143f381582bb5a4e49bc48f';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -717,6 +717,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'notifications.id': { cls: 'S1', flags: '' },
   'notifications.kind': { cls: 'S1', flags: '' },
   'notifications.payload': { cls: 'S1', flags: '' },
+  'notifications.push_sent_to': { cls: 'S1', flags: '' },
   'notifications.sent_at': { cls: 'S1', flags: '' },
   'notifications.updated_at': { cls: 'S1', flags: '' },
   'notifications.user_id': { cls: 'S1', flags: '' },
@@ -930,11 +931,16 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'projects.updated_at': { cls: 'S1', flags: '' },
   'projects.url': { cls: 'S1', flags: 'F' },
   'projects.user_id': { cls: 'S1', flags: '' },
+  'push_subscriptions.apns_env': { cls: 'S0', flags: '' },
   'push_subscriptions.created_at': { cls: 'S1', flags: '' },
+  'push_subscriptions.device_token_hash': { cls: 'S2', flags: 'H' },
   'push_subscriptions.enc_auth_secret': { cls: 'S2', flags: 'K' },
+  'push_subscriptions.enc_device_token': { cls: 'S2', flags: 'K' },
   'push_subscriptions.endpoint': { cls: 'S2', flags: '' },
   'push_subscriptions.id': { cls: 'S1', flags: '' },
   'push_subscriptions.p256dh': { cls: 'S2', flags: '' },
+  'push_subscriptions.pairing_id': { cls: 'S1', flags: '' },
+  'push_subscriptions.provider': { cls: 'S0', flags: '' },
   'push_subscriptions.updated_at': { cls: 'S1', flags: '' },
   'push_subscriptions.user_id': { cls: 'S1', flags: '' },
   'question_intents.answer_type': { cls: 'S0', flags: '' },
