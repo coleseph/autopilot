@@ -16,4 +16,16 @@ export const SCREENS = [
     scenario: 'insights.basic',
     ready: 'insights-ready',
   },
+  {
+    screen: 'experience',
+    route: '/more/experience',
+    scenario: 'experience.basic',
+    ready: 'experience-ready',
+  },
+  {
+    screen: 'experience-empty',
+    route: '/more/experience',
+    scenario: 'experience.empty',
+    ready: 'experience-ready',
+  },
 ] as const;

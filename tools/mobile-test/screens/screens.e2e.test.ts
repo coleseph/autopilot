@@ -18,6 +18,14 @@ describe('pnpm screens (T-908 criterion 1)', () => {
   it('writes one PNG per screen, width, and colour scheme', async () => {
     const { files } = await runScreens({ outDir: out });
     expect(files.map((f) => basename(f)).sort()).toEqual([
+      'experience-empty.experience.empty.390.dark.png',
+      'experience-empty.experience.empty.390.light.png',
+      'experience-empty.experience.empty.430.dark.png',
+      'experience-empty.experience.empty.430.light.png',
+      'experience.experience.basic.390.dark.png',
+      'experience.experience.basic.390.light.png',
+      'experience.experience.basic.430.dark.png',
+      'experience.experience.basic.430.light.png',
       'home.insights.empty.390.dark.png',
       'home.insights.empty.390.light.png',
       'home.insights.empty.430.dark.png',

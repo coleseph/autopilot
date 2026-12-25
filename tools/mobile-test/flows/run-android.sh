@@ -15,6 +15,7 @@ adb install -r apk/*.apk
 scenario_for() {
   case "$1" in
     insights) echo "insights.dismiss" ;;
+    experience) echo "experience.verify" ;;
     *) echo "${SCENARIO:-insights.empty}" ;;
   esac
 }
