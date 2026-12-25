@@ -15,9 +15,9 @@
 import { parsePushEndpoint } from '@autopilot/contracts';
 import type { KeyManagementService } from '@autopilot/crypto';
 import { pushSubscriptions, type DataAccess } from '@autopilot/db';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { sendNotification, WebPushError } from 'web-push';
-import type { PushResult, PushSender, PushTarget } from './senders.js';
+import type { PushResult, PushSender, PushTarget, WebPushTarget } from './senders.js';
 
 import { currentOrigin } from '@autopilot/observability';
 export interface VapidConfig {
@@ -29,12 +29,14 @@ export interface VapidConfig {
 
 /** One request to a push service; replaceable in tests so CI never reaches a provider. */
 export type PushTransport = (
-  target: PushTarget,
+  target: WebPushTarget,
   payload: string,
   options: {
     readonly ttlSeconds: number;
     readonly urgency: 'high' | 'normal';
     readonly timeoutMs: number;
+    /** The `Topic` header: a newer message with the same topic replaces one the device still holds. */
+    readonly topic?: string;
   },
 ) => Promise<void>;
 
@@ -53,6 +55,7 @@ export function webPushTransport(vapid: VapidConfig): PushTransport {
         urgency: o.urgency,
         timeout: o.timeoutMs,
         contentEncoding: 'aes128gcm',
+        ...(o.topic === undefined ? {} : { topic: o.topic }),
       },
     );
   };
@@ -67,6 +70,7 @@ function statusOf(error: unknown): number | undefined {
 export function createWebPushSender(transport: PushTransport): PushSender {
   return {
     async send(target, message) {
+      if (target.provider !== 'webpush') return 'rejected';
       // Checked on every send: a row stored under an older list, or edited in the database, still
       // cannot turn the worker into a request forger.
       const url = parsePushEndpoint(target.endpoint);
@@ -82,6 +86,8 @@ export function createWebPushSender(transport: PushTransport): PushSender {
           ttlSeconds: PUSH_TTL_SECONDS,
           urgency: message.urgency ?? 'normal',
           timeoutMs: PUSH_TIMEOUT_MS,
+          // A Topic is at most 32 URL-safe characters: the notification id without its dashes.
+          topic: message.idempotencyKey.replaceAll('-', '').slice(0, 32),
         });
         return 'sent' satisfies PushResult;
       } catch (error) {
@@ -124,9 +130,22 @@ export function createPushTargetLoader(
       tx
         .select({
           id: pushSubscriptions.id,
+          provider: pushSubscriptions.provider,
           endpoint: pushSubscriptions.endpoint,
           p256dh: pushSubscriptions.p256dh,
           sealed: pushSubscriptions.encAuthSecret,
+          sealedToken: pushSubscriptions.encDeviceToken,
+          apnsEnv: pushSubscriptions.apnsEnv,
+          // A native token is a target only while its phone's pairing is live (T-934 D2): the
+          // current refresh row is neither used, revoked nor expired. This stops the next send
+          // even if a revoke path missed deleting the row.
+          // The columns are written out: drizzle drops the table name from a single-table select,
+          // and a bare `pairing_id` would bind to the subquery's own table and match every row.
+          pairingLive: sql<boolean>`(push_subscriptions.pairing_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM extension_pairings ep
+             WHERE ep.pairing_id = push_subscriptions.pairing_id AND ep.user_id = push_subscriptions.user_id
+               AND ep.audience = 'mobile' AND ep.used_at IS NULL AND ep.revoked_at IS NULL
+               AND ep.expires_at > now()))`,
         })
         .from(pushSubscriptions)
         .where(eq(pushSubscriptions.userId, userId))
@@ -134,7 +153,34 @@ export function createPushTargetLoader(
     );
     const targets: PushTarget[] = [];
     let skipped = 0;
+    const context = (id: string) => ({ user_id: userId, subscription_id: id, purpose: 'push' });
     for (const r of rows) {
+      if (r.provider === 'apns' || r.provider === 'fcm') {
+        // A revoked or expired phone is not a target; the row goes when its revoke path ran.
+        if (!r.pairingLive) continue;
+        if (r.sealedToken === null || (r.provider === 'apns' && r.apnsEnv === null)) {
+          skipped += 1;
+          continue;
+        }
+        try {
+          const token = await opts.kms.decrypt(
+            opts.notifyKeyId,
+            new Uint8Array(r.sealedToken),
+            context(r.id),
+          );
+          targets.push({
+            provider: r.provider,
+            subscriptionId: r.id,
+            token: Buffer.from(token).toString('utf8'),
+            ...(r.provider === 'apns' && r.apnsEnv !== null
+              ? { apnsEnv: r.apnsEnv === 'sandbox' ? 'sandbox' : 'production' }
+              : {}),
+          });
+        } catch {
+          skipped += 1;
+        }
+        continue;
+      }
       if (r.endpoint === null || r.p256dh === null || r.sealed === null) {
         skipped += 1;
         continue;
@@ -143,6 +189,7 @@ export function createPushTargetLoader(
       // row is deleted, without spending a KMS call on it.
       if (parsePushEndpoint(r.endpoint) === null) {
         targets.push({
+          provider: 'webpush',
           subscriptionId: r.id,
           endpoint: r.endpoint,
           p256dh: r.p256dh,
@@ -151,12 +198,13 @@ export function createPushTargetLoader(
         continue;
       }
       try {
-        const secret = await opts.kms.decrypt(opts.notifyKeyId, new Uint8Array(r.sealed), {
-          user_id: userId,
-          subscription_id: r.id,
-          purpose: 'push',
-        });
+        const secret = await opts.kms.decrypt(
+          opts.notifyKeyId,
+          new Uint8Array(r.sealed),
+          context(r.id),
+        );
         targets.push({
+          provider: 'webpush',
           subscriptionId: r.id,
           endpoint: r.endpoint,
           p256dh: r.p256dh,

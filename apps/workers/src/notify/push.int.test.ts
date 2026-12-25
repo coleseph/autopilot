@@ -18,7 +18,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } fro
 import { drainOutboxOnce } from '../workflows/dispatcher.js';
 import { notifyHandlers, type NotifyDeps } from './deliver.js';
 import { createPushGone, createPushTargetLoader, createWebPushSender } from './push.js';
-import { MemoryEmailSender } from './senders.js';
+import { MemoryEmailSender, type WebPushTarget } from './senders.js';
 
 import { originIt } from '@autopilot/observability/testing';
 
@@ -90,11 +90,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 push targets and delivery', (
     const b = await addSub(user, 2);
     await addSub(other, 3);
     const targets = await loader()(user);
-    expect(targets.map((t) => [t.subscriptionId, t.authSecret])).toEqual([
+    const web = targets.filter((t): t is WebPushTarget => t.provider === 'webpush');
+    expect(web.map((t) => [t.subscriptionId, t.authSecret])).toEqual([
       [a.id, a.auth],
       [b.id, b.auth],
     ]);
-    expect(targets.every((t) => t.endpoint.startsWith('https://fcm.googleapis.com/'))).toBe(true);
+    expect(web.every((t) => t.endpoint.startsWith('https://fcm.googleapis.com/'))).toBe(true);
   });
 
   it('skips a secret sealed for another user, and reports it', async () => {
@@ -116,7 +117,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 push targets and delivery', (
   it('hands on a no-longer-allowed endpoint without decrypting it, so the sender drops it', async () => {
     const bad = await addSub(user, 1, { endpoint: 'https://internal.example.test/hook' });
     const [t] = await loader()(user);
-    if (t === undefined) throw new Error('expected one target');
+    if (t?.provider !== 'webpush') throw new Error('expected one web target');
     expect(t.subscriptionId).toBe(bad.id);
     expect(t.authSecret).toBe('');
     expect(
@@ -168,6 +169,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 push targets and delivery', (
   it('createPushGone only deletes the caller’s own row', async () => {
     const theirs = await addSub(other, 9);
     await createPushGone(data)(user, {
+      provider: 'webpush',
       subscriptionId: theirs.id,
       endpoint: EP(9),
       p256dh: 'p',
