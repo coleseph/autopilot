@@ -1,8 +1,10 @@
 /** T-304 integration tests (real Postgres 16): seeding, idempotence, quota counts, retirement. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Database } from './client.js';
+import { claimDueBoards } from './discovery.js';
 import {
   boardHealthCounts,
+  claimBoardsForHealthProbe,
   countCompaniesAddedBy,
   recordHealthProbe,
   RETIRE_AFTER_GONE,
@@ -123,5 +125,26 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry persistence', () => 
       id,
     ]);
     expect(r.rows[0]).toMatchObject({ health: 'degraded', retired_at: null });
+  });
+
+  it('the health pass leaves boards that discovery has scheduled to discovery', async () => {
+    await sys((tx) => upsertBoards(tx, [board(1), board(2)]));
+    const ids = await tdb.pool.query<{ id: string; slug: string }>(
+      'SELECT id, slug FROM company_boards ORDER BY slug',
+    );
+    const [scheduled, unchecked] = ids.rows;
+    if (scheduled === undefined || unchecked === undefined) throw new Error('no boards');
+    // A healthy board whose next listing is due now (a cadence or a "check now"), and one never checked.
+    await tdb.pool.query(
+      "UPDATE company_boards SET last_checked_at = now() - interval '1 minute', due_at = now() WHERE id = $1",
+      [scheduled.id],
+    );
+
+    const probed = await sys((tx) => claimBoardsForHealthProbe(tx, 10));
+    expect(probed.map((b) => b.id)).toEqual([unchecked.id]);
+
+    // Discovery still lists the scheduled board: the probe did not take its due time.
+    const listed = await sys((tx) => claimDueBoards(tx, 10));
+    expect(listed.map((b) => b.id)).toEqual([scheduled.id]);
   });
 });

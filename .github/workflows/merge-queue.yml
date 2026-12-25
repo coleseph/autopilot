@@ -4,14 +4,18 @@ name: merge-queue
 # owned by an organization. This job checks out main only: it reads pull requests as data and never
 # runs their code. A label takes write access to set, and forks are refused.
 on:
-  # Each finished `ci` run may have made something ready. The schedule is the fallback: GitHub starts
-  # it late when it is busy.
+  # Each finished `ci` or `slow` run may have made something ready. Runs that the queue itself started
+  # send no event, so they start it with wake-queue.yml. The schedule is the fallback: GitHub can start
+  # it hours late.
   workflow_run:
-    workflows: [ci]
+    workflows: [ci, slow]
     types: [completed]
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+    inputs:
+      run:
+        description: The run that started this one (wake-queue.yml)
 
 permissions: {}
 
@@ -55,6 +59,19 @@ jobs:
           private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-workflows: write
+      # That run is over once its last job is, which started this one. Usually it already is.
+      - if: ${{ inputs.run != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]] || exit 1
+          for _ in $(seq 12); do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .status)
+            if [ "$status" = "completed" ]; then exit 0; fi
+            sleep 5
+          done
+          echo "::warning::run $RUN has not ended"
       - run: pnpm merge:next
         env:
           GH_TOKEN: ${{ github.token }}

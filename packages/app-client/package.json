@@ -13,6 +13,7 @@
     "./needs-you": "./src/needs-you/index.ts",
     "./practice": "./src/practice/index.ts",
     "./privacy": "./src/privacy/index.ts",
+    "./support": "./src/support/index.ts",
     "./testing": "./src/testing/index.ts",
     "./today": "./src/today/index.ts"
   },
