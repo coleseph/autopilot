@@ -203,6 +203,82 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
       },
       "Type": "AWS::IAM::OIDCProvider",
     },
+    "MobileSymbolsUploadRoleDefaultPolicyF39AAB47": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:PutObject",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::autopilot-dev-mobile-symbols-111111111111/symbols/*",
+              "Sid": "MobileSymbolsPut",
+            },
+            {
+              "Action": "kms:GenerateDataKey",
+              "Condition": {
+                "StringEquals": {
+                  "kms:EncryptionContext:aws:s3:arn": "arn:aws:s3:::autopilot-dev-mobile-symbols-111111111111",
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "arn:aws:kms:us-east-1:111111111111:key/*",
+              "Sid": "MobileSymbolsEncrypt",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "MobileSymbolsUploadRoleDefaultPolicyF39AAB47",
+        "Roles": [
+          {
+            "Ref": "MobileSymbolsUploadRoleE1CB454D",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "MobileSymbolsUploadRoleE1CB454D": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                  "token.actions.githubusercontent.com:environment": "mobile-release-dev",
+                },
+                "StringLike": {
+                  "token.actions.githubusercontent.com:job_workflow_ref": "coleseph/autopilot/.github/workflows/mobile-release.yml@refs/tags/mobile-v*",
+                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:mobile-release-dev:ref:refs/tags/mobile-v*",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": {
+                  "Ref": "GithubOidc86785739",
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "GitHub Actions (coleseph/autopilot, environment dev) uploads phone release symbols",
+        "MaxSessionDuration": 3600,
+        "RoleName": "autopilot-dev-mobile-symbols",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
   },
   "Rules": {
     "CheckBootstrapVersion": {
@@ -9681,7 +9757,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::Region",
               },
-              "","metrics":[[{"expression":"SEARCH('{Autopilot/Funnel,ToState} MetricName=\\"Transitions\\"', 'Sum', 3600)","period":3600}]],"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":35,"properties":{"markdown":"## Alarms","background":"transparent"}},{"type":"alarm","width":24,"height":3,"x":0,"y":36,"properties":{"title":"Security, platform and SLO alarms","alarms":["",
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/Funnel,ToState} MetricName=\\"Transitions\\"', 'Sum', 3600)","period":3600}]],"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":35,"properties":{"markdown":"## Phone app","background":"transparent"}},{"type":"metric","width":6,"height":6,"x":0,"y":36,"properties":{"view":"timeSeries","title":"Phone crash-free sessions (%, hourly)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"label":"ios crash-free %","expression":"IF(s_ios > 0, 100 * (1 - FILL(c_ios, 0) / s_ios), 100)","period":3600}],["Autopilot/App","mobile.crashes","crash_kind","js_fatal","platform","ios",{"id":"c_ios","visible":false,"period":3600,"stat":"Sum"}],["Autopilot/App","mobile.sessions","platform","ios",{"id":"s_ios","visible":false,"period":3600,"stat":"Sum"}],[{"label":"android crash-free %","expression":"IF(s_android > 0, 100 * (1 - FILL(c_android, 0) / s_android), 100)","period":3600}],["Autopilot/App","mobile.crashes","crash_kind","js_fatal","platform","android",{"id":"c_android","visible":false,"period":3600,"stat":"Sum"}],["Autopilot/App","mobile.sessions","platform","android",{"id":"s_android","visible":false,"period":3600,"stat":"Sum"}]],"annotations":{"horizontal":[{"value":99.5,"label":"SLO (7 days)","yAxis":"left"}]},"yAxis":{"left":{"min":90,"max":100}}}},{"type":"metric","width":6,"height":6,"x":6,"y":36,"properties":{"view":"timeSeries","title":"Phone cold start (ms)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["Autopilot/App","mobile.cold_start","platform","ios",{"label":"ios p50","period":3600,"stat":"p50"}],["Autopilot/App","mobile.cold_start","platform","ios",{"label":"ios p95","period":3600,"stat":"p95"}],["Autopilot/App","mobile.cold_start","platform","android",{"label":"android p50","period":3600,"stat":"p50"}],["Autopilot/App","mobile.cold_start","platform","android",{"label":"android p95","period":3600,"stat":"p95"}]],"annotations":{"horizontal":[{"value":4000,"label":"p95 alarm","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":12,"y":36,"properties":{"view":"timeSeries","title":"Slow screens (top 10)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SORT(SEARCH('{Autopilot/App,platform,screen} MetricName=\\"mobile.screen_slow\\"', 'Sum', 3600), SUM, DESC, 10)","period":3600}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":18,"y":36,"properties":{"view":"timeSeries","title":"Failed phone calls by route and status (top 10)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SORT(SEARCH('{Autopilot/App,error_code,platform,route,status_class} MetricName=\\"mobile.call_failed\\"', 'Sum', 3600), SUM, DESC, 10)","period":3600}]],"yAxis":{}}},{"type":"metric","width":24,"height":3,"x":0,"y":42,"properties":{"view":"singleValue","title":"Crash-free sessions, last 7 days (%)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"label":"ios","expression":"IF(s_ios > 0, 100 * (1 - FILL(c_ios, 0) / s_ios), 100)","period":604800}],["Autopilot/App","mobile.crashes","crash_kind","js_fatal","platform","ios",{"id":"c_ios","visible":false,"period":604800,"stat":"Sum"}],["Autopilot/App","mobile.sessions","platform","ios",{"id":"s_ios","visible":false,"period":604800,"stat":"Sum"}],[{"label":"android","expression":"IF(s_android > 0, 100 * (1 - FILL(c_android, 0) / s_android), 100)","period":604800}],["Autopilot/App","mobile.crashes","crash_kind","js_fatal","platform","android",{"id":"c_android","visible":false,"period":604800,"stat":"Sum"}],["Autopilot/App","mobile.sessions","platform","android",{"id":"s_android","visible":false,"period":604800,"stat":"Sum"}]]}},{"type":"text","width":24,"height":1,"x":0,"y":45,"properties":{"markdown":"## Alarms","background":"transparent"}},{"type":"alarm","width":24,"height":3,"x":0,"y":46,"properties":{"title":"Security, platform and SLO alarms","alarms":["",
               {
                 "Fn::GetAtt": [
                   "Observabilityauthzdenialspike1A44AEB2",
@@ -9979,6 +10075,48 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsmobilecrashloopiosD0A11942Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsmobilecrashfreeios308EFBF3Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsmobilecoldstartios0FB1311AArn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsmobilecrashloopandroid13576459Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsmobilecrashfreeandroidE2D04642Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsmobilecoldstartandroidC7246448Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsapilatencystandard40601FACArn",
                 ],
               },
@@ -10121,7 +10259,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/85032c6898ded54865fc515802d4398a4f02d186cedd5967b4df11b5e43baa24.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/71455ab7cd435c27813d2377550ba35130961aa330ff59f486d5cb4f93733c83.json",
             ],
           ],
         },
@@ -12512,6 +12650,40 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 "ArnLike": {
                   "aws:SourceArn": {
                     "Fn::GetAtt": [
+                      "StorageMobileSymbolsE27761A4",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logging.s3.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAccessLogs96FB524C",
+                        "Arn",
+                      ],
+                    },
+                    "/mobile-symbols/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
                       "StoragePracticeAudioB4080234",
                       "Arn",
                     ],
@@ -13894,6 +14066,198 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::S3::BucketPolicy",
     },
+    "StorageMobileSymbolsE27761A4": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "BucketKeyEnabled": true,
+              "ServerSideEncryptionByDefault": {
+                "KMSMasterKeyID": {
+                  "Fn::GetAtt": [
+                    "KeysObjectsE671E940",
+                    "Arn",
+                  ],
+                },
+                "SSEAlgorithm": "aws:kms",
+              },
+            },
+          ],
+        },
+        "BucketName": "autopilot-dev-mobile-symbols-111111111111",
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1,
+              },
+              "Id": "abort-incomplete-uploads",
+              "Status": "Enabled",
+            },
+            {
+              "ExpiredObjectDeleteMarker": true,
+              "Id": "remove-expired-delete-markers",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 400,
+              "Id": "expire-symbols",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 30,
+              },
+              "Status": "Enabled",
+            },
+          ],
+        },
+        "LoggingConfiguration": {
+          "DestinationBucketName": {
+            "Ref": "StorageAccessLogs96FB524C",
+          },
+          "LogFilePrefix": "mobile-symbols/",
+        },
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced",
+            },
+          ],
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true,
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "VersioningConfiguration": {
+          "Status": "Enabled",
+        },
+      },
+      "Type": "AWS::S3::Bucket",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "StorageMobileSymbolsPolicyF6B49845": {
+      "Properties": {
+        "Bucket": {
+          "Ref": "StorageMobileSymbolsE27761A4",
+        },
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageMobileSymbolsE27761A4",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageMobileSymbolsE27761A4",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:TlsVersion": 1.2,
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageMobileSymbolsE27761A4",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageMobileSymbolsE27761A4",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": [
+                "s3:DeleteObject*",
+                "s3:PutObject",
+                "s3:PutObjectAcl",
+              ],
+              "Condition": {
+                "ArnNotEquals": {
+                  "aws:PrincipalArn": "arn:aws:iam::111111111111:role/autopilot-dev-mobile-symbols",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageMobileSymbolsE27761A4",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "DenyWritesExceptReleaseRole",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::S3::BucketPolicy",
+    },
     "StoragePracticeAudioB4080234": {
       "DeletionPolicy": "Delete",
       "Properties": {
@@ -14826,6 +15190,82 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
         "Url": "https://token.actions.githubusercontent.com",
       },
       "Type": "AWS::IAM::OIDCProvider",
+    },
+    "MobileSymbolsUploadRoleDefaultPolicyF39AAB47": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:PutObject",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::autopilot-prod-mobile-symbols-222222222222/symbols/*",
+              "Sid": "MobileSymbolsPut",
+            },
+            {
+              "Action": "kms:GenerateDataKey",
+              "Condition": {
+                "StringEquals": {
+                  "kms:EncryptionContext:aws:s3:arn": "arn:aws:s3:::autopilot-prod-mobile-symbols-222222222222",
+                  "kms:ViaService": "s3.us-east-1.amazonaws.com",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "arn:aws:kms:us-east-1:222222222222:key/*",
+              "Sid": "MobileSymbolsEncrypt",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "MobileSymbolsUploadRoleDefaultPolicyF39AAB47",
+        "Roles": [
+          {
+            "Ref": "MobileSymbolsUploadRoleE1CB454D",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "MobileSymbolsUploadRoleE1CB454D": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                  "token.actions.githubusercontent.com:environment": "mobile-release-prod",
+                },
+                "StringLike": {
+                  "token.actions.githubusercontent.com:job_workflow_ref": "coleseph/autopilot/.github/workflows/mobile-release.yml@refs/tags/mobile-v*",
+                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:mobile-release-prod:ref:refs/tags/mobile-v*",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": {
+                  "Ref": "GithubOidc86785739",
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "GitHub Actions (coleseph/autopilot, environment prod) uploads phone release symbols",
+        "MaxSessionDuration": 3600,
+        "RoleName": "autopilot-prod-mobile-symbols",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
     },
   },
   "Rules": {
@@ -24626,7 +25066,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::Region",
               },
-              "","metrics":[[{"expression":"SEARCH('{Autopilot/Funnel,ToState} MetricName=\\"Transitions\\"', 'Sum', 3600)","period":3600}]],"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":35,"properties":{"markdown":"## Alarms","background":"transparent"}},{"type":"alarm","width":24,"height":3,"x":0,"y":36,"properties":{"title":"Security, platform and SLO alarms","alarms":["",
+              "","metrics":[[{"expression":"SEARCH('{Autopilot/Funnel,ToState} MetricName=\\"Transitions\\"', 'Sum', 3600)","period":3600}]],"yAxis":{}}},{"type":"text","width":24,"height":1,"x":0,"y":35,"properties":{"markdown":"## Phone app","background":"transparent"}},{"type":"metric","width":6,"height":6,"x":0,"y":36,"properties":{"view":"timeSeries","title":"Phone crash-free sessions (%, hourly)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"label":"ios crash-free %","expression":"IF(s_ios > 0, 100 * (1 - FILL(c_ios, 0) / s_ios), 100)","period":3600}],["Autopilot/App","mobile.crashes","crash_kind","js_fatal","platform","ios",{"id":"c_ios","visible":false,"period":3600,"stat":"Sum"}],["Autopilot/App","mobile.sessions","platform","ios",{"id":"s_ios","visible":false,"period":3600,"stat":"Sum"}],[{"label":"android crash-free %","expression":"IF(s_android > 0, 100 * (1 - FILL(c_android, 0) / s_android), 100)","period":3600}],["Autopilot/App","mobile.crashes","crash_kind","js_fatal","platform","android",{"id":"c_android","visible":false,"period":3600,"stat":"Sum"}],["Autopilot/App","mobile.sessions","platform","android",{"id":"s_android","visible":false,"period":3600,"stat":"Sum"}]],"annotations":{"horizontal":[{"value":99.5,"label":"SLO (7 days)","yAxis":"left"}]},"yAxis":{"left":{"min":90,"max":100}}}},{"type":"metric","width":6,"height":6,"x":6,"y":36,"properties":{"view":"timeSeries","title":"Phone cold start (ms)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[["Autopilot/App","mobile.cold_start","platform","ios",{"label":"ios p50","period":3600,"stat":"p50"}],["Autopilot/App","mobile.cold_start","platform","ios",{"label":"ios p95","period":3600,"stat":"p95"}],["Autopilot/App","mobile.cold_start","platform","android",{"label":"android p50","period":3600,"stat":"p50"}],["Autopilot/App","mobile.cold_start","platform","android",{"label":"android p95","period":3600,"stat":"p95"}]],"annotations":{"horizontal":[{"value":4000,"label":"p95 alarm","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":12,"y":36,"properties":{"view":"timeSeries","title":"Slow screens (top 10)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SORT(SEARCH('{Autopilot/App,platform,screen} MetricName=\\"mobile.screen_slow\\"', 'Sum', 3600), SUM, DESC, 10)","period":3600}]],"yAxis":{}}},{"type":"metric","width":6,"height":6,"x":18,"y":36,"properties":{"view":"timeSeries","title":"Failed phone calls by route and status (top 10)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"expression":"SORT(SEARCH('{Autopilot/App,error_code,platform,route,status_class} MetricName=\\"mobile.call_failed\\"', 'Sum', 3600), SUM, DESC, 10)","period":3600}]],"yAxis":{}}},{"type":"metric","width":24,"height":3,"x":0,"y":42,"properties":{"view":"singleValue","title":"Crash-free sessions, last 7 days (%)","region":"",
+              {
+                "Ref": "AWS::Region",
+              },
+              "","metrics":[[{"label":"ios","expression":"IF(s_ios > 0, 100 * (1 - FILL(c_ios, 0) / s_ios), 100)","period":604800}],["Autopilot/App","mobile.crashes","crash_kind","js_fatal","platform","ios",{"id":"c_ios","visible":false,"period":604800,"stat":"Sum"}],["Autopilot/App","mobile.sessions","platform","ios",{"id":"s_ios","visible":false,"period":604800,"stat":"Sum"}],[{"label":"android","expression":"IF(s_android > 0, 100 * (1 - FILL(c_android, 0) / s_android), 100)","period":604800}],["Autopilot/App","mobile.crashes","crash_kind","js_fatal","platform","android",{"id":"c_android","visible":false,"period":604800,"stat":"Sum"}],["Autopilot/App","mobile.sessions","platform","android",{"id":"s_android","visible":false,"period":604800,"stat":"Sum"}]]}},{"type":"text","width":24,"height":1,"x":0,"y":45,"properties":{"markdown":"## Alarms","background":"transparent"}},{"type":"alarm","width":24,"height":3,"x":0,"y":46,"properties":{"title":"Security, platform and SLO alarms","alarms":["",
               {
                 "Fn::GetAtt": [
                   "Observabilityauthzdenialspike1A44AEB2",
@@ -24924,6 +25384,48 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsmobilecrashloopios027A1701Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsmobilecrashfreeiosE3E02414Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsmobilecoldstartios6208E771Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsmobilecrashloopandroidE21B0C22Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsmobilecrashfreeandroid87F5EFA8Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsmobilecoldstartandroid70A4AC88Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsapilatencystandardB3D36183Arn",
                 ],
               },
@@ -25066,7 +25568,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/4ae77fdde81cff5837374473746db524f0b2784b53e69ebf9151e26243dba654.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/fa725000e995fdf4937e88194524ae0067466880905c01b7c028583b66b05eb4.json",
             ],
           ],
         },
@@ -27462,6 +27964,40 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 "ArnLike": {
                   "aws:SourceArn": {
                     "Fn::GetAtt": [
+                      "StorageMobileSymbolsE27761A4",
+                      "Arn",
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "222222222222",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logging.s3.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageAccessLogs96FB524C",
+                        "Arn",
+                      ],
+                    },
+                    "/mobile-symbols/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
                       "StoragePracticeAudioB4080234",
                       "Arn",
                     ],
@@ -28837,6 +29373,198 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   ],
                 ],
               },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::S3::BucketPolicy",
+    },
+    "StorageMobileSymbolsE27761A4": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "BucketKeyEnabled": true,
+              "ServerSideEncryptionByDefault": {
+                "KMSMasterKeyID": {
+                  "Fn::GetAtt": [
+                    "KeysObjectsE671E940",
+                    "Arn",
+                  ],
+                },
+                "SSEAlgorithm": "aws:kms",
+              },
+            },
+          ],
+        },
+        "BucketName": "autopilot-prod-mobile-symbols-222222222222",
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1,
+              },
+              "Id": "abort-incomplete-uploads",
+              "Status": "Enabled",
+            },
+            {
+              "ExpiredObjectDeleteMarker": true,
+              "Id": "remove-expired-delete-markers",
+              "Status": "Enabled",
+            },
+            {
+              "ExpirationInDays": 400,
+              "Id": "expire-symbols",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 30,
+              },
+              "Status": "Enabled",
+            },
+          ],
+        },
+        "LoggingConfiguration": {
+          "DestinationBucketName": {
+            "Ref": "StorageAccessLogs96FB524C",
+          },
+          "LogFilePrefix": "mobile-symbols/",
+        },
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced",
+            },
+          ],
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true,
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "VersioningConfiguration": {
+          "Status": "Enabled",
+        },
+      },
+      "Type": "AWS::S3::Bucket",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "StorageMobileSymbolsPolicyF6B49845": {
+      "Properties": {
+        "Bucket": {
+          "Ref": "StorageMobileSymbolsE27761A4",
+        },
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageMobileSymbolsE27761A4",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageMobileSymbolsE27761A4",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:TlsVersion": 1.2,
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StorageMobileSymbolsE27761A4",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "StorageMobileSymbolsE27761A4",
+                          "Arn",
+                        ],
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": [
+                "s3:DeleteObject*",
+                "s3:PutObject",
+                "s3:PutObjectAcl",
+              ],
+              "Condition": {
+                "ArnNotEquals": {
+                  "aws:PrincipalArn": "arn:aws:iam::222222222222:role/autopilot-prod-mobile-symbols",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageMobileSymbolsE27761A4",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "DenyWritesExceptReleaseRole",
             },
           ],
           "Version": "2012-10-17",

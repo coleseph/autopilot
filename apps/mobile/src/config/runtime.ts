@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { parseVariant, type Variant } from './variants';
+import { isE2eOrigin, parseVariant, type Variant } from './variants';
 
 /** The build's variant and origins, read from the bundled app config and nowhere else. */
 export interface RuntimeConfig {
@@ -21,14 +21,19 @@ export function readRuntimeConfig(extra: Record<string, unknown> | undefined): R
   // closed, so a misbaked build can never be treated as dev and allowed plain http.
   if (parsed === null) throw new Error('the app was built without a variant');
   const variant: Variant = parsed;
-  // Fail closed on a misbaked release build: only dev may talk plain http (T-910 review).
+  // Fail closed on a misbaked release build: only dev may talk plain http (T-910 review), and the
+  // e2e variant only to the host machine (T-908).
   if (variant !== 'dev')
     for (const [what, origin] of [
       ['API', apiOrigin],
       ['web', webOrigin],
-    ] as const)
-      if (!origin.startsWith('https://'))
+    ] as const) {
+      if (variant === 'e2e') {
+        if (!isE2eOrigin(origin))
+          throw new Error(`the e2e build has a ${what} origin that is not on the host machine`);
+      } else if (!origin.startsWith('https://'))
         throw new Error(`the ${variant} build has a ${what} origin that is not https`);
+    }
   return { variant, apiOrigin, webOrigin };
 }
 

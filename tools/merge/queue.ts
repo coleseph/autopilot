@@ -420,11 +420,9 @@ function runTrain(t: train.Train, ready: readonly github.Pull[]): number | undef
     }
     train.dropTrain(t);
     git(['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
-    if (landed === cars.length) {
-      train.assertSameTree(t);
-      // Main's last commit holds what the train tested; the ones before it were never meant to stand.
-      if (landed > 1) github.cancelRunsBefore(mainSha());
-    }
+    // Main's last commit is the one that counts; the ones before it were never meant to stand.
+    if (landed > 1) github.cancelRunsBefore(mainSha());
+    if (landed === cars.length) train.assertSameTree(t);
     return landed;
   }
   train.dropTrain(t);
