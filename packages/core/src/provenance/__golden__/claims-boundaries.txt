@@ -33,7 +33,7 @@ allowed entity, joined: unsupported_claim/block/entity_history
 allowed entity, join: unsupported_claim/block/entity unsupported_claim/block/entity_history
 allowed entity, works: unsupported_claim/block/entity_history
 allowed entity, to work: unsupported_claim/block/entity
-allowed entity, no history: unsupported_claim/block/entity_history
+allowed entity, no history: ok
 allowed entity, empty entity: ok
 allowed entity, two words: claim_drift/warn/4 unsupported_claim/block/entity_history
 allowed entity, supported: ok
@@ -58,9 +58,11 @@ acronym with a digit first: invented_number/block/2 unsupported_claim/block/enti
 lower-case dotted name: unsupported_claim/block/entity
 lower-case domain: unsupported_claim/block/entity
 lower-case dotted name with digits: invented_number/block/3 unsupported_claim/block/entity
-dotted name with a digit head: ok
+dotted name with a digit head: unsupported_claim/block/entity
 dotted name with a digit tail: invented_number/block/0.2
 lower-case word, no dot: ok
+dotted tail after an underscore: ok
+dotted head before an underscore: ok
 sentence end then capital word, double space: unsupported_claim/block/entity
 colon then capital word: unsupported_claim/block/entity
 dot inside a word then capital: unsupported_claim/block/entity
@@ -81,3 +83,53 @@ allowed entity, currently: unsupported_claim/block/entity_history
 allowed entity, working: unsupported_claim/block/entity_history
 allowed entity, hyphen word: unsupported_claim/block/entity
 allowed entity with space split: unsupported_claim/block/entity_history
+allowed entity, history: Inspired by my time at Globex, building search.: claim_drift/warn/5 unsupported_claim/block/entity_history
+allowed entity, history: Impressed with Globex during my internship there.: claim_drift/warn/5 unsupported_claim/block/entity_history
+allowed entity, history: Excited to rejoin Globex.: unsupported_claim/block/entity_history
+allowed entity, history: Thrilled to return to Globex.: unsupported_claim/block/entity_history
+allowed entity, history: Excited to be back at Globex.: unsupported_claim/block/entity_history
+allowed entity, history: Delighted to work with Globex again.: unsupported_claim/block/entity_history
+allowed entity, history: Interested in Globex after years there.: claim_drift/warn/5 unsupported_claim/block/entity_history
+allowed entity, history: Pleased to be a former Globex engineer.: claim_drift/warn/4 unsupported_claim/block/entity_history
+allowed entity, history: Excited about my years at Globex.: claim_drift/warn/4 unsupported_claim/block/entity_history
+allowed entity, history: Inspired by my days at Globex.: unsupported_claim/block/entity_history
+allowed entity, history: Inspired by my Globex projects.: unsupported_claim/block/entity_history
+allowed entity, history: Excited about Globex since my role there.: claim_drift/warn/6 unsupported_claim/block/entity_history
+allowed entity, history: Excited about Globex, my old employer.: claim_drift/warn/5 unsupported_claim/block/entity_history
+allowed entity, history: Excited to my old Globex team.: unsupported_claim/block/entity_history
+allowed entity, history: My Globex badge, eager to grow.: unsupported_claim/block/increase claim_drift/warn/4 unsupported_claim/block/entity_history
+allowed entity, history: Globex is where our team grows.: unsupported_claim/block/increase unsupported_claim/block/entity_history
+allowed entity, history: Globex suits me.: unsupported_claim/block/entity_history
+allowed entity, history: Globex hosts us.: unsupported_claim/block/entity_history
+allowed entity, history: The Globex seat is mine.: unsupported_claim/block/entity_history
+allowed entity, history: The Globex badge is ours.: unsupported_claim/block/entity_history
+allowed entity, history: Excited to share my Globex projects.: claim_drift/warn/4 unsupported_claim/block/entity_history
+allowed entity, history: Excited to talk about my projects at Globex.: claim_drift/warn/5 unsupported_claim/block/entity_history
+allowed entity, history: Grateful to the Globex team for my growth.: unsupported_claim/block/increase unsupported_claim/block/entity unsupported_claim/block/entity_history
+allowed entity, history: Excited to bring my experience from Globex.: claim_drift/warn/4 unsupported_claim/block/entity_history
+allowed entity, history: Excited to bring my skills from Globex to Initech.: claim_drift/warn/5 unsupported_claim/block/entity unsupported_claim/block/entity_history
+allowed entity, history: Excited to bring my skills to Globex, as at Globex before.: claim_drift/warn/5 unsupported_claim/block/entity_history
+allowed entity, history: I owe my career to Globex.: unsupported_claim/block/entity_history
+allowed entity, history: My heart belongs to Globex.: unsupported_claim/block/entity_history
+allowed entity, history: Excited to my team, bringing skills to Globex.: claim_drift/warn/4 unsupported_claim/block/entity_history
+allowed entity, digits only: invented_number/block/1999 unsupported_claim/block/entity_history
+allowed entity, digits only, wish form: invented_number/block/1999 unsupported_claim/block/entity_history
+allowed entity, forward: Excited to join Globex.: ok
+allowed entity, forward: Excited to build search at Globex.: claim_drift/warn/4
+allowed entity, forward: Excited to bring my search skills to Globex.: claim_drift/warn/5
+allowed entity, forward: Excited to join Globex with my team.: ok
+allowed entity, excited to: ok
+allowed entity, excited by: ok
+allowed entity, excited about: ok
+allowed entity, excited in: ok
+allowed entity, excited with: ok
+allowed entity, excited for: ok
+allowed entity, excited at: ok
+allowed entity, attitude word last: unsupported_claim/block/entity_history
+allowed entity, never past: hundred: ok
+allowed entity, never past: speed: ok
+allowed entity, never past: embed: ok
+allowed entity, never past: exceed: ok
+allowed entity, never past: proceed: ok
+allowed entity, never past: succeed: ok
+allowed entity, never past: indeed: ok

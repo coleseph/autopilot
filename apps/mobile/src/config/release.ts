@@ -90,3 +90,20 @@ export function releaseFromEnv(
     );
   return { version, buildNumber };
 }
+
+/** The build id a dev or test build reports: no commit was stamped (T-936 section 3). */
+export const UNSTAMPED_BUILD_ID = '000000000000';
+
+/**
+ * The build id the T-936 events carry: the commit's 12-character short sha, so a crash can be
+ * symbolicated against that build's maps. `EXPO_PUBLIC_BUILD_ID` wins when set; in GitHub Actions
+ * `GITHUB_SHA` is always there, so every release build is stamped. A local build reports the
+ * unstamped id, which no symbols bucket holds. A malformed value does not configure.
+ */
+export function buildIdFromEnv(env: Readonly<Record<string, string | undefined>>): string {
+  const raw = env['EXPO_PUBLIC_BUILD_ID'] ?? env['GITHUB_SHA']?.slice(0, 12) ?? '';
+  if (/^[0-9a-f]{12}$/u.test(raw)) return raw;
+  if (raw !== '')
+    throw new VariantConfigError('EXPO_PUBLIC_BUILD_ID must be 12 lowercase hex characters');
+  return UNSTAMPED_BUILD_ID;
+}

@@ -1,5 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
-import { releaseFromEnv } from './src/config/release.ts';
+import { buildIdFromEnv, releaseFromEnv } from './src/config/release.ts';
 import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
 
 /**
@@ -7,6 +7,8 @@ import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
  * time; the app reads it from there and nowhere else (src/config/runtime.ts).
  */
 const v = resolveVariant(process.env);
+// Inlined into the bundle by Metro (T-908): only an e2e build contains the e2e-only modules.
+process.env.EXPO_PUBLIC_APP_VARIANT ??= v.variant;
 const IOS_DEPLOYMENT_TARGET = '17.4';
 /** Android 10. */
 const ANDROID_MIN_SDK = 29;
@@ -34,6 +36,8 @@ const config: ExpoConfig = {
   android: {
     package: v.appId,
     versionCode: release.buildNumber,
+    // No backup or device transfer of app data (T-911 R8); the plugin below also fixes it.
+    allowBackup: false,
     intentFilters: claims.intentFilters.map((f) => ({
       ...f,
       data: [...f.data],
@@ -49,9 +53,18 @@ const config: ExpoConfig = {
         android: { minSdkVersion: ANDROID_MIN_SDK, usesCleartextTraffic: false },
       },
     ],
+    // T-911 R8 and R9: backup off, cleartext off, ATS at its defaults; only dev and e2e
+    // may reach loopback over http (T-908), and this is the one network security config writer.
+    ['./plugins/with-device-privacy/index.ts', { variant: v.variant }],
   ],
   experiments: { typedRoutes: true },
-  extra: { variant: v.variant, apiOrigin: v.apiOrigin, webOrigin: v.webOrigin },
+  // The commit the build came from (T-936): crash reports name it so they can be symbolicated.
+  extra: {
+    variant: v.variant,
+    apiOrigin: v.apiOrigin,
+    webOrigin: v.webOrigin,
+    buildId: buildIdFromEnv(process.env),
+  },
 };
 
 export default config;

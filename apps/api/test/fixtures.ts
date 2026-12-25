@@ -157,6 +157,23 @@ export const fixtures: Record<string, RouteFixture> = {
   'profiles.deleteOverride': { params: OVERRIDE },
   'profiles.resolved': { params: P },
   'auth.me': {},
+  'client.events': {
+    body: {
+      events: [
+        {
+          name: 'app.start',
+          at: 0,
+          platform: 'ios',
+          osMajor: 18,
+          appVersion: '1.0.0',
+          buildId: '0123456789ab',
+          coldStartMs: 900,
+          sample: 10,
+        },
+      ],
+    },
+    passStatus: 202,
+  },
   'auth.sign_out': {},
   'auth.sessions_list': {},
   'auth.sessions_revoke': { params: { sessionId: R1 }, passStatusFor: { mobile: 404 } },
@@ -183,6 +200,25 @@ export const fixtures: Record<string, RouteFixture> = {
   'inbox.gmail_status': {},
   'inbox.gmail_connect_start': { passStatus: 404 },
   'inbox.gmail_connect_complete': { body: { code: 'c', state: 's' }, passStatus: 404 },
+  // The phone's connect flow (T-926): the service is fakeGmail, so a caller authz let in gets 404.
+  'inbox.gmail_connect_start_mobile': {
+    body: { clientChallenge: 'A'.repeat(43) },
+    passStatus: 404,
+  },
+  'inbox.gmail_flow_begin': { body: { ticket: 'A'.repeat(32) }, passStatus: 404 },
+  'inbox.gmail_callback_stash': {
+    body: { state: `m.${'A'.repeat(32)}`, code: 'c', flowCookie: 'A'.repeat(43) },
+    passStatus: 404,
+  },
+  'inbox.gmail_connect_complete_mobile': {
+    body: {
+      state: `m.${'A'.repeat(32)}`,
+      clientVerifier: 'A'.repeat(43),
+      returnNonce: 'A'.repeat(43),
+    },
+    passStatus: 404,
+  },
+  'inbox.gmail_connect_cancel_mobile': { body: { state: `m.${'A'.repeat(32)}` }, passStatus: 404 },
   'inbox.gmail_mode_put': { body: { mode: 'active' }, passStatus: 404 },
   'inbox.gmail_activity': {},
   'inbox.gmail_undo': { params: { eventId: R1 }, passStatus: 404 },

@@ -180,6 +180,7 @@ export {
 export * from './retention.js';
 export {
   boardHealthCounts,
+  claimBoardsForHealthProbe,
   countCompaniesAddedBy,
   recordHealthProbe,
   RETIRE_AFTER_ERRORS,

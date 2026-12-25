@@ -26,7 +26,7 @@ Adding a restricted scope can trigger a reassessment early. If revalidation is m
    - `python3 docs/security/tools/check.py`;
    - the T-504 no-content test (`packages/inbox/src/gmail/gmail.int.test.ts`);
    - `infra/test/policy.test.ts`.
-5. **Update the demo video** if the consent flow or the inbox feature changed.
+5. **Update the demo video** if the consent flow or the inbox feature changed. The phone app (T-926) is a second entry point on the same OAuth client and scope, so no re-verification was needed when it shipped; mention it in this reassessment and keep its shots (demo-video.md, shots 9 to 11).
 6. **Submit** in the Google Cloud Verification Center, then engage the lab when Google Trust & Safety asks. Google may assign a different assurance level, and an AL2 app stays at AL2.
 7. **Record the dates:**
    - `verificationSubmittedOn`, `assuranceLevel` and `lab` as they happen;

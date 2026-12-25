@@ -124,4 +124,75 @@ describe('build variants (T-903)', () => {
       intentFilters: [],
     });
   });
+
+  it('T-908: the e2e variant has its own app id and talks only to the host machine', () => {
+    const e2e = resolveVariant({
+      APP_VARIANT: 'e2e',
+      API_ORIGIN: 'http://10.0.2.2:4310',
+      WEB_ORIGIN: 'http://10.0.2.2:4310',
+    });
+    expect(e2e.appId).toBe(`${APP_ID_BASE}.e2e`);
+    expect(e2e.apiOrigin).toBe('http://10.0.2.2:4310');
+    for (const host of ['http://127.0.0.1:1', 'http://localhost:2'])
+      expect(
+        resolveVariant({ APP_VARIANT: 'e2e', API_ORIGIN: host, WEB_ORIGIN: host }).apiOrigin,
+      ).toBe(host);
+  });
+
+  it('T-908: the e2e variant refuses a missing origin and any host but the host machine', () => {
+    expect(() => resolveVariant({ APP_VARIANT: 'e2e' })).toThrow(/API_ORIGIN is required/u);
+    for (const bad of [
+      'https://api.example.test',
+      'http://192.168.1.5:4310',
+      'http://10.0.2.3:4310',
+      'http://127.0.0.1.evil.test:1',
+    ])
+      expect(() =>
+        resolveVariant({ APP_VARIANT: 'e2e', API_ORIGIN: bad, WEB_ORIGIN: 'http://127.0.0.1:1' }),
+      ).toThrow(VariantConfigError);
+  });
+
+  it('T-908: prod still cannot take an e2e origin', () => {
+    expect(() =>
+      resolveVariant({ APP_VARIANT: 'prod', API_ORIGIN: 'http://10.0.2.2:4310' }),
+    ).toThrow(/https/u);
+  });
+
+  it('T-908: the e2e build runs against the host machine only; every other variant still needs https', () => {
+    const host = {
+      variant: 'e2e',
+      apiOrigin: 'http://10.0.2.2:4310',
+      webOrigin: 'http://localhost:4310',
+    };
+    expect(readRuntimeConfig(host)).toEqual(host);
+    for (const bad of [
+      'http://api.example.test',
+      'https://api.example.test',
+      'http://10.0.2.3:4310',
+    ]) {
+      expect(() => readRuntimeConfig({ ...host, apiOrigin: bad })).toThrow(
+        /not on the host machine/u,
+      );
+      expect(() => readRuntimeConfig({ ...host, webOrigin: bad })).toThrow(
+        /not on the host machine/u,
+      );
+    }
+    const prod = {
+      variant: 'prod',
+      apiOrigin: 'http://10.0.2.2:4310',
+      webOrigin: 'https://app.example.test',
+    };
+    expect(() => readRuntimeConfig(prod)).toThrow(/not https/u);
+  });
+
+  it('T-908: a prod or staging build refuses the fake-API flag; dev and e2e accept it', () => {
+    const https = { API_ORIGIN: 'https://api.example.com', WEB_ORIGIN: 'https://app.example.com' };
+    for (const variant of ['prod', 'staging']) {
+      expect(() =>
+        resolveVariant({ ...https, APP_VARIANT: variant, EXPO_PUBLIC_FAKE_API: '1' }),
+      ).toThrow(/fake API/u);
+    }
+    expect(resolveVariant({ APP_VARIANT: 'dev', EXPO_PUBLIC_FAKE_API: '1' }).variant).toBe('dev');
+    expect(resolveVariant({ ...https, APP_VARIANT: 'prod' }).variant).toBe('prod');
+  });
 });

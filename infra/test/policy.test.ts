@@ -116,7 +116,7 @@ describe('data stores', () => {
 
   it('every bucket blocks public access, is versioned, encrypted and TLS-only', () => {
     const buckets = platform.findResources('AWS::S3::Bucket');
-    expect(Object.keys(buckets)).toHaveLength(10);
+    expect(Object.keys(buckets)).toHaveLength(11); // T-936: mobile symbols
     for (const b of Object.values(buckets) as { Properties: Record<string, unknown> }[]) {
       expect(b.Properties.PublicAccessBlockConfiguration).toEqual({
         BlockPublicAcls: true,
@@ -128,7 +128,7 @@ describe('data stores', () => {
       expect(b.Properties.BucketEncryption).toBeDefined();
     }
     const policies = Object.values(platform.findResources('AWS::S3::BucketPolicy'));
-    expect(policies).toHaveLength(10);
+    expect(policies).toHaveLength(11);
     for (const p of policies) expect(JSON.stringify(p)).toContain('"aws:SecureTransport":"false"');
   });
 
@@ -136,7 +136,7 @@ describe('data stores', () => {
     const kms = Object.values(platform.findResources('AWS::S3::Bucket')).filter((b) =>
       JSON.stringify(b).includes('aws:kms'),
     );
-    expect(kms).toHaveLength(8);
+    expect(kms).toHaveLength(9);
   });
 
   it('traces expire after 30 days and practice audio after 1, including old versions', () => {

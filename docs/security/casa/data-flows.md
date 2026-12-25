@@ -18,6 +18,27 @@ flowchart LR
   U -- "12 activity, undo, disconnect" --> API
 ```
 
+## The phone entry point (T-926)
+
+The phone connects Gmail through the same Google OAuth client, scope and redirect URI. The app never receives a Google code or token: the code goes from Google to our web callback and on to the API, as it does for the web.
+
+```mermaid
+flowchart LR
+  A[Phone app] -- "1 start (mobile bearer,\nPKCE challenge)" --> API[API service]
+  API -- "2 link with a 120 s\nsingle-use ticket" --> A
+  A -- "3 open link in the system\nbrowser session" --> WH["Web hand-off\n/m/gmail-start"]
+  WH -- "4 trade ticket" --> API
+  API -- "5 Google URL + flow cookie" --> WH
+  WH -- "6 consent (PKCE, state)" --> G[Google OAuth]
+  G -- "7 code" --> CB["Web callback\n/inbox/callback"]
+  CB -- "8 code + flow cookie" --> API
+  CB -- "9 app link: one-time\nreturn nonce, no code" --> A
+  A -- "10 finish (pairing from bearer,\nPKCE verifier, return nonce)" --> API
+  API -- "11 exchange, then as web hops 3-5" --> G
+```
+
+The phone sees only the start link and the final status. The API mints the return nonce when it accepts the callback and keeps only its hash. A flow can be finished only by the phone that started it, through the browser that consented (controls.md section 4).
+
 ## What each hop carries
 
 | Hop | Data                                                                                                                                                     | Protection                                                                                                                                                                                                            |

@@ -1,16 +1,19 @@
 import { Stack, type StackProps } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
+import type * as logs from 'aws-cdk-lib/aws-logs';
 import type * as sns from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import { NotifyMail } from '../constructs/mail.js';
+import { SecretReadAlarm } from '../constructs/secret-read-alarm.js';
 import { taskRoleName } from '../org-guardrails.js';
 
 export interface MailStackProps extends StackProps {
   readonly config: EnvConfig;
   readonly alarmTopic: sns.ITopic;
   readonly secretsKey: kms.IKey;
+  readonly trailLogGroup: logs.ILogGroup;
 }
 
 /**
@@ -34,8 +37,22 @@ export class MailStack extends Stack {
       secretsKey: props.secretsKey,
       retainData: config.retainData,
     });
-    this.mail.grantWorkers(
-      iam.Role.fromRoleName(this, 'WorkersTaskRole', taskRoleName(config.name, 'workers')),
+    const workers = iam.Role.fromRoleName(
+      this,
+      'WorkersTaskRole',
+      taskRoleName(config.name, 'workers'),
     );
+    this.mail.grantWorkers(workers);
+    // T-934: only the workers read the APNs key; anyone else is a page.
+    new SecretReadAlarm(this, 'ApnsSecretRead', {
+      envName: config.name,
+      trailLogGroup: props.trailLogGroup,
+      secretName: `autopilot/${config.name}/notify-apns`,
+      allowedRole: workers,
+      topic: props.alarmTopic,
+      name: 'ApnsSecretReadByOther',
+      description:
+        'Something other than the workers read the APNs auth key. Follow docs/runbooks/native-push.md (rotate the key in the Apple developer account).',
+    });
   }
 }

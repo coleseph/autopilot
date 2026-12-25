@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { loadManifest, SCHEMES, shotName, VIEWPORTS } from './manifest.js';
 import { runScreens } from './run.js';
 
 const out = mkdtempSync(join(tmpdir(), 'autopilot-screens-out-'));
@@ -17,12 +18,13 @@ afterAll(() => {
 describe('pnpm screens (T-908 criterion 1)', () => {
   it('writes one PNG per screen, width, and colour scheme', async () => {
     const { files } = await runScreens({ outDir: out });
-    expect(files.map((f) => basename(f)).sort()).toEqual([
-      'home.insights.empty.390.dark.png',
-      'home.insights.empty.390.light.png',
-      'home.insights.empty.430.dark.png',
-      'home.insights.empty.430.light.png',
-    ]);
+    // One file per manifest entry, width and scheme, so a new screen never has to edit this list.
+    const entries = await loadManifest(join(process.cwd(), 'apps/mobile/e2e/screens.manifest.ts'));
+    const expected = entries.flatMap((entry) =>
+      VIEWPORTS.flatMap(({ width }) => SCHEMES.map((scheme) => shotName(entry, width, scheme))),
+    );
+    expect(expected.length).toBeGreaterThan(0);
+    expect(files.map((f) => basename(f)).sort()).toEqual(expected.sort());
     for (const file of files) {
       const png = readFileSync(file);
       expect(png.subarray(1, 4).toString()).toBe('PNG');

@@ -10,4 +10,40 @@
  */
 export const SCREENS = [
   { screen: 'home', route: '/', scenario: 'insights.empty', ready: 'home-title' },
+  {
+    screen: 'insights',
+    route: '/more/insights',
+    scenario: 'insights.basic',
+    ready: 'insights-ready',
+  },
+  {
+    screen: 'insights',
+    route: '/more/insights',
+    scenario: 'insights.history',
+    ready: 'insights-ready',
+  },
+  {
+    screen: 'insights',
+    route: '/more/insights',
+    scenario: 'insights.empty',
+    ready: 'insights-ready',
+  },
+  {
+    screen: 'insights',
+    route: '/more/insights',
+    scenario: 'insights.unavailable',
+    ready: 'insights-failed',
+  },
+  {
+    screen: 'experience',
+    route: '/more/experience',
+    scenario: 'experience.basic',
+    ready: 'experience-ready',
+  },
+  {
+    screen: 'experience-empty',
+    route: '/more/experience',
+    scenario: 'experience.empty',
+    ready: 'experience-ready',
+  },
 ] as const;

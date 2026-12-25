@@ -12,11 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **30** items
+- Pure Opus 5.5: **31** items
 - Opus 5.5 design → Sonnet 5.5 implementation: **32** items
 - Pure Sonnet 5.5: **65** items
 - Sonnet work that gets an Opus 5.5 review before merge: **48** items
-- Sonnet writes the code for **97 of 127** items; Opus designs or owns **62**.
+- Sonnet writes the code for **97 of 128** items; Opus designs or owns **63**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 78 Opus 5.5 sessions, 110 Sonnet 5.5 sessions, and 48 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 79 Opus 5.5 sessions, 110 Sonnet 5.5 sessions, and 48 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -210,3 +210,4 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-817 | The web tier logs, traces and alarms | Sonnet 5.5 (Opus review) | M | HIGH | Bounded; Opus review because unredacted logs are an S3 risk. |
 | T-818 | Lint warning budget and the largest files | Sonnet 5.5 | M | MEDIUM | Mechanical refactor with tests already in place. |
 | T-819 | Documentation and tooling drift | Sonnet 5.5 | S | MEDIUM | Small cleanups with checks. |
+| T-820 | The database keeps an agent draft as it was approved | Opus 5.5 | S | HIGH | One trigger; Opus because packages/db is an invariant carrier. |

@@ -16,6 +16,8 @@ Doc 06 of the main plan applies in full. This adds what is particular to a phone
 
 **Regression.** Each bug fix starts with a failing test at the lowest layer that shows it. Every screen owns at least one flow that runs on each PR. The release candidate runs every flow on both platforms, on the oldest and newest OS. Retries are off: a flaky test is a bug.
 
+**Flaky tests (T-908).** A mobile job that passes only on a rerun prints a warning and a summary line (`tools/mobile-test/flows/rerun-report.ts`). Whoever sees it opens an issue labelled `flaky` that names the test and the failing attempt's artifact. The next PR that touches that screen must fix it, and a reviewer does not approve that PR while the issue is open. A flaky test is never retried, skipped or quarantined to get green; a flow with `retry:` is refused by `lint-flows.ts`.
+
 **Parity regression.** After T-909, a web change with no mobile row fails CI, so the two can't drift unnoticed.
 
 ## 2. Traceability

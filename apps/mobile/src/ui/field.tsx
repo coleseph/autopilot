@@ -16,6 +16,7 @@ import {
   type ReactElement,
 } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
+import { moveScreenReaderFocus } from './accessibility';
 import { haptic } from './haptics';
 import { Text } from './text';
 import { space } from './tokens.gen';
@@ -110,7 +111,7 @@ export function ErrorSummary({
     AccessibilityInfo.announceForAccessibility(
       `${title}. ${errors.map((e) => e.message).join('. ')}`,
     );
-    if (ref.current !== null) AccessibilityInfo.sendAccessibilityEvent(ref.current, 'focus');
+    if (ref.current !== null) moveScreenReaderFocus(ref.current);
     // The announcement depends on the count and on a new submit, not on each message identity.
   }, [focusKey, count]);
   if (count === 0) return null;
