@@ -22,6 +22,7 @@ def test_a_complete_table_has_no_problems():
 
 
 def test_a_web_server_action_without_a_row_fails():
+    """T-909 AC 1: a web server action with no row fails."""
     surface = ({"jobs"}, {"jobs:acceptAction", "jobs:newAction"}, {"queue.list"}, {"queue.list"})
     assert run([row(routes=["queue.list"])], surface) == ["web action not in parity.py: jobs:newAction"]
 
@@ -41,6 +42,7 @@ def test_a_row_naming_something_web_no_longer_has_fails():
 
 
 def test_a_done_row_needs_existing_screen_and_test_files(tmp_path):
+    """T-909 AC 2: a done row whose screen or test file is missing fails."""
     (tmp_path / "screen.tsx").write_text("x")
     rows = [row(routes=["queue.list"])]
     out = run(rows, done={"Jobs": {"screen": "screen.tsx", "test": "screen.test.tsx"}}, root=tmp_path)
@@ -95,3 +97,11 @@ def test_the_repo_has_no_drift():
     """The gate itself: fails CI when web and the mobile table disagree."""
     rows, web_only, done, ids = parity.load()
     assert parity.problems(parity.web_surface(), rows, web_only, done, ids) == []
+
+
+def test_the_script_prints_totals_and_the_open_rows(capsys):
+    """T-909 AC 3: the script prints parity totals and the open rows."""
+    assert parity.main() == 0
+    out = capsys.readouterr().out
+    assert out.startswith("parity: ") and "%)" in out
+    assert "  open  T-" in out
