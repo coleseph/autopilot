@@ -8,7 +8,6 @@ import type { NeedsYouItem, NeedsYouOutcome } from '@autopilot/contracts';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
 
 export type ApiDeps = SupportApiDeps;
-export type { ResolveInput } from '@autopilot/app-client/needs-you';
 
 export function loadNeedsYou(deps: ApiDeps): Promise<Outcome<readonly NeedsYouItem[]>> {
   return api.loadNeedsYou((fn) => call(deps, fn));

@@ -9,8 +9,6 @@ export {
   buildToday,
   daysSince,
   isEmpty,
-  type TodayApplication,
-  type TodayEntry,
   type TodaySection,
   type TodayView,
 } from '@autopilot/app-client/today';
