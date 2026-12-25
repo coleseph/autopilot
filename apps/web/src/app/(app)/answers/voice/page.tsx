@@ -50,6 +50,24 @@ function Style({ v }: { v: VoiceProfileOut }) {
   );
 }
 
+/** The writing-sample form, or the prompt to turn AI on when it is off (T-924). */
+function SamplesForm({ aiAllowed }: { aiAllowed: boolean }) {
+  return aiAllowed ? (
+    <form action={saveSamplesAction}>
+      <p>
+        <label htmlFor="samples">
+          Paste one to five samples of your own writing, at least 50 characters each. Separate
+          samples with a line containing only ---
+        </label>
+      </p>
+      <textarea id="samples" name="samples" required rows={8} maxLength={101_000} />
+      <Button type="submit">Analyse my samples</Button>
+    </form>
+  ) : (
+    <TurnOnAi what="Analysing your writing samples needs AI. Banned phrases below still work." />
+  );
+}
+
 export default async function VoicePage({ searchParams }: Props) {
   const q = await searchParams;
   const res = await loadVoice(await serverDeps());
@@ -69,20 +87,7 @@ export default async function VoicePage({ searchParams }: Props) {
           <section aria-labelledby="style-heading">
             <h2 id="style-heading">Your writing style</h2>
             <Style v={res.value} />
-            {aiAllowed ? (
-              <form action={saveSamplesAction}>
-                <p>
-                  <label htmlFor="samples">
-                    Paste one to five samples of your own writing, at least 50 characters each.
-                    Separate samples with a line containing only ---
-                  </label>
-                </p>
-                <textarea id="samples" name="samples" required rows={8} maxLength={101_000} />
-                <Button type="submit">Analyse my samples</Button>
-              </form>
-            ) : (
-              <TurnOnAi what="Analysing your writing samples needs AI. Banned phrases below still work." />
-            )}
+            <SamplesForm aiAllowed={aiAllowed} />
           </section>
           <section aria-labelledby="banned-heading">
             <h2 id="banned-heading">Phrases to never use</h2>
