@@ -29,6 +29,8 @@ export interface NewPairing {
   /** Defaults to 'extension'. */
   readonly audience?: PairingAudience;
   readonly deviceKey?: PairingDeviceKey;
+  /** The phone's operating system, when its build says (T-931). Mobile pairings only. */
+  readonly platform?: 'ios' | 'android' | undefined;
   readonly deviceLabel: string;
   /** Install id from the extension (T-726); a re-pair from the same install replaces the old pairing. */
   readonly installationId?: string | undefined;
@@ -162,6 +164,7 @@ export async function createPairing(tx: Tx, input: NewPairing): Promise<PairingR
     audience,
     devicePublicJwk: input.deviceKey?.jwk ?? null,
     deviceKeyThumbprint: input.deviceKey?.thumbprint ?? null,
+    platform: input.platform ?? null,
     expiresAt: new Date(input.now.getTime() + input.absoluteMs),
   });
   // Same transaction as the insert above, and only reached after the PKCE exchange succeeded:
@@ -327,6 +330,7 @@ async function insertSuccessor(
     audience: row.audience,
     devicePublicJwk: row.devicePublicJwk,
     deviceKeyThumbprint: row.deviceKeyThumbprint,
+    platform: row.platform,
     expiresAt: new Date(expires),
   });
 }
@@ -423,42 +427,7 @@ export async function revokePairing(
   return audience;
 }
 
-export interface DeviceSummary {
-  readonly pairingId: string;
-  readonly audience: PairingAudience;
-  readonly deviceLabel: string;
-  readonly pairedAt: Date;
-  readonly lastRefreshAt: Date;
-}
-
-/** Active devices of the caller (RLS limits rows to the user already). */
-export async function listDevices(tx: Tx, now: Date): Promise<DeviceSummary[]> {
-  const rows = await tx
-    .select({
-      pairingId: extensionPairings.pairingId,
-      deviceLabel: sql<string>`max(${extensionPairings.deviceLabel})`,
-      // One pairing has one audience (createPairing never mixes them); max() only satisfies GROUP BY.
-      audience: sql<PairingAudience>`max(${extensionPairings.audience})`,
-      pairedAt: sql<Date>`min(${extensionPairings.createdAt})`,
-      lastRefreshAt: sql<Date>`max(${extensionPairings.createdAt})`,
-    })
-    .from(extensionPairings)
-    .where(and(isNull(extensionPairings.revokedAt), gt(extensionPairings.expiresAt, now)))
-    .groupBy(extensionPairings.pairingId);
-  return rows.flatMap((r) =>
-    r.pairingId
-      ? [
-          {
-            pairingId: r.pairingId,
-            audience: r.audience,
-            deviceLabel: r.deviceLabel,
-            pairedAt: new Date(r.pairedAt),
-            lastRefreshAt: new Date(r.lastRefreshAt),
-          },
-        ]
-      : [],
-  );
-}
+export { listDevices, type DeviceSummary } from './auth-devices.js';
 
 /**
  * The owner check for a device route: an active pairing of this user. The user filter is explicit,

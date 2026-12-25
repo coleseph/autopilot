@@ -7574,7 +7574,9 @@
                                 "(tabs)/more/insights/index",
                                 "(tabs)/more/profiles/index",
                                 "(tabs)/more/settings/index",
-                                "applications/[applicationId]"
+                                "applications/[applicationId]",
+                                "(tabs)/more/settings/security",
+                                "(tabs)/more/settings/support"
                               ]
                             },
                             "uptimeMs": { "type": "integer", "minimum": 0, "maximum": 604800000 },
@@ -7639,7 +7641,9 @@
                                 "(tabs)/more/insights/index",
                                 "(tabs)/more/profiles/index",
                                 "(tabs)/more/settings/index",
-                                "applications/[applicationId]"
+                                "applications/[applicationId]",
+                                "(tabs)/more/settings/security",
+                                "(tabs)/more/settings/support"
                               ]
                             },
                             "renderMs": { "type": "integer", "minimum": 500, "maximum": 120000 },
@@ -13070,7 +13074,8 @@
                     },
                     "required": ["kty", "crv", "x", "y"],
                     "additionalProperties": false
-                  }
+                  },
+                  "platform": { "type": "string", "enum": ["ios", "android"] }
                 },
                 "required": ["code", "codeVerifier", "installationId", "devicePublicJwk"],
                 "additionalProperties": false
@@ -13336,6 +13341,12 @@
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
                           "kind": { "type": "string", "enum": ["extension", "phone"] },
+                          "platform": {
+                            "anyOf": [
+                              { "type": "string", "enum": ["ios", "android"] },
+                              { "type": "null" }
+                            ]
+                          },
                           "deviceLabel": { "type": "string" },
                           "pairedAt": {
                             "type": "string",
