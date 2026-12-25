@@ -8,7 +8,7 @@ import {
   isGoogleConsentUrl,
   isInboxNotice,
   type GmailActivity,
-} from './inbox-view.js';
+} from './index.js';
 
 const act: GmailActivity = {
   id: '0190f000-0000-7000-8000-0000000000e1',

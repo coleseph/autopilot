@@ -8,15 +8,20 @@
     "./agents": "./src/agents/index.ts",
     "./applications": "./src/applications/index.ts",
     "./contacts": "./src/contacts/index.ts",
+    "./inbox": "./src/inbox/index.ts",
     "./insights": "./src/insights/index.ts",
     "./interviews": "./src/interviews/index.ts",
     "./jobs": "./src/jobs/index.ts",
     "./nav": "./src/nav.ts",
+    "./needs-you": "./src/needs-you/index.ts",
     "./practice": "./src/practice/index.ts",
+    "./profiles": "./src/profiles/index.ts",
     "./privacy": "./src/privacy/index.ts",
     "./review": "./src/review/index.ts",
+    "./security": "./src/security/index.ts",
     "./support": "./src/support/index.ts",
-    "./testing": "./src/testing/index.ts"
+    "./testing": "./src/testing/index.ts",
+    "./today": "./src/today/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.src.json && tsc --noEmit -p tsconfig.json",

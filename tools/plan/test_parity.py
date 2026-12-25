@@ -105,3 +105,17 @@ def test_the_script_prints_totals_and_the_open_rows(capsys):
     out = capsys.readouterr().out
     assert out.startswith("parity: ") and "%)" in out
     assert "  open  T-" in out
+
+
+def test_every_async_export_of_an_actions_file_counts_whatever_its_name(tmp_path):
+    """T-909 AC 1: a server action cannot hide behind its name."""
+    app = tmp_path / "apps/web/src/app/jobs"
+    app.mkdir(parents=True)
+    (app / "actions.ts").write_text(
+        "'use server';\nexport async function approveIt() {}\nexport const pushIt = async () => {};\n"
+        "export function syncHelper() {}\nexport const LIMIT = 3;\n"
+    )
+    (app / "route.ts").write_text("export async function GET() {}\nexport async function helper() {}\n")
+    (tmp_path / "packages/contracts/src/routes").mkdir(parents=True)
+    _, actions, _, _ = parity.web_surface(tmp_path)
+    assert actions == {"jobs:approveIt", "jobs:pushIt", "jobs:GET"}
