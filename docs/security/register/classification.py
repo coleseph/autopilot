@@ -553,9 +553,15 @@ table("dbos_workflow_state", "Platform", "system", "T-107", "30 days after compl
     rls=False, note="Represents the DBOS system schema (D-06). Workflow arguments carry ids only, so the engine's own tables never hold S2/S3 data.")
 table("notifications", "Platform", "user", "T-509", "90 days", U(
     ("channel", "S1"), ("kind", "S1"), ("payload", "S1", "", "no S2/S3 in push or email bodies"),
-    ("dedupe_key", "S1"), ("sent_at", "S1")))
+    ("dedupe_key", "S1"), ("sent_at", "S1"),
+    ("push_sent_to", "S1", "", "push subscription ids that already accepted this notification, so a retry skips them (T-934)")))
 table("push_subscriptions", "Platform", "user", "T-509", "until revoked or expired", U(
-    ("endpoint", "S2"), ("p256dh", "S2"), ("enc_auth_secret", "S2", "K")))
+    ("endpoint", "S2"), ("p256dh", "S2"), ("enc_auth_secret", "S2", "K"),
+    ("provider", "S0", "", "webpush | apns | fcm (T-934)"),
+    ("pairing_id", "S1", "", "the phone pairing a native token belongs to (T-934); no FK, the column is not unique"),
+    ("enc_device_token", "S2", "K", "APNs or FCM token sealed under the notify key (T-934)"),
+    ("device_token_hash", "S2", "H", "keyed hash of the device token: dedupe and the cross-account claim (T-934)"),
+    ("apns_env", "S0", "", "sandbox | production; apns rows only (T-934)")))
 table("email_fingerprints", "Platform", "user", "T-510", "with the user; a contact row with its profile", U(
     ("kind", "S1", "", "account | contact"),
     ("source_id", "S1", "", "profile id for a contact row; null for the account email"),

@@ -5,11 +5,12 @@
 import { CLIENT_ASSERTION_REJECT_REASONS, SECURITY_EVENT_CODES } from '@autopilot/contracts';
 import { COLUMNS } from './classification.generated.js';
 import { SAFE_KEYS, type LogFields } from './fields.js';
+import { MAX_STRING, scrubString } from '@autopilot/core/scrub';
 
 export const REDACTED_S2 = '[REDACTED:S2]';
 export const S1_TEXT = '[S1-text]';
 export const UNSAFE_VALUE = '[unsafe-value]';
-export const MAX_STRING = 2048;
+export { MAX_STRING };
 export const MAX_ARRAY = 50;
 export const MAX_DEPTH = 4;
 
@@ -32,24 +33,7 @@ export function unknownKeyCount(): number {
   return unknownKeys;
 }
 
-const PATTERNS: readonly (readonly [string, RegExp])[] = [
-  ['jwt', /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}\b/g],
-  ['bearer', /\bBearer\s+[\w.~+/=-]{8,}/gi],
-  ['aws-key', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g],
-  ['api-key', /\bsk-[a-z]{2,}-[\w-]{8,}/gi],
-  ['email', /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g],
-  ['ssn', /\b\d{3}-\d{2}-\d{4}\b/g],
-  ['dob', /\b(?:dob|birth\w*)\W{0,3}(?:19|20)\d\d[-/]\d\d[-/]\d\d\b/gi],
-  ['phone', /(?<![\w-])(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?![\w-])/g],
-  ['secret', /\b(?=[A-Za-z0-9+/_-]*\d)(?=[A-Za-z0-9+/_-]*[A-Za-z])[A-Za-z0-9+/_-]{40,}={0,2}/g],
-];
-
-/** Last line of defence: masks common sensitive shapes in any emitted string. UUIDs and ISO timestamps survive. */
-export function scrubString(input: string): string {
-  let out = input.length > MAX_STRING ? `${input.slice(0, MAX_STRING)}[truncated]` : input;
-  for (const [kind, re] of PATTERNS) out = out.replace(re, `[SCRUBBED:${kind}]`);
-  return out;
-}
+export { scrubString };
 
 function isBinary(v: unknown): boolean {
   return v instanceof Uint8Array || v instanceof ArrayBuffer;

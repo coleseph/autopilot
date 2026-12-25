@@ -548,6 +548,11 @@ export const notifications = pgTable(
     payload: jsonb('payload'), // S1
     dedupeKey: text('dedupe_key'), // S1
     sentAt: timestamp('sent_at', TZ), // S1
+    /** Push targets that already accepted this notification, so a retry skips them (T-934). */
+    pushSentTo: uuid('push_sent_to')
+      .array()
+      .notNull()
+      .default(sql`'{}'`), // S1
     ...timestamps(),
   },
   (t) => [uniqueIndex('notifications_user_dedupe_key').on(t.userId, t.dedupeKey)],
@@ -564,9 +569,48 @@ export const pushSubscriptions = pgTable(
     endpoint: text('endpoint'), // S2
     p256dh: text('p256dh'), // S2
     encAuthSecret: ciphertext('enc_auth_secret'), // S2 K
+    /** 'webpush', 'apns' or 'fcm'. Nullable until migration B makes it NOT NULL (T-934). */
+    provider: text('provider').default('webpush'), // S0
+    /** The phone pairing (extension_pairings.pairing_id) a native token belongs to. No FK: that column is not unique (T-934 D2). */
+    pairingId: uuid('pairing_id'), // S1
+    /** The APNs or FCM device token, sealed under the notify key. */
+    encDeviceToken: ciphertext('enc_device_token'), // S2 K
+    /** Keyed hash of the device token, for dedupe and the cross-account claim. */
+    deviceTokenHash: hmac('device_token_hash'), // S2 H
+    /** 'sandbox' or 'production'; apns rows only. */
+    apnsEnv: text('apns_env'), // S0
     ...timestamps(),
   },
-  (t) => [index('push_subscriptions_user_idx').on(t.userId)],
+  (t) => [
+    index('push_subscriptions_user_idx').on(t.userId),
+    check('push_subscriptions_provider_ck', sql`${t.provider} IN ('webpush', 'apns', 'fcm')`),
+    check(
+      'push_subscriptions_apns_env_ck',
+      sql`${t.apnsEnv} IS NULL OR ${t.apnsEnv} IN ('sandbox', 'production')`,
+    ),
+    check(
+      'push_subscriptions_shape_ck',
+      sql`CASE
+    WHEN ${t.provider} IS NULL OR ${t.provider} = 'webpush' THEN
+      ${t.pairingId} IS NULL AND ${t.encDeviceToken} IS NULL AND ${t.deviceTokenHash} IS NULL AND ${t.apnsEnv} IS NULL
+    WHEN ${t.provider} = 'apns' THEN
+      ${t.pairingId} IS NOT NULL AND ${t.encDeviceToken} IS NOT NULL AND ${t.deviceTokenHash} IS NOT NULL
+      AND ${t.apnsEnv} IS NOT NULL
+      AND ${t.endpoint} IS NULL AND ${t.p256dh} IS NULL AND ${t.encAuthSecret} IS NULL
+    WHEN ${t.provider} = 'fcm' THEN
+      ${t.pairingId} IS NOT NULL AND ${t.encDeviceToken} IS NOT NULL AND ${t.deviceTokenHash} IS NOT NULL
+      AND ${t.apnsEnv} IS NULL
+      AND ${t.endpoint} IS NULL AND ${t.p256dh} IS NULL AND ${t.encAuthSecret} IS NULL
+    ELSE false
+  END`,
+    ),
+    uniqueIndex('push_subscriptions_pairing_key')
+      .on(t.pairingId)
+      .where(sql`${t.pairingId} IS NOT NULL`),
+    uniqueIndex('push_subscriptions_token_key')
+      .on(t.provider, t.deviceTokenHash)
+      .where(sql`${t.deviceTokenHash} IS NOT NULL`),
+  ],
 );
 
 /**
