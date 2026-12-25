@@ -1,8 +1,13 @@
 import {
   AppError,
   gmailActivity,
+  gmailCallbackStash,
+  gmailConnectCancelMobile,
   gmailConnectComplete,
+  gmailConnectCompleteMobile,
   gmailConnectStart,
+  gmailConnectStartMobile,
+  gmailFlowBegin,
   gmailDisconnect,
   gmailModePut,
   gmailPush,
@@ -13,10 +18,42 @@ import type { FastifyInstance } from 'fastify';
 import type { Principal } from '../deps';
 import { defineRoute } from '../routing/defineRoute';
 
+/** The bearer's own pairing: never a body or path field (T-926 D3). */
+const pairingOf = (c: { principal: Principal | null }): string => {
+  if (c.principal?.audience !== 'mobile' || c.principal.pairingId === undefined)
+    throw new AppError('forbidden', 'Forbidden');
+  return c.principal.pairingId;
+};
+
 const uid = (c: { principal: Principal | null }): string => {
   if (c.principal === null) throw new AppError('internal', 'principal missing');
   return c.principal.userId;
 };
+
+/** The phone's connect flow (T-926). */
+function registerMobileGmailRoutes(app: FastifyInstance): void {
+  const svc = app.autopilot.gmail;
+  // `flow` and `stash` are public: the web server calls them with no
+  // session, and each is guarded by a secret only the right browser holds (ticket, flow cookie).
+  defineRoute(app, gmailConnectStartMobile, {
+    handler: (c) => svc.startMobileConnect(uid(c), pairingOf(c), c.body.clientChallenge),
+  });
+  defineRoute(app, gmailFlowBegin, { handler: (c) => svc.beginFlow(c.body.ticket) });
+  defineRoute(app, gmailCallbackStash, {
+    handler: async (c) => {
+      return svc.stashCallback(c.body);
+    },
+  });
+  defineRoute(app, gmailConnectCompleteMobile, {
+    handler: (c) => svc.completeMobileConnect(uid(c), pairingOf(c), c.body),
+  });
+  defineRoute(app, gmailConnectCancelMobile, {
+    handler: async (c) => {
+      await svc.cancelMobileConnect(uid(c), pairingOf(c), c.body.state);
+      return { ok: true as const };
+    },
+  });
+}
 
 /** Gmail triage routes (T-504). The service opens its own transactions (externalIo). */
 export function registerInboxRoutes(app: FastifyInstance): void {
@@ -27,6 +64,7 @@ export function registerInboxRoutes(app: FastifyInstance): void {
   defineRoute(app, gmailConnectComplete, {
     handler: (c) => svc.completeConnect(uid(c), c.body),
   });
+  registerMobileGmailRoutes(app);
   defineRoute(app, gmailModePut, { handler: (c) => svc.setMode(uid(c), c.body.mode) });
   defineRoute(app, gmailActivity, {
     handler: async (c) => {

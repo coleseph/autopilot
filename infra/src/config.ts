@@ -101,6 +101,11 @@ export interface ServicesInputs {
   readonly gmail: GmailInputs | undefined;
   /** The public VAPID key (87-character base64url); the private half lives in `notify-vapid`. */
   readonly vapidPublicKey: string | undefined;
+  /**
+   * Android push through Google workload identity federation (T-934): the Firebase project, the
+   * provider audience and the service account. All three are set or none; none is a secret.
+   */
+  readonly fcm: FcmInputs | undefined;
   /** Outside prod the notification senders reach only these: addresses or `@domain`, comma list. */
   readonly notifyAllowEmails: string;
   /** Outside prod, push goes only to subscriptions owned by these user ids, comma list. */
@@ -125,6 +130,8 @@ export const RETENTION = {
    * locked copy is never shorter than the table it protects.
    */
   auditExportDays: 1095,
+  /** T-936 D7: a release's symbols outlive its store life (a year) with margin. */
+  mobileSymbolsDays: 400,
 } as const;
 
 const US_REGIONS = new Set(['us-east-1', 'us-east-2', 'us-west-1', 'us-west-2']);
@@ -160,6 +167,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       mobileAndroidCertSha256: lookup(`${name}MobileAndroidCertSha256`),
       gmail: gmailOf(lookup, name),
       vapidPublicKey: vapidPublicKeyOf(lookup(`${name}VapidPublicKey`)),
+      fcm: fcmOf(lookup, name),
       notifyAllowEmails: lookup(`${name}NotifyAllowEmails`) ?? '',
       notifyAllowUserIds: lookup(`${name}NotifyAllowUserIds`) ?? '',
     },
@@ -257,6 +265,38 @@ function gmailOf(lookup: Lookup, name: EnvName): GmailInputs | undefined {
     throw new Error('GmailPushTopic must be projects/<project>/topics/<topic>');
   if (!/^projects\/[^/]+\/subscriptions\/[^/]+$/u.test(values.pushSubscription))
     throw new Error('GmailPushSubscription must be projects/<project>/subscriptions/<name>');
+  return values;
+}
+
+interface FcmInputs {
+  readonly projectId: string;
+  readonly audience: string;
+  readonly serviceAccount: string;
+}
+
+/** All three FCM settings or none; a partial or malformed group fails synth, not a send. */
+function fcmOf(lookup: (key: string) => string | undefined, name: string): FcmInputs | undefined {
+  const values = {
+    projectId: lookup(`${name}FcmProjectId`) ?? '',
+    audience: lookup(`${name}FcmAudience`) ?? '',
+    serviceAccount: lookup(`${name}FcmServiceAccount`) ?? '',
+  };
+  const set = Object.values(values).filter((v) => v !== '').length;
+  if (set === 0) return undefined;
+  if (set !== 3)
+    throw new Error('FcmProjectId, FcmAudience and FcmServiceAccount are set together');
+  if (!/^[a-z][a-z0-9-]{4,29}$/u.test(values.projectId))
+    throw new Error('FcmProjectId must be a Firebase project id');
+  if (
+    !/^\/\/iam\.googleapis\.com\/projects\/\d+\/locations\/global\/workloadIdentityPools\/[\w-]+\/providers\/[\w-]+$/u.test(
+      values.audience,
+    )
+  )
+    throw new Error(
+      'FcmAudience must be //iam.googleapis.com/projects/<n>/locations/global/workloadIdentityPools/<pool>/providers/<provider>',
+    );
+  if (!/^[a-z0-9-]+@[a-z0-9-]+\.iam\.gserviceaccount\.com$/u.test(values.serviceAccount))
+    throw new Error('FcmServiceAccount must be a service account email');
   return values;
 }
 

@@ -43,6 +43,8 @@ const RATE_LIMITS = {
   report: { max: 20, timeWindow: '1 hour' },
   /** CSP violation reports (T-804): a page can fire many at once; per IP, anonymous, tiny bodies. */
   csp: { max: 30, timeWindow: '1 minute' },
+  /** Phone crash and health batches (T-936 D6): a flush a minute, more after a crash restart. Per user. */
+  client_events: { max: 6, timeWindow: '1 minute' },
 } as const;
 
 type Shape<S> = S extends z.ZodType ? z.output<S> : undefined;

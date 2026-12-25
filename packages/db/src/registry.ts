@@ -5,6 +5,7 @@
  */
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
+import { BOARD_BACKOFF_MAX_SECONDS, BOARD_REFRESH_SECONDS } from './discovery.js';
 
 export interface BoardUpsert {
   readonly company: string;
@@ -118,6 +119,40 @@ export async function recordHealthProbe(
         WHERE id = ${boardId}`);
       return;
   }
+}
+
+type HealthProbeBoard = {
+  readonly id: string;
+  readonly ats: string;
+  readonly slug: string;
+  readonly etag: string | null;
+};
+
+/**
+ * Claims up to `limit` boards for the health pass: live boards with no scheduled listing (never
+ * checked, failing or unsupported) whose backoff on last_checked_at has passed. A board with a
+ * due time belongs to discovery, whose own listing records its health, so the pass never takes
+ * it: claiming it would clear the due time and push its next listing (and any "check now" or
+ * pending closure, T-706) back by a refresh interval. Stamping last_checked_at is the claim, as
+ * in claimDueBoards, so concurrent passes skip the board.
+ */
+export async function claimBoardsForHealthProbe(
+  tx: Tx,
+  limit: number,
+): Promise<HealthProbeBoard[]> {
+  const r = await tx.execute<HealthProbeBoard>(sql`
+    UPDATE company_boards SET last_checked_at = now()
+    WHERE id IN (
+      SELECT id FROM company_boards
+      WHERE retired_at IS NULL AND due_at IS NULL
+        AND (last_checked_at IS NULL OR last_checked_at <= now() - make_interval(secs =>
+               least(${BOARD_REFRESH_SECONDS} * power(2, least(failure_count, 16)),
+                     ${BOARD_BACKOFF_MAX_SECONDS})))
+      ORDER BY last_checked_at ASC NULLS FIRST
+      LIMIT ${limit}
+      FOR UPDATE SKIP LOCKED)
+    RETURNING id, ats, slug, etag`);
+  return r.rows;
 }
 
 /** Health histogram over live boards, for the registry dashboard and the seeding check. */

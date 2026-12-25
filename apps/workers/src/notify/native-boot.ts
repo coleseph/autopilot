@@ -10,8 +10,13 @@ import { generateKeyPairSync } from 'node:crypto';
 import { z } from 'zod';
 import { createApnsSender, type ApnsConfig } from './apns.js';
 import { createFcmSender } from './fcm.js';
+import {
+  createGoogleAccessTokens,
+  fetchGoogleTransport,
+  type AwsCredentials,
+} from './google-federation.js';
 import { fakeApnsTransport, fakeFcmTransport } from './fake-native.js';
-import { http2ApnsTransport } from './native-transport.js';
+import { fetchFcmTransport, http2ApnsTransport } from './native-transport.js';
 import { SenderUnavailableError, type PushSender } from './senders.js';
 import type { SecretsClientLike } from './vapid.js';
 
@@ -84,6 +89,15 @@ export interface NativeSenderOptions {
   readonly secrets: SecretsClientLike;
   /** `NOTIFY_APNS_SECRET_ID`; absent leaves APNs off in a deployed environment. */
   readonly apnsSecretId: string | undefined;
+  /** FCM through Google federation; any part missing leaves FCM off in a deployed environment. */
+  readonly fcm?: {
+    readonly projectId: string | undefined;
+    readonly audience: string | undefined;
+    readonly serviceAccount: string | undefined;
+    readonly region: string;
+    /** The task role's credentials (the AWS SDK provider chain). */
+    readonly credentials: () => Promise<AwsCredentials>;
+  };
   /** Called with the provider that is off. */
   readonly warn: (provider: 'apns' | 'fcm') => void;
 }
@@ -114,8 +128,26 @@ export function createNativeSenders(options: NativeSenderOptions): NativeSenders
     const id = options.apnsSecretId;
     apns = lazyApnsSender(() => loadApnsSecret(options.secrets, id), http2.transport);
   }
-  // FCM needs its access-token provider (Google workload identity federation), which T-934 part 4
-  // builds with the infrastructure it reads from. Until then it is off.
-  options.warn('fcm');
-  return { ...(apns === undefined ? {} : { apns }), close: http2.close };
+  const f = options.fcm;
+  let fcm: PushSender | undefined;
+  if (f?.projectId === undefined || f.audience === undefined || f.serviceAccount === undefined) {
+    options.warn('fcm');
+  } else {
+    fcm = createFcmSender({
+      transport: fetchFcmTransport(),
+      projectId: f.projectId,
+      accessTokens: createGoogleAccessTokens({
+        transport: fetchGoogleTransport(),
+        credentials: f.credentials,
+        region: f.region,
+        audience: f.audience,
+        serviceAccount: f.serviceAccount,
+      }),
+    });
+  }
+  return {
+    ...(apns === undefined ? {} : { apns }),
+    ...(fcm === undefined ? {} : { fcm }),
+    close: http2.close,
+  };
 }

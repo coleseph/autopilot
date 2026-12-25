@@ -72,6 +72,7 @@ export function buildApp(app: App, lookup?: Lookup): BuiltApp {
             config,
             alarmTopic: platform.alarmTopic,
             secretsKey: platform.keys.secrets,
+            trailLogGroup: platform.trailLogGroup,
             description: `Autopilot ${name}: notification email (SES, bounce events, VAPID)`,
             terminationProtection: name !== 'dev',
           });

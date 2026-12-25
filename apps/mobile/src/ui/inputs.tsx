@@ -11,7 +11,7 @@ import {
   View,
   type TextInputProps,
 } from 'react-native';
-import { minTarget } from './accessibility';
+import { minTarget, useAppliedFontScale } from './accessibility';
 import type { FieldControlProps } from './field';
 import { haptic } from './haptics';
 import { CheckIcon } from './icons';
@@ -43,6 +43,7 @@ function TextControl({
   ...rest
 }: InputProps & { readonly multiline: boolean }) {
   const theme = useTheme();
+  const applied = useAppliedFontScale();
   const { borderColor, borderWidth, setFocused } = useFocusBorder(invalid);
   return (
     <TextInput
@@ -66,7 +67,7 @@ function TextControl({
         paddingVertical: space.space2,
         color: theme.colors.text,
         backgroundColor: theme.colors.raised,
-        fontSize: 16,
+        fontSize: 16 * applied,
         textAlignVertical: multiline ? 'top' : 'center',
       }}
       {...rest}

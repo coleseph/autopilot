@@ -132,7 +132,8 @@ export function registerDraftWorkflow(deps: DraftDeps): WorkflowDefinition<Draft
 
 /**
  * The draft needs the user (no citable facts, a refusal, the budget): move the application to
- * needs_you with reason `draft_failed` and raise an item naming the specific code. No workflow waits
+ * needs_you with reason `draft_failed` and, in the same transaction, raise an item naming the
+ * specific code. No workflow waits
  * on it, so the user's resolution applies `resolve_needs_you` itself (T-410), back to `drafting`,
  * and the state machine starts a new run. Nothing was saved, so no partial draft exists.
  */
@@ -142,23 +143,21 @@ async function raiseNeedsYou(
   // Typed as the contracts' closed set: a new draft reason fails the build until it is added there.
   reason: DraftNeedsYouReason & DraftItemReason,
 ): Promise<DraftWorkflowResult> {
+  // The item commits with the state, so the user never sees needs_you without it.
   const raised = await transitionStep(data, 'raise_needs_you', {
     ...ids,
     event: 'raise_needs_you',
     reason: 'draft_failed',
-  });
-  if (raised.kind === 'not_applicable')
-    return { kind: 'ended', at: 'raise_needs_you', state: raised.state };
-  await step('raise_needs_you_item', () =>
-    data.withSystemTx(txContext(ids.userId, 'raise_needs_you_item'), (tx) =>
+    withTransition: (tx) =>
       raiseApplicationNeedsYou(tx, {
         userId: ids.userId,
         applicationId: ids.applicationId,
         reason,
         workflowId: null,
       }),
-    ),
-  );
+  });
+  if (raised.kind === 'not_applicable')
+    return { kind: 'ended', at: 'raise_needs_you', state: raised.state };
   return { kind: 'needs_you', reason };
 }
 
