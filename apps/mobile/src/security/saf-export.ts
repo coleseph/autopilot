@@ -55,9 +55,23 @@ export async function saveToPickedDocument(
   // The folder is asked for first: a cancel must not start a download.
   const doc = await deps.createDocument(name, 'application/zip');
   if (doc === null) return 'cancelled';
+  await streamInto(url, doc, (u) => deps.open(u));
+  return 'saved';
+}
+
+/**
+ * Streams `url` into `doc` in slices of at most SAF_CHUNK bytes. A non-2xx answer (an expired
+ * link's XML error, say) is refused before a byte is written, and any failure removes `doc`.
+ * Shared by the Android document and the iOS transient file (data-export.ts).
+ */
+export async function streamInto(
+  url: string,
+  doc: SafDocument,
+  open: SafDeps['open'],
+): Promise<void> {
   let reader: ChunkReader | null = null;
   try {
-    const opened = await deps.open(url);
+    const opened = await open(url);
     if ('status' in opened) throw new ExportSaveError('refused');
     reader = opened;
     for (;;) {
@@ -68,7 +82,6 @@ export async function saveToPickedDocument(
       }
     }
     doc.close();
-    return 'saved';
   } catch (error) {
     await reader?.cancel().catch(() => undefined);
     try {
@@ -86,6 +99,16 @@ export async function saveToPickedDocument(
 }
 
 /** The real deps: the system folder picker and expo's streaming fetch. */
+/**
+ * The download, with redirects refused so only the checked host is ever reached, and the
+ * status checked before the body is read.
+ */
+export async function openDownload(url: string): Promise<ChunkReader | { status: number }> {
+  const res = await streamingFetch(url, { credentials: 'omit', redirect: 'error' });
+  if (!res.ok || res.body === null) return { status: res.status };
+  return res.body.getReader();
+}
+
 export function expoSafDeps(): SafDeps {
   return {
     async createDocument(name, mime) {
@@ -107,10 +130,6 @@ export function expoSafDeps(): SafDeps {
         },
       };
     },
-    async open(url) {
-      const res = await streamingFetch(url, { credentials: 'omit', redirect: 'error' });
-      if (!res.ok || res.body === null) return { status: res.status };
-      return res.body.getReader();
-    },
+    open: openDownload,
   };
 }

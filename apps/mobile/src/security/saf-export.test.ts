@@ -2,6 +2,7 @@
 import {
   ExportSaveError,
   SAF_CHUNK,
+  openDownload,
   saveToPickedDocument,
   type ChunkReader,
   type SafDeps,
@@ -70,6 +71,13 @@ const bytes = (n: number, seed: number) =>
   Uint8Array.from({ length: n }, (_, i) => (i + seed) % 251);
 
 describe('T-932 AC 2: Android saves the export into the picked document', () => {
+  it('the download refuses redirects and sends no credentials', async () => {
+    const { fetch } = jest.requireMock<{ fetch: jest.Mock }>('expo/fetch');
+    fetch.mockResolvedValueOnce({ ok: false, status: 403, body: null });
+    await expect(openDownload(URL_)).resolves.toEqual({ status: 403 });
+    expect(fetch).toHaveBeenCalledWith(URL_, { credentials: 'omit', redirect: 'error' });
+  });
+
   it('T-932 AC 2: streams the whole archive into the picked document in slices of at most 64 KB', async () => {
     const pieces = [bytes(SAF_CHUNK * 2 + 10, 1), bytes(5, 2), bytes(SAF_CHUNK, 3)];
     const r = rig({ reader: body(pieces) });

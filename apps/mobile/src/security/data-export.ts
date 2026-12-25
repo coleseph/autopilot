@@ -2,21 +2,25 @@
  * Saving a data export to a place the person picks (T-932 AC 2, docs/design/T-911-R1a.md). The
  * export holds every data class, so no copy of it may stay in the app:
  * - Android writes straight into the picked document (saf-export.ts); no app file exists.
- * - iOS has no way to stream into a picked place. The archive is downloaded natively into one
- *   transient file, the document picker in export mode copies it out, and the file is deleted
- *   when the picker closes, picked or cancelled (transient-file.ts).
- * The link is checked before anything is fetched. No bytes pass through JavaScript on iOS, and
- * at most one 64 KB slice at a time on Android. Nothing here logs a name, a path or a link.
+ * - iOS has no way to stream into a picked place. The archive is streamed into one transient
+ *   file, the document picker in export mode copies it out, and the file is deleted when the
+ *   picker closes, picked or cancelled (transient-file.ts).
+ * Both platforms use the same download: the link is checked before anything is fetched,
+ * redirects are refused, a non-2xx answer writes nothing, and at most one 64 KB slice is held at
+ * a time. Nothing here logs a name, a path or a link.
  */
 import { getRandomBytes } from 'expo-crypto';
-import { File } from 'expo-file-system';
+import { File, FileMode } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { transientFileNative } from '../../modules/device-key/transient';
 import {
   expoSafDeps,
   ExportSaveError,
+  openDownload,
   saveToPickedDocument,
+  streamInto,
   type SafDeps,
+  type SafDocument,
   type SafOutcome,
 } from './saf-export';
 import {
@@ -33,7 +37,7 @@ export interface ExportSaverDeps {
   readonly platform: 'ios' | 'android';
   readonly saf: SafDeps;
   readonly transient: TransientDeps;
-  /** iOS: downloads `url` natively into the transient file at `uri`, refusing a non-2xx answer. */
+  /** iOS: streams `url` into the transient file at `uri`, refusing a redirect or non-2xx answer. */
   readonly downloadTo: (url: string, uri: string) => Promise<void>;
   readonly now: () => Date;
 }
@@ -63,8 +67,8 @@ export async function saveExport(
     async (file) => {
       try {
         await deps.downloadTo(url, file.uri);
-      } catch {
-        throw new ExportSaveError('interrupted');
+      } catch (error) {
+        throw error instanceof ExportSaveError ? error : new ExportSaveError('interrupted');
       }
       return (await file.exportTo()) ? 'saved' : 'cancelled';
     },
@@ -76,6 +80,22 @@ export async function saveExport(
 export function canSaveExport(platform = Platform.OS): boolean {
   if (platform === 'android') return true;
   return platform === 'ios' && transientFileNative?.exportFile !== undefined;
+}
+
+/** The transient file as a write target; only the file withTransientFile handed out. */
+function transientSink(uri: string): SafDocument {
+  const file = new File(uri);
+  file.create();
+  const handle = file.open(FileMode.WriteOnly);
+  return {
+    write: (bytes) => handle.writeBytes(bytes),
+    close: () => {
+      handle.close();
+    },
+    remove: () => {
+      file.delete();
+    },
+  };
 }
 
 /** The real deps for this phone. */
@@ -91,9 +111,7 @@ export function phoneExportDeps(): ExportSaverDeps {
       native: transientFileNative,
       platform,
     },
-    downloadTo: async (url, uri) => {
-      await File.downloadFileAsync(url, new File(uri), { idempotent: true });
-    },
+    downloadTo: (url, uri) => streamInto(url, transientSink(uri), openDownload),
     now: () => new Date(),
   };
 }
