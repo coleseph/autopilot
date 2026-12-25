@@ -63,6 +63,14 @@ describe('installed egress guard (integration)', () => {
         '/see-other': '/echo-method',
         '/loop': '/loop',
       };
+      // 3xx codes that are not redirects in the fetch spec, each with a Location to an employer host.
+      const notRedirects: Record<string, number> = { '/s300': 300, '/s304': 304, '/s399': 399 };
+      const final = notRedirects[req.url ?? ''];
+      if (final !== undefined) {
+        res.writeHead(final, { location: 'https://boards.greenhouse.io/acme/jobs/1' });
+        res.end();
+        return;
+      }
       const target = redirects[req.url ?? ''];
       if (target !== undefined) {
         res.writeHead(req.url === '/see-other' ? 303 : 302, { location: target });
@@ -194,6 +202,19 @@ describe('installed egress guard (integration)', () => {
     expect(
       await (await fetch(`${fixtureOrigin}/see-other`, { method: 'POST', body: 'x' })).text(),
     ).toBe('GET');
+  });
+
+  it('follows only the fetch spec redirect codes; any other 3xx with a Location is the final response', async () => {
+    const inner = vi.fn<typeof fetch>((input, init) => fetch(input, init));
+    const guarded = createGuardedFetch({ deployment: DEV }, inner, logger);
+    for (const status of [300, 304, 399]) {
+      inner.mockClear();
+      const res = await guarded(`${fixtureOrigin}/s${String(status)}`);
+      expect(res.status).toBe(status);
+      await res.body?.cancel();
+      expect(inner).toHaveBeenCalledTimes(1);
+    }
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 
   it('hands 3xx back untouched in manual mode and caps redirect loops', async () => {

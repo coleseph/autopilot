@@ -9,7 +9,7 @@
     "verbatimModuleSyntax": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["jest"],
+    "types": ["jest", "node"],
     "allowImportingTsExtensions": true
   },
   "include": ["src", "app.config.ts", "jest.config.cjs", "**/*.d.ts"],
