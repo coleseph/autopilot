@@ -22,6 +22,7 @@ export const MOBILE_SCREENS = [
   '(tabs)/more/insights/index',
   '(tabs)/more/profiles/index',
   '(tabs)/more/profiles/[profileId]/index',
+  '(tabs)/more/profiles/[profileId]/preferences',
   '(tabs)/more/settings/index',
   // T-918
   'applications/[applicationId]',
