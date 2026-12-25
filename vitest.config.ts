@@ -4,11 +4,13 @@ import { defineConfig } from 'vitest/config';
 const coverageRun = process.argv.includes('--coverage');
 
 // apps/mobile runs on jest-expo (MD-10), never Vitest: pnpm test:mobile.
+// .stryker-tmp holds T-816's mutation sandboxes (whole copies of the repo) while a run is going.
 const exclude = [
   '**/node_modules/**',
   '**/dist/**',
   'tools/boundaries/fixtures/**',
   'apps/mobile/**',
+  '.stryker-tmp/**',
 ];
 
 export default defineConfig({

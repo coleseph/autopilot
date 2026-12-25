@@ -88,5 +88,38 @@ export interface SessionConfig {
   readonly validateResponses?: boolean;
 }
 
+/**
+ * The config with each origin reduced to `new URL(x).origin`, so a trailing slash or an upper-case
+ * host cannot make the transport's same-origin check refuse our own API, or the proof's `htu`
+ * differ from the URL the API sees. Anything that is not an http(s) origin throws.
+ */
+export function normaliseSessionConfig(config: SessionConfig): SessionConfig {
+  return {
+    ...config,
+    apiOrigin: originOnly(config.apiOrigin, 'apiOrigin'),
+    webOrigin: originOnly(config.webOrigin, 'webOrigin'),
+  };
+}
+
+function originOnly(raw: string, what: string): string {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new TypeError(`${what} is not a URL`);
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:')
+    throw new TypeError(`${what} must be http(s)`);
+  if (
+    u.username !== '' ||
+    u.password !== '' ||
+    (u.pathname !== '/' && u.pathname !== '') ||
+    u.search !== '' ||
+    u.hash !== ''
+  )
+    throw new TypeError(`${what} must be an origin only`);
+  return u.origin;
+}
+
 /** The exact claimed link the browser hands back to the app; it must be on MOBILE_REDIRECT_URIS. */
 export const returnUrlOf = (config: SessionConfig): string => `${config.webOrigin}/m/callback`;

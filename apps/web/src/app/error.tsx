@@ -1,6 +1,8 @@
 'use client';
 
 import { ErrorState } from '@autopilot/ui';
+import { useEffect } from 'react';
+import { reportClientError } from '../lib/report-client-error.js';
 
 /**
  * Catches what the signed-in layout throws, a session lookup that was rate limited or could not be
@@ -14,5 +16,8 @@ export default function RootError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    reportClientError(error);
+  }, [error]);
   return <ErrorState onRetry={reset} reference={error.digest} />;
 }

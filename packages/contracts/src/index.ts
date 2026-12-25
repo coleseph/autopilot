@@ -21,6 +21,7 @@ export * from './routes/auto-attempt';
 export * from './routes/extension';
 export * from './routes/postings';
 export * from './routes/csp';
+export * from './client-error';
 export * from './routes/queue';
 export * from './routes/billing';
 export * from './support';
