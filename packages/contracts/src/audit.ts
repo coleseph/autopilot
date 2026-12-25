@@ -49,6 +49,10 @@ export const AUDIT_ACTIONS = [
   'agent.kill_switch',
   'gmail.connect',
   'gmail.disconnect',
+  /** T-926: the phone's Gmail connect started, was refused (reason names the check), or was declined. */
+  'inbox.gmail_connect_started',
+  'inbox.gmail_connect_mismatch',
+  'inbox.gmail_connect_declined',
   'consent.grant',
   'consent.revoke',
   'support.grant.create',
@@ -156,6 +160,9 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'agent.kill_switch': 'T-607',
   'gmail.connect': 'T-504',
   'gmail.disconnect': 'T-504',
+  'inbox.gmail_connect_started': 'T-926',
+  'inbox.gmail_connect_mismatch': 'T-926',
+  'inbox.gmail_connect_declined': 'T-926',
   'consent.grant': 'T-210',
   'consent.revoke': 'T-210',
   'support.grant.create': 'T-512',
@@ -260,6 +267,12 @@ export const AUDIT_REASONS = [
   /** T-934: the push provider of a native token. */
   'push_apns',
   'push_fcm',
+  /** T-926: a phone's Gmail connect started, and which binding refused it. */
+  'client_mobile',
+  'mismatch_user',
+  'mismatch_pairing',
+  'mismatch_verifier',
+  'mismatch_flow_cookie',
 ] as const;
 export type AuditReason = (typeof AUDIT_REASONS)[number];
 

@@ -60,6 +60,8 @@ export function buildGmail(ctx: Ctx, keys: Keys, kv: KvStore): GmailConnectServi
       subscription: cfg.GMAIL_PUSH_SUBSCRIPTION ?? '',
     },
     jwks: createGoogleJwks(ctx.fetch),
+    // T-926: the phone's connect flow shares the KV store and sends the app to the web hand-off.
+    mobile: { store: kv, appOrigin: new URL(cfg.WEB_ORIGIN).origin },
     logger: ctx.obs,
   });
 }
