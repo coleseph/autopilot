@@ -13,6 +13,9 @@ on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+    inputs:
+      run:
+        description: The run that started this one (wake-queue.yml)
 
 permissions: {}
 
@@ -56,6 +59,18 @@ jobs:
           private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-workflows: write
+      # That run is over once its last job is, which started this one. Usually it already is.
+      - if: ${{ inputs.run != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+        run: |
+          for _ in $(seq 12); do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .status)
+            if [ "$status" = "completed" ]; then exit 0; fi
+            sleep 5
+          done
+          echo "::warning::run $RUN has not ended"
       - run: pnpm merge:next
         env:
           GH_TOKEN: ${{ github.token }}

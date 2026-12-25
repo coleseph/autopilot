@@ -1,8 +1,8 @@
 name: wake-queue
 # T-809: the last job of the runs that the merge queue starts or re-runs. GitHub sends no event when a
 # run of the workflow token ends, so the queue would hear of it only when another run ended, or from
-# its schedule, which GitHub can delay for hours. It may start a workflow, though. By the time the
-# queue has set itself up, the run that called this has ended.
+# its schedule, which GitHub can delay for hours. It may start a workflow, though. The queue
+# gets the id of the run that called this, and waits for its end.
 on:
   workflow_call:
 
@@ -21,4 +21,11 @@ jobs:
           allowed-endpoints: api.github.com:443
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/merge-queue.yml/dispatches" -f ref=main
+        # A failure here would make a green train look failed, so a GitHub hiccup gets two more tries.
+        run: |
+          for pause in 5 20 0; do
+            if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/merge-queue.yml/dispatches" \
+              -f ref=main -f "inputs[run]=$GITHUB_RUN_ID"; then exit 0; fi
+            sleep "$pause"
+          done
+          exit 1
