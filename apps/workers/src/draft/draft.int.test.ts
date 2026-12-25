@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import type { CoverOutcome } from '../cover/cover.js';
 import type { TailorOutcome } from '../tailor/tailor.js';
-import { draftApplication, type DraftDeps } from './draft.js';
+import { draftApplication, fieldLabelsOf, type DraftDeps } from './draft.js';
 
 const it = originIt(vitestIt);
 
@@ -99,9 +99,32 @@ describe.skipIf(DATABASE_URL === undefined)('draftApplication (T-412)', () => {
       "INSERT INTO profiles (user_id, name) VALUES ($1, 'Main') RETURNING id",
       [user],
     );
+    const form = await one(
+      "INSERT INTO form_schemas (ats, signature, schema, source, version) VALUES ('greenhouse', 'draft', $1::jsonb, 'api', 1) RETURNING id",
+      [
+        JSON.stringify({
+          version: 1,
+          ats: 'greenhouse',
+          source: 'api',
+          fields: [
+            {
+              key: 'full_name',
+              signature: 'sig1',
+              label: 'Full name',
+              family: 'text',
+              answerType: 'text',
+              options: [],
+              required: true,
+              section: 'standard',
+              sensitivity: 'S1',
+            },
+          ],
+        }),
+      ],
+    );
     const job = await one(
-      "INSERT INTO jobs (title, terms_flags, content_hash) VALUES ('Backend Engineer', $1::jsonb, 'd1') RETURNING id",
-      [JSON.stringify(TEST_TERMS_FLAGS)],
+      "INSERT INTO jobs (title, terms_flags, content_hash, form_schema_id) VALUES ('Backend Engineer', $1::jsonb, 'd1', $2) RETURNING id",
+      [JSON.stringify(TEST_TERMS_FLAGS), form],
     );
     const insert = (jobId: string | null, profileId: string | null) =>
       one(
@@ -119,10 +142,7 @@ describe.skipIf(DATABASE_URL === undefined)('draftApplication (T-412)', () => {
   });
 
   it('stores the validated resume and the cover letter, and says the letter needs approval', async () => {
-    const out = await draftApplication(deps(), {
-      ...req(app),
-      fieldLabels: { sig1: 'Full name' },
-    });
+    const out = await draftApplication(deps(), req(app));
     expect(out).toEqual({
       kind: 'ok',
       cover: 'drafted',
@@ -135,7 +155,13 @@ describe.skipIf(DATABASE_URL === undefined)('draftApplication (T-412)', () => {
       text: 'Dear team, I moved orders to PostgreSQL.',
       factIds: [F1],
     });
+    // The labels come from the job's stored form, so review names the employer's own questions.
     expect(d?.fieldLabels).toEqual({ sig1: 'Full name' });
+  });
+
+  it('has no labels when the job has no readable form', () => {
+    expect(fieldLabelsOf(null)).toEqual({});
+    expect(fieldLabelsOf({ version: 9 })).toEqual({});
   });
 
   it('a second run replaces the first draft', async () => {
