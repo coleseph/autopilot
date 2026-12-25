@@ -10,6 +10,7 @@ import { fakeAnswers as practice } from './practice.js';
 import { fakeAnswers as needsYou } from './needs-you.js';
 import { fakeAnswers as privacy } from './privacy.js';
 import { fakeAnswers as review } from './review.js';
+import { fakeAnswers as security } from './security.js';
 import { fakeAnswers as support } from './support.js';
 import { fakeAnswers as today } from './today.js';
 
@@ -24,6 +25,7 @@ export const allFakeAnswers: readonly [RegExp, unknown][] = [
   ...practice,
   ...privacy,
   ...review,
+  ...security,
   ...support,
   ...today,
 ];

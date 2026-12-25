@@ -16,6 +16,7 @@
     "./practice": "./src/practice/index.ts",
     "./privacy": "./src/privacy/index.ts",
     "./review": "./src/review/index.ts",
+    "./security": "./src/security/index.ts",
     "./support": "./src/support/index.ts",
     "./testing": "./src/testing/index.ts",
     "./today": "./src/today/index.ts"
