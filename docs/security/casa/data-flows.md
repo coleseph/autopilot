@@ -32,12 +32,12 @@ flowchart LR
   WH -- "6 consent (PKCE, state)" --> G[Google OAuth]
   G -- "7 code" --> CB["Web callback\n/inbox/callback"]
   CB -- "8 code + flow cookie" --> API
-  CB -- "9 app link, no code" --> A
-  A -- "10 finish (pairing from bearer,\nPKCE verifier)" --> API
+  CB -- "9 app link: one-time\nreturn nonce, no code" --> A
+  A -- "10 finish (pairing from bearer,\nPKCE verifier, return nonce)" --> API
   API -- "11 exchange, then as web hops 3-5" --> G
 ```
 
-The phone sees only the start link and the final status. A flow can be finished only by the phone that started it, through the browser it opened (controls.md section 4).
+The phone sees only the start link and the final status. The API mints the return nonce when it accepts the callback and keeps only its hash. A flow can be finished only by the phone that started it, through the browser that consented (controls.md section 4).
 
 ## What each hop carries
 
