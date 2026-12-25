@@ -514,7 +514,7 @@ EVIDENCE = {
     "V3.7.2": [
         {"kind": "test", "path": "apps/web/src/lib/auth-flow.test.ts", "name": "T-510: test for ASVS V3.7.2 refuses %s as the sign-in redirect"},
         {"kind": "test", "path": "apps/api/test/auth/asvs-auth.test.ts", "name": "T-510: test for ASVS V3.7.2 the real WorkOS provider builds the one authorize URL"},
-        {"kind": "test", "path": "apps/web/src/lib/inbox-view.test.ts", "name": "only sends the browser to https accounts.google.com"},
+        {"kind": "test", "path": "packages/app-client/src/inbox/view.test.ts", "name": "only sends the browser to https accounts.google.com"},
         {"kind": "test", "path": "apps/web/src/lib/privacy-view.test.ts", "name": "follows only https download links"},
         {"kind": "test", "path": "infra/test/services.test.ts", "name": "T-510: test for ASVS V3.7.2 web pins export download links"},
     ],
