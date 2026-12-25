@@ -40,4 +40,15 @@ if [ "$status" -ne 0 ]; then
 fi
 curl -fsS "$CONTROL/calls" > "$OUT/fake-api-calls.json"
 curl -fsS "$CONTROL/violations" > "$OUT/fake-api-violations.json"
+if [ "$status" -ne 0 ]; then
+  # What the fake API saw (method, contract, status only) and which test ids were on screen at the end.
+  echo "== fake API calls"
+  cat "$OUT/fake-api-calls.json" || true
+  echo
+  echo "== fake API violations"
+  cat "$OUT/fake-api-violations.json" || true
+  echo
+  echo "== test ids on screen"
+  adb exec-out uiautomator dump /dev/tty 2> /dev/null | grep -oE 'resource-id="[^"]+"' | sort -u || echo "(none)"
+fi
 exit "$status"
