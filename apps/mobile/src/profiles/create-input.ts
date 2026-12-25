@@ -5,12 +5,17 @@
  * are the ones the create route accepts; `auto` is not among them, and the server stays the gate.
  */
 import { issueText, optionalNumber, type NewProfile } from '@autopilot/app-client/profiles';
+import { profilesCreate } from '@autopilot/contracts';
 import type { SelectOption } from '../ui';
+
+const AUTONOMY_LABEL: Readonly<Record<string, string>> = { manual: 'Manual', one_tap: 'One-tap' };
+
+/** The modes the create route accepts, read from its contract, so a mode it refuses is never offered. */
+const CREATE_MODES: readonly string[] = profilesCreate.body.shape.autonomy.unwrap().options;
 
 export const AUTONOMY_OPTIONS: readonly SelectOption[] = [
   { value: '', label: 'Use my account setting' },
-  { value: 'manual', label: 'Manual' },
-  { value: 'one_tap', label: 'One-tap' },
+  ...CREATE_MODES.map((value) => ({ value, label: AUTONOMY_LABEL[value] ?? value })),
 ];
 
 export const NAME_MAX = 80;
