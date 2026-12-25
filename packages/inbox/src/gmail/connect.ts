@@ -27,11 +27,13 @@ import {
 } from '@autopilot/db';
 import { currentOrigin, writeAudit, type Logger } from '@autopilot/observability';
 import * as z from 'zod/v4';
+import { createMobileConnect, type MobileFlowStore } from './mobile-connect.js';
 import { verifyPush, PushRejected, type JwksSource, type PushConfig } from './push.js';
 import {
   GMAIL_MODIFY_SCOPE,
   UNVERIFIED_USER_CAP,
   type GmailApi,
+  type GmailStatusView,
   type GoogleOAuth,
 } from './types.js';
 
@@ -55,22 +57,21 @@ export interface GmailConnectDeps {
   readonly states: OAuthStateStore;
   readonly push: PushConfig;
   readonly jwks: JwksSource;
+  /** The phone's connect flow (T-926); without it the mobile routes answer 503. */
+  readonly mobile?: { readonly store: MobileFlowStore; readonly appOrigin: string };
   /** Unverified-app cap; defaults to 100 (D-04). */
   readonly userCap?: number;
   readonly now?: () => Date;
   readonly logger?: Logger;
 }
 
-export interface GmailStatusView {
-  readonly connected: boolean;
-  readonly status: 'not_connected' | 'active' | 'revoked' | 'disconnecting' | 'error';
-  readonly mode: GmailMode | null;
-  readonly connectedAt: string | null;
-  readonly lastSyncAt: string | null;
-}
-
 const STATE_TTL_S = 600;
-const StoredState = z.object({ userId: z.uuid(), verifier: z.string().min(43).max(128) });
+const StoredState = z.object({
+  userId: z.uuid(),
+  verifier: z.string().min(43).max(128),
+  /** Set only on a phone's flow (T-926): the web completion refuses it. */
+  client: z.literal('mobile').optional(),
+});
 const b64url = (b: Buffer) => b.toString('base64url');
 
 export function refreshTokenRef(userId: string, connectionId: string): FieldRef {
@@ -111,8 +112,111 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
     };
   }
 
+  /**
+   * The checks and storage both clients share, once a code and its PKCE verifier are in hand:
+   * scope, mailbox owner (AB-06), one connection per account, the unverified-app cap, seal, insert.
+   */
+  async function finish(userId: string, code: string, verifier: string): Promise<GmailStatusView> {
+    const tokens = await deps.oauth.exchangeCode(code, verifier);
+    const scopes = tokens.scope.split(' ').filter((s) => s !== '');
+    const refresh = tokens.refresh_token;
+    if (!scopes.includes(GMAIL_MODIFY_SCOPE) || refresh === undefined) {
+      await revokeQuietly(refresh ?? tokens.access_token);
+      throw new AppError(
+        'invalid_request',
+        'Autopilot needs permission to label your Gmail. Allow it and try again.',
+      );
+    }
+    const profile = await deps.gmail.getProfile(tokens.access_token);
+    const connectionId = uuidv7();
+    const enc = await deps.sealer.encrypt(refreshTokenRef(userId, connectionId), refresh);
+
+    const outcome = await deps.data.withUserTx(userId, async (tx) => {
+      await lockGmailConnects(tx);
+      const owner = await gmailMailboxOwner(tx, profile.emailAddress);
+      if (owner !== null && owner !== userId) return 'mailbox_taken' as const;
+      if ((await getGmailConnection(tx, userId)) !== null) return 'already_connected' as const;
+      if ((await gmailConnectionCount(tx)) >= cap) return 'cap_reached' as const;
+      await insertGmailConnection(tx, {
+        id: connectionId,
+        userId,
+        email: profile.emailAddress,
+        encRefreshToken: enc,
+        scopes,
+        historyCursor: profile.historyId,
+      });
+      await writeAudit(
+        tx,
+        {
+          userId,
+          actor: `user:${userId}`,
+          action: 'gmail.connect',
+          target: { type: 'integration', id: connectionId },
+          reason: 'consent_given',
+        },
+        deps.logger,
+      );
+      // First sync: starts the Pub/Sub watch and moves the cursor forward. Nothing older than
+      // the moment of consent is read.
+      await enqueueOutbox(tx, {
+        userId,
+        topic: 'gmail.sync',
+        payload: { userId, historyId: profile.historyId },
+        trace: currentOrigin(),
+        idempotencyKey: `gmail-sync:${connectionId}:connect`,
+      });
+      return 'connected' as const;
+    });
+
+    if (outcome !== 'connected') {
+      await revokeQuietly(refresh);
+      deps.logger?.info('gmail connect refused', { userId, outcome });
+      throw new AppError(
+        'conflict',
+        outcome === 'cap_reached'
+          ? 'Gmail triage is full during the beta. We will email you when a place opens.'
+          : outcome === 'already_connected'
+            ? 'A Gmail account is already connected. Disconnect it first.'
+            : 'This Gmail account cannot be connected to your Autopilot account.',
+      );
+    }
+    return status(userId);
+  }
+
+  const mobile =
+    deps.mobile === undefined
+      ? undefined
+      : createMobileConnect(
+          {
+            data: deps.data,
+            oauth: deps.oauth,
+            store: deps.mobile.store,
+            appOrigin: deps.mobile.appOrigin,
+            logger: deps.logger,
+          },
+          finish,
+          status,
+        );
+  const needMobile = () => {
+    if (mobile === undefined) throw new AppError('unavailable', 'Gmail is not configured');
+    return mobile;
+  };
+
   return {
     status,
+    startMobileConnect: (userId: string, pairingId: string, clientChallenge: string) =>
+      needMobile().startMobileConnect(userId, pairingId, clientChallenge),
+    beginFlow: (ticket: string) => needMobile().beginFlow(ticket),
+    stashCallback: (
+      input: Parameters<ReturnType<typeof createMobileConnect>['stashCallback']>[0],
+    ) => needMobile().stashCallback(input),
+    completeMobileConnect: (
+      userId: string,
+      pairingId: string,
+      input: { state: string; clientVerifier: string; returnNonce: string },
+    ) => needMobile().completeMobileConnect(userId, pairingId, input),
+    cancelMobileConnect: (userId: string, pairingId: string, state: string) =>
+      needMobile().cancelMobileConnect(userId, pairingId, state),
 
     /** Starts consent: returns Google's URL (gmail.modify only, PKCE S256, single-use state). */
     async startConnect(userId: string): Promise<{ url: string }> {
@@ -137,70 +241,9 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
       if (stored === null || !stored.success || stored.data.userId !== userId)
         throw new AppError('forbidden', 'The Gmail sign-in link expired. Start again.');
 
-      const tokens = await deps.oauth.exchangeCode(input.code, stored.data.verifier);
-      const scopes = tokens.scope.split(' ').filter((s) => s !== '');
-      const refresh = tokens.refresh_token;
-      if (!scopes.includes(GMAIL_MODIFY_SCOPE) || refresh === undefined) {
-        await revokeQuietly(refresh ?? tokens.access_token);
-        throw new AppError(
-          'invalid_request',
-          'Autopilot needs permission to label your Gmail. Allow it and try again.',
-        );
-      }
-      const profile = await deps.gmail.getProfile(tokens.access_token);
-      const connectionId = uuidv7();
-      const enc = await deps.sealer.encrypt(refreshTokenRef(userId, connectionId), refresh);
-
-      const outcome = await deps.data.withUserTx(userId, async (tx) => {
-        await lockGmailConnects(tx);
-        const owner = await gmailMailboxOwner(tx, profile.emailAddress);
-        if (owner !== null && owner !== userId) return 'mailbox_taken' as const;
-        if ((await getGmailConnection(tx, userId)) !== null) return 'already_connected' as const;
-        if ((await gmailConnectionCount(tx)) >= cap) return 'cap_reached' as const;
-        await insertGmailConnection(tx, {
-          id: connectionId,
-          userId,
-          email: profile.emailAddress,
-          encRefreshToken: enc,
-          scopes,
-          historyCursor: profile.historyId,
-        });
-        await writeAudit(
-          tx,
-          {
-            userId,
-            actor: `user:${userId}`,
-            action: 'gmail.connect',
-            target: { type: 'integration', id: connectionId },
-            reason: 'consent_given',
-          },
-          deps.logger,
-        );
-        // First sync: starts the Pub/Sub watch and moves the cursor forward. Nothing older than
-        // the moment of consent is read.
-        await enqueueOutbox(tx, {
-          userId,
-          topic: 'gmail.sync',
-          payload: { userId, historyId: profile.historyId },
-          trace: currentOrigin(),
-          idempotencyKey: `gmail-sync:${connectionId}:connect`,
-        });
-        return 'connected' as const;
-      });
-
-      if (outcome !== 'connected') {
-        await revokeQuietly(refresh);
-        deps.logger?.info('gmail connect refused', { userId, outcome });
-        throw new AppError(
-          'conflict',
-          outcome === 'cap_reached'
-            ? 'Gmail triage is full during the beta. We will email you when a place opens.'
-            : outcome === 'already_connected'
-              ? 'A Gmail account is already connected. Disconnect it first.'
-              : 'This Gmail account cannot be connected to your Autopilot account.',
-        );
-      }
-      return status(userId);
+      if (stored.data.client !== undefined)
+        throw new AppError('forbidden', 'The Gmail sign-in link expired. Start again.');
+      return finish(userId, input.code, stored.data.verifier);
     },
 
     /** Dry run (default) records what would happen; active applies labels. */

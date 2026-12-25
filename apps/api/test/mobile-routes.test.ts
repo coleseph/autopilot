@@ -42,6 +42,11 @@ const APP_ONLY: Readonly<Record<string, string>> = {
   'auth.mobile_step_up_start': 'starts the system-browser step-up (T-901)',
   'auth.mobile_step_up': 'exchanges the step-up code for a grant (T-901)',
   'client.events': "the phone's crash and health events (T-936); the web has no such reporter",
+  'inbox.gmail_connect_start_mobile':
+    'the phone starts Gmail consent through the web hand-off (T-926)',
+  'inbox.gmail_connect_complete_mobile':
+    'the phone finishes Gmail consent with its pairing and verifier (T-926)',
+  'inbox.gmail_connect_cancel_mobile': 'the phone drops an unfinished Gmail connect (T-926)',
   'notifications.registerNativePush': 'the phone registers its APNs or FCM token (T-934)',
   'notifications.removeNativePush':
     'the phone removes its push token when push is turned off (T-934)',

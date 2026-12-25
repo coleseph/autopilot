@@ -7,7 +7,9 @@ import * as api from '@autopilot/app-client/inbox';
 import type { GmailModeValue } from '@autopilot/app-client/inbox';
 import {
   callRoute,
+  gmailCallbackStash,
   gmailConnectComplete,
+  gmailFlowBegin,
   gmailConnectStart,
   type GmailStatus,
 } from '@autopilot/contracts';
@@ -45,4 +47,22 @@ export function undoActivity(
 
 export function disconnectGmail(deps: SupportApiDeps): Promise<Outcome<true>> {
   return api.disconnectGmail((fn) => call(deps, fn));
+}
+
+/**
+ * The phone's connect flow, web legs (T-926). Neither call carries a session: the ticket and the
+ * flow cookie are the only credentials, and the API checks both.
+ */
+export function beginPhoneFlow(
+  deps: SupportApiDeps,
+  ticket: string,
+): Promise<Outcome<{ googleUrl: string; flowCookie: string }>> {
+  return call(deps, (opts) => callRoute(gmailFlowBegin, { body: { ticket } }, opts));
+}
+
+export function stashPhoneCallback(
+  deps: SupportApiDeps,
+  input: { state: string; code?: string; declined?: boolean; flowCookie: string },
+): Promise<Outcome<{ returnNonce: string }>> {
+  return call(deps, (opts) => callRoute(gmailCallbackStash, { body: input }, opts));
 }

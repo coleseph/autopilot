@@ -2,12 +2,21 @@
  * Ports and wire schemas for the Gmail integration (T-504). Everything Google returns is parsed with
  * Zod at this boundary; nothing downstream sees an unvalidated field.
  */
+import type { GmailMode } from '@autopilot/db';
 import * as z from 'zod/v4';
 
 export const GMAIL_MODIFY_SCOPE = 'https://www.googleapis.com/auth/gmail.modify';
 /** Unverified Google apps are limited to 100 users; we stop at the same number (D-04, AC 4). */
 export const UNVERIFIED_USER_CAP = 100;
 export const UNDO_DAYS = 30;
+
+export interface GmailStatusView {
+  readonly connected: boolean;
+  readonly status: 'not_connected' | 'active' | 'revoked' | 'disconnecting' | 'error';
+  readonly mode: GmailMode | null;
+  readonly connectedAt: string | null;
+  readonly lastSyncAt: string | null;
+}
 
 const Digits = z.string().regex(/^[0-9]{1,20}$/);
 

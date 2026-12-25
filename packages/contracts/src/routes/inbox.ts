@@ -72,6 +72,90 @@ export const gmailConnectComplete = defineContract({
   externalIo: true,
 });
 
+/**
+ * The phone's connect flow (T-926, docs/design/T-926.md). Four routes bind the flow to the phone that
+ * started it: the app starts it and gets a `/m/gmail-start` link, the web server trades the
+ * single-use ticket in that link for Google's URL and a flow cookie (`flow`), the web callback hands
+ * Google's code to `stash` together with that cookie, and the app finishes with its pairing and PKCE
+ * verifier. A separate start route keeps the web contract as it was; a state is `m.<32>` here and
+ * unprefixed on web, so each completion refuses the other's state by shape alone.
+ */
+const MobileState = z.string().regex(/^m\.[A-Za-z0-9_-]{32}$/);
+const Challenge = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+export const GmailMobileResult = GmailStatus.extend({
+  /** True when the user said no at Google: nothing was stored. */
+  declined: z.boolean(),
+});
+export type GmailMobileResult = z.infer<typeof GmailMobileResult>;
+
+export const gmailConnectStartMobile = defineContract({
+  id: 'inbox.gmail_connect_start_mobile',
+  method: 'POST',
+  path: '/v1/inbox/gmail/connect/mobile',
+  body: strict({ clientChallenge: Challenge }),
+  response: z.object({ url: z.url() }),
+  auth: { kind: 'authenticated', audiences: ['mobile'] },
+  rateLimit: 'auth',
+  externalIo: true,
+});
+
+/** Called by the web server, never by a browser: trades the 120-second ticket for Google's URL. */
+export const gmailFlowBegin = defineContract({
+  id: 'inbox.gmail_flow_begin',
+  method: 'POST',
+  path: '/v1/inbox/gmail/flow',
+  body: strict({ ticket: z.string().regex(/^[A-Za-z0-9_-]{32}$/) }),
+  response: z.object({ googleUrl: z.url(), flowCookie: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }),
+  auth: { kind: 'public' },
+  rateLimit: 'auth',
+  externalIo: true,
+});
+
+/** Called by the web callback with the code Google returned and the browser's flow cookie. */
+export const gmailCallbackStash = defineContract({
+  id: 'inbox.gmail_callback_stash',
+  method: 'POST',
+  path: '/v1/inbox/gmail/callback/stash',
+  body: strict({
+    state: MobileState,
+    code: z.string().min(1).max(2048).optional(),
+    declined: z.boolean().optional(),
+    flowCookie: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  }),
+  response: z.object({ returnNonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }),
+  auth: { kind: 'public' },
+  rateLimit: 'auth',
+  externalIo: true,
+});
+
+export const gmailConnectCompleteMobile = defineContract({
+  id: 'inbox.gmail_connect_complete_mobile',
+  method: 'POST',
+  path: '/v1/inbox/gmail/callback/mobile',
+  body: strict({
+    state: MobileState,
+    clientVerifier: z.string().regex(/^[A-Za-z0-9_-]{43,128}$/),
+    /** The one-time value the return link carried: proves this phone's browser consented. */
+    returnNonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  }),
+  response: GmailMobileResult,
+  auth: { kind: 'authenticated', audiences: ['mobile'] },
+  rateLimit: 'auth',
+  externalIo: true,
+});
+
+/** The browser session closed without an answer: drop the state now instead of waiting out its TTL. */
+export const gmailConnectCancelMobile = defineContract({
+  id: 'inbox.gmail_connect_cancel_mobile',
+  method: 'POST',
+  path: '/v1/inbox/gmail/connect/mobile/cancel',
+  body: strict({ state: MobileState }),
+  response: z.object({ ok: z.literal(true) }),
+  auth: { kind: 'authenticated', audiences: ['mobile'] },
+  externalIo: true,
+});
+
 export const gmailModePut = defineContract({
   id: 'inbox.gmail_mode_put',
   method: 'PUT',
