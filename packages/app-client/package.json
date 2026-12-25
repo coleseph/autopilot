@@ -9,6 +9,7 @@
     "./app-links": "./src/app-links.ts",
     "./answers": "./src/answers/index.ts",
     "./applications": "./src/applications/index.ts",
+    "./billing": "./src/billing/index.ts",
     "./contacts": "./src/contacts/index.ts",
     "./copy-sheet": "./src/copy-sheet/index.ts",
     "./inbox": "./src/inbox/index.ts",

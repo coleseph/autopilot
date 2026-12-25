@@ -20,6 +20,7 @@ import {
   setAuthLinkPending,
   findUserIdByWorkosId,
   getExtensionMinVersion,
+  getMobileMinVersions,
   getNotBeforeFloors,
   type DataAccess,
   type Hmac,
@@ -32,6 +33,7 @@ import type { AuditSink, AuthEvent, Clock } from './types.js';
 import type { IdentityStore, PairingStore } from './services.js';
 import { createFloorGate, type FloorGate } from './not-before.js';
 import { createExtensionVersionGate, type ExtensionVersionGate } from './extension-version.js';
+import { createMobileVersionGate, type MobileVersionGate } from './mobile-version.js';
 
 const asHmac = (b: Uint8Array) => b as Hmac;
 
@@ -203,6 +205,11 @@ export function createDbExtensionVersionGate(access: DataAccess): ExtensionVersi
   return createExtensionVersionGate(() =>
     access.withGlobalReadTx((tx) => getExtensionMinVersion(tx)),
   );
+}
+
+/** The minimum phone-app version per platform (T-914), read like the extension's, same cache. */
+export function createDbMobileVersionGate(access: DataAccess): MobileVersionGate {
+  return createMobileVersionGate(() => access.withGlobalReadTx((tx) => getMobileMinVersions(tx)));
 }
 
 /**

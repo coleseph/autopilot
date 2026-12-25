@@ -23,6 +23,7 @@ scenario_for() {
     insights-accept) echo "insights.accept" ;;
     experience) echo "experience.verify" ;;
     links) echo "experience.basic" ;;
+    today) echo "today.answer" ;;
     *) echo "${SCENARIO:-insights.empty}" ;;
   esac
 }

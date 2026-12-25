@@ -3,6 +3,7 @@ import type { DevicePublicJwk, DeviceSummary, MobilePlatform } from '@autopilot/
 import type { AccountStatus } from '@autopilot/db';
 import type { DeviceStore } from './devices.js';
 import type { ExtensionVersionGate } from './extension-version.js';
+import type { MobileVersionGate } from './mobile-version.js';
 import type { TokenSigner, TokenVerifierKeys } from './jwt.js';
 import type { FloorGate } from './not-before.js';
 import type { KvStore } from '@autopilot/kv';
@@ -126,6 +127,8 @@ export interface AuthServices {
   readonly floors?: FloorGate;
   /** Minimum extension version (T-510 CO-8). Absent means no minimum is enforced. */
   readonly extensionVersion?: ExtensionVersionGate;
+  /** Minimum phone-app version per platform (T-914). Absent means no minimum is enforced. */
+  readonly mobileVersion?: MobileVersionGate;
   /** CO-24 (AB-06): fingerprints the verified sign-in email. Absent (tests, dev): no signal. */
   readonly emailReuse?: { account(userId: string, email: string): Promise<void> };
 }

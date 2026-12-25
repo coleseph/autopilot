@@ -117,3 +117,58 @@ export async function setExtensionMinVersion(tx: Tx, change: MinVersionChange): 
     throw new Error('version must be dotted integers');
   await setGlobalFlag(tx, EXTENSION_MIN_VERSION_KEY, change.version, change.actor, change.traceId);
 }
+
+/**
+ * The lowest phone-app version the API accepts, per platform (T-914). One `feature_flags` row per
+ * platform, `mobile.min_version.ios` and `mobile.min_version.android`, each a JSON string; no row,
+ * or JSON null, means no minimum for that platform.
+ */
+export const MOBILE_PLATFORMS = ['ios', 'android'] as const;
+export type MobilePlatformKey = (typeof MOBILE_PLATFORMS)[number];
+const mobileMinVersionKey = (platform: MobilePlatformKey): string =>
+  `mobile.min_version.${platform}`;
+
+export type MobileMinVersions = Readonly<Record<MobilePlatformKey, string | null>>;
+
+/** Both minimums in one read. A malformed stored value throws (callers fail closed). */
+export async function getMobileMinVersions(tx: Tx): Promise<MobileMinVersions> {
+  const keys = MOBILE_PLATFORMS.map(mobileMinVersionKey);
+  const res = await tx.execute<{ k: string; v: unknown }>(sql`
+    SELECT key AS k, default_value AS v FROM feature_flags
+     WHERE key IN (${sql.join(
+       keys.map((k) => sql`${k}`),
+       sql`, `,
+     )})`);
+  const out: Record<MobilePlatformKey, string | null> = { ios: null, android: null };
+  for (const p of MOBILE_PLATFORMS) {
+    const v = res.rows.find((r) => r.k === mobileMinVersionKey(p))?.v ?? null;
+    if (v === null) continue;
+    if (typeof v !== 'string' || !VERSION_RE.test(v))
+      throw new Error(`bad ${mobileMinVersionKey(p)}`);
+    out[p] = v;
+  }
+  return out;
+}
+
+export interface MobileMinVersionChange extends MinVersionChange {
+  readonly platform: MobilePlatformKey;
+}
+
+/**
+ * Sets or clears one platform's minimum. Run inside `withOpsTx` (role `autopilot_ops`): the write
+ * and its audit row happen in `app_set_global_flag`, which checks the key and format again
+ * (migration 0100). This is the only writer.
+ */
+export async function setMobileMinVersion(tx: Tx, change: MobileMinVersionChange): Promise<void> {
+  if (!(MOBILE_PLATFORMS as readonly string[]).includes(change.platform))
+    throw new Error('platform must be ios or android');
+  if (change.version !== null && !VERSION_RE.test(change.version))
+    throw new Error('version must be dotted integers');
+  await setGlobalFlag(
+    tx,
+    mobileMinVersionKey(change.platform),
+    change.version,
+    change.actor,
+    change.traceId,
+  );
+}

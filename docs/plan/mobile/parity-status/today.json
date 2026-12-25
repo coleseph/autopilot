@@ -1,0 +1,5 @@
+{
+  "feature": "Today",
+  "screen": "apps/mobile/src/today/TodayScreen.tsx",
+  "test": "apps/mobile/src/today/TodayScreen.test.tsx"
+}
