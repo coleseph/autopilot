@@ -1,49 +1,19 @@
 /** The review source port and its failure (T-412, T-708). Kept apart so the API source and the registry do not import each other. */
-import type { ReviewData } from './view.js';
+import type {
+  ResumeFileOutcome,
+  ResumeFormat,
+  ReviewData,
+  ReviewOutcome,
+} from '@autopilot/app-client/review';
 
-/** A refused line: its path, a code and an offset span, never the text (T-708 section 5). */
-export interface RefusedIssue {
-  readonly path: string;
-  readonly code: string;
-  readonly span?: { readonly start: number; readonly end: number };
-}
-
-/** What a decision came to. Failures the user can act on are values; anything else is `unavailable`. */
-export type ReviewOutcome =
-  | { readonly ok: true }
-  | {
-      readonly ok: false;
-      readonly kind:
-        | 'draft_changed'
-        | 'cover_template_pending'
-        | 'no_cover_letter'
-        | 'state'
-        | 'client_key_reused'
-        | 'unavailable';
-    }
-  | { readonly ok: false; readonly kind: 'needs_you_open'; readonly items: readonly string[] }
-  | { readonly ok: false; readonly kind: 'edit_refused'; readonly issues: readonly RefusedIssue[] };
-
-export const OK: ReviewOutcome = { ok: true };
-
-export type ResumeFormat = 'pdf' | 'docx';
-
-/** The rendered resume as the API returns it; the bytes are never stored by the web app. */
-export interface ResumeFile {
-  readonly filename: string;
-  readonly mimeType: string;
-  readonly sha256: string;
-  readonly size: number;
-  readonly contentBase64: string;
-}
-
-/** `render_refused` is the API's 409 (the draft breaks a render bound), `busy` its 429. */
-export type ResumeFileOutcome =
-  | { readonly ok: true; readonly file: ResumeFile }
-  | {
-      readonly ok: false;
-      readonly kind: 'render_refused' | 'busy' | 'not_found' | 'unavailable';
-    };
+export {
+  OK,
+  type RefusedIssue,
+  type ResumeFile,
+  type ResumeFileOutcome,
+  type ResumeFormat,
+  type ReviewOutcome,
+} from '@autopilot/app-client/review';
 
 export interface ReviewSource {
   load(applicationId: string): Promise<ReviewData | null>;
