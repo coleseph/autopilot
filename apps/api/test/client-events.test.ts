@@ -11,8 +11,9 @@ import {
 } from '@autopilot/observability';
 import { captureLogs } from '@autopilot/observability/testing';
 import { apiLogger } from '../src/compose';
+import { CLIENT_EVENT_QUOTA_WINDOW_SECONDS, kvQuota } from '../src/client-events/record';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as, R1, testApp, USER_A } from './helpers';
+import { as, R1, testApp, USER_A, USER_B } from './helpers';
 
 type Doc = Record<string, unknown>;
 const base = {
@@ -79,6 +80,84 @@ const points = async (name: string) => {
   await meters.forceFlush();
   return docs.filter((d) => name in d);
 };
+
+/** The sum of a counter's points with these attributes, since the last flush. */
+async function total(name: string, attrs: Doc): Promise<number> {
+  return (await points(name))
+    .filter((x) => Object.entries(attrs).every(([k, v]) => x[k] === v))
+    .reduce((sum, d) => sum + (typeof d[name] === 'number' ? d[name] : 0), 0);
+}
+
+describe('per-user health quota (T-936 AC 1)', () => {
+  const ANDROID = { platform: 'android', app_version: '1.0.0' };
+
+  it('counts at most 6 app.start events per user an hour, so one account cannot fill the crash-free metric', async () => {
+    const { post, logs } = await setup();
+    await meters.forceFlush();
+    docs = [];
+    const starts = Array.from({ length: 8 }, () => START);
+    expect((await post({ events: starts })).statusCode).toBe(202);
+    expect((await post({ events: [START] })).statusCode).toBe(202);
+    expect(await total('mobile.sessions', ANDROID)).toBe(60);
+    expect(
+      await total('mobile.events_over_quota', { platform: 'android', client_event: 'app.start' }),
+    ).toBe(3);
+    // An event over the quota writes no log line either.
+    expect(logs.filter((l) => l['event'] === 'client.event')).toHaveLength(6);
+    // Another user has their own quota.
+    docs = [];
+    expect(
+      (await post({ events: [START] }, as(USER_B, { 'x-test-audience': 'mobile' }))).statusCode,
+    ).toBe(202);
+    expect(await total('mobile.sessions', ANDROID)).toBe(10);
+  });
+
+  it('counts at most 10 app.crash events per user an hour', async () => {
+    const { post } = await setup();
+    await meters.forceFlush();
+    docs = [];
+    expect((await post({ events: Array.from({ length: 12 }, () => CRASH) })).statusCode).toBe(202);
+    expect(await total('mobile.crashes', { ...ANDROID, crash_kind: 'js_fatal' })).toBe(10);
+  });
+
+  it('keys the quota by user and window, counts nothing without a user and fails open when KV fails', async () => {
+    const keys: [string, number][] = [];
+    const kv = {
+      incr: (key: string, ttl: number) => {
+        keys.push([key, ttl]);
+        return Promise.resolve(keys.length);
+      },
+    };
+    const quota = kvQuota(kv, USER_A);
+    expect([
+      await quota('app.start', 2),
+      await quota('app.start', 2),
+      await quota('app.start', 2),
+    ]).toEqual([true, true, false]);
+    expect(keys[0]).toEqual([
+      `client-events:app.start:${USER_A}`,
+      CLIENT_EVENT_QUOTA_WINDOW_SECONDS,
+    ]);
+    expect(await kvQuota(kv, undefined)('app.crash', 10)).toBe(false);
+    const down = { incr: () => Promise.reject(new Error('kv down')) };
+    expect(await kvQuota(down, USER_A)('app.crash', 10)).toBe(true);
+  });
+
+  it('slow screens and failed calls have no quota beyond the rate class', async () => {
+    const { post } = await setup();
+    await meters.forceFlush();
+    docs = [];
+    expect((await post({ events: Array.from({ length: 12 }, () => FAILED) })).statusCode).toBe(202);
+    expect(
+      await total('mobile.call_failed', {
+        platform: 'android',
+        route: 'auth.me',
+        status_class: 'network',
+        error_code: 'none',
+      }),
+    ).toBe(12);
+  });
+});
 
 describe('POST /v1/client/events (T-936)', () => {
   it('answers 202 and logs one client.event line per event, with no user, pairing, address or agent', async () => {
