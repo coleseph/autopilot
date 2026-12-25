@@ -69,7 +69,8 @@ const HOUR = 3_600_000;
 /** Raw SQL returns timestamps as strings or dates depending on the driver path. */
 const when = (v: Date | string | null): Date | null => (v === null ? null : new Date(v));
 
-export async function refreshOutcomeFacts(tx: Tx, userId: string): Promise<number> {
+/** Every submitted application of the user with what the outcome facts need from its match and job. */
+async function loadSubmitted(tx: Tx, userId: string): Promise<Row[]> {
   const states = sql.join(
     SUBMITTED_STATES.map((s) => sql`${s}`),
     sql`, `,
@@ -78,7 +79,7 @@ export async function refreshOutcomeFacts(tx: Tx, userId: string): Promise<numbe
     RESPONDED.map((s) => sql`${s}`),
     sql`, `,
   );
-  const rows = (
+  return (
     await tx.execute<Row>(sql`
       SELECT a.id, a.profile_id, a.lane, a.state,
              coalesce(a.submitted_at, (SELECT min(e.created_at) FROM application_events e
@@ -95,7 +96,14 @@ export async function refreshOutcomeFacts(tx: Tx, userId: string): Promise<numbe
       LEFT JOIN title_catalog tc ON tc.id = j.title_id
       WHERE a.user_id = ${userId} AND a.state IN (${states})`)
   ).rows;
-  const ids = rows.map((r) => r.id);
+}
+
+/** The furthest stage each application ever reached, from its events. */
+async function furthestStages(
+  tx: Tx,
+  userId: string,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
   const reached = new Map<string, string>();
   if (ids.length > 0) {
     const idList = sql.join(
@@ -115,7 +123,16 @@ export async function refreshOutcomeFacts(tx: Tx, userId: string): Promise<numbe
       }
     }
   }
+  return reached;
+}
 
+export async function refreshOutcomeFacts(tx: Tx, userId: string): Promise<number> {
+  const rows = await loadSubmitted(tx, userId);
+  const reached = await furthestStages(
+    tx,
+    userId,
+    rows.map((r) => r.id),
+  );
   await tx.delete(outcomeFacts).where(eq(outcomeFacts.userId, userId));
   const values = rows.flatMap((r) => {
     const response = responseOfState(r.state);

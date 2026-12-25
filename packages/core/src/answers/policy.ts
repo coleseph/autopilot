@@ -19,6 +19,5 @@ export const COMPOSE_POLICY: Readonly<Record<string, ComposePolicy>> = {
 
 export function composePolicy(intentKey: string | null): ComposePolicy {
   if (intentKey === null) return NEVER;
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- index may be absent
   return COMPOSE_POLICY[intentKey] ?? NEVER;
 }

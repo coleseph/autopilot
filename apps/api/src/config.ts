@@ -258,6 +258,47 @@ function kvIssues(cfg: BootConfig, has: (k: Key) => boolean): Issue[] {
   return issues;
 }
 
+/** What prod must have or must not have, on top of the outside-dev rules. */
+function prodIssues(has: (k: Key) => boolean): Issue[] {
+  const issues: Issue[] = [];
+  // Fail closed until the pieces exist (watchdog, T-701): per-task memory for OAuth state,
+  // PKCE and rate limits breaks across tasks and lets limits be bypassed; prod signs tokens
+  // with KMS, never a PEM from the environment.
+  issues.push({ path: 'ENV', message: 'prod needs the shared KV store (T-709)' });
+  if (!has('AUTH_SIGNING_KMS_KEY_ID'))
+    issues.push({ path: 'AUTH_SIGNING_KMS_KEY_ID', message: 'is required in prod' });
+  if (!has('MOBILE_REDIRECT_URIS'))
+    issues.push({
+      path: 'MOBILE_REDIRECT_URIS',
+      message: 'is required in prod: the app links, or none to keep mobile pairing off (T-902)',
+    });
+  if (has('AUTH_SIGNING_KEY_PEM'))
+    issues.push({
+      path: 'AUTH_SIGNING_KEY_PEM',
+      message: 'is dev, test and staging only; prod signs with KMS',
+    });
+  return issues;
+}
+
+/** Each of the five auth secrets must be its own value. */
+function distinctSecretIssues(cfg: BootConfig): Issue[] {
+  const issues: Issue[] = [];
+  const secrets = [
+    'AUTH_GRANT_KEY',
+    'AUTH_CSRF_KEY',
+    'AUTH_CONTEXT_KEY',
+    'AUTH_REFRESH_PEPPER',
+    'AUTH_COUNTER_KEY',
+  ] as const;
+  const seen = new Map<string, string>();
+  for (const k of secrets) {
+    const other = seen.get(cfg[k]);
+    if (other !== undefined) issues.push({ path: k, message: `must differ from ${other}` });
+    seen.set(cfg[k], k);
+  }
+  return issues;
+}
+
 function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
   const issues: Issue[] = [
     ...groupIssues(raw, GROUPS),
@@ -273,24 +314,7 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
     for (const k of REQUIRED_OUTSIDE_DEV)
       if (!has(k) && !(k === 'AUTH_SIGNING_KEY_PEM' && cfg.ENV === 'prod'))
         issues.push({ path: k, message: 'is required outside dev and test' });
-    if (cfg.ENV === 'prod') {
-      // Fail closed until the pieces exist (watchdog, T-701): per-task memory for OAuth state,
-      // PKCE and rate limits breaks across tasks and lets limits be bypassed; prod signs tokens
-      // with KMS, never a PEM from the environment.
-      issues.push({ path: 'ENV', message: 'prod needs the shared KV store (T-709)' });
-      if (!has('AUTH_SIGNING_KMS_KEY_ID'))
-        issues.push({ path: 'AUTH_SIGNING_KMS_KEY_ID', message: 'is required in prod' });
-      if (!has('MOBILE_REDIRECT_URIS'))
-        issues.push({
-          path: 'MOBILE_REDIRECT_URIS',
-          message: 'is required in prod: the app links, or none to keep mobile pairing off (T-902)',
-        });
-      if (has('AUTH_SIGNING_KEY_PEM'))
-        issues.push({
-          path: 'AUTH_SIGNING_KEY_PEM',
-          message: 'is dev, test and staging only; prod signs with KMS',
-        });
-    }
+    if (cfg.ENV === 'prod') issues.push(...prodIssues(has));
     if (cfg.AUTH_PROVIDER !== 'workos')
       issues.push({ path: 'AUTH_PROVIDER', message: 'must be workos outside dev and test' });
   } else if (cfg.AUTH_PROVIDER === 'workos') {
@@ -319,19 +343,7 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
         message: 'live keys only in prod, test keys elsewhere',
       });
   }
-  const secrets = [
-    'AUTH_GRANT_KEY',
-    'AUTH_CSRF_KEY',
-    'AUTH_CONTEXT_KEY',
-    'AUTH_REFRESH_PEPPER',
-    'AUTH_COUNTER_KEY',
-  ] as const;
-  const seen = new Map<string, string>();
-  for (const k of secrets) {
-    const other = seen.get(cfg[k]);
-    if (other !== undefined) issues.push({ path: k, message: `must differ from ${other}` });
-    seen.set(cfg[k], k);
-  }
+  issues.push(...distinctSecretIssues(cfg));
   return issues;
 }
 

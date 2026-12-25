@@ -11,6 +11,7 @@ import {
   filesCreateUpload,
   filesGet,
   type ClientOptions,
+  type UploadPurpose,
 } from '@autopilot/contracts';
 
 export const SCAN_FIRST_DELAY_MS = 250;
@@ -54,11 +55,12 @@ export interface UploadTarget {
 }
 
 export interface UploadInput {
-  readonly meta: Parameters<typeof callRoute<typeof filesCreateUpload>>[1] extends infer A
-    ? A extends { body: infer B }
-      ? B
-      : never
-    : never;
+  readonly meta: {
+    readonly purpose: UploadPurpose;
+    readonly filename: string;
+    readonly contentType: string;
+    readonly sizeBytes: number;
+  };
   /**
    * Sends the bytes to the presigned URL. It must never add credentials. On web this is a fetch of
    * a Blob; on the phone a native file upload. Returns true when the store accepted the bytes.

@@ -19,7 +19,12 @@ import {
   type SignedOutNotice,
 } from './machine';
 import { newPkce, newState } from './pkce';
-import { returnUrlOf, type SessionConfig, type SessionPorts } from './ports';
+import {
+  normaliseSessionConfig,
+  returnUrlOf,
+  type SessionConfig,
+  type SessionPorts,
+} from './ports';
 import { createTokenKeeper, pairingIdOf, type TokenKeeper } from './tokens';
 import { createBearerTransport, type BearerTransport } from './transport';
 
@@ -175,7 +180,8 @@ async function signOut(c: Ctx): Promise<void> {
   await c.wipe('signed_out');
 }
 
-export function createSession(ports: SessionPorts, config: SessionConfig): Session {
+export function createSession(ports: SessionPorts, given: SessionConfig): Session {
+  const config = normaliseSessionConfig(given);
   let view: SessionView = STARTING;
   const listeners = new Set<(v: SessionView) => void>();
   const keeper = createTokenKeeper(ports, config);

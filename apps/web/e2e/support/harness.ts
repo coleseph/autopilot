@@ -57,17 +57,29 @@ export function startServer(port: number, env: Record<string, string>): ChildPro
       NEXT_TELEMETRY_DISABLED: '1',
       NEXT_DIST_DIR: inject('webE2eDist'),
     },
-    stdio: ['ignore', 'ignore', 'pipe'],
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
   const chunks: string[] = [];
   child.stderr.on('data', (d: Buffer) => chunks.push(d.toString()));
   stderrs.set(child, chunks);
+  const out: string[] = [];
+  child.stdout.on('data', (d: Buffer) => out.push(d.toString()));
+  stdouts.set(child, out);
   byPort.set(String(port), child);
   return child;
 }
 
 const byPort = new Map<string, ChildProcess>();
 const stderrs = new WeakMap<ChildProcess, string[]>();
+const stdouts = new WeakMap<ChildProcess, string[]>();
+
+/** Everything a server wrote to stdout so far, line by line (T-817). */
+export function stdoutLines(server: ChildProcess): string[] {
+  return (stdouts.get(server) ?? [])
+    .join('')
+    .split('\n')
+    .filter((l) => l.trim() !== '');
+}
 
 /** What a server wrote to stderr, so a failed start says why. */
 function stderrOf(server: ChildProcess): string {

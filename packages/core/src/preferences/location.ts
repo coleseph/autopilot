@@ -135,6 +135,24 @@ const ALIASES: Record<string, string> = {
 const clean = (s: string): string =>
   s.normalize('NFKC').replace(/\s+/g, ' ').replace(/[.]/g, '').trim();
 
+/** A US place with the fields a given kind does not have left empty. */
+function place(
+  text: string,
+  kind: ParsedLocation['kind'],
+  fields: Partial<Pick<ParsedLocation, 'city' | 'region' | 'geo' | 'resolved'>> = {},
+): ParsedLocation {
+  return {
+    text,
+    kind,
+    city: null,
+    region: null,
+    country: 'US',
+    geo: null,
+    resolved: true,
+    ...fields,
+  };
+}
+
 /**
  * Parses "Remote", "Austin, TX", "Austin TX", "SF", "New York", "California" into a structured place.
  * Returns null for text that is empty or not a US place at all.
@@ -144,27 +162,11 @@ export function parseLocation(input: string): ParsedLocation | null {
   if (text === '' || text.length > 100) return null;
   const lower = text.toLowerCase();
   if (/^(remote|work from home|wfh)(\s*[-,(]?\s*(us|usa|united states)\)?)?$/.test(lower)) {
-    return {
-      text,
-      kind: 'remote',
-      city: null,
-      region: null,
-      country: 'US',
-      geo: null,
-      resolved: true,
-    };
+    return place(text, 'remote');
   }
   const stateCode = text.length === 2 ? text.toUpperCase() : STATE_BY_NAME.get(lower);
   if (stateCode && STATES[stateCode]) {
-    return {
-      text,
-      kind: 'state',
-      city: null,
-      region: stateCode,
-      country: 'US',
-      geo: null,
-      resolved: true,
-    };
+    return place(text, 'state', { region: stateCode });
   }
   const m = /^(.+?)(?:,\s*|\s+)([A-Za-z]{2}|[A-Za-z ]{4,})$/.exec(text);
   let cityPart = ALIASES[lower] ?? lower;
@@ -185,27 +187,15 @@ export function parseLocation(input: string): ParsedLocation | null {
       ? CITY_INDEX.get(`${cityPart}|${states[0] ?? ''}`)
       : undefined;
   if (hit) {
-    return {
-      text,
-      kind: 'city',
+    return place(text, 'city', {
       city: hit.c,
       region: hit.s,
-      country: 'US',
       geo: { lat: hit.lat, lng: hit.lng },
-      resolved: true,
-    };
+    });
   }
   if (state) {
     const name = cityPart.replace(/\b\w/g, (ch) => ch.toUpperCase());
-    return {
-      text,
-      kind: 'city',
-      city: name,
-      region: state,
-      country: 'US',
-      geo: null,
-      resolved: false,
-    };
+    return place(text, 'city', { city: name, region: state, resolved: false });
   }
   return null;
 }

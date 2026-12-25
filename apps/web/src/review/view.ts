@@ -197,6 +197,28 @@ function bulletView(
   };
 }
 
+function answerView(a: ReviewData['answers'][number]): AnswerView {
+  const needsYou = a.source === 'needs_you';
+  let display = 'Needs your answer';
+  if (a.sensitive) display = 'Private. Filled from the answer you chose; not shown here.';
+  else if (!needsYou && a.value !== null) display = a.value;
+  return {
+    fieldLabel: a.fieldLabel,
+    sourceLabel: SOURCE_LABEL[a.source],
+    display,
+    needsYou,
+  };
+}
+
+/** Why Approve is off, in the order the person should fix things; null when it is on. */
+function approveBlockerFor(blocking: number, needsYou: number, data: ReviewData): string | null {
+  if (blocking > 0) return 'Fix the lines marked below before you approve.';
+  if (data.coverLetter?.firstApprovalPending === true)
+    return 'Approve your first cover letter for this profile before you approve.';
+  if (needsYou > 0) return 'Answer the questions marked "Needs you" first.';
+  return null;
+}
+
 export function buildReviewView(data: ReviewData): ReviewView {
   const report = validateTailoredResume(data.resume, data.context);
   const facts = new Map(data.context.facts.map((f) => [f.id, f.text]));
@@ -211,25 +233,10 @@ export function buildReviewView(data: ReviewData): ReviewView {
       ),
     };
   });
-  const answers = data.answers.map((a): AnswerView => {
-    const needsYou = a.source === 'needs_you';
-    let display = 'Needs your answer';
-    if (a.sensitive) display = 'Private. Filled from the answer you chose; not shown here.';
-    else if (!needsYou && a.value !== null) display = a.value;
-    return {
-      fieldLabel: a.fieldLabel,
-      sourceLabel: SOURCE_LABEL[a.source],
-      display,
-      needsYou,
-    };
-  });
+  const answers = data.answers.map(answerView);
   const blockingCount = report.issues.filter((i) => i.severity === 'block').length;
   const needsYouCount = answers.filter((a) => a.needsYou).length;
-  let approveBlocker: string | null = null;
-  if (blockingCount > 0) approveBlocker = 'Fix the lines marked below before you approve.';
-  else if (data.coverLetter?.firstApprovalPending === true)
-    approveBlocker = 'Approve your first cover letter for this profile before you approve.';
-  else if (needsYouCount > 0) approveBlocker = 'Answer the questions marked "Needs you" first.';
+  const approveBlocker = approveBlockerFor(blockingCount, needsYouCount, data);
   return {
     applicationId: data.applicationId,
     heading: `${data.posting.title} at ${data.posting.company}`,

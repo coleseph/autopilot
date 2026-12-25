@@ -1,0 +1,162 @@
+name: mutation
+# T-816 (F-41): mutation testing (StrykerJS) on the invariant carriers listed in tools/mutation/modules.ts.
+# Each module's score must stay at or above its floor in tools/mutation/floors.json, and every surviving
+# mutant must be listed with a reason in tools/mutation/survivors.json (tools/mutation/run.ts checks both).
+#
+# PRs reach this as a reusable-workflow job of ci.yml, so `ci-ok` waits for it. On a PR only the modules
+# whose source or guarding tests changed run, one matrix job each (AC 3: under 10 minutes); a PR that
+# touches no carrier finishes in seconds. The nightly run measures every module, and a failure opens or
+# updates one issue (tools/ci/scheduled-issue.sh).
+#
+# Floors only ratchet: on a PR, `select` fails when floors.json lowers or drops a floor, or when survivors.json
+# gains an entry for a module whose mutated source did not change. The `mutation-floor-override` label, read
+# from the API so a re-run sees it, waives both.
+on:
+  workflow_call:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: mutation-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      modules: ${{ steps.pick.outputs.modules }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Floors only ratchet
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh api "repos/$REPO/issues/$PR_NUMBER/labels" --jq '.[].name' | grep -qx 'mutation-floor-override'; then
+            export MUTATION_FLOOR_OVERRIDE=1
+          fi
+          node --experimental-strip-types tools/mutation/run.ts --ratchet "$BASE"
+      - name: Which carrier modules changed?
+        id: pick
+        env:
+          # A run of ci.yml that the merge queue started has the event workflow_dispatch too.
+          EVENT: ${{ github.event_name == 'workflow_dispatch' && github.workflow != 'mutation' && 'queue' || github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          # Scheduled and manual runs measure every module. Pushes to main are covered by the PR run
+          # that merged them and by the nightly run.
+          # The merge train measures what it changes.
+          if [ "$EVENT" = queue ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            EVENT=merge_group
+            BASE=$(git merge-base origin/main HEAD)
+          fi
+          case "$EVENT" in
+            schedule | workflow_dispatch)
+              modules=$(node --experimental-strip-types tools/mutation/run.ts --list) ;;
+            pull_request | merge_group)
+              if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2> /dev/null; then
+                modules=$(node --experimental-strip-types tools/mutation/run.ts --changed "$BASE" --list)
+              else
+                modules=$(node --experimental-strip-types tools/mutation/run.ts --list)
+              fi ;;
+            *) modules='[]' ;;
+          esac
+          echo "modules: $modules"
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+
+  module:
+    needs: select
+    if: ${{ needs.select.outputs.modules != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.select.outputs.modules) }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Mutation test ${{ matrix.module }} (budget 10 minutes)
+        timeout-minutes: 10
+        env:
+          MODULE: ${{ matrix.module }}
+          MUTATION_CONCURRENCY: '4'
+        run: node --experimental-strip-types tools/mutation/run.ts "$MODULE"
+      - name: Report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-${{ matrix.module }}-${{ github.run_id }}
+          path: reports/mutation/${{ matrix.module }}/mutation.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The one check name ci.yml and branch protection refer to: green when every selected module passed,
+  # and when no module was selected.
+  mutation:
+    if: ${{ always() }}
+    needs: [select, module]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Every selected module passed
+        env:
+          SELECT: ${{ needs.select.result }}
+          RESULT: ${{ needs.module.result }}
+        run: |
+          echo "select: $SELECT, modules: $RESULT"
+          test "$SELECT" = success
+          test "$RESULT" = success || test "$RESULT" = skipped
+
+  report:
+    # Not for ci.yml on the merge train: the issue is about the nightly run.
+    if: ${{ always() && github.workflow == 'mutation' }}
+    needs: mutation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open, update or close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.mutation.result }}
+        run: bash tools/ci/scheduled-issue.sh "nightly mutation test" "$RESULT"

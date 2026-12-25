@@ -99,6 +99,67 @@ async function judge(
   return null;
 }
 
+/** The model's judgement of the answer: the one scored before for this text, or a fresh one. */
+async function judgementFor(
+  deps: PracticeDeps,
+  userId: string,
+  sessionId: string,
+  session: { readonly questionKey: string; readonly questionText: string },
+  transcript: string,
+): Promise<{ scoreKey: string; judgement: Judgement | null; cached: boolean }> {
+  const scoreKey = createHash('sha256')
+    .update(scoreKeyMaterial(session.questionKey, transcript))
+    .digest('hex');
+  const cachedRaw = await deps.data.withUserTx(userId, (tx) =>
+    findCachedJudgement(tx, scoreKey, RUBRIC_VERSION, sessionId),
+  );
+  const cached = ScorePracticeAnswerOutput.safeParse(cachedRaw);
+  const judgement: Judgement | null = cached.success
+    ? cached.data
+    : await judge(deps, userId, session.questionText, transcript);
+  return { scoreKey, judgement, cached: cached.success };
+}
+
+async function saveScore(
+  deps: PracticeDeps,
+  req: { readonly userId: string; readonly sessionId: string },
+  r: {
+    readonly session: { readonly questionKey: string };
+    readonly transcript: string;
+    readonly score: ReturnType<typeof scorePractice>;
+    readonly tips: ReturnType<typeof tipsFor>;
+    readonly judgement: Judgement | null;
+    readonly scoreKey: string;
+    readonly now: Date;
+  },
+): Promise<void> {
+  const { session, transcript, score, tips, judgement, scoreKey } = r;
+  await deps.data.withUserTx(req.userId, async (tx) => {
+    await completePracticeSession(tx, req.sessionId, {
+      transcript,
+      metrics: score.metrics ?? { words: transcript.split(/\s+/).length },
+      judgement,
+      rubricScores: score,
+      feedback: JSON.stringify({ tips, worked: score.verified }),
+      scoreKey,
+      rubricVersion: RUBRIC_VERSION,
+      sttProvider: null,
+      failure: judgement === null ? 'score_unavailable' : null,
+    });
+    if (judgement !== null) {
+      const prev = await getScheduleBox(tx, session.questionKey);
+      const next = afterAnswer(prev !== null && isBox(prev) ? prev : null, score.overall, r.now);
+      await upsertSchedule(tx, req.userId, {
+        questionKey: session.questionKey,
+        box: next.box,
+        dueAt: next.dueAt,
+        lastScore: score.overall,
+        sessionId: req.sessionId,
+      });
+    }
+  });
+}
+
 async function run(
   deps: PracticeDeps,
   req: { readonly userId: string; readonly sessionId: string },
@@ -118,16 +179,13 @@ async function run(
     return { kind: 'failed', failure: 'too_long' };
   }
 
-  const scoreKey = createHash('sha256')
-    .update(scoreKeyMaterial(session.questionKey, transcript))
-    .digest('hex');
-  const cachedRaw = await deps.data.withUserTx(req.userId, (tx) =>
-    findCachedJudgement(tx, scoreKey, RUBRIC_VERSION, req.sessionId),
+  const { scoreKey, judgement, cached } = await judgementFor(
+    deps,
+    req.userId,
+    req.sessionId,
+    session,
+    transcript,
   );
-  const cached = ScorePracticeAnswerOutput.safeParse(cachedRaw);
-  const judgement: Judgement | null = cached.success
-    ? cached.data
-    : await judge(deps, req.userId, session.questionText, transcript);
 
   const voiceMetrics =
     session.mode === 'voice' ? SpeechMetricsSchema.safeParse(session.metrics) : null;
@@ -137,34 +195,11 @@ async function run(
       : { mode: 'text', transcript, judgement },
   );
   const tips = tipsFor(score);
-  await deps.data.withUserTx(req.userId, async (tx) => {
-    await completePracticeSession(tx, req.sessionId, {
-      transcript,
-      metrics: score.metrics ?? { words: transcript.split(/\s+/).length },
-      judgement,
-      rubricScores: score,
-      feedback: JSON.stringify({ tips, worked: score.verified }),
-      scoreKey,
-      rubricVersion: RUBRIC_VERSION,
-      sttProvider: null,
-      failure: judgement === null ? 'score_unavailable' : null,
-    });
-    if (judgement !== null) {
-      const prev = await getScheduleBox(tx, session.questionKey);
-      const next = afterAnswer(prev !== null && isBox(prev) ? prev : null, score.overall, now());
-      await upsertSchedule(tx, req.userId, {
-        questionKey: session.questionKey,
-        box: next.box,
-        dueAt: next.dueAt,
-        lastScore: score.overall,
-        sessionId: req.sessionId,
-      });
-    }
-  });
+  await saveScore(deps, req, { session, transcript, score, tips, judgement, scoreKey, now: now() });
   return {
     kind: 'done',
     overall: score.overall,
     modelScored: judgement !== null,
-    cached: cached.success,
+    cached,
   };
 }
