@@ -59,6 +59,8 @@ export default defineConfig(
       'reports/**',
       '.semgrep/**',
       '**/*.cjs',
+      // Maestro's GraalJS scripts (T-908): they run in Maestro, with its `http` global, not in Node.
+      'apps/mobile/e2e/scripts/**',
       'packages/observability/src/classification.generated.ts',
       'packages/contracts/src/ai-consent.generated.ts',
       '**/cdk.out/**',
