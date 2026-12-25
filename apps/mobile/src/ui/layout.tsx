@@ -2,8 +2,14 @@
  * Page, Section, Stack, Cluster, Grid and PageHeader (T-907 section 2). `Page` is a scroll view inside
  * the safe area; `Grid` is one column below 600 pt wide and wraps to the width above it.
  */
-import type { ReactNode } from 'react';
-import { ScrollView, View, useWindowDimensions, type ViewProps } from 'react-native';
+import type { ReactElement, ReactNode } from 'react';
+import {
+  ScrollView,
+  View,
+  useWindowDimensions,
+  type RefreshControlProps,
+  type ViewProps,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from './button';
 import { ChevronLeftIcon } from './icons';
@@ -11,11 +17,19 @@ import { Text } from './text';
 import { useTheme } from './theme';
 import { space } from './tokens.gen';
 
-export function Page({ children }: { children: ReactNode }) {
+export function Page({
+  children,
+  refreshControl,
+}: {
+  children: ReactNode;
+  /** Pull to refresh: a `RefreshControl` from the screen's query (T-912). */
+  refreshControl?: ReactElement<RefreshControlProps>;
+}) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <ScrollView
+      refreshControl={refreshControl}
       style={{ flex: 1, backgroundColor: theme.colors.bg }}
       contentContainerStyle={{
         padding: space.space3,
