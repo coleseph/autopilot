@@ -272,8 +272,10 @@ describe('native payload tripwire (T-934)', () => {
       await a.sender.send(apnsTarget(), message(kind));
       await f.sender.send(fcmTarget(), message(kind));
       for (const body of [a.t.requests[0]?.body ?? '', f.t.requests[0]?.body ?? '']) {
+        // The nid is a UUID, checked by the payload schema; the tripwire reads everything else.
+        expect(body).toContain(NID);
         expect(() => {
-          assertBodyClean(body);
+          assertBodyClean(body.replaceAll(NID, ''));
         }).not.toThrow();
         for (const text of [
           'Dana',
