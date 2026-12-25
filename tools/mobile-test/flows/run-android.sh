@@ -18,6 +18,7 @@ scenario_for() {
     insights-accept) echo "insights.accept" ;;
     experience) echo "experience.verify" ;;
     today) echo "today.answer" ;;
+    copy-sheet) echo "copysheet.basic" ;;
     *) echo "${SCENARIO:-insights.empty}" ;;
   esac
 }

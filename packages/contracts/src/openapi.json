@@ -7580,6 +7580,8 @@
                                 "(tabs)/more/profiles/index",
                                 "(tabs)/more/settings/index",
                                 "applications/[applicationId]",
+                                "applications/[applicationId]/copy",
+                                "applications/[applicationId]/copy/[fieldId]",
                                 "(tabs)/more/settings/security",
                                 "(tabs)/more/settings/support",
                                 "(tabs)/more/settings/data"
@@ -7650,6 +7652,8 @@
                                 "(tabs)/more/profiles/index",
                                 "(tabs)/more/settings/index",
                                 "applications/[applicationId]",
+                                "applications/[applicationId]/copy",
+                                "applications/[applicationId]/copy/[fieldId]",
                                 "(tabs)/more/settings/security",
                                 "(tabs)/more/settings/support",
                                 "(tabs)/more/settings/data"

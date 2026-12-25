@@ -20,10 +20,16 @@ export interface SensitiveValueProps {
   readonly level: 'S2' | 'S3';
   /** Shows a Copy button: always for S2, only while revealed for S3. */
   readonly copyable?: boolean;
+  /**
+   * Starts revealed, for a value the person has just asked for and passed a step-up to see (T-920).
+   * Every later rule is the same: it masks after REMASK_MS, when the app leaves the foreground and
+   * on a screenshot.
+   */
+  readonly startRevealed?: boolean;
 }
 
-function useRevealed(): readonly [boolean, (on: boolean) => void] {
-  const [revealed, setRevealed] = useState(false);
+function useRevealed(initial: boolean): readonly [boolean, (on: boolean) => void] {
+  const [revealed, setRevealed] = useState(initial);
   useEffect(() => {
     if (!revealed) return;
     const timer = setTimeout(() => {
@@ -44,8 +50,14 @@ function useRevealed(): readonly [boolean, (on: boolean) => void] {
   return [revealed, setRevealed];
 }
 
-export function SensitiveValue({ label, value, level, copyable = false }: SensitiveValueProps) {
-  const [revealed, setRevealed] = useRevealed();
+export function SensitiveValue({
+  label,
+  value,
+  level,
+  copyable = false,
+  startRevealed = false,
+}: SensitiveValueProps) {
+  const [revealed, setRevealed] = useRevealed(startRevealed);
   const [notice, setNotice] = useState<string | null>(null);
   // A key per instance, so one value leaving the screen never lifts another's block.
   usePreventScreenCapture(`sensitive-value-${useId()}`);

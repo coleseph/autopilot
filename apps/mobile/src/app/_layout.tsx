@@ -42,6 +42,8 @@ function RootStack() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="applications/[applicationId]" />
+        <Stack.Screen name="applications/[applicationId]/copy" />
+        <Stack.Screen name="applications/[applicationId]/copy/[fieldId]" />
         <Stack.Screen name="interviews/[itemId]/prep" />
       </Stack.Protected>
     </Stack>
