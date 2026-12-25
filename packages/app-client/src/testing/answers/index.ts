@@ -5,13 +5,17 @@ import { fakeAnswers as contacts } from './contacts.js';
 import { fakeAnswers as insights } from './insights.js';
 import { fakeAnswers as jobs } from './jobs.js';
 import { fakeAnswers as practice } from './practice.js';
+import { fakeAnswers as needsYou } from './needs-you.js';
 import { fakeAnswers as privacy } from './privacy.js';
+import { fakeAnswers as today } from './today.js';
 
 export const allFakeAnswers: readonly [RegExp, unknown][] = [
   ...agents,
   ...contacts,
   ...insights,
   ...jobs,
+  ...needsYou,
   ...practice,
   ...privacy,
+  ...today,
 ];
