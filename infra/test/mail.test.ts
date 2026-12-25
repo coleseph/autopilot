@@ -359,7 +359,7 @@ describe('the APNs secret read alarm (T-934)', () => {
         MetricTransformations: [Match.objectLike({ MetricName: 'ApnsSecretReadByOther' })],
       },
     });
-    const pattern = JSON.stringify(Object.values(filters)[0]?.Properties.FilterPattern);
+    const pattern = JSON.stringify(Object.values(filters)[0] ?? {});
     const wildcard = /\$\.requestParameters\.secretId = \\"([^"\\]+)\\"/.exec(pattern)?.[1] ?? '';
     expect(wildcard).toBe('*autopilot/dev/notify-apns*');
     const matches = (id: string): boolean =>
