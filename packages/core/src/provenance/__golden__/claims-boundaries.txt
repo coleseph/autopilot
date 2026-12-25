@@ -113,6 +113,7 @@ allowed entity, history: I owe my career to Globex.: unsupported_claim/block/ent
 allowed entity, history: My heart belongs to Globex.: unsupported_claim/block/entity_history
 allowed entity, history: Excited to my team, bringing skills to Globex.: claim_drift/warn/4 unsupported_claim/block/entity_history
 allowed entity, digits only: invented_number/block/1999 unsupported_claim/block/entity_history
+allowed entity, digits only, wish form: invented_number/block/1999 unsupported_claim/block/entity_history
 allowed entity, forward: Excited to join Globex.: ok
 allowed entity, forward: Excited to build search at Globex.: claim_drift/warn/4
 allowed entity, forward: Excited to bring my search skills to Globex.: claim_drift/warn/5

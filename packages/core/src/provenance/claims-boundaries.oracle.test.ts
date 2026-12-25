@@ -367,6 +367,13 @@ const CASES: readonly Case[] = [
   ]),
   // An entity with no letters still has the tie rule applied, never a crash.
   ['allowed entity, digits only', 'My 1999 badge.', ['f-tools'], { allowedEntities: ['1999'] }],
+  // With no letter head there is no mention, so even a wish form keeps the tie.
+  [
+    'allowed entity, digits only, wish form',
+    'Excited to bring my skills to 1999.',
+    ['f-tools'],
+    { allowedEntities: ['1999'] },
+  ],
   // The forward-looking attitude form stays ok: "to <verb> ... <entity>".
   ...[
     'Excited to join Globex.',
