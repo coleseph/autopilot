@@ -55,6 +55,11 @@ jobs:
         with:
           pattern: '*-unsigned'
           path: unsigned
+      # The symbols bundles are attested too, so upload-symbols can check them before any put.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: 'symbols-*'
+          path: symbols
       - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: unsigned
@@ -68,7 +73,7 @@ jobs:
           sbom-path: sbom.cdx.json
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: 'unsigned/*/*.aab, unsigned/*/*.xcarchive.zip'
+          subject-path: 'unsigned/*/*.aab, unsigned/*/*.xcarchive.zip, symbols/*/*.tar.gz'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
@@ -76,10 +81,11 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # D5/D6: signing runs no project code. These are the only jobs that name an environment, so the
-  # only ones that can see a secret. `mobile-release` has cole as required reviewer and allows only
-  # mobile-v* tags (cole's checklist, docs/runbooks/mobile-release.md). Each job first proves that
-  # the bytes it signs are the attested unsigned build of this tag.
+  # D5/D6: signing installs no packages and runs only tools/mobile-release from the tag. These are
+  # the only jobs that name an environment, so the only ones that can see a secret.
+  # `mobile-release` has cole as required reviewer and allows only mobile-v* tags (cole's
+  # checklist, docs/runbooks/mobile-release.md). Each job first proves that the bytes it signs are
+  # the attested unsigned build of this tag.
   sign-upload-android:
     name: sign the Android bundle and upload it to internal testing
     needs: [build, attest]
