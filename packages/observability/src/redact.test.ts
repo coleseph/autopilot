@@ -227,5 +227,8 @@ describe('CSP report fields (T-804 log line)', () => {
       expect(redactFields({ path } as never)).toEqual({});
     expect(unknownKeyCount() - before).toBe(4);
     expect(redactFields({ path: '/u/:id' } as never)).toEqual({ path: '/u/:id' });
+    expect(redactFields({ path: '/settings/privacy' } as never)).toEqual({
+      path: '/settings/privacy',
+    });
   });
 });

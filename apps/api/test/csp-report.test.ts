@@ -102,6 +102,7 @@ describe('POST /v1/csp-report (T-804)', () => {
       'https://app.example.test/u/3q2Zx9aaBBccDDeeFF',
       'https://app.example.test/auth/magic/abcdefghijklmnopqrstuvwxyzabcdefghij',
       'https://app.example.test/v1/Jobs/12',
+      'https://app.example.test/settings/privacy?x=1',
     ])
       await post(
         JSON.stringify({
@@ -112,7 +113,12 @@ describe('POST /v1/csp-report (T-804)', () => {
           },
         }),
       );
-    expect(logs.map((l) => l.path)).toEqual(['/u/:id', '/auth/magic/:id', '/:id/:id/:id']);
+    expect(logs.map((l) => l.path)).toEqual([
+      '/u/:id',
+      '/auth/magic/:id',
+      '/:id/:id/:id',
+      '/settings/privacy',
+    ]);
   });
 
   it('answers the same, and counts nothing, for a body that is not a report', async () => {
