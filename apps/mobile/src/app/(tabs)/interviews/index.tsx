@@ -1,5 +1,10 @@
-import { SectionPlaceholder } from '../../../shell/SectionPlaceholder';
+import { InterviewsData } from '../../../interviews/data';
+import { InterviewsScreen } from '../../../interviews/queue-screen';
 
 export default function Screen() {
-  return <SectionPlaceholder slug="interviews" />;
+  return (
+    <InterviewsData>
+      <InterviewsScreen />
+    </InterviewsData>
+  );
 }

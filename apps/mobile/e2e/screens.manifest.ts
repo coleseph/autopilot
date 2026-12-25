@@ -34,4 +34,16 @@ export const SCREENS = [
     scenario: 'insights.unavailable',
     ready: 'insights-failed',
   },
+  {
+    screen: 'interviews',
+    route: '/interviews',
+    scenario: 'interviews.queue',
+    ready: 'interviews-ready',
+  },
+  {
+    screen: 'interviews',
+    route: '/interviews',
+    scenario: 'interviews.empty',
+    ready: 'interviews-empty',
+  },
 ] as const;
