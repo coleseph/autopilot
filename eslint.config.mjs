@@ -213,8 +213,23 @@ export default defineConfig(
   {
     // T-814: unit tests never sleep on the wall clock. Integration, system and browser tests talk to
     // real processes and keep their waits; the allow-list below only shrinks.
-    files: ['**/*.test.ts', '**/*.test.tsx'],
-    ignores: ['**/*.int.test.ts', '**/*.system.test.ts', '**/*.e2e.test.ts', '**/e2e/**'],
+    // Shared helpers that unit tests import are held to the same rule (T-814 part 2), so a sleep
+    // cannot move out of a test file into the helper it calls.
+    files: [
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      '**/__tests__/**/*.ts',
+      '**/test/**/*.ts',
+      '**/testing.ts',
+      '**/testing/**/*.ts',
+    ],
+    ignores: [
+      '**/*.int.test.ts',
+      '**/*.system.test.ts',
+      '**/*.e2e.test.ts',
+      '**/e2e/**',
+      'tools/system-test/**',
+    ],
     rules: { 'autopilot/no-test-sleep': 'error' },
   },
 );
