@@ -4,7 +4,7 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p plugins/tsconfig.json",
     "test": "jest --passWithNoTests",
     "export:check": "EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 expo export --platform android --output-dir /tmp/autopilot-mobile-export",
     "screens": "tsx ../../tools/mobile-test/screens/run.ts"
@@ -41,6 +41,7 @@
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/react": "^19.2.0",
+    "babel-preset-expo": "~58.0.32",
     "jest": "^30.0.0",
     "jest-expo": "~58.0.18",
     "react-dom": "19.3.0",
