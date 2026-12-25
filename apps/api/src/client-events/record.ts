@@ -7,7 +7,7 @@ import { AppError, routes, type ClientEvent } from '@autopilot/contracts';
 import { defineCounter, defineHistogram } from '@autopilot/observability';
 import type { Logger } from '../deps';
 
-export const mobileSessions = defineCounter({
+const mobileSessions = defineCounter({
   name: 'mobile.sessions',
   description: 'Phone app sessions started, from app.start scaled by its sample rate',
   unit: '1',
@@ -15,7 +15,7 @@ export const mobileSessions = defineCounter({
   rollups: [['platform']],
 });
 
-export const mobileCrashes = defineCounter({
+const mobileCrashes = defineCounter({
   name: 'mobile.crashes',
   description: 'Phone app JavaScript crashes by kind; js_fatal feeds the crash-free sessions SLO',
   unit: '1',
@@ -23,7 +23,7 @@ export const mobileCrashes = defineCounter({
   rollups: [['platform', 'crash_kind']],
 });
 
-export const mobileColdStart = defineHistogram({
+const mobileColdStart = defineHistogram({
   name: 'mobile.cold_start',
   description: 'Phone app cold start time, sampled 1 in 10',
   unit: 'ms',
@@ -31,14 +31,14 @@ export const mobileColdStart = defineHistogram({
   boundaries: [250, 500, 1000, 1500, 2000, 3000, 4000, 6000, 10000, 20000],
 });
 
-export const mobileScreenSlow = defineCounter({
+const mobileScreenSlow = defineCounter({
   name: 'mobile.screen_slow',
   description: 'Phone screens that took 500 ms or more to render, scaled by the sample rate',
   unit: '1',
   attributes: ['platform', 'screen'],
 });
 
-export const mobileCallFailed = defineCounter({
+const mobileCallFailed = defineCounter({
   name: 'mobile.call_failed',
   description: 'API calls the phone saw fail, by route and status class (network: no response)',
   unit: '1',
@@ -50,7 +50,7 @@ function statusClass(status: number): string {
 }
 
 /** Records one event's metrics. */
-export function recordClientEvent(ev: ClientEvent): void {
+function recordClientEvent(ev: ClientEvent): void {
   const platform = ev.platform;
   switch (ev.name) {
     case 'app.start':
@@ -74,7 +74,7 @@ export function recordClientEvent(ev: ClientEvent): void {
 }
 
 /** The event's fields for its log line: the event as sent, frames as [bundle, line, column]. */
-export function clientEventLogFields(ev: ClientEvent): Record<string, unknown> {
+function clientEventLogFields(ev: ClientEvent): Record<string, unknown> {
   const common = {
     event: 'client.event',
     clientEvent: ev.name,
@@ -116,7 +116,7 @@ export function clientEventLogFields(ev: ClientEvent): Record<string, unknown> {
  * The contract checks a route id's shape only (the route table imports it); a `call.failed` that
  * names a route outside the table refuses the whole batch, before anything is recorded (AC 1).
  */
-export function unknownRoutes(events: readonly ClientEvent[]): { path: string; code: string }[] {
+function unknownRoutes(events: readonly ClientEvent[]): { path: string; code: string }[] {
   return events.flatMap((ev, i) =>
     ev.name === 'call.failed' && !Object.hasOwn(routes, ev.route)
       ? [{ path: `events.${String(i)}.route`, code: 'invalid_value' }]
