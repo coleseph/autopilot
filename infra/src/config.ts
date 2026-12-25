@@ -125,6 +125,8 @@ export const RETENTION = {
    * locked copy is never shorter than the table it protects.
    */
   auditExportDays: 1095,
+  /** T-936 D7: a release's symbols outlive its store life (a year) with margin. */
+  mobileSymbolsDays: 400,
 } as const;
 
 const US_REGIONS = new Set(['us-east-1', 'us-east-2', 'us-west-1', 'us-west-2']);

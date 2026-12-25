@@ -1,4 +1,4 @@
-import { Duration, Stack, type StackProps } from 'aws-cdk-lib';
+import { Aws, Duration, Stack, type StackProps } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type { Construct } from 'constructs';
 import { GITHUB_REPO, type EnvConfig } from '../config.js';
@@ -9,6 +9,8 @@ import {
   migrateExecutionRoleName,
   migrateFamily,
   migrateLogGroupName,
+  MOBILE_SYMBOLS_PREFIX,
+  mobileSymbolsBucketName,
   platformStackName,
 } from '../names.js';
 import { taskRoleName } from '../org-guardrails.js';
@@ -85,7 +87,36 @@ export class CiStack extends Stack {
     // platform role carries; ECS's infrastructure role is the only reader).
     ServiceConnectTls.denySecretRead(this, 'DenyServiceConnectTlsKeys', this.deployRole);
     this.grantPipeline(config.name);
+    this.grantSymbolsUpload(config.name);
     if (props.promoteFrom !== undefined) this.grantPromotion(props.promoteFrom);
+  }
+
+  /**
+   * T-936 D7: the release workflow (T-939) uploads a build's symbols under `symbols/<buildId>/`.
+   * Put only: no read, list or delete, and the key is usable only through S3 for this bucket.
+   */
+  private grantSymbolsUpload(env: string): void {
+    const bucketArn = `arn:aws:s3:::${mobileSymbolsBucketName(env, this.account || Aws.ACCOUNT_ID)}`;
+    this.deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'MobileSymbolsPut',
+        actions: ['s3:PutObject'],
+        resources: [`${bucketArn}/${MOBILE_SYMBOLS_PREFIX}*`],
+      }),
+    );
+    this.deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'MobileSymbolsEncrypt',
+        actions: ['kms:GenerateDataKey'],
+        resources: [`arn:aws:kms:${this.region}:${this.account}:key/*`],
+        conditions: {
+          StringEquals: {
+            'kms:ViaService': `s3.${this.region}.amazonaws.com`,
+            'kms:EncryptionContext:aws:s3:arn': bucketArn,
+          },
+        },
+      }),
+    );
   }
 
   /**

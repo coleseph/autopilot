@@ -13,3 +13,8 @@ export const deployParameterPrefix = (env: string): string => `/autopilot/${env}
 
 /** Name of an environment's GitHub OIDC deploy role (also named in the previous registry's pull policy). */
 export const deployRoleName = (env: string): string => `autopilot-${env}-github-deploy`;
+/** T-936 D7: the phone app's private symbols (source maps, dSYMs, R8 mappings). Named so CI can grant it. */
+export const mobileSymbolsBucketName = (env: string, account: string): string =>
+  `autopilot-${env}-mobile-symbols-${account}`;
+/** The only prefix the deploy role may write under: `symbols/<buildId>/...`. */
+export const MOBILE_SYMBOLS_PREFIX = 'symbols/';
