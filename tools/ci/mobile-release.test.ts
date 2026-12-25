@@ -55,6 +55,11 @@ describe('who can start a release (T-939, AC 1)', () => {
     );
     expect(verify).toContain('bash tools/ci/mobile-release-verify.sh "$TAG" "$SHA"');
     expect(verify).toContain('bash tools/ci/mobile-release-verify.sh --dry-run');
+    // A missing environment would be created unprotected on first use, so verify refuses first.
+    expect(verify).toContain('bash tools/ci/mobile-env-check.sh mobile-release');
+    expect(verify.indexOf('release-env.ts "$TAG"')).toBeLessThan(
+      verify.indexOf('git fetch --force'),
+    );
     expect(verify).toContain('git fetch --force --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"');
   });
 

@@ -40,6 +40,7 @@ jobs:
     permissions:
       contents: read
       checks: read
+      actions: read
     outputs:
       release: ${{ steps.mode.outputs.release }}
       ios: ${{ steps.mode.outputs.ios }}
@@ -50,7 +51,7 @@ jobs:
         with:
           egress-policy: block
           allowed-endpoints: >-
-            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 release-assets.githubusercontent.com:443 raw.githubusercontent.com:443
       - id: mode
         # A called workflow sees its caller's event, so only a tag push can be a release.
         env:
@@ -73,6 +74,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      # Node 22 runs the TypeScript helpers with --experimental-strip-types; no packages are installed.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
       - id: verify
         env:
           RELEASE: ${{ steps.mode.outputs.release }}
@@ -82,9 +87,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$RELEASE" = "true" ]; then
-            # actions/checkout can leave a lightweight copy of the pushed tag; take the real one.
+            # The name first, then the real tag: actions/checkout can leave a lightweight copy.
+            node --experimental-strip-types --no-warnings apps/mobile/scripts/release-env.ts "$TAG" > /dev/null
             git fetch --force --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
             bash tools/ci/mobile-release-verify.sh "$TAG" "$SHA" >> "$GITHUB_OUTPUT"
+            # GitHub creates a missing environment with no protection on first use (D1, D6).
+            bash tools/ci/mobile-env-check.sh mobile-release
           else
             bash tools/ci/mobile-release-verify.sh --dry-run >> "$GITHUB_OUTPUT"
           fi

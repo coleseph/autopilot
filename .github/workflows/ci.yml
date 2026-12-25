@@ -586,6 +586,7 @@ jobs:
     permissions:
       contents: read
       checks: read
+      actions: read
     with:
       release: false
       ios: false
