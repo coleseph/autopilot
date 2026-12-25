@@ -15,6 +15,7 @@ cole's bar: every piece of code is testable, traceable, secure, fast and efficie
 - LLM routes are tested in **replay** mode with recorded responses; golden tests assert schema validity, provenance and banned phrases. A separate nightly **eval** job runs live calls on small datasets with cost caps and posts scores.
 - No test may reach the public internet. CI runs with egress blocked except package registries.
 - Every bug fix lands with a failing test first.
+- Test order: a unit test never depends on another test. In an integration file (`*.int.test.ts`) a test may build on the tests before it in the same file (a story over one database), but never on another file. The nightly shuffled runs check both: unit tests in a random order, integration files in a random order with each file's tests in order (T-814 AC 3).
 
 ## 3. Traceability
 - Every request, job and workflow step carries a trace id (OpenTelemetry). `application_events`, `llm_calls`, `audit_events` and `attempt_traces` store it, so one application can be replayed end to end: which job version, which match score and policy version, which prompt version, which facts, which fields, which screenshots.

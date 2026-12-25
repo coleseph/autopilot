@@ -1007,7 +1007,7 @@ goes up (`tools/plan/trace-baseline.json`).
 | --- | --- | --- |
 | T-814 AC 1 | No setTimeout-based sleep in unit tests outside the allow-list (lint) | `tools/eslint/no-test-sleep.test.ts` no-test-sleep: no real-time sleep in a unit test (T-814 AC 1) |
 | T-814 AC 2 | Unit wall time drops by at least 25% on the CI runner, integration by at least 40% | manual: A wall-time drop is measured, not asserted: the unit and integration job durations on the CI runner before an… |
-| T-814 AC 3 | Three shuffled runs are green on main before the change is merged | manual: Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body… |
+| T-814 AC 3 | Three shuffled runs are green on main before the change is merged (design decision 2026-12-24: unit tests shuffled one by one, integration… | manual: Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body… |
 | T-814 AC 4 | The flake job reports a planted order-dependent test | `tools/flake/report.test.ts` flake reporter > names the planted order-dependent test from real shuffled runs, and only it (T-814 AC 4) |
 
 ## T-815 Previous release runs on the new schema (wave 8)
@@ -1022,15 +1022,15 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-816 AC 1 | Mutation score for each listed module is recorded in the repo and enforced as a floor | **untraced** |
-| T-816 AC 2 | Every surviving mutant is either killed by a new test or listed with a reason | **untraced** |
-| T-816 AC 3 | The PR job runs only for changed carrier files and finishes in under 10 minutes | **untraced** |
+| T-816 AC 1 | Mutation score for each listed module is recorded in the repo and enforced as a floor | `tools/mutation/run.test.ts` floors only ratchet (T-816 AC 1, 2) > fails a lowered or removed floor unless the override label is on<br>`tools/mutation/run.test.ts` floors only ratchet (T-816 AC 1, 2) > fails a new survivor when the module source did not change<br>`tools/mutation/run.test.ts` mutation run checks (T-816) > fails a score under the floor and a missing floor (T-816 AC 1) |
+| T-816 AC 2 | Every surviving mutant is either killed by a new test or listed with a reason | `tools/mutation/run.test.ts` floors only ratchet (T-816 AC 1, 2) > fails a lowered or removed floor unless the override label is on<br>`tools/mutation/run.test.ts` floors only ratchet (T-816 AC 1, 2) > fails a new survivor when the module source did not change<br>`tools/mutation/run.test.ts` mutation run checks (T-816) > fails a stale explanation once the mutant is killed (T-816 AC 2)<br>and 1 more |
+| T-816 AC 3 | The PR job runs only for changed carrier files and finishes in under 10 minutes | `tools/ci/ci-gate.test.ts` ci-ok needs list > calls mutation testing as a reusable workflow whose gate job passes when no module changed…<br>`tools/mutation/run.test.ts` mutation run checks (T-816) > selects only modules whose source or guarding tests changed (T-816 AC 3) |
 
 ## T-817 The web tier logs, traces and alarms (wave 8)
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-817 AC 1 | A thrown server error produces one structured log line with digest and trace id and no S2 or S3 value (test with a planted secret in the er… | `apps/web/e2e/observability.test.ts` one trace id per request > T-817 AC 1: the error line and the API call of the same request share one trace id…<br>`apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 1 and 2: a thrown error is one structured line with a digest a…<br>`apps/web/src/lib/request-error.test.ts` onRequestError line (T-817) > T-817 AC 1: keeps the caller trace id, an API error code (never its message) an…<br>and 4 more |
+| T-817 AC 1 | A thrown server error produces one structured log line with digest and trace id and no S2 or S3 value (test with a planted secret in the er… | `apps/web/e2e/observability.test.ts` client error beacon in a production build > T-817 AC 1: logs the error class and the route, nothing else, and…<br>`apps/web/e2e/observability.test.ts` one trace id per request > T-817 AC 1: the error line and the API call of the same request share one trace id…<br>`apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 1 and 2: a thrown error is one structured line with a digest a…<br>and 8 more |
 | T-817 AC 2 | The digest a user sees finds that line | `apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 1 and 2: a thrown error is one structured line with a digest a… |
 | T-817 AC 3 | Web 5xx and error-rate alarms exist in infra and are covered by the alarm tests | `infra/test/slo-alarms.test.ts` T-718 SLO alarms and dashboard > T-817 AC 3: has the web error-rate alarm on errors over requests, quiet peri… |
 | T-817 AC 4 | No raw console output from the web server in a production build (test) | `apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 4: every line the server writes after it starts is structured<br>`apps/web/src/lib/request-error.test.ts` console output (T-817) > T-817 AC 4: console calls become structured lines without their text |

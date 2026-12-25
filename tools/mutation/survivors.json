@@ -1,0 +1,926 @@
+{
+  "api-authz": [
+    {
+      "file": "apps/api/src/routing/authz.ts",
+      "mutator": "ConditionalExpression",
+      "original": "policy.kind === 'authenticated' || policy.kind === 'owner'",
+      "reason": "Equivalent: enforceAuthn returns or throws for public and system policies before audiencesOf runs, so it only ever sees policies that carry audiences.",
+      "replacement": "true"
+    },
+    {
+      "file": "apps/api/src/routing/authz.ts",
+      "mutator": "OptionalChaining",
+      "original": "audiencesOf(auth)?.includes",
+      "reason": "Equivalent: enforceAuthn returns or throws for public and system policies before audiencesOf runs, so it only ever sees policies that carry audiences.",
+      "replacement": "audiencesOf(auth).includes"
+    },
+    {
+      "file": "apps/api/src/routing/authz.ts",
+      "mutator": "ConditionalExpression",
+      "original": "t !== undefined",
+      "reason": "Equivalent: nowSeconds - undefined is NaN and NaN <= max is false, so the explicit undefined check gives the same answer.",
+      "replacement": "true"
+    }
+  ],
+  "api-routing": [
+    {
+      "file": "apps/api/src/routing/defineRoute.ts",
+      "mutator": "StringLiteral",
+      "original": "''",
+      "reason": "Equivalent: registration requires idParam in the strict params schema, so the parsed params always carry it and the `?? ''` default never applies.",
+      "replacement": "\"Stryker was here!\""
+    },
+    {
+      "file": "apps/api/src/routing/defineRoute.ts",
+      "mutator": "BooleanLiteral",
+      "original": "false",
+      "reason": "Equivalent: registration refuses an owner route without an ownership function, so impl.ownership is always defined on this path.",
+      "replacement": "true"
+    },
+    {
+      "file": "apps/api/src/routing/defineRoute.ts",
+      "mutator": "ConditionalExpression",
+      "original": "principal && contract.auth.kind !== 'public'",
+      "reason": "Equivalent: a non-public route never reaches dispatch without a principal (enforceAuthn throws first), and a public externalIo route runs the handler with tx null on either branch.",
+      "replacement": "true"
+    },
+    {
+      "file": "apps/api/src/routing/defineRoute.ts",
+      "mutator": "ConditionalExpression",
+      "original": "contract.auth.kind !== 'public'",
+      "reason": "Equivalent: a non-public route never reaches dispatch without a principal (enforceAuthn throws first), and a public externalIo route runs the handler with tx null on either branch.",
+      "replacement": "true"
+    },
+    {
+      "file": "apps/api/src/routing/defineRoute.ts",
+      "mutator": "LogicalOperator",
+      "original": "principal && contract.auth.kind !== 'public'",
+      "reason": "Equivalent: a non-public route never reaches dispatch without a principal (enforceAuthn throws first), and a public externalIo route runs the handler with tx null on either branch.",
+      "replacement": "principal || contract.auth.kind !== 'public'"
+    },
+    {
+      "file": "apps/api/src/routing/defineRoute.ts",
+      "mutator": "StringLiteral",
+      "original": "'public'",
+      "reason": "Equivalent: a non-public route never reaches dispatch without a principal (enforceAuthn throws first), and a public externalIo route runs the handler with tx null on either branch.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "apps/api/src/routing/defineRoute.ts",
+      "mutator": "OptionalChaining",
+      "original": "impl.ownership?.(tx, principal, id)",
+      "reason": "Equivalent: registration refuses an owner route without an ownership function, so impl.ownership is always defined on this path.",
+      "replacement": "impl.ownership(tx, principal, id)"
+    },
+    {
+      "file": "apps/api/src/routing/defineRoute.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof csrf === 'string'",
+      "reason": "Equivalent under Node: the HTTP parser joins a repeated custom header into one string, so these headers are never arrays when they reach the route.",
+      "replacement": "true"
+    },
+    {
+      "file": "apps/api/src/routing/defineRoute.ts",
+      "mutator": "StringLiteral",
+      "original": "'audit failed'",
+      "reason": "Log message text only: the test logger records the fields (traceId, err), which are asserted; the message string is not part of any contract.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "apps/api/src/routing/defineRoute.ts",
+      "mutator": "CallExpression",
+      "original": "child.removeAllContentTypeParsers();",
+      "reason": "Fastify answers 415 for a content type with no parser even when the defaults remain, because the encapsulated child overrides application/json; removing the reset changes no response we can observe.",
+      "replacement": ";"
+    },
+    {
+      "file": "apps/api/src/routing/defineRoute.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof v === 'string'",
+      "reason": "Equivalent under Node: the HTTP parser joins a repeated custom header into one string, so these headers are never arrays when they reach the route.",
+      "replacement": "true"
+    }
+  ],
+  "crypto": [
+    {
+      "file": "packages/crypto/src/objects.ts",
+      "mutator": "StringLiteral",
+      "original": "''",
+      "reason": "Equivalent: fileId comes from a four-part split of the key, so it is always a string and the `?? ''` default never applies.",
+      "replacement": "\"Stryker was here!\""
+    },
+    {
+      "file": "packages/crypto/src/credentials.ts",
+      "mutator": "StringLiteral",
+      "original": "'utf8'",
+      "reason": "Equivalent: Buffer.from(string) defaults to UTF-8, so dropping the explicit encoding changes nothing.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/crypto/src/import-key.ts",
+      "mutator": "ConditionalExpression",
+      "original": "ciphertext.length > 3",
+      "reason": "Equivalent: indexing past the end of a Uint8Array gives undefined, which never equals the staging algorithm id, so the length guard only short-circuits.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/crypto/src/import-key.ts",
+      "mutator": "EqualityOperator",
+      "original": "ciphertext.length > 3",
+      "reason": "Equivalent: indexing past the end of a Uint8Array gives undefined, which never equals the staging algorithm id, so the length guard only short-circuits.",
+      "replacement": "ciphertext.length >= 3"
+    },
+    {
+      "file": "packages/crypto/src/keyring.ts",
+      "mutator": "ConditionalExpression",
+      "original": "hit",
+      "reason": "Equivalent: every entry has the same TTL, so an expired entry is also the oldest one and load() replaces it either way; the explicit evict only keeps insertion order tidy.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/crypto/src/keyring.ts",
+      "mutator": "ConditionalExpression",
+      "original": "hit",
+      "reason": "Equivalent: every entry has the same TTL, so an expired entry is also the oldest one and load() replaces it either way; the explicit evict only keeps insertion order tidy.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/crypto/src/keyring.ts",
+      "mutator": "CallExpression",
+      "original": "this.evict(userId);",
+      "reason": "Equivalent: every entry has the same TTL, so an expired entry is also the oldest one and load() replaces it either way; the explicit evict only keeps insertion order tidy.",
+      "replacement": ";"
+    },
+    {
+      "file": "packages/crypto/src/keyring.ts",
+      "mutator": "ConditionalExpression",
+      "original": "oldest !== undefined",
+      "reason": "Equivalent: the branch runs only when the cache holds at least maxEntries (>= 1) keys, so the oldest key is never undefined; evict(undefined) would be a no-op anyway.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/crypto/src/local-kms.ts",
+      "mutator": "StringLiteral",
+      "original": "'utf8'",
+      "reason": "Equivalent: Buffer.from(string) defaults to UTF-8, so dropping the explicit encoding changes nothing.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/crypto/src/local-kms.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{ authTagLength: 16 }",
+      "reason": "Equivalent: decrypt always slices exactly 16 tag bytes, so a short tag can never reach setAuthTag and the explicit authTagLength cannot change the result (test-only emulator).",
+      "replacement": "{}"
+    },
+    {
+      "file": "packages/crypto/src/user-key.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof plaintext === 'string'",
+      "reason": "Equivalent: Buffer.from(bytes) copies the same bytes and cipher.update(string) encodes UTF-8 by default, so both branches and an empty encoding name give identical ciphertext input.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/crypto/src/user-key.ts",
+      "mutator": "EqualityOperator",
+      "original": "typeof plaintext === 'string'",
+      "reason": "Equivalent: Buffer.from(bytes) copies the same bytes and cipher.update(string) encodes UTF-8 by default, so both branches and an empty encoding name give identical ciphertext input.",
+      "replacement": "typeof plaintext !== 'string'"
+    },
+    {
+      "file": "packages/crypto/src/user-key.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof plaintext === 'string'",
+      "reason": "Equivalent: Buffer.from(bytes) copies the same bytes and cipher.update(string) encodes UTF-8 by default, so both branches and an empty encoding name give identical ciphertext input.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/crypto/src/user-key.ts",
+      "mutator": "StringLiteral",
+      "original": "'string'",
+      "reason": "Equivalent: Buffer.from(bytes) copies the same bytes and cipher.update(string) encodes UTF-8 by default, so both branches and an empty encoding name give identical ciphertext input.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/crypto/src/user-key.ts",
+      "mutator": "StringLiteral",
+      "original": "'utf8'",
+      "reason": "Equivalent: Buffer.from(bytes) copies the same bytes and cipher.update(string) encodes UTF-8 by default, so both branches and an empty encoding name give identical ciphertext input.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/crypto/src/user-key.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{\n        authTagLength: TAG_BYTES,\n      }",
+      "reason": "Equivalent: decrypt always slices exactly TAG_BYTES (16) of tag, so a truncated tag never reaches setAuthTag; authTagLength is kept as defence in depth.",
+      "replacement": "{}"
+    },
+    {
+      "file": "packages/crypto/src/user-key.ts",
+      "mutator": "BlockStatement",
+      "original": "{\n      derived.fill(0);\n    }",
+      "reason": "Not observable from outside: zeroing the derived HMAC key is memory hygiene (it is a local Buffer that is never returned); no test can read it.",
+      "replacement": "{}"
+    },
+    {
+      "file": "packages/crypto/src/user-key.ts",
+      "mutator": "CallExpression",
+      "original": "derived.fill(0);",
+      "reason": "Not observable from outside: zeroing the derived HMAC key is memory hygiene (it is a local Buffer that is never returned); no test can read it.",
+      "replacement": ";"
+    },
+    {
+      "file": "packages/crypto/src/user-key.ts",
+      "mutator": "CallExpression",
+      "original": "this.#key.fill(0);",
+      "reason": "Not observable from outside: the key bytes are a private field and the destroyed flag already refuses every use; zeroing is memory hygiene against heap dumps.",
+      "replacement": ";"
+    }
+  ],
+  "policy": [
+    {
+      "file": "packages/core/src/policy/lane.ts",
+      "mutator": "ConditionalExpression",
+      "original": "i.ats.kind !== null",
+      "reason": "Equivalent: the ATS Sets hold kind strings only, so Set.has(null) is false and the explicit null check never changes the result.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/core/src/policy/lane.ts",
+      "mutator": "ConditionalExpression",
+      "original": "i.ats.kind === null",
+      "reason": "Equivalent: the ATS Sets hold kind strings only, so Set.has(null) is false and the explicit null check never changes the result.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/policy/lane.ts",
+      "mutator": "ConditionalExpression",
+      "original": "!parsed.success",
+      "reason": "Equivalent: with the check removed, reading parsed.data of a failed parse throws and the surrounding catch returns the same FAIL_CLOSED decision.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/policy/lane.ts",
+      "mutator": "EqualityOperator",
+      "original": "RANK[a] <= RANK[b]",
+      "reason": "Equivalent: when RANK[a] equals RANK[b] then a and b are the same lane, so returning either is identical.",
+      "replacement": "RANK[a] < RANK[b]"
+    }
+  ],
+  "provenance": [
+    {
+      "file": "packages/core/src/provenance/assemble.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "reason": "Equivalent: assembleTailoredResume looks the role up in the selection it was given, so `selected` is always defined for a section and the `?.`/`?? []` defaults never apply.",
+      "replacement": "[\"Stryker was here\"]"
+    },
+    {
+      "file": "packages/core/src/provenance/assemble.ts",
+      "mutator": "OptionalChaining",
+      "original": "selected?.facts",
+      "reason": "Equivalent: assembleTailoredResume looks the role up in the selection it was given, so `selected` is always defined for a section and the `?.`/`?? []` defaults never apply.",
+      "replacement": "selected.facts"
+    },
+    {
+      "file": "packages/core/src/provenance/assemble.ts",
+      "mutator": "StringLiteral",
+      "original": "'fallback'",
+      "reason": "Equivalent: fallbackBullets only reads whether any issue blocks; the path label is never returned or shown.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/core/src/provenance/assemble.ts",
+      "mutator": "ConditionalExpression",
+      "original": "i.severity === 'block'",
+      "reason": "Equivalent: a fallback bullet is a fact's own text citing only that fact, and fallbackBullets passes no voice rules, so the only warning (claim_drift) cannot occur; any issue there is a blocking one.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/core/src/provenance/assemble.ts",
+      "mutator": "MethodExpression",
+      "original": "s.trim().toLowerCase()",
+      "reason": "Equivalent: the key only deduplicates skills case-insensitively; upper- and lower-casing give the same equivalence classes, and the shown text is s.trim().",
+      "replacement": "s.trim().toUpperCase()"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "StringLiteral",
+      "original": "''",
+      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
+      "replacement": "\"Stryker was here!\""
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "MethodExpression",
+      "original": "normalizeLoose(s)\n    .split(/[^\\p{L}\\p{N}-]+/u)\n    .filter((w) => w !== '')",
+      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
+      "replacement": "normalizeLoose(s).split(/[^\\p{L}\\p{N}-]+/u)"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "Regex",
+      "original": "/[^\\p{L}\\p{N}-]+/u",
+      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
+      "replacement": "/[^\\p{L}\\p{N}-]/u"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "ConditionalExpression",
+      "original": "w !== ''",
+      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "EqualityOperator",
+      "original": "i + 1 < words.length",
+      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
+      "replacement": "i + 1 <= words.length"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "ArithmeticOperator",
+      "original": "i + 1",
+      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
+      "replacement": "i - 1"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "ConditionalExpression",
+      "original": "f.metricValue === undefined",
+      "reason": "Equivalent: an undefined metric or a placeholder string gives NaN in Math.abs(k - n), which never matches a number. The null case is pinned by 'zero with a null metric'.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "EqualityOperator",
+      "original": "Math.abs(k - n) < 1e-9",
+      "reason": "Equivalent in practice: numbers in a claim and a fact are parsed from the same decimal text, so they are either equal or differ by far more than 1e-9.",
+      "replacement": "Math.abs(k - n) <= 1e-9"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "reason": "Equivalent: an undefined metric or a placeholder string gives NaN in Math.abs(k - n), which never matches a number. The null case is pinned by 'zero with a null metric'.",
+      "replacement": "[\"Stryker was here\"]"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "Regex",
+      "original": "/^[A-Z][A-Z0-9&]+s?$/u",
+      "reason": "Reviewed limit: these acronym variants differ only for mixed-case tokens (for example 'LEd'), and only make the checker stricter; the reachable acronym cases are pinned in claims.oracle.test.ts.",
+      "replacement": "/^[A-Z][A-Z0-9&]+s?/u"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "Regex",
+      "original": "/^\\p{L}[\\p{L}\\p{N}-]*\\.\\p{L}[\\p{L}\\p{N}.-]*$/u",
+      "reason": "Reviewed limit: these dotted-name variants differ only for tokens with a character outside the name class after the dot, which trimming at the token edges makes rare; the pinned cases (vue.js, example.com, web3.js, lib.v2) behave the same.",
+      "replacement": "/^\\p{L}[\\p{L}\\p{N}-]*\\.\\p{L}[\\p{L}\\p{N}.-]*/u"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "Regex",
+      "original": "/[^\\p{L}\\p{N}.&'-]+/u",
+      "reason": "Equivalent: the variant without + only adds empty tokens, which are skipped as known (word === '') and keep the sentence state.",
+      "replacement": "/[^\\p{L}\\p{N}.&'-]/u"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "ConditionalExpression",
+      "original": "c === \"'\"",
+      "reason": "Reviewed limit: a support token ending in an apostrophe (a plural possessive such as teams') is the only input where this trim matters; the dot trim is pinned by 'name a fact ends a sentence with'.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "StringLiteral",
+      "original": "\"'\"",
+      "reason": "Reviewed limit: a support token ending in an apostrophe (a plural possessive such as teams') is the only input where this trim matters; the dot trim is pinned by 'name a fact ends a sentence with'.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "ConditionalExpression",
+      "original": "c === '-'",
+      "reason": "Reviewed limit: a support token ending in an apostrophe (a plural possessive such as teams') is the only input where this trim matters; the dot trim is pinned by 'name a fact ends a sentence with'.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "StringLiteral",
+      "original": "'-'",
+      "reason": "Reviewed limit: a support token ending in an apostrophe (a plural possessive such as teams') is the only input where this trim matters; the dot trim is pinned by 'name a fact ends a sentence with'.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "Regex",
+      "original": "/\\s+/u",
+      "reason": "Equivalent: the variant without + only adds empty tokens, which are skipped as known (word === '') and keep the sentence state.",
+      "replacement": "/\\s/u"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "ConditionalExpression",
+      "original": "raw === ''",
+      "reason": "Equivalent: the claim text is trimmed and split on runs of whitespace, so no token is empty and the raw === '' branch is never taken.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "ConditionalExpression",
+      "original": "word === ''",
+      "reason": "Equivalent: an empty word (a token of punctuation only) fails every name rule in isUnsupportedName, so counting it as unknown changes nothing.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "ConditionalExpression",
+      "original": "words.size === 0",
+      "reason": "Equivalent: with no content words extra is 0, so ratio is never read past the extra > 3 guard; the other drift boundaries are pinned.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "ConditionalExpression",
+      "original": "e !== ''",
+      "reason": "Equivalent: an empty entity is filtered before use, and empty split tokens are never past-tense or working words.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "MethodExpression",
+      "original": "lower.split(/[^\\p{L}]+/u).filter((w) => w !== '')",
+      "reason": "Equivalent: an empty entity is filtered before use, and empty split tokens are never past-tense or working words.",
+      "replacement": "lower.split(/[^\\p{L}]+/u)"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "Regex",
+      "original": "/[^\\p{L}]+/u",
+      "reason": "Equivalent: an empty entity is filtered before use, and empty split tokens are never past-tense or working words.",
+      "replacement": "/[^\\p{L}]/u"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "ConditionalExpression",
+      "original": "detail === undefined",
+      "reason": "Equivalent: an issue with detail: undefined equals one without detail for every consumer (deep equality and the reports ignore undefined fields).",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "Regex",
+      "original": "/^[\\p{L}\\p{N}]$/u",
+      "reason": "Equivalent: WORD_CHAR only ever tests one character (charAt), so its anchors cannot change the answer.",
+      "replacement": "/[\\p{L}\\p{N}]$/u"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "Regex",
+      "original": "/^[\\p{L}\\p{N}]$/u",
+      "reason": "Equivalent: WORD_CHAR only ever tests one character (charAt), so its anchors cannot change the answer.",
+      "replacement": "/^[\\p{L}\\p{N}]/u"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "Regex",
+      "original": "/[.!?:;]$/u",
+      "reason": "Reviewed limit: the unanchored variant only differs for a token with a dot inside followed by a capitalised common word, which the golden case already blocks for another reason; the mutant is stricter, never looser.",
+      "replacement": "/[.!?:;]/u"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "Regex",
+      "original": "/:\\/\\/|^www\\.|@/u",
+      "reason": "Reviewed limit: without the ^ the check also flags tokens like '1www.x'; the mutant is stricter, and every other www token is a dotted name blocked by the next rule anyway.",
+      "replacement": "/:\\/\\/|www\\.|@/u"
+    },
+    {
+      "file": "packages/core/src/provenance/claims.ts",
+      "mutator": "StringLiteral",
+      "original": "'joined'",
+      "reason": "Equivalent: 'joined' also ends in -ed with more than four letters, so the past-tense rule already treats it as history.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/core/src/provenance/select.ts",
+      "mutator": "StringLiteral",
+      "original": "''",
+      "reason": "Equivalent for ordering: recency compares ISO dates as strings, and a missing date sorts first both as '' and as a placeholder, because every caller passes either both or neither; the separator only joins the parts.",
+      "replacement": "\"Stryker was here!\""
+    },
+    {
+      "file": "packages/core/src/provenance/select.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "reason": "Equivalent: the mutant's placeholder string (\"Stryker was here\") can only match a fact, tool or term spelled exactly that way, which no input does.",
+      "replacement": "[\"Stryker was here\"]"
+    },
+    {
+      "file": "packages/core/src/provenance/select.ts",
+      "mutator": "EqualityOperator",
+      "original": "a.id < b.id",
+      "reason": "Equivalent: fact and role ids are unique, so the comparator's equal-id branch (and `<` versus `<=`) is never reached for two different items; sort order is unchanged.",
+      "replacement": "a.id <= b.id"
+    },
+    {
+      "file": "packages/core/src/provenance/select.ts",
+      "mutator": "EqualityOperator",
+      "original": "a.f.id < b.f.id",
+      "reason": "Equivalent: fact and role ids are unique, so the comparator's equal-id branch (and `<` versus `<=`) is never reached for two different items; sort order is unchanged.",
+      "replacement": "a.f.id <= b.f.id"
+    },
+    {
+      "file": "packages/core/src/provenance/select.ts",
+      "mutator": "ConditionalExpression",
+      "original": "a.f.id > b.f.id",
+      "reason": "Equivalent: fact and role ids are unique, so the comparator's equal-id branch (and `<` versus `<=`) is never reached for two different items; sort order is unchanged.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/core/src/provenance/select.ts",
+      "mutator": "EqualityOperator",
+      "original": "a.f.id > b.f.id",
+      "reason": "Equivalent: fact and role ids are unique, so the comparator's equal-id branch (and `<` versus `<=`) is never reached for two different items; sort order is unchanged.",
+      "replacement": "a.f.id >= b.f.id"
+    },
+    {
+      "file": "packages/core/src/provenance/select.ts",
+      "mutator": "ConditionalExpression",
+      "original": "a.f.id > b.f.id",
+      "reason": "Equivalent: fact and role ids are unique, so the comparator's equal-id branch (and `<` versus `<=`) is never reached for two different items; sort order is unchanged.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/provenance/select.ts",
+      "mutator": "EqualityOperator",
+      "original": "a.f.id > b.f.id",
+      "reason": "Equivalent: fact and role ids are unique, so the comparator's equal-id branch (and `<` versus `<=`) is never reached for two different items; sort order is unchanged.",
+      "replacement": "a.f.id <= b.f.id"
+    },
+    {
+      "file": "packages/core/src/provenance/select.ts",
+      "mutator": "ConditionalExpression",
+      "original": "t !== ''",
+      "reason": "Equivalent through toolInQuotes: it lower-cases and trims both sides itself and answers false for an empty term, so the extra trim/lower-case and the empty-term filter never change the matched set; a null metric is also counted as no metric by scoreFact's caller.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/core/src/provenance/select.ts",
+      "mutator": "StringLiteral",
+      "original": "'1'",
+      "reason": "Equivalent for ordering: recency compares ISO dates as strings, and a missing date sorts first both as '' and as a placeholder, because every caller passes either both or neither; the separator only joins the parts.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/core/src/provenance/select.ts",
+      "mutator": "LogicalOperator",
+      "original": "r.endDate ?? ''",
+      "reason": "Equivalent for ordering: recency compares ISO dates as strings, and a missing date sorts first both as '' and as a placeholder, because every caller passes either both or neither; the separator only joins the parts.",
+      "replacement": "r.endDate && ''"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "MethodExpression",
+      "original": "s.normalize('NFKC').replace(/\\s+/gu, ' ').trim()",
+      "reason": "Equivalent normalisation: clean() already collapses and trims whitespace before tokens() and add() run, and trimEnd/split variants only differ on empty tokens, which the later `!== ''` checks drop; the golden posting-term list is identical.",
+      "replacement": "s.normalize('NFKC').replace(/\\s+/gu, ' ')"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "Regex",
+      "original": "/\\s+/gu",
+      "reason": "Equivalent normalisation: clean() already collapses and trims whitespace before tokens() and add() run, and trimEnd/split variants only differ on empty tokens, which the later `!== ''` checks drop; the golden posting-term list is identical.",
+      "replacement": "/\\s/gu"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "MethodExpression",
+      "original": "s.slice(l.length + 1).trim()",
+      "reason": "Equivalent normalisation: clean() already collapses and trims whitespace before tokens() and add() run, and trimEnd/split variants only differ on empty tokens, which the later `!== ''` checks drop; the golden posting-term list is identical.",
+      "replacement": "s.slice(l.length + 1)"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "MethodExpression",
+      "original": "s\n    .split(/[\\s,;:()]+/u)\n    .map((t) => trimEnd(t, (c) => c === '.' || c === '!' || c === '?'))\n    .filter((t) => t !== '')",
+      "reason": "Equivalent normalisation: clean() already collapses and trims whitespace before tokens() and add() run, and trimEnd/split variants only differ on empty tokens, which the later `!== ''` checks drop; the golden posting-term list is identical.",
+      "replacement": "s.split(/[\\s,;:()]+/u).map(t => trimEnd(t, c => c === '.' || c === '!' || c === '?'))"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "Regex",
+      "original": "/[\\s,;:()]+/u",
+      "reason": "Equivalent normalisation: clean() already collapses and trims whitespace before tokens() and add() run, and trimEnd/split variants only differ on empty tokens, which the later `!== ''` checks drop; the golden posting-term list is identical.",
+      "replacement": "/[\\s,;:()]/u"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "ConditionalExpression",
+      "original": "c === '!'",
+      "reason": "Equivalent normalisation: clean() already collapses and trims whitespace before tokens() and add() run, and trimEnd/split variants only differ on empty tokens, which the later `!== ''` checks drop; the golden posting-term list is identical.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "StringLiteral",
+      "original": "'!'",
+      "reason": "Equivalent normalisation: clean() already collapses and trims whitespace before tokens() and add() run, and trimEnd/split variants only differ on empty tokens, which the later `!== ''` checks drop; the golden posting-term list is identical.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "ConditionalExpression",
+      "original": "t !== ''",
+      "reason": "Equivalent normalisation: clean() already collapses and trims whitespace before tokens() and add() run, and trimEnd/split variants only differ on empty tokens, which the later `!== ''` checks drop; the golden posting-term list is identical.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "StringLiteral",
+      "original": "''",
+      "reason": "Equivalent normalisation: clean() already collapses and trims whitespace before tokens() and add() run, and trimEnd/split variants only differ on empty tokens, which the later `!== ''` checks drop; the golden posting-term list is identical.",
+      "replacement": "\"Stryker was here!\""
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "ConditionalExpression",
+      "original": "c === ','",
+      "reason": "Equivalent normalisation: clean() already collapses and trims whitespace before tokens() and add() run, and trimEnd/split variants only differ on empty tokens, which the later `!== ''` checks drop; the golden posting-term list is identical.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "StringLiteral",
+      "original": "','",
+      "reason": "Equivalent normalisation: clean() already collapses and trims whitespace before tokens() and add() run, and trimEnd/split variants only differ on empty tokens, which the later `!== ''` checks drop; the golden posting-term list is identical.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "MethodExpression",
+      "original": "term.toLowerCase()",
+      "reason": "Equivalent normalisation: clean() already collapses and trims whitespace before tokens() and add() run, and trimEnd/split variants only differ on empty tokens, which the later `!== ''` checks drop; the golden posting-term list is identical.",
+      "replacement": "term.toUpperCase()"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "ConditionalExpression",
+      "original": "term === ''",
+      "reason": "Equivalent normalisation: clean() already collapses and trims whitespace before tokens() and add() run, and trimEnd/split variants only differ on empty tokens, which the later `!== ''` checks drop; the golden posting-term list is identical.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "ConditionalExpression",
+      "original": "words.length > 0",
+      "reason": "Equivalent: tokens() never returns an empty list for a non-empty cleaned text, and a text within MAX_TERM_CHARS always has at most MAX_TERM_WORDS tokens of that size, so the extra conditions only short-circuit.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "EqualityOperator",
+      "original": "words.length > 0",
+      "reason": "Equivalent: tokens() never returns an empty list for a non-empty cleaned text, and a text within MAX_TERM_CHARS always has at most MAX_TERM_WORDS tokens of that size, so the extra conditions only short-circuit.",
+      "replacement": "words.length >= 0"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "ConditionalExpression",
+      "original": "text.length <= MAX_TERM_CHARS",
+      "reason": "Equivalent: tokens() never returns an empty list for a non-empty cleaned text, and a text within MAX_TERM_CHARS always has at most MAX_TERM_WORDS tokens of that size, so the extra conditions only short-circuit.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "ConditionalExpression",
+      "original": "out.length >= MAX_POSTING_TERMS",
+      "reason": "Equivalent: the return value is sliced to MAX_POSTING_TERMS anyway, so breaking early (or one requirement later) only saves work; the cap is pinned in document.oracle.test.ts.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "EqualityOperator",
+      "original": "out.length >= MAX_POSTING_TERMS",
+      "reason": "Equivalent: the return value is sliced to MAX_POSTING_TERMS anyway, so breaking early (or one requirement later) only saves work; the cap is pinned in document.oracle.test.ts.",
+      "replacement": "out.length > MAX_POSTING_TERMS"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "Regex",
+      "original": "/^(?:\\p{Lu}[\\p{L}\\p{N}]*|[\\p{L}\\p{N}]+(?:[+#]|[./][\\p{L}\\p{N}]+)+)$/u",
+      "reason": "Equivalent regex variant: tokens are already split on whitespace and punctuation, so dropping the end anchor or the digit class in the dotted tail accepts no token the original rejects in practice; kept as a reviewed limit.",
+      "replacement": "/^(?:\\p{Lu}[\\p{L}\\p{N}]*|[\\p{L}\\p{N}]+(?:[+#]|[./][\\p{L}\\p{N}]+)+)/u"
+    },
+    {
+      "file": "packages/core/src/provenance/terms.ts",
+      "mutator": "Regex",
+      "original": "/^(?:\\p{Lu}[\\p{L}\\p{N}]*|[\\p{L}\\p{N}]+(?:[+#]|[./][\\p{L}\\p{N}]+)+)$/u",
+      "reason": "Equivalent regex variant: tokens are already split on whitespace and punctuation, so dropping the end anchor or the digit class in the dotted tail accepts no token the original rejects in practice; kept as a reviewed limit.",
+      "replacement": "/^(?:\\p{Lu}[\\p{L}\\p{N}]*|[\\p{L}\\p{N}]+(?:[+#]|[./][\\p{L}\\P{N}]+)+)$/u"
+    },
+    {
+      "file": "packages/core/src/provenance/text.ts",
+      "mutator": "EqualityOperator",
+      "original": "end > 0",
+      "reason": "Equivalent: charAt out of range returns '', which no drop predicate accepts, so the loop stops at the same index.",
+      "replacement": "end >= 0"
+    },
+    {
+      "file": "packages/core/src/provenance/text.ts",
+      "mutator": "EqualityOperator",
+      "original": "start < s.length",
+      "reason": "Equivalent: charAt out of range returns '', which no drop predicate accepts, so the loop stops at the same index.",
+      "replacement": "start <= s.length"
+    },
+    {
+      "file": "packages/core/src/provenance/validate.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "reason": "Equivalent: the mutant's placeholder string (\"Stryker was here\") can only match a fact, tool or term spelled exactly that way, which no input does.",
+      "replacement": "[\"Stryker was here\"]"
+    },
+    {
+      "file": "packages/core/src/provenance/validate.ts",
+      "mutator": "LogicalOperator",
+      "original": "ctx.voice ?? null",
+      "reason": "Equivalent for dropFailingBullets: voice findings are warnings, and passes() only looks for blocking issues.",
+      "replacement": "ctx.voice && null"
+    },
+    {
+      "file": "packages/core/src/provenance/validate.ts",
+      "mutator": "ConditionalExpression",
+      "original": "itemId === undefined",
+      "reason": "Equivalent: checkClaim treats an itemId of undefined exactly like an absent one.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/provenance/validate.ts",
+      "mutator": "StringLiteral",
+      "original": "'summary'",
+      "reason": "Equivalent: passes() returns only whether a blocking issue exists; the path label is never returned.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/core/src/provenance/validate.ts",
+      "mutator": "StringLiteral",
+      "original": "'bullet'",
+      "reason": "Equivalent: passes() returns only whether a blocking issue exists; the path label is never returned.",
+      "replacement": "\"\""
+    }
+  ],
+  "state-machine": [
+    {
+      "file": "packages/core/src/state-machine/transition.ts",
+      "mutator": "ConditionalExpression",
+      "original": "input.resumeTo === undefined",
+      "reason": "Equivalent: Set.has(undefined) is false, so the `=== undefined ||` guard only short-circuits a check that already rejects undefined.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/state-machine/transition.ts",
+      "mutator": "ConditionalExpression",
+      "original": "input.revertTo === undefined",
+      "reason": "Equivalent: Set.has(undefined) is false, so the `=== undefined ||` guard only short-circuits a check that already rejects undefined.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/state-machine/transition.ts",
+      "mutator": "ConditionalExpression",
+      "original": "input.undoTo === undefined",
+      "reason": "Equivalent: Set.has(undefined) is false, so the `=== undefined ||` guard only short-circuits a check that already rejects undefined.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/state-machine/transition.ts",
+      "mutator": "ConditionalExpression",
+      "original": "reason !== null",
+      "reason": "Equivalent: every edge into needs_you requires a reason (checked before effects are built), so reason is never null here.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/core/src/state-machine/transition.ts",
+      "mutator": "ConditionalExpression",
+      "original": "reason === null",
+      "reason": "Equivalent: these Sets hold strings only, so Set.has(null) is false and the `reason !== null` / `reason === null` guard never changes the outcome.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/core/src/state-machine/transition.ts",
+      "mutator": "MethodExpression",
+      "original": "DRAFT_START.eventTo.some((e) => e.event === event && e.to === to)",
+      "reason": "Equivalent while DRAFT_START.eventTo holds one frozen entry: some and every agree on a one-element list. A second draft path (T-810 note above DRAFT_START) makes it killable, and the oracle then fails until a test pins it.",
+      "replacement": "DRAFT_START.eventTo.every(e => e.event === event && e.to === to)"
+    }
+  ],
+  "submit-guard": [
+    {
+      "file": "packages/ats-core/src/guard/egress.ts",
+      "mutator": "StringLiteral",
+      "original": "'block() called for an allowed verdict'",
+      "reason": "Unreachable guard: block() is only ever called with a refused verdict; the throw documents and enforces that contract.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/ats-core/src/guard/egress.ts",
+      "mutator": "StringLiteral",
+      "original": "'GET'",
+      "reason": "Equivalent: nextHopInit always returns an init with a method, so the `?? 'GET'` default never applies.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/ats-core/src/guard/egress.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "reason": "Equivalent: an allowlist entry is compared as an exact host or *.suffix, and the mutant's placeholder string is not a valid host, so no request host can match it; with `&&` the policy gets undefined and checkEgress defaults it to [].",
+      "replacement": "[\"Stryker was here\"]"
+    },
+    {
+      "file": "packages/ats-core/src/guard/egress.ts",
+      "mutator": "ConditionalExpression",
+      "original": "verdict.allowed",
+      "reason": "Unreachable guard: block() is only ever called with a refused verdict; the throw documents and enforces that contract.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/ats-core/src/guard/egress.ts",
+      "mutator": "LogicalOperator",
+      "original": "hopInit.method ?? 'GET'",
+      "reason": "Equivalent: nextHopInit always returns an init with a method, so the `?? 'GET'` default never applies.",
+      "replacement": "hopInit.method && 'GET'"
+    },
+    {
+      "file": "packages/ats-core/src/guard/egress.ts",
+      "mutator": "ConditionalExpression",
+      "original": "value !== null",
+      "reason": "Equivalent: a URL object exposes hostname and protocol with the same values the URL branch reads, so treating it as an options object gives the same effective URL.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/ats-core/src/guard/egress.ts",
+      "mutator": "LogicalOperator",
+      "original": "options.extraAllowedHosts ?? []",
+      "reason": "Equivalent: an allowlist entry is compared as an exact host or *.suffix, and the mutant's placeholder string is not a valid host, so no request host can match it; with `&&` the policy gets undefined and checkEgress defaults it to [].",
+      "replacement": "options.extraAllowedHosts && []"
+    },
+    {
+      "file": "packages/ats-core/src/guard/deployment.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof __AUTOPILOT_BUILD_TARGET__ === 'string'",
+      "reason": "Build-time constant: __AUTOPILOT_BUILD_TARGET__ is only defined by the bundler for extension builds and is absent under Vitest, so both branches resolve to the dev default in tests.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/ats-core/src/guard/deployment.ts",
+      "mutator": "StringLiteral",
+      "original": "'string'",
+      "reason": "Build-time constant: __AUTOPILOT_BUILD_TARGET__ is only defined by the bundler for extension builds and is absent under Vitest, so both branches resolve to the dev default in tests.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/ats-core/src/guard/deployment.ts",
+      "mutator": "EqualityOperator",
+      "original": "typeof process === 'undefined'",
+      "reason": "Browser-only fallback: tests run in Node, where process always exists; the extension build is checked by its own bundle tests.",
+      "replacement": "typeof process !== 'undefined'"
+    },
+    {
+      "file": "packages/ats-core/src/guard/deployment.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof process === 'undefined'",
+      "reason": "Browser-only fallback: tests run in Node, where process always exists; the extension build is checked by its own bundle tests.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/ats-core/src/guard/deployment.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof process === 'undefined'",
+      "reason": "Browser-only fallback: tests run in Node, where process always exists; the extension build is checked by its own bundle tests.",
+      "replacement": "false"
+    },
+    {
+      "file": "packages/ats-core/src/guard/deployment.ts",
+      "mutator": "StringLiteral",
+      "original": "'undefined'",
+      "reason": "Browser-only fallback: tests run in Node, where process always exists; the extension build is checked by its own bundle tests.",
+      "replacement": "\"\""
+    },
+    {
+      "file": "packages/ats-core/src/guard/hosts.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof target === 'string'",
+      "reason": "Equivalent: new URL(url) accepts a URL object and returns an equal URL, so always constructing gives the same host.",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/ats-core/src/guard/hosts.ts",
+      "mutator": "ConditionalExpression",
+      "original": "host !== null",
+      "reason": "Equivalent: FIXTURE_HOSTS holds strings only, so Set.has(null) is false and the null check never changes the result.",
+      "replacement": "true"
+    }
+  ]
+}
