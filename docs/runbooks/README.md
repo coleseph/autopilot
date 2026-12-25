@@ -11,3 +11,4 @@ One per worker or operational procedure.
 - [slo.md](slo.md): the SLOs, the burn-rate and threshold alarms on the EMF metrics, and what to do for each alarm (T-718).
 - [admin-process.md](admin-process.md): the support console process, its variables, break-glass broker, egress and shutdown (T-701).
 - [notify-mail.md](notify-mail.md): sending domain, DNS records, VAPID key pair, the SES sandbox live test, the bounce queue and its alarm (T-717).
+- [native-push.md](native-push.md): how phone push (APNs, FCM) is wired, the `notify.native_push.kill` switch, the egress pin and the audit events (T-934).
