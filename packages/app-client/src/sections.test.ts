@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { approveAction, executeAction, loadAgentActions, rejectAction } from './agents/index.js';
+import { addContact, loadContacts, markContactSuppressed } from './contacts/index.js';
 import { decideInsight, loadInsights } from './insights/index.js';
 import { acceptMatch, loadFeed, loadProfiles, reportJob, skipMatch } from './jobs/index.js';
 import { run } from './run.js';
@@ -120,5 +121,31 @@ describe('Agents through a Call (T-905)', () => {
     });
     expect(await approveAction(refuse('step_up_required'), ID)).toMatchObject({ ok: false });
     expect(await approveAction(refuse('something_else'), ID)).toMatchObject({ ok: false });
+  });
+});
+
+describe('Contacts through a Call (T-905)', () => {
+  it('lists, adds with and without a role, and marks suppressed', async () => {
+    const { api, call } = setup();
+    expect(await loadContacts(call)).toEqual({ ok: true, value: [] });
+    expect(await addContact(call, { name: 'A', email: 'a@example.com' })).toEqual({
+      ok: true,
+      value: 'added',
+    });
+    expect(await addContact(call, { name: 'A', email: 'a@example.com', roleTitle: 'CTO' })).toEqual(
+      {
+        ok: true,
+        value: 'added',
+      },
+    );
+    expect(await markContactSuppressed(call, ID)).toEqual({ ok: true, value: true });
+    expect(api.bodies[0]).not.toContain('roleTitle');
+    expect(api.bodies[1]).toContain('"roleTitle":"CTO"');
+    expect(api.seen).toEqual([
+      'GET /v1/contacts',
+      'POST /v1/contacts',
+      'POST /v1/contacts',
+      'POST /v1/contacts/suppress',
+    ]);
   });
 });
