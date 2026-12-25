@@ -24,6 +24,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # Holds the merge App's key and accepts only runs from main (docs/runbooks/merge-queue.md).
+    environment:
+      name: merge-queue
+      deployment: false
     permissions:
       contents: write # merge pull requests, and keep the merge-train branch
       pull-requests: write # say what a queued pull request still needs
@@ -41,6 +45,17 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
+      # Lands pull requests that change workflows, which the workflow's own token may not. Skipped until
+      # the App is set up: such pull requests then wait for `pnpm merge:next` from a session.
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        if: ${{ vars.MERGE_APP_CLIENT_ID != '' }}
+        with:
+          client-id: ${{ vars.MERGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
       - run: pnpm merge:next
         env:
           GH_TOKEN: ${{ github.token }}
+          MERGE_TOKEN: ${{ steps.app.outputs.token }}

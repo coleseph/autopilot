@@ -10,7 +10,15 @@ Ordering merges, renumbering migrations and rebuilding generated files are done 
    - rebuilds the drizzle snapshot, the lockfile and the traceability matrix when they moved;
    - commits, pushes, and adds the `merge-queue` label.
 2. Leave it. The `merge-queue` workflow runs from main after each finished `ci` run and every ten minutes, and lands what is ready, lowest number first. To start it at once: `gh api -X POST repos/coleseph/autopilot/actions/workflows/merge-queue.yml/dispatches -f ref=main`.
-3. Run step 1 again only when it comments that the branch conflicts with main. Main moving on is not a reason to: the merge train below tests the branch with the new main.
+3. Run step 1 again only when it comments on the pull request that the branch needs it. Main moving on is not a reason to: the merge train below tests the branch with the new main.
+
+Keep a pull request a draft until it is finished. The queue labels an open pull request by itself once the watchdog approved it as it stands. Take the label off to hold one back: the queue does not put it on a second time.
+
+## Conflicts with main
+
+The queue starts the `merge-prep` workflow for an approved pull request that conflicts with main. That runs `merge:prep` on the branch and pushes the result, so no session is needed. An unreviewed one waits, because every push costs a full `ci` run. When a file conflicts that needs a decision, the workflow comments with its name, and the branch waits for a push.
+
+The first job of the workflow runs the branch's code and has a read-only token. The second has the merge App's token, runs main's code, and pushes only commits that add to the branch. Without the App (below) the queue asks for step 1 in a comment instead.
 
 `merge:prep` stops, with the branch as it was, when a file it cannot rebuild conflicts or when the branch changes a migration that is already merged.
 
@@ -22,7 +30,7 @@ A labelled pull request from this repository lands when:
 
 - `ci-ok`, the `CodeQL` job and the code-scanning result (also named `CodeQL`) passed on its head commit;
 - it merges into main without a conflict;
-- the watchdog approved the change as it now stands, when it touches an invariant carrier (doc 09 section 3) or the test lock holds something. Taking main or renumbering a migration keeps the approval; any other edit voids it;
+- the watchdog approved the change as it now stands, when it touches an invariant carrier (doc 09 section 3) or the test lock holds something. Taking main or renumbering a migration keeps the approval; any other edit voids it, also one in `pnpm-lock.yaml`;
 - the second reviewer approved it, when its number is odd, with a comment that starts `Second Opus review: APPROVED at <sha>`. The same rule voids it;
 - neither reviewer's last verdict asks for changes. One reviewer's approval does not lift the other's request;
 - the last finished `ci` run on main passed. The pull request that repairs main carries `fixes-main`, which also puts it first.
@@ -46,7 +54,22 @@ A check that is `missing` makes the pull request wait. Both `CodeQL` checks run 
 
 After landing something, the workflow starts `ci`, `CodeQL` and `setup-cloud` on main, because GitHub does not start push workflows for merges made with a workflow's token.
 
-A workflow's token may not change files under `.github/workflows`. The queue logs those pull requests, and the watchdog lands them with `pnpm merge:next` from a session: the same code and the same checks. When main moved, that starts a train; run it again once the train passed. `pnpm merge:next --dry-run` prints what the queue would do.
+A workflow's own token may not change files under `.github/workflows`, and what it pushes starts no CI. The queue therefore writes as the merge App. Before the App is set up, it logs pull requests that change workflows, and the watchdog lands them with `pnpm merge:next` from a session: the same code and the same checks. `pnpm merge:next --dry-run` prints what the queue would do.
+
+## The merge App (set up by cole, once)
+
+A GitHub App that only this repository uses. Its key can change any code here, workflows included, so it sits in an environment that only runs from `main` can read.
+
+1. Open [the filled-in form](https://github.com/settings/apps/new?name=autopilot-merge-coleseph&url=https%3A%2F%2Fgithub.com%2Fcoleseph%2Fautopilot&public=false&webhook_active=false&contents=write&workflows=write). It asks for two repository permissions, Contents and Workflows, both "Read and write", with the webhook off. Click **Create GitHub App**.
+2. On the App's page, copy the **Client ID**. Then create a private key (**Credentials**, **Key pairs**, **New key**). A `.pem` file downloads.
+3. Click **Install App**, then **Install** next to your account. Choose **Only select repositories** and pick `autopilot`.
+4. In the repository, open [Settings, Environments](https://github.com/coleseph/autopilot/settings/environments) and create `merge-queue`. If it exists already, open it.
+   - Under **Deployment branches**, choose selected branches and add the branch `main`. Do this before adding the key. Add no reviewers and no wait timer.
+   - Add the environment secret `MERGE_APP_PRIVATE_KEY`: the whole content of the `.pem` file.
+   - Add the environment variable `MERGE_APP_CLIENT_ID`: the client ID.
+5. Delete the `.pem` file.
+
+The next run of the queue uses it. To turn it off, delete the variable: the queue goes back to its own token. To replace the key, create a new one in the App, overwrite the secret, and delete the old key.
 
 ## Test lock
 
