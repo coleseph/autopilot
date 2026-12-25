@@ -56,6 +56,13 @@ jobs:
         run: ./gradlew --write-verification-metadata sha256 bundleRelease --no-daemon --stacktrace
       - id: collect
         run: bash tools/ci/mobile-native-locks.sh collect android apps/mobile/android locks >> "$GITHUB_OUTPUT"
+      # The same file in the job log, for a session that can read logs but not artifact storage.
+      - name: Print the fresh lock (gzip, base64)
+        run: |
+          echo "native-lock-begin verification-metadata.xml"
+          gzip -9cn locks/verification-metadata.xml | base64 | tr -d '\n'
+          echo
+          echo "native-lock-end verification-metadata.xml"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-locks-android
@@ -87,6 +94,13 @@ jobs:
           (cd ios && pod install)
       - id: collect
         run: bash tools/ci/mobile-native-locks.sh collect ios apps/mobile/ios locks >> "$GITHUB_OUTPUT"
+      # The same file in the job log, for a session that can read logs but not artifact storage.
+      - name: Print the fresh lock (gzip, base64)
+        run: |
+          echo "native-lock-begin Podfile.lock"
+          gzip -9cn locks/Podfile.lock | base64 | tr -d '\n'
+          echo
+          echo "native-lock-end Podfile.lock"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-locks-ios

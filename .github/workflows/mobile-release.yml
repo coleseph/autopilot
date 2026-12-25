@@ -76,10 +76,11 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # D5/D6: signing runs no project code. These are the only jobs that name an environment, so the
-  # only ones that can see a secret. `mobile-release` has cole as required reviewer and allows only
-  # mobile-v* tags (cole's checklist, docs/runbooks/mobile-release.md). Each job first proves that
-  # the bytes it signs are the attested unsigned build of this tag.
+  # D5/D6: signing installs no packages and runs only tools/mobile-release from the tag. These are
+  # the only jobs that name an environment, so the only ones that can see a secret.
+  # `mobile-release` has cole as required reviewer and allows only mobile-v* tags (cole's
+  # checklist, docs/runbooks/mobile-release.md). Each job first proves that the bytes it signs are
+  # the attested unsigned build of this tag.
   sign-upload-android:
     name: sign the Android bundle and upload it to internal testing
     needs: [build, attest]
