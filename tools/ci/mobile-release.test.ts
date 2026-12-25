@@ -15,6 +15,7 @@ const read = (p: string): string => readFileSync(root(p), 'utf8');
 const build = read('.github/workflows/mobile-build.yml');
 const release = read('.github/workflows/mobile-release.yml');
 const ci = read('.github/workflows/ci.yml');
+const promote = read('.github/workflows/mobile-promote.yml');
 
 /** The jobs of a workflow, as name -> body text (2-space job keys under `jobs:`). */
 const jobs = (text: string): Map<string, string> => {
@@ -37,7 +38,7 @@ afterAll(() => {
 
 describe('who can start a release (T-939, AC 1)', () => {
   it('starts a release only from a mobile-v tag push; nothing a pull request controls can', () => {
-    for (const t of [triggers(build), triggers(release)]) {
+    for (const t of [triggers(build), triggers(release), triggers(promote)]) {
       expect(t).not.toMatch(/pull_request|workflow_run|issue_comment|repository_dispatch/u);
     }
     expect(triggers(release)).toMatch(
@@ -82,7 +83,7 @@ describe('who can start a release (T-939, AC 1)', () => {
 
 describe('tokens, secrets and fork reach (T-939, AC 3)', () => {
   it('grants nothing by default and checks out without keeping the token', () => {
-    for (const text of [build, release]) {
+    for (const text of [build, release, promote]) {
       expect(text).toMatch(/\npermissions: \{\}\n/u);
       const checkouts =
         text.match(
@@ -159,7 +160,7 @@ describe('tokens, secrets and fork reach (T-939, AC 3)', () => {
   });
 
   it('pins every action by commit', () => {
-    for (const text of [build, release]) {
+    for (const text of [build, release, promote]) {
       for (const m of text.matchAll(/uses: ([^\s]+)/gu)) {
         const ref = m[1] as string;
         if (ref.startsWith('./')) continue;
@@ -265,5 +266,42 @@ describe('no over-the-air updates in a store build (T-939 D12, MD-07)', () => {
     expect(jobs(build).get('build-ios')).toContain(
       'bash tools/ci/mobile-no-ota.sh apps/mobile/ios',
     );
+  });
+});
+
+describe('promotion moves the uploaded build and never uploads (T-939, AC 2)', () => {
+  it('runs only by dispatch, on a mobile-v tag, after the same tag checks as a release', () => {
+    expect(triggers(promote)).toMatch(/^\non:\n {2}workflow_dispatch:\n/u);
+    const check = jobs(promote).get('check') ?? '';
+    expect(check).toContain('[[ "$REF" == refs/tags/mobile-v* ]]');
+    expect(check).toContain('bash tools/ci/mobile-release-verify.sh "$TAG" "$SHA"');
+    expect(check).toContain('bash tools/ci/mobile-env-check.sh mobile-promote');
+    expect(check).toContain('gh release download "$TAG"');
+    expect(check).not.toMatch(/environment:|secrets\./u);
+  });
+
+  it('has no build and no upload anywhere, and each store step is gated by mobile-promote', () => {
+    const code = promote.replace(/^\s*#.*$/gmu, '');
+    expect(code).not.toMatch(
+      /upload-artifact|gradlew|xcodebuild|altool|\/upload\/|play-upload|pnpm|npm |npx|\.\/\.github\/actions/u,
+    );
+    for (const name of ['promote-android', 'promote-ios']) {
+      const body = jobs(promote).get(name) ?? '';
+      expect(body, name).toMatch(/\n {4}environment: mobile-promote\n/u);
+      expect(body, name).toMatch(/\n {4}needs: check\n/u);
+      expect(body, name).toContain('sparse-checkout: tools/mobile-release');
+      expect(body, name).toContain(
+        'run: node --experimental-strip-types tools/mobile-release/promote.ts',
+      );
+      expect(body, name).toContain('APP_BUILD_NUMBER: ${{ needs.check.outputs.build }}');
+    }
+    expect(jobs(promote).get('promote-android')).toContain(
+      'RECORDED_SHA256: ${{ needs.check.outputs.sha256 }}',
+    );
+    expect(jobs(promote).get('promote-ios')).not.toMatch(/id-token/u);
+    for (const [name, body] of jobs(promote)) {
+      if (!/\n {4}environment:/u.test(body))
+        expect(body, name).not.toMatch(/secrets\.|id-token: write/u);
+    }
   });
 });
