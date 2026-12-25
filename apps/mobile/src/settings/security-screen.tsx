@@ -17,7 +17,7 @@ import {
 } from '@autopilot/app-client/security';
 import type { Call, Outcome } from '@autopilot/app-client';
 import type { DeviceSummary, SessionSummary } from '@autopilot/contracts';
-import { keyOf, referenceOf, useData, useQuery, useWrite } from '../data';
+import { keyOf, referenceOf, useQuery, useWrite } from '../data';
 import { useStepUp } from '../session/step-up/prompt';
 import {
   Badge,
@@ -34,7 +34,6 @@ import {
   Switch,
   Text,
 } from '../ui';
-import { callWithGrant } from './grant-call';
 import { useThisPhone, type ThisPhone } from './environment';
 import { WriteNotice } from './write-notice';
 import { SECURITY_COPY } from './copy';
@@ -170,17 +169,16 @@ function confirmSignOut(phone: ThisPhone): void {
 }
 
 export function SecurityScreen() {
-  const { transport } = useData();
   const phone = useThisPhone();
   const stepUp = useStepUp();
   const query = useQuery<SecurityPageData>(keyOf('security.page'), loadSecurity);
   const [notice, setNotice] = useState<SecurityNotice | null>(null);
-  const write = useWrite<Args, unknown>((call, args) => {
+  const write = useWrite<Args, unknown>((call, args, ctx) => {
     // Signing out the other web sessions, or removing a different device, asks for a step-up first.
     return stepUp.perform(
       {
         label: args.kind === 'others' ? SECURITY_COPY.othersLabel : SECURITY_COPY.deviceLabel,
-        run: (grant) => sendFor(args, grant === undefined ? call : callWithGrant(transport, grant)),
+        run: (grant) => sendFor(args, grant === undefined ? call : ctx.callWith(grant)),
       },
       'security',
     );
