@@ -164,7 +164,9 @@ describe('the build stays unsigned until the sign job (T-939, AC 1)', () => {
     const dry = jobs(build).get('sign-dry-android') ?? '';
     expect(dry).toContain("if: ${{ needs.verify.outputs.release != 'true' }}");
     expect(dry).toContain('keytool -genkeypair');
-    expect(dry).toContain('jarsigner -verify -strict signed.aab');
+    expect(dry).toContain(
+      'jarsigner -verify -strict -keystore upload.jks -storepass "$pass" signed.aab',
+    );
     expect(dry).toContain('verify --print-certs');
     expect(dry).not.toMatch(/upload-artifact|vars\.|secrets\./u);
   });

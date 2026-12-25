@@ -315,7 +315,9 @@ jobs:
           cp "$aab" signed.aab
           jarsigner -keystore upload.jks -storepass "$pass" -keypass "$pass" \
             -sigalg SHA256withRSA -digestalg SHA-256 signed.aab upload
-          jarsigner -verify -strict signed.aab
+          # -strict against the keystore: a self-signed upload key (as Play's is) has no CA chain, so
+          # the keystore is the trust anchor; an unsigned or tampered bundle exits non-zero.
+          jarsigner -verify -strict -keystore upload.jks -storepass "$pass" signed.aab
           java -jar bundletool.jar build-apks --mode=universal --bundle signed.aab --output signed.apks \
             --ks upload.jks --ks-pass "pass:$pass" --ks-key-alias upload --key-pass "pass:$pass"
           unzip -o signed.apks universal.apk
