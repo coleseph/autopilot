@@ -158,6 +158,11 @@ export const BootSchema = ConfigSchema.extend({
   GOOGLE_OAUTH_CLIENT_ID: optional(z.string().min(8)),
   GOOGLE_OAUTH_CLIENT_SECRET: optional(secret(16)),
   GMAIL_REDIRECT_URI: optional(z.url()),
+  /**
+   * Opens the phone's Gmail connect (T-926). Off until the app claims `/m/gmail-return`: without that
+   * claim the return nonce cannot reach the app.
+   */
+  GMAIL_MOBILE_CONNECT: optional(z.literal('on')),
   GMAIL_PUSH_AUDIENCE: optional(z.url()),
   GMAIL_PUSH_SERVICE_ACCOUNT: optional(z.email()),
   GMAIL_PUSH_SUBSCRIPTION: optional(z.string().regex(/^projects\/[^/]+\/subscriptions\/[^/]+$/)),
