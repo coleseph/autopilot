@@ -52,7 +52,7 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm exec tsx tools/mobile-test/flows/lint-flows.ts apps/mobile/e2e/flows
 
-  # The e2e debug APK. Gradle, Maven Central and Google Maven are the extra hosts; no secrets here.
+  # The e2e APK. Gradle, Maven Central and Google Maven are the extra hosts; no secrets here.
   build-android-e2e:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -76,13 +76,15 @@ jobs:
       - name: Generate the native project (e2e variant, never committed)
         working-directory: apps/mobile
         run: pnpm exec expo prebuild --platform android --no-install
-      - name: Debug APK
+      # A debug APK loads its JavaScript from a Metro server, which the emulator job does not run, so
+      # the flows use the release variant (JavaScript bundled in, signed with the template's debug key).
+      - name: Release APK (e2e variant, JavaScript bundled in)
         working-directory: apps/mobile/android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mobile-android-e2e-apk
-          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 3
 

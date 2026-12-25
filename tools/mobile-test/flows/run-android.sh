@@ -25,6 +25,11 @@ for flow in "$FLOWS"/*.yaml; do
 done
 
 adb logcat -d > "$OUT/logcat.txt"
+if [ "$status" -ne 0 ]; then
+  # The uploaded artifacts hold everything; this puts the app's own errors in the job log too.
+  echo "== app errors from the device log"
+  grep -E "AndroidRuntime|FATAL|ReactNativeJS|ReactNative:|Unable to load script" "$OUT/logcat.txt" | tail -60 || echo "(none)"
+fi
 curl -fsS "$CONTROL/calls" > "$OUT/fake-api-calls.json"
 curl -fsS "$CONTROL/violations" > "$OUT/fake-api-violations.json"
 exit "$status"
