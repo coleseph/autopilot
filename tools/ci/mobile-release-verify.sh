@@ -37,9 +37,13 @@ git merge-base --is-ancestor "$sha" origin/main 2>/dev/null ||
   fail "$sha is not on origin/main"
 
 [ -n "${REPO:-}" ] || fail "REPO is not set"
-ok=$(gh api "repos/$REPO/commits/$sha/check-runs?check_name=ci-ok&per_page=100" \
-  --jq '[.check_runs[] | select(.conclusion == "success")] | length') ||
+# Only the ci-ok that GitHub Actions ran counts: any App with checks:write can create a check run
+# with the same name, so the name alone proves nothing.
+runs=$(gh api "repos/$REPO/commits/$sha/check-runs?check_name=ci-ok&per_page=100") ||
   fail "could not read the ci-ok check on $sha"
+ok=$(printf '%s' "$runs" | jq -e '[.check_runs[]
+    | select(.name == "ci-ok" and .app.slug == "github-actions" and .conclusion == "success")]
+  | length' 2>/dev/null) || fail "could not read the ci-ok check on $sha"
 [[ "$ok" =~ ^[0-9]+$ ]] && [ "$ok" -ge 1 ] || fail "ci-ok did not succeed on $sha"
 
 printf '%s\n' "$out"

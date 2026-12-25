@@ -31,6 +31,14 @@ function git(...args: string[]): string {
   }).trim();
 }
 
+/** A check-runs response: each run is [app slug, conclusion]. */
+const checks = (...runs: [string, string][]): string =>
+  JSON.stringify({
+    total_count: runs.length,
+    check_runs: runs.map(([slug, conclusion]) => ({ name: 'ci-ok', conclusion, app: { slug } })),
+  });
+const GREEN = checks(['github-actions', 'success']);
+
 function verify(args: string[], ciOk: string) {
   const env: Record<string, string | undefined> = {
     ...process.env,
@@ -66,7 +74,7 @@ beforeAll(() => {
   git('tag', '-a', 'mobile-v1.4.2+3', onMain, '-m', 'release');
   git('tag', '-a', 'mobile-v1.4.2+4', offMain, '-m', 'from a branch');
   git('tag', 'mobile-v1.4.2+5', onMain);
-  // `gh api ... --jq ...` prints how many ci-ok runs succeeded, or fails when told to.
+  // `gh api` prints the check-runs response it is given, or fails when told to.
   execFileSync('mkdir', ['-p', bin]);
   writeFileSync(
     join(bin, 'gh'),
@@ -81,32 +89,42 @@ afterAll(() => {
 
 describe('mobile release verify job (T-939, AC 1)', () => {
   it('passes an annotated tag on main with a green ci-ok, and prints the version and build number', () => {
-    const r = verify(['mobile-v1.4.2+3', onMain], '1');
+    const r = verify(['mobile-v1.4.2+3', onMain], GREEN);
     expect(r.err).toBe('');
     expect(r.code).toBe(0);
     expect(r.out).toBe('APP_VERSION=1.4.2\nAPP_BUILD_NUMBER=1040203\n');
   });
 
   it('refuses a tag on a commit that is not on main', () => {
-    const r = verify(['mobile-v1.4.2+4', offMain], '1');
+    const r = verify(['mobile-v1.4.2+4', offMain], GREEN);
     expect(r.code).not.toBe(0);
     expect(r.err).toContain('is not on origin/main');
   });
 
   it('refuses when ci-ok on the commit is not green, or cannot be read', () => {
-    for (const ciOk of ['0', '', 'error', 'null']) {
+    const failed = checks(['github-actions', 'failure'], ['github-actions', 'cancelled']);
+    for (const ciOk of [checks(), failed, '', 'error', 'null', 'not json']) {
       const r = verify(['mobile-v1.4.2+3', onMain], ciOk);
       expect(r.code, `ci-ok ${ciOk}`).not.toBe(0);
       expect(r.out).toBe('');
     }
   });
 
+  it('counts only the ci-ok that GitHub Actions ran, not a same-named check from another app', () => {
+    const impostor = checks(['some-other-app', 'success'], ['github-actions', 'failure']);
+    const r = verify(['mobile-v1.4.2+3', onMain], impostor);
+    expect(r.code).not.toBe(0);
+    expect(r.err).toContain('ci-ok did not succeed');
+    const both = checks(['some-other-app', 'failure'], ['github-actions', 'success']);
+    expect(verify(['mobile-v1.4.2+3', onMain], both).code).toBe(0);
+  });
+
   it('refuses a lightweight tag, a tag naming another commit, and a branch name', () => {
-    expect(verify(['mobile-v1.4.2+5', onMain], '1').err).toContain('is not an annotated tag');
-    expect(verify(['mobile-v1.4.2+3', offMain], '1').err).toContain('does not point at');
-    expect(verify(['feature', offMain], '1').err).toContain('is not a release tag');
-    expect(verify(['mobile-v1.4.2+3', 'HEAD'], '1').err).toContain('full sha');
-    expect(verify([], '1').code).not.toBe(0);
+    expect(verify(['mobile-v1.4.2+5', onMain], GREEN).err).toContain('is not an annotated tag');
+    expect(verify(['mobile-v1.4.2+3', offMain], GREEN).err).toContain('does not point at');
+    expect(verify(['feature', offMain], GREEN).err).toContain('is not a release tag');
+    expect(verify(['mobile-v1.4.2+3', 'HEAD'], GREEN).err).toContain('full sha');
+    expect(verify([], GREEN).code).not.toBe(0);
   });
 
   it('the dry run releases the synthetic 0.0.0+1 without looking at tags', () => {
