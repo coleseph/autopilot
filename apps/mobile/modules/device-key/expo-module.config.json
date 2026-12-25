@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["DeviceKeyModule"],
+    "appDelegateSubscribers": ["DevicePrivacyAppDelegateSubscriber"]
+  },
+  "android": {
+    "modules": ["com.autopilotjobs.devicekey.DeviceKeyModule"]
+  }
+}

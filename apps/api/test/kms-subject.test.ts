@@ -142,7 +142,7 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     R('row', 'forwards the workflow’s user id unchanged'),
   'apps/workers/src/privacy/external/hooks.ts::googleGrantDeletionHook>run>token::CredentialOpener.decrypt':
     R('row', 'the deletion request’s user, with a ref built from the connection row'),
-  'packages/inbox/src/gmail/connect.ts::createGmailConnectService>completeConnect>enc::CredentialSealer.encrypt':
+  'packages/inbox/src/gmail/connect.ts::createGmailConnectService>finish>enc::CredentialSealer.encrypt':
     R('principal', 'the connect callback’s state carries the user the sign-in started for'),
   'packages/inbox/src/gmail/worker.ts::createGmailWorker>accessToken>refresh::CredentialOpener.decrypt':
     R('row', 'the connection row’s own user id (refreshTokenRef(c.userId, c.id))'),

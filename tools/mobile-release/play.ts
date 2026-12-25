@@ -126,8 +126,15 @@ export async function setTrack(
 ): Promise<void> {
   if (release.userFraction !== undefined && !(release.userFraction > 0 && release.userFraction < 1))
     throw new PlayError('a staged rollout fraction must be between 0 and 1');
-  if ((release.userFraction !== undefined) !== (release.status === 'inProgress'))
-    throw new PlayError('only an inProgress release takes a user fraction, and it needs one');
+  // A staged release needs its fraction; a halted one keeps it; nothing else takes one.
+  if (release.status === 'inProgress' && release.userFraction === undefined)
+    throw new PlayError('an inProgress release needs a user fraction');
+  if (
+    release.userFraction !== undefined &&
+    release.status !== 'inProgress' &&
+    release.status !== 'halted'
+  )
+    throw new PlayError(`a ${release.status} release takes no user fraction`);
   await call(
     ctx,
     `${base(ctx)}/edits/${encodeURIComponent(editId)}/tracks/${encodeURIComponent(track)}`,
