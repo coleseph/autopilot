@@ -5,7 +5,7 @@
  * it. The dev and staging origins come from the build environment so a developer can aim a dev
  * build at a local or preview API; the prod origin must be set at build time and must be https.
  */
-export const VARIANTS = ['dev', 'staging', 'prod'] as const;
+export const VARIANTS = ['dev', 'staging', 'prod', 'e2e'] as const;
 export type Variant = (typeof VARIANTS)[number];
 
 /** Reverse-DNS base for the app ids. Placeholder until the store accounts exist (T-939). */
@@ -25,9 +25,10 @@ const NAME: Record<Variant, string> = {
   dev: 'Autopilot (dev)',
   staging: 'Autopilot (staging)',
   prod: 'Autopilot',
+  e2e: 'Autopilot (e2e)',
 };
 
-const SUFFIX: Record<Variant, string> = { dev: '.dev', staging: '.staging', prod: '' };
+const SUFFIX: Record<Variant, string> = { dev: '.dev', staging: '.staging', prod: '', e2e: '.e2e' };
 
 /** Local development default: the API's dev port. Only the dev variant may use it. */
 export const DEV_DEFAULT_API_ORIGIN = 'http://localhost:8080';
@@ -67,6 +68,35 @@ export function normaliseOrigin(raw: string, allowHttp: boolean, what = 'API ori
   return u.origin;
 }
 
+/**
+ * The e2e variant (T-908) talks to the fake API on the host machine: loopback, `localhost`, or the
+ * Android emulator's alias for the host (10.0.2.2), over plain http. Nothing else is accepted, so an
+ * e2e build can never be aimed at a real API.
+ */
+export const E2E_HOSTS = ['127.0.0.1', 'localhost', '10.0.2.2'] as const;
+
+/** True for an origin the e2e variant may use: on the host machine only, http or https. */
+export function isE2eOrigin(origin: string): boolean {
+  try {
+    const u = new URL(origin);
+    return (
+      (u.protocol === 'http:' || u.protocol === 'https:') &&
+      (E2E_HOSTS as readonly string[]).includes(u.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function e2eOrigin(origin: string | undefined, key: string, what: string): string {
+  if (origin === undefined || origin === '')
+    throw new VariantConfigError(`${key} is required for the e2e variant`);
+  const normalised = normaliseOrigin(origin, true, what);
+  if (!(E2E_HOSTS as readonly string[]).includes(new URL(normalised).hostname))
+    throw new VariantConfigError(`${what} for the e2e variant must be on the host machine`);
+  return normalised;
+}
+
 function originFor(
   variant: Variant,
   env: Readonly<Record<string, string | undefined>>,
@@ -76,6 +106,7 @@ function originFor(
   const what = key === 'API_ORIGIN' ? 'API origin' : 'web origin';
   const origin = env[key];
   if (variant === 'dev') return normaliseOrigin(origin ?? devDefault, true, what);
+  if (variant === 'e2e') return e2eOrigin(origin, key, what);
   if (origin === undefined || origin === '')
     throw new VariantConfigError(`${key} is required for the ${variant} variant`);
   return normaliseOrigin(origin, false, what);
