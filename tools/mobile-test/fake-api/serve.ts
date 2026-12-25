@@ -5,6 +5,7 @@
  * Both bind to 127.0.0.1. It prints `ready` once listening and runs until it is stopped.
  */
 import { INSIGHT_SCENARIOS } from '../fixtures/insights.js';
+import { TODAY_SCENARIOS } from '../fixtures/today.js';
 import { startFakeApi } from './server.js';
 
 function port(name: string, fallback: number): number {
@@ -15,7 +16,7 @@ function port(name: string, fallback: number): number {
   return value;
 }
 
-const api = await startFakeApi(INSIGHT_SCENARIOS, {
+const api = await startFakeApi([...INSIGHT_SCENARIOS, ...TODAY_SCENARIOS], {
   ports: { api: port('FAKE_API_PORT', 4310), control: port('FAKE_CONTROL_PORT', 4311) },
 });
 process.stdout.write(`ready api=${api.origin} control=${api.controlOrigin}\n`);

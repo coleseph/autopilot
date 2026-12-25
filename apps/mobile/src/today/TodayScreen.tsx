@@ -4,6 +4,7 @@
  * from `packages/app-client`; this file only lays it out.
  */
 import { useState } from 'react';
+import { View } from 'react-native';
 import { loadInsights } from '@autopilot/app-client/insights';
 import { loadNeedsYou, type NeedsYouItem } from '@autopilot/app-client/needs-you';
 import { TODAY_COPY, buildToday, loadTodayApplications } from '@autopilot/app-client/today';
@@ -40,24 +41,27 @@ function NeedsYouSection({
         loadingLabel={TODAY_COPY.needsYou.loading}
         errorTitle={TODAY_COPY.needsYou.failed}
       >
-        {(items) =>
-          items.length === 0 ? (
-            <EmptyState {...NEEDS_YOU_EMPTY} />
-          ) : (
-            <Stack>
-              {items.map((item) => (
-                <NeedsYouCard
-                  key={item.id}
-                  item={item}
-                  onOpenSelfId={() => {
-                    open('/answers');
-                  }}
-                  onResolved={onResolved}
-                />
-              ))}
-            </Stack>
-          )
-        }
+        {(items) => (
+          // `today-ready` is the marker the screenshot runner and the Maestro flows wait for.
+          <View testID="today-ready">
+            {items.length === 0 ? (
+              <EmptyState {...NEEDS_YOU_EMPTY} />
+            ) : (
+              <Stack>
+                {items.map((item) => (
+                  <NeedsYouCard
+                    key={item.id}
+                    item={item}
+                    onOpenSelfId={() => {
+                      open('/answers');
+                    }}
+                    onResolved={onResolved}
+                  />
+                ))}
+              </Stack>
+            )}
+          </View>
+        )}
       </Async>
     </Section>
   );
@@ -87,7 +91,7 @@ export function TodayScreen({
     <Page onRefresh={refreshAll} refreshing={refreshing}>
       <PageHeader title={TODAY_COPY.title} description={TODAY_COPY.description} />
       {notice === undefined ? null : (
-        <Text accessibilityLiveRegion="polite" accessibilityRole="alert">
+        <Text testID="today-notice" accessibilityLiveRegion="polite" accessibilityRole="alert">
           {notice}
         </Text>
       )}

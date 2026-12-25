@@ -16,4 +16,6 @@ export const SCREENS = [
     scenario: 'insights.basic',
     ready: 'insights-ready',
   },
+  { screen: 'today', route: '/today', scenario: 'today.basic', ready: 'today-ready' },
+  { screen: 'today', route: '/today', scenario: 'today.empty', ready: 'today-ready' },
 ] as const;

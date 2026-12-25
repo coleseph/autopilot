@@ -49,7 +49,7 @@ beforeEach(() => {
 });
 
 describe('Today: lists and counts', () => {
-  it('T-916 counts: the stat tiles and lists match the web rules for the same account', async () => {
+  it('T-916 AC 2: the stat tiles and lists match the web rules for the same account', async () => {
     const apps = [
       application(1, 'awaiting_review', '2026-12-18T00:00:00.000Z'),
       application(2, 'approved', '2026-12-17T00:00:00.000Z'),

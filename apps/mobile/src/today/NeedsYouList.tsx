@@ -112,6 +112,7 @@ function FieldForm({
         onChange={setSave}
       />
       <Button
+        testID="needs-you-answer"
         disabled={disabled || answer === ''}
         onPress={() => {
           send({ action: 'answer', text: answer.slice(0, MAX_ANSWER), save: save === 'save' });

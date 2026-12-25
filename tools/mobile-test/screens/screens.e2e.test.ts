@@ -26,6 +26,14 @@ describe('pnpm screens (T-908 criterion 1)', () => {
       'insights.insights.basic.390.light.png',
       'insights.insights.basic.430.dark.png',
       'insights.insights.basic.430.light.png',
+      'today.today.basic.390.dark.png',
+      'today.today.basic.390.light.png',
+      'today.today.basic.430.dark.png',
+      'today.today.basic.430.light.png',
+      'today.today.empty.390.dark.png',
+      'today.today.empty.390.light.png',
+      'today.today.empty.430.dark.png',
+      'today.today.empty.430.light.png',
     ]);
     for (const file of files) {
       const png = readFileSync(file);
