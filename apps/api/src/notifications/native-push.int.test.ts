@@ -227,6 +227,26 @@ describe.skipIf(DATABASE_URL === undefined)('T-934 native push (real Postgres)',
     expect((await put(app, A, pid, sandbox)).statusCode).toBe(403);
   });
 
+  it('refuses a phone paired before the pairings floor (ops:revoke pairings sets no revoked_at)', async () => {
+    const pid = await pair(A);
+    const body = { provider: 'apns', token: 'a1'.repeat(32), apnsEnv: 'sandbox' };
+    const setFloor = (iso: string | null) =>
+      tdb.pool.query(
+        `INSERT INTO feature_flags (key, default_value) VALUES ('pairings.not_before', $1::jsonb)
+         ON CONFLICT (key) DO UPDATE SET default_value = EXCLUDED.default_value`,
+        [JSON.stringify(iso)],
+      );
+    try {
+      await setFloor(new Date(Date.now() + 3_600_000).toISOString());
+      expect((await put(app, A, pid, body)).statusCode).toBe(403);
+      expect((await rows(A)).rows.some((r) => r.pairing_id === pid)).toBe(false);
+      await setFloor(null);
+      expect((await put(app, A, pid, body)).statusCode).toBe(200);
+    } finally {
+      await tdb.pool.query("DELETE FROM feature_flags WHERE key = 'pairings.not_before'");
+    }
+  });
+
   it('moves a token to the account that registers it next, auditing the move without naming the old account', async () => {
     const pa = await pair(A);
     const pb = await pair(B);

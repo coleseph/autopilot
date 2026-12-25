@@ -26,7 +26,6 @@ import {
 import type { KeyManagementService } from '@autopilot/crypto';
 import { uuidv7 } from '@autopilot/crypto';
 import {
-  extensionPairings,
   keyedHash,
   pushSubscriptions,
   userSettings,
@@ -173,19 +172,18 @@ export function createNotificationsService(
       return db.withUserTx(userId, async (raw) => {
         const tx = raw as Tx;
         // The caller's own live mobile pairing: the bearer proved it, this closes the race with a revoke.
-        const live = await tx
-          .select({ id: extensionPairings.id })
-          .from(extensionPairings)
-          .where(
-            and(
-              eq(extensionPairings.userId, userId),
-              eq(extensionPairings.pairingId, pairingId),
-              eq(extensionPairings.audience, 'mobile'),
-              isNull(extensionPairings.revokedAt),
-            ),
-          )
-          .limit(1);
-        if (live.length === 0) throw new AppError('forbidden', 'Forbidden');
+        // Live: the caller's own mobile pairing, not revoked, and its family started after the
+        // `pairings.not_before` floor (`ops:revoke pairings` sets a floor and no `revoked_at`).
+        const live = await tx.execute(sql`
+          SELECT 1 FROM extension_pairings ep
+           WHERE ep.user_id = ${userId} AND ep.pairing_id = ${pairingId} AND ep.audience = 'mobile'
+             AND ep.revoked_at IS NULL
+             AND COALESCE((SELECT min(f.created_at) FROM extension_pairings f
+                            WHERE f.refresh_family_id = ep.refresh_family_id), ep.created_at)
+                 >= COALESCE((SELECT (ff.default_value #>> '{}')::timestamptz FROM feature_flags ff
+                               WHERE ff.key = 'pairings.not_before'), '-infinity'::timestamptz)
+           LIMIT 1`);
+        if (live.rows.length === 0) throw new AppError('forbidden', 'Forbidden');
         // A phone handed to another account: the other account's row with this token goes (count only).
         const claimed = await tx.execute<{ n: number }>(
           sql`SELECT app_push_claim_native_token(${hash}) AS n`,

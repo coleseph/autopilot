@@ -381,8 +381,8 @@ export async function revokeFamily(tx: Tx, familyId: string, now: Date): Promise
   // Columns are written out: drizzle drops the table qualifier in a single-table subquery.
   await tx.execute(sql`
     DELETE FROM push_subscriptions
-     WHERE pairing_id IN (
-       SELECT extension_pairings.pairing_id FROM extension_pairings
+     WHERE (user_id, pairing_id) IN (
+       SELECT extension_pairings.user_id, extension_pairings.pairing_id FROM extension_pairings
         WHERE extension_pairings.refresh_family_id = ${familyId}
           AND extension_pairings.pairing_id IS NOT NULL)`);
   await tx
