@@ -1,8 +1,12 @@
-import { useEffect } from 'react';
-import { Stack, useSegments } from 'expo-router';
+import { useEffect, useMemo } from 'react';
+import { Linking } from 'react-native';
+import { getRandomBytes } from 'expo-crypto';
+import { Stack, usePathname, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { installE2eIfBuilt } from '../config/e2e-hook';
 import { PrivacyCover } from '../security/privacy-cover';
+import { AppData, useSignedIn } from '../shell/app-data';
+import { appSource } from '../shell/app-source';
 import { appTelemetry, globalErrorUtils, setCurrentScreen } from '../telemetry';
 
 installE2eIfBuilt();
@@ -22,17 +26,43 @@ function TelemetryTracker() {
   return null;
 }
 
+const openLink = (url: string): void => {
+  void Linking.openURL(url);
+};
+
 /**
- * Root layout (T-903): a plain stack, under the app-switcher cover (T-911 R4). Navigation,
- * session and screens arrive in T-907 onward. Events are sent once a session exists: the session
- * mount calls `appTelemetry.flush(transport)` every FLUSH_EVERY_MS and on background (T-936).
+ * Only the sign-in gate at `/` shows until a session is signed in. Every other route is a guarded
+ * screen of this stack, so a deep link to one while signed out lands on the gate (T-912 part 4).
+ */
+function RootStack() {
+  const signedIn = useSignedIn();
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="applications/[applicationId]" />
+        <Stack.Screen name="interviews/[itemId]/prep" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+/**
+ * Root layout (T-903): the stack under the app-switcher cover (T-911 R4) and the one data layer
+ * (T-912 part 4). Events are sent once a session exists: the session mount calls
+ * `appTelemetry.flush(transport)` every FLUSH_EVERY_MS and on background (T-936).
  */
 export default function RootLayout() {
+  const source = useMemo(() => appSource(), []);
+  const screen = usePathname();
   return (
     <PrivacyCover>
       <TelemetryTracker />
       <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <AppData source={source} screen={screen} openLink={openLink} randomBytes={getRandomBytes}>
+        <RootStack />
+      </AppData>
     </PrivacyCover>
   );
 }

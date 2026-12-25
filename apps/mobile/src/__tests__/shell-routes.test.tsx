@@ -4,6 +4,9 @@ import More from '../app/(tabs)/more/index';
 import Profiles from '../app/(tabs)/more/profiles/index';
 import Jobs from '../app/(tabs)/jobs/index';
 import Today from '../app/(tabs)/today/index';
+import { AppData } from '../shell/app-data';
+
+const bytes = (n: number) => Uint8Array.from({ length: n }, (_, i) => i + 1);
 
 describe('shell routes (T-912 part 1)', () => {
   it('T-912 AC 1: the More tab lists every section that has no tab, as links', async () => {
@@ -23,7 +26,17 @@ describe('shell routes (T-912 part 1)', () => {
   it('serves Today and a More section from their own folders', async () => {
     await render(<Today />);
     expect(screen.getByRole('header')).toHaveTextContent('Today');
-    await render(<Profiles />);
-    expect(screen.getAllByRole('header').at(-1)).toHaveTextContent('Profiles');
+    // Profiles reads through the root's data layer (T-912 part 4); with no session it sends nothing.
+    await render(
+      <AppData
+        source={{ kind: 'none' }}
+        screen="/more/profiles"
+        openLink={jest.fn()}
+        randomBytes={bytes}
+      >
+        <Profiles />
+      </AppData>,
+    );
+    expect(screen.getByRole('header', { name: 'Profiles' })).toBeTruthy();
   });
 });
