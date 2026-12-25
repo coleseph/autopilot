@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 34 | 6 | 34 |
-| all | 395 | 58 | 6 | 331 |
+| 8 | 74 | 35 | 6 | 33 |
+| all | 395 | 59 | 6 | 330 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -927,7 +927,7 @@ goes up (`tools/plan/trace-baseline.json`).
 | Criterion | Text | Checked by |
 | --- | --- | --- |
 | T-805 AC 1 | `enqueueOutbox` and `transition` do not compile without a trace origin; no production call passes a null trace id (grep test) | **untraced** |
-| T-805 AC 2 | For the system journey, one query by trace id returns the API request, the outbox row, the workflow steps, the llm_calls rows and the appli… | **untraced** |
+| T-805 AC 2 | For the system journey, one query by trace id returns the API request, the outbox row, the workflow steps, the llm_calls rows and the appli… | `tools/system-test/journey.system.test.ts` 8b. one trace id finds the accept and the approve everywhere they went (T-805 AC 2)<br>`tools/system-test/steps/trace.test.ts` trace step (T-805 AC 2) > finds nothing missing when every store holds the trace ids |
 | T-805 AC 3 | Every audit event written from a web request has trace_id and session_id | **untraced** |
 | T-805 AC 4 | The web server sends traceparent on every API call and the API adopts it | **untraced** |
 
@@ -1007,7 +1007,7 @@ goes up (`tools/plan/trace-baseline.json`).
 | --- | --- | --- |
 | T-814 AC 1 | No setTimeout-based sleep in unit tests outside the allow-list (lint) | `tools/eslint/no-test-sleep.test.ts` no-test-sleep: no real-time sleep in a unit test (T-814 AC 1) |
 | T-814 AC 2 | Unit wall time drops by at least 25% on the CI runner, integration by at least 40% | manual: A wall-time drop is measured, not asserted: the unit and integration job durations on the CI runner before an… |
-| T-814 AC 3 | Three shuffled runs are green on main before the change is merged | manual: Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body… |
+| T-814 AC 3 | Three shuffled runs are green on main before the change is merged (design decision 2026-12-24: unit tests shuffled one by one, integration… | manual: Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body… |
 | T-814 AC 4 | The flake job reports a planted order-dependent test | `tools/flake/report.test.ts` flake reporter > names the planted order-dependent test from real shuffled runs, and only it (T-814 AC 4) |
 
 ## T-815 Previous release runs on the new schema (wave 8)
