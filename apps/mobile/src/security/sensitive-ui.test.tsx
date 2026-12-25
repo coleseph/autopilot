@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type * as React from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { PrivacyCover } from './privacy-cover';
-import { SENSITIVE_INPUT_PROPS, SensitiveInput } from './sensitive-input';
+import { keyboardTypeFor, SENSITIVE_INPUT_PROPS, SensitiveInput } from './sensitive-input';
 import { MASK, REMASK_MS, SensitiveValue } from './sensitive-value';
 
 const mockCapture = { prevented: new Set<string>(), screenshot: null as null | (() => void) };
@@ -113,6 +113,21 @@ describe('SensitiveInput (T-911 R11)', () => {
       unknown
     >;
     for (const [k, v] of Object.entries(SENSITIVE_INPUT_PROPS)) expect(props[k]).toBe(v);
+  });
+});
+
+describe('SensitiveInput keyboard on Android (T-911 R11)', () => {
+  it('uses a visible-password keyboard for single-line fields, so the IME learns nothing', () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    expect(keyboardTypeFor({})).toBe('visible-password');
+    expect(keyboardTypeFor({ keyboardType: 'email-address' })).toBe('visible-password');
+    expect(keyboardTypeFor({ multiline: true })).toBe('default');
+  });
+
+  it('keeps the caller keyboard on iOS', () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    expect(keyboardTypeFor({ keyboardType: 'number-pad' })).toBe('number-pad');
+    expect(keyboardTypeFor({})).toBe('default');
   });
 });
 

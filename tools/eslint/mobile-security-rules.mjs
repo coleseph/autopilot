@@ -27,6 +27,20 @@ export function mobileImportPatterns() {
   return [{ group: MOBILE_GUARDED_MODULES, message: STORAGE_MESSAGE }];
 }
 
+// The same modules as a regex over a specifier, for the import() and require() forms that
+// no-restricted-imports does not see.
+const GUARDED_SOURCE =
+  '/^(?:expo-secure-store|expo-clipboard|expo-file-system|expo-sqlite|@react-native-async-storage\\u002F.+|react-native-mmkv|expo-screen-capture|expo-local-authentication|device-key)(?:\\u002F.*)?$|(?:^|\\u002F)modules\\u002Fdevice-key(?:\\u002F.*)?$/u';
+
+/** no-restricted-syntax entries: a dynamic import() or a require() of a guarded module. */
+export const MOBILE_GUARDED_SYNTAX = [
+  { selector: `ImportExpression[source.value=${GUARDED_SOURCE}]`, message: STORAGE_MESSAGE },
+  {
+    selector: `CallExpression[callee.name='require'][arguments.0.value=${GUARDED_SOURCE}]`,
+    message: STORAGE_MESSAGE,
+  },
+];
+
 /** The self-ID and answers screens: S3 and S2 values are typed only into SensitiveInput (R11). */
 export const MOBILE_SENSITIVE_SCREENS = [
   'apps/mobile/src/app/(app)/self-id/**',

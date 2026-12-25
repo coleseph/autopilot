@@ -1,6 +1,6 @@
 /** T-908: only the e2e build may speak plain http, and only to 10.0.2.2 and localhost. */
 import type { ExpoConfig } from 'expo/config';
-import { networkSecurityConfigXml } from '../../plugins/e2e-cleartext';
+import { networkSecurityConfigXml } from '../../plugins/with-device-privacy';
 
 const PROD = {
   APP_VARIANT: 'prod',
@@ -32,14 +32,22 @@ function configFor(env: Record<string, string>): ExpoConfig {
   }
 }
 
-// The config is evaluated in an isolated module registry, so the plugin is matched by name.
-const hasCleartextPlugin = (c: ExpoConfig): boolean =>
-  (c.plugins ?? []).some((p) => (p as unknown as { name?: string }).name === 'withE2eCleartext');
+// The one network security config writer is the device-privacy plugin (T-911 R9); the variant it
+// is given decides which hosts, if any, may use cleartext.
+const PRIVACY_PLUGIN = './plugins/with-device-privacy/index.ts';
+const privacyVariant = (c: ExpoConfig): string | undefined => {
+  const entry = (c.plugins ?? []).find(
+    (p): p is [string, { variant: string }] => Array.isArray(p) && p[0] === PRIVACY_PLUGIN,
+  );
+  return entry?.[1].variant;
+};
+const hasCleartextPlugin = (c: ExpoConfig): boolean => privacyVariant(c) === 'e2e';
 
 describe('e2e cleartext allowance (T-908)', () => {
   it('permits cleartext for 10.0.2.2 and localhost and for nothing else', () => {
-    const xml = networkSecurityConfigXml();
-    expect(xml).toContain('<base-config cleartextTrafficPermitted="false" />');
+    const xml = networkSecurityConfigXml('e2e');
+    expect(xml).toContain('<base-config cleartextTrafficPermitted="false">');
+    expect(xml).toContain('<certificates src="system" />');
     const domains = [...xml.matchAll(/<domain [^>]*>([^<]+)<\/domain>/gu)].map((m) => m[1]);
     expect(domains).toEqual(['10.0.2.2', 'localhost']);
     expect(xml.match(/cleartextTrafficPermitted="true"/gu)).toHaveLength(1);
@@ -58,5 +66,6 @@ describe('e2e cleartext allowance (T-908)', () => {
       expect(props?.[1].android['usesCleartextTraffic']).toBe(false);
     }
     expect(hasCleartextPlugin(configFor({ APP_VARIANT: 'dev' }))).toBe(false);
+    expect(privacyVariant(configFor({ ...PROD, APP_VARIANT: 'prod' }))).toBe('prod');
   });
 });
