@@ -30,6 +30,8 @@ function bundleOf(variant: 'prod' | 'e2e'): Buffer {
       env: {
         ...process.env,
         APP_VARIANT: variant,
+        // A prod build must name its release (T-939): mobile-v1.0.0+1.
+        ...(variant === 'prod' ? { APP_VERSION: '1.0.0', APP_BUILD_NUMBER: '1000001' } : {}),
         API_ORIGIN: origin,
         WEB_ORIGIN: origin,
         EXPO_OFFLINE: '1',
