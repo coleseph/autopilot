@@ -14,12 +14,12 @@
  */
 import { parsePushEndpoint } from '@autopilot/contracts';
 import type { KeyManagementService } from '@autopilot/crypto';
-import { pushSubscriptions, type DataAccess } from '@autopilot/db';
+import { anySwitchOn, pushSubscriptions, type DataAccess } from '@autopilot/db';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { sendNotification, WebPushError } from 'web-push';
 import type { PushResult, PushSender, PushTarget, WebPushTarget } from './senders.js';
 
-import { currentOrigin } from '@autopilot/observability';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 export interface VapidConfig {
   /** `mailto:` or https contact the push services can reach. */
   readonly subject: string;
@@ -248,7 +248,7 @@ export function createPushTargetLoader(
   };
 }
 
-/** Deletes a subscription the push service reported gone (or whose endpoint is no longer allowed). */
+/** Deletes a subscription the push service reported gone (or whose endpoint is no longer allowed), and audits it. */
 export function createPushGone(
   data: DataAccess,
 ): (userId: string, target: PushTarget) => Promise<void> {
@@ -256,9 +256,39 @@ export function createPushGone(
     if (target.subscriptionId === undefined) return;
     const id = target.subscriptionId;
     await data.withSystemTx(request(userId, 'delete gone push subscription'), async (tx) => {
-      await tx
+      const gone = await tx
         .delete(pushSubscriptions)
-        .where(and(eq(pushSubscriptions.id, id), eq(pushSubscriptions.userId, userId)));
+        .where(and(eq(pushSubscriptions.id, id), eq(pushSubscriptions.userId, userId)))
+        .returning({ id: pushSubscriptions.id });
+      if (gone.length === 0) return;
+      // The id and the provider only: never the token, endpoint or hash.
+      await writeAudit(tx, {
+        userId,
+        actor: 'system:notify',
+        action: 'notify.push_gone',
+        target: { type: 'push_subscription', id },
+        ...(target.provider === 'apns'
+          ? { reason: 'push_apns' as const }
+          : target.provider === 'fcm'
+            ? { reason: 'push_fcm' as const }
+            : {}),
+      });
     });
+  };
+}
+
+/**
+ * The operator kill switch for native push (`notify.native_push.kill`, T-934): on, or unreadable,
+ * means no APNs or FCM send; web push is unaffected. Read fresh before each native send.
+ */
+export function createNativePushEnabled(
+  data: Pick<DataAccess, 'withGlobalReadTx'>,
+): () => Promise<boolean> {
+  return async () => {
+    try {
+      return !(await data.withGlobalReadTx((tx) => anySwitchOn(tx, ['notify.native_push.kill'])));
+    } catch {
+      return false;
+    }
   };
 }
