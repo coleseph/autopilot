@@ -23,6 +23,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const terms: TermsFlags = {
   v: 1,
   source: 'fixture_ats',
@@ -72,7 +73,7 @@ describe.skipIf(DATABASE_URL === undefined)('batched writes (T-714 AC 3)', () =>
   let sourceId: string;
   let boardId: string;
   const sys = <T>(fn: (tx: Tx) => Promise<T>) =>
-    withSystemTx(wdb, { scope: 'discovery', reason: 'test', traceId: randomUUID() }, fn);
+    withSystemTx(wdb, { scope: 'discovery', reason: 'test', trace: testTraceOrigin() }, fn);
 
   const job = (n: number, title = `Engineer ${String(n)}`): DiscoveredJob => ({
     externalId: `x${String(n)}`,

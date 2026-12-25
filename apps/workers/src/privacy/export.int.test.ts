@@ -4,6 +4,7 @@
  * the user's own applications, no other user's rows; the stored object is ciphertext bound to the
  * user and export; a missing key fails closed and stores nothing.
  */
+import { originIt } from '@autopilot/observability/testing';
 import { buildExportPlan, exportTempKey, fileObjectRef } from '@autopilot/core';
 import { KeyUnavailableError, StagingKey, UserKey } from '@autopilot/crypto';
 import { encryptField, resumeTextRef, type DataAccess } from '@autopilot/db';
@@ -16,7 +17,7 @@ import {
 } from '@autopilot/db/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import {
   deleteDownloadCopy,
   exportArchiveRef,
@@ -26,6 +27,8 @@ import {
   type ExportDeps,
   type ExportRow,
 } from './export.js';
+
+const it = originIt(vitestIt);
 
 /** Reads a STORE-only ZIP (what buildZip writes) from its central directory. */
 function readZip(bytes: Uint8Array): Map<string, string> {
@@ -214,7 +217,13 @@ describe.skipIf(DATABASE_URL === undefined)('data export archive (T-210 part 5)'
     expect(outbox.rows).toEqual([
       {
         topic: 'notify.export_ready',
-        payload: { exportId, userId: a },
+        payload: {
+          exportId,
+          userId: a,
+          trace: {
+            traceparent: expect.stringMatching(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/) as string,
+          },
+        },
         idempotency_key: `export_ready:${exportId}`,
       },
     ]);

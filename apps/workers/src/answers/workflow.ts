@@ -4,7 +4,7 @@
  * `manual_prep`, and from the user's "prepare again" request. The outbox idempotency key is the
  * workflow id, so a re-delivered row never runs twice. The step's checkpoint holds counts only.
  */
-import { currentTraceId } from '@autopilot/observability';
+import { currentOrigin } from '@autopilot/observability';
 import { z } from 'zod';
 import { defineWorkflow, type WorkflowDefinition } from '../workflows/define.js';
 import { startsWorkflow } from '../workflows/dispatcher.js';
@@ -19,9 +19,7 @@ export function registerPrepareAnswers(deps: PrepareFlowDeps) {
     'application.prepare_answers',
     PrepareAnswersInput,
     (input): Promise<PrepareOutcome> =>
-      step('prepare', () =>
-        prepareApplicationAnswers(deps, { ...input, traceId: currentTraceId() ?? 'workflow' }),
-      ),
+      step('prepare', () => prepareApplicationAnswers(deps, { ...input, trace: currentOrigin() })),
   );
 }
 

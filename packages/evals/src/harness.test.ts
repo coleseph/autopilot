@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it as vitestIt } from 'vitest';
 import { assertWithinBudget, BudgetExceededError, createCostMeter } from './budget.js';
 import { DatasetError, parseCases, validateAgainstRoute } from './dataset.js';
 import { assertNoContent, summarize } from './history.js';
@@ -8,6 +8,9 @@ import { caseScore, scoreRoute } from './score.js';
 import { DEGRADED, GOOD, gatewayFor, goldenCases, route, scripted } from './test-support.js';
 import { thresholdsLowered } from './thresholds.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const base = {
   route: 'extractRequirements',
   samples: { replay: 1, live: 3 },

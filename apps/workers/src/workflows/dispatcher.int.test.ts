@@ -11,16 +11,21 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { createLogger } from '@autopilot/observability';
+import { createLogger, currentTraceId } from '@autopilot/observability';
 import { captureLogs, installTestTracer } from '@autopilot/observability/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import {
+  createOutboxDispatcher,
   drainOutboxOnce,
   OUTBOX_EVENTS,
   outboxErrorCode,
+  type OutboxDeadHooks,
   type OutboxHandlers,
 } from './dispatcher.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-711 outbox drainer', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
@@ -130,8 +135,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-711 outbox drainer', () => {
       queue: 'workflow.ghost_timer',
       attempt: 1,
       errorCode: 'unavailable',
-      // currentTraceId() renders the W3C trace id as a UUID.
-      traceId: '0af76519-16cd-43dd-8448-eb211c80319c',
+      traceId: '0af7651916cd43dd8448eb211c80319c',
     });
     expect(capture.raw()).not.toContain('a@b.test');
     expect(await row(key)).toMatchObject({
@@ -157,6 +161,79 @@ describe.skipIf(DATABASE_URL === undefined)('T-711 outbox drainer', () => {
       OUTBOX_EVENTS.dead,
     ]);
     expect(await row(key)).toMatchObject({ status: 'dead', last_error_code: 'TypeError' });
+  });
+
+  describe('dead hooks (T-810)', () => {
+    const failing: OutboxHandlers = {
+      'workflow.ghost_timer': () => Promise.reject(new TypeError('boom')),
+    };
+    const drain = async (hooks: OutboxDeadHooks) => {
+      const { capture, log } = logs();
+      const d = createOutboxDispatcher(data, failing, {
+        log,
+        deadHooks: hooks,
+      });
+      await d.pump();
+      await d.settled();
+      return capture.lines();
+    };
+
+    it('runs once the row is dead, inside the row trace, and not on an earlier failure', async () => {
+      const seen: { key: string; status: string | undefined; traceId: string | null }[] = [];
+      const hooks: OutboxDeadHooks = {
+        'workflow.ghost_timer': async (m) => {
+          seen.push({
+            key: m.idempotencyKey,
+            status: (await row(m.idempotencyKey))?.status,
+            traceId: currentTraceId(),
+          });
+        },
+      };
+      const early = await enqueue(ghost({ trace }));
+      await drain(hooks);
+      expect(seen).toEqual([]);
+      expect(await row(early)).toMatchObject({ status: 'pending' });
+
+      await tdb.pool.query('DELETE FROM outbox');
+      const key = await enqueue(ghost({ trace }));
+      await tdb.pool.query('UPDATE outbox SET attempts = $1 WHERE idempotency_key = $2', [
+        OUTBOX_MAX_ATTEMPTS - 1,
+        key,
+      ]);
+      await drain(hooks);
+      // The hook sees the row already dead: marking it dead never waits on the hook.
+      expect(seen).toEqual([{ key, status: 'dead', traceId: '0af7651916cd43dd8448eb211c80319c' }]);
+    });
+
+    it('a hook that throws is logged and the row still goes dead', async () => {
+      const key = await enqueue(ghost());
+      await tdb.pool.query('UPDATE outbox SET attempts = $1 WHERE idempotency_key = $2', [
+        OUTBOX_MAX_ATTEMPTS - 1,
+        key,
+      ]);
+      const lines = await drain({
+        'workflow.ghost_timer': () => Promise.reject(new AppError('unavailable', 'a@b.test')),
+      });
+      expect(lines.map((l) => l['event'])).toEqual([
+        OUTBOX_EVENTS.failed,
+        OUTBOX_EVENTS.dead,
+        OUTBOX_EVENTS.deadHookFailed,
+      ]);
+      expect(lines[2]).toMatchObject({ queue: 'workflow.ghost_timer', errorCode: 'unavailable' });
+      expect(JSON.stringify(lines)).not.toContain('a@b.test');
+      expect(await row(key)).toMatchObject({ status: 'dead' });
+    });
+
+    it('a topic with no hook keeps the outbox.dead log only', async () => {
+      const key = await enqueue(ghost());
+      await tdb.pool.query('UPDATE outbox SET attempts = $1 WHERE idempotency_key = $2', [
+        OUTBOX_MAX_ATTEMPTS - 1,
+        key,
+      ]);
+      const lines = await drain({});
+      expect(lines.map((l) => l['event'])).toEqual([OUTBOX_EVENTS.failed, OUTBOX_EVENTS.dead]);
+      expect(await row(key)).toMatchObject({ status: 'dead' });
+    });
   });
 
   it('a poison message goes dead at claim, is logged, and never reaches a handler', async () => {

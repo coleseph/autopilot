@@ -518,6 +518,34 @@ describe('services stack', { timeout: 60_000 }, () => {
       expect(user(envOf('gmailWorkers', false, true))).toBe(DB_LOGIN_BY_SERVICE.gmailWorkers);
       expect(user(envOf('admin'))).toBe(DB_LOGIN_BY_SERVICE.admin);
     });
+    it('T-902: the API and the web get the same phone return links, and the web the app-link ids', () => {
+      const link = 'https://app.dev.example.test/m/callback';
+      const mobile = {
+        ...inputs,
+        config: {
+          ...config,
+          services: {
+            ...config.services,
+            mobileRedirectUris: link,
+            mobileIosTeamId: 'ABCDE12345',
+            mobileAndroidCertSha256: 'AB:CD',
+          },
+        },
+      };
+      const api = plainEnvironment('api', mobile);
+      const web = plainEnvironment('web', mobile);
+      expect(api.MOBILE_REDIRECT_URIS).toBe(link);
+      expect(web.MOBILE_REDIRECT_URIS).toBe(link);
+      expect(web.MOBILE_IOS_TEAM_ID).toBe('ABCDE12345');
+      expect(web.MOBILE_ANDROID_CERT_SHA256).toBe('AB:CD');
+      expect(api.MOBILE_IOS_TEAM_ID).toBeUndefined();
+      expect(
+        loadBootConfig({ ...envOf('api'), MOBILE_REDIRECT_URIS: link }).MOBILE_REDIRECT_URIS,
+      ).toEqual([link]);
+      // Unset context leaves both out: mobile stays off outside prod.
+      expect(plainEnvironment('api', inputs).MOBILE_REDIRECT_URIS).toBeUndefined();
+      expect(plainEnvironment('web', inputs).MOBILE_REDIRECT_URIS).toBeUndefined();
+    });
     it('T-510: test for ASVS V3.7.2 web pins export download links to the bucket host the API signs for', () => {
       const web = plainEnvironment('web', inputs);
       const api = plainEnvironment('api', inputs);

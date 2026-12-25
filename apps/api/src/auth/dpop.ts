@@ -4,14 +4,16 @@
  * key is the one stored on the pairing at pairing time, so a proof can only come from that device.
  *
  * Checked in order: header, signature (against the pairing's key), `htm`, `htu`, `iat` within
- * ±MOBILE_PROOF_MAX_SKEW_S, then `jti` is recorded once. The jti is recorded only after everything
+ * ±MOBILE_PROOF_MAX_SKEW_S, `ath` (T-910: base64url SHA-256 of the refresh token sent with it, so
+ * a proof can't be moved to another token), then `jti` is recorded once. The jti is recorded only after everything
  * else passed, so nobody without the key can fill the replay set. Never throws on attacker input.
  */
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { MOBILE_PROOF_MAX_SKEW_S, type DevicePublicJwk } from '@autopilot/contracts';
 import type { KvStore } from '@autopilot/kv';
 
-export type ProofFailure = 'malformed' | 'header' | 'signature' | 'htm' | 'htu' | 'iat' | 'replay';
+export type ProofFailure =
+  'malformed' | 'header' | 'signature' | 'htm' | 'htu' | 'iat' | 'ath' | 'replay';
 
 /** RFC 7638 thumbprint of an EC public key: SHA-256 over the required members in lexical order. */
 export function jwkThumbprint(jwk: DevicePublicJwk): string {
@@ -56,7 +58,13 @@ export async function verifyRefreshProof(
   kv: KvStore,
   proof: string | undefined,
   key: { readonly jwk: DevicePublicJwk; readonly thumbprint: string },
-  expect: { readonly htm: string; readonly htu: string; readonly nowSeconds: number },
+  expect: {
+    readonly htm: string;
+    readonly htu: string;
+    readonly nowSeconds: number;
+    /** The refresh token in the same request: the proof's `ath` must be its SHA-256. */
+    readonly refreshToken: string;
+  },
 ): Promise<{ ok: true } | { ok: false; reason: ProofFailure }> {
   const fail = (reason: ProofFailure) => ({ ok: false as const, reason });
   if (!proof || proof.length > 2048) return fail('malformed');
@@ -86,6 +94,9 @@ export async function verifyRefreshProof(
     Math.abs(expect.nowSeconds - iat) > MOBILE_PROOF_MAX_SKEW_S
   )
     return fail('iat');
+  const ath = claims['ath'];
+  const want = createHash('sha256').update(expect.refreshToken).digest('base64url');
+  if (typeof ath !== 'string' || ath !== want) return fail('ath');
   const jti = claims['jti'];
   if (typeof jti !== 'string' || !JTI.test(jti)) return fail('malformed');
   // Remembered for the whole window in which its iat is acceptable, on both sides of now.

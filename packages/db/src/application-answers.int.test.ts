@@ -3,6 +3,7 @@
  * answer cites at least one fact), closed decision and status values, one row per field, at most
  * one of reference and value, RLS isolation, and cascade from the application.
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {} from './client.js';
@@ -155,6 +156,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-404 application_answers', () => {
     } as const;
     await withUserTx(db, a, async (tx) => {
       await saveApplicationAnswer(tx, {
+        trace: testTraceOrigin(),
         ...base,
         decision: 'compose_text',
         status: 'pending',
@@ -163,6 +165,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-404 application_answers', () => {
       });
       expect(await loadReadyAnswers(tx, app)).toEqual([]);
       await saveApplicationAnswer(tx, {
+        trace: testTraceOrigin(),
         ...base,
         decision: 'compose_text',
         status: 'ready',
@@ -187,6 +190,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-404 application_answers', () => {
     const db = await loginDatabase(tdb, 'app');
     const f = randomUUID();
     const row = {
+      trace: testTraceOrigin(),
       applicationId: appId,
       fieldSignature: 'cross',
       intentKey: null,

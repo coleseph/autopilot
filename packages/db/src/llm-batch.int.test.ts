@@ -27,6 +27,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const TERMS = JSON.stringify({
   v: 1,
   source: 'test',
@@ -40,8 +41,8 @@ const TERMS = JSON.stringify({
 describe.skipIf(DATABASE_URL === undefined)('T-713 batch holds and ledger', () => {
   let tdb: TestDatabase;
   let db: Database;
-  const shared = { scope: 'llm_ledger_shared' as const, reason: 'test', traceId: 'trace-t713' };
-  const batchScope = { scope: 'enrich_batch' as const, reason: 'test', traceId: 'trace-t713' };
+  const shared = { scope: 'llm_ledger_shared' as const, reason: 'test', trace: testTraceOrigin() };
+  const batchScope = { scope: 'enrich_batch' as const, reason: 'test', trace: testTraceOrigin() };
   const DAY = 25 * 3600;
   let n = 0;
   const route = (): string => `batchRoute${String((n += 1))}`;
@@ -234,7 +235,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 batch holds and ledger', () =
       );
       const other = await withSystemTx(
         db,
-        { scope: 'discovery', reason: 'test', traceId: 't' },
+        { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
         (tx) => listOpenLlmBatches(tx, r),
       );
       expect(other).toEqual([]);
@@ -278,7 +279,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 batch holds and ledger', () =
       );
       const purged = await withSystemTx(
         db,
-        { scope: 'retention_purge', reason: 'test', traceId: 't' },
+        { scope: 'retention_purge', reason: 'test', trace: testTraceOrigin() },
         (tx) => tx.execute(sql`DELETE FROM llm_batches`),
       );
       expect(purged.rowCount).toBe(1);
@@ -296,8 +297,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-713 batch holds and ledger', () =
 describe.skipIf(DATABASE_URL === undefined)('T-713 part 3b batch job helpers', () => {
   let tdb: TestDatabase;
   let db: Database;
-  const batchScope = { scope: 'enrich_batch' as const, reason: 'test', traceId: 't-713b' };
-  const disc = { scope: 'discovery' as const, reason: 'test', traceId: 't-713b' };
+  const batchScope = { scope: 'enrich_batch' as const, reason: 'test', trace: testTraceOrigin() };
+  const disc = { scope: 'discovery' as const, reason: 'test', trace: testTraceOrigin() };
   let titleId = '';
   let companyId = '';
   let n = 0;

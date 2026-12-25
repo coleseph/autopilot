@@ -1,0 +1,159 @@
+# checkEgress
+not a url: {"allowed":false,"host":null,"reason":"unparseable URL"}
+http://127.0.0.1:4000/x: {"allowed":true}
+https://boards.greenhouse.io/acme: {"allowed":false,"host":"boards.greenhouse.io","reason":"real employer / job board"}
+https://s3.us-east-1.amazonaws.com/b: {"allowed":true}
+https://amazonaws.com/b: {"allowed":true}
+https://api.example.test/v1: {"allowed":true}
+https://example.test/v1: {"allowed":false,"host":"example.test","reason":"not on the non-prod allowlist"}
+no allowlist, aws: {"allowed":false,"host":"s3.amazonaws.com","reason":"not on the non-prod allowlist"}
+
+# redirect method rewrite (fetch spec), one hop to /done
+300 GET: status 200
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+    hop GET http://127.0.0.1:4000/done body=- redirect=manual
+300 HEAD: status 200
+    hop HEAD http://127.0.0.1:4000/start body=- redirect=manual
+    hop HEAD http://127.0.0.1:4000/done body=- redirect=manual
+300 POST: status 200
+    hop POST http://127.0.0.1:4000/start body=payload redirect=manual
+    hop POST http://127.0.0.1:4000/done body=payload redirect=manual
+300 PUT: status 200
+    hop PUT http://127.0.0.1:4000/start body=payload redirect=manual
+    hop PUT http://127.0.0.1:4000/done body=payload redirect=manual
+301 GET: status 200
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+    hop GET http://127.0.0.1:4000/done body=- redirect=manual
+301 HEAD: status 200
+    hop HEAD http://127.0.0.1:4000/start body=- redirect=manual
+    hop HEAD http://127.0.0.1:4000/done body=- redirect=manual
+301 POST: status 200
+    hop POST http://127.0.0.1:4000/start body=payload redirect=manual
+    hop GET http://127.0.0.1:4000/done body=null redirect=manual
+301 PUT: status 200
+    hop PUT http://127.0.0.1:4000/start body=payload redirect=manual
+    hop PUT http://127.0.0.1:4000/done body=payload redirect=manual
+302 GET: status 200
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+    hop GET http://127.0.0.1:4000/done body=- redirect=manual
+302 HEAD: status 200
+    hop HEAD http://127.0.0.1:4000/start body=- redirect=manual
+    hop HEAD http://127.0.0.1:4000/done body=- redirect=manual
+302 POST: status 200
+    hop POST http://127.0.0.1:4000/start body=payload redirect=manual
+    hop GET http://127.0.0.1:4000/done body=null redirect=manual
+302 PUT: status 200
+    hop PUT http://127.0.0.1:4000/start body=payload redirect=manual
+    hop PUT http://127.0.0.1:4000/done body=payload redirect=manual
+303 GET: status 200
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+    hop GET http://127.0.0.1:4000/done body=null redirect=manual
+303 HEAD: status 200
+    hop HEAD http://127.0.0.1:4000/start body=- redirect=manual
+    hop HEAD http://127.0.0.1:4000/done body=- redirect=manual
+303 POST: status 200
+    hop POST http://127.0.0.1:4000/start body=payload redirect=manual
+    hop GET http://127.0.0.1:4000/done body=null redirect=manual
+303 PUT: status 200
+    hop PUT http://127.0.0.1:4000/start body=payload redirect=manual
+    hop GET http://127.0.0.1:4000/done body=null redirect=manual
+307 GET: status 200
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+    hop GET http://127.0.0.1:4000/done body=- redirect=manual
+307 HEAD: status 200
+    hop HEAD http://127.0.0.1:4000/start body=- redirect=manual
+    hop HEAD http://127.0.0.1:4000/done body=- redirect=manual
+307 POST: status 200
+    hop POST http://127.0.0.1:4000/start body=payload redirect=manual
+    hop POST http://127.0.0.1:4000/done body=payload redirect=manual
+307 PUT: status 200
+    hop PUT http://127.0.0.1:4000/start body=payload redirect=manual
+    hop PUT http://127.0.0.1:4000/done body=payload redirect=manual
+308 GET: status 200
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+    hop GET http://127.0.0.1:4000/done body=- redirect=manual
+308 HEAD: status 200
+    hop HEAD http://127.0.0.1:4000/start body=- redirect=manual
+    hop HEAD http://127.0.0.1:4000/done body=- redirect=manual
+308 POST: status 200
+    hop POST http://127.0.0.1:4000/start body=payload redirect=manual
+    hop POST http://127.0.0.1:4000/done body=payload redirect=manual
+308 PUT: status 200
+    hop PUT http://127.0.0.1:4000/start body=payload redirect=manual
+    hop PUT http://127.0.0.1:4000/done body=payload redirect=manual
+
+# lower-case method and a Request object
+303 post (lower case): status 200
+    hop post http://127.0.0.1:4000/start body=p redirect=manual
+    hop GET http://127.0.0.1:4000/done body=null redirect=manual
+302 Request POST: status 200
+    hop POST http://127.0.0.1:4000/start body=- redirect=manual
+    hop GET http://127.0.0.1:4000/done body=null redirect=manual
+302 URL object: status 200
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+    hop GET http://127.0.0.1:4000/done body=- redirect=manual
+
+# status range and missing Location
+status 200 with Location: status 200
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+status 299 with Location: status 299
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+status 304 with Location: status 200
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+    hop GET http://127.0.0.1:4000/done body=- redirect=manual
+status 399 with Location: status 200
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+    hop GET http://127.0.0.1:4000/done body=- redirect=manual
+status 400 with Location: status 400
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+302 without Location: status 302
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+
+# streamed body
+307 PUT stream: threw TypeError: cannot follow a redirect with a streamed body
+    hop PUT http://127.0.0.1:4000/start body=stream redirect=manual
+303 PUT stream: status 200
+    hop PUT http://127.0.0.1:4000/start body=stream redirect=manual
+    hop GET http://127.0.0.1:4000/done body=null redirect=manual
+
+# redirect cap (MAX_REDIRECTS 10)
+exactly the cap: status 200
+    hop GET http://127.0.0.1:4000/h0 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h1 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h2 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h3 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h4 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h5 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h6 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h7 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h8 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h9 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h10 body=- redirect=manual
+one over the cap: threw TypeError: too many redirects (> 10)
+    hop GET http://127.0.0.1:4000/h0 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h1 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h2 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h3 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h4 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h5 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h6 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h7 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h8 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h9 body=- redirect=manual
+    hop GET http://127.0.0.1:4000/h10 body=- redirect=manual
+
+# refusals
+first URL refused: blocked EgressBlockedError: Egress blocked outside prod: jobs.lever.co (real employer / job board)
+    warn egress.blocked {"host":"jobs.lever.co","reason":"real employer / job board","via":"fetch"}
+first URL unparseable: blocked EgressBlockedError: Egress blocked outside prod: <unparseable> (unparseable URL)
+    warn egress.blocked {"host":null,"reason":"unparseable URL","via":"fetch"}
+redirect to employer: blocked EgressBlockedError: Egress blocked outside prod: jobs.ashbyhq.com (real employer / job board)
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+    warn egress.blocked {"host":"jobs.ashbyhq.com","reason":"real employer / job board","via":"fetch:redirect"}
+redirect to unknown host: blocked EgressBlockedError: Egress blocked outside prod: unknown.test (not on the non-prod allowlist)
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+    warn egress.blocked {"host":"unknown.test","reason":"not on the non-prod allowlist","via":"fetch:redirect"}
+manual mode is not followed: status 302
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+error mode is passed through: status 302
+    hop GET http://127.0.0.1:4000/start body=- redirect=error

@@ -1,4 +1,5 @@
 /** T-410 needs-you routes against real Postgres 16: list, resolve, save to the bank, resume, isolation. Skipped when DATABASE_URL is unset. */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { UserKey } from '@autopilot/crypto';
 import {
@@ -54,7 +55,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-410 needs-you routes (real Postgr
     );
     const id = r.rows[0]?.id ?? '';
     await data.withUserTx(A, async (tx) => {
-      const trace = { traceId: null };
+      const trace = testTraceOrigin();
       await applyTransition(tx, {
         applicationId: id,
         event: 'start_draft',

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * Gmail triage (T-504). Every handler talks to Google, a KV store or the worker queue, so the
@@ -39,7 +39,7 @@ export const gmailStatus = defineContract({
   method: 'GET',
   path: '/v1/inbox/gmail',
   response: GmailStatus,
-  auth: WEB,
+  auth: withMobile(WEB),
   externalIo: true,
 });
 
@@ -48,6 +48,7 @@ export const gmailConnectStart = defineContract({
   method: 'POST',
   path: '/v1/inbox/gmail/connect',
   response: z.object({ url: z.url() }),
+  // Web only until T-926 binds the app's flow (flow cookie, pairing and verifier).
   auth: WEB,
   rateLimit: 'auth',
   externalIo: true,
@@ -65,6 +66,7 @@ export const gmailConnectComplete = defineContract({
       .max(64),
   }),
   response: GmailStatus,
+  // Web only until T-926 binds the app's flow (flow cookie, pairing and verifier).
   auth: WEB,
   rateLimit: 'auth',
   externalIo: true,
@@ -76,7 +78,7 @@ export const gmailModePut = defineContract({
   path: '/v1/inbox/gmail/mode',
   body: strict({ mode: GmailMode }),
   response: GmailStatus,
-  auth: WEB,
+  auth: withMobile(WEB),
   externalIo: true,
 });
 
@@ -86,7 +88,7 @@ export const gmailActivity = defineContract({
   path: '/v1/inbox/gmail/activity',
   query: strict({ limit: z.coerce.number().int().min(1).max(200).optional() }),
   response: z.object({ items: z.array(GmailActivityItem) }),
-  auth: WEB,
+  auth: withMobile(WEB),
   externalIo: true,
 });
 
@@ -100,7 +102,7 @@ export const gmailUndo = defineContract({
     /** T-728: what happened to the application the email moved, if any. */
     application: z.enum(['reverted', 'kept', 'none']),
   }),
-  auth: WEB,
+  auth: withMobile(WEB),
   externalIo: true,
 });
 
@@ -109,7 +111,7 @@ export const gmailDisconnect = defineContract({
   method: 'DELETE',
   path: '/v1/inbox/gmail',
   response: z.object({ disconnecting: z.literal(true) }),
-  auth: WEB,
+  auth: withMobile(WEB),
   externalIo: true,
 });
 

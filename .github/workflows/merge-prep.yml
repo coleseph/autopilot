@@ -1,0 +1,123 @@
+name: merge-prep
+# T-809: takes main into a queued pull request that conflicts with it, with `pnpm merge:prep`
+# (docs/runbooks/merge-queue.md). The merge queue starts it. `prepare` runs the pull request's code, so
+# it holds a read-only token. `publish` holds the merge App's token, so it runs main's code only and
+# reads the result as data.
+on:
+  workflow_dispatch:
+    inputs:
+      pull:
+        description: 'Pull request number'
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: merge-prep-${{ inputs.pull }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read # read the head commit
+    outputs:
+      sha: ${{ steps.pull.outputs.sha }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
+      - id: pull
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: ${{ inputs.pull }}
+        run: |
+          [[ "$PULL" =~ ^[0-9]+$ ]]
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL" \
+            --jq "select(.state == \"open\" and .head.repo.full_name == \"$GITHUB_REPOSITORY\") | .head.sha")
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.pull.outputs.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Take main into the branch
+        env:
+          SHA: ${{ steps.pull.outputs.sha }}
+          OUT: ${{ runner.temp }}/merge-prep
+        run: |
+          mkdir "$OUT"
+          # An earlier run may have done it already.
+          if git merge-tree --write-tree origin/main "$SHA" > /dev/null; then
+            touch "$OUT/unchanged"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -q -c merge-prep-work
+          # Main's copy of the script, so that an old branch is prepared by today's rules.
+          git worktree add -q --detach "$RUNNER_TEMP/main" origin/main
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/main/node_modules"
+          if node --experimental-strip-types --no-warnings "$RUNNER_TEMP/main/tools/merge/prep.ts" 2> "$OUT/stopped.txt"; then
+            rm "$OUT/stopped.txt"
+            git bundle create "$OUT/branch.bundle" merge-prep-work "^$SHA" ^origin/main
+          else
+            cat "$OUT/stopped.txt"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: merge-prep
+          path: ${{ runner.temp }}/merge-prep
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: prepare
+    # Also after a failure, to count it: the queue gives up after three.
+    if: ${{ !cancelled() && needs.prepare.outputs.sha != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Holds the App's key and accepts only runs from main.
+    environment:
+      name: merge-queue
+      deployment: false
+    permissions:
+      contents: read
+      pull-requests: write # say why the branch could not be prepared
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - if: ${{ needs.prepare.result == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: merge-prep
+          path: ${{ runner.temp }}/merge-prep
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: ${{ vars.MERGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+      - run: node --experimental-strip-types --no-warnings tools/merge/publish.ts "$PULL" "$SHA" "$RUNNER_TEMP/merge-prep"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_TOKEN: ${{ steps.app.outputs.token }}
+          PULL: ${{ inputs.pull }}
+          SHA: ${{ needs.prepare.outputs.sha }}

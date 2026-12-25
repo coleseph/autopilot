@@ -105,6 +105,31 @@ const RESUME_MIME = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 } as const;
 
+type ResumeResult = Awaited<ReturnType<ReviewSource['resumeFile']>>;
+
+async function fixtureResumeFile(
+  store: ReadonlyMap<string, ReviewData>,
+  id: string,
+  format: keyof typeof RESUME_MIME,
+): Promise<ResumeResult> {
+  // The two other fixture applications stand in for the API's refusals.
+  if (id === FIXTURE_NEEDS_YOU_ID) return { ok: false, kind: 'render_refused' };
+  if (id === FIXTURE_FIRST_COVER_ID) return { ok: false, kind: 'busy' };
+  if (!store.has(id)) return { ok: false, kind: 'not_found' };
+  const bytes = new TextEncoder().encode(`fixture ${format} resume for ${id}`);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return {
+    ok: true,
+    file: {
+      filename: `resume.${format}`,
+      mimeType: RESUME_MIME[format],
+      sha256: Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join(''),
+      size: bytes.length,
+      contentBase64: btoa(String.fromCharCode(...bytes)),
+    },
+  };
+}
+
 export function createFixtureReviewSource(): ReviewSource & {
   readonly decisions: string[];
 } {
@@ -152,24 +177,9 @@ export function createFixtureReviewSource(): ReviewSource & {
       decisions.push(`skip:${id}:${reason}`);
       return Promise.resolve(OK);
     },
-    resumeFile: async (id, format) => {
+    resumeFile: (id, format) => {
       decisions.push(`resume:${id}:${format}`);
-      // The two other fixture applications stand in for the API's refusals.
-      if (id === FIXTURE_NEEDS_YOU_ID) return { ok: false, kind: 'render_refused' };
-      if (id === FIXTURE_FIRST_COVER_ID) return { ok: false, kind: 'busy' };
-      if (!store.has(id)) return { ok: false, kind: 'not_found' };
-      const bytes = new TextEncoder().encode(`fixture ${format} resume for ${id}`);
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-      return {
-        ok: true,
-        file: {
-          filename: `resume.${format}`,
-          mimeType: RESUME_MIME[format],
-          sha256: Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join(''),
-          size: bytes.length,
-          contentBase64: btoa(String.fromCharCode(...bytes)),
-        },
-      };
+      return fixtureResumeFile(store, id, format);
     },
   };
 }

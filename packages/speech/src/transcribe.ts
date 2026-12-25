@@ -83,6 +83,38 @@ export function parseTranscribeOutput(raw: unknown): { words: SttWord[]; text: s
 const isNamed = (err: unknown, ...names: string[]): boolean =>
   err instanceof Error && names.includes(err.name);
 
+/** One poll of a Transcribe job: still running, failed, or its parsed transcript from S3. */
+async function pollJob(
+  opts: TranscribeAdapterOptions,
+  jobId: string,
+  key: string,
+): Promise<SttPoll> {
+  let status: string | undefined;
+  try {
+    const res = await opts.transcribe.send(
+      new GetTranscriptionJobCommand({ TranscriptionJobName: jobId }),
+    );
+    status = res.TranscriptionJob?.TranscriptionJobStatus;
+  } catch (err) {
+    if (isNamed(err, 'BadRequestException', 'NotFoundException')) {
+      return { failed: 'unknown_job' };
+    }
+    throw err;
+  }
+  if (status === 'QUEUED' || status === 'IN_PROGRESS') return 'running';
+  if (status !== 'COMPLETED') return { failed: 'provider_failed' };
+  const obj = await opts.s3.send(new GetObjectCommand({ Bucket: opts.outputBucket, Key: key }));
+  const body = await obj.Body?.transformToString();
+  let json: unknown;
+  try {
+    json = body === undefined ? null : JSON.parse(body);
+  } catch {
+    json = null;
+  }
+  const out = parseTranscribeOutput(json);
+  return out ?? { failed: 'bad_audio' };
+}
+
 export function createTranscribeAdapter(opts: TranscribeAdapterOptions): SpeechToText {
   const outputKey = (jobId: string): string | null => {
     const uuid = jobUuid(jobId);
@@ -112,30 +144,7 @@ export function createTranscribeAdapter(opts: TranscribeAdapterOptions): SpeechT
     async poll(jobId: string): Promise<SttPoll> {
       const key = outputKey(jobId);
       if (key === null) return { failed: 'unknown_job' };
-      let status: string | undefined;
-      try {
-        const res = await opts.transcribe.send(
-          new GetTranscriptionJobCommand({ TranscriptionJobName: jobId }),
-        );
-        status = res.TranscriptionJob?.TranscriptionJobStatus;
-      } catch (err) {
-        if (isNamed(err, 'BadRequestException', 'NotFoundException')) {
-          return { failed: 'unknown_job' };
-        }
-        throw err;
-      }
-      if (status === 'QUEUED' || status === 'IN_PROGRESS') return 'running';
-      if (status !== 'COMPLETED') return { failed: 'provider_failed' };
-      const obj = await opts.s3.send(new GetObjectCommand({ Bucket: opts.outputBucket, Key: key }));
-      const body = await obj.Body?.transformToString();
-      let json: unknown;
-      try {
-        json = body === undefined ? null : JSON.parse(body);
-      } catch {
-        json = null;
-      }
-      const out = parseTranscribeOutput(json);
-      return out ?? { failed: 'bad_audio' };
+      return pollJob(opts, jobId, key);
     },
 
     async cleanup(jobId: string): Promise<void> {

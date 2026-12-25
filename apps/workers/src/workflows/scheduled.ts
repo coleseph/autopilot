@@ -36,11 +36,12 @@ import {
   type DataAccess,
   type JobLease,
 } from '@autopilot/db';
-import { currentTraceId, withSystemTrace, type Logger } from '@autopilot/observability';
+import { withSystemTrace, type Logger } from '@autopilot/observability';
 import { outboxErrorCode } from './dispatcher.js';
 import type { WorkerRole } from './roles.js';
 import { schedulerRunDuration, schedulerRuns } from '../runtime/metrics.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export interface ScheduledJob {
   /** `signal` aborts when the run outlives its timeout; a job should stop soon after. */
   run(signal: AbortSignal): Promise<unknown>;
@@ -156,7 +157,7 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
   const request = (reason: string) => ({
     scope: 'job_scheduler' as const,
     reason,
-    traceId: currentTraceId() ?? 'scheduler',
+    trace: currentOrigin(),
   });
 
   /**
@@ -350,16 +351,19 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
     },
     async run(signal) {
       if (names.length > 0) {
-        await opts.data.withSystemTx(request('scheduler register'), (tx) =>
-          ensureJobRuns(tx, names, (n) =>
-            firstRunDelaySeconds(spec(n as ScheduledJobName).everyMs, random()),
+        // The scheduler's own bookkeeping is system work: each registration, poll and check is a root span.
+        await withSystemTrace('job_scheduler', () =>
+          opts.data.withSystemTx(request('scheduler register'), (tx) =>
+            ensureJobRuns(tx, names, (n) =>
+              firstRunDelaySeconds(spec(n as ScheduledJobName).everyMs, random()),
+            ),
           ),
         );
       }
       let nextCheck = 0;
       while (!signal.aborted) {
         try {
-          await scheduler.tick();
+          await withSystemTrace('job_scheduler', () => scheduler.tick());
         } catch (err) {
           opts.log.error('scheduler poll failed', {
             event: SCHEDULER_RUN_EVENT,
@@ -370,7 +374,7 @@ export function createScheduler(opts: SchedulerOptions): Scheduler {
         if (Date.now() >= nextCheck) {
           nextCheck = Date.now() + checkMs;
           try {
-            await scheduler.checkStale();
+            await withSystemTrace('job_scheduler', () => scheduler.checkStale());
           } catch (err) {
             opts.log.error('scheduler check failed', {
               event: SCHEDULER_CHECK_EVENT,

@@ -13,7 +13,7 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { GoogleHttpError, refreshTokenRef } from '@autopilot/inbox';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runAccountDeletion, type DeletionDeps } from '../deletion.js';
 import type { ExternalDeletionHook } from '../hooks.js';
 import { createMemoryDeletionLedger } from '../ledger.js';
@@ -25,6 +25,9 @@ import {
   workosDeletionHook,
 } from './hooks.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('account deletion hooks (T-701 1e)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;

@@ -243,29 +243,14 @@ export async function markPostingsSeen(
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex');
 
-/**
- * Inserts or refreshes jobs seen on a board. Every row gets the source's terms flags (T-301) and a
- * content hash (T-306): when the hash changes the job's version goes up and it is queued for
- * enrichment again; an unchanged posting only bumps last_seen_at, so a re-run never costs a model
- * call. A reopened (previously skipped) job is queued again too.
- *
- * T-714 §5: one `INSERT … SELECT FROM jsonb_to_recordset` per 500 jobs, never a statement per row.
- * A posting listed twice keeps its last entry (one row may not be upserted twice in a statement).
- */
-export async function upsertDiscoveredJobs(
-  tx: Tx,
-  input: {
-    readonly sourceId: string;
-    readonly boardId: string;
-    readonly jobs: readonly DiscoveredJob[];
-  },
-): Promise<number> {
+/** One row per posting for the bulk upsert: a posting listed twice keeps its last entry. */
+function discoveredRows(jobs: readonly DiscoveredJob[]) {
   const byId = new Map<string, DiscoveredJob>();
-  for (const job of input.jobs) {
+  for (const job of jobs) {
     byId.delete(job.externalId);
     byId.set(job.externalId, job);
   }
-  const rows = [...byId.values()].map((job) => {
+  return [...byId.values()].map((job) => {
     const terms = TermsFlagsSchema.parse(job.termsFlags);
     const description = storedDescription(job.descriptionText);
     const hashes = upsertHashes(
@@ -295,6 +280,26 @@ export async function upsertDiscoveredJobs(
       listing_hash: job.listingHash ?? null,
     };
   });
+}
+
+/**
+ * Inserts or refreshes jobs seen on a board. Every row gets the source's terms flags (T-301) and a
+ * content hash (T-306): when the hash changes the job's version goes up and it is queued for
+ * enrichment again; an unchanged posting only bumps last_seen_at, so a re-run never costs a model
+ * call. A reopened (previously skipped) job is queued again too.
+ *
+ * T-714 §5: one `INSERT … SELECT FROM jsonb_to_recordset` per 500 jobs, never a statement per row.
+ * A posting listed twice keeps its last entry (one row may not be upserted twice in a statement).
+ */
+export async function upsertDiscoveredJobs(
+  tx: Tx,
+  input: {
+    readonly sourceId: string;
+    readonly boardId: string;
+    readonly jobs: readonly DiscoveredJob[];
+  },
+): Promise<number> {
+  const rows = discoveredRows(input.jobs);
   for (const chunk of chunks(rows)) {
     await tx.execute(sql`
       INSERT INTO jobs (source_id, board_id, company_id, external_id, canonical_url, title,

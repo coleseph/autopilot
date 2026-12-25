@@ -4,11 +4,13 @@ import { defineConfig } from 'vitest/config';
 const coverageRun = process.argv.includes('--coverage');
 
 // apps/mobile runs on jest-expo (MD-10), never Vitest: pnpm test:mobile.
+// .stryker-tmp holds T-816's mutation sandboxes (whole copies of the repo) while a run is going.
 const exclude = [
   '**/node_modules/**',
   '**/dist/**',
   'tools/boundaries/fixtures/**',
   'apps/mobile/**',
+  '.stryker-tmp/**',
 ];
 
 export default defineConfig({
@@ -47,7 +49,20 @@ export default defineConfig({
             'apps/web/e2e/**',
             '**/*.system.test.ts',
             'packages/app-client/**',
+            'infra/**',
           ],
+        },
+      },
+      {
+        // The infra tests synthesise the whole CDK app, often inside a test, which takes seconds on
+        // a busy runner: the same 60 s bound as infra/vitest.config.ts, which the infra job uses.
+        test: {
+          name: 'infra',
+          setupFiles: ['tools/test/otel-setup.ts'],
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
+          include: ['infra/**/*.test.ts'],
+          exclude,
         },
       },
       {

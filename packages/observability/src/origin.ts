@@ -54,6 +54,11 @@ export function currentOrigin(): TraceOrigin {
   return s.origin;
 }
 
+/** A fresh W3C trace id, for a request that arrives with none to adopt (the admin app). */
+export function newTraceId(): TraceId {
+  return randomBytes(16).toString('hex');
+}
+
 export interface RequestTrace {
   /** The origin as started: audience and session are still null. Read `currentOrigin()` for the bound one. */
   readonly origin: TraceOrigin;

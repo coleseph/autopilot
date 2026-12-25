@@ -10,9 +10,13 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { reviewBreakglassSession, type PgauditSource } from './review.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('break-glass review (T-512 2c-2c)', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
@@ -131,7 +135,7 @@ describe.skipIf(DATABASE_URL === undefined)('break-glass review (T-512 2c-2c)', 
   describe('app_breakglass_record_use', () => {
     const call = (fn: Parameters<DataAccess['withSystemTx']>[1], scope = 'breakglass_review') =>
       data.withSystemTx(
-        { scope: scope as 'breakglass_review', reason: 't', traceId: 'trace-1' },
+        { scope: scope as 'breakglass_review', reason: 't', trace: testTraceOrigin() },
         fn,
       );
     const use = (over: Record<string, string> = {}) => ({

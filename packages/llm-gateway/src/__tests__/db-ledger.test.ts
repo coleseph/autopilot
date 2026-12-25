@@ -1,3 +1,5 @@
+import { NoActiveSpanError } from '@autopilot/observability';
+import { withTestOrigin } from '@autopilot/observability/testing';
 /** The gateway's Postgres ledger routes user rows to withUserTx and shared rows to the system scope. */
 import type { DataAccess } from '@autopilot/db';
 import { describe, expect, it } from 'vitest';
@@ -36,7 +38,7 @@ const base: LedgerRow = {
   promptVersion: 'p@1',
   cacheHit: false,
   outcome: 'ok',
-  traceId: null,
+  traceId: 'a'.repeat(32),
 };
 
 describe('db ledger', () => {
@@ -46,12 +48,22 @@ describe('db ledger', () => {
     expect(calls).toEqual([{ kind: 'user', arg: USER_A }]);
   });
 
-  it('writes shared rows through llm_ledger_shared with a trace id', async () => {
+  it('writes shared rows through llm_ledger_shared under the origin in scope', async () => {
     const { data, calls } = stubData();
-    await createDbLedger(data).record({ ...base, userId: null });
+    await withTestOrigin(() => createDbLedger(data).record({ ...base, userId: null }));
     expect(calls[0]?.kind).toBe('system');
     expect(calls[0]?.arg).toMatchObject({ scope: 'llm_ledger_shared' });
-    expect((calls[0]?.arg as { traceId: string }).traceId).toMatch(/^[0-9a-f-]{36}$/);
+    expect((calls[0]?.arg as { trace: { traceId: string } }).trace.traceId).toMatch(
+      /^[0-9a-f]{32}$/,
+    );
+  });
+
+  it('writes no shared row when there is no origin (no invented trace id)', async () => {
+    const { data, calls } = stubData();
+    await expect(createDbLedger(data).record({ ...base, userId: null })).rejects.toThrow(
+      NoActiveSpanError,
+    );
+    expect(calls).toEqual([]);
   });
 
   it('reads spend inside the user’s transaction', async () => {

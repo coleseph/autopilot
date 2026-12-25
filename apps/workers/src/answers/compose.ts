@@ -77,6 +77,39 @@ function suggestion(passing: readonly ComposedSentence[]): Suggestion | null {
   };
 }
 
+type Last = { result: ComposeResult; issues: ProvenanceIssue[] } | null;
+
+/** Nothing usable came back: the person gets what did pass as a suggestion, and the issues. */
+function failed(failure: string, last: Last, attempts: number): ComposeOutcome {
+  return {
+    kind: 'needs_you',
+    reason: 'compose_failed',
+    failure,
+    suggestion: last ? suggestion(last.result.passing) : null,
+    issues: last?.issues ?? [],
+    attempts,
+  };
+}
+
+function modelInput(
+  input: ComposeInput,
+  facts: readonly CitableFact[],
+  retry: { issueCodes: string[]; droppedPaths: string[] } | null,
+) {
+  return {
+    question: input.questionText.slice(0, 1_000),
+    intent: input.intent.key,
+    facts: facts.map((f) => ({ id: f.id, text: f.text })),
+    posting: input.posting,
+    voice: {
+      styleHints: input.voice.styleHints.slice(0, 8),
+      bannedPhrases: input.voice.bannedPhrases.slice(0, 100),
+    },
+    limit: input.limit,
+    retry,
+  };
+}
+
 export async function composeFreeText(
   deps: { readonly gateway: Gateway },
   input: ComposeInput,
@@ -109,29 +142,10 @@ export async function composeFreeText(
       run = await deps.gateway.run(
         answerFreeText,
         { userId: input.userId },
-        {
-          question: input.questionText.slice(0, 1_000),
-          intent: input.intent.key,
-          facts: facts.map((f) => ({ id: f.id, text: f.text })),
-          posting: input.posting,
-          voice: {
-            styleHints: input.voice.styleHints.slice(0, 8),
-            bannedPhrases: input.voice.bannedPhrases.slice(0, 100),
-          },
-          limit: input.limit,
-          retry,
-        },
+        modelInput(input, facts, retry),
       );
     } catch (err) {
-      if (isLlmError(err))
-        return {
-          kind: 'needs_you',
-          reason: 'compose_failed',
-          failure: err.code,
-          suggestion: last ? suggestion(last.result.passing) : null,
-          issues: last?.issues ?? [],
-          attempts: attempt,
-        };
+      if (isLlmError(err)) return failed(err.code, last, attempt);
       throw err;
     }
     const out = run.output;
@@ -153,12 +167,5 @@ export async function composeFreeText(
     };
     if (out.declined !== null) break;
   }
-  return {
-    kind: 'needs_you',
-    reason: 'compose_failed',
-    failure: last?.result.failure ?? 'unknown',
-    suggestion: last ? suggestion(last.result.passing) : null,
-    issues: last?.issues ?? [],
-    attempts,
-  };
+  return failed(last?.result.failure ?? 'unknown', last, attempts);
 }

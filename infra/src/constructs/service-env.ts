@@ -125,6 +125,9 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         KV_URL: `rediss://${i.kv.endpoint}`,
         KV_USER: i.kv.apiUser,
         KV_CACHE_NAME: i.kv.cacheName,
+        ...(services.mobileRedirectUris === undefined
+          ? {}
+          : { MOBILE_REDIRECT_URIS: services.mobileRedirectUris }),
         ...(i.gmail === undefined
           ? {}
           : {
@@ -228,6 +231,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         NODE_ENV: 'production',
         // Web boot refuses a deployed environment without EXPORTS_DOWNLOAD_HOST (privacy-view.ts).
         AUTOPILOT_ENV: env,
+        // T-817: the version on every web log line, as on the API's.
+        SERVICE_VERSION: i.version,
         API_INTERNAL_ORIGIN: `http://${API_INTERNAL_HOST}:${String(API_PORT)}`,
         // T-802: the entry the load balancer appended to X-Forwarded-For is the visitor.
         WEB_TRUST_PROXY_HOPS: '1',
@@ -238,8 +243,29 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         ...(services.extensionRedirectUris === undefined
           ? {}
           : { EXTENSION_REDIRECT_URIS: services.extensionRedirectUris }),
+        // T-902: the phone hand-off pages and the app-link association files.
+        ...mobileEnv(services),
       };
   }
+}
+
+/** The web's phone hand-off settings (T-902); each is left out when its context value is unset. */
+function mobileEnv(services: {
+  readonly mobileRedirectUris: string | undefined;
+  readonly mobileIosTeamId: string | undefined;
+  readonly mobileAndroidCertSha256: string | undefined;
+}): Record<string, string> {
+  return {
+    ...(services.mobileRedirectUris === undefined
+      ? {}
+      : { MOBILE_REDIRECT_URIS: services.mobileRedirectUris }),
+    ...(services.mobileIosTeamId === undefined
+      ? {}
+      : { MOBILE_IOS_TEAM_ID: services.mobileIosTeamId }),
+    ...(services.mobileAndroidCertSha256 === undefined
+      ? {}
+      : { MOBILE_ANDROID_CERT_SHA256: services.mobileAndroidCertSha256 }),
+  };
 }
 
 /**

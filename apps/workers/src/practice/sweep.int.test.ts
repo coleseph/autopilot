@@ -11,12 +11,15 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import type { AudioStore } from './audio-store.js';
 import { createS3AudioStore } from './audio-store.js';
 import { runAudioSweep } from './sweep.js';
 import { runOptOutCheck } from './opt-out-check.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-602 runAudioSweep', () => {
   let tdb: TestDatabase;
   let data: DataAccess;

@@ -11,6 +11,7 @@
  */
 import { S3Client } from '@aws-sdk/client-s3';
 import { createDataAccess, createWrappedKeyStore, type DataAccess } from '@autopilot/db';
+import { initTracing, withSystemTrace } from '@autopilot/observability';
 import { createS3DeletionLedger } from './ledger.js';
 import { reapplyCompletedDeletions } from './reapply.js';
 
@@ -38,15 +39,18 @@ const sourceData: DataAccess | undefined =
     ? undefined
     : createDataAccess({ connectionString: sourceUrl, max: 1, userRole: 'autopilot_worker' });
 const store = createWrappedKeyStore(data);
+const tracing = initTracing({ service: 'ops' });
 try {
-  const out = await reapplyCompletedDeletions({
-    data,
-    keyring: { shred: (id) => store.destroy(id) },
-    ledger: noLedger
-      ? undefined
-      : createS3DeletionLedger({ client: new S3Client({}), bucket: bucket as string }),
-    sourceData,
-  });
+  const out = await withSystemTrace('deletion_ledger_reapply', () =>
+    reapplyCompletedDeletions({
+      data,
+      keyring: { shred: (id) => store.destroy(id) },
+      ledger: noLedger
+        ? undefined
+        : createS3DeletionLedger({ client: new S3Client({}), bucket: bucket as string }),
+      sourceData,
+    }),
+  );
   console.log(
     JSON.stringify({
       checked: out.checked,
@@ -58,5 +62,6 @@ try {
   );
 } finally {
   await data.close();
+  await tracing.shutdown().catch(() => undefined);
   await sourceData?.close();
 }

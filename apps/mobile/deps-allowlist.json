@@ -1,19 +1,24 @@
 {
   "comment": "Every npm and workspace dependency of apps/mobile with the reason it is there. Adding one fails tools/ci/mobile-deps.test.ts until it is listed here, so each addition is a reviewed edit (T-903, in the spirit of ADR-0029's web guard). No analytics, advertising or crash-reporting SDK is ever allowed (MD-09).",
   "dependencies": {
+    "@autopilot/app-client": "the shared typed client: Transport port, outcomes and view models (T-904); the session module supplies its bearer transport (T-910)",
     "@autopilot/contracts": "API request and response schemas shared with the server",
     "@autopilot/core": "pure product rules the app shares with web (names are reviewed per use)",
     "expo": "the Expo SDK runtime and CLI (MD-12: the SDK npm marks latest when T-903 began)",
     "expo-constants": "reads the build's baked app config (variant and API origin)",
+    "expo-crypto": "the platform secure random source and SHA-256 for PKCE, state and the refresh proof (T-910)",
+    "expo-file-system": "the first-run marker in the cache directory, the reinstall check (T-910 section 7); nothing else is written",
     "expo-linking": "claimed HTTPS link handling for sign-in return (T-907)",
     "expo-router": "file-based navigation",
     "expo-status-bar": "status bar styling",
+    "expo-web-browser": "the system browser auth session for sign-in and step-up: ASWebAuthenticationSession and Custom Tabs (T-910)",
     "react": "exactly one React for the app, pinned to the version Expo SDK 58 ships",
     "react-native": "the native runtime, pinned to the version Expo SDK 58 ships",
     "react-native-safe-area-context": "required by expo-router",
     "react-native-screens": "required by expo-router"
   },
   "devDependencies": {
+    "@babel/core": "pins the Babel 7 that jest-expo and babel-preset-expo are built for; without it pnpm resolves their auto-installed peer to the root's Babel 8 (StrykerJS, T-816)",
     "@react-native/jest-preset": "peer of jest-expo",
     "@testing-library/react-native": "component tests (MD-10)",
     "@types/jest": "Jest globals for TypeScript",

@@ -22,11 +22,12 @@ import {
   type TestDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('T-716 files sweep storage', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
   const user = randomUUID();
-  const sweep = { scope: 'files_sweep' as const, reason: 'test', traceId: 'test' };
+  const sweep = { scope: 'files_sweep' as const, reason: 'test', trace: testTraceOrigin() };
 
   const file = async (opts: {
     age: string;
@@ -181,7 +182,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-716 files sweep storage', () => {
   });
 
   it('re-queue needs the scope and opens no other outbox write', async () => {
-    const other = { scope: 'retention_purge' as const, reason: 't', traceId: 't' };
+    const other = { scope: 'retention_purge' as const, reason: 't', trace: testTraceOrigin() };
     await expect(data.withSystemTx(other, (tx) => requeueStalledScans(tx, 10))).rejects.toThrow();
     await expect(
       data.withSystemTx(sweep, (tx) =>
@@ -199,7 +200,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-716 files sweep storage', () => {
       tx.execute(sql`SELECT count(*)::int AS f FROM files`),
     );
     expect(direct.rows[0]).toMatchObject({ f: 0 });
-    const other = { scope: 'retention_purge' as const, reason: 't', traceId: 't' };
+    const other = { scope: 'retention_purge' as const, reason: 't', trace: testTraceOrigin() };
     await expect(data.withSystemTx(other, (tx) => listAbandonedUploads(tx, 10))).rejects.toThrow();
     await expect(data.withSystemTx(other, (tx) => listStalledScans(tx, 10))).rejects.toThrow();
     await expect(

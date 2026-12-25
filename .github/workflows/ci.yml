@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
   merge_group:
+  # The merge queue starts a run on main after it lands something (merge-queue.yml).
+  workflow_dispatch:
 
 permissions: {}
 
@@ -63,7 +65,14 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: pnpm lint
+      # T-818: warnings are counted per rule against tools/ci/lint-budget.json (a rise fails). On a
+      # pull request the budget file is also compared with the base's, so it cannot be raised.
+      # HEAD^1 is main as merged into this checkout. origin/main may have moved on since, and a limit
+      # tightened there would read as one this pull request loosened (T-809).
+      - if: ${{ github.event_name != 'pull_request' }}
+        run: pnpm lint
+      - if: ${{ github.event_name == 'pull_request' }}
+        run: pnpm lint --base "HEAD^1"
       - run: pnpm format:check
       - run: pnpm boundaries
       - run: pnpm ci:dead-factories
@@ -73,9 +82,39 @@ jobs:
       # (docs/plan/16_TRACEABILITY.md) is fresh, and the untraced count only goes down.
       - run: pnpm ci:trace
       - if: ${{ github.event_name == 'pull_request' }}
-        run: python3 tools/plan/trace.py --check --base "origin/${BASE_REF}"
+        run: python3 tools/plan/trace.py --check --base "HEAD^1"
+  # T-809: edits to existing tests, limits and gate configuration need a reason in the PR body and
+  # the watchdog's approval (tools/merge/test-lock.ts). The base branch's copy of the script judges
+  # the PR, so a PR cannot loosen it for itself. A push to main has nothing left to judge.
+  test-lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Existing tests, limits and gates
         env:
-          BASE_REF: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          GROUP_REF: ${{ github.event.merge_group.head_ref }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
+        run: bash tools/merge/test-lock.sh
   unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -185,12 +224,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          BASE_REF: ${{ github.base_ref }}
           REPO: ${{ github.repository }}
         run: |
           base=""
           if [ -n "$PR_NUMBER" ]; then
-            base="origin/$BASE_REF"
+            base="HEAD^1" # main as merged into this checkout, not a newer one (T-809)
             if gh api "repos/$REPO/issues/$PR_NUMBER/labels" --jq '.[].name' | grep -qx 'coverage-floor-override'; then
               export COVERAGE_FLOOR_OVERRIDE=1
             fi
@@ -283,13 +321,16 @@ jobs:
           tools: osv-scanner syft
       - name: Banned package names (CAPTCHA solvers and stealth plugins)
         run: |
-          if grep -rEn --include=package.json '"(puppeteer-extra-plugin-stealth|playwright-extra|puppeteer-extra-plugin-recaptcha|2captcha|@2captcha/[^"]*|anti-captcha|capsolver[^"]*|capmonster[^"]*|undetected-[^"]*)"' apps packages tools package.json --exclude-dir=node_modules --exclude-dir=fixtures; then
-            echo "banned package found" >&2
+          status=0
+          grep -rEn --include=package.json '"(puppeteer-extra-plugin-stealth|playwright-extra|puppeteer-extra-plugin-recaptcha|2captcha|@2captcha/[^"]*|anti-captcha|capsolver[^"]*|capmonster[^"]*|undetected-[^"]*)"' apps packages tools package.json --exclude-dir=node_modules --exclude-dir=fixtures || status=$?
+          # 0 found one, 1 found none, 2 or more means grep itself failed.
+          if [ "$status" -ne 1 ]; then
+            echo "banned package found, or the search failed (grep exit $status)" >&2
             exit 1
           fi
       - name: Vulnerabilities (SLA gate)
         run: |
-          osv-scanner scan source --lockfile pnpm-lock.yaml --config osv-scanner.toml --format json --output osv-report.json || true
+          bash tools/ci/osv-scan.sh osv-report.json
           node --experimental-strip-types tools/ci/osv-sla.ts osv-report.json
       - name: Licence allowlist
         run: |
@@ -527,6 +568,15 @@ jobs:
       # A called workflow cannot hold more than its caller grants. The report job needs issues: write
       # for the nightly run; it is skipped on PRs, and fork PRs get a read-only token anyway.
       issues: write
+  # T-816: mutation testing on the invariant carriers, only for modules a PR changes (nightly: all).
+  mutation:
+    uses: ./.github/workflows/mutation.yml
+    permissions:
+      contents: read
+      # The select job reads the PR's labels for the floor ratchet's override.
+      pull-requests: read
+      # The report job needs issues: write for the nightly run; it is skipped on PRs.
+      issues: write
   # T-809: the infrastructure checks (formerly infra.yml) run inside the gate. They do the work
   # when infra/, a workspace package it depends on (tools/ci/ci-gate.test.ts checks the list), the
   # lockfile or a workflow or action changed, and report success otherwise, so a
@@ -556,7 +606,8 @@ jobs:
           if [ "$EVENT" = "workflow_dispatch" ] || [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2> /dev/null; then
             echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          if git diff --name-only "$BASE" HEAD | grep -qE '^(infra/|packages/(contracts|core|crypto|db|observability)/|pnpm-lock\.yaml$|\.github/(workflows|actions)/)'; then
+          files=$(git diff --name-only "$BASE" HEAD)
+          if grep -qE '^(infra/|packages/(contracts|core|crypto|db|observability)/|pnpm-lock\.yaml$|\.github/(workflows|actions)/)' <<< "$files"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -600,6 +651,7 @@ jobs:
         install,
         typecheck,
         lint,
+        test-lock,
         unit,
         integration,
         coverage,
@@ -613,6 +665,7 @@ jobs:
         authz-matrix,
         fixtures-e2e,
         system,
+        mutation,
         infra,
         mobile-changes,
         mobile-test,
@@ -627,7 +680,9 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           MOBILE_CHANGED: ${{ needs.mobile-changes.outputs.mobile }}
         run: |
-          echo "$NEEDS" | jq -c 'map_values(.result)'
+          set -o pipefail
+          # Fails here when the context is empty or unreadable, before a check could pass on nothing.
+          echo "$NEEDS" | jq -ce 'if length > 2 then map_values(.result) else error("no jobs") end'
           # Every job but the two mobile build jobs must have succeeded: a skipped one fails.
           if echo "$NEEDS" | jq -r 'del(."mobile-test", ."mobile-android") | .[].result' | grep -qvx success; then exit 1; fi
           # Mobile jobs are skipped on purpose when the path filter says mobile is untouched, and
