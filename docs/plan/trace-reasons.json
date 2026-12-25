@@ -8,8 +8,8 @@
     "reason": "The existing suites pass unchanged in the same PRs; no test can assert the absence of a behaviour change"
   },
   "T-818 AC 3": {
-    "kind": "later-part",
-    "reason": "Part 4 lowers the warning total by 60; the lint budget in tools/ci/lint-budget.json records it"
+    "kind": "manual",
+    "reason": "The warning total fell from 282 to 221 (61 fewer); tools/ci/lint-budget.json records it and the lint job fails if it rises or is raised against main"
   },
   "T-818 AC 4": {
     "kind": "later-part",
