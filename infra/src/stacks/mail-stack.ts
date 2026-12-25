@@ -47,7 +47,7 @@ export class MailStack extends Stack {
     new SecretReadAlarm(this, 'ApnsSecretRead', {
       envName: config.name,
       trailLogGroup: props.trailLogGroup,
-      secret: this.mail.apnsSecret,
+      secretName: `autopilot/${config.name}/notify-apns`,
       allowedRole: workers,
       topic: props.alarmTopic,
       name: 'ApnsSecretReadByOther',

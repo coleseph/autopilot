@@ -352,4 +352,23 @@ describe('the APNs secret read alarm (T-934)', () => {
       TreatMissingData: 'notBreaching',
     });
   });
+
+  it('matches the secret by name, partial ARN and full ARN, and no other secret', () => {
+    const filters = t.findResources('AWS::Logs::MetricFilter', {
+      Properties: {
+        MetricTransformations: [Match.objectLike({ MetricName: 'ApnsSecretReadByOther' })],
+      },
+    });
+    const pattern = JSON.stringify(Object.values(filters)[0]?.Properties.FilterPattern);
+    const wildcard = /\$\.requestParameters\.secretId = \\"([^"\\]+)\\"/.exec(pattern)?.[1] ?? '';
+    expect(wildcard).toBe('*autopilot/dev/notify-apns*');
+    const matches = (id: string): boolean =>
+      id.includes(wildcard.slice(1, -1)) && wildcard.startsWith('*') && wildcard.endsWith('*');
+    const partial =
+      'arn:aws:secretsmanager:us-east-1:123456789012:secret:autopilot/dev/notify-apns';
+    expect(matches('autopilot/dev/notify-apns')).toBe(true);
+    expect(matches(partial)).toBe(true);
+    expect(matches(`${partial}-AbCdEf`)).toBe(true);
+    expect(matches('autopilot/dev/notify-vapid')).toBe(false);
+  });
 });

@@ -3,7 +3,6 @@ import * as cw from 'aws-cdk-lib/aws-cloudwatch';
 import * as cwActions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import type * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
-import type * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import type * as sns from 'aws-cdk-lib/aws-sns';
 import { Construct } from 'constructs';
 import { KEY_USE_NAMESPACE } from './key-use-alarm.js';
@@ -11,8 +10,8 @@ import { KEY_USE_NAMESPACE } from './key-use-alarm.js';
 interface SecretReadAlarmProps {
   readonly envName: string;
   readonly trailLogGroup: logs.ILogGroup;
-  /** The secret whose reads are watched. */
-  readonly secret: secretsmanager.ISecret;
+  /** The secret's name (`autopilot/<env>/notify-apns`); matched as a substring of whatever id the caller sent. */
+  readonly secretName: string;
   /** The only role expected to read it (the workers task role). */
   readonly allowedRole: iam.IRole;
   readonly topic: sns.ITopic;
@@ -30,24 +29,15 @@ export class SecretReadAlarm extends Construct {
 
   constructor(scope: Construct, id: string, props: SecretReadAlarmProps) {
     super(scope, id);
+    const SECRET_ID_PATTERN = `*${props.secretName}*`;
     new logs.MetricFilter(this, 'Filter', {
       logGroup: props.trailLogGroup,
       filterPattern: logs.FilterPattern.all(
         logs.FilterPattern.stringValue('$.eventSource', '=', 'secretsmanager.amazonaws.com'),
         logs.FilterPattern.stringValue('$.eventName', '=', 'GetSecretValue'),
-        // A caller may name the secret by id or by ARN; CloudTrail records what was sent.
-        logs.FilterPattern.any(
-          logs.FilterPattern.stringValue(
-            '$.requestParameters.secretId',
-            '=',
-            props.secret.secretArn,
-          ),
-          logs.FilterPattern.stringValue(
-            '$.requestParameters.secretId',
-            '=',
-            props.secret.secretName,
-          ),
-        ),
+        // CloudTrail records the id as sent: the name, a partial ARN (no random suffix) or the full ARN.
+        // A wildcard on the secret's name covers all three.
+        logs.FilterPattern.stringValue('$.requestParameters.secretId', '=', SECRET_ID_PATTERN),
         logs.FilterPattern.any(
           logs.FilterPattern.stringValue(
             '$.userIdentity.sessionContext.sessionIssuer.arn',
