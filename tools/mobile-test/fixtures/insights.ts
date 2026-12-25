@@ -68,4 +68,48 @@ export const insightsDismiss = defineScenario({
   },
 });
 
-export const INSIGHT_SCENARIOS = [insightsBasic, insightsEmpty, insightsDismiss] as const;
+/** The accept flow (T-929): confirming marks the card taken, and the reloaded list shows the badge. */
+export const insightsAccept = defineScenario({
+  name: 'insights.accept',
+  state: () => ({ cards: [card(seeded(3), 'cover_letter')] }),
+  handlers: {
+    'insights.list': (_req, state) => ({ minSample: MIN_SAMPLE, totals, items: state.cards }),
+    'insights.accept': (req, state) => {
+      const found = state.cards.find((c) => c.id === req.params.insightId);
+      if (!found) return fail('not_found');
+      found.status = 'applied';
+      return { id: found.id, status: found.status };
+    },
+  },
+});
+
+/** One open, one taken and one dismissed suggestion, for the badges. */
+export const insightsHistory = defineScenario({
+  name: 'insights.history',
+  state: () => {
+    const s = seeded(4);
+    const open = card(s, 'cover_letter');
+    const taken = { ...card(s, 'apply_early'), status: 'applied' as const };
+    const dismissed = { ...card(s, 'raise_fit_threshold'), status: 'dismissed' as const };
+    return { items: [open, taken, dismissed] };
+  },
+  handlers: {
+    'insights.list': (_req, state) => ({ minSample: MIN_SAMPLE, totals, items: state.items }),
+  },
+});
+
+/** The API is down: the screen shows its error state with a reference. */
+export const insightsUnavailable = defineScenario({
+  name: 'insights.unavailable',
+  state: () => ({}),
+  handlers: { 'insights.list': () => fail('unavailable') },
+});
+
+export const INSIGHT_SCENARIOS = [
+  insightsBasic,
+  insightsEmpty,
+  insightsDismiss,
+  insightsAccept,
+  insightsHistory,
+  insightsUnavailable,
+] as const;

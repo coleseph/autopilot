@@ -1,10 +1,13 @@
 /**
- * A minimal Insights screen (T-908 section 8): the example that takes one screen through all four
- * test layers. Every sentence comes from `@autopilot/app-client/insights`; nothing here computes a
- * statistic. The owning item (T-916 or whichever takes Insights) finishes it.
+ * Insights (T-929): what the person's own applications suggest. Every sentence comes from
+ * `@autopilot/app-client/insights`; nothing here computes a statistic or changes a setting. Reads go
+ * through the data layer (`useQuery`, so cached data shows at once and old data is marked), the
+ * accept and dismiss writes through `useWrite` (one call per tap, blocked offline), and each failure
+ * is one of the shell's states. Accepting asks first and says what it does: it only records that the
+ * person took the advice.
  */
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import {
   INSIGHT_FAILURE_TEXT,
   INSIGHT_NOTICES,
@@ -16,134 +19,285 @@ import {
   isOpen,
   loadInsights,
   progressLine,
+  type InsightNotice,
   type InsightsResponse,
 } from '@autopilot/app-client/insights';
-import type { Call, FailureReason } from '@autopilot/app-client';
+import type { FailureReason } from '@autopilot/app-client';
 import type { InsightView } from '@autopilot/contracts';
+import { keyOf, useQuery, useWrite, type Query, type QueryState, type WriteState } from '../data';
+import { OFFLINE_WRITE } from '../data/copy';
+import { OldDataBanner, WriteNote } from '../shell/notes';
+import { StateView, stateKindFor } from '../shell/state-view';
+import { Badge, Button, Card, PageHeader, Sheet, Stack, Text, space, useTheme } from '../ui';
 
-type State =
-  | { readonly status: 'loading' }
-  | { readonly status: 'failed'; readonly reason: FailureReason }
-  | { readonly status: 'loaded'; readonly data: InsightsResponse; readonly notice?: string };
+const KEY = keyOf('insights.list');
+const INTRO =
+  'What your own applications suggest. We only show a suggestion when each group it compares has enough applications behind it, and we never change a setting for you.';
 
-function useInsights(call: Call | null) {
-  const [state, setState] = useState<State>({ status: 'loading' });
+type ReadyState = Extract<QueryState<InsightsResponse>, { status: 'ready' }>;
+type Decision = 'accept' | 'dismiss';
+interface Args {
+  readonly id: string;
+  readonly decision: Decision;
+}
 
-  useEffect(() => {
-    let live = true;
-    if (call === null) {
-      setState({ status: 'failed', reason: 'signed_out' });
-      return;
-    }
-    void loadInsights(call).then((out) => {
-      if (!live) return;
-      setState(
-        out.ok ? { status: 'loaded', data: out.value } : { status: 'failed', reason: out.reason },
-      );
-    });
-    return () => {
-      live = false;
-    };
-  }, [call]);
-
-  const dismiss = useCallback(
-    async (id: string) => {
-      if (call === null || state.status !== 'loaded') return;
-      const out = await decideInsight(call, id, 'dismiss');
-      if (!out.ok) {
-        setState({ status: 'failed', reason: out.reason });
-        return;
-      }
-      const items = state.data.items.map((i) =>
-        i.id === id ? { ...i, status: 'dismissed' as const } : i,
-      );
-      setState({
-        status: 'loaded',
-        data: { ...state.data, items },
-        notice: INSIGHT_NOTICES.dismissed,
-      });
-    },
-    [call, state],
+function Failure({
+  reason,
+  traceId,
+  offline,
+  onRetry,
+}: {
+  readonly reason: FailureReason;
+  readonly traceId: string;
+  readonly offline: boolean;
+  readonly onRetry: () => void;
+}) {
+  const { colors } = useTheme();
+  const kind = stateKindFor(reason, offline);
+  return (
+    <View testID="insights-failed" style={{ flex: 1, backgroundColor: colors.bg }}>
+      {kind === null ? (
+        <Text accessibilityRole="alert" testID="insights-error" style={{ padding: space.space4 }}>
+          {INSIGHT_FAILURE_TEXT.signed_out}
+        </Text>
+      ) : (
+        <StateView kind={kind} traceId={traceId} onRetry={onRetry} />
+      )}
+    </View>
   );
-  return { state, dismiss };
+}
+
+function ConfirmAccept({
+  insight,
+  onConfirm,
+  onClose,
+}: {
+  readonly insight: InsightView | null;
+  readonly onConfirm: () => void;
+  readonly onClose: () => void;
+}) {
+  return (
+    <Sheet
+      visible={insight !== null}
+      title="Mark this as taken?"
+      onClose={onClose}
+      closeLabel="Not now"
+    >
+      {insight === null ? null : (
+        <Stack gap="3">
+          <Text>{headline(insight)}</Text>
+          <Text>{actionSentence(insight)}</Text>
+          <Text color="textMuted">
+            This only records that you are taking this suggestion, so we can track how it goes. It
+            does not change any setting, and you can still ignore it.
+          </Text>
+          <Button testID="insights-confirm-accept" onPress={onConfirm}>
+            I will do this
+          </Button>
+        </Stack>
+      )}
+    </Sheet>
+  );
 }
 
 function CardView({
   insight,
   index,
+  busy,
+  blocked,
+  onAccept,
   onDismiss,
 }: {
   readonly insight: InsightView;
   readonly index: number;
+  readonly busy: boolean;
+  readonly blocked: boolean;
+  readonly onAccept: () => void;
   readonly onDismiss: () => void;
 }) {
+  const label = headline(insight);
   return (
-    <View style={styles.card} testID={`insights-card-${String(index)}`}>
-      <Text style={styles.headline}>{headline(insight)}</Text>
-      <Text>{evidenceLine(insight.better)}</Text>
-      <Text>{evidenceLine(insight.worse)}</Text>
-      <Text>{confidenceLine(insight)}</Text>
-      <Text>{actionSentence(insight)}</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Dismiss this suggestion"
-        testID={`insights-dismiss-${String(index)}`}
-        onPress={onDismiss}
-        style={styles.button}
+    <Card testID={`insights-card-${String(index)}`}>
+      <Stack gap="2">
+        {insight.status === 'applied' ? <Badge tone="info">Taken</Badge> : null}
+        {insight.status === 'dismissed' ? <Badge tone="info">Dismissed</Badge> : null}
+        <Text variant="lg" bold accessibilityRole="header">
+          {label}
+        </Text>
+        <Text>{evidenceLine(insight.better)}</Text>
+        <Text>{evidenceLine(insight.worse)}</Text>
+        <Text color="textMuted">{confidenceLine(insight)}</Text>
+        <Text>{actionSentence(insight)}</Text>
+        {isOpen(insight) ? (
+          <Stack gap="2">
+            <Button
+              testID={`insights-accept-${String(index)}`}
+              accessibilityLabel={`I will do this: ${label}`}
+              pending={busy}
+              disabled={blocked}
+              onPress={onAccept}
+            >
+              I will do this
+            </Button>
+            <Button
+              variant="secondary"
+              testID={`insights-dismiss-${String(index)}`}
+              accessibilityLabel={`Dismiss this suggestion: ${label}`}
+              pending={busy}
+              disabled={blocked}
+              onPress={onDismiss}
+            >
+              Dismiss
+            </Button>
+          </Stack>
+        ) : null}
+      </Stack>
+    </Card>
+  );
+}
+
+function Banners({
+  notice,
+  write,
+}: {
+  readonly notice: InsightNotice | null;
+  readonly write: WriteState;
+}) {
+  return (
+    <>
+      {notice === null ? null : (
+        <Text accessibilityRole="alert" testID="insights-notice">
+          {INSIGHT_NOTICES[notice]}
+        </Text>
+      )}
+      {write.status === 'failed' && !write.unknownOutcome ? (
+        <Text accessibilityRole="alert" testID="insights-write-error" color="danger">
+          {INSIGHT_FAILURE_TEXT[write.reason]}
+        </Text>
+      ) : null}
+      <WriteNote state={write} />
+    </>
+  );
+}
+
+function Suggestions({
+  data,
+  busy,
+  blocked,
+  onAccept,
+  onDismiss,
+}: {
+  readonly data: InsightsResponse;
+  readonly busy: boolean;
+  readonly blocked: boolean;
+  readonly onAccept: (insight: InsightView) => void;
+  readonly onDismiss: (id: string) => void;
+}) {
+  if (data.items.length === 0) {
+    return (
+      <View testID="insights-empty">
+        <StateView kind="empty" title="Nothing to suggest yet" description={progressLine(data)} />
+      </View>
+    );
+  }
+  return (
+    <Stack gap="3">
+      {data.items.map((item, n) => (
+        <CardView
+          key={item.id}
+          insight={item}
+          index={n}
+          busy={busy}
+          blocked={blocked}
+          onAccept={() => {
+            onAccept(item);
+          }}
+          onDismiss={() => {
+            onDismiss(item.id);
+          }}
+        />
+      ))}
+    </Stack>
+  );
+}
+
+function Ready({
+  data,
+  state,
+  query,
+}: {
+  readonly data: InsightsResponse;
+  readonly state: ReadyState;
+  readonly query: Query<InsightsResponse>;
+}) {
+  const { colors } = useTheme();
+  const write = useWrite<Args, true>((call, { id, decision }) => decideInsight(call, id, decision));
+  const [confirming, setConfirming] = useState<InsightView | null>(null);
+  const [notice, setNotice] = useState<InsightNotice | null>(null);
+
+  const decide = async (id: string, decision: Decision) => {
+    setNotice(null);
+    const outcome = await write.run({ id, decision });
+    if (outcome?.ok !== true) return;
+    setNotice(decision === 'accept' ? 'accepted' : 'dismissed');
+    query.refresh();
+  };
+  const blocked = state.old;
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }} testID="insights-ready">
+      {blocked ? (
+        <OldDataBanner fetchedAt={state.fetchedAt} now={Date.now()} onRetry={query.refresh} />
+      ) : null}
+      <ScrollView
+        contentContainerStyle={{ padding: space.space3, gap: space.space4 }}
+        refreshControl={<RefreshControl refreshing={query.refreshing} onRefresh={query.refresh} />}
       >
-        <Text style={styles.buttonText}>Dismiss</Text>
-      </Pressable>
+        <PageHeader title="Insights" description={INTRO} />
+        <Banners notice={notice} write={write.state} />
+        {blocked ? <Text color="textMuted">{OFFLINE_WRITE}</Text> : null}
+        <Suggestions
+          data={data}
+          busy={write.state.status === 'pending'}
+          blocked={blocked}
+          onAccept={setConfirming}
+          onDismiss={(id) => void decide(id, 'dismiss')}
+        />
+      </ScrollView>
+      <ConfirmAccept
+        insight={confirming}
+        onClose={() => {
+          setConfirming(null);
+        }}
+        onConfirm={() => {
+          const id = confirming?.id;
+          setConfirming(null);
+          if (id !== undefined) void decide(id, 'accept');
+        }}
+      />
     </View>
   );
 }
 
-export function InsightsScreen({ call }: { readonly call: Call | null }) {
-  const { state, dismiss } = useInsights(call);
+export function InsightsScreen() {
+  const { colors } = useTheme();
+  const query = useQuery(KEY, loadInsights);
+  const { state } = query;
   if (state.status === 'loading') {
     return (
-      <View style={styles.root}>
-        <Text testID="insights-loading">Loading…</Text>
+      <View testID="insights-loading" style={{ flex: 1, backgroundColor: colors.bg }}>
+        <StateView kind="loading" />
       </View>
     );
   }
-  if (state.status === 'failed') {
+  if (state.status === 'error') {
     return (
-      <View style={styles.root} testID="insights-failed">
-        <Text accessibilityRole="alert" testID="insights-error">
-          {INSIGHT_FAILURE_TEXT[state.reason]}
-        </Text>
-      </View>
+      <Failure
+        reason={state.reason}
+        traceId={state.traceId}
+        offline={state.offline}
+        onRetry={query.refresh}
+      />
     );
   }
-  const open = state.data.items.filter(isOpen);
-  return (
-    <ScrollView contentContainerStyle={styles.root} testID="insights-ready">
-      <Text accessibilityRole="header" style={styles.title}>
-        Insights
-      </Text>
-      {state.notice !== undefined ? <Text testID="insights-notice">{state.notice}</Text> : null}
-      {open.length === 0 ? (
-        <Text testID="insights-empty">{progressLine(state.data)}</Text>
-      ) : (
-        open.map((i, n) => (
-          <CardView key={i.id} insight={i} index={n} onDismiss={() => void dismiss(i.id)} />
-        ))
-      )}
-    </ScrollView>
-  );
+  return <Ready data={state.data} state={state} query={query} />;
 }
-
-const styles = StyleSheet.create({
-  root: { flexGrow: 1, padding: 24, gap: 16 },
-  title: { fontSize: 24, fontWeight: '600' },
-  card: { gap: 8, padding: 16, borderRadius: 8, borderWidth: 1, borderColor: '#c9ced6' },
-  headline: { fontSize: 16, fontWeight: '600' },
-  button: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: '#1f4fd1',
-  },
-  buttonText: { color: '#ffffff', fontWeight: '600' },
-});
