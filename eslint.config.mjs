@@ -7,6 +7,11 @@ import {
   APP_CLIENT_SYNTAX,
   appClientImportPatterns,
 } from './tools/eslint/app-client-rules.mjs';
+import {
+  MOBILE_SENSITIVE_SCREENS,
+  MOBILE_TEXT_INPUT_PATH,
+  mobileImportPatterns,
+} from './tools/eslint/mobile-security-rules.mjs';
 
 const MODEL_SDKS = {
   group: ['@anthropic-ai/*', 'openai', '@aws-sdk/client-bedrock*'],
@@ -205,6 +210,35 @@ export default defineConfig(
         { object: 'Math', property: 'random', message: 'Use Crypto.randomBytes (expo-crypto).' },
       ],
     },
+  },
+  {
+    // T-911 section 5 (AC 4): storage, clipboard and the like only through src/security, and
+    // nothing printed: the app's one logger is src/security/log.ts (R12).
+    files: ['apps/mobile/src/**/*.ts', 'apps/mobile/src/**/*.tsx'],
+    rules: {
+      'no-console': 'error',
+      'no-restricted-imports': [
+        'error',
+        { patterns: [MODEL_SDKS, NO_APPS, RAW_DB, ...mobileImportPatterns()] },
+      ],
+    },
+  },
+  {
+    files: MOBILE_SENSITIVE_SCREENS,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [MOBILE_TEXT_INPUT_PATH],
+          patterns: [MODEL_SDKS, NO_APPS, RAW_DB, ...mobileImportPatterns()],
+        },
+      ],
+    },
+  },
+  {
+    // The wrappers themselves, and their tests, which stand in for the native modules.
+    files: ['apps/mobile/src/security/**'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS, RAW_DB] }] },
   },
   {
     files: ['**/*.test.ts'],

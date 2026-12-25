@@ -3,6 +3,7 @@
  * `when` is not later than the last one applied, so a branch takes the next free number after main's
  * last migration, and a `when` later than main's, each time it is made ready to merge.
  */
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 
 const Entry = z.object({
@@ -68,6 +69,13 @@ export function planMigrations(
   }
   return { journal: { ...main, entries }, renames };
 }
+
+/**
+ * Whether `branch` is main's journal, unchanged, with only later entries added. journal.test.ts checks
+ * the order and that every SQL file is listed, but cannot know what main's entries were.
+ */
+export const extendsMain = (main: Journal, branch: Journal): boolean =>
+  main.entries.every((e, i) => isDeepStrictEqual(e, branch.entries[i]));
 
 /** Rewrites whole tags in one pass, so 0093 -> 0094 and 0094 -> 0095 cannot chain. */
 export function renameTags(text: string, renames: readonly Rename[]): string {

@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'faeeada3c71334faee70373cc8c590c1dadea2ca4f82123fac251b3ee15c8d4e';
+export const REGISTER_HASH = '440cb02314db8db322bd3dfc141c1376dc3b94615af0086fe2d714d76dd60e91';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -6022,6 +6022,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'push_sent_to',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S1',
         flags: '',
@@ -6062,6 +6067,31 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'enc_auth_secret',
         cls: 'S2',
         flags: 'K',
+      },
+      {
+        name: 'provider',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pairing_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'enc_device_token',
+        cls: 'S2',
+        flags: 'K',
+      },
+      {
+        name: 'device_token_hash',
+        cls: 'S2',
+        flags: 'H',
+      },
+      {
+        name: 'apns_env',
+        cls: 'S0',
+        flags: '',
       },
       {
         name: 'created_at',

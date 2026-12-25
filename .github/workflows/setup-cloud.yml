@@ -3,11 +3,14 @@
 name: setup-cloud
 on:
   pull_request:
-    # `ci` already installs from the lockfile and runs every check of `pnpm verify`; main runs this
-    # after each landing.
+    # `ci` already installs from the lockfile and runs every check of `pnpm verify`. What only this
+    # finds is a broken setup script or tool version, so main runs it for those, and once a day.
     paths: ['scripts/**', '.github/workflows/setup-cloud.yml']
   push:
     branches: [main]
+    paths: ['scripts/**', 'package.json', 'pnpm-lock.yaml', '.github/workflows/setup-cloud.yml']
+  schedule:
+    - cron: '53 5 * * *'
   workflow_dispatch:
 permissions:
   contents: read
