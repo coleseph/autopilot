@@ -8,8 +8,7 @@
  */
 import type { DataAccess } from '@autopilot/db';
 import { seedIntentCatalog } from '@autopilot/intents';
-import { currentTraceId } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
+import { currentOrigin } from '@autopilot/observability';
 
 export interface IntentSeedSummary {
   /** Intent versions written by this run (0 once the catalog is current). */
@@ -21,7 +20,7 @@ export async function runIntentSeed(deps: {
   readonly onSeeded?: (summary: IntentSeedSummary) => void;
 }): Promise<IntentSeedSummary> {
   const inserted = await seedIntentCatalog(deps.data, {
-    traceId: currentTraceId() ?? randomUUID(),
+    trace: currentOrigin(),
   });
   const summary = { inserted };
   deps.onSeeded?.(summary);

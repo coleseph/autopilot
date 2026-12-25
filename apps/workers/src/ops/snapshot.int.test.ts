@@ -13,9 +13,20 @@ import {
   type TestDatabase,
 } from '@autopilot/db/testing';
 import { EmfMetricExporter, initMetrics, type MetricsHandle } from '@autopilot/observability';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it as vitestIt,
+} from 'vitest';
 import { runOpsSnapshot, setOpsGauges } from './snapshot.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 type Doc = Record<string, unknown>;
 
 describe.skipIf(DATABASE_URL === undefined)('T-718 ops snapshot job', () => {

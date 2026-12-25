@@ -17,6 +17,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const TERMS = JSON.stringify({
   v: 1,
   source: 'fixture_ats',
@@ -48,7 +49,7 @@ describe.skipIf(DATABASE_URL === undefined)('match fan-out (T-705 section 5)', (
     batch = 500,
     scope: 'match_fanout' | 'job_closure' = 'match_fanout',
   ): Promise<MatchFanoutCounts> =>
-    withSystemTx(db, { scope, reason: 'test', traceId: randomUUID() }, (tx) =>
+    withSystemTx(db, { scope, reason: 'test', trace: testTraceOrigin() }, (tx) =>
       matchFanoutBatch(tx, { batch, inactiveDays: 30, userLimitMicros: LIMIT }),
     );
 

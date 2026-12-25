@@ -175,7 +175,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 answer preparation (real Post
         )
       )[0]?.id ?? '';
     await data.withSystemTx(
-      { scope: 'application_runner', userId: A, reason: 'test', traceId: 't1' },
+      { scope: 'application_runner', userId: A, reason: 'test', trace: testTraceOrigin() },
       (tx) =>
         recordFormSchema(tx, {
           jobId: job,

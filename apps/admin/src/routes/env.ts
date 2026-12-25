@@ -3,7 +3,6 @@
  * check and the response helpers. `createEnv` builds it once per app, so the route modules hold
  * no state of their own. Split out of app.ts (T-818); behaviour is unchanged.
  */
-import { randomBytes } from 'node:crypto';
 import type { StaffRole } from '@autopilot/contracts';
 import {
   withStaffTx,
@@ -12,7 +11,7 @@ import {
   type StaffTx,
   type SupportDatabase,
 } from '@autopilot/db/support';
-import { currentTraceId } from '@autopilot/observability';
+import { currentOrigin } from '@autopilot/observability';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { BreakglassBroker } from '../breakglass.js';
 import { html, page } from '../html.js';
@@ -97,18 +96,14 @@ function responders(sessionKey: ReturnType<typeof sealKey>, now: () => number) {
 const supportTxOf =
   (deps: AdminDeps): AdminEnv['supportTx'] =>
   (ctx, fn) =>
-    withSupportTx(
-      deps.db,
-      { staffId: ctx.staff.staffId, traceId: currentTraceId() ?? randomBytes(8).toString('hex') },
-      fn,
-    );
+    withSupportTx(deps.db, { staffId: ctx.staff.staffId, traceId: currentOrigin().traceId }, fn);
 
 export function createEnv(deps: AdminDeps): AdminEnv {
   const now = deps.now ?? Date.now;
   const sessionKey = sealKey(deps.sessionSecret, 'session');
   const stateKey = sealKey(deps.sessionSecret, 'state');
   const staffTx = <T>(fn: (tx: StaffTx) => Promise<T>) =>
-    withStaffTx(deps.db, { traceId: currentTraceId() ?? randomBytes(8).toString('hex') }, fn);
+    withStaffTx(deps.db, { traceId: currentOrigin().traceId }, fn);
 
   const { send, deny, refresh } = responders(sessionKey, now);
 

@@ -7,9 +7,12 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { createNotifyService } from './service';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-717 unsubscribe service', () => {
   let tdb: TestDatabase;
   let data: DataAccess;

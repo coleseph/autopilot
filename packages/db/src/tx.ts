@@ -24,6 +24,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { sql } from 'drizzle-orm';
+import type { TraceOrigin } from '@autopilot/contracts';
 import type { Database } from './client.js';
 import { auditEvents } from './schema/platform.js';
 import {
@@ -47,13 +48,13 @@ export type SystemTxRequest =
       readonly scope: UserSubjectScope;
       readonly userId: string;
       readonly reason: string;
-      readonly traceId: string;
+      readonly trace: TraceOrigin;
     }
   | {
       readonly scope: SubjectlessScope;
       readonly userId?: never;
       readonly reason: string;
-      readonly traceId: string;
+      readonly trace: TraceOrigin;
     };
 
 export class TenantScopeError extends Error {
@@ -217,8 +218,6 @@ function validateSystemRequest(request: SystemTxRequest, role: SystemTxRole): st
     throw new TenantScopeError(`scope ${scope} is not allowed for role ${role}`);
   if (request.reason.trim() === '')
     throw new TenantScopeError('a system transaction needs a reason');
-  if (request.traceId.trim() === '')
-    throw new TenantScopeError('a system transaction needs a trace id');
   const userId = (request as { userId?: unknown }).userId;
   if (SYSTEM_SCOPES[scope].subject === 'user') {
     assertUuid(userId, `scope ${scope} acts for one user; userId`);
@@ -284,7 +283,7 @@ async function runSystemTx<T>(
       targetType: 'system_scope',
       targetId: scope,
       reason,
-      traceId: request.traceId,
+      traceId: request.trace.traceId,
     });
   return committed(() =>
     storage.run({ kind: 'system', scope, userId }, () =>
@@ -334,7 +333,7 @@ export async function withGlobalReadTx<T>(
 
 export interface OpsTxRequest {
   readonly reason: string;
-  readonly traceId: string;
+  readonly trace: TraceOrigin;
 }
 
 /**
@@ -347,8 +346,6 @@ export async function withOpsTx<T>(
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
   if (request.reason.trim() === '') throw new TenantScopeError('an ops transaction needs a reason');
-  if (request.traceId.trim() === '')
-    throw new TenantScopeError('an ops transaction needs a trace id');
   assertNotNested();
   return committed(() =>
     storage.run({ kind: 'ops' }, () =>

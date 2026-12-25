@@ -1,9 +1,14 @@
 name: merge-queue
-# T-809: lands pull requests labelled `merge-queue`, one at a time, in number order
+# T-809: lands pull requests labelled `merge-queue`, in number order, tested together when needed
 # (tools/merge/queue.ts, docs/runbooks/merge-queue.md). GitHub's own merge queue needs a repository
 # owned by an organization. This job checks out main only: it reads pull requests as data and never
 # runs their code. A label takes write access to set, and forks are refused.
 on:
+  # Each finished `ci` run may have made something ready. The schedule is the fallback: GitHub starts
+  # it late when it is busy.
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
@@ -19,12 +24,16 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # Holds the merge App's key and accepts only runs from main (docs/runbooks/merge-queue.md).
+    environment:
+      name: merge-queue
+      deployment: false
     permissions:
-      contents: write # merge the pull request
+      contents: write # merge pull requests, and keep the merge-train branch
       pull-requests: write # say what a queued pull request still needs
       issues: read # read the watchdog's verdict
       checks: read # read ci-ok and CodeQL
-      actions: write # re-run a stale test lock, and start CI on main after landing
+      actions: write # re-run a stale test lock, and start CI on the train and on main after landing
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
@@ -36,6 +45,17 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
+      # Lands pull requests that change workflows, which the workflow's own token may not. Skipped until
+      # the App is set up: such pull requests then wait for `pnpm merge:next` from a session.
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        if: ${{ vars.MERGE_APP_CLIENT_ID != '' }}
+        with:
+          client-id: ${{ vars.MERGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
       - run: pnpm merge:next
         env:
           GH_TOKEN: ${{ github.token }}
+          MERGE_TOKEN: ${{ steps.app.outputs.token }}

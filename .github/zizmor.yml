@@ -11,3 +11,6 @@ rules:
       # start it) and deploys the commit that run passed. The AWS role also trusts only
       # environment:dev on refs/heads/main (infra/src/stacks/ci-stack.ts).
       - deploy.yml:9
+      # merge-queue.yml takes nothing from the run that woke it: it checks out main, and reads pull
+      # requests through the API as data. A fork's run can only make it look at the queue early.
+      - merge-queue.yml:6

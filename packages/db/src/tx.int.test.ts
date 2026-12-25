@@ -27,6 +27,7 @@ import {
 } from './__tests__/db.js';
 import { loadRegister, NOT_IN_DRIZZLE } from './__tests__/register.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const userTables = loadRegister()
   .filter((t) => !NOT_IN_DRIZZLE.has(t.name))
   .filter((t) => t.owner === 'user' || t.name === 'outbox')
@@ -134,7 +135,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
   });
 
   describe('withSystemTx (AC 2, S2)', () => {
-    const base = { reason: 'test', traceId: 'trace-1' };
+    const base = { reason: 'test', trace: testTraceOrigin() };
 
     it('a user-subject scope must name the user, and then sees only that user', async () => {
       const missing = { scope: 'gmail_sync', ...base } as unknown as SystemTxRequest;
@@ -163,7 +164,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
             "SELECT count(*)::int AS n FROM audit_events WHERE action = 'system_scope.use' AND reason LIKE 'poll%'",
           )
         ).rows[0]?.n;
-      const poll = { scope: 'outbox_drain' as const, reason: 'poll', traceId: 'trace-1' };
+      const poll = { scope: 'outbox_drain' as const, reason: 'poll', trace: testTraceOrigin() };
       await withSystemTxIfAny(
         wdb,
         poll,
@@ -215,12 +216,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
       const before = await tdb.pool.query<{ n: number }>(
         "SELECT count(*)::int AS n FROM audit_events WHERE action = 'system_scope.use'",
       );
-      await withSystemTx(
-        wdb,
-        { scope: 'matching', userId: a, reason: 'rank', traceId: 't-9' },
-        () => Promise.resolve(),
+      const t9 = testTraceOrigin();
+      const t10 = testTraceOrigin();
+      await withSystemTx(wdb, { scope: 'matching', userId: a, reason: 'rank', trace: t9 }, () =>
+        Promise.resolve(),
       );
-      await withSystemTx(wdb, { scope: 'outbox_drain', reason: 'drain', traceId: 't-10' }, () =>
+      await withSystemTx(wdb, { scope: 'outbox_drain', reason: 'drain', trace: t10 }, () =>
         Promise.resolve(),
       );
       const rows = await tdb.pool.query<{
@@ -228,11 +229,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
         actor: string;
         trace_id: string;
       }>(
-        "SELECT user_id, actor, trace_id FROM audit_events WHERE action = 'system_scope.use' AND trace_id IN ('t-9', 't-10') ORDER BY trace_id",
+        "SELECT user_id, actor, trace_id FROM audit_events WHERE action = 'system_scope.use' AND trace_id = ANY($1) ORDER BY actor",
+        [[t9.traceId, t10.traceId]],
       );
       expect(rows.rows).toEqual([
-        { user_id: null, actor: 'system:outbox_drain', trace_id: 't-10' },
-        { user_id: a, actor: 'system:matching', trace_id: 't-9' },
+        { user_id: a, actor: 'system:matching', trace_id: t9.traceId },
+        { user_id: null, actor: 'system:outbox_drain', trace_id: t10.traceId },
       ]);
       expect(
         (
@@ -246,7 +248,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-102 tenant isolation harness', ()
     it('rejects unknown scopes, missing reasons, and a user on a subjectless scope', async () => {
       const bad = [
         { scope: 'everything', ...base },
-        { scope: 'matching', userId: a, reason: ' ', traceId: 't' },
+        { scope: 'matching', userId: a, reason: ' ', trace: testTraceOrigin() },
         { scope: 'outbox_drain', userId: a, ...base },
       ] as unknown as SystemTxRequest[];
       for (const r of bad) {

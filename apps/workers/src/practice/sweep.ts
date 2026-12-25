@@ -6,10 +6,10 @@
  * count, as the T-210 purge is. Scheduling is deploy composition (CO-14).
  */
 import { finishAudioSweep, listDueAudio, recordSystemCheck, type DataAccess } from '@autopilot/db';
-import { currentTraceId, writeAudit } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
+import { writeAudit } from '@autopilot/observability';
 import type { AudioStore } from './audio-store.js';
 
+import { currentOrigin } from '@autopilot/observability';
 /** 23 h 30 min: matches the files policy (migration 0043). */
 export const AUDIO_MAX_AGE_MS = 23.5 * 3_600_000;
 export const AUDIO_SWEEP_BATCH = 100;
@@ -32,7 +32,7 @@ export async function runAudioSweep(deps: {
 }): Promise<AudioSweepSummary> {
   const batchSize = deps.batchSize ?? AUDIO_SWEEP_BATCH;
   const maxBatches = deps.maxBatches ?? AUDIO_SWEEP_MAX_BATCHES;
-  const request = { scope: 'audio_sweep' as const, traceId: currentTraceId() ?? randomUUID() };
+  const request = { scope: 'audio_sweep' as const, trace: currentOrigin() };
   let deleted = 0;
   let failed = 0;
   let more = false;

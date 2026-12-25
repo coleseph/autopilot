@@ -219,6 +219,9 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@autopilot/app-client':
+        specifier: workspace:*
+        version: link:../../packages/app-client
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -483,6 +486,9 @@ importers:
       '@autopilot/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@autopilot/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -702,6 +708,9 @@ importers:
       '@autopilot/agents':
         specifier: workspace:*
         version: link:../agents
+      '@autopilot/observability':
+        specifier: workspace:*
+        version: link:../observability
 
   packages/files:
     dependencies:
@@ -732,6 +741,9 @@ importers:
 
   packages/intents:
     dependencies:
+      '@autopilot/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@autopilot/core':
         specifier: workspace:*
         version: link:../core
@@ -747,6 +759,10 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@autopilot/observability':
+        specifier: workspace:*
+        version: link:../observability
 
   packages/kv:
     dependencies:

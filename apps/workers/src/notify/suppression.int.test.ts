@@ -19,7 +19,7 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { drainOutboxOnce } from '../workflows/dispatcher.js';
 import { notifyHandlers, type NotifyDeps } from './deliver.js';
 import { handleSesEvent, parseSesEvent, pollEventsOnce, type QueueLike } from './events.js';
@@ -31,6 +31,9 @@ import {
   SenderUnavailableError,
 } from './senders.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-717 suppression and unsubscribe', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
@@ -58,7 +61,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 suppression and unsubscribe',
   const drain = () => drainOutboxOnce(data, notifyHandlers(deps));
   const redeemAsApi = (hash: Uint8Array, kind: NotifyKind | 'all'): Promise<void> =>
     data.withSystemTx(
-      { scope: 'notification_unsubscribe', reason: 'test redeem', traceId: 'test-unsub' },
+      { scope: 'notification_unsubscribe', reason: 'test redeem', trace: testTraceOrigin() },
       (tx) => redeemUnsubscribe(tx, hash as Hmac, kind),
     );
   const bounce = (type: 'Permanent' | 'Transient', to = address, id = 'ses-msg-1') =>

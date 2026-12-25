@@ -37,7 +37,7 @@ import {
   type FingerprintOutcome,
   type Tx,
 } from '@autopilot/db';
-import { currentOrigin, currentTraceId, writeAudit } from '@autopilot/observability';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -95,7 +95,7 @@ export function registerBillingSync(deps: BillingSyncDeps, variant?: string) {
         scope: 'billing_sync',
         userId: input.userId,
         reason: `workflow ${DBOS.workflowID ?? ''} billing_sync.${name}`.trim(),
-        traceId: currentTraceId() ?? `wf:${DBOS.workflowID ?? 'none'}`,
+        trace: currentOrigin(),
       },
       fn,
     );

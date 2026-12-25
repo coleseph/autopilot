@@ -1,6 +1,6 @@
 /** T-712 part 2: budget holds are taken before the call and settled or released after it. */
 import { allowAllConsent } from '../testing.js';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it as vitestIt, vi } from 'vitest';
 import {
   createMemoryBudget,
   type BudgetHold,
@@ -13,6 +13,9 @@ import { createMemoryLedger } from '../ledger.js';
 import { createLimiter } from '../resilience.js';
 import { fakeTransport, publicRoute, reply, USAGE, userRoute, USER_A } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const job = { description: 'Must be authorized to work in the US.' };
 const ok = reply({ knockouts: ['US work authorization'] });
 

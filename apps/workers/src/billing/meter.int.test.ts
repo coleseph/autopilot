@@ -15,9 +15,12 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { METER_EVENT_NAME, reportMeterUsage } from './meter.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const NOW = new Date('2026-12-19T12:00:00Z');
 const DAY = 86_400_000;
 

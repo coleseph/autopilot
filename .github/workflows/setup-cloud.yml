@@ -3,12 +3,17 @@
 name: setup-cloud
 on:
   pull_request:
-    paths: ['scripts/**', 'package.json', 'pnpm-lock.yaml', '.github/workflows/setup-cloud.yml']
+    # `ci` already installs from the lockfile and runs every check of `pnpm verify`; main runs this
+    # after each landing.
+    paths: ['scripts/**', '.github/workflows/setup-cloud.yml']
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: setup-cloud-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   setup-from-scratch:
     runs-on: ubuntu-24.04

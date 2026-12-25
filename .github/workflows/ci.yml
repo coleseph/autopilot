@@ -67,12 +67,12 @@ jobs:
       - uses: ./.github/actions/setup
       # T-818: warnings are counted per rule against tools/ci/lint-budget.json (a rise fails). On a
       # pull request the budget file is also compared with the base's, so it cannot be raised.
+      # HEAD^1 is main as merged into this checkout. origin/main may have moved on since, and a limit
+      # tightened there would read as one this pull request loosened (T-809).
       - if: ${{ github.event_name != 'pull_request' }}
         run: pnpm lint
       - if: ${{ github.event_name == 'pull_request' }}
-        run: pnpm lint --base "origin/${BASE_REF}"
-        env:
-          BASE_REF: ${{ github.base_ref }}
+        run: pnpm lint --base "HEAD^1"
       - run: pnpm format:check
       - run: pnpm boundaries
       - run: pnpm ci:dead-factories
@@ -82,9 +82,7 @@ jobs:
       # (docs/plan/16_TRACEABILITY.md) is fresh, and the untraced count only goes down.
       - run: pnpm ci:trace
       - if: ${{ github.event_name == 'pull_request' }}
-        run: python3 tools/plan/trace.py --check --base "origin/${BASE_REF}"
-        env:
-          BASE_REF: ${{ github.base_ref }}
+        run: python3 tools/plan/trace.py --check --base "HEAD^1"
   # T-809: edits to existing tests, limits and gate configuration need a reason in the PR body and
   # the watchdog's approval (tools/merge/test-lock.ts). The base branch's copy of the script judges
   # the PR, so a PR cannot loosen it for itself. A push to main has nothing left to judge.
@@ -226,12 +224,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          BASE_REF: ${{ github.base_ref }}
           REPO: ${{ github.repository }}
         run: |
           base=""
           if [ -n "$PR_NUMBER" ]; then
-            base="origin/$BASE_REF"
+            base="HEAD^1" # main as merged into this checkout, not a newer one (T-809)
             if gh api "repos/$REPO/issues/$PR_NUMBER/labels" --jq '.[].name' | grep -qx 'coverage-floor-override'; then
               export COVERAGE_FLOOR_OVERRIDE=1
             fi

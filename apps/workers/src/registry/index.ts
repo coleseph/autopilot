@@ -11,20 +11,16 @@ import {
   type ProbeOutcome,
   type Tx,
 } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
 import {
   normalizeCompanyName,
   probeBoard,
   type Fetcher,
   type RegistryStore,
 } from '@autopilot/sources';
-import { randomUUID } from 'node:crypto';
 
+import { currentOrigin } from '@autopilot/observability';
 function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return data.withSystemTx(
-    { scope: 'discovery', reason, traceId: currentTraceId() ?? randomUUID() },
-    fn,
-  );
+  return data.withSystemTx({ scope: 'discovery', reason, trace: currentOrigin() }, fn);
 }
 
 export function dbRegistryStore(data: DataAccess): RegistryStore {

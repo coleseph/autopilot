@@ -188,6 +188,26 @@ export class SloAlarms extends Construct {
         description: `Browsers reported ${String(OPS_ALARMS.cspViolations)} or more CSP violations in each of ${String(OPS_ALARMS.cspViolationsPeriods)} periods of ${String(OPS_ALARMS.cspViolationsPeriodMinutes)} minutes`,
       },
     );
+    // T-817: the web server answers 5% or more of its requests with an error. Below 20 requests a
+    // period the rate is 0, so one failure on a quiet site pages nobody.
+    alarm(
+      'web-error-rate',
+      new cw.MathExpression({
+        expression: `IF(t >= ${String(OPS_ALARMS.webErrorRateMinRequests)}, FILL(e, 0) / t, 0)`,
+        usingMetrics: {
+          e: emfMetric('web.request.errors', { minutes: OPS_ALARMS.webErrorRatePeriodMinutes }),
+          t: emfMetric('web.requests', { minutes: OPS_ALARMS.webErrorRatePeriodMinutes }),
+        },
+        period: Duration.minutes(OPS_ALARMS.webErrorRatePeriodMinutes),
+        label: 'web error rate',
+      }),
+      {
+        threshold: OPS_ALARMS.webErrorRate,
+        periods: OPS_ALARMS.webErrorRatePeriods,
+        datapoints: OPS_ALARMS.webErrorRatePeriods,
+        description: `The web server answered ${String(OPS_ALARMS.webErrorRate * 100)}% or more of its requests with an error in each of ${String(OPS_ALARMS.webErrorRatePeriods)} periods of ${String(OPS_ALARMS.webErrorRatePeriodMinutes)} minutes`,
+      },
+    );
     // §5.2 latency SLOs: p95 over target in 3 of 5 one-minute periods (no burn rate).
     for (const [cls, target] of [
       ['standard', SLO.latencyStandardMs],

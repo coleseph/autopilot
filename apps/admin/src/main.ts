@@ -12,6 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { loadConfig } from './config.js';
 import { start, type AdminStartOptions, type StartedAdmin } from './server.js';
 
+import { initTracing } from '@autopilot/observability';
 const WORKOS = 'api.workos.com';
 const FIDO_METADATA = 'mds3.fidoalliance.org';
 /** Hosts the admin may reach besides loopback: WorkOS, the FIDO metadata service, AWS. */
@@ -35,17 +36,19 @@ export async function main(
     return null;
   }
   const egress = installEgressGuard({ extraAllowedHosts: ADMIN_EGRESS_HOSTS });
+  const tracing = initTracing({ service: 'admin' });
   try {
     const started = await start(config, {
       ...opts,
-      onClose: () => {
+      onClose: async () => {
         egress.uninstall();
-        return Promise.resolve();
+        await tracing.shutdown().catch(() => undefined);
       },
     });
     return { ...started, egress };
   } catch (err) {
     egress.uninstall();
+    await tracing.shutdown().catch(() => undefined);
     throw err;
   }
 }

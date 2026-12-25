@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import formbody from '@fastify/formbody';
 import rateLimit from '@fastify/rate-limit';
+import { newTraceId, startRequestTrace, type RequestTrace } from '@autopilot/observability';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { createEnv, type AdminDeps } from './routes/env.js';
 import { registerBilling } from './routes/billing.js';
@@ -45,6 +46,27 @@ function addSecurityHeaders(app: FastifyInstance): void {
   });
 }
 
+/**
+ * T-805: every admin request runs inside its own span, so a staff audit row always has a real
+ * trace id (the admin has no inbound trace to adopt).
+ */
+export function addRequestTrace(app: FastifyInstance): void {
+  const traces = new WeakMap<object, RequestTrace>();
+  app.addHook('onRequest', (req, _reply, done) => {
+    const t = startRequestTrace({ traceId: newTraceId(), name: 'admin request' });
+    traces.set(req.raw, t);
+    t.enter(done);
+  });
+  app.addHook('onResponse', (req, reply, done) => {
+    traces.get(req.raw)?.end(reply.statusCode >= 500);
+    done();
+  });
+  app.addHook('onRequestAbort', (req, done) => {
+    traces.get(req.raw)?.end(true);
+    done();
+  });
+}
+
 export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
   const env = createEnv(deps);
   const app = Fastify({
@@ -54,6 +76,7 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
   });
   await app.register(formbody);
   await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
+  addRequestTrace(app);
   addSecurityHeaders(app);
 
   const staticFiles: Record<string, [Buffer, string]> = {

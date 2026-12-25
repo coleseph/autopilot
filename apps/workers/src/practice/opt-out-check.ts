@@ -6,9 +6,8 @@
  */
 import { recordSystemCheck, type DataAccess } from '@autopilot/db';
 import { verifyAiOptOut } from '@autopilot/speech';
-import { currentTraceId } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
 
+import { currentOrigin } from '@autopilot/observability';
 export interface OptOutCheckDeps {
   readonly data: DataAccess;
   /** An Organizations client (or a test double). */
@@ -23,7 +22,7 @@ export async function runOptOutCheck(
     {
       scope: 'audio_sweep',
       reason: 'ai opt-out check',
-      traceId: currentTraceId() ?? randomUUID(),
+      trace: currentOrigin(),
     },
     (tx) => recordSystemCheck(tx, 'aws_ai_opt_out', result.ok, result.ok ? null : result.reason),
   );

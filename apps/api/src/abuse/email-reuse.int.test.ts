@@ -13,11 +13,15 @@ import {
   type TestDatabase,
 } from '@autopilot/db/testing';
 import type { Logger } from '@autopilot/observability';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import type { Database } from '../deps';
 import { createProfilesService } from '../profiles/service';
 import { createEmailReuse, fingerprintsOf, reuseBucket } from './email-reuse';
 
+import { originIt } from '@autopilot/observability/testing';
+
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+const it = originIt(vitestIt);
 const KEYS = [
   { version: 1, key: new Uint8Array(randomBytes(32)) },
   { version: 2, key: new Uint8Array(randomBytes(32)) },
@@ -133,7 +137,7 @@ describe.skipIf(DATABASE_URL === undefined)('CO-24 shared mailbox signal (real P
 
   it('a profile save raises the signal, and a failing check never fails the save', async () => {
     const svc = createProfilesService({ emailReuse: reuse() });
-    const ctx = { userId: b, traceId: 't-reuse' };
+    const ctx = { userId: b, traceId: testTraceOrigin().traceId };
     await q('UPDATE users SET email = $1 WHERE id = $2', ['owner@example.com', b]);
     const p = await data.withUserTx(b, (tx) =>
       svc.create(tx, ctx, { name: 'Second', contactEmailOverride: 'owner+two@example.com' }),

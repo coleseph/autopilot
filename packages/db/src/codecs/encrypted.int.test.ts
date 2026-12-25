@@ -25,6 +25,7 @@ import {
 } from '../__tests__/db.js';
 import { decryptField, encryptField } from './encrypted.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('T-104 field-level encryption in Postgres', () => {
   let tdb: TestDatabase;
   let access: DataAccess;
@@ -148,7 +149,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-104 field-level encryption in Pos
     );
     expect(after.rows[0]?.w).toBeNull();
     await access.withSystemTx(
-      { scope: 'account_deletion', userId: a, reason: 'user request', traceId: 't' },
+      { scope: 'account_deletion', userId: a, reason: 'user request', trace: testTraceOrigin() },
       (tx) => tx.execute(`DELETE FROM users WHERE id = '${a}'`),
     );
 

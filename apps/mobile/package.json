@@ -9,6 +9,7 @@
     "export:check": "EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 expo export --platform android --output-dir /tmp/autopilot-mobile-export"
   },
   "dependencies": {
+    "@autopilot/app-client": "workspace:*",
     "@autopilot/contracts": "workspace:*",
     "@autopilot/core": "workspace:*",
     "expo": "~58.1.5",

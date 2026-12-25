@@ -17,6 +17,7 @@ import {
   type TestDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const pgCode = (err: unknown): string | undefined => {
   for (let e: unknown = err, i = 0; e !== null && e !== undefined && i < 4; i += 1) {
     const c = (e as { code?: unknown }).code;
@@ -44,16 +45,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-508 billing support path and card
   const q = <T extends pg.QueryResultRow>(text: string, args: unknown[] = []) =>
     pool.query<T>(text, args);
   const allow = (staffId: string, userId: string, grantId: string, ticket: string) =>
-    withSupportTx(createDatabase(pool), { staffId, traceId: 'trace-billing' }, (tx) =>
+    withSupportTx(createDatabase(pool), { staffId, traceId: testTraceOrigin().traceId }, (tx) =>
       tx.allowBillingCard(userId, grantId, ticket),
     );
   const sync = (userId: string) => ({
     scope: 'billing_sync' as const,
     userId,
     reason: 'test',
-    traceId: 'test',
+    trace: testTraceOrigin(),
   });
-  const reconcile = { scope: 'billing_reconcile' as const, reason: 'test', traceId: 'test' };
+  const reconcile = {
+    scope: 'billing_reconcile' as const,
+    reason: 'test',
+    trace: testTraceOrigin(),
+  };
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
