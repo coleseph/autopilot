@@ -18,3 +18,20 @@ export const SUPPORT_COPY = {
   grantLabel: 'Allow support access',
   revokeLabel: 'End support access',
 } as const;
+
+/** Settings > Your data (T-932): web's words from apps/web/src/app/(app)/settings/data/page.tsx. */
+export const DATA_COPY = {
+  title: 'Your data',
+  intro: 'Export what we hold about you, or delete your account.',
+  exportHeading: 'Export your data',
+  exportIntro:
+    'Get a copy of what we hold about you. The archive is ready within a day and is deleted after a few days.',
+  exportLabel: 'Request an export',
+  downloadLater: 'To download a ready export, open Settings, Your data on the website for now.',
+  deleteHeading: 'Delete your account',
+  deleteIntro:
+    'Deleting your account removes your profile, answers, resumes and applications after a 7-day grace period. You can cancel any time before it ends.',
+  deleteLabel: 'Delete my account',
+  cancelLabel: 'Cancel deletion',
+  loadFailed: 'Could not load your data settings',
+} as const;
