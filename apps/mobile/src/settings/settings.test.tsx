@@ -5,9 +5,9 @@ import type { ReactNode } from 'react';
 import { Alert } from 'react-native';
 import { createFakeApi } from '@autopilot/app-client/testing';
 import { DURATION_OPTIONS, SCOPE_OPTIONS } from '@autopilot/app-client/support';
-import type { Outcome, Transport } from '@autopilot/app-client';
+import { createGrantStore, type Outcome, type Transport } from '@autopilot/app-client';
 import { SUPPORT_SCOPES, SupportDuration } from '@autopilot/contracts';
-import { DataProvider, QueryClient } from '../data';
+import { DataProvider, QueryClient, UNKNOWN_OUTCOME } from '../data';
 import type { StepUp, StepUpAction } from '../session/step-up/controller';
 import { StepUpContext } from '../session/step-up/prompt';
 import { show } from '../ui/test-support';
@@ -40,18 +40,26 @@ function listOverride(
   return null;
 }
 
-function rig(over: { devices?: unknown[]; sessions?: unknown[]; down?: boolean } = {}) {
+const grantStore = createGrantStore<string>();
+
+function rig(
+  over: { devices?: unknown[]; sessions?: unknown[]; down?: boolean; silent?: boolean } = {},
+) {
   const api = createFakeApi();
   const fake = api.fetch;
   const fetchWith = ((input: string | URL, init?: RequestInit) =>
-    over.down === true
-      ? Promise.resolve(
-          new Response(
-            JSON.stringify({ error: { code: 'internal', message: 'x', traceId: '0'.repeat(32) } }),
-            { status: 503, headers: { 'content-type': 'application/json' } },
-          ),
-        )
-      : (listOverride(over, input, init) ?? fake(input, init))) as typeof fetch;
+    over.silent === true && init?.method === 'POST'
+      ? Promise.reject(new TypeError('network down'))
+      : over.down === true
+        ? Promise.resolve(
+            new Response(
+              JSON.stringify({
+                error: { code: 'internal', message: 'x', traceId: '0'.repeat(32) },
+              }),
+              { status: 503, headers: { 'content-type': 'application/json' } },
+            ),
+          )
+        : (listOverride(over, input, init) ?? fake(input, init))) as typeof fetch;
   const transport: Transport = {
     kind: 'bearer',
     preflight: () => null,
@@ -65,7 +73,8 @@ function rig(over: { devices?: unknown[]; sessions?: unknown[]; down?: boolean }
     enrollUrl: () => 'https://app.test/settings/security',
     perform: <T,>(action: StepUpAction<T>): Promise<Outcome<T>> => {
       labels.push(action.label);
-      return action.run();
+      // A resumed action runs again with the grant the step-up gave (T-913); a first run carries none.
+      return over.silent === true ? action.run(grantStore.issue('g')) : action.run();
     },
     confirm: () => Promise.resolve(),
     dismiss: () => {},
@@ -227,6 +236,13 @@ describe('T-931 Support access', () => {
       duration: '24h',
     });
     expect(r.labels).toEqual(['Allow support access']);
+  });
+  it('T-931 AC 3: a resumed allow with no response says the change may have gone through', async () => {
+    const r = rig({ silent: true });
+    await show(r.wrap(<SupportScreen />));
+    await userEvent.press(await screen.findByLabelText(SCOPE_OPTIONS[0]?.label ?? ''));
+    await userEvent.press(screen.getByRole('button', { name: 'Allow support access' }));
+    expect(await screen.findByText(UNKNOWN_OUTCOME)).toBeTruthy();
   });
 });
 
