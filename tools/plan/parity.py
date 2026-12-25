@@ -26,13 +26,18 @@ def web_surface(root: Path = ROOT):
     pages = {folder(app, p) for p in app.rglob("page.tsx")}
     actions = set()
     for f in [*app.rglob("actions.ts"), *app.rglob("route.ts")]:
-        for n in re.findall(r"export (?:async function|function|const) (\w+)", f.read_text()):
-            if f.name == "actions.ts" and n.endswith(("Action", "Practice", "Instead", "Consent")) or n in HTTP:
-                actions.add(f"{folder(app, f)}:{n}")
+        text = f.read_text()
+        if f.name == "actions.ts":  # a 'use server' file: every async export is an action, whatever its name
+            names = re.findall(r"export async function (\w+)", text) + re.findall(r"export const (\w+)\s*=\s*async\b", text)
+        else:
+            names = [n for n in re.findall(r"export (?:async function|function|const) (\w+)", text) if n in HTTP]
+        actions.update(f"{folder(app, f)}:{n}" for n in names)
     names = {}
     for f in (root / "packages/contracts/src/routes").glob("*.ts"):
         names.update(re.findall(r"export const (\w+) = defineContract\(\{\s*id: '([^']+)'", f.read_text()))
-    src = "\n".join(f.read_text() for f in (root / "apps/web/src").rglob("*.ts*") if ".test." not in f.name)
+    # Web's calls moved into packages/app-client (T-905); a route either of them names counts as a web route.
+    files = [*(root / "apps/web/src").rglob("*.ts*"), *(root / "packages/app-client/src").rglob("*.ts")]
+    src = "\n".join(f.read_text() for f in files if ".test." not in f.name and "testing" not in f.parts)
     routes = {v for k, v in names.items() if re.search(rf"\b{k}\b", src)}
     return pages, actions, routes, set(names.values())
 
