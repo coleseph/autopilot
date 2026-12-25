@@ -8,6 +8,7 @@
     "expo-constants": "reads the build's baked app config (variant and API origin)",
     "expo-crypto": "the platform secure random source and SHA-256 for PKCE, state and the refresh proof (T-910)",
     "expo-file-system": "the first-run marker in the cache directory, the reinstall check (T-910 section 7); nothing else is written",
+    "expo-haptics": "the three fixed haptic cues, called only from src/ui/haptics.ts (T-907 D9)",
     "expo-linking": "claimed HTTPS link handling for sign-in return (T-907)",
     "expo-router": "file-based navigation",
     "expo-status-bar": "status bar styling",
@@ -15,7 +16,8 @@
     "react": "exactly one React for the app, pinned to the version Expo SDK 58 ships",
     "react-native": "the native runtime, pinned to the version Expo SDK 58 ships",
     "react-native-safe-area-context": "required by expo-router",
-    "react-native-screens": "required by expo-router"
+    "react-native-screens": "required by expo-router",
+    "react-native-svg": "the icon set: the same path data as web, drawn natively, no icon font (T-907 D11)"
   },
   "devDependencies": {
     "@babel/core": "pins the Babel 7 that jest-expo and babel-preset-expo are built for; without it pnpm resolves their auto-installed peer to the root's Babel 8 (StrykerJS, T-816)",
