@@ -22,6 +22,23 @@ describe('system links (T-915)', () => {
   });
 
   it('T-915 AC 3: opening the app from the launcher shows its own start screen, not Today', () => {
-    for (const path of ['', '/']) expect(redirectSystemPath({ path, initial: true })).toBe('/');
+    for (const path of [
+      '',
+      '/',
+      'com.autopilotjobs.app.e2e://',
+      'com.autopilotjobs.app://',
+      'com.autopilotjobs.app:///',
+    ])
+      expect(redirectSystemPath({ path, initial: true })).toBe('/');
+  });
+
+  it('T-915 AC 3: a custom-scheme link that names a path is refused, not opened', () => {
+    for (const path of [
+      'com.autopilotjobs.app://applications/x',
+      'javascript:alert(1)',
+      'https://',
+    ]) {
+      expect(redirectSystemPath({ path, initial: true })).toBe('/today');
+    }
   });
 });
