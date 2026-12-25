@@ -17,7 +17,7 @@ import { addLabel, fromThisRepo, openPulls } from './github.ts';
 import { Journal, planMigrations, renameTags } from './renumber.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
-const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
+export const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
 // Not generated any more (the matrix is built in CI), but still listed: open branches carry the old
 // committed matrix, and on a conflict prep gives them main's copy.
 const TRACE = 'docs/plan/16_TRACEABILITY.md';

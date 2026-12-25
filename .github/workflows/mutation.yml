@@ -58,11 +58,17 @@ jobs:
       - name: Which carrier modules changed?
         id: pick
         env:
-          EVENT: ${{ github.event_name }}
+          # A run of ci.yml that the merge queue started has the event workflow_dispatch too.
+          EVENT: ${{ github.event_name == 'workflow_dispatch' && github.workflow != 'mutation' && 'queue' || github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           # Scheduled and manual runs measure every module. Pushes to main are covered by the PR run
           # that merged them and by the nightly run.
+          # The merge train measures what it changes.
+          if [ "$EVENT" = queue ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            EVENT=merge_group
+            BASE=$(git merge-base origin/main HEAD)
+          fi
           case "$EVENT" in
             schedule | workflow_dispatch)
               modules=$(node --experimental-strip-types tools/mutation/run.ts --list) ;;
@@ -132,7 +138,8 @@ jobs:
           test "$RESULT" = success || test "$RESULT" = skipped
 
   report:
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    # Not for ci.yml on the merge train: the issue is about the nightly run.
+    if: ${{ always() && github.workflow == 'mutation' }}
     needs: mutation
     runs-on: ubuntu-24.04
     timeout-minutes: 5
