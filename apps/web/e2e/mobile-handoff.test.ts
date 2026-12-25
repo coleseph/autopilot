@@ -190,14 +190,16 @@ describe('T-902 pairing a phone', () => {
         (u) => u.pathname === '/auth/login',
         async (route) => {
           const res = await route.fetch({ maxRedirects: 0 });
-          resolve(res.headers()['location'] ?? '');
           // A 200 with the same headers keeps the cookies; a browser ignores Location on a 200.
           await route.fulfill({ response: res, status: 200, body: '' });
+          resolve(res.headers()['location'] ?? '');
         },
       );
     });
     await page.goto(`${webBase}/m/pair#${request.toString()}`);
     expect((await toProvider).startsWith(PROVIDER)).toBe(true);
+    // The page's own navigation to /auth/login must finish first, or the goto below races it.
+    await page.waitForURL((u) => u.pathname === '/auth/login', { waitUntil: 'load' });
     await page.goto(`${webBase}/auth/callback?code=c&state=s`);
     // The sign-in round trip runs and lands back on the page, request restored from the cookie.
     await page.getByRole('heading', { level: 1, name: 'Connect the Autopilot app' }).waitFor();

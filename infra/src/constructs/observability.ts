@@ -23,6 +23,7 @@ import {
   SCHEDULER_CHECK_MISSING_MINUTES,
   SCHEDULER_ROLES,
   EMF_NAMESPACE,
+  OPS_ALARMS,
   SLO,
 } from '@autopilot/observability/alert-rules';
 import type { EnvConfig } from '../config.js';
@@ -511,6 +512,21 @@ export class Observability extends Construct {
       statistic: 'Sum',
     });
     alarm('alb-5xx', alb5xx, { threshold: 10, description: 'Load balancer is returning 5xx' });
+    // T-817: the alarm above counts 5xx the balancer makes itself. This one counts what the web and
+    // API targets answered with, so a failing service shows here even when the balancer is healthy.
+    // Two periods in a row, and quiet periods report nothing, which is fine.
+    alarm(
+      'alb-target-5xx',
+      props.loadBalancer.metrics.httpCodeTarget(elbv2.HttpCodeTarget.TARGET_5XX_COUNT, {
+        period: Duration.minutes(5),
+        statistic: 'Sum',
+      }),
+      {
+        threshold: OPS_ALARMS.target5xx,
+        periods: 2,
+        description: `Web or API targets answered ${String(OPS_ALARMS.target5xx)} or more requests with 5xx in each of 2 periods of 5 minutes`,
+      },
+    );
 
     // The oldest due outbox row, from ops.metrics_snapshot (EMF). The log-filter metric this alarm used
     // to watch (queue.depth) is published by nothing, so it never fired. The snapshot always reports a
