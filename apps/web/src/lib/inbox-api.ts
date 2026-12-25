@@ -6,7 +6,9 @@
 import {
   callRoute,
   gmailActivity,
+  gmailCallbackStash,
   gmailConnectComplete,
+  gmailFlowBegin,
   gmailConnectStart,
   gmailDisconnect,
   gmailModePut,
@@ -63,4 +65,22 @@ export function disconnectGmail(deps: SupportApiDeps): Promise<Outcome<true>> {
     await callRoute(gmailDisconnect, undefined, opts);
     return true as const;
   });
+}
+
+/**
+ * The phone's connect flow, web legs (T-926). Neither call carries a session: the ticket and the
+ * flow cookie are the only credentials, and the API checks both.
+ */
+export function beginPhoneFlow(
+  deps: SupportApiDeps,
+  ticket: string,
+): Promise<Outcome<{ googleUrl: string; flowCookie: string }>> {
+  return call(deps, (opts) => callRoute(gmailFlowBegin, { body: { ticket } }, opts));
+}
+
+export function stashPhoneCallback(
+  deps: SupportApiDeps,
+  input: { state: string; code?: string; declined?: boolean; flowCookie: string },
+): Promise<Outcome<{ ok: true }>> {
+  return call(deps, (opts) => callRoute(gmailCallbackStash, { body: input }, opts));
 }
