@@ -41,6 +41,10 @@ export interface FakeAuthApi {
   /** Tokens it ever issued: what a scan for leaks looks for. */
   readonly issued: { access: string[]; refresh: string[] };
   pageAnswer(answer: 'approve' | 'decline' | 'wrong_state' | 'cancel'): void;
+  /** Step-up grants it ever issued (T-913 tests). */
+  readonly grants: string[];
+  /** Calls under /v1/guarded/ answer step_up_required until they carry a grant it issued. */
+  guardedAnswersEnroll(value: boolean): void;
 }
 
 const json = (status: number, body: unknown) =>
@@ -74,6 +78,11 @@ interface Server {
   readonly sent: Sent[];
   readonly issued: { access: string[]; refresh: string[] };
   readonly codes: Map<string, string>;
+  /** Step-up tickets and one-time codes, each with the PKCE challenge it binds (T-913). */
+  readonly tickets: Map<string, string>;
+  readonly stepCodes: Map<string, string>;
+  readonly grants: string[];
+  enroll: boolean;
   pairing: { pid: string; jwk: DevicePublicJwk | null } | null;
   access: string | null;
   refresh: string | null;
@@ -168,7 +177,7 @@ async function refreshRoute(
   return answer === 'lose' ? 'down' : json(200, pair);
 }
 
-function bearerRoute(s: Server, req: Sent, path: string): Response {
+function bearerRoute(s: Server, req: Sent, path: string): Response | Promise<Response> {
   if (s.callStatus !== null)
     return s.callBody === undefined ? failWith(s.callStatus) : json(s.callStatus, s.callBody);
   if (s.access === null || req.headers.authorization !== `Bearer ${s.access}`) return failWith(401);
@@ -185,7 +194,46 @@ function bearerRoute(s: Server, req: Sent, path: string): Response {
     return json(200, { ok: true });
   }
   if (path === `/v1/files/${FILE_ID}`) return json(200, CLEAN_FILE);
+  if (path === '/v1/auth/mobile/step-up/start') return stepUpStart(s, req);
+  if (path === '/v1/auth/mobile/step-up') return stepUpExchange(s, req);
+  if (path.startsWith('/v1/guarded/')) return guarded(s, req);
   return failWith(404);
+}
+
+const STEP_UP_WEB = 'https://app.example.test';
+
+function stepUpStart(s: Server, req: Sent): Response {
+  const b = JSON.parse(req.body) as Record<string, unknown>;
+  const ticket = base64url(webCrypto.randomBytes(32));
+  s.tickets.set(ticket, typeof b.codeChallenge === 'string' ? b.codeChallenge : '');
+  return json(200, { url: `${STEP_UP_WEB}/m/step-up#t=${ticket}`, expiresIn: 120 });
+}
+
+async function stepUpExchange(s: Server, req: Sent): Promise<Response> {
+  const b = JSON.parse(req.body) as Record<string, unknown>;
+  const code = typeof b.code === 'string' ? b.code : '';
+  const verifier = typeof b.codeVerifier === 'string' ? b.codeVerifier : '';
+  const challenge = s.stepCodes.get(code);
+  s.stepCodes.delete(code);
+  const expected = base64url(await webCrypto.sha256(utf8(verifier)));
+  if (challenge === undefined || challenge !== expected) return failWith(400);
+  const grant = `grant-${String(s.grants.length + 1)}-${base64url(webCrypto.randomBytes(8))}`;
+  s.grants.push(grant);
+  return json(200, { grant, expiresIn: 300 });
+}
+
+/** A step-up route: only a grant this server issued gets through, and only once per grant. */
+function guarded(s: Server, req: Sent): Response {
+  const grant = req.headers['x-ap-step-up'];
+  if (grant !== undefined && s.grants.includes(grant)) return json(200, { ok: true });
+  return json(403, {
+    error: {
+      code: 'step_up_required',
+      message: 'x',
+      traceId: '0'.repeat(32),
+      details: s.enroll ? [{ path: '', code: 'enroll_factor' }] : [],
+    },
+  });
 }
 
 function record(s: Server, input: string | URL | Request, init?: RequestInit): Sent {
@@ -210,7 +258,7 @@ async function serve(
   let out: Response | 'down';
   if (path === '/v1/auth/mobile/token') out = await tokenRoute(s, req);
   else if (path === '/v1/auth/mobile/refresh') out = await refreshRoute(s, req, init?.signal);
-  else out = bearerRoute(s, req, path);
+  else out = await bearerRoute(s, req, path);
   if (out === 'down') throw new TypeError('Network request failed');
   return out;
 }
@@ -218,6 +266,7 @@ async function serve(
 /** Plays /m/pair as the web would: the redirect must be the return link; the code binds the challenge. */
 function playPage(s: Server, url: string, returnUrl: string): BrowserResult {
   if (s.pageMode === 'cancel') return { type: 'cancel' };
+  if (url.startsWith(`${STEP_UP_WEB}/m/step-up#`)) return playStepUp(s, url, returnUrl);
   const keys = ['redirect_uri', 'code_challenge', 'state', 'device_label'];
   const got = formDecode(url.slice(url.indexOf('#') + 1), keys);
   const redirect = got?.get('redirect_uri');
@@ -228,6 +277,25 @@ function playPage(s: Server, url: string, returnUrl: string): BrowserResult {
   const code = base64url(webCrypto.randomBytes(24));
   s.codes.set(code, got.get('code_challenge') ?? '');
   return { type: 'success', url: `${redirect}#${formEncode({ code, state })}` };
+}
+
+/** Plays /m/step-up: the ticket binds the app's challenge; approving mints a one-time code. */
+function playStepUp(s: Server, url: string, returnUrl: string): BrowserResult {
+  const got = formDecode(url.slice(url.indexOf('#') + 1), ['t', 'redirect_uri', 'state']);
+  const ticket = got?.get('t') ?? '';
+  const challenge = s.tickets.get(ticket);
+  if (got === null || got.get('redirect_uri') !== returnUrl || challenge === undefined)
+    return { type: 'cancel' };
+  s.tickets.delete(ticket);
+  const state = s.pageMode === 'wrong_state' ? 'x'.repeat(43) : (got.get('state') ?? '');
+  if (s.pageMode === 'decline')
+    return {
+      type: 'success',
+      url: `${returnUrl}#${formEncode({ error: 'access_denied', state })}`,
+    };
+  const code = base64url(webCrypto.randomBytes(32));
+  s.stepCodes.set(code, challenge);
+  return { type: 'success', url: `${returnUrl}#${formEncode({ code, state })}` };
 }
 
 export function createFakeAuthApi(
@@ -241,6 +309,10 @@ export function createFakeAuthApi(
     sent: [],
     issued: { access: [], refresh: [] },
     codes: new Map(),
+    tickets: new Map(),
+    stepCodes: new Map(),
+    grants: [],
+    enroll: false,
     pairing: null,
     access: null,
     refresh: null,
@@ -280,6 +352,10 @@ export function createFakeAuthApi(
     refreshCount: () => s.refreshCount,
     pageAnswer: (answer) => {
       s.pageMode = answer;
+    },
+    grants: s.grants,
+    guardedAnswersEnroll: (value) => {
+      s.enroll = value;
     },
   };
 }
