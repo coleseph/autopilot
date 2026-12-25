@@ -23,7 +23,11 @@ export function LockedScreen({ onUnlock }: { readonly onUnlock: () => Promise<bo
     setFailed(!ok);
   };
   return (
-    <View testID="app-locked" style={[styles.cover, { backgroundColor: colors.bg }]}>
+    <View
+      testID="app-locked"
+      accessibilityViewIsModal
+      style={[styles.cover, { backgroundColor: colors.bg }]}
+    >
       <Text accessibilityRole="header">{LOCKED_COPY.title}</Text>
       {failed ? <Text accessibilityLiveRegion="polite">{LOCKED_COPY.failed}</Text> : null}
       <Button disabled={busy} onPress={() => void unlock()}>

@@ -42,7 +42,9 @@ export function makeAppSession(): Extract<AppSource, { kind: 'session' }> {
     // A plain name the pairing page suggests; the person can change it there.
     deviceLabel: platform === 'ios' ? 'iPhone' : 'Android phone',
     platform,
-    validateResponses: runtime.variant !== 'prod',
+    // Every variant checks what it receives with the contracts' schemas (T-904 D2): an old build in
+    // the field meets a newer API.
+    validateResponses: true,
   };
   const ports: SessionPorts = {
     vault: store.vault,

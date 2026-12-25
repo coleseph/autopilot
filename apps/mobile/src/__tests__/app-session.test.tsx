@@ -44,8 +44,10 @@ function PairingId() {
 }
 
 describe('the real session (T-910 part 3b)', () => {
-  it('builds a session over the native adapters when the build can sign in', () => {
+  it('builds a session over the native adapters when the build can sign in', async () => {
     const made = makeAppSession();
+    // Every variant validates responses with the contracts' schemas (T-904 D2).
+    expect((await made.session.transport.options()).validateResponses).toBe(true);
     expect(made.kind).toBe('session');
     expect(made.session.transport.kind).toBe('bearer');
     expect(made.lock?.isLocked()).toBe(false);
@@ -89,7 +91,9 @@ describe('the real session (T-910 part 3b)', () => {
     });
     expect(screen.getByTestId('app-locked')).toBeTruthy();
     expect(screen.getByRole('header', { name: LOCKED_COPY.title })).toBeTruthy();
-    expect(screen.getByText('preflight signed_out')).toBeTruthy();
+    // Nothing under the cover is reachable, by sight or by VoiceOver and TalkBack.
+    expect(screen.queryByText('preflight signed_out')).toBeNull();
+    expect(screen.getByText('preflight signed_out', { includeHiddenElements: true })).toBeTruthy();
     expect(client.get('k')).toBeUndefined();
     await fireEvent.press(screen.getByRole('button', { name: LOCKED_COPY.unlock }));
     await waitFor(() => {

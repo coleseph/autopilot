@@ -19,6 +19,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { StyleSheet, View } from 'react-native';
 import type { Transport } from '@autopilot/app-client';
 import { DataProvider, QueryClient } from '../data';
 import type { Session } from '../session/session';
@@ -196,15 +197,22 @@ function SessionData({
   );
   return (
     <SessionBinding session={session} client={client} onSessionEnd={end}>
-      <SignedInGate>
-        <DataProvider client={client} transport={transport}>
-          <StepUpProvider stepUp={stepUp} screen={screen} openLink={openLink}>
-            <SessionPhone session={session} appLock={source.appLock}>
-              {children}
-            </SessionPhone>
-          </StepUpProvider>
-        </DataProvider>
-      </SignedInGate>
+      {/* While locked, the app under the cover is hidden from VoiceOver and TalkBack too. */}
+      <View
+        style={styles.fill}
+        accessibilityElementsHidden={locked}
+        importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+      >
+        <SignedInGate>
+          <DataProvider client={client} transport={transport}>
+            <StepUpProvider stepUp={stepUp} screen={screen} openLink={openLink}>
+              <SessionPhone session={session} appLock={source.appLock}>
+                {children}
+              </SessionPhone>
+            </StepUpProvider>
+          </DataProvider>
+        </SignedInGate>
+      </View>
       {locked ? <LockedScreen onUnlock={() => lock.unlock()} /> : null}
     </SessionBinding>
   );
@@ -236,3 +244,5 @@ function SignedInGate({ children }: { readonly children: ReactNode }) {
   const signedIn = useOptionalSession()?.view.state === 'signed_in';
   return <SignedInContext.Provider value={signedIn}>{children}</SignedInContext.Provider>;
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });
