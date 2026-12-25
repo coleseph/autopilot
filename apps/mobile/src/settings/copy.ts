@@ -4,6 +4,9 @@ export const SECURITY_COPY = {
   intro: 'See where your account is signed in and remove anything you do not recognise.',
   othersLabel: 'Sign out all your other web sessions',
   deviceLabel: 'Remove a paired device',
+  appLockLabel: 'App lock',
+  appLockHint:
+    'Ask for Face ID, a fingerprint or your passcode when the app opens, and after it has been in the background for 5 minutes.',
   signOutPhoneTitle: 'Sign out this phone?',
   signOutPhoneBody:
     'This phone will be signed out and its saved data removed. You can sign in again any time.',

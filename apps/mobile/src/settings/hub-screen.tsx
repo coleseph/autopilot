@@ -5,10 +5,13 @@ import { Card, Page, PageHeader, Stack, Text } from '../ui';
 /** The settings pages this app has so far; the rest arrive with their own items (T-932 and on). */
 export const MOBILE_SETTINGS_PAGES = ['security', 'support'] as const;
 
-export function SettingsHub() {
-  const pages = SETTINGS_PAGES.filter((p) =>
+export const hubPages = () =>
+  SETTINGS_PAGES.filter((p) =>
     (MOBILE_SETTINGS_PAGES as readonly string[]).includes(p.href.replace('/settings/', '')),
   );
+
+export function SettingsHub() {
+  const pages = hubPages();
   return (
     <Page>
       <PageHeader title="Settings" />

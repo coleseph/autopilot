@@ -6,6 +6,11 @@ export interface ThisPhone {
   readonly pairingId: () => string | null;
   /** Revokes this phone's pairing, then wipes everything held here (T-910 section 5). */
   readonly signOut: () => Promise<void>;
+  /** The optional app lock (T-911 R10): off by default, kept in the secure store. */
+  readonly appLock: {
+    readonly enabled: () => Promise<boolean>;
+    readonly set: (on: boolean) => Promise<void>;
+  };
 }
 
 const Context = createContext<ThisPhone | null>(null);

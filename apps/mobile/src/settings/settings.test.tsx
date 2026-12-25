@@ -1,6 +1,6 @@
 /* eslint-disable max-lines-per-function -- one describe per screen, a case per acceptance criterion */
 /** T-931: the phone's Security and Support access screens, over the shared client and a fake API. */
-import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Alert } from 'react-native';
 import { createFakeApi } from '@autopilot/app-client/testing';
@@ -11,6 +11,7 @@ import { DataProvider, QueryClient } from '../data';
 import type { StepUp, StepUpAction } from '../session/step-up/controller';
 import { StepUpContext } from '../session/step-up/prompt';
 import { show } from '../ui/test-support';
+import { hubPages } from './hub-screen';
 import { ThisPhoneProvider, type ThisPhone } from './environment';
 import { SecurityScreen } from './security-screen';
 import { SupportScreen } from './support-screen';
@@ -70,12 +71,20 @@ function rig(over: { devices?: unknown[]; sessions?: unknown[]; down?: boolean }
     dismiss: () => {},
     screenChanged: () => {},
   };
+  let lockOn = false;
   const phone: ThisPhone & { signedOut: number } = {
     signedOut: 0,
     pairingId: () => PHONE_ID,
     signOut() {
       this.signedOut += 1;
       return Promise.resolve();
+    },
+    appLock: {
+      enabled: () => Promise.resolve(lockOn),
+      set: (on) => {
+        lockOn = on;
+        return Promise.resolve();
+      },
     },
   };
   const wrap = (children: ReactNode) => (
@@ -85,7 +94,7 @@ function rig(over: { devices?: unknown[]; sessions?: unknown[]; down?: boolean }
       </StepUpContext.Provider>
     </DataProvider>
   );
-  return { api, labels, phone, wrap };
+  return { api, labels, phone, wrap, lock: () => lockOn };
 }
 
 const SESSION = {
@@ -155,6 +164,17 @@ describe('T-931 Security', () => {
     expect(r.phone.signedOut).toBe(0);
   });
 
+  it('the app lock switch is off by default and saves the choice on this phone', async () => {
+    const r = rig({ devices: [device(PHONE_ID)] });
+    await show(r.wrap(<SecurityScreen />));
+    const toggle = await screen.findByRole('switch', { name: 'App lock' });
+    expect(toggle.props.accessibilityState).toMatchObject({ checked: false });
+    await fireEvent(toggle, 'valueChange', true);
+    await waitFor(() => {
+      expect(r.lock()).toBe(true);
+    });
+  });
+
   it('removing a different device and signing out other web sessions both go through step-up', async () => {
     const r = rig({
       devices: [device(PHONE_ID), device(OTHER_ID, { deviceLabel: 'Pixel' })],
@@ -207,5 +227,11 @@ describe('T-931 Support access', () => {
       duration: '24h',
     });
     expect(r.labels).toEqual(['Allow support access']);
+  });
+});
+
+describe('T-931 Settings hub', () => {
+  it('lists only the settings pages this app has, from the same list web uses', () => {
+    expect(hubPages().map((p) => p.href)).toEqual(['/settings/security', '/settings/support']);
   });
 });

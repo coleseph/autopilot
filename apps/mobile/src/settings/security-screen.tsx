@@ -1,5 +1,5 @@
 /** Settings > Security on the phone (T-931): web sessions, paired devices, and remove with step-up. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   SECURITY_FAILURE_TEXT,
   SECURITY_NOTICES,
@@ -31,6 +31,7 @@ import {
   PageHeader,
   Section,
   Stack,
+  Switch,
   Text,
 } from '../ui';
 import { callWithGrant } from './grant-call';
@@ -81,6 +82,27 @@ function DeviceRow({ d, mine, onRemove }: { d: DeviceSummary; mine: boolean; onR
         {mine ? 'Sign out this phone' : 'Remove this device'}
       </Button>
     </Card>
+  );
+}
+
+/** The app lock switch: a setting of this phone only, read from and saved to the secure store. */
+function AppLockRow({ lock }: { lock: ThisPhone['appLock'] }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    void lock.enabled().then(setOn);
+  }, [lock]);
+  return (
+    <Section title="On this phone">
+      <Switch
+        label={SECURITY_COPY.appLockLabel}
+        hint={SECURITY_COPY.appLockHint}
+        checked={on}
+        onChange={(next) => {
+          setOn(next);
+          void lock.set(next);
+        }}
+      />
+    </Section>
   );
 }
 
@@ -179,6 +201,7 @@ export function SecurityScreen() {
       <PageHeader title="Security" description={SECURITY_COPY.intro} />
       {notice === null ? null : <Text accessibilityRole="alert">{SECURITY_NOTICES[notice]}</Text>}
       <WriteNotice state={write.state} text={SECURITY_FAILURE_TEXT} />
+      <AppLockRow lock={phone.appLock} />
       <State query={query}>
         {(data) => (
           <Lists

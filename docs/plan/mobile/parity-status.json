@@ -1,0 +1,14 @@
+{
+  "Settings hub": {
+    "screen": "apps/mobile/src/app/(tabs)/more/settings/index.tsx",
+    "test": "apps/mobile/src/settings/settings.test.tsx"
+  },
+  "Security: sessions and devices": {
+    "screen": "apps/mobile/src/app/(tabs)/more/settings/security.tsx",
+    "test": "apps/mobile/src/settings/settings.test.tsx"
+  },
+  "Support access": {
+    "screen": "apps/mobile/src/app/(tabs)/more/settings/support.tsx",
+    "test": "apps/mobile/src/settings/settings.test.tsx"
+  }
+}
