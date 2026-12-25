@@ -7,7 +7,7 @@ Ordering merges, renumbering migrations and rebuilding generated files are done 
 1. On the branch, run `pnpm merge:prep --queue`. It
    - merges `origin/main` (never a rebase, so an approval keeps its commit);
    - gives the branch's own migrations the next free numbers and a journal `when` later than main's, and renames their tags in the files the branch changed;
-   - rebuilds the drizzle snapshot, the lockfile and the traceability matrix when they moved;
+   - rebuilds the drizzle snapshot and the lockfile when they moved (the traceability matrix is never committed);
    - commits, pushes, and adds the `merge-queue` label.
 2. Leave it. The `merge-queue` workflow runs from main after each finished `ci` run and every ten minutes, and lands what is ready, lowest number first. To start it at once: `gh api -X POST repos/coleseph/autopilot/actions/workflows/merge-queue.yml/dispatches -f ref=main`.
 3. Run step 1 again only when it comments on the pull request that the branch needs it. Main moving on is not a reason to: the merge train below tests the branch with the new main.

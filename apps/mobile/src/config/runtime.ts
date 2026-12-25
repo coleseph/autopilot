@@ -18,6 +18,14 @@ export function readRuntimeConfig(extra: Record<string, unknown> | undefined): R
   const webOrigin = extra?.['webOrigin'];
   if (typeof webOrigin !== 'string' || webOrigin === '')
     throw new Error('the app was built without a web origin');
+  // Fail closed on a misbaked release build: only dev may talk plain http (T-910 review).
+  if (variant !== 'dev')
+    for (const [what, origin] of [
+      ['API', apiOrigin],
+      ['web', webOrigin],
+    ] as const)
+      if (!origin.startsWith('https://'))
+        throw new Error(`the ${variant} build has a ${what} origin that is not https`);
   return { variant, apiOrigin, webOrigin };
 }
 
