@@ -29,36 +29,43 @@ const guardTtl = (s: number): number => {
   return s;
 };
 
+async function presignPut(
+  client: S3StoreOptions['client'],
+  bucketName: string,
+  key: string,
+  { contentType, sizeBytes, ttlSeconds, tags }: Parameters<ObjectStore['presignPut']>[2],
+): ReturnType<ObjectStore['presignPut']> {
+  const tagHeader = tags && Object.keys(tags).length > 0 ? tagging(tags) : null;
+  const cmd = new PutObjectCommand({
+    Bucket: bucketName,
+    Key: key,
+    ContentType: contentType,
+    ContentLength: sizeBytes, // signed: the PUT must carry exactly the declared length
+    ServerSideEncryption: 'aws:kms',
+    ...(tagHeader === null ? {} : { Tagging: tagHeader }),
+  });
+  const signable = new Set(['content-type', 'content-length']);
+  if (tagHeader !== null) signable.add('x-amz-tagging');
+  const url = await getSignedUrl(client, cmd, {
+    expiresIn: guardTtl(ttlSeconds),
+    signableHeaders: signable,
+    // Keep the tag a signed header (not a query parameter) so the client cannot drop it.
+    ...(tagHeader === null ? {} : { unhoistableHeaders: new Set(['x-amz-tagging']) }),
+  });
+  return {
+    url,
+    headers: {
+      'content-type': contentType,
+      'content-length': String(sizeBytes),
+      ...(tagHeader === null ? {} : { 'x-amz-tagging': tagHeader }),
+    },
+  };
+}
+
 /** S3 adapter. Uploads go to the quarantine bucket; downloads are attachments from the bucket's own regional host (TM-FIL-03, docs/design/T-702.md section 15). */
 export function createS3Store({ client, buckets }: S3StoreOptions): ObjectStore {
   return {
-    async presignPut(bucket, key, { contentType, sizeBytes, ttlSeconds, tags }) {
-      const tagHeader = tags && Object.keys(tags).length > 0 ? tagging(tags) : null;
-      const cmd = new PutObjectCommand({
-        Bucket: buckets[bucket],
-        Key: key,
-        ContentType: contentType,
-        ContentLength: sizeBytes, // signed: the PUT must carry exactly the declared length
-        ServerSideEncryption: 'aws:kms',
-        ...(tagHeader === null ? {} : { Tagging: tagHeader }),
-      });
-      const signable = new Set(['content-type', 'content-length']);
-      if (tagHeader !== null) signable.add('x-amz-tagging');
-      const url = await getSignedUrl(client, cmd, {
-        expiresIn: guardTtl(ttlSeconds),
-        signableHeaders: signable,
-        // Keep the tag a signed header (not a query parameter) so the client cannot drop it.
-        ...(tagHeader === null ? {} : { unhoistableHeaders: new Set(['x-amz-tagging']) }),
-      });
-      return {
-        url,
-        headers: {
-          'content-type': contentType,
-          'content-length': String(sizeBytes),
-          ...(tagHeader === null ? {} : { 'x-amz-tagging': tagHeader }),
-        },
-      };
-    },
+    presignPut: (bucket, key, opts) => presignPut(client, buckets[bucket], key, opts),
     presignGet(bucket, key, { filename, ttlSeconds }) {
       const cmd = new GetObjectCommand({
         Bucket: buckets[bucket],

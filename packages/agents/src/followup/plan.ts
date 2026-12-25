@@ -66,6 +66,67 @@ export function pickContact(contacts: readonly StoredContact[]): StoredContact |
   return withEmail[0] ?? null;
 }
 
+type Screen =
+  | {
+      readonly ok: true;
+      readonly contact: StoredContact & { readonly email: string };
+      readonly facts: readonly OutreachFact[];
+    }
+  | { readonly ok: false; readonly skip: 'noContact' | 'suppressed' | 'cooledDown' | 'noFacts' };
+
+/** Whether a target can be written to at all, checked in the order the screen counts the misses. */
+async function screenTarget(
+  deps: FollowUpDeps,
+  userId: string,
+  target: FollowUpTarget,
+): Promise<Screen> {
+  const contact = pickContact(await deps.loadContacts(userId, target.companyId));
+  if (contact?.email == null) return { ok: false, skip: 'noContact' };
+  const email = contact.email;
+  if (await deps.isSuppressed(userId, email)) return { ok: false, skip: 'suppressed' };
+  if (await deps.contactedRecently(userId, email)) return { ok: false, skip: 'cooledDown' };
+  const facts = await deps.loadFacts(userId, target);
+  if (facts.length < 1) return { ok: false, skip: 'noFacts' };
+  return { ok: true, contact: { ...contact, email }, facts };
+}
+
+/** Asks the model for one note and keeps it only if it passes the outreach checks. */
+async function draftOne(
+  deps: FollowUpDeps,
+  userId: string,
+  target: FollowUpTarget,
+  { contact, facts }: Extract<Screen, { ok: true }>,
+  banned: readonly string[],
+  sender: OutreachSender,
+): Promise<{ cost: number; spec: DraftSpec | 'rejected' | null }> {
+  const result = await deps.gateway.run(
+    draftFollowUp,
+    { userId },
+    {
+      company: target.companyName,
+      job: { title: target.jobTitle },
+      kind: target.kind,
+      facts: facts.slice(0, 4),
+      bannedPhrases: banned,
+    },
+  );
+  const cost = result.costUsdMicros;
+  const problems = checkOutreachDraft(
+    result.output,
+    facts,
+    [target.companyName, target.jobTitle],
+    banned,
+  );
+  if (problems.length > 0) return { cost, spec: 'rejected' };
+  const recipient = { name: contact.name, email: contact.email };
+  const spec = toDraftSpec(
+    assembleFollowUp(result.output, target, recipient, sender, deps.optOutUrl),
+    recipient,
+    result.output.factIds,
+  );
+  return { cost, spec };
+}
+
 export function followUpPlan(deps: FollowUpDeps): AgentPlan {
   const now = deps.now ?? (() => new Date());
   const tally = { drafted: 0, noContact: 0, noFacts: 0, suppressed: 0, cooledDown: 0, rejected: 0 };
@@ -92,54 +153,16 @@ export function followUpPlan(deps: FollowUpDeps): AgentPlan {
       let cost = 0;
       for (const target of targets) {
         if (drafts.length >= DEFAULT_BUDGETS.follow_up.maxActions) break;
-        const contact = pickContact(await deps.loadContacts(ctx.userId, target.companyId));
-        if (contact?.email == null) {
-          tally.noContact += 1;
+        const screen = await screenTarget(deps, ctx.userId, target);
+        if (!screen.ok) {
+          tally[screen.skip] += 1;
           continue;
         }
-        if (await deps.isSuppressed(ctx.userId, contact.email)) {
-          tally.suppressed += 1;
-          continue;
-        }
-        if (await deps.contactedRecently(ctx.userId, contact.email)) {
-          tally.cooledDown += 1;
-          continue;
-        }
-        const facts = await deps.loadFacts(ctx.userId, target);
-        if (facts.length < 1) {
-          tally.noFacts += 1;
-          continue;
-        }
-        const result = await deps.gateway.run(
-          draftFollowUp,
-          { userId: ctx.userId },
-          {
-            company: target.companyName,
-            job: { title: target.jobTitle },
-            kind: target.kind,
-            facts: facts.slice(0, 4),
-            bannedPhrases: banned,
-          },
-        );
-        cost += result.costUsdMicros;
-        const problems = checkOutreachDraft(
-          result.output,
-          facts,
-          [target.companyName, target.jobTitle],
-          banned,
-        );
-        if (problems.length > 0) {
-          tally.rejected += 1;
-          continue;
-        }
-        const recipient = { name: contact.name, email: contact.email };
-        const spec = toDraftSpec(
-          assembleFollowUp(result.output, target, recipient, sender, deps.optOutUrl),
-          recipient,
-          result.output.factIds,
-        );
-        if (spec !== null) {
-          drafts.push(spec);
+        const out = await draftOne(deps, ctx.userId, target, screen, banned, sender);
+        cost += out.cost;
+        if (out.spec === 'rejected') tally.rejected += 1;
+        else if (out.spec !== null) {
+          drafts.push(out.spec);
           tally.drafted += 1;
         }
       }

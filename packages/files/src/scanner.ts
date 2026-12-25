@@ -79,6 +79,65 @@ export interface ClamdOptions {
 /** The most a clamd `VERSION` reply may be: it is one line of about 60 bytes. */
 export const CLAMD_VERSION_MAX_BYTES = 1024;
 
+const FRAME_CHUNK = 64 * 1024;
+
+/** What clamd said about a stream: infected, clean, or null when the reply is not one of those. */
+function parseClamdReply(raw: string): ScanResult | null {
+  const text = raw.replace(/\0/g, '').trim();
+  const m = /^stream: (.+) FOUND$/.exec(text);
+  if (m) return { clean: false, signature: m[1] ?? 'unknown', engineVersion: 'clamd' };
+  if (text === 'stream: OK') return { clean: true, engineVersion: 'clamd' };
+  return null;
+}
+
+/** INSTREAM frames: a 4-byte big-endian length, then at most 64 KiB of the bytes. */
+async function* frames(chunks: AsyncIterable<Uint8Array>): AsyncGenerator<Buffer> {
+  for await (const chunk of chunks) {
+    for (let i = 0; i < chunk.length; i += FRAME_CHUNK) {
+      const part = toBytes(chunk.subarray(i, i + FRAME_CHUNK));
+      const len = Buffer.alloc(4);
+      len.writeUInt32BE(part.length);
+      yield len;
+      yield part;
+    }
+  }
+}
+
+/** Resolves once the socket accepted the bytes; waits for `drain` when its buffer is full. */
+const writeTo = (socket: net.Socket, b: Buffer) =>
+  new Promise<void>((ok, bad) => {
+    if (socket.write(b)) ok();
+    else socket.once('drain', ok).once('error', bad);
+  });
+
+/** One short command on its own connection; clamd closes it after the reply. */
+function clamdVersion(opts: ClamdOptions): Promise<Date | null> {
+  return new Promise((resolve, reject) => {
+    const socket = net.createConnection({ host: opts.host, port: opts.port });
+    const reply: Buffer[] = [];
+    socket.setTimeout(opts.timeoutMs ?? 30_000, () => {
+      socket.destroy(new Error('clamd timeout'));
+    });
+    socket.on('error', reject);
+    let size = 0;
+    socket.on('data', (d: Buffer) => {
+      size += d.length;
+      // A VERSION reply is one short line; a peer that sends more is not clamd.
+      if (size > CLAMD_VERSION_MAX_BYTES) {
+        socket.destroy(new Error('clamd VERSION reply too long'));
+        return;
+      }
+      reply.push(d);
+    });
+    socket.on('connect', () => {
+      socket.write('zVERSION\0');
+    });
+    socket.on('close', () => {
+      resolve(parseClamdVersion(Buffer.concat(reply).toString('utf8').replace(/\0/g, '')));
+    });
+  });
+}
+
 /** clamd INSTREAM protocol. Fails closed: any error rejects, and the file stays pending. */
 export function clamdScanner(opts: ClamdOptions): Scanner {
   const CHUNK = 64 * 1024;
@@ -110,36 +169,14 @@ export function clamdScanner(opts: ClamdOptions): Scanner {
       socket.on('close', () => {
         if (settled) return;
         settled = true;
-        const text = Buffer.concat(reply).toString('utf8').replace(/\0/g, '').trim();
-        const m = /^stream: (.+) FOUND$/.exec(text);
-        if (m) {
-          resolve({ clean: false, signature: m[1] ?? 'unknown', engineVersion: 'clamd' });
-          return;
-        }
-        if (text === 'stream: OK') {
-          resolve({ clean: true, engineVersion: 'clamd' });
-          return;
-        }
-        reject(new Error('clamd returned an unexpected reply'));
+        const verdict = parseClamdReply(Buffer.concat(reply).toString('utf8'));
+        if (verdict === null) reject(new Error('clamd returned an unexpected reply'));
+        else resolve(verdict);
       });
-      /** Resolves once the socket accepted the bytes; waits for `drain` when its buffer is full. */
-      const write = (b: Buffer) =>
-        new Promise<void>((ok, bad) => {
-          if (socket.write(b)) ok();
-          else socket.once('drain', ok).once('error', bad);
-        });
       async function pump(): Promise<void> {
-        await write(Buffer.from('zINSTREAM\0'));
-        for await (const chunk of chunks) {
-          for (let i = 0; i < chunk.length; i += CHUNK) {
-            const part = toBytes(chunk.subarray(i, i + CHUNK));
-            const len = Buffer.alloc(4);
-            len.writeUInt32BE(part.length);
-            await write(len);
-            await write(part);
-          }
-        }
-        await write(Buffer.alloc(4));
+        await writeTo(socket, Buffer.from('zINSTREAM\0'));
+        for await (const frame of frames(chunks)) await writeTo(socket, frame);
+        await writeTo(socket, Buffer.alloc(4));
       }
       socket.on('connect', () => {
         pump().catch(fail);
@@ -147,33 +184,9 @@ export function clamdScanner(opts: ClamdOptions): Scanner {
     });
   }
 
-  /** One short command on its own connection; clamd closes it after the reply. */
-  function version(): Promise<Date | null> {
-    return new Promise((resolve, reject) => {
-      const socket = net.createConnection({ host: opts.host, port: opts.port });
-      const reply: Buffer[] = [];
-      socket.setTimeout(opts.timeoutMs ?? 30_000, () => {
-        socket.destroy(new Error('clamd timeout'));
-      });
-      socket.on('error', reject);
-      let size = 0;
-      socket.on('data', (d: Buffer) => {
-        size += d.length;
-        // A VERSION reply is one short line; a peer that sends more is not clamd.
-        if (size > CLAMD_VERSION_MAX_BYTES) {
-          socket.destroy(new Error('clamd VERSION reply too long'));
-          return;
-        }
-        reply.push(d);
-      });
-      socket.on('connect', () => {
-        socket.write('zVERSION\0');
-      });
-      socket.on('close', () => {
-        resolve(parseClamdVersion(Buffer.concat(reply).toString('utf8').replace(/\0/g, '')));
-      });
-    });
-  }
-
-  return { scan: (bytes) => scanStream(parts(bytes)), scanStream, signaturesAt: version };
+  return {
+    scan: (bytes) => scanStream(parts(bytes)),
+    scanStream,
+    signaturesAt: () => clamdVersion(opts),
+  };
 }

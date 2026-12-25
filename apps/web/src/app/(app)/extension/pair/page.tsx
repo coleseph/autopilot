@@ -7,6 +7,7 @@ import {
   type PairRequest,
 } from '../../../../lib/extension-pair.js';
 import { approvePairAction, declinePairAction, requestPairCodeAction } from './actions.js';
+import { StepUpCode } from '../../../../components/step-up-code.js';
 
 export const metadata: Metadata = { title: 'Connect the browser extension' };
 export const dynamic = 'force-dynamic';
@@ -72,21 +73,7 @@ function PairForm({
             autoComplete="off"
           />
         </label>
-        {challenge === undefined ? null : (
-          <>
-            <input type="hidden" name="challenge" value={challenge} />
-            <label>
-              Code from your authenticator app{' '}
-              <input
-                name="code"
-                inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
-                autoComplete="one-time-code"
-              />
-            </label>
-          </>
-        )}
+        <StepUpCode challenge={challenge} />
         <Button type="submit">{req.reconnect ? 'Reconnect' : 'Connect'}</Button>
       </form>
       {challenge === undefined ? (
