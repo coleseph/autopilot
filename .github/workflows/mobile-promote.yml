@@ -1,0 +1,163 @@
+# Mobile store promotion (T-939 D10, D11). One dispatch is one step of one platform's rollout:
+# start, 5, 20, 50, complete (Android), or halt and resume (both). Run it on the release tag
+# (`gh workflow run mobile-promote.yml --ref mobile-v1.4.2+3 -f platform=android -f step=start`):
+# the mobile-promote environment allows only mobile-v* tags and asks cole to approve each step.
+#
+# Promotion moves the build that mobile-release.yml uploaded; nothing here builds or uploads.
+# Android checks that Play's stored bundle has the SHA-256 in the tag's GitHub release record
+# before it touches production. iOS attaches the TestFlight build with the tag's build number.
+name: mobile-promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Store'
+        type: choice
+        options: [android, ios]
+        required: true
+      step:
+        description: 'Rollout step'
+        type: choice
+        options: [start, '5', '20', '50', complete, halt, resume]
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: mobile-promote-${{ inputs.platform }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: check the tag and its release record
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+    outputs:
+      version: ${{ steps.verify.outputs.APP_VERSION }}
+      build: ${{ steps.verify.outputs.APP_BUILD_NUMBER }}
+      sha256: ${{ steps.record.outputs.sha256 }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 release-assets.githubusercontent.com:443 raw.githubusercontent.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Node 22 runs the TypeScript helpers with --experimental-strip-types; no packages are installed.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - id: verify
+        env:
+          REF: ${{ github.ref }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$REF" == refs/tags/mobile-v* ]] || { echo "run this on a mobile-v tag (--ref), not $REF" >&2; exit 1; }
+          node --experimental-strip-types --no-warnings apps/mobile/scripts/release-env.ts "$TAG" > /dev/null
+          git fetch --force --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
+          bash tools/ci/mobile-release-verify.sh "$TAG" "$SHA" >> "$GITHUB_OUTPUT"
+          bash tools/ci/mobile-env-check.sh mobile-promote
+      - id: record
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          PLATFORM: ${{ inputs.platform }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --repo "$REPO" --pattern "$PLATFORM-signed.sha256" --dir record
+          sha=$(awk 'NR == 1 { print $1 }' "record/$PLATFORM-signed.sha256")
+          [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "the release record has no SHA-256 for $PLATFORM" >&2; exit 1; }
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+
+  promote-android:
+    name: move the Play production track
+    needs: check
+    if: ${{ inputs.platform == 'android' }}
+    environment: mobile-promote
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 release-assets.githubusercontent.com:443 raw.githubusercontent.com:443 sts.googleapis.com:443 iamcredentials.googleapis.com:443 androidpublisher.googleapis.com:443
+      # Only the promote script, no package install.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/mobile-release
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # D7: Workload Identity Federation from the job's OIDC token; no service-account key exists.
+      - id: play
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.MOBILE_PLAY_WIF_PROVIDER }}
+          service_account: ${{ vars.MOBILE_PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 600s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Apply the step
+        env:
+          PLATFORM: android
+          STEP: ${{ inputs.step }}
+          APP_VERSION: ${{ needs.check.outputs.version }}
+          APP_BUILD_NUMBER: ${{ needs.check.outputs.build }}
+          RECORDED_SHA256: ${{ needs.check.outputs.sha256 }}
+          PLAY_PACKAGE: com.autopilotjobs.app
+          PLAY_ACCESS_TOKEN: ${{ steps.play.outputs.access_token }}
+        run: node --experimental-strip-types tools/mobile-release/promote.ts
+
+  promote-ios:
+    name: submit or move the App Store phased release
+    needs: check
+    if: ${{ inputs.platform == 'ios' }}
+    environment: mobile-promote
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 release-assets.githubusercontent.com:443 raw.githubusercontent.com:443 api.appstoreconnect.apple.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/mobile-release
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Apply the step
+        env:
+          PLATFORM: ios
+          STEP: ${{ inputs.step }}
+          APP_VERSION: ${{ needs.check.outputs.version }}
+          APP_BUILD_NUMBER: ${{ needs.check.outputs.build }}
+          ASC_APP_ID: ${{ vars.MOBILE_ASC_APP_ID }}
+          ASC_KEY_ID: ${{ vars.MOBILE_ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.MOBILE_ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: node --experimental-strip-types tools/mobile-release/promote.ts
