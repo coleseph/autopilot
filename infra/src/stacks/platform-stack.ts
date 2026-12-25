@@ -67,6 +67,8 @@ export class PlatformStack extends Stack {
   public readonly resumeSandbox: ResumeSandbox;
   public readonly appSecrets: AppSecrets;
   public readonly alarmTopic: sns.ITopic;
+  /** The CloudWatch Logs copy of the account trail (the mail stack's secret-read alarm watches it). */
+  public readonly trailLogGroup: logs.ILogGroup;
   public readonly migrateTask: ecs.FargateTaskDefinition | undefined;
   private readonly fixedAzs: string[];
 
@@ -266,6 +268,7 @@ export class PlatformStack extends Stack {
       loadBalancer: this.edge.loadBalancer,
     });
     this.alarmTopic = observability.topic;
+    this.trailLogGroup = audit.trailLogGroup;
     this.keyUseAlarms(config.name, audit.trailLogGroup, observability.topic);
     cache.alarms(config.name, observability.topic);
     runnerNetwork?.dropAlarm.addAlarmAction(new SnsAction(observability.topic));

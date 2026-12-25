@@ -355,6 +355,13 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       'The VAPID key pair identifies this application server to the browsers push services. Replacing it ' +
       'drops every existing push subscription, so it is replaced by hand when a key is exposed (docs/runbooks/notify-mail.md).',
   },
+  {
+    path: 'Mail/Apns',
+    ids: () => ['AwsSolutions::AwsSolutions-SMG4'],
+    reason:
+      'The APNs auth key is issued by Apple and replaced by hand in the Apple developer account when ' +
+      'it is exposed (docs/runbooks/native-push.md); there is no rotation API to call.',
+  },
 ];
 
 function matches(stack: Stack, node: IConstruct, pattern: string): boolean {
