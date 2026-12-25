@@ -9533,6 +9533,7 @@
                             "enum": [
                               "titles",
                               "profile",
+                              "ai_consent",
                               "resume",
                               "fact_review",
                               "standard_questions",
@@ -9562,6 +9563,7 @@
                           "enum": [
                             "titles",
                             "profile",
+                            "ai_consent",
                             "resume",
                             "fact_review",
                             "standard_questions",
@@ -9608,6 +9610,7 @@
               "enum": [
                 "titles",
                 "profile",
+                "ai_consent",
                 "resume",
                 "fact_review",
                 "standard_questions",
@@ -9652,6 +9655,7 @@
                             "enum": [
                               "titles",
                               "profile",
+                              "ai_consent",
                               "resume",
                               "fact_review",
                               "standard_questions",
@@ -9681,6 +9685,7 @@
                           "enum": [
                             "titles",
                             "profile",
+                            "ai_consent",
                             "resume",
                             "fact_review",
                             "standard_questions",
@@ -11773,6 +11778,12 @@
             "in": "query",
             "required": false,
             "schema": { "type": "string", "enum": ["true"] }
+          },
+          {
+            "name": "flow",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["mobile"] }
           }
         ],
         "responses": {

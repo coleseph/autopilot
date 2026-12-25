@@ -31,7 +31,7 @@ import {
   type TransportResponse,
 } from '@autopilot/llm-gateway';
 import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import {
   runEnrichPass as pass,
   runEnrichUntilIdle as untilIdle,
@@ -40,6 +40,10 @@ import {
   type EnrichOptions,
 } from './pass.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 // These tests cover the model path, so every job gets it; the demand tiers have their own file
 // (demand.int.test.ts).
 const runEnrichPass = (deps: EnrichDeps, o: EnrichOptions = {}) =>
@@ -123,9 +127,9 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
   const boards: string[] = [];
 
   const sys = <T>(fn: (tx: Tx) => Promise<T>) =>
-    data.withSystemTx({ scope: 'discovery', reason: 'test', traceId: 'test-trace' }, fn);
+    data.withSystemTx({ scope: 'discovery', reason: 'test', trace: testTraceOrigin() }, fn);
   const upsert = (boardIdx: number, jobs: DiscoveredJob[]) =>
-    data.withSystemTx({ scope: 'discovery', reason: 'test', traceId: 'test-trace' }, (tx) =>
+    data.withSystemTx({ scope: 'discovery', reason: 'test', trace: testTraceOrigin() }, (tx) =>
       upsertDiscoveredJobs(tx, { sourceId, boardId: boards[boardIdx] ?? '', jobs }),
     );
   const row = async (externalId: string) =>

@@ -18,6 +18,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('ops snapshot (T-718 D5)', () => {
   let tdb: TestDatabase;
   let db: Database;
@@ -25,7 +26,7 @@ describe.skipIf(DATABASE_URL === undefined)('ops snapshot (T-718 D5)', () => {
   const q = (text: string, values: unknown[] = []) =>
     tdb.pool.query<Record<string, string | number | null>>(text, values);
   const snapshot = (catalog?: { topics: string[]; jobs: string[] }) =>
-    withSystemTx(db, { scope: 'ops_metrics', reason: 'test', traceId: randomUUID() }, (tx) =>
+    withSystemTx(db, { scope: 'ops_metrics', reason: 'test', trace: testTraceOrigin() }, (tx) =>
       readOpsSnapshot(tx, catalog),
     );
   const CALL_SQL =

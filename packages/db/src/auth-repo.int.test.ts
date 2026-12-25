@@ -22,6 +22,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const DAY = 86_400_000;
 const h = (s: string) => keyedHash('test-pepper-0123456789abcdef', s);
 
@@ -186,6 +187,76 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
       await withUserTx(db, a, (tx) => revokePairing(tx, a, ref.pairingId, at(2000)));
     });
 
+    const late = { windowMs: DAY, maxPerWindow: 3 };
+    const retryAs = (from: string, to: string, now: Date, d: Database = db) =>
+      withUserTx(d, a, (tx) =>
+        rotateRefreshToken(tx, {
+          audience: 'mobile',
+          presentedHash: h(from),
+          nextHash: h(to),
+          now,
+          ...lim,
+          lateRetry: late,
+        }),
+      );
+
+    it('T-910: a late retry with no successor used revokes the lost successor and issues a fresh one', async () => {
+      await pairMobile(a, 'lr1');
+      expect((await retryAs('lr1', 'lr2', at(1000))).kind).toBe('ok');
+      const again = await retryAs('lr1', 'lr3', at(61_000));
+      expect(again).toMatchObject({ kind: 'ok', lateRetryGapMs: 60_000 });
+      // The lost successor was revoked: presenting it now means a second holder.
+      expect((await retryAs('lr2', 'lr4', at(62_000))).kind).toBe('reuse');
+      expect((await retryAs('lr3', 'lr5', at(63_000))).kind).toBe('invalid');
+    });
+
+    it('T-910: once a successor was used, a repeat of the old token is a reuse', async () => {
+      await pairMobile(a, 'lu1');
+      expect((await retryAs('lu1', 'lu2', at(1000))).kind).toBe('ok');
+      expect((await retryAs('lu2', 'lu3', at(2000))).kind).toBe('ok');
+      expect((await retryAs('lu1', 'lu4', at(60_000))).kind).toBe('reuse');
+      expect((await retryAs('lu3', 'lu5', at(61_000))).kind).toBe('invalid');
+    });
+
+    it('T-910: at most three late retries per family per window, and none past the window', async () => {
+      await pairMobile(a, 'lc1');
+      await retryAs('lc1', 'lc2', at(1000));
+      for (const [i, next] of ['lc3', 'lc4', 'lc5'].entries())
+        expect((await retryAs('lc1', next, at(60_000 * (i + 1)))).kind).toBe('ok');
+      expect((await retryAs('lc1', 'lc6', at(300_000))).kind).toBe('reuse');
+      await pairMobile(a, 'lw1');
+      await retryAs('lw1', 'lw2', at(1000));
+      expect((await retryAs('lw1', 'lw3', at(DAY + 2000))).kind).toBe('reuse');
+    });
+
+    it('T-910: without the late-retry policy (the extension), a repeat after the grace is a reuse', async () => {
+      await pairMobile(a, 'le1');
+      expect((await rotateAs('mobile', 'le1', 'le2', at(1000))).kind).toBe('ok');
+      expect((await rotateAs('mobile', 'le1', 'le3', at(60_000))).kind).toBe('reuse');
+    });
+
+    it('T-910: a successor used while a late retry runs ends as a reuse, never two live tokens', async () => {
+      // Run the race both ways round; each must end with the whole family revoked.
+      for (const order of ['use-first', 'retry-first'] as const) {
+        const p = `race-${order}`;
+        await pairMobile(a, `${p}-0`);
+        await retryAs(`${p}-0`, `${p}-1`, at(1000));
+        const db2 = await loginDatabase(tdb, 'app');
+        const use = () => retryAs(`${p}-1`, `${p}-u`, at(60_000), db2);
+        const retry = () => retryAs(`${p}-0`, `${p}-r`, at(60_000));
+        // Start both at once; the family lock serialises them in some order.
+        const [first, second] =
+          order === 'use-first'
+            ? await Promise.all([use(), retry()])
+            : await Promise.all([retry(), use()]);
+        const kinds = [first.kind, second.kind].sort();
+        expect(kinds).toEqual(['ok', 'reuse']);
+        // Whatever won, nothing of this family can refresh any more.
+        for (const tag of [`${p}-u`, `${p}-r`])
+          expect((await retryAs(tag, `${tag}-next`, at(61_000))).kind).not.toBe('ok');
+      }
+    });
+
     it('lists a phone as a mobile device, and revoking it reports the mobile audience', async () => {
       const ref = await pairMobile(a, 'l1');
       const listed = await withUserTx(db, a, (tx) => listDevices(tx, at(1000)));
@@ -302,7 +373,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
   it('findUserIdByWorkosId resolves through the function', async () => {
     const found = await withSystemTx(
       wdb,
-      { scope: 'auth_identity', reason: 'test', traceId: 'trace-1' },
+      { scope: 'auth_identity', reason: 'test', trace: testTraceOrigin() },
       (tx) => findUserIdByWorkosId(tx, 'w_a'),
     );
     expect(found).toBe(a);

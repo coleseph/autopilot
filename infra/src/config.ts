@@ -87,6 +87,14 @@ export interface ServicesInputs {
   /** Extension redirect URIs the pairing page accepts (comma list). */
   readonly extensionRedirectUris: string | undefined;
   /**
+   * The phone app's claimed return links (T-901 T7, T-902), given to the API and the web: a comma
+   * list of exact https URLs, or `none`. Prod boot refuses without it, so the choice is explicit.
+   */
+  readonly mobileRedirectUris: string | undefined;
+  /** Apple team id and Android signing-certificate SHA-256 fingerprints for the app-link files. */
+  readonly mobileIosTeamId: string | undefined;
+  readonly mobileAndroidCertSha256: string | undefined;
+  /**
    * Gmail (T-504): the Google OAuth client and the Pub/Sub push settings. All four are set or none, since
    * the API and workers refuse a half-set Gmail group; unset means Gmail is off in this environment.
    */
@@ -147,6 +155,9 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       breakglassReview:
         lookup(`${name}BreakglassReview`) === 'live' ? ('live' as const) : undefined,
       extensionRedirectUris: lookup(`${name}ExtensionRedirectUris`),
+      mobileRedirectUris: lookup(`${name}MobileRedirectUris`),
+      mobileIosTeamId: lookup(`${name}MobileIosTeamId`),
+      mobileAndroidCertSha256: lookup(`${name}MobileAndroidCertSha256`),
       gmail: gmailOf(lookup, name),
       vapidPublicKey: vapidPublicKeyOf(lookup(`${name}VapidPublicKey`)),
       notifyAllowEmails: lookup(`${name}NotifyAllowEmails`) ?? '',

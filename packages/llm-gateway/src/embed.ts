@@ -14,7 +14,7 @@
  * still untrusted data, so it is only ever embedded, never interpreted.
  */
 import { createHash } from 'node:crypto';
-import { currentTraceId } from '@autopilot/observability';
+import { currentOrigin } from '@autopilot/observability';
 import { DEFAULT_LIMITS, utcDayStart, type BudgetLimits } from './budget.js';
 import { requireConsent, type ConsentPort } from './consent.js';
 import { LlmGatewayError } from './errors.js';
@@ -210,7 +210,7 @@ export interface EmbedderDeps {
   readonly consent: ConsentPort;
   readonly ledger: LedgerStore;
   readonly limits?: BudgetLimits;
-  readonly traceId?: () => string | null;
+  readonly traceId?: () => string;
   readonly now?: () => Date;
 }
 
@@ -236,7 +236,7 @@ export interface Embedder {
 
 export function createEmbedder(deps: EmbedderDeps): Embedder {
   const limits = deps.limits ?? DEFAULT_LIMITS;
-  const traceId = deps.traceId ?? currentTraceId;
+  const traceId = deps.traceId ?? (() => currentOrigin().traceId);
   const now = deps.now ?? (() => new Date());
 
   const record = async (

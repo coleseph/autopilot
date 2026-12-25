@@ -27,7 +27,14 @@ export const authSignIn = defineContract({
   id: 'auth.sign_in',
   method: 'GET',
   path: '/v1/auth/sign-in',
-  query: strict({ stepUp: z.enum(['true']).optional() }),
+  query: strict({
+    stepUp: z.enum(['true']).optional(),
+    /**
+     * T-902: the sign-in starts from a phone hand-off page (/m/pair, /m/step-up) with no web session,
+     * so the web ends the session it creates once the code is issued (T-901 section 2.3).
+     */
+    flow: z.enum(['mobile']).optional(),
+  }),
   response: z.object({ authorizationUrl: z.string() }),
   auth: { kind: 'public' },
   rateLimit: 'auth',

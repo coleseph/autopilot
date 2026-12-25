@@ -5,9 +5,10 @@ T-003 adds the workflows, but only the repository owner can change branch protec
 ## Settings (Settings > Branches > Branch protection rule for `main`)
 
 - Require a pull request before merging.
-  - Required approving reviews: **0** while D-22 (runner self-merge) is in force. Doc 05 section 5 asks for 1; raise it to 1 before public launch (T-510 checks it).
-  - Require review from Code Owners (see `.github/CODEOWNERS`; the security-sensitive paths are listed there).
-- Require status checks to pass: **`ci-ok`** and **`CodeQL`** (CodeQL is its own workflow, so it cannot sit under `ci-ok`). Require branches to be up to date (strict). `ci-ok` is the only gate of `ci.yml`: since T-809 it waits for `fixtures-e2e`, the T-728 system test (`system`, a reusable-workflow job) and `infra` (which does its work only when `infra/`, the lockfile or `ci.yml` changed and reports success otherwise). A test in `tools/ci/ci-gate.test.ts` fails if any job in `ci.yml` is missing from its `needs`.
+  - Required approving reviews: **0** while D-22 (runner self-merge) is in force. Doc 05 section 5 asks for 1; raise it to 1 before public launch (T-510 checks it), once a second GitHub account does the reviewing.
+  - Require review from Code Owners: **off for now**. Every pull request is opened from the `coleseph` account, which is also the only code owner, and GitHub does not let an author approve their own pull request. Turned on today, it would stop every merge. The `test-lock` check and the merge queue enforce the watchdog's review instead.
+- Require status checks to pass: **`ci-ok`** and **`CodeQL`** (CodeQL is its own workflow, so it cannot sit under `ci-ok`). Two checks carry that name: the job from GitHub Actions (app 15368) and the code-scanning result (app 57789), which is the one that fails on a new alert. `ci-ok` is the only gate of `ci.yml`: since T-809 it waits for `fixtures-e2e`, the T-728 system test (`system`, a reusable-workflow job) and `infra` (which does its work only when `infra/`, the lockfile or `ci.yml` changed and reports success otherwise). A test in `tools/ci/ci-gate.test.ts` fails if any job in `ci.yml` is missing from its `needs`.
+- Require branches to be up to date (strict): **off**. A `ci` run takes 20 to 60 minutes, so strict mode would let through only one pull request per run. The merge queue asks for a fresh run when what landed can affect the branch ([merge-queue.md](./merge-queue.md)).
 - Require linear history (squash merges only).
 - Do not allow force pushes or deletions. Include administrators.
 - Secret scanning and push protection stay on (already enabled).
@@ -18,9 +19,16 @@ T-003 adds the workflows, but only the repository owner can change branch protec
 ```bash
 gh api -X PUT repos/coleseph/autopilot/branches/main/protection --input - <<'JSON'
 {
-  "required_status_checks": { "strict": true, "contexts": ["ci-ok", "CodeQL"] },
+  "required_status_checks": {
+    "strict": false,
+    "checks": [
+      { "context": "ci-ok", "app_id": 15368 },
+      { "context": "CodeQL", "app_id": 15368 },
+      { "context": "CodeQL", "app_id": 57789 }
+    ]
+  },
   "enforce_admins": true,
-  "required_pull_request_reviews": { "required_approving_review_count": 0, "require_code_owner_reviews": true },
+  "required_pull_request_reviews": { "required_approving_review_count": 0, "require_code_owner_reviews": false },
   "restrictions": null,
   "required_linear_history": true,
   "allow_force_pushes": false,
@@ -31,25 +39,26 @@ JSON
 
 ## What the gates are
 
-| Check            | Fails the PR when                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------------------- |
-| `ci-ok`          | any job below is not successful                                                                         |
-| `fixtures-e2e`   | a Playwright journey against the ATS fixtures fails                                                     |
-| `system`         | the T-728 system test fails or takes longer than 10 minutes (`.github/workflows/system.yml`)            |
-| `infra`          | infra typecheck, synth snapshots, cdk-nag or Checkov fail (only when infra or the lockfile changed)     |
-| `install`        | the lockfile is not deduped or `--frozen-lockfile` fails                                                |
-| `typecheck`      | `pnpm typecheck` fails                                                                                  |
-| `lint`           | ESLint, Prettier or dependency-cruiser fails                                                            |
-| `unit`           | 3 shards: the Vitest unit or app-client project fails                                                   |
-| `integration`    | 3 shards, one database each: tests fail on Postgres 16 + pgvector, or an outbound call works            |
-| `semgrep`        | any custom rule in `.semgrep/` or an OWASP/TypeScript pack rule matches                                 |
-| `gitleaks`       | a secret appears in the PR's commit range                                                               |
-| `deps`           | critical advisory older than 7 days, high older than 30 days, a banned package, or a disallowed licence |
-| `security-docs`  | the T-005 register check, generated S3 rule staleness, or ADR lint fails                                |
-| `workflow-lint`  | actionlint or zizmor findings, or any `uses:` not pinned to a commit SHA                                |
-| `gates-selftest` | a seeded violation is no longer caught by gitleaks or Semgrep                                           |
-| `rls-drift`      | a user table without a forced RLS policy, a permissive policy, or a cross-tenant read or write succeeds |
-| `authz-matrix`   | a route answers the wrong user, anonymous or the extension, or a non-public route has no fixture        |
+| Check            | Fails the PR when                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `ci-ok`          | any job below is not successful                                                                                 |
+| `fixtures-e2e`   | a Playwright journey against the ATS fixtures fails                                                             |
+| `system`         | the T-728 system test fails or takes longer than 10 minutes (`.github/workflows/system.yml`)                    |
+| `infra`          | infra typecheck, synth snapshots, cdk-nag or Checkov fail (only when infra or the lockfile changed)             |
+| `install`        | the lockfile is not deduped or `--frozen-lockfile` fails                                                        |
+| `typecheck`      | `pnpm typecheck` fails                                                                                          |
+| `lint`           | ESLint, Prettier or dependency-cruiser fails                                                                    |
+| `test-lock`      | an existing test, limit or gate changed without a reason in the PR body and the watchdog's approval             |
+| `unit`           | 3 shards: the Vitest unit or app-client project fails                                                           |
+| `integration`    | 3 shards, one database each (pinned by digest): tests fail on Postgres 16 + pgvector, or an outbound call works |
+| `semgrep`        | any custom rule in `.semgrep/` or an OWASP/TypeScript pack rule matches                                         |
+| `gitleaks`       | a secret appears in the PR's commit range                                                                       |
+| `deps`           | critical advisory older than 7 days, high older than 30 days, a banned package, or a disallowed licence         |
+| `security-docs`  | the T-005 register check, generated S3 rule staleness, or ADR lint fails                                        |
+| `workflow-lint`  | actionlint or zizmor findings, or any `uses:` not pinned to a commit SHA                                        |
+| `gates-selftest` | a seeded violation is no longer caught by gitleaks or Semgrep                                                   |
+| `rls-drift`      | a user table without a forced RLS policy, a permissive policy, or a cross-tenant read or write succeeds         |
+| `authz-matrix`   | a route answers the wrong user, anonymous or the extension, or a non-public route has no fixture                |
 
 ## Maintaining the gates
 

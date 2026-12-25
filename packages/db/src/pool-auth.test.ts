@@ -59,19 +59,25 @@ describe('parseDbUrl', () => {
 });
 
 describe('IAM pool', () => {
-  const requests: string[] = [];
-  const auth: PoolAuth = {
-    iam: {
-      region: 'us-east-1',
-      token: (r) => {
-        requests.push(`${r.username}@${r.hostname}:${String(r.port)}/${r.region}`);
-        return Promise.resolve(`token-${String(requests.length)}`);
+  // A fresh token counter per test: shared, the token numbers depended on which test ran first
+  // (T-814: the nightly shuffled run caught it with seed 516433218651).
+  const iamAuth = (): { auth: PoolAuth; requests: string[] } => {
+    const requests: string[] = [];
+    const auth: PoolAuth = {
+      iam: {
+        region: 'us-east-1',
+        token: (r) => {
+          requests.push(`${r.username}@${r.hostname}:${String(r.port)}/${r.region}`);
+          return Promise.resolve(`token-${String(requests.length)}`);
+        },
       },
-    },
-    sslCa: PEM,
+      sslCa: PEM,
+    };
+    return { auth, requests };
   };
 
   it('asks for a token per new connection and verifies the server certificate', async () => {
+    const { auth, requests } = iamAuth();
     const pool = createPool({
       connectionString: 'postgres://autopilot_app_login@127.0.0.1:1/d',
       auth,
@@ -90,6 +96,7 @@ describe('IAM pool', () => {
   });
 
   it('builds a URL with the token and verify-full for URL-only libraries', async () => {
+    const { auth } = iamAuth();
     const url = new URL(await iamConnectionString('postgres://m@h:5432/d', auth, '/app/ca.pem'));
     expect(url.password).toMatch(/^token-/u);
     expect(url.searchParams.get('sslmode')).toBe('verify-full');

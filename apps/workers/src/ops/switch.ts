@@ -9,7 +9,8 @@
  * under the operator's `support:<uuid>` actor with reason `incident`. `status` prints every switch.
  * See docs/runbooks/incident-response.md.
  */
-import { randomUUID } from 'node:crypto';
+import type { TraceOrigin } from '@autopilot/contracts';
+import { initTracing, withSystemTrace } from '@autopilot/observability';
 import {
   anySwitchOn,
   createOpsDataAccess,
@@ -67,21 +68,21 @@ export interface SwitchState {
 export async function runSwitchCommand(
   data: OpsDataAccess,
   cmd: SwitchCommand,
+  trace: TraceOrigin,
 ): Promise<SwitchState> {
-  const traceId = `ops-switch:${randomUUID()}`;
-  return data.withOpsTx({ reason: 'incident kill switch', traceId }, async (tx) => {
+  return data.withOpsTx({ reason: 'incident kill switch', trace }, async (tx) => {
     if (cmd.kind === 'set')
       await setGlobalSwitch(tx, {
         key: cmd.key,
         on: cmd.on,
         actor: `support:${cmd.staffId}`,
-        traceId,
+        traceId: trace.traceId,
       });
     if (cmd.kind === 'min-version')
       await setExtensionMinVersion(tx, {
         version: cmd.version,
         actor: `support:${cmd.staffId}`,
-        traceId,
+        traceId: trace.traceId,
       });
     const switches = {} as Record<GlobalSwitchKey, boolean>;
     for (const k of GLOBAL_SWITCH_KEYS) switches[k] = await anySwitchOn(tx, [k]);
@@ -93,14 +94,18 @@ async function main(): Promise<void> {
   const url = process.env['DATABASE_URL'];
   if (url === undefined || url === '') throw new Error('DATABASE_URL is required');
   const cmd = parseSwitchArgs(process.argv.slice(2));
+  const tracing = initTracing({ service: 'ops' });
   const data = createOpsDataAccess({ connectionString: url, max: 1 });
   try {
-    const state = await runSwitchCommand(data, cmd);
+    const state = await withSystemTrace('ops_script', (trace) =>
+      runSwitchCommand(data, cmd, trace),
+    );
     for (const [k, on] of Object.entries(state.switches))
       process.stdout.write(`${k}\t${on ? 'ON' : 'off'}\n`);
     process.stdout.write(`extension.min_version\t${state.extensionMinVersion ?? 'none'}\n`);
   } finally {
     await data.close();
+    await tracing.shutdown().catch(() => undefined);
   }
 }
 

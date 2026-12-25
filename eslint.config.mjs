@@ -195,6 +195,16 @@ export default defineConfig(
     languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
   },
   {
+    // T-910: the PKCE verifier, state and proof ids come from the platform's secure random source.
+    files: ['apps/mobile/src/session/**/*.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'Math', property: 'random', message: 'Use Crypto.randomBytes (expo-crypto).' },
+      ],
+    },
+  },
+  {
     files: ['**/*.test.ts'],
     rules: { 'max-lines-per-function': 'off' },
   },

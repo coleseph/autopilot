@@ -15,6 +15,7 @@ import {
   startMobileStepUp,
 } from '../auth/mobile-step-up.js';
 import { completeMobilePairing, refreshMobile, startMobilePairing } from '../auth/mobile-tokens.js';
+import { endHandoffSession } from '../auth/mobile-handoff.js';
 import type { AuthServices } from '../auth/services.js';
 import type { StepUpActor } from '../auth/step-up.js';
 import type { Principal } from '../deps';
@@ -34,7 +35,12 @@ export function registerMobileRoutes(
   // Pairing: pair/start is a web route; token and refresh are public, like the extension's: the
   // code, the PKCE verifier and the device-key proof are the credentials.
   defineRoute(app, authMobilePairStart, {
-    handler: (ctx) => startMobilePairing(s(), webActor(ctx.principal), ctx.body),
+    handler: async (ctx) => {
+      const actor = webActor(ctx.principal);
+      const out = await startMobilePairing(s(), actor, ctx.body);
+      await endHandoffSession(s(), ctx, actor);
+      return out;
+    },
   });
   defineRoute(app, authMobileToken, {
     handler: (ctx) => completeMobilePairing(s(), ctx.body, ctx.traceId),
@@ -47,14 +53,16 @@ export function registerMobileRoutes(
     handler: (ctx) => startMobileStepUp(s(), mobileActor(ctx.principal), ctx.body.codeChallenge),
   });
   defineRoute(app, authMobileStepUpComplete, {
-    handler: (ctx) => {
+    handler: async (ctx) => {
       const actor = webActor(ctx.principal);
-      return completeMobileStepUp(
+      const out = await completeMobileStepUp(
         s(),
         { userId: actor.userId, authTime: actor.authTime, stepUp: ctx.principal?.stepUp },
         ctx.body,
         ctx.traceId,
       );
+      await endHandoffSession(s(), ctx, actor);
+      return out;
     },
   });
   defineRoute(app, authMobileStepUp, {

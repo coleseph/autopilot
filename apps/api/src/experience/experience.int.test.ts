@@ -80,6 +80,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-203 resume import API (real Postg
                     userId: h['x-test-user'],
                     audience: 'web',
                     csrfToken: 'csrf-1',
+                    sid: 'sid-experience',
                     authTime: Math.floor(Date.now() / 1000),
                   }
                 : null,

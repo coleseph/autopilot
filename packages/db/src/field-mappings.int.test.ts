@@ -16,6 +16,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('T-405 field_mappings', () => {
   let tdb: TestDatabase;
   const user = randomUUID();
@@ -23,7 +24,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-405 field_mappings', () => {
     scope: 'application_runner' as const,
     userId: user,
     reason: 'plan',
-    traceId: 't-405',
+    trace: testTraceOrigin(),
   };
 
   beforeAll(async () => {

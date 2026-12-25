@@ -20,6 +20,7 @@ import {
   type TestDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const pgCode = (err: unknown) => (err as { cause?: { code?: string } }).cause?.code;
 
 describe.skipIf(DATABASE_URL === undefined)('CO-16 support clears a posting flag', () => {
@@ -40,13 +41,14 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 support clears a posting flag
       [title, JSON.stringify(TEST_TERMS_FLAGS)],
     );
     const id = rows[0]?.id as string;
-    await worker.withSystemTx({ scope: 'discovery', reason: 'test', traceId: randomUUID() }, (tx) =>
-      applyAutoFlag(tx, id, 'h1', ['payment_request']),
+    await worker.withSystemTx(
+      { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
+      (tx) => applyAutoFlag(tx, id, 'h1', ['payment_request']),
     );
     return id;
   }
   const clear = (job: string, ticket = 'SUP-1', reason = 'not_scam', who = staff) =>
-    withSupportTx(db(), { staffId: who, traceId: 'trace-posting-clear' }, (tx) =>
+    withSupportTx(db(), { staffId: who, traceId: testTraceOrigin().traceId }, (tx) =>
       tx.clearPostingFlag(job, ticket, reason),
     );
   const row = async (job: string) =>
@@ -142,8 +144,9 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 support clears a posting flag
   it('lets an admin clear too, and an edited posting is flagged again afterwards', async () => {
     const j = await flagged('Admin clear');
     await expect(clear(j, 'SUP-4', 'false_signal', admin)).resolves.toBe(true);
-    await worker.withSystemTx({ scope: 'discovery', reason: 'test', traceId: randomUUID() }, (tx) =>
-      applyAutoFlag(tx, j, 'h2', ['off_platform_contact']),
+    await worker.withSystemTx(
+      { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
+      (tx) => applyAutoFlag(tx, j, 'h2', ['off_platform_contact']),
     );
     expect((await row(j))?.auto_cleared_at).toBeNull();
   });

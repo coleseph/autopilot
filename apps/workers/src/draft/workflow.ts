@@ -23,7 +23,6 @@ import {
   type DataAccess,
   type LaneGateOutcome,
 } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 import { defineWorkflow, type WorkflowDefinition } from '../workflows/define.js';
@@ -31,6 +30,7 @@ import type { OutboxHandler } from '../workflows/dispatcher.js';
 import { step, transitionStep } from '../workflows/steps.js';
 import { draftApplication, type DraftDeps, type DraftNeedsYouReason } from './draft.js';
 
+import { currentOrigin } from '@autopilot/observability';
 export const DraftWorkflowInput = z.object({
   applicationId: z.uuid(),
   userId: z.uuid(),
@@ -64,7 +64,7 @@ const txContext = (userId: string, name: string) => ({
   scope: 'workflow_step' as const,
   userId,
   reason: `workflow ${DBOS.workflowID ?? ''} ${name}`.trim(),
-  traceId: currentTraceId() ?? `wf:${DBOS.workflowID ?? 'none'}`,
+  trace: currentOrigin(),
 });
 
 export function registerDraftWorkflow(deps: DraftDeps): WorkflowDefinition<DraftWorkflowInput> {
@@ -114,7 +114,7 @@ export function registerDraftWorkflow(deps: DraftDeps): WorkflowDefinition<Draft
       const lane = await step('lane_gate', () => {
         const ctx = txContext(userId, 'lane_gate');
         return deps.data.withSystemTx(ctx, (tx) =>
-          gateAutoLaneOnCover(tx, { userId, applicationId, traceId: ctx.traceId }),
+          gateAutoLaneOnCover(tx, { userId, applicationId, trace: ctx.trace }),
         );
       });
       if (lane === 'moved') return { kind: 'ended', at: 'lane_gate', state: 'moved' };

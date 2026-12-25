@@ -11,6 +11,8 @@ import {
 import { isInProgress } from '../../../lib/resume-import-view.js';
 import { isId } from '../../../lib/profiles-view.js';
 import { serverDeps } from '../../../lib/server-api.js';
+import { TurnOnAi } from '../../../components/turn-on-ai.js';
+import { getSession } from '../../../lib/session.js';
 import { ImportForm, ImportStatus } from './import.js';
 import { AddFact, FactRow, ItemCard, ItemForm } from './parts.js';
 
@@ -55,6 +57,7 @@ export default async function ExperiencePage({ searchParams }: Props) {
     );
   }
   const bank = res.value;
+  const aiAllowed = (await getSession())?.aiAllowed === true;
   const waiting = toReview(bank.items, bank.otherFacts);
   return (
     <>
@@ -80,7 +83,11 @@ export default async function ExperiencePage({ searchParams }: Props) {
           We read your resume and add the roles and facts we find. Every new fact waits for your
           review before Autopilot may use it.
         </p>
-        <ImportForm />
+        {aiAllowed ? (
+          <ImportForm />
+        ) : (
+          <TurnOnAi what="Reading your resume needs AI. You can still add facts by hand." />
+        )}
       </section>
       {source === null ? null : (
         <section aria-labelledby="source-heading">

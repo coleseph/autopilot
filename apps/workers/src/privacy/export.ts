@@ -35,9 +35,8 @@ import {
   type DataAccess,
   type Tx,
 } from '@autopilot/db';
-import { currentOrigin, currentTraceId } from '@autopilot/observability';
+import { currentOrigin } from '@autopilot/observability';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
 import { buildZip, type ZipEntry } from './zip.js';
 
 export interface ExportStore {
@@ -76,7 +75,7 @@ const scope = (reason: string, userId: string) => ({
   scope: 'workflow_step' as const,
   userId,
   reason,
-  traceId: currentTraceId() ?? randomUUID(),
+  trace: currentOrigin(),
 });
 
 /** Step 1: `queued` (or a retried `running`) becomes `running`; anything else is refused. */

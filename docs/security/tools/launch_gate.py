@@ -64,6 +64,21 @@ MOBILE_PAIRING_DEFAULTS = {
 MOBILE_PAIRING_SCAN = ("infra", ".github/workflows")
 MOBILE_PAIRING_SKIP = {"node_modules", "cdk.out", "test"}
 MOBILE_PAIRING_SUFFIXES = {".ts", ".js", ".mjs", ".cjs", ".json", ".yml", ".yaml", ".env"}
+# T-902: infra may forward the `<env>MobileRedirectUris` context value, and nothing else, to the API and web
+# (prod boot needs an explicit choice). Pairing stays provably off while no context source gives that value
+# anything but `none`: the lookup in infra/src/config.ts is the only other line allowed to name it.
+MOBILE_PAIRING_PASSTHROUGH = re.compile(r"^\s*:\s*\{\s*MOBILE_REDIRECT_URIS:\s*services\.mobileRedirectUris\s*\}\),?\s*$")
+MOBILE_CONTEXT_LOOKUP = "lookup(`${name}MobileRedirectUris`)"
+MOBILE_CONTEXT_OFF = re.compile(r"MobileRedirectUris[\"']?\s*[:=]\s*[\"']?none[\"']?(\s|,|$)")
+
+
+def mobile_pairing_line(rel, line):
+    """Why one line of infra or a deploy workflow may turn mobile pairing on, or None."""
+    if "MOBILE_REDIRECT_URIS" in line and not MOBILE_PAIRING_PASSTHROUGH.match(line):
+        return f"{rel} sets MOBILE_REDIRECT_URIS for a deployed service"
+    if "MobileRedirectUris" in line and MOBILE_CONTEXT_LOOKUP not in line and not MOBILE_CONTEXT_OFF.search(line):
+        return f"{rel} gives the MobileRedirectUris context a value other than none"
+    return None
 
 
 def mobile_pairing_on(ctx):
@@ -79,8 +94,10 @@ def mobile_pairing_on(ctx):
             rel = f.relative_to(ctx.root)
             if not f.is_file() or f.suffix not in MOBILE_PAIRING_SUFFIXES or MOBILE_PAIRING_SKIP & set(rel.parts):
                 continue
-            if "MOBILE_REDIRECT_URIS" in f.read_text(encoding="utf-8", errors="replace"):
-                out.append(f"{rel.as_posix()} sets MOBILE_REDIRECT_URIS for a deployed service")
+            for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+                why = mobile_pairing_line(rel.as_posix(), line)
+                if why is not None and why not in out:
+                    out.append(why)
     return out
 # T-702 (CO-10): the deployed services keep the two worker roles apart.
 G11_SERVICES_TEST = (

@@ -19,7 +19,6 @@ import {
   type DiscoveredJob,
   type Tx,
 } from '@autopilot/db';
-import { currentTraceId } from '@autopilot/observability';
 import {
   runDiscoveryTick,
   type BoardStore,
@@ -31,13 +30,11 @@ import {
   type TickSummary,
   type UnchangedPosting,
 } from '@autopilot/sources';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 
+import { currentOrigin } from '@autopilot/observability';
 function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return data.withSystemTx(
-    { scope: 'discovery', reason, traceId: currentTraceId() ?? randomUUID() },
-    fn,
-  );
+  return data.withSystemTx({ scope: 'discovery', reason, trace: currentOrigin() }, fn);
 }
 
 export function dbBoardStore(data: DataAccess): BoardStore {

@@ -12,11 +12,14 @@ import {
   loginDataAccess,
   type TestDatabase,
 } from '@autopilot/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
 import { drainOutboxOnce } from '../workflows/dispatcher.js';
 import { notifyHandlers, type NotifyDeps } from './deliver.js';
 import { MemoryEmailSender, MemoryPushSender } from './senders.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-510 CO-21 new-device notice delivery', () => {
   let tdb: TestDatabase;
   let data: DataAccess;

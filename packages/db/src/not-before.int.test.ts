@@ -14,15 +14,18 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 bulk revocation floors', () => {
   let tdb: TestDatabase;
   let db: Database;
   let odb: Database;
   const user = randomUUID();
   const staff = `support:${randomUUID()}`;
-  const ops = { reason: 'incident', traceId: 'trace-ops' };
+  const ops = { reason: 'incident', trace: testTraceOrigin() };
   const set = (key: NotBeforeKey, at: Date | null, actor = staff) =>
-    withOpsTx(odb, ops, (tx) => setNotBefore(tx, { key, at, actor, traceId: 't1' }));
+    withOpsTx(odb, ops, (tx) =>
+      setNotBefore(tx, { key, at, actor, traceId: testTraceOrigin().traceId }),
+    );
   const read = () => withUserTx(db, user, (tx) => getNotBeforeFloors(tx));
   const readGlobal = () => withGlobalReadTx(db, (tx) => getNotBeforeFloors(tx));
   const T = new Date('2026-12-19T10:00:00.000Z');
