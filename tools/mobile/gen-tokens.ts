@@ -62,9 +62,7 @@ export function kindOf(name: string): Kind | undefined {
 }
 
 export const camel = (name: string): string =>
-  name
-    .replace(/^--ap-/u, '')
-    .replace(/-([a-z0-9])/gu, (_m, c: string) => (c as string).toUpperCase());
+  name.replace(/^--ap-/u, '').replace(/-([a-z0-9])/gu, (_m, c: string) => c.toUpperCase());
 
 /** The `--ap-*` declarations of one block of the file. */
 export function declarations(css: string, opener: string): Map<string, string> {

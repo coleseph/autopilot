@@ -26,13 +26,16 @@ function ratio(a: string, b: string): number {
 }
 
 describe.each(['light', 'dark'] as const)('T-907 contrast on the generated %s tokens', (theme) => {
-  it.each(contrastPairs.map((p) => [...p]))('%s on %s is at least %s:1', (fg, bg, min) => {
-    const set = colors[theme];
-    const f = set[fg as keyof typeof set];
-    const b = set[bg as keyof typeof set];
-    expect(f).toMatch(/^#[0-9a-f]{6}$/);
-    expect(ratio(f, b)).toBeGreaterThanOrEqual(min as number);
-  });
+  it.each(contrastPairs.map(([fg, bg, min]) => ({ fg, bg, min })))(
+    '$fg on $bg is at least $min:1',
+    ({ fg, bg, min }) => {
+      const set = colors[theme];
+      const f = set[fg];
+      const b = set[bg];
+      expect(f).toMatch(/^#[0-9a-f]{6}$/);
+      expect(ratio(f, b)).toBeGreaterThanOrEqual(min);
+    },
+  );
 });
 
 describe('generated values', () => {
@@ -95,19 +98,16 @@ describe('reduced motion (D8)', () => {
   it('reads the system setting and follows changes', async () => {
     let listener: ((on: boolean) => void) | undefined;
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
-    jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation(((
-      _e: string,
-      cb: (on: boolean) => void,
-    ) => {
-      listener = cb;
-      return { remove: jest.fn() };
-    }) as never);
+    jest
+      .spyOn(AccessibilityInfo, 'addEventListener')
+      .mockImplementation((_e: string, cb: (on: boolean) => void) => {
+        listener = cb;
+        return { remove: jest.fn() };
+      });
     const { result } = await renderHook(() => useReducedMotion());
-    await act(async () => {
-      await Promise.resolve();
-    });
+    await act(() => Promise.resolve());
     expect(result.current).toBe(true);
-    await act(async () => {
+    await act(() => {
       listener?.(false);
     });
     expect(result.current).toBe(false);

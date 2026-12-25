@@ -1,5 +1,5 @@
 /**
- * T-907 AC 2: the committed native token file follows tokens.css, and the check fails when the CSS
+ * T-907 (acceptance criterion 2): the committed native token file follows tokens.css, and the check fails when the CSS
  * moves and the file does not. The generator is a narrow parser (D2), so each shape it takes and each
  * one it refuses is pinned here.
  */
@@ -21,18 +21,18 @@ const read = (rel: string): string =>
   readFileSync(fileURLToPath(new URL(`../../${rel}`, import.meta.url)), 'utf8');
 const css = read('packages/ui/src/css/tokens.css');
 
-describe('T-907 AC 2: the token file is generated from tokens.css', () => {
-  it('T-907 AC 2: the committed tokens.gen.ts is what the generator writes now', async () => {
+describe('T-907 token check: the token file is generated from tokens.css', () => {
+  it('T-907 token check: the committed tokens.gen.ts is what the generator writes now', async () => {
     expect(await generate(css)).toBe(read('apps/mobile/src/ui/tokens.gen.ts'));
   });
 
-  it('T-907 AC 2: a colour changed in the CSS makes the check fail until the file is regenerated', async () => {
+  it('T-907 token check: a colour changed in the CSS makes the check fail until the file is regenerated', async () => {
     const changed = css.replace('--ap-primary: #1d4ed8;', '--ap-primary: #1d4ed9;');
     expect(changed).not.toBe(css);
     expect(await generate(changed)).not.toBe(read('apps/mobile/src/ui/tokens.gen.ts'));
   });
 
-  it('T-907 AC 2: a new token with no rule stops the generator instead of being dropped', () => {
+  it('T-907 token check: a new token with no rule stops the generator instead of being dropped', () => {
     const added = css.replace('--ap-space-6: 64px;', '--ap-space-6: 64px;\n  --ap-sparkle: 3px;');
     expect(() => render(added)).toThrow(/no rule for the token --ap-sparkle/u);
   });
