@@ -2,9 +2,11 @@
 import { EXPERIENCE_SCENARIOS } from './experience.js';
 import { INBOX_SCENARIOS } from './inbox.js';
 import { INSIGHT_SCENARIOS } from './insights.js';
+import { INTERVIEW_SCENARIOS } from './interviews.js';
 
 export const ALL_SCENARIOS = [
   ...INSIGHT_SCENARIOS,
   ...EXPERIENCE_SCENARIOS,
   ...INBOX_SCENARIOS,
+  ...INTERVIEW_SCENARIOS,
 ] as const;

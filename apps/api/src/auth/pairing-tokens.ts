@@ -6,7 +6,7 @@
  * prefix, code namespace and audit names, so a credential of one kind never works as the other.
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { AppError, type ExtensionTokenPair } from '@autopilot/contracts';
+import { AppError, type ExtensionTokenPair, type MobilePlatform } from '@autopilot/contracts';
 import { keyedHash } from '@autopilot/db';
 import { safeEqual } from './cookies.js';
 import { signJwt, verifyJwt } from './jwt.js';
@@ -147,6 +147,7 @@ export async function exchangePairingCode(
     traceId: string;
     installationId?: string | undefined;
     deviceKey?: DeviceKey;
+    platform?: MobilePlatform | undefined;
   },
 ): Promise<ExtensionTokenPair> {
   const { traceId } = input;
@@ -165,7 +166,7 @@ export async function exchangePairingCode(
   // pairing get replaced, inside the same transaction.
   const { pairingId, familyId, replaced } = await s.pairings.create({
     audience: kind.audience,
-    ...(input.deviceKey ? { deviceKey: input.deviceKey } : {}),
+    ...(input.deviceKey ? { deviceKey: input.deviceKey, platform: input.platform } : {}),
     userId: stored.u,
     deviceLabel: stored.d,
     installationId: input.installationId,

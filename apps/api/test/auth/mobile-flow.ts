@@ -91,7 +91,12 @@ export async function startCode(stack: Stack, web: Jar, verifier: string) {
 }
 
 /** Pair a phone through the full flow: a fresh web sign-in approves, the app exchanges. */
-export async function pairPhone(stack: Stack, who = person(), installationId = randomUUID()) {
+export async function pairPhone(
+  stack: Stack,
+  who = person(),
+  installationId = randomUUID(),
+  platform?: 'ios' | 'android',
+) {
   const web = new Jar();
   await signIn(stack, web, who, 'passkey');
   const verifier = b64u(randomBytes(32));
@@ -100,7 +105,13 @@ export async function pairPhone(stack: Stack, who = person(), installationId = r
   const { code } = start.json<{ code: string }>();
   const device = newDevice();
   const ex = await request(stack, new Jar(), 'POST', '/v1/auth/mobile/token', {
-    body: { code, codeVerifier: verifier, installationId, devicePublicJwk: device.jwk },
+    body: {
+      code,
+      codeVerifier: verifier,
+      installationId,
+      devicePublicJwk: device.jwk,
+      ...(platform ? { platform } : {}),
+    },
   });
   expect(ex.statusCode).toBe(200);
   return { tokens: ex.json<Tokens>(), device, code, verifier, web, installationId };

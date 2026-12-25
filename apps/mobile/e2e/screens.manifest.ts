@@ -48,4 +48,22 @@ export const SCREENS = [
   },
   { screen: 'inbox', route: '/more/inbox', scenario: 'inbox.connected', ready: 'inbox-ready' },
   { screen: 'inbox', route: '/more/inbox', scenario: 'inbox.not_connected', ready: 'inbox-ready' },
+  {
+    screen: 'interviews',
+    route: '/interviews',
+    scenario: 'interviews.queue',
+    ready: 'interviews-ready',
+  },
+  {
+    screen: 'interviews',
+    route: '/interviews',
+    scenario: 'interviews.empty',
+    ready: 'interviews-empty',
+  },
+  {
+    screen: 'interviews-prep',
+    route: '/interviews/018f0007-0000-7000-8000-000000000001/prep',
+    scenario: 'interviews.prep',
+    ready: 'prep-ready',
+  },
 ] as const;

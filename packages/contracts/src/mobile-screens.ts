@@ -12,6 +12,7 @@ export const MOBILE_SCREENS = [
   '(tabs)/jobs/index',
   '(tabs)/applications/index',
   '(tabs)/interviews/index',
+  'interviews/[itemId]/prep',
   '(tabs)/more/index',
   '(tabs)/more/agents/index',
   '(tabs)/more/answers/index',
@@ -22,6 +23,9 @@ export const MOBILE_SCREENS = [
   '(tabs)/more/settings/index',
   // T-918
   'applications/[applicationId]',
+  // T-931 settings pages
+  '(tabs)/more/settings/security',
+  '(tabs)/more/settings/support',
 ] as const;
 export type MobileScreen = (typeof MOBILE_SCREENS)[number];
 
