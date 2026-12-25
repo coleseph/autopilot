@@ -12,6 +12,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 const APP = fileURLToPath(new URL('../../../apps/mobile', import.meta.url));
 const MARKER = 'reaches the fake API only';
+// The fake API's bearer (fake-transport.ts): a release bundle must not hold it either.
+const FAKE_BEARER = 'Bearer fake.';
 const work = mkdtempSync(join(tmpdir(), 'autopilot-bundle-'));
 afterAll(() => {
   rmSync(work, { recursive: true, force: true });
@@ -46,10 +48,14 @@ function bundleOf(variant: 'prod' | 'e2e'): Buffer {
 
 describe('e2e-only code in the bundle (T-908 section 4)', () => {
   it('is absent from the prod bundle', () => {
-    expect(bundleOf('prod').includes(MARKER)).toBe(false);
+    const prod = bundleOf('prod');
+    expect(prod.includes(MARKER)).toBe(false);
+    expect(prod.includes(FAKE_BEARER)).toBe(false);
   }, 300_000);
 
   it('is present in the e2e bundle, so the check above can fail', () => {
-    expect(bundleOf('e2e').includes(MARKER)).toBe(true);
+    const e2e = bundleOf('e2e');
+    expect(e2e.includes(MARKER)).toBe(true);
+    expect(e2e.includes(FAKE_BEARER)).toBe(true);
   }, 300_000);
 });

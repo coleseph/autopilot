@@ -200,4 +200,22 @@ describe('the fake API serves the contract (T-908 criterion 2)', () => {
     expect(fixed.origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     await fixed.close();
   });
+
+  it('answers a loopback preflight and no other origin, without recording a call', async () => {
+    const before = api.calls().length;
+    const url = `${api.origin}/v1/insights`;
+    const page = 'http://127.0.0.1:5173';
+    const ok = await fetch(url, {
+      method: 'OPTIONS',
+      headers: { origin: page, 'access-control-request-headers': 'authorization,traceparent' },
+    });
+    expect(ok.status).toBe(204);
+    expect(ok.headers.get('access-control-allow-origin')).toBe(page);
+    const other = await fetch(url, {
+      method: 'OPTIONS',
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(other.headers.get('access-control-allow-origin')).toBeNull();
+    expect(api.calls().length).toBe(before);
+  });
 });

@@ -11,13 +11,21 @@ mkdir -p "$OUT/videos" "$OUT/junit"
 
 adb install -r apk/*.apk
 
+# The scenario each flow runs under (insights.empty unless the flow needs another).
+scenario_for() {
+  case "$1" in
+    insights) echo "insights.dismiss" ;;
+    *) echo "${SCENARIO:-insights.empty}" ;;
+  esac
+}
+
 status=0
 for flow in "$FLOWS"/*.yaml; do
   name="$(basename "$flow" .yaml)"
   case "$name" in setup | teardown) continue ;; esac
   echo "== flow $name"
   if ! maestro test "$flow" \
-    -e CONTROL="$CONTROL" -e SCENARIO="${SCENARIO:-insights.empty}" -e FLOW="$name" \
+    -e CONTROL="$CONTROL" -e SCENARIO="$(scenario_for "$name")" -e FLOW="$name" \
     --format junit --output "$OUT/junit/$name.xml" \
     --test-output-dir "$OUT/videos/$name"; then
     status=1
