@@ -50,7 +50,7 @@ A ready pull request lands at once when nothing that landed since it last took m
 The others are tested together. The queue merges up to ten of them, in order, onto main in the branch `merge-train`, and runs `ci` and `CodeQL` on it once.
 
 - Both pass: it lands them all, one squash commit each, and checks that main now holds exactly the files the train tested. The `ci` run on main then sees that too (`tested`, tools/ci/already-tested.sh) and passes without running them again.
-- One fails: it tries the first half, and so on. A pull request that fails alone on top of main gets a comment and waits for a push; the rest carry on.
+- One fails: its failed jobs run once more. If they fail again, it tries the first half, and so on. A pull request that fails alone on top of main gets a comment and waits for a push; the rest carry on.
 - Main moves, or a pull request on the train is pushed to, unlabelled or loses its approval: it drops the train and builds a new one.
 - One that conflicts with another ahead of it stays off until that one landed. Then it gets the comment about the conflict.
 

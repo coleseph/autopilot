@@ -43,6 +43,7 @@ if ((m = /^actions\/workflows\/(.+)\/dispatches$/.exec(path))) {
   out();
 }
 if ((m = /^actions\/runs\/(\d+)\/cancel$/.exec(path))) { Object.assign(s.runs[Number(m[1]) - 1], { status: 'completed', conclusion: 'cancelled' }); out({}); }
+if ((m = /^actions\/runs\/(\d+)\/rerun-failed-jobs$/.exec(path))) { Object.assign(s.runs[Number(m[1]) - 1], { status: 'queued', conclusion: null, run_attempt: 2 }); out({}); }
 if (path === 'git/refs') { git('update-ref', field('ref'), field('sha')); out({}); }
 if (path.startsWith('git/refs/heads/')) { git('update-ref', '-d', path.slice(4)); out(); }
 if (path === 'merges') {

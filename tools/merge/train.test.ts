@@ -234,7 +234,8 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
       const files = git('ls-tree', '-r', '--name-only', 'origin/merge-train');
       finish((w) => (w === 'ci.yml' && files.includes('n6.ts') ? 'failure' : 'success'));
     };
-    for (let i = 0; i < 4; i += 1) {
+    // Twice as many rounds as trains: each failure is tried again first.
+    for (let i = 0; i < 8; i += 1) {
       git('fetch', '-q', '--prune', 'origin');
       if (train() !== '') breaks();
       next();
@@ -244,6 +245,16 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
     const six = read().pulls.find((p) => p.number === 6);
     expect(six?.comments).toHaveLength(1);
     expect(six?.comments[0]).toContain('fails on top of the current main');
+  });
+
+  it('lands the whole train when a failed job passes the second time', () => {
+    for (const n of [2, 4, 6]) open(n, `apps/web/n${n}.ts`);
+    next();
+    finish((w) => (w === 'ci.yml' ? 'failure' : 'success'));
+    expect(next()).toContain('train #4, #6: wait');
+    finish(() => 'success');
+    next();
+    expect(landed()).toEqual(['landed #2', 'landed #4', 'landed #6']);
   });
 
   it('goes on when a merge went through but its answer was lost', () => {

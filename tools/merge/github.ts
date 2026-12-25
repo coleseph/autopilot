@@ -138,7 +138,7 @@ export function rerunFailed(sha: string, name: string): boolean {
   if (id === undefined) return false;
   const run = api(z.object({ run_attempt: z.number() }), `actions/runs/${id}`);
   if (run.run_attempt > 3) return false;
-  api(z.unknown(), `actions/runs/${id}/rerun-failed-jobs`, ['-X', 'POST']);
+  rerun(Number(id));
   return true;
 }
 
@@ -190,7 +190,12 @@ export function dispatch(
   ]);
 }
 
-const Run = z.object({ id: z.number(), status: z.string(), conclusion: z.string().nullable() });
+const Run = z.object({
+  id: z.number(),
+  status: z.string(),
+  conclusion: z.string().nullable(),
+  run_attempt: z.number().default(1),
+});
 export type Run = z.infer<typeof Run>;
 
 /** The newest run of a workflow on a commit. */
@@ -200,6 +205,11 @@ export function runOf(workflow: string, sha: string): Run | undefined {
     `actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=20`,
   );
   return workflow_runs.sort((a, b) => a.id - b.id).at(-1);
+}
+
+/** Runs the failed jobs of a run again. */
+export function rerun(id: number): void {
+  api(z.unknown(), `actions/runs/${id}/rerun-failed-jobs`, ['-X', 'POST']);
 }
 
 export function cancelRun(id: number): void {

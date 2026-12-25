@@ -177,7 +177,8 @@ jobs:
     needs: tested
     if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Takes 13 to 19 minutes depending on the runner; at 20 it was cut off on main (2026-12-25).
+    timeout-minutes: 30
     permissions:
       contents: read
     services:
