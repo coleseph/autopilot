@@ -19,6 +19,10 @@
     "screen": "apps/mobile/src/app/(tabs)/applications/index.tsx",
     "test": "apps/mobile/src/applications/applications.test.tsx"
   },
+  "Experience bank": {
+    "screen": "apps/mobile/src/experience/ExperienceScreen.tsx",
+    "test": "apps/mobile/src/experience/experience.test.tsx"
+  },
   "Review, edit, approve, skip": {
     "screen": "apps/mobile/src/app/review/[applicationId].tsx",
     "test": "apps/mobile/src/review/review.test.tsx"
