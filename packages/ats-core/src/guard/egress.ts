@@ -89,7 +89,11 @@ function redirectMode(
 }
 
 /** Init for the next hop, following the fetch spec's method rewrite for 301/302/303. */
-function nextHopInit(status: number, method: string, init: FetchInit | undefined): FetchInit {
+function nextHopInit(
+  status: number,
+  method: string,
+  init: FetchInit | undefined,
+): FetchInit & { method: string } {
   const rewrite =
     status === 303 ? method !== 'HEAD' : (status === 301 || status === 302) && method === 'POST';
   if (rewrite) {
@@ -129,8 +133,9 @@ export function createGuardedFetch(
       const next = new URL(location, url).href;
       const verdict = checkEgress(policy, next);
       if (!verdict.allowed) throw block(logger, verdict, 'fetch:redirect');
-      hopInit = nextHopInit(response.status, method, hopInit);
-      method = hopInit.method ?? 'GET';
+      const nextInit = nextHopInit(response.status, method, hopInit);
+      hopInit = nextInit;
+      method = nextInit.method;
       await response.body?.cancel();
       url = next;
       response = await inner(url, hopInit);
