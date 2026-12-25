@@ -83,6 +83,14 @@ allowed entity, currently: unsupported_claim/block/entity_history
 allowed entity, working: unsupported_claim/block/entity_history
 allowed entity, hyphen word: unsupported_claim/block/entity
 allowed entity with space split: unsupported_claim/block/entity_history
+allowed entity, history: Inspired by my time at Globex, building search.: claim_drift/warn/5 unsupported_claim/block/entity_history
+allowed entity, history: Impressed with Globex during my internship there.: claim_drift/warn/5 unsupported_claim/block/entity_history
+allowed entity, history: Excited to rejoin Globex.: unsupported_claim/block/entity_history
+allowed entity, history: Thrilled to return to Globex.: unsupported_claim/block/entity_history
+allowed entity, history: Excited to be back at Globex.: unsupported_claim/block/entity_history
+allowed entity, history: Delighted to work with Globex again.: unsupported_claim/block/entity_history
+allowed entity, history: Interested in Globex after years there.: claim_drift/warn/5 unsupported_claim/block/entity_history
+allowed entity, history: Pleased to be a former Globex engineer.: claim_drift/warn/4 unsupported_claim/block/entity_history
 allowed entity, excited to: ok
 allowed entity, excited by: ok
 allowed entity, excited about: ok

@@ -322,6 +322,22 @@ const CASES: readonly Case[] = [
     ['f-tools'],
     { allowedEntities: ['Globex  Labs'] },
   ],
+  // An attitude word must not hide a history claim: nouns and verbs of past or returning work block.
+  ...[
+    'Inspired by my time at Globex, building search.',
+    'Impressed with Globex during my internship there.',
+    'Excited to rejoin Globex.',
+    'Thrilled to return to Globex.',
+    'Excited to be back at Globex.',
+    'Delighted to work with Globex again.',
+    'Interested in Globex after years there.',
+    'Pleased to be a former Globex engineer.',
+  ].map((text): Case => [
+    `allowed entity, history: ${text}`,
+    text,
+    ['f-tools'],
+    { allowedEntities: ['Globex'] },
+  ]),
   // Every attitude preposition, an attitude word at the end, and every -ed word that is never past.
   ...['to', 'by', 'about', 'in', 'with', 'for', 'at'].map((prep): Case => [
     `allowed entity, excited ${prep}`,

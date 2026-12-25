@@ -295,6 +295,15 @@ const IRREGULAR_PAST = new Set(
 );
 
 const PRESENT_HISTORY = new Set(['am', 'currently', 'join', 'joined']);
+/**
+ * Nouns and verbs of past or returning work. They block on their own, so an attitude word ("inspired
+ * by my time at", "excited to rejoin") never hides a history claim.
+ */
+const HISTORY_WORDS = new Set(
+  'time years tenure internship intern stint alumni alumnus alumna former formerly previously rejoin return returning back again'.split(
+    ' ',
+  ),
+);
 
 /**
  * Words ending in -ed that say how the writer feels, not what happened. One is not a past verb only
@@ -318,9 +327,9 @@ const WORKING = new Set(['work', 'works', 'working']);
 /**
  * An allowed entity (the posting's company or job title) may be named, but a claim of past or
  * present work there needs a fact that names it: "I worked at Globex" is invented unless a cited
- * fact says so. Any past-tense verb in a sentence that names an unsupported allowed entity blocks;
- * an attitude word followed by a preposition ("excited to") and a few -ed words that are never past
- * tense do not count.
+ * fact says so. Any past-tense verb or history word in a sentence that names an unsupported allowed
+ * entity blocks; an attitude word followed by a preposition ("excited to") and a few -ed words that
+ * are never past tense do not count.
  */
 function checkAllowedEntityUse(
   text: string,
@@ -339,6 +348,7 @@ function checkAllowedEntityUse(
       pastByEnding(w, words[i + 1]) ||
       // Present-tense history ("I work at", "I am at", "currently") unless it is a wish ("to work").
       PRESENT_HISTORY.has(w) ||
+      HISTORY_WORDS.has(w) ||
       (WORKING.has(w) && words[i - 1] !== 'to'),
   );
   if (history) add('unsupported_claim', 'block', 'entity_history');
