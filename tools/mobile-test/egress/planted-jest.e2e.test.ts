@@ -1,5 +1,5 @@
 /**
- * T-908 AC 3, layer L1: a jest-expo test that calls an outside host fails the run, even when it
+ * T-908 criterion 3, layer L1: a jest-expo test that calls an outside host fails the run, even when it
  * swallows the error. This starts a nested jest run (up to about two minutes), so it is in the
  * e2e project and not in every unit shard.
  */
@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
-describe('a planted outside call fails a jest-expo run (T-908 AC 3, L1)', () => {
+describe('a planted outside call fails a jest-expo run (T-908 criterion 3, L1)', () => {
   it('L1: a jest-expo test that calls an outside host fails, even when it swallows the error', () => {
     const run = spawnSync(
       'pnpm',
