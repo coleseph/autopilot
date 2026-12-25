@@ -32,11 +32,12 @@ export function registerBillingRoutes(app: FastifyInstance): void {
     },
   });
   defineRoute(app, billingPortal, {
-    handler: (c) =>
-      svc().portal(
-        uid(c),
-        need(c.principal, 'principal').audience === 'mobile' ? 'app' : undefined,
-      ),
+    handler: (c) => {
+      const fromApp = need(c.principal, 'principal').audience === 'mobile';
+      if (fromApp !== (c.query.client !== undefined))
+        throw new AppError('invalid_request', 'client does not fit this caller');
+      return svc().portal(uid(c), c.query.client);
+    },
   });
   defineRoute(app, billingStripeWebhook, {
     handler: async (c) => {

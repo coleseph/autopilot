@@ -8267,6 +8267,14 @@
     "/v1/billing/portal": {
       "post": {
         "operationId": "billing.portal",
+        "parameters": [
+          {
+            "name": "client",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["ios", "android"] }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",

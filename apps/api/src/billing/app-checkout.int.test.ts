@@ -233,15 +233,15 @@ describe.skipIf(DATABASE_URL === undefined)(
       expect(back.statusCode).toBe(200);
     });
 
-    it('the portal opens to the app with step-up on the mobile configuration, whatever the switch says', async () => {
+    it('the portal opens to the app with step-up on the mobile configuration while links are on, and 403s while the switch is on', async () => {
+      await setSwitch('billing.links.off.ios', false);
+      await setSwitch('billing.links.off.android', false);
       const u = await addUser();
       // The web checkout links the Stripe customer the portal needs.
       expect(
         (await post(u, '/v1/billing/checkout', { body: { product: 'pro_monthly' } })).statusCode,
       ).toBe(200);
-      await setSwitch('billing.links.off.ios', true);
-      await setSwitch('billing.links.off.android', true);
-      const res = await post(u, '/v1/billing/portal', { mobile: true, stepUp: true });
+      const res = await post(u, '/v1/billing/portal?client=ios', { mobile: true, stepUp: true });
       expect(res.statusCode).toBe(200);
       expect(res.json<{ url: string }>().url).toMatch(/^https:\/\/billing\.stripe\.com\//);
       expect(stripe.portals.at(-1)?.configurationId).toBe('bpc_mobile12345');
@@ -249,8 +249,25 @@ describe.skipIf(DATABASE_URL === undefined)(
       const web = await post(u, '/v1/billing/portal', { stepUp: true });
       expect(web.statusCode).toBe(200);
       expect(stripe.portals.at(-1)).not.toHaveProperty('configurationId');
+      // The platform switch hides Manage payment with the other link, for that platform only.
+      await setSwitch('billing.links.off.ios', true);
+      const off = await post(u, '/v1/billing/portal?client=ios', { mobile: true, stepUp: true });
+      expect(off.statusCode).toBe(403);
+      expect(JSON.stringify(off.json())).toContain('purchase_links_off');
+      const other = await post(u, '/v1/billing/portal?client=android', {
+        mobile: true,
+        stepUp: true,
+      });
+      expect(other.statusCode).toBe(200);
       await setSwitch('billing.links.off.ios', false);
-      await setSwitch('billing.links.off.android', false);
+    });
+
+    it('refuses a portal client that does not fit the caller', async () => {
+      const u = await addUser();
+      const web = await post(u, '/v1/billing/portal?client=ios', { stepUp: true });
+      expect(web.statusCode).toBe(400);
+      const bare = await post(u, '/v1/billing/portal', { mobile: true, stepUp: true });
+      expect(bare.statusCode).toBe(400);
     });
   },
 );

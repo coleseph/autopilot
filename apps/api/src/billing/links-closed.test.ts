@@ -36,15 +36,41 @@ describe('T-933 purchase links fail closed', () => {
 
   it('an app portal without the mobile configuration is unavailable and never calls Stripe', async () => {
     const stripe = new FakeStripe();
+    // The switch reads as off, so the only thing missing is the mobile portal configuration.
+    const data = {
+      withUserTx: (_u: string, fn: (tx: unknown) => unknown) =>
+        fn({ execute: () => Promise.resolve({ rows: [{ on: false }] }) }),
+    } as unknown as Pick<DataAccess, 'withUserTx' | 'withSystemTx'>;
     const svc = createBillingService({
       checkout: {
-        data: {} as unknown as Pick<DataAccess, 'withUserTx' | 'withSystemTx'>,
+        data,
         stripe,
         webOrigin: 'https://app.autopilot.test',
         logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
       },
     });
-    await expect(svc.portal('u1', 'app')).rejects.toMatchObject({ code: 'unavailable' });
+    await expect(svc.portal('u1', 'ios')).rejects.toMatchObject({ code: 'unavailable' });
+    expect(stripe.portals).toEqual([]);
+  });
+
+  it('an app portal is refused while the switch cannot be read', async () => {
+    const stripe = new FakeStripe();
+    const data = {
+      withUserTx: () => Promise.reject(new Error('database down')),
+    } as unknown as Pick<DataAccess, 'withUserTx' | 'withSystemTx'>;
+    const svc = createBillingService({
+      checkout: {
+        data,
+        stripe,
+        webOrigin: 'https://app.autopilot.test',
+        portalConfigMobile: 'bpc_mobile12345',
+        logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
+      },
+    });
+    await expect(svc.portal('u1', 'android')).rejects.toMatchObject({
+      code: 'forbidden',
+      message: 'purchase_links_off',
+    });
     expect(stripe.portals).toEqual([]);
   });
 });

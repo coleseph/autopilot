@@ -15,7 +15,8 @@ export interface BillingService {
   checkout(userId: string, input: CheckoutInput): Promise<{ url: string }>;
   /**
    * A Customer Portal URL (step-up checked by the route). 409 when there is no customer yet. From the
-   * app it uses the mobile portal configuration and answers 503 when that is unset (T-933).
+   * app (`client` set) it needs that platform's purchase links on (403 `purchase_links_off`) and uses the
+   * mobile portal configuration, answering 503 when that is unset (T-933).
    */
-  portal(userId: string, from?: 'app'): Promise<{ url: string }>;
+  portal(userId: string, client?: 'ios' | 'android'): Promise<{ url: string }>;
 }

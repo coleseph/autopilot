@@ -124,6 +124,9 @@ export const billingPortal = defineContract({
   id: 'billing.portal',
   method: 'POST',
   path: '/v1/billing/portal',
+  // T-933: the app says which store it is, so the platform's purchase link switch applies here too
+  // (Manage payment is a link). Web sends nothing; the handler refuses a mismatch.
+  query: z.object({ client: z.enum(['ios', 'android']).optional() }).strict(),
   response: BillingRedirect,
   auth: withMobile({ kind: 'authenticated', audiences: ['web'] }),
   stepUp: true,

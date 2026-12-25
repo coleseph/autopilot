@@ -144,10 +144,14 @@ function checkoutFlow(o: BillingCheckoutOptions) {
       return { url };
     },
 
-    async portal(userId: string, from?: 'app') {
-      // The app never falls back to the web configuration, which may allow plan switching.
-      if (from === 'app' && o.portalConfigMobile === undefined)
-        throw new AppError('unavailable', 'Billing is not available in the app yet');
+    async portal(userId: string, client?: 'ios' | 'android') {
+      if (client !== undefined) {
+        // Manage payment is a link too: the platform switch hides it with the others.
+        await requireLinksOn(userId, client);
+        // The app never falls back to the web configuration, which may allow plan switching.
+        if (o.portalConfigMobile === undefined)
+          throw new AppError('unavailable', 'Billing is not available in the app yet');
+      }
       const customerId = await sync(userId, 'open billing portal', async (tx) => {
         const id = await loadBillingCustomerId(tx, userId);
         if (id !== null) {
@@ -165,7 +169,7 @@ function checkoutFlow(o: BillingCheckoutOptions) {
         o.stripe.createPortalSession(
           customerId,
           page(''),
-          from === 'app' ? o.portalConfigMobile : undefined,
+          client === undefined ? undefined : o.portalConfigMobile,
         ),
       );
       return { url };
@@ -197,7 +201,7 @@ export function createBillingService(opts: BillingServiceOptions = {}): BillingS
       await opts.webhook(rawBody, signature);
     },
     checkout: (userId, input) => configured().checkout(userId, input),
-    portal: (userId, from) => configured().portal(userId, from),
+    portal: (userId, client) => configured().portal(userId, client),
     async get(tx, userId) {
       const t = db(tx);
       const links = await purchaseLinks(t);
