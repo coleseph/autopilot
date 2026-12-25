@@ -16,11 +16,12 @@ import {
   type TestDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 describe.skipIf(DATABASE_URL === undefined)('T-602 audio sweep storage', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
   const user = randomUUID();
-  const sweep = { scope: 'audio_sweep' as const, reason: 'test', traceId: 'test' };
+  const sweep = { scope: 'audio_sweep' as const, reason: 'test', trace: testTraceOrigin() };
 
   const file = async (purpose: string, age: string, scan: string | null) =>
     (
@@ -103,12 +104,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-602 audio sweep storage', () => {
     expect(direct.rows[0]).toMatchObject({ s: 0, f: 0 });
     // Another scope, or no scope, may not call the functions.
     await expect(
-      data.withSystemTx({ scope: 'retention_purge', reason: 't', traceId: 't' }, (tx) =>
+      data.withSystemTx({ scope: 'retention_purge', reason: 't', trace: testTraceOrigin() }, (tx) =>
         listDueAudio(tx, 10),
       ),
     ).rejects.toThrow();
     await expect(
-      data.withSystemTx({ scope: 'retention_purge', reason: 't', traceId: 't' }, (tx) =>
+      data.withSystemTx({ scope: 'retention_purge', reason: 't', trace: testTraceOrigin() }, (tx) =>
         finishAudioSweep(tx, randomUUID()),
       ),
     ).rejects.toThrow();

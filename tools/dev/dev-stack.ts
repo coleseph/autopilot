@@ -99,6 +99,55 @@ export interface ProcessSpec {
   readonly stage: 1 | 2;
 }
 
+const TSX = ['pnpm', 'exec', 'tsx'];
+
+function apiSpec(common: Record<string, string>, secrets: Secrets): ProcessSpec {
+  return {
+    name: 'api',
+    command: [...TSX, 'apps/api/src/main.ts'],
+    env: {
+      ...common,
+      PORT: String(PORTS.api),
+      API_ORIGIN: API,
+      AUTH_PROVIDER: 'fake',
+      AUTH_DEV_EMAIL: DEV_EMAIL,
+      AUTH_GRANT_KEY: secrets.AUTH_GRANT_KEY,
+      AUTH_CSRF_KEY: secrets.AUTH_CSRF_KEY,
+      AUTH_CONTEXT_KEY: secrets.AUTH_CONTEXT_KEY,
+      AUTH_REFRESH_PEPPER: secrets.AUTH_REFRESH_PEPPER,
+      AUTH_COUNTER_KEY: secrets.AUTH_COUNTER_KEY,
+      CLIENT_ASSERTION_KEYS: secrets.CLIENT_ASSERTION_KEYS,
+    },
+    ready: `http://127.0.0.1:${PORTS.api}/readyz`,
+    stage: 1,
+  };
+}
+
+function webSpec(secrets: Secrets): ProcessSpec {
+  return {
+    name: 'web',
+    command: [
+      'pnpm',
+      '--filter',
+      '@autopilot/web',
+      'exec',
+      'next',
+      'dev',
+      '--webpack',
+      '-p',
+      String(PORTS.web),
+    ],
+    env: {
+      API_INTERNAL_ORIGIN: `http://127.0.0.1:${PORTS.api}`,
+      NEXT_PUBLIC_API_ORIGIN: API,
+      CLIENT_ASSERTION_KEYS: secrets.CLIENT_ASSERTION_KEYS,
+      NEXT_TELEMETRY_DISABLED: '1',
+    },
+    ready: `${WEB}/login`,
+    stage: 1,
+  };
+}
+
 /** The four processes and their environments. Pure, so the wiring is unit-tested. */
 export function stackSpecs(databaseUrl: string, secrets: Secrets): ProcessSpec[] {
   const common = {
@@ -109,10 +158,9 @@ export function stackSpecs(databaseUrl: string, secrets: Secrets): ProcessSpec[]
     LOCAL_KMS_SEED: secrets.LOCAL_KMS_SEED,
     CONTACT_KEYS: secrets.CONTACT_KEYS,
   };
-  const tsx = ['pnpm', 'exec', 'tsx'];
   const worker = (role: 'general' | 'privacy'): ProcessSpec => ({
     name: role,
-    command: [...tsx, 'apps/workers/src/main.ts'],
+    command: [...TSX, 'apps/workers/src/main.ts'],
     env: {
       ...common,
       WORKER_ROLE: role,
@@ -123,51 +171,7 @@ export function stackSpecs(databaseUrl: string, secrets: Secrets): ProcessSpec[]
     // The privacy worker waits for the general one, which initialises the DBOS system tables.
     stage: role === 'privacy' ? 2 : 1,
   });
-  return [
-    {
-      name: 'api',
-      command: [...tsx, 'apps/api/src/main.ts'],
-      env: {
-        ...common,
-        PORT: String(PORTS.api),
-        API_ORIGIN: API,
-        AUTH_PROVIDER: 'fake',
-        AUTH_DEV_EMAIL: DEV_EMAIL,
-        AUTH_GRANT_KEY: secrets.AUTH_GRANT_KEY,
-        AUTH_CSRF_KEY: secrets.AUTH_CSRF_KEY,
-        AUTH_CONTEXT_KEY: secrets.AUTH_CONTEXT_KEY,
-        AUTH_REFRESH_PEPPER: secrets.AUTH_REFRESH_PEPPER,
-        AUTH_COUNTER_KEY: secrets.AUTH_COUNTER_KEY,
-        CLIENT_ASSERTION_KEYS: secrets.CLIENT_ASSERTION_KEYS,
-      },
-      ready: `http://127.0.0.1:${PORTS.api}/readyz`,
-      stage: 1,
-    },
-    worker('general'),
-    worker('privacy'),
-    {
-      name: 'web',
-      command: [
-        'pnpm',
-        '--filter',
-        '@autopilot/web',
-        'exec',
-        'next',
-        'dev',
-        '--webpack',
-        '-p',
-        String(PORTS.web),
-      ],
-      env: {
-        API_INTERNAL_ORIGIN: `http://127.0.0.1:${PORTS.api}`,
-        NEXT_PUBLIC_API_ORIGIN: API,
-        CLIENT_ASSERTION_KEYS: secrets.CLIENT_ASSERTION_KEYS,
-        NEXT_TELEMETRY_DISABLED: '1',
-      },
-      ready: `${WEB}/login`,
-      stage: 1,
-    },
-  ];
+  return [apiSpec(common, secrets), worker('general'), worker('privacy'), webSpec(secrets)];
 }
 
 /** Starts one process; each output line goes to `sink` (default: stdout with the process tag). */

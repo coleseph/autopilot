@@ -32,6 +32,10 @@ export const outcomeFacts = pgTable(
     ...timestamps(),
   },
   (t) => [
+    index('outcome_facts_application_id_idx').on(t.applicationId),
+    index('outcome_facts_profile_id_idx').on(t.profileId),
+    index('outcome_facts_resume_variant_id_idx').on(t.resumeVariantId),
+
     index('outcome_facts_user_idx').on(t.userId),
     check('outcome_facts_lane_ck', sql`${t.lane} in ('auto', 'one_tap', 'manual')`),
   ],

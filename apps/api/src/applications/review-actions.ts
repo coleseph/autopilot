@@ -38,9 +38,9 @@ import {
   saveDraftEdit,
   type Tx,
 } from '@autopilot/db';
-import { injectCarrier, writeAudit } from '@autopilot/observability';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 
-const trace = () => ({ traceId: null, carrier: injectCarrier() });
+const trace = () => currentOrigin();
 const user = (userId: string): `user:${string}` => `user:${userId}`;
 
 const conflict = (message: string, path: string, code: string, more: FieldIssue[] = []): AppError =>
@@ -88,6 +88,61 @@ export interface EditInput {
   readonly coverLetter?: { readonly text: string; readonly factIds: string[] };
 }
 
+type TailoringInputs = NonNullable<Awaited<ReturnType<typeof loadTailoringInputs>>>;
+
+/** Every blocking provenance issue in an edited resume and cover letter (none: the edit may save). */
+function editIssues(
+  resume: TailoredResume,
+  coverLetter: EditInput['coverLetter'],
+  inputs: TailoringInputs,
+  provenance: ReturnType<typeof buildProvenanceContext>,
+): FieldIssue[] {
+  const details: FieldIssue[] = [];
+  for (const i of validateTailoredResume(resume, provenance).issues) {
+    if (i.severity !== 'block') continue;
+    details.push(issueOf(i, issueSpan(claimTextAt(resume, i.path), i)));
+  }
+  if (coverLetter !== undefined) {
+    const company = inputs.posting.company?.trim() ?? '';
+    const cover = validateCoverEdit(coverLetter, {
+      provenance,
+      posting:
+        company === ''
+          ? null
+          : {
+              company,
+              title: inputs.posting.title,
+              summary: '',
+              terms: postingTermsFrom(inputs.posting.requirements).slice(0, 30),
+            },
+    });
+    for (const i of cover.issues) if (i.severity === 'block') details.push(issueOf(i, i.span));
+  }
+  return details;
+}
+
+/** The approval covered the old draft: back to review in the same transaction. */
+async function reviseApproved(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+  clientKey: string,
+): Promise<string> {
+  try {
+    const r = await applyTransition(tx, {
+      applicationId,
+      event: 'revise',
+      actor: user(userId),
+      reason: 'draft_edited',
+      trace: trace(),
+      clientKey,
+    });
+    return r.to;
+  } catch (err) {
+    return mapRefusal(err);
+  }
+}
+
 export async function reviewEdit(
   tx: Tx,
   userId: string,
@@ -120,27 +175,7 @@ export async function reviewEdit(
   if (inputs === null) throw new AppError('not_found', 'the posting for this application is gone');
   const provenance = buildProvenanceContext(inputs);
 
-  const details: FieldIssue[] = [];
-  for (const i of validateTailoredResume(resume, provenance).issues) {
-    if (i.severity !== 'block') continue;
-    details.push(issueOf(i, issueSpan(claimTextAt(resume, i.path), i)));
-  }
-  if (input.coverLetter !== undefined) {
-    const company = inputs.posting.company?.trim() ?? '';
-    const cover = validateCoverEdit(input.coverLetter, {
-      provenance,
-      posting:
-        company === ''
-          ? null
-          : {
-              company,
-              title: inputs.posting.title,
-              summary: '',
-              terms: postingTermsFrom(inputs.posting.requirements).slice(0, 30),
-            },
-    });
-    for (const i of cover.issues) if (i.severity === 'block') details.push(issueOf(i, i.span));
-  }
+  const details = editIssues(resume, input.coverLetter, inputs, provenance);
   if (details.length > 0)
     throw new AppError('invalid_request', 'The edit failed the provenance check', details);
 
@@ -150,23 +185,10 @@ export async function reviewEdit(
     ...(input.coverLetter === undefined ? {} : { coverLetter: input.coverLetter }),
     clientKey: input.clientKey,
   });
-  let state = target.state;
-  if (target.state === 'approved') {
-    // The approval covered the old draft: back to review in the same transaction.
-    try {
-      const r = await applyTransition(tx, {
-        applicationId,
-        event: 'revise',
-        actor: user(userId),
-        reason: 'draft_edited',
-        trace: trace(),
-        clientKey: input.clientKey,
-      });
-      state = r.to;
-    } catch (err) {
-      mapRefusal(err);
-    }
-  }
+  const state =
+    target.state === 'approved'
+      ? await reviseApproved(tx, userId, applicationId, input.clientKey)
+      : target.state;
   await writeAudit(tx, {
     userId,
     actor: user(userId),

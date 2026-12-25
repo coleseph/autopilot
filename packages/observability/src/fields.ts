@@ -51,6 +51,12 @@ export const SAFE_KEYS = [
   'bucket',
   // CO-20: audit.export.* events carry the stream (audit | staff).
   'stream',
+  // T-817: web request errors. digest is the number Next shows the person; traceId is 32 hex characters;
+  // errorClass is a class name; routeType is render | action | route | proxy.
+  'digest',
+  'traceId',
+  'errorClass',
+  'routeType',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 

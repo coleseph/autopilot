@@ -104,9 +104,14 @@ module.exports = {
     },
     {
       name: 'no-apps-cross-import',
-      comment: 'Apps do not import each other; share code through packages.',
+      comment:
+        'Apps do not import each other; share code through packages. One exemption (T-910 test 4): apps/api/test/auth/mobile-session.test.ts drives the phone session core in apps/mobile/src/session against the real API. It is that single file, so any other apps/api file importing apps/mobile still fails (tools/boundaries self-test).',
       severity: 'error',
-      from: { path: '(^|/)apps/([^/]+)/' },
+      from: {
+        path: '(^|/)apps/([^/]+)/',
+        // T-910: exactly one test file, never a pattern.
+        pathNot: '(^|/)apps/api/test/auth/mobile-session\\.test\\.ts$',
+      },
       to: { path: '(^|/)apps/([^/]+)/', pathNot: '(^|/)apps/$2/' },
     },
     {
@@ -228,6 +233,6 @@ module.exports = {
       conditionNames: ['import', 'require', 'node', 'default'],
       extensions: ['.ts', '.tsx', '.js', '.mjs', '.cjs', '.json'],
     },
-    exclude: { path: '(^|/)(dist|node_modules|\\.next)/|(^|/)next-env\\.d\\.ts$' },
+    exclude: { path: '(^|/)(dist|node_modules|\\.next|\\.stryker-tmp)/|(^|/)next-env\\.d\\.ts$' },
   },
 };

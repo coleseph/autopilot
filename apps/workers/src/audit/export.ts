@@ -28,11 +28,12 @@ import {
   type AuditExportStream,
   type DataAccess,
 } from '@autopilot/db';
-import { currentTraceId, type Logger } from '@autopilot/observability';
+import { type Logger } from '@autopilot/observability';
 import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
+import { currentOrigin } from '@autopilot/observability';
 export const LAG_SECONDS = 15 * 60;
 export const MAX_ROWS = 500;
 /** Uncompressed body cap, far under a single PUT's limit. */
@@ -68,7 +69,7 @@ export interface AuditExportSummary {
 const scope = (reason: string) => ({
   scope: 'audit_export' as const,
   reason,
-  traceId: currentTraceId() ?? randomUUID(),
+  trace: currentOrigin(),
 });
 
 export interface BuiltObject {

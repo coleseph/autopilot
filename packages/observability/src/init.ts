@@ -17,7 +17,7 @@ import { sanitizeSpanAttributes } from './tracing.js';
 import { bindDbMetrics } from './db-metrics.js';
 
 export interface TracingOptions {
-  service: 'api' | 'workers' | 'web' | 'extension';
+  service: 'api' | 'workers' | 'web' | 'extension' | 'ops' | 'admin';
   version?: string;
   exporter?: SpanExporter;
 }
@@ -62,7 +62,7 @@ export type MetricsExport = 'emf' | 'none';
 export interface MetricsOptions {
   /** `emf` in deployed environments, `none` in tests (METRICS_EXPORT). */
   readonly mode: MetricsExport;
-  readonly service: 'api' | 'workers' | 'admin';
+  readonly service: 'api' | 'workers' | 'admin' | 'web';
   /** Export interval; 60 s in deployed environments. */
   readonly intervalMs?: number;
   readonly exporter?: PushMetricExporter;

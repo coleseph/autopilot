@@ -23,7 +23,8 @@ concurrency:
 
 jobs:
   # T-810: the journey files spread over shards (vitest --shard, by file). Each shard boots its own
-  # stack per file against its own services, so shards share nothing. At most four (AC 2).
+  # stack per file against its own services, so shards share nothing. At most four (AC 2); three
+  # keep each shard near four minutes with the nine journey files.
   system-shard:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -32,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     services:
       postgres:
         image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
@@ -71,6 +72,8 @@ jobs:
       # storage.googleapis.com, so both are on the egress allowlist above.
       - run: pnpm exec playwright install chromium
       - name: System test (budget 10 minutes)
+        # bash with pipefail: without it the step exits with tee's 0 and a failing journey passes.
+        shell: bash
         run: |
           mkdir -p system-report
           start=$(date +%s%3N)
@@ -111,23 +114,44 @@ jobs:
           retention-days: 7
 
   # The one check name other workflows and branch protection refer to: green only when every shard is.
+  # T-810 AC 2: it also checks that every journey file on disk ran in exactly one shard and the core
+  # journey timed its steps, since a shard passes on whatever subset vitest gave it.
   system:
     if: ${{ always() }}
     needs: [system-shard]
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    permissions: {}
+    timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
       - name: Every shard passed
         env:
           RESULT: ${{ needs.system-shard.result }}
         run: |
           echo "shards: $RESULT"
           test "$RESULT" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: system-timings-${{ github.run_id }}-*
+          path: system-timings
+      - name: Every journey file ran once
+        run: node --experimental-strip-types tools/system-test/report.ts --check-shards system-timings .
 
-  # T-809: failed runs open or update one issue; the next green run closes it.
+  # T-809: failed runs open or update one issue; the next green run closes it. Inside `ci` the
+  # workflow is `ci`, also when the merge queue dispatches it on main or on its train.
   report:
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.workflow == 'system')) }}
     needs: system
     runs-on: ubuntu-24.04
     timeout-minutes: 5

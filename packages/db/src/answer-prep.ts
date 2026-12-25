@@ -5,6 +5,7 @@
  * module. Refs use the fill-session grammar (`parseAnswerRef`): `answer:`, `override:`,
  * `account:email|legal_name|phone` and `file:`.
  */
+import type { TraceOrigin } from '@autopilot/contracts';
 import type { IntentInfo, StoredAnswer } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { enqueueOutbox } from './outbox.js';
@@ -88,15 +89,8 @@ function sourceOf(s: string | null): StoredAnswer['source'] {
   return s === 'pack' || s === 'composed' ? s : 'user';
 }
 
-/**
- * Resolver input per intent key (latest version of each intent). Only rows that hold a value (plain
- * or encrypted) count. The `resume` intent resolves to the user's newest clean resume file.
- */
-export async function loadResolverInputs(
-  tx: Tx,
-  userId: string,
-  profileId: string | null,
-): Promise<Map<string, IntentResolverRow>> {
+/** The rows the resolver needs: intents, the user's answers and overrides, account fields, newest resume. */
+async function queryResolverInputs(tx: Tx, userId: string, profileId: string | null) {
   const intents = await tx.execute<IntentRow>(sql`
     SELECT DISTINCT ON (key) id, key, inheritance_rule, risk_class, sensitivity
       FROM question_intents ORDER BY key, version DESC NULLS LAST, id`);
@@ -133,7 +127,23 @@ export async function loadResolverInputs(
          AND mime_sniffed IS NOT NULL AND size_bytes IS NOT NULL
        ORDER BY created_at DESC, id LIMIT 1`)
   ).rows;
+  return { intents, answers, overrides, user, resume };
+}
 
+/**
+ * Resolver input per intent key (latest version of each intent). Only rows that hold a value (plain
+ * or encrypted) count. The `resume` intent resolves to the user's newest clean resume file.
+ */
+export async function loadResolverInputs(
+  tx: Tx,
+  userId: string,
+  profileId: string | null,
+): Promise<Map<string, IntentResolverRow>> {
+  const { intents, answers, overrides, user, resume } = await queryResolverInputs(
+    tx,
+    userId,
+    profileId,
+  );
   const answerBy = new Map(answers.rows.map((a) => [a.intent_id, a]));
   const overrideBy = new Map(overrides.rows.map((o) => [o.intent_id, o]));
   const out = new Map<string, IntentResolverRow>();
@@ -184,7 +194,7 @@ export async function requestAnswerPrep(
   tx: Tx,
   userId: string,
   applicationId: string,
-  trace?: { traceparent: string; tracestate?: string | undefined },
+  trace: TraceOrigin,
 ): Promise<PrepRequestResult> {
   const res = await tx.execute<{ state: string; event_id: string | null; inputs_at: string }>(sql`
     SELECT a.state,
@@ -206,7 +216,8 @@ export async function requestAnswerPrep(
   const inserted = await enqueueOutbox(tx, {
     userId,
     topic: 'workflow.prepare_answers',
-    payload: { applicationId, userId, ...(trace ? { trace } : {}) },
+    payload: { applicationId, userId },
+    trace,
     idempotencyKey,
   });
   return inserted ? 'queued' : 'unchanged';

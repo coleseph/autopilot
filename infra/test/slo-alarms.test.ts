@@ -47,7 +47,7 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
     const n =
       Object.keys(t.findResources('AWS::CloudWatch::Alarm')).length +
       Object.keys(t.findResources('AWS::CloudWatch::CompositeAlarm')).length;
-    expect(n).toBe(11 + BURN_SLOS.length * BURN_WINDOWS.length * 3);
+    expect(n).toBe(12 + BURN_SLOS.length * BURN_WINDOWS.length * 3);
   });
 
   it('has the CSP violation alarm on the reported rate, and no data is not an alarm (T-804)', () => {
@@ -61,6 +61,31 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       DatapointsToAlarm: OPS_ALARMS.cspViolationsPeriods,
       TreatMissingData: 'notBreaching',
     });
+  });
+
+  it('T-817 AC 3: has the web error-rate alarm on errors over requests, quiet periods count as 0', () => {
+    const alarm = named('web-error-rate') as {
+      Threshold: number;
+      EvaluationPeriods: number;
+      DatapointsToAlarm: number;
+      Metrics: {
+        Id: string;
+        Expression?: string;
+        MetricStat?: { Metric: { MetricName: string } };
+      }[];
+    };
+    expect(alarm).toMatchObject({
+      Threshold: OPS_ALARMS.webErrorRate,
+      EvaluationPeriods: OPS_ALARMS.webErrorRatePeriods,
+      DatapointsToAlarm: OPS_ALARMS.webErrorRatePeriods,
+    });
+    const names = alarm.Metrics.flatMap((m) =>
+      m.MetricStat ? [m.MetricStat.Metric.MetricName] : [],
+    );
+    expect(names.sort()).toEqual(['web.request.errors', 'web.requests']);
+    expect(alarm.Metrics.find((m) => m.Expression)?.Expression).toContain(
+      `t >= ${String(OPS_ALARMS.webErrorRateMinRequests)}`,
+    );
   });
 
   it('has each §5.1 threshold alarm with its rule', () => {

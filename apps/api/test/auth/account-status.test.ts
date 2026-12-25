@@ -99,6 +99,9 @@ describe('a user in the deletion grace period', () => {
         'auth.sign_out',
         'auth.step_up_challenge',
         'auth.step_up_verify',
+        'auth.mobile_step_up_start',
+        'auth.mobile_step_up_complete',
+        'auth.mobile_step_up',
         'privacy.cancelDeletion',
         'privacy.deletionStatus',
       ].sort(),
@@ -153,11 +156,8 @@ describe('a phone (T-901) is held to the account status too', () => {
     const userId = (await request(stack, web, 'GET', '/v1/auth/me')).json<{ userId: string }>()
       .userId;
     const call = () =>
-      // A mobile route that is not on the grace-period allowlist.
-      request(stack, new Jar(), 'POST', '/v1/auth/mobile/step-up/start', {
-        bearer: tokens.accessToken,
-        body: { codeChallenge: 'A'.repeat(43) },
-      });
+      // A mobile route that is not on the grace-period allowlist (T-906 opened profiles to the app).
+      request(stack, new Jar(), 'GET', '/v1/profiles', { bearer: tokens.accessToken });
     expect((await call()).statusCode).toBe(200);
     identities(stack).status.set(userId, 'pending_deletion');
     const held = await call();

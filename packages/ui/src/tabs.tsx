@@ -45,6 +45,67 @@ export interface TabItem {
   readonly panel: ReactNode;
 }
 
+/** The index a navigation key moves to, or -1 when the key is not one of them. */
+function keyTarget(key: string, index: number, count: number): number {
+  if (key === 'ArrowRight') return (index + 1) % count;
+  if (key === 'ArrowLeft') return (index - 1 + count) % count;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return -1;
+}
+
+function TabButton({
+  tab,
+  base,
+  selected,
+  register,
+  onChoose,
+}: {
+  readonly tab: TabItem;
+  readonly base: string;
+  readonly selected: boolean;
+  readonly register: (el: HTMLButtonElement | null) => void;
+  readonly onChoose: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      id={`${base}-tab-${tab.id}`}
+      aria-selected={selected}
+      aria-controls={`${base}-panel-${tab.id}`}
+      tabIndex={selected ? 0 : -1}
+      ref={register}
+      onClick={onChoose}
+    >
+      {tab.label}
+    </button>
+  );
+}
+
+function TabPanel({
+  tab,
+  base,
+  selected,
+}: {
+  readonly tab: TabItem;
+  readonly base: string;
+  readonly selected: boolean;
+}) {
+  return (
+    <div
+      role="tabpanel"
+      id={`${base}-panel-${tab.id}`}
+      aria-labelledby={`${base}-tab-${tab.id}`}
+      tabIndex={0}
+      hidden={!selected}
+      className="ap-tabs__panel"
+    >
+      {tab.panel}
+    </div>
+  );
+}
+
 export function Tabs({
   label,
   tabs,
@@ -73,17 +134,7 @@ export function Tabs({
   };
   const onKeyDown = (e: KeyboardEvent) => {
     const index = tabs.findIndex((t) => t.id === selected);
-    const last = tabs.length - 1;
-    const next =
-      e.key === 'ArrowRight'
-        ? (index + 1) % tabs.length
-        : e.key === 'ArrowLeft'
-          ? (index - 1 + tabs.length) % tabs.length
-          : e.key === 'Home'
-            ? 0
-            : e.key === 'End'
-              ? last
-              : -1;
+    const next = keyTarget(e.key, index, tabs.length);
     const target = tabs[next];
     if (target) {
       e.preventDefault();
@@ -94,38 +145,23 @@ export function Tabs({
     <div className="ap-tabs">
       <div role="tablist" aria-label={label} className="ap-tabs__list" onKeyDown={onKeyDown}>
         {tabs.map((t) => (
-          <button
+          <TabButton
             key={t.id}
-            type="button"
-            role="tab"
-            id={`${base}-tab-${t.id}`}
-            aria-selected={t.id === selected}
-            aria-controls={`${base}-panel-${t.id}`}
-            tabIndex={t.id === selected ? 0 : -1}
-            ref={(el) => {
+            tab={t}
+            base={base}
+            selected={t.id === selected}
+            register={(el) => {
               if (el) buttons.current.set(t.id, el);
               else buttons.current.delete(t.id);
             }}
-            onClick={() => {
+            onChoose={() => {
               choose(t.id, false);
             }}
-          >
-            {t.label}
-          </button>
+          />
         ))}
       </div>
       {tabs.map((t) => (
-        <div
-          key={t.id}
-          role="tabpanel"
-          id={`${base}-panel-${t.id}`}
-          aria-labelledby={`${base}-tab-${t.id}`}
-          tabIndex={0}
-          hidden={t.id !== selected}
-          className="ap-tabs__panel"
-        >
-          {t.panel}
-        </div>
+        <TabPanel key={t.id} tab={t} base={base} selected={t.id === selected} />
       ))}
     </div>
   );

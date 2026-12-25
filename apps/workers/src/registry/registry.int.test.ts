@@ -7,10 +7,13 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { createDiscoveryRuntime, seedFromDirectory } from '@autopilot/sources';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { Readable } from 'node:stream';
 import { dbRegistryStore, runHealthPass } from './index.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 let virtualNow = 0;
 const virtualClock = {
   now: () => virtualNow,

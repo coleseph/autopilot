@@ -46,6 +46,8 @@ export interface Principal {
   stepUp?: { method: 'passkey' | 'totp'; at: number };
   /** An identity link awaits confirmation: only /v1/auth/* routes are reachable. */
   linkPending?: boolean;
+  /** Web only: the session was created by a phone hand-off sign-in and ends after it (T-902). */
+  mobileFlow?: true;
   /**
    * The account is in its deletion grace period (T-810): only PENDING_DELETION_ROUTE_IDS are
    * reachable. Set by the resolver from the users row read in the same step.

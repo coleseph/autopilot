@@ -130,11 +130,11 @@ export {
   applyTransition,
   ApplicationNotFoundError,
   ClientKeyReusedError,
+  latestDraftStartEventId,
   readApplicationHead,
   type ApplicationHead,
   type AppliedTransition,
   type ApplyTransitionInput,
-  type TraceRef,
 } from './applications.js';
 export {
   approvalIsCurrent,
@@ -221,6 +221,13 @@ export {
   type ReviewReadyLane,
   type ReviewReadyObserver,
 } from './review-ready.js';
+export {
+  DEFAULT_ACQUIRE_TIMEOUT_MS,
+  observePoolWait,
+  poolExhausted,
+  type PoolWaitObserver,
+  type PoolWaitOutcome,
+} from './pool-wait.js';
 export * from './application-drafts.js';
 export { loadTailoringInputs, type TailoringInputs } from './tailoring.js';
 export * from './experience-bank.js';
@@ -286,3 +293,4 @@ export { bootstrap, bootstrapDatabase, bootstrapStatements, MIGRATOR_LOGIN } fro
 export * from './rendered-artifacts.js';
 export { APPROVAL_INPUTS } from './approval-inputs.js';
 export * from './email-outcomes.js';
+export type { TraceOrigin } from '@autopilot/contracts';

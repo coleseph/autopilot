@@ -34,6 +34,7 @@ describe('security view', () => {
   it('orders devices by last use', () => {
     const d = (id: string, last: string) => ({
       pairingId: id,
+      kind: 'extension' as const,
       deviceLabel: 'x',
       pairedAt: '2026-12-01T00:00:00.000Z',
       lastRefreshAt: last,

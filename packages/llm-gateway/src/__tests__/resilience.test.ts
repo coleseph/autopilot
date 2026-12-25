@@ -1,6 +1,6 @@
 /** T-712 AC 3: typed retries, Retry-After, the overload breaker and the concurrency limit. */
+import { describe, expect, it as vitestIt } from 'vitest';
 import { allowAllConsent } from '../testing.js';
-import { describe, expect, it } from 'vitest';
 import { LlmGatewayError } from '../errors.js';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
@@ -14,6 +14,9 @@ import {
 } from '../resilience.js';
 import { fakeTransport, publicRoute, reply, USER_A } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const job = { description: 'Must be authorized to work in the US.' };
 const ok = reply({ knockouts: [] });
 
@@ -168,7 +171,7 @@ describe('concurrency limit', () => {
     expect(limiter.inFlight()).toBe(2);
     while (gates.length > 0 || limiter.inFlight() > 0) {
       gates.shift()?.();
-      await new Promise((r) => setTimeout(r, 0));
+      await new Promise<void>((r) => setImmediate(r));
     }
     await all;
     expect(peak).toBe(2);

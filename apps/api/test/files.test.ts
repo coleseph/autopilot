@@ -2,7 +2,7 @@ import { resolveDeployment } from '@autopilot/ats-core';
 import { UserKey } from '@autopilot/crypto';
 import net from 'node:net';
 import { randomBytes } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createFilesService } from '../src/files/service';
 import { clamdScanner, createEicarScanner, EICAR } from '@autopilot/files';
 import { as, testApp, USER_A, USER_B } from './helpers';
@@ -122,21 +122,35 @@ describe('upload policy', () => {
     expect(store.gets).toBe(0);
   });
 
-  it('complete returns in under 200 ms for a 10 MB object over a slow store (AC 1)', async () => {
+  it('complete waits on one HEAD and reads no body for a 10 MB object over a slow store (AC 1)', async () => {
     const { svc, store, upload } = setup();
     const u = await upload(USER_A, new Uint8Array(10 * 1024 * 1024), {
       purpose: 'audio',
       filename: 'a.webm',
       contentType: 'audio/webm',
     });
+    // A slow store (T-814: held by the test, not by a clock). complete waits on exactly one HEAD and
+    // reads no body, so its time is one HEAD round trip whatever the object's size.
     const slowHead = store.head.bind(store);
+    let heads = 0;
+    let releaseHead: () => void = () => undefined;
     store.head = async (b, k) => {
-      await new Promise((r) => setTimeout(r, 50));
+      heads += 1;
+      await new Promise<void>((r) => {
+        releaseHead = r;
+      });
       return slowHead(b, k);
     };
-    const t0 = performance.now();
-    expect(await svc.complete(USER_A, u.fileId)).toBe('pending');
-    expect(performance.now() - t0).toBeLessThan(200);
+    let outcome: string | undefined;
+    const p = svc.complete(USER_A, u.fileId).then((o) => (outcome = o));
+    await vi.waitFor(() => {
+      expect(heads).toBe(1);
+    });
+    expect(outcome).toBeUndefined();
+    releaseHead();
+    await p;
+    expect(outcome).toBe('pending');
+    expect(heads).toBe(1);
     expect(store.gets).toBe(0);
   });
 

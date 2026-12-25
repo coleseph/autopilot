@@ -1,11 +1,14 @@
 /** gradeRubric: the offline eval judge route (T-113). */
+import { describe, expect, it as vitestIt } from 'vitest';
 import { allowAllConsent } from '../testing.js';
-import { describe, expect, it } from 'vitest';
 import { createGateway } from '../gateway.js';
 import { createMemoryLedger } from '../ledger.js';
 import { GradeRubricOutput, gradeRubric, judgementMatchesRubric } from '../routes/grade-rubric.js';
 import { fakeTransport, reply } from './support.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 const input = { rubric: 'tone: 5 = specific', reference: '{}', candidate: '{"body":"hi"}' };
 
 describe('gradeRubric route', () => {

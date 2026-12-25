@@ -14,3 +14,7 @@ next-env.d.ts
 .next-*
 .pytest_cache
 .drizzle-probe-*
+
+# T-816 mutation testing: Stryker sandboxes and reports
+.stryker-tmp
+reports/mutation

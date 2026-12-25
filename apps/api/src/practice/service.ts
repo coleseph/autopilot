@@ -30,7 +30,7 @@ import {
   type PracticeSessionRow,
   type Tx,
 } from '@autopilot/db';
-import { injectCarrier } from '@autopilot/observability';
+import { currentOrigin } from '@autopilot/observability';
 import type { UserTx } from '../deps';
 import type { AnswerBody, PracticeService, QueueItem } from './types';
 
@@ -136,7 +136,8 @@ export function createPracticeService(opts: PracticeServiceOptions): PracticeSer
     await enqueueOutbox(t, {
       userId,
       topic: 'workflow.practice',
-      payload: { sessionId, userId, trace: injectCarrier() },
+      payload: { sessionId, userId },
+      trace: currentOrigin(),
       idempotencyKey: `practice:${sessionId}`,
     });
     return toView(await load(t, sessionId));

@@ -11,6 +11,7 @@ import {
   loginDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 function row(userId: string | null, cost: number): LlmCallInsert {
   return {
     userId,
@@ -23,7 +24,7 @@ function row(userId: string | null, cost: number): LlmCallInsert {
     promptVersion: 'extract-requirements@abc',
     cacheHit: false,
     outcome: 'ok',
-    traceId: randomUUID(),
+    traceId: testTraceOrigin().traceId,
   };
 }
 
@@ -75,7 +76,7 @@ describe.skipIf(DATABASE_URL === undefined)('llm_calls ledger repository', () =>
   it('writes shared (user-less) rows through the llm_ledger_shared scope', async () => {
     await withSystemTx(
       wdb,
-      { scope: 'llm_ledger_shared', reason: 'test shared row', traceId: randomUUID() },
+      { scope: 'llm_ledger_shared', reason: 'test shared row', trace: testTraceOrigin() },
       (tx) => insertLlmCall(tx, row(null, 700)),
     );
     const { rows } = await tdb.pool.query<{ n: string }>(

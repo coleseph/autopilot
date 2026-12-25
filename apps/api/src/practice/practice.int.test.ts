@@ -1,4 +1,5 @@
 /** T-602 practice service on real Postgres (design sections 5, 8 and 11): the text flow, gates, limits and RLS. */
+import { originIt } from '@autopilot/observability/testing';
 import type { AppError } from '@autopilot/contracts';
 import { upsertSchedule, type DataAccess } from '@autopilot/db';
 import {
@@ -8,8 +9,10 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { ANSWERS_PER_DAY, createPracticeService } from './service';
+
+const it = originIt(vitestIt);
 
 const ANSWER =
   'Last year our checkout service kept timing out during sales events, so I was asked to fix it. ' +

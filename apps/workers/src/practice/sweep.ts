@@ -6,10 +6,10 @@
  * count, as the T-210 purge is. Scheduling is deploy composition (CO-14).
  */
 import { finishAudioSweep, listDueAudio, recordSystemCheck, type DataAccess } from '@autopilot/db';
-import { currentTraceId, writeAudit } from '@autopilot/observability';
-import { randomUUID } from 'node:crypto';
+import { writeAudit } from '@autopilot/observability';
 import type { AudioStore } from './audio-store.js';
 
+import { currentOrigin } from '@autopilot/observability';
 /** 23 h 30 min: matches the files policy (migration 0043). */
 export const AUDIO_MAX_AGE_MS = 23.5 * 3_600_000;
 export const AUDIO_SWEEP_BATCH = 100;
@@ -23,6 +23,48 @@ export interface AudioSweepSummary {
   readonly more: boolean;
 }
 
+type SweepRequest = {
+  readonly scope: 'audio_sweep';
+  readonly trace: ReturnType<typeof currentOrigin>;
+};
+
+async function auditSweep(
+  data: DataAccess,
+  request: SweepRequest,
+  deleted: number,
+  failed: number,
+): Promise<void> {
+  await data.withSystemTx({ ...request, reason: 'audio sweep audit' }, (tx) =>
+    writeAudit(tx, {
+      userId: null,
+      actor: 'system:audio_sweep',
+      action: 'data.delete',
+      target: {
+        type: 'system_scope',
+        id: failed > 0 ? `files.audio:${deleted}:failed${failed}` : `files.audio:${deleted}`,
+      },
+      reason: 'retention',
+    }),
+  );
+}
+
+/** The voice_practice flag needs a recent ok sweep (CO-14): a failed or capped run is not ok. */
+async function recordHealth(
+  data: DataAccess,
+  request: SweepRequest,
+  failed: number,
+  more: boolean,
+): Promise<void> {
+  await data.withSystemTx({ ...request, reason: 'audio sweep health' }, (tx) =>
+    recordSystemCheck(
+      tx,
+      'audio_sweep',
+      failed === 0 && !more,
+      failed > 0 ? 'delete_failed' : more ? 'backlog' : null,
+    ),
+  );
+}
+
 export async function runAudioSweep(deps: {
   readonly data: DataAccess;
   readonly store: AudioStore;
@@ -32,7 +74,7 @@ export async function runAudioSweep(deps: {
 }): Promise<AudioSweepSummary> {
   const batchSize = deps.batchSize ?? AUDIO_SWEEP_BATCH;
   const maxBatches = deps.maxBatches ?? AUDIO_SWEEP_MAX_BATCHES;
-  const request = { scope: 'audio_sweep' as const, traceId: currentTraceId() ?? randomUUID() };
+  const request = { scope: 'audio_sweep' as const, trace: currentOrigin() };
   let deleted = 0;
   let failed = 0;
   let more = false;
@@ -65,20 +107,7 @@ export async function runAudioSweep(deps: {
     }
   }
 
-  if (deleted > 0 || failed > 0) {
-    await deps.data.withSystemTx({ ...request, reason: 'audio sweep audit' }, (tx) =>
-      writeAudit(tx, {
-        userId: null,
-        actor: 'system:audio_sweep',
-        action: 'data.delete',
-        target: {
-          type: 'system_scope',
-          id: failed > 0 ? `files.audio:${deleted}:failed${failed}` : `files.audio:${deleted}`,
-        },
-        reason: 'retention',
-      }),
-    );
-  }
+  if (deleted > 0 || failed > 0) await auditSweep(deps.data, request, deleted, failed);
   // Transcribe output has no files row: delete anything under stt/ older than 23 h 30 min.
   const cutoff = new Date((deps.now?.() ?? new Date()).getTime() - AUDIO_MAX_AGE_MS);
   let sttDeleted = 0;
@@ -89,14 +118,6 @@ export async function runAudioSweep(deps: {
   }
   deleted += sttDeleted;
 
-  // The voice_practice flag needs a recent ok sweep (CO-14): a failed or capped run is not ok.
-  await deps.data.withSystemTx({ ...request, reason: 'audio sweep health' }, (tx) =>
-    recordSystemCheck(
-      tx,
-      'audio_sweep',
-      failed === 0 && !more,
-      failed > 0 ? 'delete_failed' : more ? 'backlog' : null,
-    ),
-  );
+  await recordHealth(deps.data, request, failed, more);
   return { deleted, failed, more };
 }

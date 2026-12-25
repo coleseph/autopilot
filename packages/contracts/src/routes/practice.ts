@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 
 /**
  * Interview practice (T-602, docs/design/T-602.md section 8). A session is one question answered
@@ -78,7 +78,7 @@ export const practiceCreate = defineContract({
   path: '/v1/practice/sessions',
   body: strict({ questionKey: QuestionKey, mode: PracticeMode }),
   response: PracticeSessionView,
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 export const practiceAnswer = defineContract({
@@ -101,7 +101,7 @@ export const practiceAnswer = defineContract({
       });
   }),
   response: PracticeSessionView,
-  auth: owner('sessionId'),
+  auth: withMobile(owner('sessionId')),
 });
 
 export const practiceGet = defineContract({
@@ -110,7 +110,7 @@ export const practiceGet = defineContract({
   path: '/v1/practice/sessions/:sessionId',
   params: strict({ sessionId: Id }),
   response: PracticeSessionView,
-  auth: owner('sessionId'),
+  auth: withMobile(owner('sessionId')),
 });
 
 export const practiceDelete = defineContract({
@@ -119,7 +119,7 @@ export const practiceDelete = defineContract({
   path: '/v1/practice/sessions/:sessionId',
   params: strict({ sessionId: Id }),
   response: z.object({ ok: z.literal(true) }),
-  auth: owner('sessionId'),
+  auth: withMobile(owner('sessionId')),
 });
 
 export const practiceQueue = defineContract({
@@ -136,7 +136,7 @@ export const practiceQueue = defineContract({
       }),
     ),
   }),
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 /** What the practice screen needs before it offers the microphone (AC 4, AC 5). */
@@ -155,7 +155,7 @@ export const practiceVoiceStatus = defineContract({
   method: 'GET',
   path: '/v1/practice/voice',
   response: VoiceStatus,
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });
 
 export const practiceVoiceConsent = defineContract({
@@ -164,5 +164,5 @@ export const practiceVoiceConsent = defineContract({
   path: '/v1/practice/voice/consent',
   body: strict({ granted: z.boolean() }),
   response: VoiceStatus,
-  auth: AUTH_WEB,
+  auth: withMobile(AUTH_WEB),
 });

@@ -20,6 +20,7 @@ import {
   type TestDatabase,
 } from './__tests__/db.js';
 
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 const pgCode = (err: unknown) => (err as { cause?: { code?: string } }).cause?.code;
 
 describe.skipIf(DATABASE_URL === undefined)('CO-16 support clears a posting flag', () => {
@@ -40,13 +41,14 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 support clears a posting flag
       [title, JSON.stringify(TEST_TERMS_FLAGS)],
     );
     const id = rows[0]?.id as string;
-    await worker.withSystemTx({ scope: 'discovery', reason: 'test', traceId: randomUUID() }, (tx) =>
-      applyAutoFlag(tx, id, 'h1', ['payment_request']),
+    await worker.withSystemTx(
+      { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
+      (tx) => applyAutoFlag(tx, id, 'h1', ['payment_request']),
     );
     return id;
   }
   const clear = (job: string, ticket = 'SUP-1', reason = 'not_scam', who = staff) =>
-    withSupportTx(db(), { staffId: who, traceId: 'trace-posting-clear' }, (tx) =>
+    withSupportTx(db(), { staffId: who, traceId: testTraceOrigin().traceId }, (tx) =>
       tx.clearPostingFlag(job, ticket, reason),
     );
   const row = async (job: string) =>
@@ -142,8 +144,9 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 support clears a posting flag
   it('lets an admin clear too, and an edited posting is flagged again afterwards', async () => {
     const j = await flagged('Admin clear');
     await expect(clear(j, 'SUP-4', 'false_signal', admin)).resolves.toBe(true);
-    await worker.withSystemTx({ scope: 'discovery', reason: 'test', traceId: randomUUID() }, (tx) =>
-      applyAutoFlag(tx, j, 'h2', ['off_platform_contact']),
+    await worker.withSystemTx(
+      { scope: 'discovery', reason: 'test', trace: testTraceOrigin() },
+      (tx) => applyAutoFlag(tx, j, 'h2', ['off_platform_contact']),
     );
     expect((await row(j))?.auto_cleared_at).toBeNull();
   });
@@ -183,5 +186,27 @@ describe.skipIf(DATABASE_URL === undefined)('CO-16 support clears a posting flag
     const left = jobs[jobs.findIndex((_, i) => results[i]?.status === 'rejected')] as string;
     expect((await row(left))?.auto_cleared_at).toBeNull();
     await expect(clear(left, 'SUP-RL', 'not_scam', staff)).resolves.toBe(true);
+  });
+
+  it('the user-less audit policy needs its own gate: the migrator cannot insert the row without it (CO-16 follow-up)', async () => {
+    const insert = `INSERT INTO audit_events (user_id, actor, action, target_type, target_id, reason)
+      VALUES (NULL, 'support:${staff}', 'support.posting_flag_clear', 'job', 'x', 'r')`;
+    const attempt = async (open: boolean): Promise<string | null> => {
+      const c = await tdb.pool.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query('SET LOCAL ROLE autopilot_migrator');
+        if (open) await c.query("SELECT set_config('app.posting_clear', 'on', true)");
+        await c.query(insert);
+        return null;
+      } catch (e) {
+        return (e as Error).message;
+      } finally {
+        await c.query('ROLLBACK');
+        c.release();
+      }
+    };
+    expect(await attempt(false)).toContain('row-level security'); // the policy refuses it
+    expect(await attempt(true)).toBeNull(); // only a function that opens the gate can write it
   });
 });

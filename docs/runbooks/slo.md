@@ -94,7 +94,22 @@ Every alarm name is `autopilot-<env>-<id>`. Its description links to the line be
   treat it as an incident (`incident-response.md`). Our own origin or `inline` right after a deploy
   is a regression in the nonce or the new script: roll back. `browser-extension` blocks come from
   visitors' own extensions and are noise; one extension can raise the alarm on its own, so look at
-  the blocked column before paging anyone.
+  the blocked column before paging anyone. The route is public, so anyone can post forged
+  reports from many addresses and trip this alarm: check the directive mix and the blocked origins
+  against what a real violation would look like before acting.
+- `web-error-rate`: the web server answered 5% or more of its requests with an error in each of
+  three 5-minute periods (`web.request.errors` over `web.requests`; fewer than 20 requests a period
+  counts as 0). Each failure is one `web_request_error` log line in the web log group with the
+  route, the route type, the error class, the trace id and the digest. The digest is the reference
+  the person sees on the error page, so a support ticket with a reference is found by searching the
+  log group for it. A single route points at a deploy: roll back. An `ApiError` class on many routes
+  points at the API: look at `api-latency-standard` and the API's own 5xx before touching the web.
+  The line never holds the error message, so a cause that needs the message is found in the API's
+  log by the trace id.
+- `alb-target-5xx`: the web or API targets answered 10 or more requests with 5xx in each of 2
+  periods of 5 minutes (the load balancer's `HTTPCode_Target_5XX_Count`; `alb-5xx` counts only the
+  5xx the balancer makes itself). Split by target group in the console to see which service, then
+  go to `web-error-rate` or the API availability burn alarms.
 - `api-latency-standard`: the p95 of standard API routes is over 800 ms in 3 of 5 minutes. Check
   dashboard row 2 (p95 by route) for the slow route, then the database (`db-hot-paths.md`).
 - `api-latency-llm`: the p95 of model routes is over 20 s in 3 of 5 minutes. Check the provider

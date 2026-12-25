@@ -10,6 +10,7 @@
  */
 import { createHmac } from 'node:crypto';
 import { parseAssertionKeys, type AssertionKey } from './client-assertion-keys.js';
+import { validTraceparent } from './trace.js';
 import {
   CLIENT_ASSERTION_HEADER,
   CLIENT_ASSERTION_MAX_UA_BYTES,
@@ -68,8 +69,13 @@ export function signerFor(
   const hops = Math.max(1, Number(env.WEB_TRUST_PROXY_HOPS ?? '1') || 1);
   const ip = visitorAddress(headers, hops);
   const ua = headers.get('user-agent') ?? '';
+  // T-817: the request's trace id (minted by the proxy) goes to the API on every call.
+  const traceparent = validTraceparent(headers.get('traceparent'));
   return (method, path) => {
     const value = signClientAssertion({ keys, ip, ua, method, path });
-    return value === null ? {} : { [CLIENT_ASSERTION_HEADER]: value };
+    return {
+      ...(value === null ? {} : { [CLIENT_ASSERTION_HEADER]: value }),
+      ...(traceparent === undefined ? {} : { traceparent }),
+    };
   };
 }

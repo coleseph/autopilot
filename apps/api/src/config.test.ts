@@ -56,6 +56,7 @@ const PROD_ENV: Record<string, string | undefined> = {
   ENV: 'prod',
   AUTOPILOT_ENV: 'prod',
   AUTH_SIGNING_KEY_PEM: undefined,
+  MOBILE_REDIRECT_URIS: 'none',
 };
 
 function issues(env: Record<string, string | undefined>): { path: string; message: string }[] {
@@ -87,6 +88,26 @@ describe('loadBootConfig (T-701)', () => {
       'ENV',
     ]);
     expect(paths({ ...PROD_ENV, AUTH_SIGNING_KEY_PEM: PEM })).toContain('AUTH_SIGNING_KEY_PEM');
+  });
+
+  it('T-902: prod must name its app links or say none, and none keeps mobile pairing off', () => {
+    const kms = { ...PROD_ENV, AUTH_SIGNING_KMS_KEY_ID: 'alias/autopilot/prod/token' };
+    expect(paths({ ...kms, MOBILE_REDIRECT_URIS: undefined })).toContain('MOBILE_REDIRECT_URIS');
+    expect(paths({ ...kms, MOBILE_REDIRECT_URIS: '' })).toContain('MOBILE_REDIRECT_URIS');
+    expect(paths(kms)).not.toContain('MOBILE_REDIRECT_URIS');
+    expect(
+      loadBootConfig({ ...STAGING_ENV, MOBILE_REDIRECT_URIS: 'none' }).MOBILE_REDIRECT_URIS,
+    ).toEqual([]);
+    expect(
+      loadBootConfig({
+        ...STAGING_ENV,
+        MOBILE_REDIRECT_URIS: 'https://app.example.test/m/callback',
+      }).MOBILE_REDIRECT_URIS,
+    ).toEqual(['https://app.example.test/m/callback']);
+    // Staging may leave it unset (off), as before.
+    expect(paths({ ...STAGING_ENV, MOBILE_REDIRECT_URIS: undefined })).not.toContain(
+      'MOBILE_REDIRECT_URIS',
+    );
   });
 
   it.each(['DATABASE_URL', 'API_ORIGIN', 'AUTH_GRANT_KEY', 'AUTH_COUNTER_KEY'])(

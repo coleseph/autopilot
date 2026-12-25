@@ -245,6 +245,11 @@ The only module that touches tokens. PKCE verifier and `state` made with the pla
 - [ ] After a reinstall the old token is not reused
 - [ ] A 429 or a network error during refresh or session lookup waits and retries; only a definite refusal signs the person out
 
+**Security acceptance (T-940)**
+
+- [ ] A refresh is refused without a valid DPoP proof from this phone's hardware key, and a reused refresh token revokes the pairing [TM-APP-04, AB-19]
+- [ ] Sign-in uses the system browser with PKCE and state from the platform random source; no WebView [TM-APP-05, TM-APP-15]
+
 **Tests:** State-machine unit tests including crash points; Integration against the real API auth module with the fake provider; Maestro sign-in flow on both platforms.
 
 **Files:** `apps/mobile/src/session/**`
@@ -264,6 +269,12 @@ Opus writes the rules in docs/design/T-911.md, mapped to OWASP MASVS; Sonnet bui
 - [ ] An S3 value shown on screen clears after 2 minutes or when the app goes to the background
 - [ ] Release builds refuse cleartext HTTP
 - [ ] A lint rule stops screens from importing storage or clipboard modules directly
+
+**Security acceptance (T-940)**
+
+- [ ] The T-911 emulator test finds no S1, S2 or S3 value on disk, in a backup or in the app-switcher snapshot [TM-APP-02, TM-APP-03]
+- [ ] S3 values re-mask after 2 minutes and on background; capture is blocked or masked while one shows [TM-APP-01, AB-18]
+- [ ] A CI check reads the built prod manifest and Info.plist: no cleartext, system CAs only, allowBackup false [TM-APP-07]
 
 **Tests:** Unit tests per helper; Emulator test that inspects app storage; Lint rule self-test.
 
@@ -323,6 +334,10 @@ A bad mobile build cannot be recalled, only refused. Copy the extension's switch
 - [ ] Calls with no version are refused once a minimum is set
 - [ ] The flag is written only through the migrator-owned function
 
+**Security acceptance (T-940)**
+
+- [ ] Raising mobile.min_version refuses older builds with a 426, and a call with no version is refused once a minimum is set [TM-APP-14, TM-MRL-02]
+
 **Tests:** Unit and integration tests mirrored from the extension gate.
 
 **Files:** `apps/api/src/auth/*`, `packages/db/src/switches.ts`, `apps/workers/src/ops/switch.ts`, `docs/runbooks/incident-response.md`
@@ -341,6 +356,10 @@ Web links (`/review/<id>`, `/applications/<id>`, `/interviews/<id>/prep`, `/`, s
 - [ ] Every path in the notification kinds resolves to a screen (test reads `kinds.ts`)
 - [ ] A crafted link cannot trigger a write, only open a screen
 - [ ] Links work from a cold start on both platforms
+
+**Security acceptance (T-940)**
+
+- [ ] A table test shows no link can trigger a write; ids are validated as UUIDs before navigation [TM-APP-06]
 
 **Tests:** Table-driven unit tests; Maestro deep-link flow.
 
@@ -755,6 +774,11 @@ Extend T-717 as ADR-0029 point 5 sets out: a `provider` column on `push_subscrip
 - [ ] Revoking a pairing or signing out stops pushes to that phone at once
 - [ ] The body tripwire tests cover both new senders: no job, company or person named
 
+**Security acceptance (T-940)**
+
+- [ ] Payload tests: only a loc-key, the kind and the notification id leave us; device tokens are sealed and looked up by keyed hash [TM-PSH-01, TM-PSH-02]
+- [ ] Every revoke path deletes the push row in the same transaction; the claim function is executable only by the register route's role [TM-PSH-03]
+
 **Tests:** Sender contract tests against fake APNs and FCM; Worker integration tests; Migration tests on real logins.
 
 **Files:** `docs/design/T-934.md`, `packages/db/src/schema/platform.ts`, `apps/workers/src/notify/*`, `apps/api/src/notifications/*`, `packages/contracts/src/notifications.ts`, `infra/src/**`
@@ -860,6 +884,11 @@ Opus designs and Sonnet builds `mobile-release.yml`: native release builds on Gi
 - [ ] Workflow passes zizmor and pinned-action checks, and pull requests from forks cannot reach secrets
 - [ ] A dry run works before any store account exists
 
+**Security acceptance (T-940)**
+
+- [ ] zizmor and Checkov pass on mobile-release.yml; the build job holds no secret and the signing job runs no project code [TM-MRL-01]
+- [ ] A release needs a protected mobile-v* tag on green main and two separate approvals; store credentials are scoped as in T-939 section 8 [TM-MRL-02, TM-MRL-03, AB-20]
+
 **Tests:** Workflow lint; Dry-run job in CI.
 
 **Files:** `docs/design/T-939.md`, `.github/workflows/mobile-release.yml`, `docs/runbooks/mobile-release.md`, `apps/mobile/app.config.ts`
@@ -935,6 +964,10 @@ Go or no-go with evidence, like T-510: parity file at 100% with no open row, MAS
 - [ ] The gate is computed by a script from repo evidence and blocks promotion while NO-GO
 - [ ] An independent read of auth, storage and push code finds no open High or Critical issue
 - [ ] Each cole-only step has a link and an exact instruction
+
+**Security acceptance (T-940)**
+
+- [ ] Every MASVS control in docs/security/masvs-map.md has evidence from the built app, and every threat owned only by mobile items is re-reviewed [TM-MRL-03]
 
 **Tests:** Gate script tests.
 

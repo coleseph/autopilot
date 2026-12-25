@@ -20,11 +20,22 @@ import {
   type MetricsHandle,
 } from '@autopilot/observability';
 import { captureLogs } from '@autopilot/observability/testing';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it as vitestIt,
+} from 'vitest';
 import { countedRun } from './define.js';
 import { drainOutboxOnce, type OutboxHandlers } from './dispatcher.js';
 import { createScheduler, type SchedulerLog } from './scheduled.js';
 
+import { originIt } from '@autopilot/observability/testing';
+
+const it = originIt(vitestIt);
 type Doc = Record<string, unknown>;
 const JOB = 'privacy.retention_purge' as const;
 const TOPIC = 'workflow.ghost_timer' as const;

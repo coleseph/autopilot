@@ -3,6 +3,7 @@
  * agent type per UTC day, never while a run of that type is running (unless that run is stale),
  * and only for the requesting user (RLS).
  */
+import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AGENT_RUN_STALE_MS, agentRunKey, requestAgentRun } from './agent-run-request.js';
@@ -22,10 +23,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 requestAgentRun', () => {
   const a = randomUUID();
   const b = randomUUID();
   const day1 = new Date('2026-12-19T10:00:00Z');
+  const origin = testTraceOrigin();
   const req = (now: Date) => ({
     agentType: 'outreach' as const,
     now,
-    traceId: 'trace-1',
+    trace: origin,
   });
 
   beforeAll(async () => {
@@ -59,6 +61,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 requestAgentRun', () => {
           userId: a,
           agentType: 'outreach',
           requestedAtMs: day1.getTime(),
+          trace: origin.carrier,
         },
       },
     ]);
@@ -72,7 +75,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-604 requestAgentRun', () => {
         target_type: 'agent_run',
         target_id: agentRunKey(a, 'outreach', day1),
         reason: 'user_request',
-        trace_id: 'trace-1',
+        trace_id: origin.traceId,
       },
     ]);
   });

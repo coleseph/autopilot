@@ -1,4 +1,4 @@
-"""Writes the generated half of docs/plan/mobile: 03_PARITY.md, 04_ROADMAP.md, 05_DISPATCH.md and items.json.
+"""Writes the generated half of docs/plan/mobile: 03_PARITY.md, mobile-routes.json, 04_ROADMAP.md, 05_DISPATCH.md and items.json.
 usage: python3 -B gen_mobile.py [n_opus n_sonnet]   (default 3 5)
 
 Fails if the parity file misses a web page, server action or API route that apps/web uses today.
@@ -12,6 +12,10 @@ ROOT = OUT.parents[2]
 sys.path.insert(0, str(HERE))
 from items_mobile import I  # noqa: E402
 from parity import P, WEB_ONLY_ROUTES  # noqa: E402
+
+# Security acceptance lines for T-9xx items live in the security register (docs/security/register/item_security.py);
+# TM-* and AB-* ids point to docs/security/threat-model.md and abuse-cases.md.
+SEC = runpy.run_path(str(ROOT / "docs/security/register/item_security.py"))["SEC"]
 
 NO, NS = (sys.argv[1], sys.argv[2]) if len(sys.argv) > 2 else ("3", "5")
 PHASES = {0: "M0 — Foundations", 1: "M1 — Session and shell", 2: "M2 — The core journey", 3: "M3 — The rest of web",
@@ -87,6 +91,9 @@ for r in mob:
 o += ["\n## Routes web calls that stay web-only\n", "| Route | Why |", "|---|---|"]
 o += [f"| `{k}` | {v[0].upper() + v[1:]} |" for k, v in WEB_ONLY_ROUTES.items()]
 (OUT / "03_PARITY.md").write_text("\n".join(o) + "\n")
+# The API test apps/api/test/mobile-routes.test.ts reads this list: the contracts' mobile routes must equal it (T-906).
+(OUT / "mobile-routes.json").write_text(json.dumps(
+    {"generatedBy": "docs/plan/mobile/tools/gen_mobile.py", "mobile": sorted({x for r in mob for x in r["routes"]})}, indent=1) + "\n")
 
 # ---------------------------------------------------------------- roadmap
 memo = {}
@@ -145,6 +152,9 @@ for w, name in PHASES.items():
             o.append("**Parity rows:** " + "; ".join(r["feature"] for r in P if r["item"] == i["id"]) + ".\n")
         o.append("**Acceptance**\n")
         o += [f"- [ ] {x}" for x in i["acc"]]
+        if SEC.get(i["id"]):
+            o.append("\n**Security acceptance (T-940)**\n")
+            o += [f"- [ ] {x}" for x in SEC[i["id"]]]
         if i["tests"]:
             o.append("\n**Tests:** " + "; ".join(i["tests"]) + ".")
         elif i["screen"]:

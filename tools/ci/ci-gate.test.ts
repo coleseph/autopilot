@@ -24,6 +24,14 @@ const ciOkNeeds = (): string[] => {
     .filter((s) => s !== '');
 };
 
+describe('limits compared with the base (T-809)', () => {
+  it('reads them from the main that was merged into the checkout, not from one that moved on', () => {
+    expect(ci.match(/--base "HEAD\^1"/gu)).toHaveLength(2);
+    expect(ci).toContain('base="HEAD^1"');
+    expect(ci).not.toMatch(/origin\/\$\{?BASE_REF/u);
+  });
+});
+
 describe('ci-ok needs list', () => {
   it('pins the exact set of gate jobs, browser tests, system journey and infra included', () => {
     expect([...ciOkNeeds()].sort()).toEqual(
@@ -31,6 +39,7 @@ describe('ci-ok needs list', () => {
         'install',
         'typecheck',
         'lint',
+        'test-lock',
         'unit',
         'integration',
         'coverage',
@@ -44,6 +53,7 @@ describe('ci-ok needs list', () => {
         'authz-matrix',
         'fixtures-e2e',
         'system',
+        'mutation',
         'infra',
         'mobile-changes',
         'mobile-test',
@@ -67,6 +77,38 @@ describe('ci-ok needs list', () => {
     const system = read('.github/workflows/system.yml');
     expect(system).toMatch(/\non:\n {2}workflow_call:/u);
     expect(system).not.toMatch(/\n {2}pull_request:/u);
+  });
+
+  it('calls mutation testing as a reusable workflow whose gate job passes when no module changed (T-816 AC 3)', () => {
+    expect(ci).toMatch(/\n {2}mutation:\n {4}uses: \.\/\.github\/workflows\/mutation\.yml/u);
+    const mutation = read('.github/workflows/mutation.yml');
+    expect(mutation).toMatch(/\non:\n {2}workflow_call:/u);
+    expect(mutation).not.toMatch(/\n {2}pull_request:/u);
+    const gate = mutation.slice(
+      mutation.indexOf('\n  mutation:\n'),
+      mutation.indexOf('\n  report:\n'),
+    );
+    expect(gate).toContain('if: ${{ always() }}');
+    expect(gate).toContain('test "$SELECT" = success');
+    expect(gate).toContain('test "$RESULT" = success || test "$RESULT" = skipped');
+    // Each changed module runs as its own matrix job with a 10-minute budget.
+    expect(mutation).toContain('run.ts --changed "$BASE" --list');
+    expect(mutation).toMatch(/budget 10 minutes\)\n {8}timeout-minutes: 10\n/u);
+  });
+
+  it('runs the mutation floor ratchet on PRs, with the override label read live (T-816)', () => {
+    const mutation = read('.github/workflows/mutation.yml');
+    const select = mutation.slice(
+      mutation.indexOf('\n  select:\n'),
+      mutation.indexOf('\n  module:\n'),
+    );
+    expect(select).toContain('pull-requests: read');
+    expect(select).toContain("if: ${{ github.event_name == 'pull_request' }}");
+    expect(select).toContain("grep -qx 'mutation-floor-override'");
+    expect(select).toContain('tools/mutation/run.ts --ratchet "$BASE"');
+    const start = ci.indexOf('\n  mutation:\n');
+    const caller = ci.slice(start, ci.indexOf('\n  infra:\n', start));
+    expect(caller).toContain('pull-requests: read');
   });
 
   it('always runs the infra job and skips only its steps when nothing under infra changed', () => {
@@ -131,6 +173,7 @@ describe('scheduled workflows report failures', () => {
   for (const [file, job] of [
     ['.github/workflows/system.yml', 'system'],
     ['.github/workflows/nightly-load.yml', 'load'],
+    ['.github/workflows/mutation.yml', 'mutation'],
   ] as const) {
     it(`${file} opens or closes one issue from a report job`, () => {
       const text = read(file);

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract } from '../route';
+import { defineContract, withMobile } from '../route';
 
 /**
  * Report a posting (CO-16 part 1, TM-DSC-02). The reason is a closed list and the note is plain
@@ -35,6 +35,6 @@ export const postingsReport = defineContract({
     /** False when this user had already reported the posting (the call is idempotent). */
     created: z.boolean(),
   }),
-  auth: { kind: 'owner', audiences: ['web'], resource: 'job', idParam: 'jobId' },
+  auth: withMobile({ kind: 'owner', audiences: ['web'], resource: 'job', idParam: 'jobId' }),
   rateLimit: 'report',
 });

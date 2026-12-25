@@ -58,7 +58,7 @@ import {
   isLlmError,
   type Gateway,
 } from '@autopilot/llm-gateway';
-import { currentTraceId, withSpan } from '@autopilot/observability';
+import { currentOrigin, withSpan } from '@autopilot/observability';
 import { draftCompanyBrief, type BriefOutcome } from './brief.js';
 import { uuidv5 } from './ids.js';
 
@@ -343,7 +343,7 @@ async function save(
       },
       packVersion: PREP_PACK_VERSION,
     });
-    await auditPrepPack(tx, req.userId, packId, status, currentTraceId() ?? null);
+    await auditPrepPack(tx, req.userId, packId, status, currentOrigin().traceId);
     return { packId, status, gaps: gaps.length };
   });
 }
