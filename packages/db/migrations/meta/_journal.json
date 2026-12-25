@@ -652,6 +652,13 @@
       "when": 1798169072672,
       "tag": "0096_t934_native_push",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798180000000,
+      "tag": "0097_t914_mobile_min_version",
+      "breakpoints": true
     }
   ]
 }

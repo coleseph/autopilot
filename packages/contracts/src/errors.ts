@@ -99,6 +99,20 @@ export function compareExtensionVersions(a: string, b: string): number {
 }
 
 /**
+ * Headers the phone app sends on every API call: its own build version and its platform (T-914).
+ * The server refuses a phone build below the minimum an operator set for that platform
+ * (`mobile.min_version.<platform>`), with 426 `upgrade_required`. Like the extension's, this is the
+ * client's claim: it retires store builds, it does not stop a forged client (pairing revocation does).
+ */
+export const MOBILE_VERSION_HEADER = 'x-autopilot-app-version';
+export const MOBILE_PLATFORM_HEADER = 'x-autopilot-app-platform';
+export const MOBILE_PLATFORMS = ['ios', 'android'] as const;
+export type MobilePlatform = (typeof MOBILE_PLATFORMS)[number];
+export function isMobilePlatform(v: unknown): v is MobilePlatform {
+  return typeof v === 'string' && (MOBILE_PLATFORMS as readonly string[]).includes(v);
+}
+
+/**
  * Every `code` a warn-level security event may log (T-805 follow-up): the API error codes plus the
  * denials that never reach a client as their own code. A closed set, so the logger can keep the
  * field without trusting free text.

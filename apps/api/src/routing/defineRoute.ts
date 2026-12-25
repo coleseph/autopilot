@@ -3,6 +3,8 @@ import {
   clientBucket,
   DEFAULT_BODY_LIMIT_BYTES,
   EXTENSION_VERSION_HEADER,
+  MOBILE_PLATFORM_HEADER,
+  MOBILE_VERSION_HEADER,
   MOBILE_PROOF_HEADER,
   MOBILE_PROOF_PATHS,
   EXTERNAL_BEARER_PATHS,
@@ -61,6 +63,9 @@ export interface HandlerContext<C extends RouteContract> {
   userAgent: string;
   /** The browser extension's claimed version header (T-510 CO-8), or undefined. */
   extensionVersion: string | undefined;
+  /** The phone app's claimed build version and platform headers (T-914), or undefined. */
+  appVersion: string | undefined;
+  appPlatform: string | undefined;
   /** The mobile refresh proof header, only on MOBILE_PROOF_PATHS (T-901 T2b); undefined elsewhere. */
   mobileProof: string | undefined;
   /**
@@ -202,6 +207,8 @@ export function defineRoute<const C extends RouteContract>(
       cookies: parseCookies(req.headers.cookie),
       userAgent: req.client.ua,
       extensionVersion: singleHeader(req.headers[EXTENSION_VERSION_HEADER]),
+      appVersion: singleHeader(req.headers[MOBILE_VERSION_HEADER]),
+      appPlatform: singleHeader(req.headers[MOBILE_PLATFORM_HEADER]),
       mobileProof: (MOBILE_PROOF_PATHS as readonly string[]).includes(contract.path)
         ? singleHeader(req.headers[MOBILE_PROOF_HEADER])
         : undefined,
