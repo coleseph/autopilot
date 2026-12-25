@@ -6422,7 +6422,7 @@
     "Observability/Slo/SloAlarms/mobile-crash-free-ios/Resource": "AWS::CloudWatch::Alarm 9d5d37ea6a10c963",
     "Observability/Slo/SloAlarms/mobile-crash-loop-android/Resource": "AWS::CloudWatch::Alarm a46c3265457b8054",
     "Observability/Slo/SloAlarms/mobile-crash-loop-ios/Resource": "AWS::CloudWatch::Alarm ef1993ec33e9c202",
-    "Storage/MobileSymbols/Policy/Resource": "AWS::S3::BucketPolicy 599c444c693ed571",
+    "Storage/MobileSymbols/Policy/Resource": "AWS::S3::BucketPolicy b4aafc41220eaf24",
     "Storage/MobileSymbols/Resource": "AWS::S3::Bucket 4d09d49c4b29d193"
   }
 }

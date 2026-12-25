@@ -17,7 +17,8 @@ export const deployRoleName = (env: string): string => `autopilot-${env}-github-
 export const mobileSymbolsBucketName = (env: string, account: string): string =>
   `autopilot-${env}-mobile-symbols-${account}`;
 /** The phone release workflow's role (T-936 D7), separate from the deploy role. */
+export const MOBILE_RELEASE_ENVIRONMENT = (env: string): string => `mobile-release-${env}`;
 export const mobileSymbolsUploadRoleName = (env: string): string =>
-  `autopilot-${env}-mobile-symbols-upload`;
+  `autopilot-${env}-mobile-symbols`;
 /** The only prefix the upload role may write under: `symbols/<buildId>/...`. */
 export const MOBILE_SYMBOLS_PREFIX = 'symbols/';

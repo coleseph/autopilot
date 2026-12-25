@@ -10,6 +10,7 @@ import {
   migrateFamily,
   migrateLogGroupName,
   MOBILE_SYMBOLS_PREFIX,
+  MOBILE_RELEASE_ENVIRONMENT,
   mobileSymbolsBucketName,
   mobileSymbolsUploadRoleName,
   platformStackName,
@@ -30,12 +31,20 @@ const GITHUB_OIDC_HOST = 'token.actions.githubusercontent.com';
 
 /** OIDC `sub` for a deploy job in `environment` running on refs/heads/main. */
 /**
- * OIDC `sub` pattern for the phone release workflow (T-939) in `environment`: only a release tag
- * (`mobile-v<semver>`). The environment's deployment rule limits which tags may use it, and the
- * tag ruleset limits who may push one (docs/runbooks/mobile-health.md).
+ * OIDC `sub` pattern for the phone release workflow (T-939) of one environment: only a job in the
+ * `mobile-release-<env>` GitHub environment, on a `mobile-v*` tag. The repository's subject template
+ * is [repo, context, ref] (docs/runbooks/infra.md), so the tag is part of `sub` and the match is a
+ * pattern. The trust also pins the GitHub-specific claims STS validates (IAM "Available keys for
+ * OIDC federation"): `environment` exactly, and `job_workflow_ref` to the release workflow at a
+ * release tag. One environment per account: a dev release cannot write prod.
  */
 export function symbolsUploadSubject(environment: string): string {
-  return `repo:${GITHUB_REPO}:environment:${environment}:ref:refs/tags/mobile-v*`;
+  return `repo:${GITHUB_REPO}:environment:${MOBILE_RELEASE_ENVIRONMENT(environment)}:ref:refs/tags/mobile-v*`;
+}
+
+/** The workflow file at a release tag, as the `job_workflow_ref` claim names it. */
+export function symbolsUploadWorkflowRef(): string {
+  return `${GITHUB_REPO}/.github/workflows/mobile-release.yml@refs/tags/mobile-v*`;
 }
 
 export function deploySubject(environment: string): string {
@@ -104,8 +113,14 @@ export class CiStack extends Stack {
       description: `GitHub Actions (${GITHUB_REPO}, environment ${config.name}) uploads phone release symbols`,
       maxSessionDuration: Duration.hours(1),
       assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
-        StringEquals: { [`${GITHUB_OIDC_HOST}:aud`]: 'sts.amazonaws.com' },
-        StringLike: { [`${GITHUB_OIDC_HOST}:sub`]: symbolsUploadSubject(config.name) },
+        StringEquals: {
+          [`${GITHUB_OIDC_HOST}:aud`]: 'sts.amazonaws.com',
+          [`${GITHUB_OIDC_HOST}:environment`]: MOBILE_RELEASE_ENVIRONMENT(config.name),
+        },
+        StringLike: {
+          [`${GITHUB_OIDC_HOST}:sub`]: symbolsUploadSubject(config.name),
+          [`${GITHUB_OIDC_HOST}:job_workflow_ref`]: symbolsUploadWorkflowRef(),
+        },
       }),
     });
     this.grantSymbolsUpload(config.name);

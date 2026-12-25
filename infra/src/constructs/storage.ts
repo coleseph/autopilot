@@ -4,7 +4,7 @@ import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { RETENTION, type EnvConfig } from '../config.js';
-import { mobileSymbolsBucketName } from '../names.js';
+import { mobileSymbolsBucketName, mobileSymbolsUploadRoleName } from '../names.js';
 
 /** Tag on every practice-audio object (T-602 design section 3); the lifecycle rules key on it. */
 export const AUDIO_RETENTION_TAG = { key: 'retention', value: '24h' } as const;
@@ -413,6 +413,22 @@ export class Storage extends Construct {
         },
       ],
     });
+    // Only the release workflow's role may write a symbol file, whatever any IAM policy says.
+    const account = Stack.of(this).account || Aws.ACCOUNT_ID;
+    this.mobileSymbols.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'DenyPutExceptReleaseRole',
+        effect: iam.Effect.DENY,
+        principals: [new iam.AnyPrincipal()],
+        actions: ['s3:PutObject'],
+        resources: [this.mobileSymbols.arnForObjects('*')],
+        conditions: {
+          ArnNotEquals: {
+            'aws:PrincipalArn': `arn:aws:iam::${account}:role/${mobileSymbolsUploadRoleName(props.envName)}`,
+          },
+        },
+      }),
+    );
     this.practiceAudio = kmsBucket('PracticeAudio', 'practice-audio', [
       {
         id: 'expire-practice-audio',

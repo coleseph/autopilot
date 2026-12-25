@@ -246,9 +246,11 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
               "Condition": {
                 "StringEquals": {
                   "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                  "token.actions.githubusercontent.com:environment": "mobile-release-dev",
                 },
                 "StringLike": {
-                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:dev:ref:refs/tags/mobile-v*",
+                  "token.actions.githubusercontent.com:job_workflow_ref": "coleseph/autopilot/.github/workflows/mobile-release.yml@refs/tags/mobile-v*",
+                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:mobile-release-dev:ref:refs/tags/mobile-v*",
                 },
               },
               "Effect": "Allow",
@@ -263,7 +265,7 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
         },
         "Description": "GitHub Actions (coleseph/autopilot, environment dev) uploads phone release symbols",
         "MaxSessionDuration": 3600,
-        "RoleName": "autopilot-dev-mobile-symbols-upload",
+        "RoleName": "autopilot-dev-mobile-symbols",
         "Tags": [
           {
             "Key": "app",
@@ -14219,6 +14221,33 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 },
               ],
             },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnNotEquals": {
+                  "aws:PrincipalArn": "arn:aws:iam::111111111111:role/autopilot-dev-mobile-symbols",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageMobileSymbolsE27761A4",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "DenyPutExceptReleaseRole",
+            },
           ],
           "Version": "2012-10-17",
         },
@@ -15201,9 +15230,11 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
               "Condition": {
                 "StringEquals": {
                   "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                  "token.actions.githubusercontent.com:environment": "mobile-release-prod",
                 },
                 "StringLike": {
-                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:prod:ref:refs/tags/mobile-v*",
+                  "token.actions.githubusercontent.com:job_workflow_ref": "coleseph/autopilot/.github/workflows/mobile-release.yml@refs/tags/mobile-v*",
+                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:mobile-release-prod:ref:refs/tags/mobile-v*",
                 },
               },
               "Effect": "Allow",
@@ -15218,7 +15249,7 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
         },
         "Description": "GitHub Actions (coleseph/autopilot, environment prod) uploads phone release symbols",
         "MaxSessionDuration": 3600,
-        "RoleName": "autopilot-prod-mobile-symbols-upload",
+        "RoleName": "autopilot-prod-mobile-symbols",
         "Tags": [
           {
             "Key": "app",
@@ -29499,6 +29530,33 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                   ],
                 },
               ],
+            },
+            {
+              "Action": "s3:PutObject",
+              "Condition": {
+                "ArnNotEquals": {
+                  "aws:PrincipalArn": "arn:aws:iam::222222222222:role/autopilot-prod-mobile-symbols",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "StorageMobileSymbolsE27761A4",
+                        "Arn",
+                      ],
+                    },
+                    "/*",
+                  ],
+                ],
+              },
+              "Sid": "DenyPutExceptReleaseRole",
             },
           ],
           "Version": "2012-10-17",
