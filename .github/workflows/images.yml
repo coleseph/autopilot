@@ -3,14 +3,15 @@ name: images
 # (CO-17) on an arm64 runner and runs tools/build/image-check.sh on each (non-root, no shell,
 # read-only root, entry starts hardened).
 # Separate from `ci` so a registry outage cannot block unrelated work; it is not part of ci-ok yet.
+# Runs at once when a pull request changes how images are built. For a change to the apps or packages
+# the merge queue starts it on the branch together with the slow tests (slow.yml), not on every push.
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
     paths:
       - 'deploy/**'
       - '.dockerignore'
-      - 'apps/**'
-      - 'packages/**'
       - 'tools/build/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/images.yml'

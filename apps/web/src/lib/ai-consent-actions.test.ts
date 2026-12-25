@@ -60,8 +60,10 @@ describe('AI consent actions (T-924)', () => {
   });
 
   it('says the details changed on a refused version, and a plain failure otherwise', async () => {
-    answer.mockResolvedValueOnce({ ok: false, reason: 'limit_reached' });
+    answer.mockResolvedValueOnce({ ok: true, value: 'stale' });
     expect(await run(() => answerConsentAction(form(good)))).toBe('/onboarding?consent=invalid');
+    answer.mockResolvedValueOnce({ ok: false, reason: 'limit_reached' });
+    expect(await run(() => answerConsentAction(form(good)))).toBe('/onboarding?consent=failed');
     answer.mockResolvedValueOnce({ ok: false, reason: 'unavailable' });
     expect(await run(() => answerConsentAction(form(good)))).toBe('/onboarding?consent=failed');
   });

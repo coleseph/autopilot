@@ -10,6 +10,7 @@
     "expo-constants": "reads the build's baked app config (variant and API origin)",
     "expo-crypto": "the platform secure random source and SHA-256 for PKCE, state and the refresh proof (T-910)",
     "expo-file-system": "the first-run marker in the cache directory, the reinstall check (T-910 section 7); nothing else is written",
+    "expo-haptics": "the three fixed haptic cues, called only from src/ui/haptics.ts (T-907 D9)",
     "expo-linking": "claimed HTTPS link handling for sign-in return (T-907)",
     "expo-local-authentication": "the optional app lock (T-911 R10); used only by src/security/app-lock.ts",
     "expo-router": "file-based navigation",
@@ -21,16 +22,20 @@
     "react-native": "the native runtime, pinned to the version Expo SDK 58 ships",
     "react-native-safe-area-context": "required by expo-router",
     "react-native-screens": "required by expo-router",
+    "react-native-svg": "the icon set: the same path data as web, drawn natively, no icon font (T-907 D11)",
     "zod": "validates what the app reads back from its own secure store (T-911 R2); the same version the contracts use"
   },
   "devDependencies": {
     "@babel/core": "pins the Babel 7 that jest-expo and babel-preset-expo are built for; without it pnpm resolves their auto-installed peer to the root's Babel 8 (StrykerJS, T-816)",
+    "@expo/metro-runtime": "web export for the screenshot layer: Expo's Metro runtime for `expo export --platform web` (T-908; tests only, never shipped)",
     "@react-native/jest-preset": "peer of jest-expo",
     "@testing-library/react-native": "component tests (MD-10)",
     "@types/jest": "Jest globals for TypeScript",
     "@types/react": "React types",
     "jest": "test runner for apps/mobile only (MD-10)",
     "jest-expo": "the supported way to run React Native tests (MD-10)",
+    "react-dom": "web export for the screenshot layers (T-908, and T-907's component gallery); exactly the React version the app pins",
+    "react-native-web": "renders the app and the T-907 component gallery in Chromium for the screenshot layers; tests only, never shipped",
     "react-server-dom-webpack": "peer of jest-expo",
     "test-renderer": "peer of @testing-library/react-native"
   }

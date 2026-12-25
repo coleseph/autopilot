@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   NativePushRegisterBody,
+  NativePushRouteBody,
   NOTIFY_EGRESS_HOSTS,
   NotificationPrefsView,
   parsePushEndpoint,
@@ -165,5 +166,17 @@ describe('native push registration (T-934)', () => {
       'iamcredentials.googleapis.com',
       'sts.googleapis.com',
     ]);
+  });
+
+  it('the route body applies the same rules as the provider union', () => {
+    const apns = { provider: 'apns', token: APNS, apnsEnv: 'sandbox' };
+    expect(NativePushRouteBody.safeParse(apns).success).toBe(true);
+    expect(NativePushRouteBody.safeParse({ provider: 'fcm', token: FCM }).success).toBe(true);
+    expect(NativePushRouteBody.safeParse({ provider: 'apns', token: APNS }).success).toBe(false);
+    expect(
+      NativePushRouteBody.safeParse({ provider: 'fcm', token: FCM, apnsEnv: 'sandbox' }).success,
+    ).toBe(false);
+    expect(NativePushRouteBody.safeParse({ ...apns, pairingId: 'x' }).success).toBe(false);
+    expect(NativePushRouteBody.safeParse({ ...apns, token: 'zz'.repeat(40) }).success).toBe(false);
   });
 });

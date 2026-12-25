@@ -5,6 +5,7 @@
  */
 import type { ReactNode, SVGProps } from 'react';
 import { cx } from './classnames.js';
+import { ICON_SHAPES, type IconName, type IconShape } from './icon-paths.js';
 
 function Icon({
   className,
@@ -33,49 +34,24 @@ function Icon({
 
 type IconProps = SVGProps<SVGSVGElement>;
 
-export const MenuIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M3 5h14M3 10h14M3 15h14" />
-  </Icon>
-);
-export const CloseIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M5 5l10 10M15 5L5 15" />
-  </Icon>
-);
-export const ChevronDownIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M5 8l5 5 5-5" />
-  </Icon>
-);
-export const ChevronLeftIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M12 5l-5 5 5 5" />
-  </Icon>
-);
-export const CheckIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M4 10.5l4 4 8-9" />
-  </Icon>
-);
-export const AlertIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M10 3l8 14H2L10 3zM10 8v4M10 14.5v.01" />
-  </Icon>
-);
-export const InfoIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <circle cx="10" cy="10" r="8" />
-    <path d="M10 9v5M10 6.5v.01" />
-  </Icon>
-);
-export const ExternalIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M8 4H4v12h12v-4M11 3h6v6M17 3l-8 8" />
-  </Icon>
-);
+const shape = (s: IconShape, i: number) =>
+  'd' in s ? <path key={i} d={s.d} /> : <circle key={i} cx={s.cx} cy={s.cy} r={s.r} />;
+
+const make = (name: IconName) =>
+  function NamedIcon(p: IconProps) {
+    return <Icon {...p}>{ICON_SHAPES[name].map(shape)}</Icon>;
+  };
+
+export const MenuIcon = make('menu');
+export const CloseIcon = make('close');
+export const ChevronDownIcon = make('chevronDown');
+export const ChevronLeftIcon = make('chevronLeft');
+export const CheckIcon = make('check');
+export const AlertIcon = make('alert');
+export const InfoIcon = make('info');
+export const ExternalIcon = make('external');
 export const SpinnerIcon = ({ className, ...rest }: IconProps) => (
   <Icon className={cx('ap-icon--spin', className)} {...rest}>
-    <path d="M10 2a8 8 0 1 0 8 8" />
+    {ICON_SHAPES.spinner.map(shape)}
   </Icon>
 );

@@ -31,6 +31,14 @@ const RAW_DB = {
   message:
     'Use @autopilot/db (createDataAccess, withUserTx, withSystemTx); no raw pools or clients.',
 };
+
+// T-908: the web-only stand-ins for native modules (`*.web.ts` under `web-stubs/`, used by the
+// screenshot export only) are reached by Metro's platform resolution and never by path.
+const WEB_STUBS = {
+  group: ['**/web-stubs/**', '**/*.web', '**/*.web.ts'],
+  message:
+    'Web stubs are picked by Metro for the screens export; never import one by path (T-908).',
+};
 // T-102: tenant settings are set only by packages/db/src/tx.ts, transaction-locally.
 const TENANT_GUC = {
   selector:
@@ -219,7 +227,9 @@ export default defineConfig(
       'no-console': 'error',
       'no-restricted-imports': [
         'error',
-        { patterns: [MODEL_SDKS, NO_APPS, RAW_DB, ...mobileImportPatterns()] },
+        {
+          patterns: [MODEL_SDKS, NO_APPS, RAW_DB, WEB_STUBS, ...mobileImportPatterns()],
+        },
       ],
     },
   },
@@ -230,7 +240,7 @@ export default defineConfig(
         'error',
         {
           paths: [MOBILE_TEXT_INPUT_PATH],
-          patterns: [MODEL_SDKS, NO_APPS, RAW_DB, ...mobileImportPatterns()],
+          patterns: [MODEL_SDKS, NO_APPS, RAW_DB, WEB_STUBS, ...mobileImportPatterns()],
         },
       ],
     },
@@ -238,7 +248,9 @@ export default defineConfig(
   {
     // The wrappers themselves, and their tests, which stand in for the native modules.
     files: ['apps/mobile/src/security/**'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS, RAW_DB] }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS, RAW_DB, WEB_STUBS] }],
+    },
   },
   {
     files: ['**/*.test.ts'],

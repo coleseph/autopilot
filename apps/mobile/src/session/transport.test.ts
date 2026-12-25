@@ -88,7 +88,7 @@ describe('T-904 transport contract: the phone bearer transport', () => {
 });
 
 describe('T-910 test 2: one refresh at a time', () => {
-  it('100 concurrent calls with an expired access token make exactly one refresh', async () => {
+  it('100 concurrent calls with an expired access token make exactly one refresh (T-910 AC 1)', async () => {
     const r = await signedIn();
     r.api.expireAccess();
     const opts = await r.session.transport.options();
@@ -132,7 +132,7 @@ describe('T-910 test 2: one refresh at a time', () => {
     expect(new Set(jtis).size).toBe(3);
   });
 
-  it('a transient refusal backs off and keeps the session; it never signs out', async () => {
+  it('a transient refusal backs off and keeps the session; it never signs out (T-910 AC 6)', async () => {
     const r = await signedIn();
     r.api.refreshes(503, 429);
     r.api.expireAccess();
