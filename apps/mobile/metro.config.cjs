@@ -8,10 +8,10 @@ const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
 const isE2e = process.env.APP_VARIANT === 'e2e';
-const E2E_ONLY = /(^|\/)e2e-egress$/;
+const E2E_ONLY = /(^|\/)e2e-egress(\.js)?$/;
 // The fake bearer and its call exist only in the fake-API builds: the e2e variant and the screens export.
 const isFakeApi = isE2e || process.env.EXPO_PUBLIC_FAKE_API === '1';
-const FAKE_ONLY = /(^|\/)fake-transport$/;
+const FAKE_ONLY = /(^|\/)fake-transport(\.js)?$/;
 const upstream = config.resolver.resolveRequest;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
