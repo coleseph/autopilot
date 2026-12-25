@@ -56,7 +56,8 @@ async function setup(): Promise<void> {
     conditions: ['browser'],
     loader: { '.js': 'jsx' },
     alias: {
-      'react-native': requireFromMobile.resolve('react-native-web'),
+      'react-native': `${ROOT}tools/mobile/react-native-shim.mjs`,
+      'react-native-web-real': requireFromMobile.resolve('react-native-web'),
       '@react-native/assets-registry/registry': `${ROOT}tools/mobile/assets-registry-stub.mjs`,
       'expo-haptics': `${ROOT}tools/mobile/haptics-stub.mjs`,
     },
