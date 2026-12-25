@@ -34,7 +34,7 @@ export async function call<T>(
   return run(transport, fn, extraCookies === '' ? undefined : transport.grant(extraCookies));
 }
 
-export type { CreateGrantInput, SupportPageData } from '@autopilot/app-client/support';
+export type { SupportPageData } from '@autopilot/app-client/support';
 
 export function loadSupportPage(deps: SupportApiDeps): Promise<Outcome<api.SupportPageData>> {
   return api.loadSupportPage((fn) => call(deps, fn));
