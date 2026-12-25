@@ -47,8 +47,12 @@ const view = (connected: boolean) => ({
 
 function setup() {
   const store = memoryStore();
-  const finish = vi.fn((_u: string, _c: string, _v: string) => Promise.resolve(view(true)));
-  const status = vi.fn((_u: string) => Promise.resolve(view(false)));
+  const finish = vi.fn<
+    (userId: string, code: string, verifier: string) => Promise<ReturnType<typeof view>>
+  >(() => Promise.resolve(view(true)));
+  const status = vi.fn<(userId: string) => Promise<ReturnType<typeof view>>>(() =>
+    Promise.resolve(view(false)),
+  );
   const svc = createMobileConnect(
     {
       data: { withUserTx: (_u: string, fn: (tx: unknown) => unknown) => fn({}) } as never,
