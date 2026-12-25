@@ -4,12 +4,17 @@
  * done. Copy is plain language and never shows an API message or a trace id.
  */
 import { OnboardingStepId, type OnboardingView } from '@autopilot/contracts';
+import type { FailureReason } from '../outcome.js';
 
 export interface StepCopy {
   readonly what: string;
   /** Where the work of this step happens; the stepper links there and the user comes back to confirm. */
   readonly href: string;
   readonly linkLabel: string;
+  /** A second place the step's work happens, when one screen does not cover it. */
+  readonly also?: { readonly href: string; readonly linkLabel: string };
+  /** What is still missing when the API says the step's work is not finished. */
+  readonly unmet?: string;
   /** Shown only for steps that can be skipped. */
   readonly skipNote?: string;
 }
@@ -41,9 +46,12 @@ export const STEP_COPY: Record<OnboardingStepId, StepCopy> = {
     linkLabel: 'Review your facts',
   },
   standard_questions: {
-    what: 'Answer the questions every application asks once: contact, work authorization, location and start date. Voluntary self-identification is your choice and has no default.',
+    what: 'Answer the questions every application asks once: your name, phone, location, work authorization and start date. Then choose an answer for each Self-ID question. Self-ID has no default, and you can always say you do not wish to answer.',
     href: '/answers',
     linkLabel: 'Answer standard questions',
+    also: { href: '/answers/self-id', linkLabel: 'Answer the Self-ID questions' },
+    unmet:
+      'Some Self-ID questions still need an answer. Choose one for each, even if it is that you do not wish to answer, then confirm this step.',
   },
   title_pack: {
     what: 'A short set of questions for your kind of role, so screener questions can be answered from your own words.',
@@ -96,6 +104,11 @@ export const FAILURE_TEXT = {
   step_up_required: 'Something went wrong on our side. Try again in a moment.',
   enroll_factor: 'Something went wrong on our side. Try again in a moment.',
 } as const;
+
+/** Why recording a step failed; an unfinished step says what is missing when it can. */
+export function stepFailureText(step: OnboardingStepId, reason: FailureReason): string {
+  return (reason === 'invalid' ? STEP_COPY[step].unmet : undefined) ?? FAILURE_TEXT[reason];
+}
 
 export function progressText(view: OnboardingView): string {
   const finished = view.steps.filter((s) => s.status === 'done' || s.status === 'skipped').length;

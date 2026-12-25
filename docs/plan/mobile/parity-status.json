@@ -23,6 +23,14 @@
     "screen": "apps/mobile/src/app/(tabs)/more/agents/index.tsx",
     "test": "apps/mobile/src/agents/agents.test.tsx"
   },
+  "Interview queue": {
+    "screen": "apps/mobile/src/interviews/queue-screen.tsx",
+    "test": "apps/mobile/src/interviews/queue.test.tsx"
+  },
+  "Prep pack and stories": {
+    "screen": "apps/mobile/src/interviews/prep-screen.tsx",
+    "test": "apps/mobile/src/interviews/prep.test.tsx"
+  },
   "Application detail": {
     "screen": "apps/mobile/src/app/applications/[applicationId].tsx",
     "test": "apps/mobile/src/applications/applications.test.tsx"
@@ -34,6 +42,10 @@
   "Experience bank": {
     "screen": "apps/mobile/src/experience/ExperienceScreen.tsx",
     "test": "apps/mobile/src/experience/experience.test.tsx"
+  },
+  "Contacts": {
+    "screen": "apps/mobile/src/app/(tabs)/more/agents/contacts.tsx",
+    "test": "apps/mobile/src/agents/contacts.test.tsx"
   },
   "Review, edit, approve, skip": {
     "screen": "apps/mobile/src/app/review/[applicationId].tsx",

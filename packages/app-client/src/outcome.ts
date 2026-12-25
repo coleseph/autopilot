@@ -27,8 +27,12 @@ export function reasonOf(err: unknown): FailureReason {
       return details?.some((d) => d.code === 'enroll_factor') === true
         ? 'enroll_factor'
         : 'step_up_required';
-    case 'rate_limited':
     case 'conflict':
+      // The work for a step is not finished yet (onboarding): not a limit, and not a repeat.
+      return details?.some((d) => d.code === 'precondition_unmet') === true
+        ? 'invalid'
+        : 'limit_reached';
+    case 'rate_limited':
       return 'limit_reached';
     case 'invalid_request':
       return 'invalid';

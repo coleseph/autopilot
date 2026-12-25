@@ -4,7 +4,7 @@ import type { ActionResult } from '@autopilot/ui';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { recordOnboardingStep, type ApiDeps } from '../../../lib/onboarding-api.js';
-import { FAILURE_TEXT, parseStep } from '../../../lib/onboarding-view.js';
+import { FAILURE_TEXT, parseStep, stepFailureText } from '../../../lib/onboarding-view.js';
 import { requireSession } from '../../../lib/session.js';
 import { serverDeps } from '../../../lib/server-api.js';
 
@@ -35,7 +35,7 @@ export async function recordStepAction(
     return failed('invalid');
   }
   const res = await recordOnboardingStep(await deps(), step, outcome);
-  if (!res.ok) return failed(res.reason);
+  if (!res.ok) return { ok: false, message: stepFailureText(step, res.reason) };
   if (res.value.complete) redirect('/');
   revalidatePath('/onboarding');
   return { ok: true, message: outcome === 'done' ? 'Step saved.' : 'Step skipped.' };
