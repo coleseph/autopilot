@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./agents": "./src/agents/index.ts",
+    "./answers": "./src/answers/index.ts",
     "./applications": "./src/applications/index.ts",
     "./contacts": "./src/contacts/index.ts",
     "./copy-sheet": "./src/copy-sheet/index.ts",
