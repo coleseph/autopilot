@@ -7576,7 +7576,8 @@
                                 "(tabs)/more/inbox/index",
                                 "(tabs)/more/insights/index",
                                 "(tabs)/more/profiles/index",
-                                "(tabs)/more/settings/index"
+                                "(tabs)/more/settings/index",
+                                "applications/[applicationId]"
                               ]
                             },
                             "uptimeMs": { "type": "integer", "minimum": 0, "maximum": 604800000 },
@@ -7640,7 +7641,8 @@
                                 "(tabs)/more/inbox/index",
                                 "(tabs)/more/insights/index",
                                 "(tabs)/more/profiles/index",
-                                "(tabs)/more/settings/index"
+                                "(tabs)/more/settings/index",
+                                "applications/[applicationId]"
                               ]
                             },
                             "renderMs": { "type": "integer", "minimum": 500, "maximum": 120000 },
