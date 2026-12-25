@@ -247,6 +247,26 @@ describe.skipIf(DATABASE_URL === undefined)('T-934 native push (real Postgres)',
     }
   });
 
+  it('a revoke that is mid-commit cannot leave a push row behind (the live check locks the pairing)', async () => {
+    const pid = await pair(A);
+    const body = { provider: 'apns', token: 'b2'.repeat(32), apnsEnv: 'sandbox' };
+    const other = await tdb.pool.connect();
+    try {
+      await other.query('BEGIN');
+      await other.query('UPDATE extension_pairings SET revoked_at = now() WHERE pairing_id = $1', [
+        pid,
+      ]);
+      // The register request now waits on the pairing row; the revoke commits, then it re-reads.
+      const pending = put(app, A, pid, body);
+      await new Promise((r) => setTimeout(r, 300));
+      await other.query('COMMIT');
+      expect((await pending).statusCode).toBe(403);
+    } finally {
+      other.release();
+    }
+    expect((await rows(A)).rows.some((r) => r.pairing_id === pid)).toBe(false);
+  });
+
   it('moves a token to the account that registers it next, auditing the move without naming the old account', async () => {
     const pa = await pair(A);
     const pb = await pair(B);
