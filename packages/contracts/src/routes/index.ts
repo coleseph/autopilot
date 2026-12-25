@@ -151,6 +151,9 @@ import {
   notificationsSubscribePush,
   notificationsUnsubscribePush,
   notificationsVapidKey,
+  notificationsRegisterNativePush,
+  notificationsRemoveNativePush,
+  notificationsNativePushStatus,
 } from './notifications';
 import { voiceBannedPut, voiceGet, voiceSamplesDelete, voiceSamplesPut } from './voice';
 
@@ -248,6 +251,9 @@ export const routes = {
   'notifications.getPrefs': notificationsGetPrefs,
   'notifications.setPrefs': notificationsSetPrefs,
   'notifications.vapidKey': notificationsVapidKey,
+  'notifications.registerNativePush': notificationsRegisterNativePush,
+  'notifications.removeNativePush': notificationsRemoveNativePush,
+  'notifications.nativePushStatus': notificationsNativePushStatus,
   'aiConsent.get': aiConsentGet,
   'aiConsent.put': aiConsentPut,
   'aiConsent.withdraw': aiConsentWithdraw,
