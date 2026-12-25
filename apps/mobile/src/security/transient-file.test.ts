@@ -14,6 +14,7 @@ jest.mock('expo-file-system', () => ({ Directory: jest.fn(), File: jest.fn(), Pa
 
 /** A flat in-memory directory, standing in for `<cache>/transient/`. */
 function rig(opts: { failDelete?: boolean } = {}) {
+  const state = { failDelete: opts.failDelete === true };
   const files = new Map<string, string>();
   let clock = 1_000_000;
   let seed = 0;
@@ -24,7 +25,7 @@ function rig(opts: { failDelete?: boolean } = {}) {
       list: () => [...files.keys()],
       uriOf: (name) => `file:///cache/transient/${name}`,
       remove: (name) => {
-        if (opts.failDelete === true) throw new Error('EBUSY /cache/transient/secret');
+        if (state.failDelete) throw new Error('EBUSY /cache/transient/secret');
         files.delete(name);
       },
     },
@@ -36,6 +37,7 @@ function rig(opts: { failDelete?: boolean } = {}) {
   const write = (uri: string) => files.set(nameOf(uri), 'bytes');
   return {
     deps,
+    state,
     files,
     failed,
     write,
@@ -175,5 +177,28 @@ describe('T-911 R1a sweep', () => {
     expect(r.files.size).toBe(0);
     release();
     await running;
+  });
+
+  it('leaves the owner to delete and report when a sweep could not remove an expired file', async () => {
+    const r = rig();
+    let release: () => void = () => undefined;
+    const running = withTransientFile(
+      'import',
+      'pdf',
+      (f) => {
+        r.write(f.uri);
+        return new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      },
+      r.deps,
+    );
+    r.tick(TRANSIENT_MAX_AGE_MS);
+    r.state.failDelete = true;
+    expect(await sweepTransient('screen', r.deps)).toBe(0);
+    expect(r.files.size).toBe(1);
+    release();
+    await expect(running).rejects.toBeInstanceOf(TransientCleanupError);
+    expect(r.failed).toEqual(['import', 'import']);
   });
 });

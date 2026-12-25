@@ -146,9 +146,13 @@ export async function sweepTransient(reason: SweepReason, deps: TransientDeps): 
           // The work may already be over; the file still goes.
         }
       }
-      entry.gone = true;
     }
-    if (removeQuietly(deps, name, entry?.kind ?? 'import')) deleted += 1;
+    // Marked gone only once it really is: if this delete fails, the owning call deletes again and
+    // throws TransientCleanupError, so the screen still hears about it (R1a condition c).
+    if (removeQuietly(deps, name, entry?.kind ?? 'import')) {
+      if (entry !== undefined) entry.gone = true;
+      deleted += 1;
+    }
   }
   return deleted;
 }
