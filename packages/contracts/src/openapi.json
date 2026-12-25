@@ -7573,6 +7573,7 @@
                                 "(tabs)/more/inbox/index",
                                 "(tabs)/more/insights/index",
                                 "(tabs)/more/profiles/index",
+                                "(tabs)/more/profiles/[profileId]/index",
                                 "(tabs)/more/settings/index",
                                 "applications/[applicationId]"
                               ]
@@ -7638,6 +7639,7 @@
                                 "(tabs)/more/inbox/index",
                                 "(tabs)/more/insights/index",
                                 "(tabs)/more/profiles/index",
+                                "(tabs)/more/profiles/[profileId]/index",
                                 "(tabs)/more/settings/index",
                                 "applications/[applicationId]"
                               ]

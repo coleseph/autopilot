@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useRouter } from 'expo-router';
 import { fakeTransportIfBuilt } from '../../../../config/fake-call';
 import { DataProvider, QueryClient } from '../../../../data';
 import { ProfilesScreen } from '../../../../profiles/profiles-screen';
@@ -10,11 +11,16 @@ const transport = fakeTransportIfBuilt();
 
 export default function Screen() {
   const client = useMemo(() => new QueryClient(), []);
+  const router = useRouter();
   return transport === null ? (
     <SectionPlaceholder slug="profiles" />
   ) : (
     <DataProvider client={client} transport={transport}>
-      <ProfilesScreen />
+      <ProfilesScreen
+        onOpen={(id) => {
+          router.push(`/more/profiles/${id}`);
+        }}
+      />
     </DataProvider>
   );
 }
