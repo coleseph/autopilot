@@ -66,4 +66,6 @@ export const SCREENS = [
     scenario: 'interviews.prep',
     ready: 'prep-ready',
   },
+  { screen: 'today', route: '/today', scenario: 'today.basic', ready: 'today-ready' },
+  { screen: 'today', route: '/today', scenario: 'today.empty', ready: 'today-ready' },
 ] as const;

@@ -1,0 +1,27 @@
+# Today through the real native app (T-916, layer L4): answer the one needs-you item and check the
+# fake API recorded exactly one resolve call. Run with the `today.answer` scenario
+# (tools/mobile-test/flows/run-android.sh picks it).
+appId: com.autopilotjobs.app.e2e
+---
+- runFlow: setup.yaml
+- assertVisible:
+    id: home-title
+- tapOn:
+    id: home-today-link
+- extendedWaitUntil:
+    visible:
+      id: today-ready
+    timeout: 10000
+- tapOn:
+    id: needs-you-answer
+- extendedWaitUntil:
+    visible:
+      id: today-notice
+    timeout: 10000
+- runScript:
+    file: ../scripts/assert-calls.js
+    env:
+      CONTROL: ${CONTROL}
+      CONTRACT: needsYou.resolve
+      COUNT: '1'
+- runFlow: teardown.yaml
