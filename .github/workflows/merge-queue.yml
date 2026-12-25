@@ -4,10 +4,11 @@ name: merge-queue
 # owned by an organization. This job checks out main only: it reads pull requests as data and never
 # runs their code. A label takes write access to set, and forks are refused.
 on:
-  # Each finished `ci` run may have made something ready. The schedule is the fallback: GitHub starts
-  # it late when it is busy.
+  # Each finished `ci` or `slow` run may have made something ready. Runs that the queue itself started
+  # send no event, so they start it with wake-queue.yml. The schedule is the fallback: GitHub can start
+  # it hours late.
   workflow_run:
-    workflows: [ci]
+    workflows: [ci, slow]
     types: [completed]
   schedule:
     - cron: '*/10 * * * *'

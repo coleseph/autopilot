@@ -64,7 +64,7 @@ describe('ci-ok needs list', () => {
   });
 
   it('waits for every other job in ci.yml, so a new job cannot be forgotten', () => {
-    const others = jobNames(ci).filter((j) => j !== 'ci-ok');
+    const others = jobNames(ci).filter((j) => j !== 'ci-ok' && j !== 'wake-queue');
     expect([...ciOkNeeds()].sort()).toEqual([...others].sort());
   });
 
@@ -182,7 +182,7 @@ describe('slow tests (T-809)', () => {
       /\n {2}slow-ok:\n[\s\S]*?needs:\s*\[([^\]]+)\]/u.exec(slow)?.[1]?.split(',') ?? [];
     expect(needs.map((s) => s.trim()).sort()).toEqual(
       jobNames(slow)
-        .filter((j) => j !== 'slow-ok')
+        .filter((j) => j !== 'slow-ok' && j !== 'wake-queue')
         .sort(),
     );
     expect(needs).toHaveLength(4);
@@ -199,10 +199,33 @@ describe('slow tests (T-809)', () => {
 
   it('every job of ci.yml runs unless the train tested these files', () => {
     // The skipped `tested` of a pull request would otherwise skip everything below it.
-    for (const name of jobNames(ci).filter((j) => j !== 'tested' && j !== 'ci-ok')) {
+    const after = ['tested', 'ci-ok', 'wake-queue'];
+    for (const name of jobNames(ci).filter((j) => !after.includes(j))) {
       const job = ci.slice(ci.indexOf(`\n  ${name}:\n`) + 1);
       expect(/^ {4}if: (.*)$/mu.exec(job)?.[1], name).toMatch(/^\$\{\{ !cancelled\(\) && /u);
     }
+  });
+});
+
+describe('waking the merge queue (T-809)', () => {
+  const queue = read('.github/workflows/merge-queue.yml');
+  const wake = read('.github/workflows/wake-queue.yml');
+  const jobOf = (text: string): string => text.slice(text.indexOf('\n  wake-queue:\n'));
+
+  it('runs of a session or the App wake it with their event', () => {
+    expect(queue).toContain('workflows: [ci, slow]');
+  });
+
+  it('runs that the queue started wake it themselves, passed or failed', () => {
+    // GitHub sends no event for what the workflow token started.
+    const bot = "github.triggering_actor == 'github-actions[bot]' }}";
+    expect(jobOf(ci)).toContain(`needs: ci-ok\n    if: \${{ always() && ${bot}`);
+    expect(jobOf(slow)).toContain(
+      `needs: slow-ok\n    if: \${{ always() && github.workflow == 'slow' && ${bot}`,
+    );
+    for (const text of [ci, slow])
+      expect(jobOf(text)).toContain('uses: ./.github/workflows/wake-queue.yml');
+    expect(wake).toContain('actions/workflows/merge-queue.yml/dispatches" -f ref=main');
   });
 });
 

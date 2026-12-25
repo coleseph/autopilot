@@ -117,3 +117,10 @@ jobs:
           want=skipped
           if [ "$MOBILE_CHANGED" = "true" ]; then want=success; fi
           if [ "$(echo "$NEEDS" | jq -r '."mobile-android".result')" != "$want" ]; then exit 1; fi
+  # Inside `ci` the workflow name is `ci`, which wakes the queue itself.
+  wake-queue:
+    needs: slow-ok
+    if: ${{ always() && github.workflow == 'slow' && github.triggering_actor == 'github-actions[bot]' }}
+    uses: ./.github/workflows/wake-queue.yml
+    permissions:
+      actions: write # start merge-queue.yml
