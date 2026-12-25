@@ -2,15 +2,34 @@
 -- app_set_global_flag (0047) is the only writer of feature_flags. This adds two allowlisted keys,
 -- mobile.min_version.ios and mobile.min_version.android, with the same value shape as
 -- extension.min_version: a dotted version, or null for no minimum. Nothing else changes: owner,
--- search_path, pinned GUCs and the EXECUTE grant to autopilot_ops carry over from CREATE OR REPLACE.
+-- search_path and the EXECUTE grant to autopilot_ops carry over from CREATE OR REPLACE.
+-- CREATE OR REPLACE resets the function's SET list to the one given, so every gate in DEFINER_GATES
+-- (definer-gates.int.test.ts) is pinned here again, including those later migrations added.
 -- Expand-only: a build from before this migration never writes these keys.
 CREATE OR REPLACE FUNCTION app_set_global_flag(p_key text, p_value jsonb, p_staff uuid, p_trace text)
   RETURNS void
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
-  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
-  SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
+  SET app.auth_lookup = ''
+  SET app.billing_lookup = ''
+  SET app.gmail_lookup = ''
+  SET app.support_user = ''
+  SET app.support_scope = ''
+  SET app.support_check = ''
   SET app.audio_sweep = ''
+  SET app.job_closure = ''
+  SET app.llm_budget = ''
+  SET app.enrich_demand = ''
+  SET app.notify_lookup = ''
+  SET app.files_sweep = ''
+  SET app.outbox_admin = ''
+  SET app.match_fanout = ''
+  SET app.ops_metrics = ''
+  SET app.email_fingerprint = ''
+  SET app.audit_export = ''
+  SET app.account_flags = ''
+  SET app.posting_clear = ''
+  SET app.push_token_claim = ''
 AS $$
 DECLARE
   v_shown text;
