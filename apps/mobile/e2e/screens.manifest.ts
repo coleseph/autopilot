@@ -46,4 +46,22 @@ export const SCREENS = [
     scenario: 'experience.empty',
     ready: 'experience-ready',
   },
+  {
+    screen: 'interviews',
+    route: '/interviews',
+    scenario: 'interviews.queue',
+    ready: 'interviews-ready',
+  },
+  {
+    screen: 'interviews',
+    route: '/interviews',
+    scenario: 'interviews.empty',
+    ready: 'interviews-empty',
+  },
+  {
+    screen: 'interviews-prep',
+    route: '/interviews/018f0007-0000-7000-8000-000000000001/prep',
+    scenario: 'interviews.prep',
+    ready: 'prep-ready',
+  },
 ] as const;
