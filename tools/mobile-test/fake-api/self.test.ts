@@ -210,7 +210,7 @@ describe('the fake API serves the contract (T-908 criterion 2)', () => {
       headers: { origin: page, 'access-control-request-headers': 'authorization,traceparent' },
     });
     expect(ok.status).toBe(204);
-    expect(ok.headers.get('access-control-allow-origin')).toBe(page);
+    expect(ok.headers.get('access-control-allow-origin')).toBe('*');
     const other = await fetch(url, {
       method: 'OPTIONS',
       headers: { origin: 'https://evil.example' },

@@ -160,8 +160,8 @@ function cors(req: IncomingMessage, res: ServerResponse): boolean {
   const origin = req.headers.origin;
   const allowed = origin !== undefined && LOOPBACK_ORIGIN.test(origin);
   if (allowed) {
-    res.setHeader('access-control-allow-origin', origin);
-    res.setHeader('vary', 'origin');
+    // A literal value, set only for a loopback page; the app sends no cookies, so `*` is enough.
+    res.setHeader('access-control-allow-origin', '*');
   }
   if (req.method !== 'OPTIONS') return false;
   res.setHeader('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE');
