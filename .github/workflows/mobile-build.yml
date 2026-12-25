@@ -122,8 +122,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Origins
+      - name: Origins and build id
+        env:
+          SHA: ${{ github.sha }}
         run: |
+          # T-936: the app reports this id and the symbols live under it; exactly 12 lowercase hex.
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "unexpected sha $SHA" >&2; exit 1; }
+          echo "EXPO_PUBLIC_BUILD_ID=${SHA:0:12}" >> "$GITHUB_ENV"
           if [ "$RELEASE" = "true" ]; then
             for o in "$PROD_API_ORIGIN" "$PROD_WEB_ORIGIN"; do
               [[ "$o" =~ ^https://[a-z0-9.-]+$ ]] || { echo "set MOBILE_PROD_API_ORIGIN and MOBILE_PROD_WEB_ORIGIN (https, bare)"; exit 1; }
@@ -155,16 +160,34 @@ jobs:
           test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
           mkdir -p out
           cp "$aab" "out/autopilot-$APP_VERSION+$APP_BUILD_NUMBER-unsigned.aab"
-          # R8 writes a mapping file only when minify is on.
-          map=apps/mobile/android/app/build/outputs/mapping/release/mapping.txt
-          if [ -f "$map" ]; then cp "$map" out/; fi
           (cd out && sha256sum ./*.aab | tee unsigned.sha256)
+      # T-936: the composed Hermes map and the R8 mapping, for upload-symbols. They leave CI only as
+      # this 1-day artifact, verified against the build attestation before any put (watchdog ruling).
+      - name: Symbols
+        shell: bash
+        run: |
+          mkdir -p sym/android/js
+          map=$(find apps/mobile/android/app/build/generated/sourcemaps/react/release -name '*.bundle.map' -print -quit)
+          [ -n "$map" ] || { echo "the release build wrote no Hermes source map" >&2; exit 1; }
+          cp "$map" sym/android/js/0.map
+          # R8 writes a mapping file only when minify is on.
+          r8=apps/mobile/android/app/build/outputs/mapping/release/mapping.txt
+          if [ -f "$r8" ]; then cp "$r8" sym/android/mapping.txt; fi
+          mkdir -p symout
+          tar -C sym -czf "symout/symbols-android-$EXPO_PUBLIC_BUILD_ID.tar.gz" android
+          (cd symout && sha256sum ./*.tar.gz | tee symbols.sha256)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-unsigned
           path: out/
           if-no-files-found: error
           retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: symbols-android-${{ env.EXPO_PUBLIC_BUILD_ID }}
+          path: symout/
+          if-no-files-found: error
+          retention-days: 1
 
   smoke-android:
     name: smoke check the built bundle on an emulator
@@ -245,8 +268,13 @@ jobs:
           if [ -z "$xc" ]; then echo "no Xcode 26 or newer on this runner image" >&2; exit 1; fi
           sudo xcode-select -s "$xc"
           xcodebuild -version
-      - name: Origins
+      - name: Origins and build id
+        env:
+          SHA: ${{ github.sha }}
         run: |
+          # T-936: the app reports this id and the symbols live under it; exactly 12 lowercase hex.
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "unexpected sha $SHA" >&2; exit 1; }
+          echo "EXPO_PUBLIC_BUILD_ID=${SHA:0:12}" >> "$GITHUB_ENV"
           if [ "$RELEASE" = "true" ]; then
             for o in "$PROD_API_ORIGIN" "$PROD_WEB_ORIGIN"; do
               [[ "$o" =~ ^https://[a-z0-9.-]+$ ]] || { echo "set MOBILE_PROD_API_ORIGIN and MOBILE_PROD_WEB_ORIGIN (https, bare)"; exit 1; }
@@ -267,11 +295,15 @@ jobs:
       - name: Unsigned device archive and a simulator build from the same sources
         working-directory: apps/mobile/ios
         run: |
+          # react-native-xcode.sh writes the composed Hermes map here during the archive (T-936).
+          export SOURCEMAP_FILE="$PWD/build/main.jsbundle.map"
           ws=$(find . -maxdepth 1 -name '*.xcworkspace' -print -quit)
           scheme=$(basename "$ws" .xcworkspace)
           xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/Autopilot.xcarchive \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+          # Keep the archive's map: the simulator build below writes the same path.
+          mv build/main.jsbundle.map build/archive.jsbundle.map
           xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release \
             -sdk iphonesimulator -derivedDataPath build/sim \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
@@ -293,12 +325,29 @@ jobs:
           mkdir -p out
           ditto -c -k --keepParent apps/mobile/ios/build/Autopilot.xcarchive "out/autopilot-$APP_VERSION+$APP_BUILD_NUMBER-unsigned.xcarchive.zip"
           (cd out && shasum -a 256 ./*.zip | tee unsigned.sha256)
+      - name: Symbols
+        shell: bash
+        run: |
+          mkdir -p sym/ios/js sym/ios/dsym
+          map=apps/mobile/ios/build/archive.jsbundle.map
+          [ -s "$map" ] || { echo "the archive wrote no Hermes source map" >&2; exit 1; }
+          cp "$map" sym/ios/js/0.map
+          ditto apps/mobile/ios/build/Autopilot.xcarchive/dSYMs sym/ios/dsym
+          mkdir -p symout
+          tar -C sym -czf "symout/symbols-ios-$EXPO_PUBLIC_BUILD_ID.tar.gz" ios
+          (cd symout && shasum -a 256 ./*.tar.gz | tee symbols.sha256)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-unsigned
           path: out/
           if-no-files-found: error
           retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: symbols-ios-${{ env.EXPO_PUBLIC_BUILD_ID }}
+          path: symout/
+          if-no-files-found: error
+          retention-days: 1
 
   # Dry run of the Android signing step (section 3): the same commands the sign job runs, with a
   # throwaway upload key made here. No environment, so no secret.
