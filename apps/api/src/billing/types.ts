@@ -1,4 +1,4 @@
-import type { BillingProduct, BillingView } from '@autopilot/contracts';
+import type { BillingView, CheckoutInput } from '@autopilot/contracts';
 /** Opaque RLS-scoped transaction handle (deps.UserTx); structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
 
@@ -9,9 +9,10 @@ export interface BillingService {
   receiveStripeEvent(rawBody: Buffer | undefined, signature: string | undefined): Promise<void>;
   /**
    * A Stripe Checkout URL for the product (no open transaction: calls Stripe). 409 when the account
-   * already has a paid plan, 503 when Stripe fails.
+   * already has a paid plan, 503 when Stripe fails. An app request (`input.client`) is refused with
+   * 403 `purchase_links_off` while that platform's switch is on or unreadable (T-933).
    */
-  checkout(userId: string, product: BillingProduct): Promise<{ url: string }>;
+  checkout(userId: string, input: CheckoutInput): Promise<{ url: string }>;
   /** A Customer Portal URL (step-up checked by the route). 409 when there is no customer yet. */
   portal(userId: string): Promise<{ url: string }>;
 }

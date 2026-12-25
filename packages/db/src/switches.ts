@@ -20,6 +20,10 @@ export const GLOBAL_SWITCH_KEYS = [
   'auto.kill',
   /** T-934: no native push (APNs, FCM) is sent; web push is unaffected. The workers read it before each native send. */
   'notify.native_push.kill',
+  /** T-933: hide the app's purchase links (Upgrade, Manage payment) on iOS. On, or unreadable, means hidden; works without a release. */
+  'billing.links.off.ios',
+  /** T-933: the same for Android. */
+  'billing.links.off.android',
 ] as const;
 export type GlobalSwitchKey = (typeof GLOBAL_SWITCH_KEYS)[number];
 

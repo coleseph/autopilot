@@ -126,3 +126,10 @@ Run it after a month of real use, and before setting the price. Check the Transc
 ## Usage credits after an undo
 
 `billing.usage_credit_needed` means Stripe already counted a submit that the user then undid, so credit one application by hand. If the user submits the same application again, `billing.usage_credit_cancelled` is written for it. Skip the credit when an application has an equal number of both events.
+
+## The app's purchase links (T-933)
+
+- `billing.get` reports `purchaseLinks: { ios, android }`. Each is false while that platform's switch (`billing.links.off.ios`, `billing.links.off.android`) is on or unreadable. The app also needs the store's own answer (US storefront) before it shows a link; web ignores the field.
+- `POST /v1/billing/checkout` from the app must carry `client` (`ios` with `storefront: 'USA'`, or `android` with a one-use `playToken`); web must not. While the platform's switch is on the API answers 403 `purchase_links_off`. An app checkout is audited as `billing.link_out` (target `<client>:<product>`, never a token) and returns to `/settings/billing?checkout=success&from=app`.
+- The portal opens to the app with step-up and is not gated by the switch (it sells nothing once `STRIPE_PORTAL_CONFIG_MOBILE` turns off plan switching).
+- Turn links off in an incident: `pnpm ops:switch on billing.links.off.ios --staff <id>` (see incident-response.md).

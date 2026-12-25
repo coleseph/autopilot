@@ -256,4 +256,32 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
     );
     expect(rows.rows).toEqual([{ action: 'ops.switch', target_id: 'notify.native_push.kill=on' }]);
   });
+
+  it('T-933: the two purchase link switches are allowlisted and audited, one per platform', async () => {
+    for (const key of ['billing.links.off.ios', 'billing.links.off.android'] as const) {
+      await withOpsTx(odb, ops, (tx) =>
+        setGlobalSwitch(tx, { key, on: true, actor: staff, traceId: testTraceOrigin().traceId }),
+      );
+    }
+    expect(await read(['billing.links.off.ios'])).toBe(true);
+    expect(await read(['billing.links.off.android'])).toBe(true);
+    await withOpsTx(odb, ops, (tx) =>
+      setGlobalSwitch(tx, {
+        key: 'billing.links.off.ios',
+        on: false,
+        actor: staff,
+        traceId: testTraceOrigin().traceId,
+      }),
+    );
+    expect(await read(['billing.links.off.ios'])).toBe(false);
+    expect(await read(['billing.links.off.android'])).toBe(true);
+    const rows = await tdb.pool.query(
+      "SELECT action, target_id FROM audit_events WHERE target_id LIKE 'billing.links.off.%' ORDER BY target_id, created_at, id",
+    );
+    expect(rows.rows).toEqual([
+      { action: 'ops.switch', target_id: 'billing.links.off.android=on' },
+      { action: 'ops.switch', target_id: 'billing.links.off.ios=off' },
+      { action: 'ops.switch', target_id: 'billing.links.off.ios=on' },
+    ]);
+  });
 });

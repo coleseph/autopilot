@@ -23,7 +23,13 @@ export function registerBillingRoutes(app: FastifyInstance): void {
   defineRoute(app, billingGet, { handler: (c) => svc().get(tx(c), uid(c)) });
   // externalIo: no transaction is open while these call Stripe.
   defineRoute(app, billingCheckout, {
-    handler: (c) => svc().checkout(uid(c), c.body.product),
+    handler: (c) => {
+      // Web sends no `client`; the app must say which store it is (T-933 section 5).
+      const fromApp = need(c.principal, 'principal').audience === 'mobile';
+      if (fromApp !== (c.body.client !== undefined))
+        throw new AppError('invalid_request', 'client does not fit this caller');
+      return svc().checkout(uid(c), c.body);
+    },
   });
   defineRoute(app, billingPortal, { handler: (c) => svc().portal(uid(c)) });
   defineRoute(app, billingStripeWebhook, {
