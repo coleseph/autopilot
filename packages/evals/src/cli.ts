@@ -30,43 +30,6 @@ const ROUTES: Record<string, LlmRoute<unknown>> = {
   extractRequirements: extractRequirements,
 };
 
-async function runNamed(name: string): Promise<Awaited<ReturnType<typeof runRoute>>> {
-  const route = ROUTES[name];
-  if (!route) throw new Error(`manifest for unknown route ${name}`);
-  const manifest = parseManifest(JSON.parse(readFileSync(join(ROOT, name, 'eval.json'), 'utf8')));
-  const datasets: Partial<Record<DatasetName, EvalCase[]>> = {};
-  for (const [ds, spec] of Object.entries(manifest.datasets) as [DatasetName, { file: string }][]) {
-    const cases = loadCases(join(ROOT, name, spec.file));
-    validateAgainstRoute(route, cases);
-    checkMinCases(manifest, ds, cases);
-    datasets[ds] = cases;
-  }
-  const gateway = createGateway({
-    consent: syntheticDataConsent,
-    transport: createReplayTransport(join(ROOT, name, 'recordings')),
-    ledger: createMemoryLedger(),
-  });
-  return runRoute({
-    route,
-    manifest,
-    datasets,
-    gateway,
-    graders: buildGraders(manifest),
-    samples: manifest.samples.replay,
-    costCapUsd: manifest.costCapUsd.live,
-  });
-}
-
-function printSummary(summary: ReturnType<typeof summarize>): void {
-  for (const r of summary.routes) {
-    console.log(
-      `${r.pass ? 'PASS' : 'FAIL'} ${r.route} quality=${r.quality.toFixed(3)}${r.void ? ` void=${r.void}` : ''}`,
-    );
-    for (const g of r.graders.filter((x) => !x.pass))
-      console.log(`  ${g.id}: ${g.score.toFixed(3)} < ${String(g.min)} ${JSON.stringify(g.codes)}`);
-  }
-}
-
 async function main(argv: string[]): Promise<number> {
   const mode = resolveMode(process.env);
   if (mode !== 'replay') {
@@ -81,7 +44,37 @@ async function main(argv: string[]): Promise<number> {
     .filter((n) => pick === undefined || n === pick);
   const startedAt = new Date().toISOString();
   const results = [];
-  for (const name of names) results.push(await runNamed(name));
+  for (const name of names) {
+    const route = ROUTES[name];
+    if (!route) throw new Error(`manifest for unknown route ${name}`);
+    const manifest = parseManifest(JSON.parse(readFileSync(join(ROOT, name, 'eval.json'), 'utf8')));
+    const datasets: Partial<Record<DatasetName, EvalCase[]>> = {};
+    for (const [ds, spec] of Object.entries(manifest.datasets) as [
+      DatasetName,
+      { file: string },
+    ][]) {
+      const cases = loadCases(join(ROOT, name, spec.file));
+      validateAgainstRoute(route, cases);
+      checkMinCases(manifest, ds, cases);
+      datasets[ds] = cases;
+    }
+    const gateway = createGateway({
+      consent: syntheticDataConsent,
+      transport: createReplayTransport(join(ROOT, name, 'recordings')),
+      ledger: createMemoryLedger(),
+    });
+    results.push(
+      await runRoute({
+        route,
+        manifest,
+        datasets,
+        gateway,
+        graders: buildGraders(manifest),
+        samples: manifest.samples.replay,
+        costCapUsd: manifest.costCapUsd.live,
+      }),
+    );
+  }
   const summary = summarize(
     {
       runId: randomUUID(),
@@ -92,7 +85,13 @@ async function main(argv: string[]): Promise<number> {
     },
     results,
   );
-  printSummary(summary);
+  for (const r of summary.routes) {
+    console.log(
+      `${r.pass ? 'PASS' : 'FAIL'} ${r.route} quality=${r.quality.toFixed(3)}${r.void ? ` void=${r.void}` : ''}`,
+    );
+    for (const g of r.graders.filter((x) => !x.pass))
+      console.log(`  ${g.id}: ${g.score.toFixed(3)} < ${String(g.min)} ${JSON.stringify(g.codes)}`);
+  }
   if (out) writeSummary(out, summary);
   return summary.pass ? 0 : 1;
 }

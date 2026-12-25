@@ -9,7 +9,7 @@
   },
   "T-818 AC 3": {
     "kind": "manual",
-    "reason": "The warning total fell from 282 to 221 (61 fewer); tools/ci/lint-budget.json records it and the lint job fails if it rises or is raised against main"
+    "reason": "The warning total fell from 282 to 222 (60 fewer); tools/ci/lint-budget.json records it and the lint job fails if it rises or is raised against main"
   },
   "T-818 AC 4": {
     "kind": "later-part",
