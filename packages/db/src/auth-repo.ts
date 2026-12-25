@@ -7,6 +7,7 @@ import { and, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 import { extensionPairings, users, type DevicePublicJwk } from './schema/identity.js';
 import type { Hmac } from './schema/columns.js';
+import { pushSubscriptions } from './schema/platform.js';
 
 /** A rotated refresh token may be presented again for this long (network-drop retry). */
 export const REFRESH_GRACE_MS = 10_000;
@@ -181,11 +182,11 @@ export async function createPairing(tx: Tx, input: NewPairing): Promise<PairingR
             ),
           )
           .returning({ pairingId: extensionPairings.pairingId });
-  return {
-    pairingId,
-    familyId,
-    replaced: [...new Set(replaced.flatMap((r) => (r.pairingId === null ? [] : [r.pairingId])))],
-  };
+  const replacedIds = [
+    ...new Set(replaced.flatMap((r) => (r.pairingId === null ? [] : [r.pairingId]))),
+  ];
+  await dropNativePush(tx, input.userId, replacedIds);
+  return { pairingId, familyId, replaced: replacedIds };
 }
 
 /**
@@ -355,7 +356,35 @@ export async function findRefreshDeviceKey(
   return { pairingId: row.pairingId, jwk: row.jwk, thumbprint: row.thumbprint };
 }
 
+/**
+ * T-934: a revoked pairing keeps no native push token. Every path that sets `revoked_at` on a whole
+ * device calls this in the same transaction (the workers' loader also refuses a revoked pairing, so
+ * a path that is missed still sends nothing). The user's row policy limits it to their own rows.
+ */
+export async function dropNativePush(
+  tx: Tx,
+  userId: string,
+  pairingIds: readonly string[],
+): Promise<void> {
+  if (pairingIds.length === 0) return;
+  await tx
+    .delete(pushSubscriptions)
+    .where(
+      and(
+        eq(pushSubscriptions.userId, userId),
+        inArray(pushSubscriptions.pairingId, [...pairingIds]),
+      ),
+    );
+}
+
 export async function revokeFamily(tx: Tx, familyId: string, now: Date): Promise<void> {
+  // Columns are written out: drizzle drops the table qualifier in a single-table subquery.
+  await tx.execute(sql`
+    DELETE FROM push_subscriptions
+     WHERE (user_id, pairing_id) IN (
+       SELECT extension_pairings.user_id, extension_pairings.pairing_id FROM extension_pairings
+        WHERE extension_pairings.refresh_family_id = ${familyId}
+          AND extension_pairings.pairing_id IS NOT NULL)`);
   await tx
     .update(extensionPairings)
     .set({ revokedAt: now })
@@ -390,6 +419,7 @@ export async function revokePairing(
   if (audience !== 'extension' && audience !== 'mobile') {
     throw new Error(`unknown pairing audience ${audience}`);
   }
+  await dropNativePush(tx, userId, [pairingId]);
   return audience;
 }
 

@@ -116,19 +116,25 @@ export function resultOf(workflow: string, sha: string): TestResult | undefined 
 }
 
 /**
- * Starts the tests that have not started and says how they stand. Failed jobs run once more before a
- * failure counts. Each pull request here passed on its own, so the cause is often a download that
- * failed, and splitting the train costs every pull request on it another full round.
+ * The run whose failed jobs deserve one more try: the cause is often a download that failed. Without
+ * it a pull request waits for a push, and a train is split, which costs everything on it a full round.
  */
+export function failedOnce(workflow: string, sha: string): number | undefined {
+  if (resultOf(workflow, sha) !== 'failure') return undefined;
+  const run = github.runOf(workflow, sha);
+  return run?.run_attempt === 1 ? run.id : undefined;
+}
+
+/** Starts the tests that have not started, or failed only once, and says how they stand. */
 export function testTrain(sha: string): TestResult {
   return combine(
     TESTS.map((w) => {
-      const result = resultOf(w, sha);
-      const run = result === 'failure' ? github.runOf(w, sha) : undefined;
-      if (run?.run_attempt === 1) {
-        github.rerun(run.id);
+      const again = failedOnce(w, sha);
+      if (again !== undefined) {
+        github.rerun(again);
         return 'pending';
       }
+      const result = resultOf(w, sha);
       if (result === undefined) github.dispatch(w, TRAIN);
       return result ?? 'pending';
     }),

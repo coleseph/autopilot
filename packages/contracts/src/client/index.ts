@@ -231,6 +231,12 @@ export function createClient(opts: ClientOptions) {
     notifications: {
       getPrefs: (...a: ArgsTuple<R['notifications.getPrefs']>) =>
         callRoute(routes['notifications.getPrefs'], a[0], opts),
+      nativePushStatus: (...a: ArgsTuple<R['notifications.nativePushStatus']>) =>
+        callRoute(routes['notifications.nativePushStatus'], a[0], opts),
+      registerNativePush: (...a: ArgsTuple<R['notifications.registerNativePush']>) =>
+        callRoute(routes['notifications.registerNativePush'], a[0], opts),
+      removeNativePush: (...a: ArgsTuple<R['notifications.removeNativePush']>) =>
+        callRoute(routes['notifications.removeNativePush'], a[0], opts),
       setPrefs: (...a: ArgsTuple<R['notifications.setPrefs']>) =>
         callRoute(routes['notifications.setPrefs'], a[0], opts),
       subscribePush: (...a: ArgsTuple<R['notifications.subscribePush']>) =>

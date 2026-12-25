@@ -32,7 +32,10 @@ function recorder() {
 }
 
 /** A fake network: each URL path answers with the status and Location in `routes`. */
-function fakeNetwork(routes: Record<string, [number, string | null]>, lines: string[]) {
+/** path -> [status, Location, 'no body' for a response without a body]. */
+type Routes = Record<string, [number, string | null, 'no body'?]>;
+
+function fakeNetwork(routes: Routes, lines: string[]) {
   return async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
@@ -41,17 +44,16 @@ function fakeNetwork(routes: Record<string, [number, string | null]>, lines: str
     else if (init?.body === null) body = 'null';
     else if (init?.body instanceof ReadableStream) body = 'stream';
     lines.push(`    hop ${method} ${url} body=${body} redirect=${init?.redirect ?? '-'}`);
-    const [status, location] = routes[new URL(url).pathname] ?? [200, null];
+    const [status, location, bodyless] = routes[new URL(url).pathname] ?? [200, null];
     const headers = new Headers(location === null ? {} : { location });
-    return Promise.resolve(
-      new Response(status === 204 || status === 304 ? null : 'x', { status, headers }),
-    );
+    const empty = bodyless === 'no body' || status === 204 || status === 304;
+    return Promise.resolve(new Response(empty ? null : 'x', { status, headers }));
   };
 }
 
 async function run(
   label: string,
-  routes: Record<string, [number, string | null]>,
+  routes: Routes,
   input: Parameters<typeof fetch>[0],
   init: RequestInit | undefined,
   out: string[],
@@ -134,6 +136,14 @@ describe('egress guard golden table (T-816)', () => {
         out,
       );
     await run('302 without Location', { '/start': [302, null] }, `${FIX}/start`, undefined, out);
+    // A redirect may come without a body; following it must not touch the missing stream.
+    await run(
+      '302 with Location and no body',
+      { '/start': [302, '/done', 'no body'] },
+      `${FIX}/start`,
+      undefined,
+      out,
+    );
 
     out.push('', '# streamed body');
     const stream = () =>

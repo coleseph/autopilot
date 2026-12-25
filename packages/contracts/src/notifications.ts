@@ -89,6 +89,17 @@ export const NativePushRegisterBody = z.discriminatedUnion('provider', [
 export type NativePushRegisterInput = z.infer<typeof NativePushRegisterBody>;
 
 /**
+ * The route's body: a route body must be one object, so the union's rules are applied as a
+ * refinement (apns needs `apnsEnv`, fcm refuses it, each token has its own shape). The service
+ * parses the result again with the union to narrow it.
+ */
+export const NativePushRouteBody = strict({
+  provider: z.enum(NATIVE_PUSH_PROVIDERS),
+  token: z.string().min(64).max(4096),
+  apnsEnv: z.enum(['sandbox', 'production']).optional(),
+}).refine((b) => NativePushRegisterBody.safeParse(b).success, { error: 'Invalid push token' });
+
+/**
  * The only hosts the workers may reach for notifications: web push services (above) and, for native
  * push, APNs, FCM and Google's token exchange for workload identity federation. Senders build their
  * URLs from these constants, never from data.
@@ -100,6 +111,9 @@ export const NOTIFY_EGRESS_HOSTS: readonly string[] = [
   'sts.googleapis.com',
   'iamcredentials.googleapis.com',
 ];
+
+export const NativePushOk = strict({ ok: z.literal(true) });
+export const NativePushStatus = strict({ available: z.boolean(), registered: z.boolean() });
 
 export const PushSubscribed = strict({ id: z.uuid() });
 export const PushUnsubscribed = strict({ removed: z.boolean() });

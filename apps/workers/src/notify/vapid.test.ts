@@ -32,6 +32,7 @@ const client = (secret: string | undefined | Error): SecretsClientLike & { calls
   };
 };
 const TARGET: PushTarget = {
+  provider: 'webpush' as const,
   endpoint: 'https://fcm.googleapis.com/fcm/send/x',
   p256dh: 'a',
   authSecret: 'b',
