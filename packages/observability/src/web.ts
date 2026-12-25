@@ -10,7 +10,12 @@ import type { MetricsHandle, MetricsExport } from './init.js';
 
 export { createLogger, type Logger } from './logger.js';
 export type { Counter, Histogram } from './metrics.js';
-export { defineCounter, setMetricsStrict } from './metrics.js';
+export {
+  defineCounter,
+  defineHistogram,
+  DURATION_BUCKETS_MS,
+  setMetricsStrict,
+} from './metrics.js';
 
 /** The web server's `initMetrics`: `emf` installs the provider, `none` leaves the instruments no-ops. */
 export function initWebMetrics(mode: MetricsExport, intervalMs = 60_000): MetricsHandle {

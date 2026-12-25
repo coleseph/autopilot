@@ -16,7 +16,9 @@ export interface Rig {
   readonly session: Session;
 }
 
-export function rig(input: { vault?: VaultState | null; firstRunMarked?: boolean } = {}): Rig {
+export function rig(
+  input: { vault?: VaultState | null; firstRunMarked?: boolean; config?: SessionConfig } = {},
+): Rig {
   let clockNow = (): number => Date.now();
   const api = createFakeAuthApi(CONFIG.apiOrigin, { now: () => clockNow() });
   const ports = testPorts({
@@ -26,7 +28,7 @@ export function rig(input: { vault?: VaultState | null; firstRunMarked?: boolean
     firstRun: memoryFirstRun(input.firstRunMarked ?? true),
   });
   clockNow = () => ports.clock.now();
-  return { api, ports, session: createSession(ports, CONFIG) };
+  return { api, ports, session: createSession(ports, input.config ?? CONFIG) };
 }
 
 /** Starts a fresh install and signs in through the fake pages. */

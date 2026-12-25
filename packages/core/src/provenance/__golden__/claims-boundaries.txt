@@ -1,0 +1,83 @@
+# checkClaim, second pass: label: issues (code/severity/detail)
+drift 4 of many words: claim_drift/warn/4
+drift 4 of few words: claim_drift/warn/4
+drift 7 of many words: claim_drift/block/7
+drift 7 of few words: claim_drift/block/7
+drift 6 of few words: claim_drift/warn/6
+drift 5 of 10 words: claim_drift/warn/5
+drift 7 of 14 words: claim_drift/block/7
+metric exact: ok
+metric off by one: invented_number/block/41
+metric close: ok
+acronym two letters: unsupported_claim/block/entity
+acronym with ampersand: unsupported_claim/block/entity
+capital then digits: invented_number/block/1 unsupported_claim/block/entity
+one capital word mid sentence: unsupported_claim/block/entity
+capital word after a sentence end: unsupported_claim/block/entity
+ordinary word after a sentence end: ok
+common initial after a sentence end: ok
+adverb after a sentence end: ok
+dotted name supported: ok
+dotted name unsupported: unsupported_claim/block/entity
+domain inside a word: unsupported_claim/block/entity
+link mid word: unsupported_claim/block/entity
+www mid word: unsupported_claim/block/entity
+email address: unsupported_claim/block/entity
+extra spaces: ok
+supported tool trailing dot: ok
+allowed entity, worked: unsupported_claim/block/entity_history
+allowed entity, used (short ed): ok
+allowed entity, shipped: unsupported_claim/block/entity_history
+allowed entity, am: unsupported_claim/block/entity_history
+allowed entity, joined: unsupported_claim/block/entity_history
+allowed entity, join: unsupported_claim/block/entity unsupported_claim/block/entity_history
+allowed entity, works: unsupported_claim/block/entity_history
+allowed entity, to work: unsupported_claim/block/entity
+allowed entity, no history: unsupported_claim/block/entity_history
+allowed entity, empty entity: ok
+allowed entity, two words: claim_drift/warn/4 unsupported_claim/block/entity_history
+allowed entity, supported: ok
+drift 7 extra of 17: claim_drift/warn/7
+drift 7 extra of 14: claim_drift/warn/7
+drift 4 extra of 14: ok
+drift 6 extra of 20: ok
+drift 4 extra of 13: claim_drift/warn/4
+zero with a null metric: invented_number/block/0
+common word capitalised mid sentence: unsupported_claim/block/entity
+dot inside a word then common capital: unsupported_claim/block/entity
+two-letter acronym of a common word first: unsupported_claim/block/entity
+dotted name with a digit tail end: invented_number/block/2 unsupported_claim/block/entity
+name a fact ends a sentence with: ok
+acronym of a common word first: unsupported_claim/block/entity
+acronym ending in ed first: unsupported_claim/block/lead unsupported_claim/block/entity
+plural acronym of a common word first: unsupported_claim/block/entity
+capitalised common word first: ok
+acronym with a lower-case tail first: unsupported_claim/block/entity
+acronym with a lower-case head first: ok
+acronym with a digit first: invented_number/block/2 unsupported_claim/block/entity
+lower-case dotted name: unsupported_claim/block/entity
+lower-case domain: unsupported_claim/block/entity
+lower-case dotted name with digits: invented_number/block/3 unsupported_claim/block/entity
+dotted name with a digit head: ok
+dotted name with a digit tail: invented_number/block/0.2
+lower-case word, no dot: ok
+sentence end then capital word, double space: unsupported_claim/block/entity
+colon then capital word: unsupported_claim/block/entity
+dot inside a word then capital: unsupported_claim/block/entity
+weekday first word: ok
+preposition first word: ok
+role noun first word: ok
+common verb first word: ok
+ing word first: ok
+ly word first: ok
+ed inside a word first: unsupported_claim/block/entity
+www link first: unsupported_claim/block/entity
+metric fact without a value: invented_number/block/40
+metric fact with a null value: invented_number/block/40
+allowed entity, longer ed word: unsupported_claim/block/entity_history
+allowed entity, five letter ed: unsupported_claim/block/entity_history
+allowed entity, edited prefix: unsupported_claim/block/entity
+allowed entity, currently: unsupported_claim/block/entity_history
+allowed entity, working: unsupported_claim/block/entity_history
+allowed entity, hyphen word: unsupported_claim/block/entity
+allowed entity with space split: unsupported_claim/block/entity_history

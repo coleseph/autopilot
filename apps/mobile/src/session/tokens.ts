@@ -5,7 +5,7 @@
  *
  * Lost responses (section 5.2): before a refresh is sent, the vault records that one is in flight;
  * the new token is written before the marker is cleared. A failure with no HTTP status is retried
- * with the same token at once, then after 1 s and 3 s, inside the API's 10 s grace. Past that, the
+ * with the same token at once, then after 1 s and 2 s, inside the API's 10 s grace. Past that, the
  * API's late retry (part 1) accepts the same token with a fresh proof, so a later attempt is safe.
  */
 import {
@@ -21,11 +21,17 @@ import { refreshProof } from './proof';
 /** Refresh this long before the access token's 15-minute expiry. */
 export const EARLY_REFRESH_MS = 60_000;
 /** Same-token retries after a failure with no HTTP status: all inside the API's 10 s grace. */
-export const LOST_RESPONSE_RETRIES_MS = [0, 1000, 3000] as const;
+export const LOST_RESPONSE_RETRIES_MS = [0, 1000, 2000] as const;
 /** Backoff after a transient refusal (429, 5xx, offline): 1, 2, 4 … 60 s, plus up to 20% jitter. */
 export const BACKOFF_MAX_MS = 60_000;
-/** Each refresh attempt gives up after this, so the three attempts fit inside the 10 s grace. */
-export const ATTEMPT_TIMEOUT_MS = 3000;
+/**
+ * Each refresh attempt gives up after this. The last attempt then leaves at most
+ * 2 × 2500 + 1000 + 2000 = 8000 ms after the first, which keeps 2 s of the API's 10 s grace for
+ * network delay and clock drift between the phone and the API.
+ */
+export const ATTEMPT_TIMEOUT_MS = 2500;
+/** The latest the last same-token attempt may leave, after the first: 1 s inside the grace. */
+export const LOST_RESPONSE_BUDGET_MS = 9000;
 
 /** `definite`: the API refused the token for good (the session wipes). `transient`: try later. */
 export type RefreshResult = 'ok' | 'definite' | 'transient';
