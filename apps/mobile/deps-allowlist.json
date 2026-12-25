@@ -32,6 +32,7 @@
     "@testing-library/react-native": "component tests (MD-10)",
     "@types/jest": "Jest globals for TypeScript",
     "@types/react": "React types",
+    "babel-preset-expo": "named by babel.config.js, which adds the release console strip (T-911 R12); the version SDK 58 bundles",
     "jest": "test runner for apps/mobile only (MD-10)",
     "jest-expo": "the supported way to run React Native tests (MD-10)",
     "react-dom": "web export for the screenshot layers (T-908, and T-907's component gallery); exactly the React version the app pins",

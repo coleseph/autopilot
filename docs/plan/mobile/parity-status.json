@@ -1,4 +1,8 @@
 {
+  "Navigation, More menu, section shells": {
+    "screen": "apps/mobile/src/app/(tabs)/_layout.tsx",
+    "test": "apps/mobile/src/__tests__/tabs-layout.test.tsx"
+  },
   "Settings hub": {
     "screen": "apps/mobile/src/app/(tabs)/more/settings/index.tsx",
     "test": "apps/mobile/src/settings/settings.test.tsx"
