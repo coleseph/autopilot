@@ -185,8 +185,16 @@ describe('slow tests (T-809)', () => {
         .filter((j) => j !== 'slow-ok' && j !== 'wake-queue')
         .sort(),
     );
-    expect(needs).toHaveLength(4);
+    expect(needs).toHaveLength(5);
     expect(slow).toMatch(/slow-ok:\n {4}if: \$\{\{ always\(\) \}\}/u);
+  });
+
+  it('runs the store build dry run (T-939) beside the Android build, under slow-ok', () => {
+    const job = slow.slice(slow.indexOf('\n  mobile-release:\n'), slow.indexOf('\n  slow-ok:\n'));
+    expect(job).toContain("if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}");
+    expect(job).toContain('uses: ./.github/workflows/mobile-build.yml');
+    expect(job).toMatch(/with:\n {6}release: false\n {6}ios: false/u);
+    expect(slow).toContain('for job in mobile-android mobile-release; do');
   });
 
   it('ci leaves them out on a pull request only', () => {
