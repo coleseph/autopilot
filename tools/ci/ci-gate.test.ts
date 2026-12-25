@@ -165,12 +165,12 @@ describe('slow tests (T-809)', () => {
 });
 
 describe('already-tested.sh', () => {
-  const run = (trees: Readonly<Record<string, string>>, status = 0): string => {
+  const run = (trees: Readonly<Record<string, string>>, status = 0, asked = 'runs'): string => {
     const dir = mkdtempSync(join(tmpdir(), 'tested-'));
     try {
       writeFileSync(
         join(dir, 'gh'),
-        `#!/usr/bin/env bash\nif [[ "$2" == *runs* ]]; then echo "${Object.keys(trees).join('\n')}"; exit ${status}; fi\ncase "$2" in\n${Object.entries(
+        `#!/usr/bin/env bash\nif [[ "$2" == *runs* ]]; then [[ "$2" == *"${asked}"* ]] || exit 0; echo "${Object.keys(trees).join('\n')}"; exit ${status}; fi\ncase "$2" in\n${Object.entries(
           trees,
         )
           .map(([sha, tree]) => `*/${sha}) echo ${tree};;`)
@@ -194,6 +194,10 @@ describe('already-tested.sh', () => {
   it('says so only for the very same files', () => {
     expect(run({ aaa: 'other', bbb: tree })).toBe('done=true');
     expect(run({ aaa: 'other' })).toBe('done=false');
+  });
+  it('asks only for runs that the queue started, since a pull request run skips the slow tests', () => {
+    expect(run({ aaa: tree }, 0, 'event=workflow_dispatch')).toBe('done=true');
+    expect(run({ aaa: tree }, 0, 'event=pull_request')).toBe('done=false');
   });
   it('lets everything run when it cannot tell', () => {
     expect(run({})).toBe('done=false');
