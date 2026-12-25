@@ -5,6 +5,7 @@
  */
 import { AppError, routes, screenMetricKey, type ClientEvent } from '@autopilot/contracts';
 import { defineCounter, defineHistogram } from '@autopilot/observability';
+import type { KvStore } from '@autopilot/kv';
 import type { Logger } from '../deps';
 
 const mobileSessions = defineCounter({
@@ -44,6 +45,48 @@ const mobileCallFailed = defineCounter({
   unit: '1',
   attributes: ['platform', 'route', 'status_class', 'error_code'],
 });
+
+const eventsOverQuota = defineCounter({
+  name: 'mobile.events_over_quota',
+  description:
+    'Phone events past the per-user hourly quota: answered 202, neither counted nor logged',
+  unit: '1',
+  attributes: ['platform', 'client_event'],
+});
+
+/**
+ * Per-user hourly quota on the events that feed the crash alarms (second review of #659). The rate
+ * class alone lets one account post 120 batches of 20 sampled starts an hour, enough to move the
+ * crash-free metric and trip the crash-loop page by itself. A real phone sends one app.start per
+ * session at 1 in 10, so 6 is about 60 cold starts an hour, and at most 10 crashes per session.
+ */
+const CLIENT_EVENT_QUOTA: Readonly<Partial<Record<ClientEvent['name'], number>>> = {
+  'app.start': 6,
+  'app.crash': 10,
+};
+export const CLIENT_EVENT_QUOTA_WINDOW_SECONDS = 3600;
+
+/** Answers whether this user's next event of a quota'd kind may still be counted. */
+type QuotaCheck = (name: ClientEvent['name'], cap: number) => Promise<boolean>;
+
+/**
+ * The quota in the shared KV store, keyed by the user as the rate limiter is. The key is never
+ * logged and expires with the window. With no user nothing is counted (the route needs a session).
+ * A KV failure fails open: an outage must not hide a real crash loop, and the rate class, which
+ * fails closed, still bounds what one account sends.
+ */
+export function kvQuota(kv: Pick<KvStore, 'incr'>, userId: string | undefined): QuotaCheck {
+  return async (name, cap) => {
+    if (userId === undefined) return false;
+    try {
+      return (
+        (await kv.incr(`client-events:${name}:${userId}`, CLIENT_EVENT_QUOTA_WINDOW_SECONDS)) <= cap
+      );
+    } catch {
+      return true;
+    }
+  };
+}
 
 function statusClass(status: number): string {
   return status === 0 ? 'network' : `${String(Math.floor(status / 100))}xx`;
@@ -124,10 +167,19 @@ function unknownRoutes(events: readonly ClientEvent[]): { path: string; code: st
   );
 }
 
-export function handleClientEvents(events: readonly ClientEvent[], logger: Logger): void {
+export async function handleClientEvents(
+  events: readonly ClientEvent[],
+  logger: Logger,
+  withinQuota: QuotaCheck,
+): Promise<void> {
   const unknown = unknownRoutes(events);
   if (unknown.length > 0) throw new AppError('invalid_request', 'Invalid request', unknown);
   for (const ev of events) {
+    const cap = CLIENT_EVENT_QUOTA[ev.name];
+    if (cap !== undefined && !(await withinQuota(ev.name, cap))) {
+      eventsOverQuota.add(1, { platform: ev.platform, client_event: ev.name });
+      continue;
+    }
     recordClientEvent(ev);
     logger.info(clientEventLogFields(ev), 'client event');
   }

@@ -12,6 +12,7 @@ import {
   MOBILE_PAIRING_MAX_AUTH_AGE_S,
   type DevicePublicJwk,
   type ExtensionTokenPair,
+  type MobilePlatform,
 } from '@autopilot/contracts';
 import { isUsableP256Key, jwkThumbprint, verifyRefreshProof } from './dpop.js';
 import { MOBILE_LATE_RETRY } from './limits.js';
@@ -88,6 +89,7 @@ export async function completeMobilePairing(
     codeVerifier: string;
     installationId: string;
     devicePublicJwk: DevicePublicJwk;
+    platform?: MobilePlatform | undefined;
   },
   traceId: string,
 ): Promise<ExtensionTokenPair> {
@@ -102,6 +104,7 @@ export async function completeMobilePairing(
     codeVerifier: input.codeVerifier,
     traceId,
     installationId: input.installationId,
+    platform: input.platform,
     deviceKey: {
       jwk: input.devicePublicJwk,
       thumbprint: jwkThumbprint(input.devicePublicJwk),

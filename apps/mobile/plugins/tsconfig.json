@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "allowJs": false
+  },
+  "include": ["with-device-privacy/**/*.ts"]
+}

@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toHex, type Call, type FailureReason, type Outcome } from '@autopilot/app-client';
+import {
+  toHex,
+  type Call,
+  type FailureReason,
+  type Outcome,
+  type StepUpGrant,
+} from '@autopilot/app-client';
 import { observeCall } from './observed-call';
 import { useData } from './provider';
 
@@ -20,6 +26,8 @@ export type WriteState =
 export interface WriteContext {
   /** Stays the same for a retry tap after a no-response failure; new after any answer. */
   readonly idempotencyKey: string;
+  /** The same call carrying a step-up grant, for the resumed half of a step-up action (T-913). */
+  readonly callWith: (grant: StepUpGrant) => Call;
 }
 
 export interface Write<A, R> {
@@ -64,7 +72,10 @@ export function useWrite<A, R>(
       const idempotencyKey = key.current;
       const observed = observeCall(transport);
       try {
-        const outcome = await sendRef.current(observed.call, args, { idempotencyKey });
+        const outcome = await sendRef.current(observed.call, args, {
+          idempotencyKey,
+          callWith: observed.callWith,
+        });
         const info = observed.info();
         if (outcome.ok || !info.noResponse) key.current = null;
         if (info.noResponse) client.markNoResponse();

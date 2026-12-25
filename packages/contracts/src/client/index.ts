@@ -184,12 +184,22 @@ export function createClient(opts: ClientOptions) {
     inbox: {
       gmail_activity: (...a: ArgsTuple<R['inbox.gmail_activity']>) =>
         callRoute(routes['inbox.gmail_activity'], a[0], opts),
+      gmail_callback_stash: (...a: ArgsTuple<R['inbox.gmail_callback_stash']>) =>
+        callRoute(routes['inbox.gmail_callback_stash'], a[0], opts),
+      gmail_connect_cancel_mobile: (...a: ArgsTuple<R['inbox.gmail_connect_cancel_mobile']>) =>
+        callRoute(routes['inbox.gmail_connect_cancel_mobile'], a[0], opts),
       gmail_connect_complete: (...a: ArgsTuple<R['inbox.gmail_connect_complete']>) =>
         callRoute(routes['inbox.gmail_connect_complete'], a[0], opts),
+      gmail_connect_complete_mobile: (...a: ArgsTuple<R['inbox.gmail_connect_complete_mobile']>) =>
+        callRoute(routes['inbox.gmail_connect_complete_mobile'], a[0], opts),
       gmail_connect_start: (...a: ArgsTuple<R['inbox.gmail_connect_start']>) =>
         callRoute(routes['inbox.gmail_connect_start'], a[0], opts),
+      gmail_connect_start_mobile: (...a: ArgsTuple<R['inbox.gmail_connect_start_mobile']>) =>
+        callRoute(routes['inbox.gmail_connect_start_mobile'], a[0], opts),
       gmail_disconnect: (...a: ArgsTuple<R['inbox.gmail_disconnect']>) =>
         callRoute(routes['inbox.gmail_disconnect'], a[0], opts),
+      gmail_flow_begin: (...a: ArgsTuple<R['inbox.gmail_flow_begin']>) =>
+        callRoute(routes['inbox.gmail_flow_begin'], a[0], opts),
       gmail_mode_put: (...a: ArgsTuple<R['inbox.gmail_mode_put']>) =>
         callRoute(routes['inbox.gmail_mode_put'], a[0], opts),
       gmail_push: (...a: ArgsTuple<R['inbox.gmail_push']>) =>

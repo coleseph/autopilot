@@ -32,6 +32,7 @@ import {
   parseSort,
   parseView,
   profilesOf,
+  stateTone,
   type PipelineApplication,
 } from '../../../pipeline/view.js';
 
@@ -47,7 +48,7 @@ const one = (v: string | string[] | undefined): string | undefined =>
 
 const when = (iso: string): string => iso.slice(0, 10);
 
-const tone = (a: PipelineApplication) => (a.state === 'needs_you' ? 'attention' : 'neutral');
+const tone = (a: PipelineApplication) => stateTone(a.state);
 
 function Meta({ a }: { a: PipelineApplication }) {
   return (

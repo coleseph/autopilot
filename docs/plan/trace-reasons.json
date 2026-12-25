@@ -66,9 +66,34 @@
     "reason": "T-910 lands in parts (part 1 is #612, the lost refresh response); the part that proves this criterion names it in a test title and replaces this entry",
     "until": "2026-12-31"
   },
-  "T-912 AC 4": {
+  "T-922 AC 1": {
     "kind": "later-part",
-    "reason": "T-912 lands in four parts (part 1 is the routes and the shared section list); back and deep-link behaviour arrives in part 4, and that part names the criterion in a test title and replaces this entry",
+    "reason": "T-922 lands in three parts (docs/design/T-922.md): part 1 moves the section into app-client; part 3 builds the import and names this criterion in a test title, then removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-922 AC 2": {
+    "kind": "later-part",
+    "reason": "T-922 lands in three parts (docs/design/T-922.md): part 1 moves the section into app-client; part 3 builds the import and names this criterion in a test title, then removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-922 AC 3": {
+    "kind": "later-part",
+    "reason": "T-922 lands in three parts (docs/design/T-922.md): part 1 moves the section into app-client; part 3 builds the import and names this criterion in a test title, then removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-921 AC 1": {
+    "kind": "later-part",
+    "reason": "T-921 is built in four parts after its design; the part that builds the form or guard this criterion is about names it in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-921 AC 2": {
+    "kind": "later-part",
+    "reason": "T-921 is built in four parts after its design; the part that builds the form or guard this criterion is about names it in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-921 AC 3": {
+    "kind": "later-part",
+    "reason": "T-921 is built in four parts after its design; the part that builds the form or guard this criterion is about names it in a test title and removes this entry",
     "until": "2026-12-31"
   }
 }

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 import { MORE_SECTIONS, NAV_SECTIONS } from '@autopilot/app-client/nav';
 import More from '../app/(tabs)/more/index';
-import Agents from '../app/(tabs)/more/agents/index';
+import Profiles from '../app/(tabs)/more/profiles/index';
 import Jobs from '../app/(tabs)/jobs/index';
 import Today from '../app/(tabs)/today/index';
 
@@ -23,7 +23,7 @@ describe('shell routes (T-912 part 1)', () => {
   it('serves Today and a More section from their own folders', async () => {
     await render(<Today />);
     expect(screen.getByRole('header')).toHaveTextContent('Today');
-    await render(<Agents />);
-    expect(screen.getAllByRole('header').at(-1)).toHaveTextContent('Agents');
+    await render(<Profiles />);
+    expect(screen.getAllByRole('header').at(-1)).toHaveTextContent('Profiles');
   });
 });

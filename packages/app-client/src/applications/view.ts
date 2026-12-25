@@ -67,6 +67,43 @@ export const LANE_LABEL: Readonly<Record<Lane, string>> = {
   manual: 'Manual',
 };
 
+/** Who acted on a timeline entry, as the detail page names them. */
+export const ACTOR_LABEL: Readonly<Record<TimelineEntry['actor'], string>> = {
+  you: 'You',
+  system: 'Autopilot',
+  agent: 'Agent (draft only)',
+};
+
+/** Only an application waiting on the person stands out; every other state is neutral. */
+export function stateTone(state: ApplicationState): 'attention' | 'neutral' {
+  return state === 'needs_you' ? 'attention' : 'neutral';
+}
+
+/** The one action the detail page offers for an application's state. */
+export type NextStep =
+  | { readonly kind: 'review'; readonly label: 'Open the review screen' }
+  | { readonly kind: 'copy'; readonly label: 'Open the copy sheet' };
+
+const REVIEWABLE: ReadonlySet<ApplicationState> = new Set([
+  'awaiting_review',
+  'approved',
+  'needs_you',
+]);
+
+/**
+ * The detail page's next step (web and phone): review while a draft waits on the person, the copy
+ * sheet for a manual job, otherwise none. CO-16: a posting under review is never opened for review,
+ * approval or fill, in any state.
+ */
+export function nextStepOf(
+  a: Pick<PipelineApplication, 'state' | 'postingUnderReview'>,
+): NextStep | null {
+  if (a.postingUnderReview) return null;
+  if (REVIEWABLE.has(a.state)) return { kind: 'review', label: 'Open the review screen' };
+  if (a.state === 'manual_prep') return { kind: 'copy', label: 'Open the copy sheet' };
+  return null;
+}
+
 export interface StrengthPart {
   readonly label: string;
   /** 0 to 100. */
@@ -102,6 +139,13 @@ export interface PipelineApplication {
   readonly emails: readonly LinkedEmail[];
   /** CO-16: the posting is under review; the page says so and offers no way to fill it. */
   readonly postingUnderReview: boolean;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+
+/** Only a UUID is ever looked up; any other detail path is not found without asking the API. */
+export function isApplicationId(v: unknown): v is string {
+  return typeof v === 'string' && UUID.test(v);
 }
 
 export function columnOf(state: ApplicationState): PipelineColumn {

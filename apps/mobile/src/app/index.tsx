@@ -15,6 +15,11 @@ export default function Index() {
         </Link>
       ) : null}
       {isFakeApiBuild() ? (
+        <Link href="/more/experience" testID="home-experience-link">
+          Experience
+        </Link>
+      ) : null}
+      {isFakeApiBuild() ? (
         <Link href="/today" testID="home-today-link">
           Today
         </Link>

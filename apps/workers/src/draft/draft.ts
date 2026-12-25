@@ -10,7 +10,13 @@
  * lands meanwhile stops it (`moved`). It is safe to call again: one draft per application, the
  * latest run wins.
  */
-import { type DataAccess, loadApplicationTarget, saveDraftWhileDrafting } from '@autopilot/db';
+import { FormSchemaSchema } from '@autopilot/ats-core';
+import {
+  type DataAccess,
+  loadApplicationTarget,
+  loadPrepApplication,
+  saveDraftWhileDrafting,
+} from '@autopilot/db';
 import { currentOrigin, withSpan } from '@autopilot/observability';
 import {
   composeCoverLetterForJob,
@@ -40,8 +46,6 @@ export interface DraftRequest {
   readonly applicationId: string;
   /** Name for the cover letter sign-off (the user's preferred name); null signs off without one. */
   readonly signoffName: string | null;
-  /** Form field signature to the employer's label, from the form schema the answers were prepared for. */
-  readonly fieldLabels?: Readonly<Record<string, string>>;
 }
 
 export type DraftNeedsYouReason = TailorNeedsYouReason | 'application_not_found' | 'no_job';
@@ -62,10 +66,19 @@ export function draftApplication(deps: DraftDeps, req: DraftRequest): Promise<Dr
   return withSpan('draft.application', () => run(deps, req), { applicationId: req.applicationId });
 }
 
+/** Form field signature to the employer's label, from the job's stored form (the one answers use). */
+export function fieldLabelsOf(schema: unknown): Record<string, string> {
+  const form = FormSchemaSchema.safeParse(schema);
+  return form.success
+    ? Object.fromEntries(form.data.fields.map((f) => [f.signature, f.label]))
+    : {};
+}
+
 async function run(deps: DraftDeps, req: DraftRequest): Promise<DraftOutcome> {
-  const target = await deps.data.withUserTx(req.userId, (tx) =>
-    loadApplicationTarget(tx, req.applicationId),
-  );
+  const { target, schema } = await deps.data.withUserTx(req.userId, async (tx) => ({
+    target: await loadApplicationTarget(tx, req.applicationId),
+    schema: (await loadPrepApplication(tx, req.userId, req.applicationId))?.schema ?? null,
+  }));
   if (target === null) return { kind: 'needs_you', reason: 'application_not_found' };
   if (target.jobId === null) return { kind: 'needs_you', reason: 'no_job' };
 
@@ -91,7 +104,7 @@ async function run(deps: DraftDeps, req: DraftRequest): Promise<DraftOutcome> {
       applicationId: req.applicationId,
       resume: resume.doc,
       coverLetter: written === null ? null : { text: written.text, factIds: [...written.factIds] },
-      fieldLabels: req.fieldLabels ?? {},
+      fieldLabels: fieldLabelsOf(schema),
       promptVersion: resume.promptVersion,
       trace: currentOrigin(),
       citedFactIds: [...resume.factIds, ...(written?.factIds ?? [])],

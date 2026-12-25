@@ -102,7 +102,9 @@ export function createOnboardingService(deps: {
       if (outcome === 'done') {
         const check = checks[stepId];
         if (check !== undefined && !(await check(tx, userId)))
-          throw new AppError('conflict', `precondition_unmet:${stepId}`);
+          throw new AppError('conflict', `precondition_unmet:${stepId}`, [
+            { path: 'step', code: 'precondition_unmet' },
+          ]);
       }
       await tx
         .insert(onboardingSteps)

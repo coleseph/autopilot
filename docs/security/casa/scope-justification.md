@@ -45,6 +45,10 @@ Nothing is deleted, trashed, sent, forwarded or drafted. We store no subject, bo
 - The feature is prominent in the product: an inbox settings page with the connection status, dry-run/active switch, activity log with undo, and Disconnect.
 - Before Google's consent screen, the product shows the disclosure from `packages/inbox/src/gmail/disclosure.ts`. It covers what is read, what is changed, what goes to the AI provider, what is stored, and the Limited Use statement.
 
+## Entry points
+
+The scope is requested from two entry points, both from the inbox settings and never at sign-in: the web inbox page and the phone app's Inbox screen (T-926). The phone uses the same OAuth client, the same scope and the same redirect URI (the web callback), so the verified consent screen and this justification are unchanged. Consent opens in the system browser (Google refuses embedded web views), and the app never holds a Google token. See [data-flows.md](data-flows.md) for the flow.
+
 ## Documentation links (up to three)
 
 1. Privacy policy: `https://<domain>/privacy`, from [docs/legal/privacy-policy.md](../../legal/privacy-policy.md).

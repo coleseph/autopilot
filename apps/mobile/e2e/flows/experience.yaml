@@ -1,0 +1,27 @@
+# The Experience bank through the real native app (T-922 part 2, layer L4): open it from Home, verify
+# the fresh fact, and check the fake API recorded exactly one fact update.
+# Run with the `experience.verify` scenario (tools/mobile-test/flows/run-android.sh picks it).
+appId: com.autopilotjobs.app.e2e
+---
+- runFlow: setup.yaml
+- assertVisible:
+    id: home-title
+- tapOn:
+    id: home-experience-link
+- extendedWaitUntil:
+    visible:
+      id: experience-ready
+    timeout: 10000
+- tapOn:
+    id: fact-verify-018f0003-0000-7000-8000-000000000002
+- extendedWaitUntil:
+    visible:
+      id: experience-notice
+    timeout: 10000
+- runScript:
+    file: ../scripts/assert-calls.js
+    env:
+      CONTROL: ${CONTROL}
+      CONTRACT: experience.factUpdate
+      COUNT: '1'
+- runFlow: teardown.yaml

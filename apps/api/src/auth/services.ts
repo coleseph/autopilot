@@ -1,5 +1,5 @@
 /** Wiring record for the auth module (T-103 section 2). Built once at startup, or by tests. */
-import type { DevicePublicJwk, DeviceSummary } from '@autopilot/contracts';
+import type { DevicePublicJwk, DeviceSummary, MobilePlatform } from '@autopilot/contracts';
 import type { AccountStatus } from '@autopilot/db';
 import type { DeviceStore } from './devices.js';
 import type { ExtensionVersionGate } from './extension-version.js';
@@ -67,6 +67,7 @@ export interface PairingStore {
     audience?: PairingAudience;
     /** Required for, and only for, a mobile pairing. */
     deviceKey?: DeviceKey;
+    platform?: MobilePlatform | undefined;
     userId: string;
     deviceLabel: string;
     /** From the extension (T-726). Revokes the same user's older pairing of this install, atomically. */

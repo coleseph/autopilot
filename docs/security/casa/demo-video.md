@@ -34,6 +34,14 @@ Record against staging with a test Google account and synthetic job mail. Synthe
 7. **Data handling (20 s).** Show the activity entry: sender domain, category and action only. Say: "We do not store subjects or bodies. When rules cannot decide, a shortened excerpt goes to our AI provider for a category, and it is not used for training."
 8. **Disconnect (25 s).** Click Disconnect and confirm. The status reads Not connected and the activity log is empty. Open myaccount.google.com/permissions and show that Autopilot no longer has access.
 
+## Phone entry point (add about 90 seconds)
+
+Google's video must show every entry point that requests the scope, so record the phone flow too (T-926), on a staging build of the app with the same test account:
+
+9. **Phone disclosure (20 s).** In the app, open Inbox and tap Connect Gmail. Show the full disclosure and the privacy policy link, and read the Limited Use sentence aloud.
+10. **Phone consent (40 s).** Continue to the system browser. Pause on Google's consent screen with the app name and, in the address bar, the `client_id` and `scope=...gmail.modify`. Grant access and show the app link returning to the app with the status Connected, Dry run.
+11. **Phone activity and disconnect (30 s).** Show the activity list and Undo on a rejection, then Disconnect and the status Not connected.
+
 ## Before recording
 
 - Staging is deployed with the production-like OAuth client in Testing mode, and the test account is on its test-user list.

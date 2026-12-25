@@ -38,5 +38,6 @@ describe('mobile screen ids (T-936 section 3)', () => {
     expect(screenMetricKey('(tabs)/more/agents/index')).toBe('more.agents');
     expect(screenMetricKey('(tabs)/more/index')).toBe('more');
     expect(screenMetricKey('index')).toBe('index');
+    expect(screenMetricKey('applications/[applicationId]')).toBe('applications.applicationId');
   });
 });

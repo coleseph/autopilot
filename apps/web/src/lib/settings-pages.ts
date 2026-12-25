@@ -1,42 +1,5 @@
 /**
- * The pages under /settings (T-723). One list, read by the settings page and its tests, so a screen
- * cannot be built without being reachable from the hub.
+ * The pages under /settings (T-723). The list lives in `@autopilot/app-client/nav`, so the phone's
+ * hub reads the same one (T-931).
  */
-export interface SettingsPage {
-  readonly href: string;
-  readonly label: string;
-  readonly summary: string;
-}
-
-export const SETTINGS_PAGES: readonly SettingsPage[] = [
-  {
-    href: '/settings/security',
-    label: 'Security',
-    summary: 'Where you are signed in, paired devices and confirming it is you.',
-  },
-  {
-    href: '/settings/notifications',
-    label: 'Notifications',
-    summary: 'What reaches you by email and push, quiet hours and your time zone.',
-  },
-  {
-    href: '/settings/billing',
-    label: 'Billing',
-    summary: 'Your plan, what it includes and your payment details.',
-  },
-  {
-    href: '/settings/privacy',
-    label: 'Privacy and AI',
-    summary: 'Whether AI may use your profile text, and what it covers.',
-  },
-  {
-    href: '/settings/data',
-    label: 'Your data',
-    summary: 'Export what we hold about you, or delete your account.',
-  },
-  {
-    href: '/settings/support',
-    label: 'Support access',
-    summary: 'Decide whether support can look at your account.',
-  },
-];
+export { SETTINGS_PAGES, type SettingsPage } from '@autopilot/app-client/nav';

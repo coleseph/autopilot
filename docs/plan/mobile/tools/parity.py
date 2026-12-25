@@ -97,6 +97,9 @@ row("AI consent", ["settings/privacy"], [], "", "T-924",
 row("Phone pairing and step-up pages", ["m/callback", "m/pair", "m/step-up"],
     a("m", "openHandoffAction approvePairAction declineAction passkeyStepUpAction codeStepUpAction completeStepUpAction codeVerifyStepUpAction"),
     "", "web-only", "The phone opens these in the system browser, where the signed-in person approves it or passes a step-up check")
+row("Phone Gmail connect pages", ["m/gmail-refused", "m/gmail-return"], a("m/gmail-start", "GET"),
+    "inbox.gmail_flow_begin inbox.gmail_callback_stash", "web-only",
+    "The app opens the start link in the system browser; the web callback hands Google's answer to the API (T-926)")
 row("App link files", [], a(".well-known/apple-app-site-association", "GET") + a(".well-known/assetlinks.json", "GET"), "",
     "web-only", "Files the phone's operating system reads to open links in the app")
 row("Browser error beacon", [], a("beacon/error", "POST"), "", "web-only", "Web crash reports; the phone reports through T-936")

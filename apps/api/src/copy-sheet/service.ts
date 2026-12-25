@@ -10,20 +10,22 @@
  * - Nothing here calls a model: this module may not import `@autopilot/llm-gateway` (boundaries).
  */
 import { AppError, type CopySheetView } from '@autopilot/contracts';
-import { selfIdQuestion } from '@autopilot/core';
 import {
   decryptField,
   listReviewAnswers,
   loadApplicationDraft,
   loadCopySheetTarget,
-  loadFileRows,
   loadRefRows,
-  type FileRow,
-  type RefRow,
   type ReviewAnswerRow,
   type Tx,
 } from '@autopilot/db';
 import { writeAudit } from '@autopilot/observability';
+import {
+  isSensitive,
+  needsYou,
+  resolveAnswers,
+  type ResolvedAnswer,
+} from '../answers/resolved-answer';
 import type { RevealBudget } from '../answers/reveal-budget';
 import type { KeyProvider } from '../answers/types';
 
@@ -55,12 +57,6 @@ const notManual = (state: string) =>
     { path: 'state', code: state },
   ]);
 
-const isSensitive = (r: ReviewAnswerRow): boolean =>
-  r.sensitive || (r.intentKey !== null && selfIdQuestion(r.intentKey) !== undefined);
-
-const needsYou = (r: ReviewAnswerRow): boolean =>
-  r.status !== 'ready' || r.decision === 'needs_you';
-
 function httpUrl(raw: string | null): string | null {
   if (raw === null) return null;
   try {
@@ -71,26 +67,15 @@ function httpUrl(raw: string | null): string | null {
   }
 }
 
-function toRows(
-  answers: readonly ReviewAnswerRow[],
+function toRow(
+  a: ReviewAnswerRow,
+  shown: ResolvedAnswer,
   labels: Readonly<Record<string, string>>,
-  refRows: ReadonlyMap<string, RefRow>,
-  fileRows: ReadonlyMap<string, FileRow>,
-): Row[] {
-  return answers.map((a): Row => {
-    const base = { fieldId: a.id, label: labels[a.fieldSignature] ?? 'Question' };
-    if (isSensitive(a)) return { kind: 'hidden', ...base, intentKey: a.intentKey };
-    if (needsYou(a)) return { kind: 'needs_you', ...base };
-    if (a.value !== null) return { kind: 'text', ...base, value: a.value };
-    const file = a.answerRef === null ? undefined : fileRows.get(a.answerRef);
-    if (file !== undefined) return { kind: 'file', ...base, name: file.name };
-    const ref = a.answerRef === null ? undefined : refRows.get(a.answerRef);
-    // A reference that resolves to ciphertext or an S3 row stays hidden, whatever its intent says.
-    if (ref !== undefined && (ref.enc !== null || ref.sensitivity === 'S3'))
-      return { kind: 'hidden', ...base, intentKey: a.intentKey };
-    if (ref?.value != null) return { kind: 'text', ...base, value: ref.value };
-    return { kind: 'needs_you', ...base };
-  });
+): Row {
+  const base = { fieldId: a.id, label: labels[a.fieldSignature] ?? 'Question' };
+  return shown.kind === 'hidden'
+    ? { ...shown, ...base, intentKey: a.intentKey }
+    : { ...shown, ...base };
 }
 
 async function manualTarget(tx: Tx, applicationId: string) {
@@ -108,13 +93,9 @@ export function createCopySheetService(opts: CopySheetServiceOptions): CopySheet
       const draft = await loadApplicationDraft(tx, applicationId);
       if (draft === null) throw new AppError('not_found', 'No answers prepared yet');
       const answers = await listReviewAnswers(tx, applicationId);
-      const plain = answers.filter((a) => !isSensitive(a) && !needsYou(a));
-      const refs = plain.flatMap((a) =>
-        a.value === null && a.answerRef !== null ? [a.answerRef] : [],
+      const rows = (await resolveAnswers(tx, userId, answers)).map((r) =>
+        toRow(r.row, r.shown, draft.fieldLabels),
       );
-      const refRows = new Map((await loadRefRows(tx, userId, refs)).map((r) => [r.ref, r]));
-      const fileRows = new Map((await loadFileRows(tx, userId, refs)).map((f) => [f.ref, f]));
-      const rows = toRows(answers, draft.fieldLabels, refRows, fileRows);
       return {
         applicationId,
         title: target.title,
