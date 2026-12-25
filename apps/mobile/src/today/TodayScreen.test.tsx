@@ -126,6 +126,20 @@ describe('Today: lists and counts', () => {
     expect(await screen.findByText('Backend Engineer at Example Payments')).toBeTruthy();
   });
 
+  it('a rate limited read says to wait, not that the item was answered', async () => {
+    await mount((a) => {
+      a.answer(
+        'GET /v1/needs-you',
+        { error: { code: 'rate_limited', message: 'm', traceId: 't' } },
+        429,
+      );
+    });
+    expect(
+      await screen.findByText('Too many requests right now. Try again in a moment.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('That item was already answered.')).toBeNull();
+  });
+
   it('a signed-out answer shows the session text, not a list', async () => {
     await mount((a) => {
       a.answer(

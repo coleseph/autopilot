@@ -10,6 +10,8 @@ import { referenceOf, type Query } from '../data';
 import { ErrorState, LoadingRegion, LoadingState, Text } from '../ui';
 
 export function failureText(reason: FailureReason): string {
+  // A read cannot conflict, so `limit_reached` here means the API is rate limiting this phone.
+  if (reason === 'limit_reached') return 'Too many requests right now. Try again in a moment.';
   return RESOLVE_FAILURE_TEXT[reason];
 }
 
