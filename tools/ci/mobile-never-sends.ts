@@ -47,3 +47,28 @@ export function checkSendDependencies(
     .filter((n) => FORBIDDEN_DEPENDENCY.test(n))
     .map((n) => `${n}: a dependency that could send mail or read contacts`);
 }
+
+/** The few fields of the Expo config that grant device permissions. */
+export interface PermissionConfig {
+  readonly ios?: { readonly infoPlist?: Readonly<Record<string, unknown>> };
+  readonly android?: { readonly permissions?: readonly string[] };
+  readonly plugins?: readonly unknown[];
+}
+
+const CONTACTS_PERMISSION = /contacts/i;
+
+/** T-930 AC 3: neither manifest asks to read the phone's contacts, and no plugin is for contacts. */
+export function checkNoContactsPermission(config: PermissionConfig): string[] {
+  const out: string[] = [];
+  for (const key of Object.keys(config.ios?.infoPlist ?? {})) {
+    if (CONTACTS_PERMISSION.test(key)) out.push(`ios infoPlist: ${key}`);
+  }
+  for (const p of config.android?.permissions ?? []) {
+    if (CONTACTS_PERMISSION.test(p)) out.push(`android permission: ${p}`);
+  }
+  for (const plugin of config.plugins ?? []) {
+    const name: unknown = Array.isArray(plugin) ? (plugin as unknown[])[0] : plugin;
+    if (typeof name === 'string' && CONTACTS_PERMISSION.test(name)) out.push(`plugin: ${name}`);
+  }
+  return out;
+}

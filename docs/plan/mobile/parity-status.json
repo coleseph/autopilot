@@ -10,5 +10,9 @@
   "Agents": {
     "screen": "apps/mobile/src/app/(tabs)/more/agents/index.tsx",
     "test": "apps/mobile/src/agents/agents.test.tsx"
+  },
+  "Contacts": {
+    "screen": "apps/mobile/src/app/(tabs)/more/agents/contacts.tsx",
+    "test": "apps/mobile/src/agents/contacts.test.tsx"
   }
 }
