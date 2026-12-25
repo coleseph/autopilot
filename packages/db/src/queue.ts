@@ -60,6 +60,43 @@ export interface QueueCursor {
   readonly jobId: string;
 }
 
+type CandidateDbRow = {
+  match_id: string;
+  job_id: string;
+  title: string;
+  company_id: string | null;
+  company: string | null;
+  score: number;
+  posted: string | null;
+  lane: string | null;
+  lane_reasons: string[] | null;
+  ghost_score: number | null;
+  ghost_reasons: string[] | null;
+  knockouts: { kind: string; detail: string | null }[] | null;
+  cooling: boolean;
+};
+
+function candidateFrom(r: CandidateDbRow, now: Date): QueueCandidateRow {
+  return {
+    matchId: r.match_id,
+    jobId: r.job_id,
+    title: r.title,
+    company: r.company,
+    companyKey: companyKeyFrom(r.company_id, r.company),
+    fit: r.score,
+    daysSincePosting:
+      r.posted === null
+        ? null
+        : Math.max(0, Math.floor((now.getTime() - new Date(r.posted).getTime()) / DAY_MS)),
+    lane: r.lane === null ? null : LaneSchema.parse(r.lane),
+    laneReasons: r.lane_reasons ?? [],
+    ghostScore: r.ghost_score,
+    ghostReasons: r.ghost_reasons ?? [],
+    knockouts: r.knockouts ?? [],
+    companyCoolingDown: r.cooling,
+  };
+}
+
 /**
  * A profile's queue candidates: scored matches on open jobs with no application yet for that job
  * (any profile), with the company's cooldown state. One window of at most `max` rows, best fit
@@ -79,21 +116,7 @@ export async function loadQueueCandidates(
     after === undefined
       ? sql``
       : sql`AND (m.score < ${after.fit} OR (m.score = ${after.fit} AND m.job_id > ${after.jobId}::uuid))`;
-  const res = await tx.execute<{
-    match_id: string;
-    job_id: string;
-    title: string;
-    company_id: string | null;
-    company: string | null;
-    score: number;
-    posted: string | null;
-    lane: string | null;
-    lane_reasons: string[] | null;
-    ghost_score: number | null;
-    ghost_reasons: string[] | null;
-    knockouts: { kind: string; detail: string | null }[] | null;
-    cooling: boolean;
-  }>(sql`
+  const res = await tx.execute<CandidateDbRow>(sql`
     WITH recent AS (
       SELECT DISTINCT coalesce(j.company_id::text, 'name:' || lower(coalesce(c.name, ''))) AS k
       FROM applications a
@@ -128,24 +151,7 @@ export async function loadQueueCandidates(
       FROM job_knockouts k WHERE k.job_id = j.id
     ) kn ON true
     ORDER BY t.score DESC, t.job_id`);
-  return res.rows.map((r) => ({
-    matchId: r.match_id,
-    jobId: r.job_id,
-    title: r.title,
-    company: r.company,
-    companyKey: companyKeyFrom(r.company_id, r.company),
-    fit: r.score,
-    daysSincePosting:
-      r.posted === null
-        ? null
-        : Math.max(0, Math.floor((now.getTime() - new Date(r.posted).getTime()) / DAY_MS)),
-    lane: r.lane === null ? null : LaneSchema.parse(r.lane),
-    laneReasons: r.lane_reasons ?? [],
-    ghostScore: r.ghost_score,
-    ghostReasons: r.ghost_reasons ?? [],
-    knockouts: r.knockouts ?? [],
-    companyCoolingDown: r.cooling,
-  }));
+  return res.rows.map((r) => candidateFrom(r, now));
 }
 
 /** Reservations in the rolling day and week: the user's (all profiles), the profile's, the board's. */
