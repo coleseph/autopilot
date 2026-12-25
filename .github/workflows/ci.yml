@@ -76,6 +76,9 @@ jobs:
       - run: pnpm format:check
       - run: pnpm boundaries
       - run: pnpm ci:dead-factories
+      # T-818: unused exports and types (knip) may fall but never rise. On a pull request the script
+      # also compares the budget with the base (HEAD^1), so a PR cannot raise its own budget.
+      - run: pnpm ci:unused-exports
       # T-819: a TODO must name an open roadmap item (needs full history: fetch-depth 0 above).
       - run: pnpm ci:todos
       # T-812: every acceptance criterion of a merged wave 8 item points at a test, the matrix
