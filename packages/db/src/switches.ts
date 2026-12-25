@@ -157,7 +157,7 @@ export interface MobileMinVersionChange extends MinVersionChange {
 /**
  * Sets or clears one platform's minimum. Run inside `withOpsTx` (role `autopilot_ops`): the write
  * and its audit row happen in `app_set_global_flag`, which checks the key and format again
- * (migration 0097). This is the only writer.
+ * (migration 0100). This is the only writer.
  */
 export async function setMobileMinVersion(tx: Tx, change: MobileMinVersionChange): Promise<void> {
   if (!(MOBILE_PLATFORMS as readonly string[]).includes(change.platform))
