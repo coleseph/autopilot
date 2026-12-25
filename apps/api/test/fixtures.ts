@@ -211,7 +211,11 @@ export const fixtures: Record<string, RouteFixture> = {
     passStatus: 404,
   },
   'inbox.gmail_connect_complete_mobile': {
-    body: { state: `m.${'A'.repeat(32)}`, clientVerifier: 'A'.repeat(43), returnNonce: 'A'.repeat(43) },
+    body: {
+      state: `m.${'A'.repeat(32)}`,
+      clientVerifier: 'A'.repeat(43),
+      returnNonce: 'A'.repeat(43),
+    },
     passStatus: 404,
   },
   'inbox.gmail_connect_cancel_mobile': { body: { state: `m.${'A'.repeat(32)}` }, passStatus: 404 },
