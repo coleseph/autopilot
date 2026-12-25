@@ -35,6 +35,19 @@ describe('phone Gmail start (T-926)', () => {
     expect(beginPhoneFlow).toHaveBeenCalledWith({}, TICKET);
   });
 
+  it('never redirects anywhere but Google, whatever the API returns', async () => {
+    for (const googleUrl of [
+      'https://evil.example/o/oauth2/v2/auth',
+      'https://accounts.google.com.evil.example/x',
+      'http://accounts.google.com/x',
+    ]) {
+      beginPhoneFlow.mockResolvedValue({ ok: true, value: { googleUrl, flowCookie: COOKIE } });
+      const res = await call(`?t=${TICKET}`);
+      expect(res.headers.get('location')).toBe('/m/gmail-refused');
+      expect(res.headers.get('set-cookie')).toBeNull();
+    }
+  });
+
   it('shows the one refusal page, with no cookie, when the ticket is bad or the API refuses it', async () => {
     for (const qs of ['', '?t=short', `?t=${TICKET}`]) {
       beginPhoneFlow.mockResolvedValue({ ok: false, reason: 'forbidden' });

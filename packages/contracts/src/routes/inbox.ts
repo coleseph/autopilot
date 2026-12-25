@@ -123,7 +123,7 @@ export const gmailCallbackStash = defineContract({
     declined: z.boolean().optional(),
     flowCookie: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   }),
-  response: z.object({ ok: z.literal(true) }),
+  response: z.object({ returnNonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }),
   auth: { kind: 'public' },
   rateLimit: 'auth',
   externalIo: true,
@@ -133,7 +133,12 @@ export const gmailConnectCompleteMobile = defineContract({
   id: 'inbox.gmail_connect_complete_mobile',
   method: 'POST',
   path: '/v1/inbox/gmail/callback/mobile',
-  body: strict({ state: MobileState, clientVerifier: z.string().regex(/^[A-Za-z0-9_-]{43,128}$/) }),
+  body: strict({
+    state: MobileState,
+    clientVerifier: z.string().regex(/^[A-Za-z0-9_-]{43,128}$/),
+    /** The one-time value the return link carried: proves this phone's browser consented. */
+    returnNonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  }),
   response: GmailMobileResult,
   auth: { kind: 'authenticated', audiences: ['mobile'] },
   rateLimit: 'auth',

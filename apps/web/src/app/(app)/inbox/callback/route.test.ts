@@ -13,6 +13,7 @@ const { NextRequest } = await import('next/server');
 const PHONE = `m.${'S'.repeat(32)}`;
 const WEB = 'W'.repeat(32);
 const COOKIE = 'C'.repeat(43);
+const NONCE = 'N'.repeat(43);
 const call = (qs: string, cookie?: string) =>
   GET(
     new NextRequest(`https://app.test/inbox/callback${qs}`, {
@@ -28,7 +29,7 @@ beforeEach(() => {
 
 describe('Gmail callback, phone branch (T-926)', () => {
   it('T-926 AC 1: hands the code and the flow cookie to the API, clears the cookie and returns to the app link', async () => {
-    stashPhoneCallback.mockResolvedValue({ ok: true, value: { ok: true } });
+    stashPhoneCallback.mockResolvedValue({ ok: true, value: { returnNonce: NONCE } });
     const res = await call(`?code=abc&state=${PHONE}`, COOKIE);
     expect(requireSession).not.toHaveBeenCalled();
     expect(stashPhoneCallback).toHaveBeenCalledWith(
@@ -36,20 +37,20 @@ describe('Gmail callback, phone branch (T-926)', () => {
       { state: PHONE, code: 'abc', flowCookie: COOKIE },
     );
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe('/m/gmail-return?r=done');
+    expect(res.headers.get('location')).toBe(`/m/gmail-return?r=${NONCE}`);
     expect(res.headers.get('location')).not.toContain('abc');
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(res.headers.get('set-cookie')).toMatch(/__Host-ap_gmail_flow=;.*Max-Age=0/);
   });
 
   it('T-926 AC 2: a declined consent is handed over as declined, with no code', async () => {
-    stashPhoneCallback.mockResolvedValue({ ok: true, value: { ok: true } });
+    stashPhoneCallback.mockResolvedValue({ ok: true, value: { returnNonce: NONCE } });
     const res = await call(`?error=access_denied&state=${PHONE}`, COOKIE);
     expect(stashPhoneCallback).toHaveBeenCalledWith(
       {},
       { state: PHONE, declined: true, flowCookie: COOKIE },
     );
-    expect(res.headers.get('location')).toBe('/m/gmail-return?r=done');
+    expect(res.headers.get('location')).toBe(`/m/gmail-return?r=${NONCE}`);
   });
 
   it('T-926 AC 1: no flow cookie (the victim browser) means no call to the API and the refusal page', async () => {

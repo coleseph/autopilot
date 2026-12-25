@@ -9,8 +9,7 @@ import { AppError, type AuditReason } from '@autopilot/contracts';
 import type { DataAccess } from '@autopilot/db';
 import { writeAudit, type Logger } from '@autopilot/observability';
 import * as z from 'zod/v4';
-import type { GmailStatusView } from './connect.js';
-import type { GoogleOAuth } from './types.js';
+import type { GmailStatusView, GoogleOAuth } from './types.js';
 
 /** The slice of the KV store this flow uses. */
 export interface MobileFlowStore {
@@ -52,10 +51,11 @@ const Record_ = z.object({
   flowCookieHash: z.string().length(43).optional(),
 });
 type FlowRecord = z.infer<typeof Record_>;
-const Stash = z.union([
-  z.object({ code: z.string().min(1) }),
-  z.object({ declined: z.literal(true) }),
-]);
+/** What Google returned, with the hash of the one-time return nonce the browser's app link carries. */
+const Stash = z.intersection(
+  z.union([z.object({ code: z.string().min(1) }), z.object({ declined: z.literal(true) })]),
+  z.object({ returnHash: z.string().length(43) }),
+);
 
 const refused = () =>
   new AppError('forbidden', 'This Gmail sign-in did not start on this phone. Start again.');
@@ -158,7 +158,7 @@ interface StashInput {
  * Step 3: the web callback hands over what Google returned, with the browser's flow cookie. Anything
  * but the browser that took the ticket is refused and nothing is stored.
  */
-async function stash(ctx: Ctx, input: StashInput): Promise<void> {
+async function stash(ctx: Ctx, input: StashInput): Promise<{ returnNonce: string }> {
   const rec = await read(ctx, input.state);
   if (rec === null) throw refused();
   const cookieHash = Buffer.from(b64url(sha256(input.flowCookie)));
@@ -171,9 +171,13 @@ async function stash(ctx: Ctx, input: StashInput): Promise<void> {
         ? { code: input.code }
         : null;
   if (entry === null) throw new AppError('invalid_request', 'Invalid request');
+  // The nonce goes only into the app link of the browser that consented, so it reaches the phone
+  // that browser belongs to. Only its hash is stored (T-926 D9).
+  const returnNonce = b64url(randomBytes(32));
+  const value = JSON.stringify({ ...entry, returnHash: b64url(sha256(returnNonce)) });
   // First write wins: a second callback for the same state is dropped.
-  if (!(await ctx.deps.store.setNx(stashKey(input.state), JSON.stringify(entry), STASH_TTL_S)))
-    throw refused();
+  if (!(await ctx.deps.store.setNx(stashKey(input.state), value, STASH_TTL_S))) throw refused();
+  return { returnNonce };
 }
 
 function mismatchOf(
@@ -189,25 +193,33 @@ function mismatchOf(
   return null;
 }
 
-/** Step 4: the app finishes with its own pairing and the PKCE verifier it kept in memory. */
+function returnMatches(stashed: string | null, nonce: string): boolean {
+  const parsed = stashed === null ? null : Stash.safeParse(JSON.parse(stashed) as unknown);
+  if (parsed === null || !parsed.success) return false;
+  return sameHash(Buffer.from(parsed.data.returnHash), Buffer.from(b64url(sha256(nonce))));
+}
+
+/** Step 4: the app finishes with its pairing, the PKCE verifier it kept and the return nonce. */
 async function complete(
   ctx: Ctx,
   userId: string,
   pairingId: string,
-  input: { state: string; clientVerifier: string },
+  input: { state: string; clientVerifier: string; returnNonce: string },
 ): Promise<MobileResult> {
   const { store } = ctx.deps;
-  const raw = await store.take(stateKey(input.state));
-  const parsed = raw === null ? null : Record_.safeParse(JSON.parse(raw) as unknown);
-  if (parsed === null || !parsed.success)
-    throw new AppError('forbidden', 'The Gmail sign-in link expired. Start again.');
-  const rec = parsed.data;
-  const stashed = await store.take(stashKey(input.state));
+  // Look before taking: another signed-in user who learned the state must not burn this flow.
+  const rec = await read(ctx, input.state);
+  if (rec === null) throw new AppError('forbidden', 'The Gmail sign-in link expired. Start again.');
   const bad = mismatchOf(rec, userId, pairingId, input.clientVerifier);
+  if (bad === 'mismatch_user') return refuse(ctx, rec, bad);
+  const raw = await store.take(stateKey(input.state));
+  const stashed = await store.take(stashKey(input.state));
+  if (raw === null) throw new AppError('forbidden', 'The Gmail sign-in link expired. Start again.');
   // A refused finish drops the stashed code unexchanged.
   if (bad !== null) return refuse(ctx, rec, bad);
-  const entry = stashed === null ? null : Stash.safeParse(JSON.parse(stashed) as unknown);
-  if (entry === null || !entry.success)
+  if (!returnMatches(stashed, input.returnNonce)) return refuse(ctx, rec, 'mismatch_return');
+  const entry = Stash.safeParse(JSON.parse(stashed ?? 'null') as unknown);
+  if (!entry.success)
     throw new AppError('forbidden', 'The Gmail sign-in link expired. Start again.');
   if ('declined' in entry.data) {
     await audit(ctx, userId, 'inbox.gmail_connect_declined', 'user_request');
@@ -230,8 +242,11 @@ export function createMobileConnect(deps: MobileConnectDeps, finish: Finish, sta
     startMobileConnect: (u: string, p: string, c: string) => start(ctx, u, p, c),
     beginFlow: (ticket: string) => begin(ctx, ticket),
     stashCallback: (input: StashInput) => stash(ctx, input),
-    completeMobileConnect: (u: string, p: string, i: { state: string; clientVerifier: string }) =>
-      complete(ctx, u, p, i),
+    completeMobileConnect: (
+      u: string,
+      p: string,
+      i: { state: string; clientVerifier: string; returnNonce: string },
+    ) => complete(ctx, u, p, i),
     cancelMobileConnect: (u: string, p: string, state: string) => cancel(ctx, u, p, state),
   };
 }

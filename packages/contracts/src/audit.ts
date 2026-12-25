@@ -273,6 +273,7 @@ export const AUDIT_REASONS = [
   'mismatch_pairing',
   'mismatch_verifier',
   'mismatch_flow_cookie',
+  'mismatch_return',
 ] as const;
 export type AuditReason = (typeof AUDIT_REASONS)[number];
 

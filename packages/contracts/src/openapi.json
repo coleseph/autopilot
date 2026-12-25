@@ -4097,8 +4097,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "properties": { "ok": { "type": "boolean", "const": true } },
-                  "required": ["ok"],
+                  "properties": {
+                    "returnNonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+                  },
+                  "required": ["returnNonce"],
                   "additionalProperties": false
                 }
               }
@@ -4126,9 +4128,10 @@
                 "type": "object",
                 "properties": {
                   "state": { "type": "string", "pattern": "^m\\.[A-Za-z0-9_-]{32}$" },
-                  "clientVerifier": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43,128}$" }
+                  "clientVerifier": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43,128}$" },
+                  "returnNonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
                 },
-                "required": ["state", "clientVerifier"],
+                "required": ["state", "clientVerifier", "returnNonce"],
                 "additionalProperties": false
               }
             }

@@ -12,11 +12,23 @@ describe('phone Gmail connect pages (T-926)', () => {
     expect(html).not.toMatch(/code|state|cookie|ticket/i);
   });
 
-  it('the return page offers one link back and carries no code', () => {
-    const html = renderToStaticMarkup(<GmailReturnPage />);
+  it('the return page offers one link back that keeps the return value and carries no code', async () => {
+    const r = 'N'.repeat(43);
+    const html = renderToStaticMarkup(
+      await GmailReturnPage({ searchParams: Promise.resolve({ r }) }),
+    );
     expect(html).toContain('Return to the app');
     expect(html.match(/<a /g)).toHaveLength(1);
-    expect(html).toContain('/m/gmail-return?r=done');
+    expect(html).toContain(`/m/gmail-return?r=${r}`);
     expect(html).not.toMatch(/[?&]code=/);
+  });
+
+  it('the return page offers no link when the return value is missing or malformed', async () => {
+    for (const r of [undefined, 'done', 'x'.repeat(44)]) {
+      const html = renderToStaticMarkup(
+        await GmailReturnPage({ searchParams: Promise.resolve({ r }) }),
+      );
+      expect(html.match(/<a /g)).toBeNull();
+    }
   });
 });

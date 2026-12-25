@@ -41,8 +41,7 @@ function registerMobileGmailRoutes(app: FastifyInstance): void {
   defineRoute(app, gmailFlowBegin, { handler: (c) => svc.beginFlow(c.body.ticket) });
   defineRoute(app, gmailCallbackStash, {
     handler: async (c) => {
-      await svc.stashCallback(c.body);
-      return { ok: true as const };
+      return svc.stashCallback(c.body);
     },
   });
   defineRoute(app, gmailConnectCompleteMobile, {

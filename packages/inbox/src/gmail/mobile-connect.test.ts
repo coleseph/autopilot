@@ -88,10 +88,15 @@ describe('phone Gmail connect service', () => {
     const f = await flow(s);
     expect(f.url.startsWith('https://app.example.test/m/gmail-start?t=')).toBe(true);
     expect(f.state).toMatch(/^m\.[A-Za-z0-9_-]{32}$/);
-    await s.svc.stashCallback({ state: f.state, code: 'the-code', flowCookie: f.flowCookie });
+    const { returnNonce } = await s.svc.stashCallback({
+      state: f.state,
+      code: 'the-code',
+      flowCookie: f.flowCookie,
+    });
     const res = await s.svc.completeMobileConnect(USER, 'p1', {
       state: f.state,
       clientVerifier: f.clientVerifier,
+      returnNonce,
     });
     expect(res).toMatchObject({ connected: true, declined: false });
     expect(s.finish).toHaveBeenCalledTimes(1);
@@ -101,23 +106,32 @@ describe('phone Gmail connect service', () => {
   });
 
   it('T-926 AC 1: another user, pairing or verifier is refused, audited by reason, and nothing is exchanged', async () => {
-    for (const [who, pairing, verifier, reason] of [
-      [OTHER, 'p1', undefined, 'mismatch_user'],
-      [USER, 'p2', undefined, 'mismatch_pairing'],
-      [USER, 'p1', b64(randomBytes(32)), 'mismatch_verifier'],
+    for (const [who, pairing, verifier, nonce, reason] of [
+      [OTHER, 'p1', undefined, undefined, 'mismatch_user'],
+      [USER, 'p2', undefined, undefined, 'mismatch_pairing'],
+      [USER, 'p1', b64(randomBytes(32)), undefined, 'mismatch_verifier'],
+      [USER, 'p1', undefined, b64(randomBytes(32)), 'mismatch_return'],
     ] as const) {
       const s = setup();
       const f = await flow(s);
-      await s.svc.stashCallback({ state: f.state, code: 'c', flowCookie: f.flowCookie });
+      const { returnNonce } = await s.svc.stashCallback({
+        state: f.state,
+        code: 'c',
+        flowCookie: f.flowCookie,
+      });
       await expect(
         s.svc.completeMobileConnect(who, pairing, {
           state: f.state,
           clientVerifier: verifier ?? f.clientVerifier,
+          returnNonce: nonce ?? returnNonce,
         }),
       ).rejects.toMatchObject({ code: 'forbidden' });
       expect(s.finish).not.toHaveBeenCalled();
       expect(audits.at(-1)).toMatchObject({ action: 'inbox.gmail_connect_mismatch', reason });
-      expect(s.store.keys().filter((k) => k.includes(f.state))).toEqual([]);
+      // A stranger who learned the state cannot burn the owner's flow; any other refusal drops it.
+      const left = s.store.keys().filter((k) => k.includes(f.state));
+      if (reason === 'mismatch_user') expect(left).toHaveLength(2);
+      else expect(left).toEqual([]);
     }
   });
 
@@ -141,13 +155,18 @@ describe('phone Gmail connect service', () => {
   it('T-926 AC 2: declining returns declined with no exchange; a second callback loses; cancel clears', async () => {
     const s = setup();
     const f = await flow(s);
-    await s.svc.stashCallback({ state: f.state, declined: true, flowCookie: f.flowCookie });
+    const { returnNonce } = await s.svc.stashCallback({
+      state: f.state,
+      declined: true,
+      flowCookie: f.flowCookie,
+    });
     await expect(
       s.svc.stashCallback({ state: f.state, declined: true, flowCookie: f.flowCookie }),
     ).rejects.toMatchObject({ code: 'forbidden' });
     const res = await s.svc.completeMobileConnect(USER, 'p1', {
       state: f.state,
       clientVerifier: f.clientVerifier,
+      returnNonce,
     });
     expect(res).toMatchObject({ connected: false, declined: true });
     expect(s.finish).not.toHaveBeenCalled();
@@ -160,7 +179,11 @@ describe('phone Gmail connect service', () => {
     await s.svc.cancelMobileConnect(USER, 'p1', g.state);
     expect(s.store.keys().filter((k) => k.includes(g.state))).toEqual([]);
     await expect(
-      s.svc.completeMobileConnect(USER, 'p1', { state: g.state, clientVerifier: g.clientVerifier }),
+      s.svc.completeMobileConnect(USER, 'p1', {
+        state: g.state,
+        clientVerifier: g.clientVerifier,
+        returnNonce: 'A'.repeat(43),
+      }),
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
 
@@ -171,7 +194,11 @@ describe('phone Gmail connect service', () => {
       s.svc.stashCallback({ state: f.state, code: 'c', declined: true, flowCookie: f.flowCookie }),
     ).rejects.toMatchObject({ code: 'invalid_request' });
     await expect(
-      s.svc.completeMobileConnect(USER, 'p1', { state: f.state, clientVerifier: f.clientVerifier }),
+      s.svc.completeMobileConnect(USER, 'p1', {
+        state: f.state,
+        clientVerifier: f.clientVerifier,
+        returnNonce: 'A'.repeat(43),
+      }),
     ).rejects.toMatchObject({ code: 'forbidden' });
     expect(s.finish).not.toHaveBeenCalled();
   });

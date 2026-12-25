@@ -107,10 +107,15 @@ describe.skipIf(DATABASE_URL === undefined)('phone Gmail connect (T-926)', () =>
     const f = await startFlow(alice, 'pair-a');
     expect(f.state.startsWith('m.')).toBe(true);
     const code = google.issueCode('alice@gmail.test');
-    await svc.stashCallback({ state: f.state, code, flowCookie: f.flowCookie });
+    const { returnNonce } = await svc.stashCallback({
+      state: f.state,
+      code,
+      flowCookie: f.flowCookie,
+    });
     const res = await svc.completeMobileConnect(alice, 'pair-a', {
       state: f.state,
       clientVerifier: f.clientVerifier,
+      returnNonce,
     });
     expect(res.connected).toBe(true);
     expect(res.declined).toBe(false);
@@ -122,12 +127,12 @@ describe.skipIf(DATABASE_URL === undefined)('phone Gmail connect (T-926)', () =>
   it('T-926 AC 1: another pairing, another user or a wrong verifier is refused with nothing exchanged', async () => {
     const stashed = async (owner: string, pairing: string) => {
       const f = await startFlow(owner, pairing);
-      await svc.stashCallback({
+      const { returnNonce } = await svc.stashCallback({
         state: f.state,
         code: google.issueCode(`${randomUUID()}@gmail.test`),
         flowCookie: f.flowCookie,
       });
-      return f;
+      return { ...f, returnNonce };
     };
     const scenarios: Array<{
       reason: string;
@@ -135,15 +140,27 @@ describe.skipIf(DATABASE_URL === undefined)('phone Gmail connect (T-926)', () =>
       who: string;
       pairing: string;
       verifier?: string;
+      nonce?: string;
+      /** A stranger who learned the state cannot burn the owner's flow. */
+      burns: boolean;
     }> = [
-      { reason: 'mismatch_pairing', owner: bob, who: bob, pairing: 'pair-other' },
-      { reason: 'mismatch_user', owner: bob, who: alice, pairing: 'pair-b' },
+      { reason: 'mismatch_pairing', owner: bob, who: bob, pairing: 'pair-other', burns: true },
+      { reason: 'mismatch_user', owner: bob, who: alice, pairing: 'pair-b', burns: false },
       {
         reason: 'mismatch_verifier',
         owner: bob,
         who: bob,
         pairing: 'pair-b',
         verifier: b64(randomBytes(32)),
+        burns: true,
+      },
+      {
+        reason: 'mismatch_return',
+        owner: bob,
+        who: bob,
+        pairing: 'pair-b',
+        nonce: b64(randomBytes(32)),
+        burns: true,
       },
     ];
     for (const sc of scenarios) {
@@ -153,18 +170,28 @@ describe.skipIf(DATABASE_URL === undefined)('phone Gmail connect (T-926)', () =>
         svc.completeMobileConnect(sc.who, sc.pairing, {
           state: f.state,
           clientVerifier: sc.verifier ?? f.clientVerifier,
+          returnNonce: sc.nonce ?? f.returnNonce,
         }),
       ).rejects.toMatchObject({ code: 'forbidden' });
       expect(exchanges(), sc.reason).toBe(ex);
       expect(await mismatches(sc.owner), sc.reason).toContain(sc.reason);
       expect(await rows(bob), sc.reason).toBe(0);
-      // The state was taken once, with its stashed code: the right phone cannot retry the same flow.
-      await expect(
-        svc.completeMobileConnect(bob, 'pair-b', {
-          state: f.state,
-          clientVerifier: f.clientVerifier,
-        }),
-      ).rejects.toMatchObject({ code: 'forbidden' });
+      if (sc.burns) {
+        // The state was taken with its stashed code: the right phone cannot retry the same flow.
+        await expect(
+          svc.completeMobileConnect(bob, 'pair-b', {
+            state: f.state,
+            clientVerifier: f.clientVerifier,
+            returnNonce: f.returnNonce,
+          }),
+        ).rejects.toMatchObject({ code: 'forbidden' });
+      } else {
+        expect(
+          store.keys().some((k) => k.includes(f.state)),
+          sc.reason,
+        ).toBe(true);
+        await svc.cancelMobileConnect(bob, 'pair-b', f.state);
+      }
       expect(exchanges(), sc.reason).toBe(ex);
     }
   });
@@ -187,7 +214,7 @@ describe.skipIf(DATABASE_URL === undefined)('phone Gmail connect (T-926)', () =>
     await expect(svc.beginFlow(f.ticket)).rejects.toMatchObject({ code: 'forbidden' });
     // The real browser still finishes, and the victim's code was never exchanged.
     const ex = exchanges();
-    await svc.stashCallback({
+    const { returnNonce } = await svc.stashCallback({
       state: f.state,
       code: google.issueCode('bobreal@gmail.test'),
       flowCookie: f.flowCookie,
@@ -195,9 +222,46 @@ describe.skipIf(DATABASE_URL === undefined)('phone Gmail connect (T-926)', () =>
     await svc.completeMobileConnect(bob, 'pair-b', {
       state: f.state,
       clientVerifier: f.clientVerifier,
+      returnNonce,
     });
     expect(exchanges()).toBe(ex + 1);
     expect(await rows(bob)).toBe(1);
+  });
+
+  it('T-926 AC 1: a link the attacker started but never opened, consented by a victim browser, cannot be finished by the attacker phone', async () => {
+    const mallory = randomUUID();
+    await tdb.pool.query('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+      mallory,
+      'w_m',
+      'm@x.test',
+    ]);
+    // Mallory starts on her own phone but never opens the link; she sends it to the victim.
+    const verifier = b64(randomBytes(32));
+    const { url } = await svc.startMobileConnect(mallory, 'pair-m', challengeOf(verifier));
+    const ticket = new URL(url).searchParams.get('t') ?? '';
+    // The victim's browser spends the ticket (gets the flow cookie) and consents at Google.
+    const { googleUrl, flowCookie } = await svc.beginFlow(ticket);
+    const state = new URL(googleUrl).searchParams.get('state') ?? '';
+    const { returnNonce } = await svc.stashCallback({
+      state,
+      code: google.issueCode('victim2@gmail.test'),
+      flowCookie,
+    });
+    // The nonce only goes into the victim's own app link. Mallory has her pairing and verifier, not it.
+    const ex = exchanges();
+    for (const guess of [b64(randomBytes(32)), 'A'.repeat(43)]) {
+      await expect(
+        svc.completeMobileConnect(mallory, 'pair-m', {
+          state,
+          clientVerifier: verifier,
+          returnNonce: guess,
+        }),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    expect(returnNonce).toHaveLength(43);
+    expect(exchanges()).toBe(ex);
+    expect(await rows(mallory)).toBe(0);
+    expect(await mismatches(mallory)).toContain('mismatch_return');
   });
 
   it('T-926 AC 1: a web state at the phone routes and a phone state at the web completion are refused', async () => {
@@ -229,10 +293,15 @@ describe.skipIf(DATABASE_URL === undefined)('phone Gmail connect (T-926)', () =>
     ]);
     const f = await startFlow(dana, 'pair-d');
     const ex = exchanges();
-    await svc.stashCallback({ state: f.state, declined: true, flowCookie: f.flowCookie });
+    const { returnNonce } = await svc.stashCallback({
+      state: f.state,
+      declined: true,
+      flowCookie: f.flowCookie,
+    });
     const res = await svc.completeMobileConnect(dana, 'pair-d', {
       state: f.state,
       clientVerifier: f.clientVerifier,
+      returnNonce,
     });
     expect(res.declined).toBe(true);
     expect(res.connected).toBe(false);
@@ -261,6 +330,7 @@ describe.skipIf(DATABASE_URL === undefined)('phone Gmail connect (T-926)', () =>
       svc.completeMobileConnect(eve, 'pair-e', {
         state: f.state,
         clientVerifier: f.clientVerifier,
+        returnNonce: 'A'.repeat(43),
       }),
     ).rejects.toMatchObject({ code: 'forbidden' });
     const g = await startFlow(eve, 'pair-e');

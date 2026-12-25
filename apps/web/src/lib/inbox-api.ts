@@ -81,6 +81,6 @@ export function beginPhoneFlow(
 export function stashPhoneCallback(
   deps: SupportApiDeps,
   input: { state: string; code?: string; declined?: boolean; flowCookie: string },
-): Promise<Outcome<{ ok: true }>> {
+): Promise<Outcome<{ returnNonce: string }>> {
   return call(deps, (opts) => callRoute(gmailCallbackStash, { body: input }, opts));
 }

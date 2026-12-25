@@ -33,6 +33,7 @@ import {
   GMAIL_MODIFY_SCOPE,
   UNVERIFIED_USER_CAP,
   type GmailApi,
+  type GmailStatusView,
   type GoogleOAuth,
 } from './types.js';
 
@@ -62,14 +63,6 @@ export interface GmailConnectDeps {
   readonly userCap?: number;
   readonly now?: () => Date;
   readonly logger?: Logger;
-}
-
-export interface GmailStatusView {
-  readonly connected: boolean;
-  readonly status: 'not_connected' | 'active' | 'revoked' | 'disconnecting' | 'error';
-  readonly mode: GmailMode | null;
-  readonly connectedAt: string | null;
-  readonly lastSyncAt: string | null;
 }
 
 const STATE_TTL_S = 600;
@@ -220,7 +213,7 @@ export function createGmailConnectService(deps: GmailConnectDeps) {
     completeMobileConnect: (
       userId: string,
       pairingId: string,
-      input: { state: string; clientVerifier: string },
+      input: { state: string; clientVerifier: string; returnNonce: string },
     ) => needMobile().completeMobileConnect(userId, pairingId, input),
     cancelMobileConnect: (userId: string, pairingId: string, state: string) =>
       needMobile().cancelMobileConnect(userId, pairingId, state),

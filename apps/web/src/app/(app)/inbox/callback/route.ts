@@ -57,7 +57,10 @@ async function phoneCallback(req: NextRequest): Promise<NextResponse> {
   const out = new NextResponse(null, {
     status: 303,
     headers: {
-      location: res?.ok === true ? '/m/gmail-return?r=done' : '/m/gmail-refused',
+      location:
+        res?.ok === true
+          ? `/m/gmail-return?r=${encodeURIComponent(res.value.returnNonce)}`
+          : '/m/gmail-refused',
       'cache-control': 'no-store',
     },
   });
