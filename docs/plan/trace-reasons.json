@@ -31,11 +31,6 @@
     "kind": "manual",
     "reason": "Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body before the change merges"
   },
-  "T-818 AC 4": {
-    "kind": "later-part",
-    "reason": "Part 2 adds the unused-export report and its ratchet",
-    "until": "2026-12-31"
-  },
   "T-905 AC 1": {
     "kind": "later-part",
     "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry",
