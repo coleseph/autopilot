@@ -103,10 +103,17 @@ allowed entity, history: Globex suits me.: unsupported_claim/block/entity_histor
 allowed entity, history: Globex hosts us.: unsupported_claim/block/entity_history
 allowed entity, history: The Globex seat is mine.: unsupported_claim/block/entity_history
 allowed entity, history: The Globex badge is ours.: unsupported_claim/block/entity_history
+allowed entity, history: Excited to share my Globex projects.: claim_drift/warn/4 unsupported_claim/block/entity_history
+allowed entity, history: Excited to talk about my projects at Globex.: claim_drift/warn/5 unsupported_claim/block/entity_history
+allowed entity, history: Grateful to the Globex team for my growth.: unsupported_claim/block/increase unsupported_claim/block/entity unsupported_claim/block/entity_history
+allowed entity, history: Excited to bring my experience from Globex.: claim_drift/warn/4 unsupported_claim/block/entity_history
+allowed entity, history: Excited to bring my skills from Globex to Initech.: claim_drift/warn/5 unsupported_claim/block/entity unsupported_claim/block/entity_history
+allowed entity, history: Excited to bring my skills to Globex, as at Globex before.: claim_drift/warn/5 unsupported_claim/block/entity_history
 allowed entity, digits only: invented_number/block/1999 unsupported_claim/block/entity_history
 allowed entity, forward: Excited to join Globex.: ok
 allowed entity, forward: Excited to build search at Globex.: claim_drift/warn/4
 allowed entity, forward: Excited to bring my search skills to Globex.: claim_drift/warn/5
+allowed entity, forward: Excited to join Globex with my team.: ok
 allowed entity, excited to: ok
 allowed entity, excited by: ok
 allowed entity, excited about: ok

@@ -326,17 +326,20 @@ function pastByEnding(w: string, next: string | undefined): boolean {
 }
 const WORKING = new Set(['work', 'works', 'working']);
 
+/** Words that make the entity right after them a destination: "to Globex", "join Globex". */
+const DESTINATION = new Set(['to', 'join']);
+
 /**
  * A first-person possessive or object in a sentence naming the entity claims a tie to it ("my days
- * at Globex", "Globex, my old employer"), whatever the noun, unless the entity follows the
- * forward-looking "to <verb>" form ("excited to bring my skills to Globex").
+ * at Globex", "my experience from Globex"), whatever the noun, unless every mention of the entity
+ * is a destination ("excited to bring my skills to Globex"). An entity with no letter head is never
+ * found, so the tie stands: it fails safe.
  */
 function claimsTie(words: readonly string[], named: readonly string[]): boolean {
   if (!words.some((w) => FIRST_PERSON.has(w))) return false;
   const heads = new Set(named.map((e) => /\p{L}+/u.exec(e)?.[0]));
-  const at = words.findIndex((w) => heads.has(w));
-  const toVerb = words.findIndex((w, i) => w === 'to' && !FIRST_PERSON.has(String(words[i + 1])));
-  return !(toVerb !== -1 && toVerb < at);
+  const at = words.flatMap((w, i) => (heads.has(w) ? [i] : []));
+  return at.length === 0 || at.some((i) => !DESTINATION.has(String(words[i - 1])));
 }
 
 /**

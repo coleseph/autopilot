@@ -345,6 +345,15 @@ const CASES: readonly Case[] = [
     'Globex hosts us.',
     'The Globex seat is mine.',
     'The Globex badge is ours.',
+    // With a first-person word, only an entity that is the destination ("to Globex", "join Globex")
+    // is forward-looking; a "to <verb>" earlier in the sentence does not clear the tie.
+    'Excited to share my Globex projects.',
+    'Excited to talk about my projects at Globex.',
+    'Grateful to the Globex team for my growth.',
+    'Excited to bring my experience from Globex.',
+    'Excited to bring my skills from Globex to Initech.',
+    // Every mention must be a destination, not just one.
+    'Excited to bring my skills to Globex, as at Globex before.',
   ].map((text): Case => [
     `allowed entity, history: ${text}`,
     text,
@@ -358,6 +367,7 @@ const CASES: readonly Case[] = [
     'Excited to join Globex.',
     'Excited to build search at Globex.',
     'Excited to bring my search skills to Globex.',
+    'Excited to join Globex with my team.',
   ].map((text): Case => [
     `allowed entity, forward: ${text}`,
     text,
