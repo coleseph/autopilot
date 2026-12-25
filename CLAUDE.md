@@ -5,7 +5,7 @@ Read docs/plan/00_README.md, then your item's block in docs/plan/08_IMPLEMENTATI
 Never:
 
 - submit to a real employer from tests, dev or staging; adapters submit only when ENV=prod and the SubmitGate passes
-- solve, bypass or interact with any CAPTCHA, bot challenge, email code or login wall; abort to needs_you
+- solve, bypass or interact with any CAPTCHA, bot challenge, email code or login wall; abort to needs_you. A form whose only check is invisible may be submitted undisguised, and only through SubmitGate once T-954 is merged and the system's T-959 pilot switch is on (ADR-0034)
 - automate LinkedIn, Indeed or Glassdoor
 - invent experience: every generated claim carries fact IDs and passes the provenance validator
 - auto-delete user email; label/archive only, with undo
