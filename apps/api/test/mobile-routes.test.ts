@@ -25,13 +25,15 @@ const parity = new Set(
  * the route is opened or the deferral is moved, so it cannot go stale silently.
  */
 const DEFERRED: Readonly<Record<string, { item: string; why: string }>> = {
+  // T-926: the phone never calls the web connect routes (their consent URL and callback need a web
+  // session). It has its own three routes below (APP_ONLY), bound to its pairing and verifier.
   'inbox.gmail_connect_start': {
     item: 'T-926',
-    why: "the app's Gmail connect needs the flow cookie, pairing and verifier binding",
+    why: 'the web routes stay web-only; the phone connects through the three *_mobile routes',
   },
   'inbox.gmail_connect_complete': {
     item: 'T-926',
-    why: "the app's Gmail connect needs the flow cookie, pairing and verifier binding",
+    why: 'the web routes stay web-only; the phone connects through the three *_mobile routes',
   },
 };
 

@@ -677,7 +677,14 @@
     {
       "idx": 96,
       "version": "7",
-      "when": 1798169194672,
+      "when": 1798190000000,
+      "tag": "0100_t914_mobile_min_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798199194672,
       "tag": "0100_t933_billing_links_switch",
       "breakpoints": true
     }

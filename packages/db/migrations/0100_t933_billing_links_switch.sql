@@ -1,15 +1,32 @@
 -- T-933: two operator switches hide the app's purchase links (Upgrade, Manage payment) per platform
 -- without a release. `billing.links.off.ios` and `billing.links.off.android` on, or unreadable, = the
 -- links are hidden and the API refuses an app checkout (403 purchase_links_off). Same writer as every
--- other switch: the only change to app_set_global_flag is the two extra allowlisted keys (the body is
--- otherwise 0097's).
+-- other switch: the only change to app_set_global_flag is the two extra allowlisted boolean keys. The
+-- body is 0100_t914's (mobile.min_version.* kept) with the SET list of every gate pinned again.
 CREATE OR REPLACE FUNCTION app_set_global_flag(p_key text, p_value jsonb, p_staff uuid, p_trace text)
   RETURNS void
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
   SET search_path = pg_catalog, public
-  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
-  SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
+  SET app.auth_lookup = ''
+  SET app.billing_lookup = ''
+  SET app.gmail_lookup = ''
+  SET app.support_user = ''
+  SET app.support_scope = ''
+  SET app.support_check = ''
   SET app.audio_sweep = ''
+  SET app.job_closure = ''
+  SET app.llm_budget = ''
+  SET app.enrich_demand = ''
+  SET app.notify_lookup = ''
+  SET app.files_sweep = ''
+  SET app.outbox_admin = ''
+  SET app.match_fanout = ''
+  SET app.ops_metrics = ''
+  SET app.email_fingerprint = ''
+  SET app.audit_export = ''
+  SET app.account_flags = ''
+  SET app.posting_clear = ''
+  SET app.push_token_claim = ''
 AS $$
 DECLARE
   v_shown text;
@@ -43,6 +60,12 @@ BEGIN
       RAISE EXCEPTION 'a minimum version takes a dotted version or null' USING ERRCODE = 'invalid_parameter_value';
     END IF;
     v_shown := coalesce(p_value #>> '{}', 'none');
+  ELSIF p_key IN ('mobile.min_version.ios', 'mobile.min_version.android') THEN
+    IF p_value IS NULL OR NOT (jsonb_typeof(p_value) = 'null' OR (jsonb_typeof(p_value) = 'string'
+        AND p_value #>> '{}' ~ '^\d{1,5}(\.\d{1,5}){0,3}$')) THEN
+      RAISE EXCEPTION 'a minimum version takes a dotted version or null' USING ERRCODE = 'invalid_parameter_value';
+    END IF;
+    v_shown := coalesce(p_value #>> '{}', 'none');
   ELSE
     RAISE EXCEPTION 'unknown global flag' USING ERRCODE = 'invalid_parameter_value';
   END IF;
@@ -53,24 +76,4 @@ BEGIN
     VALUES (NULL, 'support:' || p_staff::text,
             CASE WHEN p_key LIKE 'agents.kill.%' THEN 'agent.kill_switch' ELSE 'ops.switch' END,
             'system_scope', p_key || '=' || v_shown, 'incident', p_trace);
-END $$;
---> statement-breakpoint
--- CREATE OR REPLACE keeps the owner and grants, but this body pins only the gates that existed in
--- 0047, so every definer function gets every gate pinned again.
-DO $$
-DECLARE r record; g text;
-BEGIN
-  FOREACH g IN ARRAY ARRAY['app.job_closure','app.llm_budget','app.notify_lookup','app.files_sweep',
-    'app.outbox_admin','app.enrich_demand','app.match_fanout','app.ops_metrics','app.audit_export',
-    'app.email_fingerprint','app.account_flags','app.posting_clear','app.push_token_claim']
-  LOOP
-    FOR r IN
-      SELECT p.oid::regprocedure::text AS fn
-        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-       WHERE n.nspname = 'public' AND p.prosecdef
-         AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
-    LOOP
-      EXECUTE format('ALTER FUNCTION %s SET %s = ''''', r.fn, g);
-    END LOOP;
-  END LOOP;
 END $$;
