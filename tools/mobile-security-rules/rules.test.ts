@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const eslint = new ESLint({ cwd: ROOT });
-const CHECKED = ['no-console', 'no-restricted-imports'] as const;
+const CHECKED = ['no-console', 'no-restricted-imports', 'no-restricted-syntax'] as const;
 
 /**
  * Lints planted source with the two rules exactly as the repository config resolves them for that
@@ -57,6 +57,23 @@ describe('T-911 section 5: phone storage and clipboard lint rule', () => {
 
   it.each(GUARDED)('allows %s inside src/security', async (code) => {
     expect(await lint(used(code), SECURITY)).toEqual([]);
+  });
+
+  it.each([
+    "export const s = import('expo-secure-store');",
+    "export const c = import('expo-clipboard');",
+    "export const a = import('@react-native-async-storage/async-storage');",
+    "export const f = require('expo-file-system');",
+    "export const k = require('../../modules/device-key');",
+    "export const n = require('expo-file-system/next');",
+  ])('refuses the dynamic form %s in a screen', async (code) => {
+    expect((await lint(code, SCREEN)).some((m) => m.startsWith('no-restricted-syntax'))).toBe(true);
+    expect(await lint(code, SECURITY)).toEqual([]);
+  });
+
+  it('allows a dynamic import or require of anything else', async () => {
+    const code = "export const a = require('./icon.png');\nexport const b = import('./lazy');\n";
+    expect(await lint(code, SCREEN)).toEqual([]);
   });
 
   it('refuses console in the app, security included', async () => {
