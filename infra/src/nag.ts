@@ -2,6 +2,7 @@ import { CfnElement, Names, Stack, Token, Validations } from 'aws-cdk-lib';
 import type { IConstruct } from 'constructs';
 import type { EnvName } from './config.js';
 import { USER_OBJECT_PREFIXES } from './constructs/storage.js';
+import { MOBILE_SYMBOLS_PREFIX, mobileSymbolsBucketName } from './names.js';
 
 interface Ack {
   /** Construct path below the stack, e.g. `Edge/Sg`. A trailing `*` matches one path segment by prefix. */
@@ -297,6 +298,19 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
       ...(c.previousAccount === undefined
         ? []
         : [res(`arn:aws:kms:${c.region}:${c.previousAccount}:key/*`)]),
+    ],
+    reason: RESOURCE_SCOPED,
+  },
+  {
+    path: 'MobileSymbolsUploadRole',
+    ids: (c) => [
+      // T-936 D7: put-only under symbols/ of the phone's symbols bucket; the object key holds the build id.
+      res(
+        `arn:aws:s3:::${mobileSymbolsBucketName(c.envName, c.account)}/${MOBILE_SYMBOLS_PREFIX}*`,
+      ),
+      // Encrypts those uploads only through S3 for that bucket (kms:ViaService and the encryption
+      // context); the object key id is in the platform stack, so the resource is the account's keys.
+      res(`arn:aws:kms:${c.region}:${c.account}:key/*`),
     ],
     reason: RESOURCE_SCOPED,
   },
