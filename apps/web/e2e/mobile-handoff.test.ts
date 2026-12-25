@@ -174,7 +174,7 @@ function expectNoSecretInUrls(urls: string[]) {
 const fragment = (u: string) => Object.fromEntries(new URLSearchParams(new URL(u).hash.slice(1)));
 
 describe('T-902 pairing a phone', () => {
-  it('signed out: signs in, comes back, names the phone, and returns to the app with the code only in the fragment', async () => {
+  it('T-902 AC 4: signed out: signs in, comes back, names the phone, and returns to the app with the code only in the fragment', async () => {
     const { context, page, urls, referers, returned } = await phoneBrowser();
     const request = new URLSearchParams({
       redirect_uri: LINK,
@@ -245,7 +245,7 @@ describe('T-902 pairing a phone', () => {
     await context.close();
   });
 
-  it('opened without a request, it says to use the app; the pages are never stored and send no Referer', async () => {
+  it('T-902 AC 2: opened without a request, it says to use the app; the pages are never stored and send no Referer', async () => {
     const { context, page } = await phoneBrowser();
     const res = await page.goto(`${webBase}/m/pair`);
     expect(res?.headers()['cache-control']).toContain('no-store');
@@ -298,7 +298,7 @@ describe('T-902 the return page', () => {
 
 describe('T-902 app-link association files', () => {
   it.each(['/.well-known/apple-app-site-association', '/.well-known/assetlinks.json'])(
-    '%s is JSON with a 200 and no redirect, and claims only the return path',
+    'T-902 AC 3: %s is JSON with a 200 and no redirect, and claims only the return path',
     async (path) => {
       const res = await fetch(`${webBase}${path}`, { redirect: 'manual' });
       expect(res.status).toBe(200);

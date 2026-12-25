@@ -15,6 +15,10 @@
     "kind": "design-only",
     "reason": "Superseded with AC 1: a rename cannot leave a committed matrix stale because none is committed; tools/plan/test_trace.py checks the printed matrix follows a renamed test"
   },
+  "T-902 AC 5": {
+    "kind": "manual",
+    "reason": "The pages reach the API through the web server, which signs the client address since T-802 (its own tests prove two clients do not share a limit); no page-level test can see another person's rate limit"
+  },
   "T-814 AC 2": {
     "kind": "manual",
     "reason": "A wall-time drop is measured, not asserted: the unit and integration job durations on the CI runner before and after, read from the Actions run pages and recorded in the PR body of the part that claims it"
