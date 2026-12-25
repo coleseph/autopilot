@@ -1,6 +1,8 @@
 PODS:
   - boost (1.84.0):
     - ReactNativeDependencies
+  - DeviceKey (0.0.1):
+    - ExpoModulesCore
   - DoubleConversion (1.1.6):
     - ReactNativeDependencies
   - EXConstants (58.0.16):
@@ -34,6 +36,8 @@ PODS:
     - Yoga
   - ExpoAsset (58.0.21):
     - ExpoModulesCore
+  - ExpoClipboard (58.0.4):
+    - ExpoModulesCore
   - ExpoCrypto (58.0.9):
     - ExpoModulesCore
   - ExpoDomWebView (58.0.2):
@@ -49,6 +53,8 @@ PODS:
   - ExpoKeepAwake (58.0.4):
     - ExpoModulesCore
   - ExpoLinking (58.0.18):
+    - ExpoModulesCore
+  - ExpoLocalAuthentication (58.0.3):
     - ExpoModulesCore
   - ExpoLogBox (58.0.16):
     - React-Core
@@ -86,6 +92,8 @@ PODS:
   - ExpoRouter (58.1.2):
     - ExpoModulesCore
     - RNScreens
+  - ExpoScreenCapture (58.0.6):
+    - ExpoModulesCore
   - ExpoSecureStore (58.0.4):
     - ExpoModulesCore
   - ExpoStatusBar (58.0.6):
@@ -2029,10 +2037,12 @@ PODS:
 
 DEPENDENCIES:
   - boost (from `build/rndeps-facades/boost`)
+  - DeviceKey (from `../modules/device-key/ios`)
   - DoubleConversion (from `build/rndeps-facades/DoubleConversion`)
   - "EXConstants (from `../../../node_modules/.pnpm/expo-constants@58.0.16_expo@58.1.5_react-native@0.88.2_@babel+core@7.29.21_@types+react_f45fd41d9df46ef002a5fa9cca57c1ad/node_modules/expo-constants/ios`)"
   - "Expo (from `../../../node_modules/.pnpm/expo@58.1.5_@babel+core@7.29.21_@expo+dom-webview@58.0.2_@expo+metro-runtime@58.0.19_ex_296abe703e3969606e23bfa068122e10/node_modules/expo`)"
   - "ExpoAsset (from `../../../node_modules/.pnpm/expo-asset@58.0.21_expo@58.1.5_react-native@0.88.2_@babel+core@7.29.21_@types+react@19._f1665fe955156fe1b1c60b5dc31d77eb/node_modules/expo-asset/ios`)"
+  - "ExpoClipboard (from `../../../node_modules/.pnpm/expo-clipboard@58.0.4_expo@58.1.5_react-native@0.88.2_@babel+core@7.29.21_@types+react@19.3.4_react@19.3.0__react@19.3.0/node_modules/expo-clipboard/ios`)"
   - "ExpoCrypto (from `../../../node_modules/.pnpm/expo-crypto@58.0.9_expo@58.1.5/node_modules/expo-crypto/ios`)"
   - "ExpoDomWebView (from `../../../node_modules/.pnpm/@expo+dom-webview@58.0.2_expo@58.1.5_react-native@0.88.2_@babel+core@7.29.21_@types+rea_4573db8c5744fbc921c4c659d9570c02/node_modules/@expo/dom-webview/ios`)"
   - "ExpoFileSystem (from `../../../node_modules/.pnpm/expo-file-system@58.0.18_expo@58.1.5_react-native@0.88.2_@babel+core@7.29.21_@types+react@19.3.4_react@19.3.0_/node_modules/expo-file-system/ios/ExpoFileSystem.podspec`)"
@@ -2041,11 +2051,13 @@ DEPENDENCIES:
   - "ExpoHaptics (from `../../../node_modules/.pnpm/expo-haptics@58.0.8_expo@58.1.5/node_modules/expo-haptics/ios`)"
   - "ExpoKeepAwake (from `../../../node_modules/.pnpm/expo-keep-awake@58.0.4_expo@58.1.5_react@19.3.0/node_modules/expo-keep-awake/ios`)"
   - "ExpoLinking (from `../../../node_modules/.pnpm/expo-linking@58.0.18_expo@58.1.5_react-native@0.88.2_@babel+core@7.29.21_@types+react@1_304ce33ece18c7e1ca2b00b0ef4ec4d1/node_modules/expo-linking/ios`)"
+  - "ExpoLocalAuthentication (from `../../../node_modules/.pnpm/expo-local-authentication@58.0.3_expo@58.1.5/node_modules/expo-local-authentication/ios`)"
   - "ExpoLogBox (from `../../../node_modules/.pnpm/@expo+log-box@58.0.16_@expo+dom-webview@58.0.2_expo@58.1.5_react-native@0.88.2_@babel+c_44d9747628387cb1985863d33845ff03/node_modules/@expo/log-box`)"
   - "ExpoModulesCore (from `../../../node_modules/.pnpm/expo-modules-core@58.2.4_react-native@0.88.2_@babel+core@7.29.21_@types+react@19.3.4_react@19.3.0__react@19.3.0/node_modules/expo-modules-core/ExpoModulesCore.podspec`)"
   - "ExpoModulesJSI (from `../../../node_modules/.pnpm/expo-modules-jsi@58.0.24_react-native@0.88.2_@babel+core@7.29.21_@types+react@19.3.4_react@19.3.0_/node_modules/expo-modules-jsi/apple`)"
   - "ExpoModulesWorklets (from `../../../node_modules/.pnpm/expo-modules-core@58.2.4_react-native@0.88.2_@babel+core@7.29.21_@types+react@19.3.4_react@19.3.0__react@19.3.0/node_modules/expo-modules-core/ExpoModulesWorklets.podspec`)"
   - "ExpoRouter (from `../../../node_modules/.pnpm/expo-router@58.1.2_60065ed8e3b0cce9766713efeecd6ccb/node_modules/expo-router/ios`)"
+  - "ExpoScreenCapture (from `../../../node_modules/.pnpm/expo-screen-capture@58.0.6_expo@58.1.5_react@19.3.0/node_modules/expo-screen-capture/ios`)"
   - "ExpoSecureStore (from `../../../node_modules/.pnpm/expo-secure-store@58.0.4_expo@58.1.5/node_modules/expo-secure-store/ios`)"
   - "ExpoStatusBar (from `../../../node_modules/.pnpm/expo-status-bar@58.0.6_expo@58.1.5_react-native@0.88.2_@babel+core@7.29.21_@types+react_06d1072f28ef79e05055459a6d8706f3/node_modules/expo-status-bar/ios`)"
   - "ExpoWebBrowser (from `../../../node_modules/.pnpm/expo-web-browser@58.1.0_expo@58.1.5_react-native@0.88.2_@babel+core@7.29.21_@types+react@19.3.4_react@19.3.0_/node_modules/expo-web-browser/ios`)"
@@ -2142,6 +2154,8 @@ DEPENDENCIES:
 EXTERNAL SOURCES:
   boost:
     :path: build/rndeps-facades/boost
+  DeviceKey:
+    :path: "../modules/device-key/ios"
   DoubleConversion:
     :path: build/rndeps-facades/DoubleConversion
   EXConstants:
@@ -2150,6 +2164,8 @@ EXTERNAL SOURCES:
     :path: "../../../node_modules/.pnpm/expo@58.1.5_@babel+core@7.29.21_@expo+dom-webview@58.0.2_@expo+metro-runtime@58.0.19_ex_296abe703e3969606e23bfa068122e10/node_modules/expo"
   ExpoAsset:
     :path: "../../../node_modules/.pnpm/expo-asset@58.0.21_expo@58.1.5_react-native@0.88.2_@babel+core@7.29.21_@types+react@19._f1665fe955156fe1b1c60b5dc31d77eb/node_modules/expo-asset/ios"
+  ExpoClipboard:
+    :path: "../../../node_modules/.pnpm/expo-clipboard@58.0.4_expo@58.1.5_react-native@0.88.2_@babel+core@7.29.21_@types+react@19.3.4_react@19.3.0__react@19.3.0/node_modules/expo-clipboard/ios"
   ExpoCrypto:
     :path: "../../../node_modules/.pnpm/expo-crypto@58.0.9_expo@58.1.5/node_modules/expo-crypto/ios"
   ExpoDomWebView:
@@ -2166,6 +2182,8 @@ EXTERNAL SOURCES:
     :path: "../../../node_modules/.pnpm/expo-keep-awake@58.0.4_expo@58.1.5_react@19.3.0/node_modules/expo-keep-awake/ios"
   ExpoLinking:
     :path: "../../../node_modules/.pnpm/expo-linking@58.0.18_expo@58.1.5_react-native@0.88.2_@babel+core@7.29.21_@types+react@1_304ce33ece18c7e1ca2b00b0ef4ec4d1/node_modules/expo-linking/ios"
+  ExpoLocalAuthentication:
+    :path: "../../../node_modules/.pnpm/expo-local-authentication@58.0.3_expo@58.1.5/node_modules/expo-local-authentication/ios"
   ExpoLogBox:
     :path: "../../../node_modules/.pnpm/@expo+log-box@58.0.16_@expo+dom-webview@58.0.2_expo@58.1.5_react-native@0.88.2_@babel+c_44d9747628387cb1985863d33845ff03/node_modules/@expo/log-box"
   ExpoModulesCore:
@@ -2176,6 +2194,8 @@ EXTERNAL SOURCES:
     :podspec: "../../../node_modules/.pnpm/expo-modules-core@58.2.4_react-native@0.88.2_@babel+core@7.29.21_@types+react@19.3.4_react@19.3.0__react@19.3.0/node_modules/expo-modules-core/ExpoModulesWorklets.podspec"
   ExpoRouter:
     :path: "../../../node_modules/.pnpm/expo-router@58.1.2_60065ed8e3b0cce9766713efeecd6ccb/node_modules/expo-router/ios"
+  ExpoScreenCapture:
+    :path: "../../../node_modules/.pnpm/expo-screen-capture@58.0.6_expo@58.1.5_react@19.3.0/node_modules/expo-screen-capture/ios"
   ExpoSecureStore:
     :path: "../../../node_modules/.pnpm/expo-secure-store@58.0.4_expo@58.1.5/node_modules/expo-secure-store/ios"
   ExpoStatusBar:
@@ -2362,10 +2382,12 @@ EXTERNAL SOURCES:
 
 SPEC CHECKSUMS:
   boost: 8502bfdc46e2804408af2e163049ece181009af4
+  DeviceKey: f9644b455d40f50909eeb33d2c21a2441a3c2160
   DoubleConversion: 501a575c40c0b50c89685762dd3e415e6bb26fb0
   EXConstants: aeda76f4be923fc719522ae162dd0b8c6483f9cc
   Expo: 8b6c379a3830a5f0c5351470d7561f6a67ecf3a0
   ExpoAsset: eda9e4844b55b78d4e71a0e2de767a038f3a0806
+  ExpoClipboard: 244adf0a38b60ec7105e217042dd266a722f5a5e
   ExpoCrypto: 49e5fad004c5aa19f9fda1266315f3a50d6d5a68
   ExpoDomWebView: b2a6d681b9d34c23b1f584321386ca8da1d36afb
   ExpoFileSystem: feac76dac29caf748a085e5a2c2e461ceb9a5daa
@@ -2374,11 +2396,13 @@ SPEC CHECKSUMS:
   ExpoHaptics: d3a61f836a88c0061644473761a6ca499a14b19a
   ExpoKeepAwake: 3dc7cce59bdc13796f772ac54d3af1ca6b6954cd
   ExpoLinking: 10bc4c58ca74c1a356172e456b30821238c4849e
+  ExpoLocalAuthentication: bed4d1e82a02a372fc7e2d82d9cde527a9a60e95
   ExpoLogBox: c7e2e4bca00b75284c188d39c6c3b951ea3430c0
   ExpoModulesCore: 19fc34b42cdd4bad7375511477b9a58392e5739e
   ExpoModulesJSI: e773ce22fa7cc9fb677dc70a6d31833e8c7f11c6
   ExpoModulesWorklets: b642e3cb4ceb059c0b86af5856445b25d0e289df
   ExpoRouter: 6654a0c299f91185e3b986ea3c6541b8f0a1b3bf
+  ExpoScreenCapture: 9d9d0f0ea42a137396791b9a91d5c5ff3bb3b7eb
   ExpoSecureStore: d2b79661c39643665b44a2fb1369031badb9fccd
   ExpoStatusBar: 2c483956629695fe37c84629ba590c7e5025a8b0
   ExpoWebBrowser: f70b404ac8e3a522e0757cb2b64b175e01cc47c5
