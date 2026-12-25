@@ -17,7 +17,9 @@ import { addLabel, fromThisRepo, openPulls } from './github.ts';
 import { Journal, planMigrations, renameTags } from './renumber.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
-const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
+export const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
+// Not generated any more (the matrix is built in CI), but still listed: open branches carry the old
+// committed matrix, and on a conflict prep gives them main's copy.
 const TRACE = 'docs/plan/16_TRACEABILITY.md';
 export const LOCKFILE = 'pnpm-lock.yaml';
 const MAIN = 'origin/main';
@@ -154,10 +156,6 @@ export function prep(now: number): void {
   renumber(start, now);
   refreshGenerated();
   commit('merge:prep: take main, number migrations and refresh generated files');
-  // After the merge commit: the matrix reads which items have merged from the branch's history.
-  run('pnpm', ['gen:trace']);
-  if (existsSync(TRACE)) git(['add', '--', TRACE]);
-  commit('merge:prep: refresh the traceability matrix');
 }
 
 function queue(): void {
