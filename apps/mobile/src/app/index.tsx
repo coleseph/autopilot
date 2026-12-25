@@ -23,8 +23,12 @@ export default function Index() {
           Experience
         </Link>
       ) : null}
-      {isSessionReady() ? (
-        <Pressable accessibilityRole="button" style={styles.button}>
+      {isSessionReady() && session?.signIn != null && session.view.state === 'signed_out' ? (
+        <Pressable
+          accessibilityRole="button"
+          style={styles.button}
+          onPress={() => void session.signIn?.()}
+        >
           <Text style={styles.buttonText}>Sign in</Text>
         </Pressable>
       ) : null}

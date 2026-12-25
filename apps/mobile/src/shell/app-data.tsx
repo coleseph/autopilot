@@ -11,17 +11,29 @@
  * Default deny: until a session is signed in, screens behind `useSignedIn()` are not shown, and a
  * screen that renders anyway gets a transport that answers `signed_out` without a request.
  */
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import type { Transport } from '@autopilot/app-client';
 import { DataProvider, QueryClient } from '../data';
 import type { Session } from '../session/session';
 import type { StepUp, StepUpView } from '../session/step-up/controller';
 import { StepUpContext, StepUpProvider } from '../session/step-up/prompt';
-import { SessionBinding, useOptionalSession } from './session-binding';
+import { ThisPhoneProvider, type ThisPhone } from '../settings/environment';
+import { LockedScreen } from './locked-screen';
+import { SessionBinding, useOptionalSession, useSession } from './session-binding';
 
-/** What the app lock tells the data layer (T-911 R10): only whether it is locked now. */
-export interface LockSignal {
-  subscribe(listener: (locked: boolean) => void): () => void;
+/** The app lock as the data layer sees it (T-911 R10). */
+export interface LockPort {
+  readonly isLocked: () => boolean;
+  readonly subscribe: (listener: (locked: boolean) => void) => () => void;
+  /** Shows the system prompt; resolves whether the app is now unlocked. */
+  readonly unlock: () => Promise<boolean>;
 }
 
 export type AppSource =
@@ -29,7 +41,9 @@ export type AppSource =
       readonly kind: 'session';
       readonly session: Session;
       readonly stepUp: StepUp;
-      readonly lock?: LockSignal;
+      readonly lock?: LockPort;
+      /** The app-lock setting, for the Security screen (T-931). */
+      readonly appLock?: ThisPhone['appLock'];
     }
   | { readonly kind: 'fake'; readonly transport: Transport }
   | { readonly kind: 'none' };
@@ -111,26 +125,59 @@ function StaticData({
     [source, randomBytes],
   );
   const stepUp = useMemo(directStepUp, []);
+  const phone = useMemo(memoryPhone, []);
   return (
     <SignedInContext.Provider value={source.kind === 'fake'}>
       <DataProvider client={client} transport={transport}>
-        <StepUpContext.Provider value={stepUp}>{children}</StepUpContext.Provider>
+        <StepUpContext.Provider value={stepUp}>
+          <ThisPhoneProvider phone={phone}>{children}</ThisPhoneProvider>
+        </StepUpContext.Provider>
       </DataProvider>
     </SignedInContext.Provider>
   );
 }
+
+/** A phone with no pairing and an app-lock setting held in memory (fake-API and unsignable builds). */
+function memoryPhone(): ThisPhone {
+  let on = false;
+  return {
+    pairingId: () => null,
+    signOut: () => Promise.resolve(),
+    appLock: {
+      enabled: () => Promise.resolve(on),
+      set: (next) => {
+        on = next;
+        return Promise.resolve();
+      },
+    },
+  };
+}
+
+const NEVER_LOCKED: LockPort = {
+  isLocked: () => false,
+  subscribe: () => noop,
+  unlock: () => Promise.resolve(true),
+};
 
 function SessionData({
   source,
   client,
   screen,
   openLink,
+  randomBytes,
   children,
 }: Omit<Props, 'source' | 'client'> & {
   readonly source: Extract<AppSource, { kind: 'session' }>;
   readonly client: QueryClient;
 }) {
-  const { session, stepUp, lock } = source;
+  const { session, stepUp } = source;
+  const lock = source.lock ?? NEVER_LOCKED;
+  const locked = useSyncExternalStore(lock.subscribe, lock.isLocked, lock.isLocked);
+  // While locked, nothing may be fetched behind the lock screen: calls are refused before sending.
+  const transport = useMemo(
+    () => (locked ? signedOutTransport(randomBytes) : session.transport),
+    [locked, randomBytes, session],
+  );
   // Sign-out, an expired or revoked session, and the app lock all end with nothing left to show:
   // the cache is empty and a prompt left open never resumes (#666, #668).
   const end = useMemo(
@@ -142,22 +189,47 @@ function SessionData({
   );
   useEffect(
     () =>
-      lock?.subscribe((locked) => {
-        if (locked) end();
+      lock.subscribe((now) => {
+        if (now) end();
       }),
     [lock, end],
   );
   return (
     <SessionBinding session={session} client={client} onSessionEnd={end}>
       <SignedInGate>
-        <DataProvider client={client} transport={session.transport}>
+        <DataProvider client={client} transport={transport}>
           <StepUpProvider stepUp={stepUp} screen={screen} openLink={openLink}>
-            {children}
+            <SessionPhone session={session} appLock={source.appLock}>
+              {children}
+            </SessionPhone>
           </StepUpProvider>
         </DataProvider>
       </SignedInGate>
+      {locked ? <LockedScreen onUnlock={() => lock.unlock()} /> : null}
     </SessionBinding>
   );
+}
+
+/** This phone's pairing and sign-out for the settings screens; sign-out also empties the cache. */
+function SessionPhone({
+  session,
+  appLock,
+  children,
+}: {
+  readonly session: Session;
+  readonly appLock: ThisPhone['appLock'] | undefined;
+  readonly children: ReactNode;
+}) {
+  const { signOut } = useSession();
+  const phone = useMemo<ThisPhone>(
+    () => ({
+      pairingId: () => session.pairingId(),
+      signOut,
+      appLock: appLock ?? memoryPhone().appLock,
+    }),
+    [session, signOut, appLock],
+  );
+  return <ThisPhoneProvider phone={phone}>{children}</ThisPhoneProvider>;
 }
 
 function SignedInGate({ children }: { readonly children: ReactNode }) {

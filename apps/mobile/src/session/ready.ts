@@ -1,10 +1,10 @@
 /**
- * Whether the phone can sign in yet (T-910 section 10). The session core and the browser, crypto
- * and first-run adapters are built; the Keychain/Keystore vault and the Secure Enclave/StrongBox
- * device key come with T-911. Until both exist this stays false, so no build shows a sign-in that
- * would keep a token anywhere but the vault.
+ * Whether the phone can sign in (T-910 section 10). The session core, the browser, crypto and
+ * first-run adapters, and T-911's Keychain/Keystore vault and Secure Enclave/StrongBox device key
+ * are all built and wired (T-910 part 3b, `shell/make-session.ts`). A native adapter that is not
+ * ready goes back on this list, which hides the sign-in button in every build.
  */
-export const NATIVE_ADAPTERS_PENDING: readonly string[] = ['vault', 'deviceKey'];
+export const NATIVE_ADAPTERS_PENDING: readonly string[] = [];
 
 export function isSessionReady(): boolean {
   return NATIVE_ADAPTERS_PENDING.length === 0;
