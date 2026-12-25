@@ -108,7 +108,7 @@ export const extensionPairings = pgTable(
     devicePublicJwk: jsonb('device_public_jwk').$type<DevicePublicJwk>(), // S2
     /** RFC 7638 thumbprint of devicePublicJwk. */
     deviceKeyThumbprint: text('device_key_thumbprint'), // S2
-    /** 'ios' or 'android' for a phone paired with a build that says so (T-931); the OS only, no model or version. */
+    /** 'ios' or 'android' for a phone paired with a build that says so (T-931); the OS only, no model or version. Client-asserted: a display label only, never an input to authorization, rate limits or push routing (push routes by the token's provider). */
     platform: text('platform'), // S1
     ...timestamps(),
   },
