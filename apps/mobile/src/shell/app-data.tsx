@@ -1,0 +1,166 @@
+/**
+ * The one data layer of the app (T-912 part 4, section 5 point 4). The root layout mounts it once,
+ * so every screen reads through the same cache and the same step-up prompt, and no route makes its
+ * own provider.
+ *
+ * - `session`: a real build with sign-in. The cache and prompt follow the T-910 session, and they
+ *   are emptied whenever the session ends or the app lock engages (#666, #668).
+ * - `fake`: the fake-API builds (T-908). The fake transport is swapped in here, at the root.
+ * - `none`: a real build that cannot sign in yet. Every call is refused before it is sent.
+ *
+ * Default deny: until a session is signed in, screens behind `useSignedIn()` are not shown, and a
+ * screen that renders anyway gets a transport that answers `signed_out` without a request.
+ */
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import type { Transport } from '@autopilot/app-client';
+import { DataProvider, QueryClient } from '../data';
+import type { Session } from '../session/session';
+import type { StepUp, StepUpView } from '../session/step-up/controller';
+import { StepUpContext, StepUpProvider } from '../session/step-up/prompt';
+import { SessionBinding, useOptionalSession } from './session-binding';
+
+/** What the app lock tells the data layer (T-911 R10): only whether it is locked now. */
+export interface LockSignal {
+  subscribe(listener: (locked: boolean) => void): () => void;
+}
+
+export type AppSource =
+  | {
+      readonly kind: 'session';
+      readonly session: Session;
+      readonly stepUp: StepUp;
+      readonly lock?: LockSignal;
+    }
+  | { readonly kind: 'fake'; readonly transport: Transport }
+  | { readonly kind: 'none' };
+
+const SignedInContext = createContext(false);
+
+/** True when screens that show the person's data may render. */
+export function useSignedIn(): boolean {
+  return useContext(SignedInContext);
+}
+
+/** Refuses every call before anything is sent: no session, so nothing may reach the API. */
+export function signedOutTransport(randomBytes: (n: number) => Uint8Array): Transport {
+  return {
+    kind: 'bearer',
+    preflight: () => 'signed_out',
+    options: () => Promise.reject(new Error('signed out')),
+    randomBytes,
+  };
+}
+
+const IDLE: StepUpView = { status: 'idle' };
+const noop = (): void => undefined;
+
+/**
+ * A prompt that never opens. The fake API asks for no step-up, and a build with no session sends
+ * nothing; a call that is refused anyway comes back as it was answered.
+ */
+export function directStepUp(): StepUp {
+  return {
+    view: () => IDLE,
+    subscribe: () => noop,
+    perform: (action) => action.run(),
+    confirm: () => Promise.resolve(),
+    dismiss: noop,
+    screenChanged: noop,
+    enrollUrl: () => '',
+  };
+}
+
+interface Props {
+  readonly source: AppSource;
+  /** The current route, so a prompt opened on another route is cancelled when it changes. */
+  readonly screen: string;
+  readonly openLink: (url: string) => void;
+  /** Tests pass their own cache; the app makes one for its lifetime. */
+  readonly client?: QueryClient;
+  readonly randomBytes: (n: number) => Uint8Array;
+  readonly children: ReactNode;
+}
+
+export function AppData({ source, client: given, children, ...rest }: Props) {
+  const client = useMemo(() => given ?? new QueryClient(), [given]);
+  if (source.kind === 'session')
+    return (
+      <SessionData {...rest} source={source} client={client}>
+        {children}
+      </SessionData>
+    );
+  return (
+    <StaticData {...rest} source={source} client={client}>
+      {children}
+    </StaticData>
+  );
+}
+
+/** Fake-API and not-yet-signable builds: a fixed transport and a prompt that never opens. */
+function StaticData({
+  source,
+  client,
+  randomBytes,
+  children,
+}: Omit<Props, 'source' | 'client'> & {
+  readonly source: Exclude<AppSource, { kind: 'session' }>;
+  readonly client: QueryClient;
+}) {
+  const transport = useMemo(
+    () => (source.kind === 'fake' ? source.transport : signedOutTransport(randomBytes)),
+    [source, randomBytes],
+  );
+  const stepUp = useMemo(directStepUp, []);
+  return (
+    <SignedInContext.Provider value={source.kind === 'fake'}>
+      <DataProvider client={client} transport={transport}>
+        <StepUpContext.Provider value={stepUp}>{children}</StepUpContext.Provider>
+      </DataProvider>
+    </SignedInContext.Provider>
+  );
+}
+
+function SessionData({
+  source,
+  client,
+  screen,
+  openLink,
+  children,
+}: Omit<Props, 'source' | 'client'> & {
+  readonly source: Extract<AppSource, { kind: 'session' }>;
+  readonly client: QueryClient;
+}) {
+  const { session, stepUp, lock } = source;
+  // Sign-out, an expired or revoked session, and the app lock all end with nothing left to show:
+  // the cache is empty and a prompt left open never resumes (#666, #668).
+  const end = useMemo(
+    () => () => {
+      client.clear();
+      stepUp.dismiss();
+    },
+    [client, stepUp],
+  );
+  useEffect(
+    () =>
+      lock?.subscribe((locked) => {
+        if (locked) end();
+      }),
+    [lock, end],
+  );
+  return (
+    <SessionBinding session={session} client={client} onSessionEnd={end}>
+      <SignedInGate>
+        <DataProvider client={client} transport={session.transport}>
+          <StepUpProvider stepUp={stepUp} screen={screen} openLink={openLink}>
+            {children}
+          </StepUpProvider>
+        </DataProvider>
+      </SignedInGate>
+    </SessionBinding>
+  );
+}
+
+function SignedInGate({ children }: { readonly children: ReactNode }) {
+  const signedIn = useOptionalSession()?.view.state === 'signed_in';
+  return <SignedInContext.Provider value={signedIn}>{children}</SignedInContext.Provider>;
+}
