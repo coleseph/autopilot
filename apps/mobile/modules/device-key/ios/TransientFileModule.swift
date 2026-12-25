@@ -41,15 +41,19 @@ private func topViewController() -> UIViewController? {
 /// Resolves the export once: true when the person picked a place, false when they cancelled.
 private final class ExportPickerDelegate: NSObject, UIDocumentPickerDelegate {
   private var promise: Promise?
+  private let source: URL
   private let done: () -> Void
 
-  init(promise: Promise, done: @escaping () -> Void) {
+  init(promise: Promise, source: URL, done: @escaping () -> Void) {
     self.promise = promise
+    self.source = source
     self.done = done
   }
 
   private func finish(_ picked: Bool) {
-    promise?.resolve(picked)
+    // A sweep (session end, lock) may delete the file while the picker is up; then the pick
+    // copied nothing, and the screen must not say the export was saved.
+    promise?.resolve(picked && FileManager.default.fileExists(atPath: self.source.path))
     promise = nil
     done()
   }
@@ -97,13 +101,16 @@ public class TransientFileModule: Module {
     AsyncFunction("exportFile") { (uri: String, promise: Promise) in
       let url = try transientURL(uri)
       DispatchQueue.main.async {
-        guard let top = topViewController() else {
+        // One picker at a time: a second call would orphan the first promise, and its file would
+        // wait for the 15-minute sweep. A presenter being dismissed would drop the picker silently.
+        guard self.exportDelegate == nil, let top = topViewController(), !top.isBeingDismissed
+        else {
           promise.reject(TransientFileException())
           return
         }
         // asCopy: the picker copies the file out; the original stays ours to delete.
         let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
-        let delegate = ExportPickerDelegate(promise: promise) { [weak self] in
+        let delegate = ExportPickerDelegate(promise: promise, source: url) { [weak self] in
           self?.exportDelegate = nil
         }
         self.exportDelegate = delegate

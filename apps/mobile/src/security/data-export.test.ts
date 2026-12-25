@@ -14,7 +14,10 @@ const LINK = 'https://exports.s3.amazonaws.com/a.zip?X-Amz-Signature=x';
 const allowAll = () => true;
 
 /** `<cache>/transient/` in memory, the iOS picker, and the Android SAF side, all recorded. */
-function rig(platform: 'ios' | 'android', opts: { picked?: boolean; failDownload?: boolean } = {}) {
+function rig(
+  platform: 'ios' | 'android',
+  opts: { picked?: boolean; failDownload?: boolean; pickerRefuses?: boolean } = {},
+) {
   const files = new Map<string, string>();
   const calls: string[] = [];
   let seed = 0;
@@ -37,6 +40,8 @@ function rig(platform: 'ios' | 'android', opts: { picked?: boolean; failDownload
       revoke: () => Promise.resolve(),
       exportFile: (uri) => {
         calls.push(`picker ${files.has(nameOf(uri)) ? 'with file' : 'without file'}`);
+        if (opts.pickerRefuses === true)
+          return Promise.reject(new Error('transient file: refused'));
         return Promise.resolve(opts.picked ?? true);
       },
     },
@@ -85,6 +90,13 @@ describe('T-932 AC 2: the export leaves no copy in the app', () => {
       new ExportSaveError('interrupted'),
     );
     expect(r.calls).toEqual(['download']);
+    expect(r.files.size).toBe(0);
+  });
+
+  it('T-932 AC 2: on iOS a picker that refuses (one already open) still leaves no file', async () => {
+    const r = rig('ios', { pickerRefuses: true });
+    await expect(saveExport(LINK, allowAll, r.deps)).rejects.toThrow('transient file: refused');
+    expect(r.calls).toEqual(['download', 'picker with file']);
     expect(r.files.size).toBe(0);
   });
 
