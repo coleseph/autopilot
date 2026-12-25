@@ -76,7 +76,10 @@ describe('needs-you queue on Today (T-410)', () => {
           canSave: false,
           sensitive: true,
         };
-        res.end(JSON.stringify({ items: open ? [item, selfId] : [] }));
+        // The listing after an answer comes back late, as it can on a loaded runner: the page
+        // must wait for the refreshed queue, not read it as soon as the thanks line shows.
+        if (open) res.end(JSON.stringify({ items: [item, selfId] }));
+        else setTimeout(() => res.end(JSON.stringify({ items: [] })), 750);
       } else if (url === `/v1/needs-you/${ITEM}/resolve` && req.method === 'POST') {
         let raw = '';
         req.on('data', (c: Buffer) => (raw += c.toString()));
@@ -173,7 +176,11 @@ describe('needs-you queue on Today (T-410)', () => {
     expect(resolved).toEqual([
       { body: { action: 'answer', text: 'One month', save: true }, csrf: 'tok' },
     ]);
-    expect(await page.getByText('Nothing needs you right now').count()).toBe(1);
+    // The thanks line comes from the action's result; the emptied queue comes from the refreshed
+    // listing, which can land later. Wait for it rather than reading the page once.
+    await expect
+      .poll(() => page.getByText('Nothing needs you right now').count(), { timeout: 10_000 })
+      .toBe(1);
     await context.close();
   });
 });

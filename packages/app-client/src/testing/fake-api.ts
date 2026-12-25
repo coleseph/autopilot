@@ -60,6 +60,13 @@ const practiceAnswers: readonly [RegExp, unknown][] = [
   [/^GET \/v1\/files\/[^/]+$/u, { fileId: ID, status: 'clean', purpose: 'audio', sizeBytes: 3 }],
 ];
 
+// Contacts (T-905).
+const contactsAnswers: readonly [RegExp, unknown][] = [
+  [/^GET \/v1\/contacts$/u, { items: [], nextCursor: null }],
+  [/^POST \/v1\/contacts$/u, { result: 'added' }],
+  [/^POST \/v1\/contacts\/suppress$/u, { ok: true }],
+];
+
 export interface FakeApi {
   readonly seen: string[];
   readonly bodies: string[];
@@ -74,7 +81,7 @@ export function createFakeApi(): FakeApi {
     const key = `${init?.method ?? 'GET'} ${url.pathname}`;
     seen.push(key);
     if (typeof init?.body === 'string') bodies.push(init.body);
-    const hit = [...answers, ...practiceAnswers].find(([re]) => re.test(key));
+    const hit = [...answers, ...practiceAnswers, ...contactsAnswers].find(([re]) => re.test(key));
     return Promise.resolve(
       new Response(JSON.stringify(hit ? hit[1] : { error: { code: 'not_found' } }), {
         status: hit ? 200 : 404,

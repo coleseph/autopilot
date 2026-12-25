@@ -3,3 +3,8 @@
 self-hosted-runner:
   labels:
     - macos-26
+paths:
+  .github/workflows/merge-*.yml:
+    ignore:
+      # GitHub accepts `deployment: false` since March 2026; actionlint 1.7 does not know it yet.
+      - 'unexpected key "deployment" for "environment" section'
