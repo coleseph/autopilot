@@ -14,6 +14,7 @@
     "./nav": "./src/nav.ts",
     "./needs-you": "./src/needs-you/index.ts",
     "./practice": "./src/practice/index.ts",
+    "./profiles": "./src/profiles/index.ts",
     "./privacy": "./src/privacy/index.ts",
     "./review": "./src/review/index.ts",
     "./security": "./src/security/index.ts",
