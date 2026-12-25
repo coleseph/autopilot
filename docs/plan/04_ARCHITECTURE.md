@@ -111,6 +111,8 @@ Rules: transitions only through `core/state-machine.transition(app, event, actor
 
 ## 5. Lanes policy engine (cole's three categories)
 
+> ADR-0033 changes the default to zero clicks. This section describes the code until T-956 merges and updates it.
+
 `core/policy/lane.ts` is a pure function: `classify(input) → { lane: 'auto' | 'one_tap' | 'manual', reasons: Reason[], policyVersion }`.
 
 Inputs: ATS type and adapter support level, FormSchema completeness, every required field's mapping confidence, set of risky intents present and whether each has a user-confirmed answer, challenge history for the board (captcha, email code, login wall), user's autonomy setting for the profile, Auto daily cap remaining, fit score vs threshold, account-required flag.
@@ -118,6 +120,8 @@ Inputs: ATS type and adapter support level, FormSchema completeness, every requi
 Order of evaluation (first failing rule decides): account required or unsupported ATS → Manual; unknown required field or risky intent without answer → Manual (with needs-you items so it can move up later); Auto not enabled / ATS not allowlisted / any confidence < 0.95 / challenge seen in 30 days / cap reached / fit below threshold → One-tap; else Auto. Every reason is user-visible ("Moved to One-tap: this board asked for an email code last week").
 
 ## 6. ATS adapter framework
+
+> ADR-0034 separates invisible checks from visible ones (T-954), and T-957 gives the extension one guarded submit path. Until each merges, this section stands as written.
 
 ```ts
 interface AtsAdapter {

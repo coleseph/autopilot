@@ -10,12 +10,12 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 
 | Round | Items (parallel) | Opus 5.5 | design→impl | Sonnet 5.5 | Decisions that must be answered first |
 |---|---|---|---|---|---|
-| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819, T-820 | 8 | 5 | 20 | D-21, D-23, D-24 |
-| 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730, T-810, T-816, T-817 | 6 | 6 | 11 | — |
-| 3 | T-102, T-105, T-110, T-111, T-201, T-705, T-708, T-717, T-718 | 1 | 5 | 3 | — |
-| 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732 | 4 | 3 | 2 | — |
-| 5 | T-109, T-113, T-204, T-205, T-209, T-210, T-301, T-501, T-509, T-512, T-607 | 3 | 3 | 5 | — |
-| 6 | T-203, T-206, T-207, T-302, T-303, T-304, T-305, T-502, T-606 | 1 | 1 | 7 | — |
+| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819, T-820, T-950, T-951, T-952, T-953, T-954, T-955, T-965 | 10 | 8 | 22 | D-21, D-23, D-24, D-25, D-26, D-27 |
+| 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730, T-810, T-816, T-817, T-956, T-958, T-961, T-966, T-971, T-973, T-975 | 7 | 10 | 13 | D-25, D-26, D-27, D-28 |
+| 3 | T-102, T-105, T-110, T-111, T-201, T-705, T-708, T-717, T-718, T-957, T-962, T-963, T-964, T-967, T-968, T-972 | 2 | 7 | 7 | D-25, D-26, D-27 |
+| 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732, T-959, T-960, T-969 | 6 | 3 | 3 | D-25, D-26, D-27 |
+| 5 | T-109, T-113, T-204, T-205, T-209, T-210, T-301, T-501, T-509, T-512, T-607, T-970, T-974 | 3 | 4 | 6 | D-27 |
+| 6 | T-203, T-206, T-207, T-302, T-303, T-304, T-305, T-502, T-606, T-976, T-977, T-978 | 2 | 3 | 7 | D-28 |
 | 7 | T-208, T-306, T-503, T-504, T-605 | 1 | 2 | 2 | — |
 | 8 | T-307, T-308, T-401, T-513 | 2 | 0 | 2 | — |
 | 9 | T-309, T-402, T-403, T-404 | 1 | 1 | 2 | — |
@@ -25,7 +25,7 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 | 13 | T-510, T-601, T-603 | 1 | 1 | 1 | — |
 | 14 | T-602 | 0 | 1 | 0 | — |
 
-Peak parallelism is round 1 with 33 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
+Peak parallelism is round 1 with 40 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
 
 ## 2. Round detail
 
@@ -67,6 +67,13 @@ Peak parallelism is round 1 with 33 items. Sizing the runner pool at 6–8 concu
 | T-818 | Lint warning budget and the largest files | Sonnet 5.5 | M | — | `eslint.config` | — |
 | T-819 | Documentation and tooling drift | Sonnet 5.5 | S | — | `docs/plan` | — |
 | T-820 | The database keeps an agent draft as it was approved | Opus 5.5 | S | — | `packages/db` | — |
+| T-950 | Parallel crawl lanes | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | — | `apps/workers/discovery` | — |
+| T-951 | Connect the job feeds and source importers already built | Sonnet 5.5 (Opus review) | M | — | `packages/sources` | — |
+| T-952 | A user is matched to a job once, however often it is posted | Sonnet 5.5 (Opus review) | S | — | `packages/db/match` | — |
+| T-953 | Register of what each application site's terms allow | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | — | `packages/core/policy` | D-25 |
+| T-954 | Tell an invisible bot check from one that asks for something | Opus 5.5 | M | — | `packages/ats-core/dom` | D-26 |
+| T-955 | One approval at setup that covers later sends | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | — | `apps/api/applying` | D-25 |
+| T-965 | Employer accounts, kept apart from candidate data | Opus 5.5 | L | — | `apps/employer` | D-27 |
 
 ### Round 2
 
@@ -95,6 +102,13 @@ Peak parallelism is round 1 with 33 items. Sizing the runner pool at 6–8 concu
 | T-810 | System regression pack: the journeys after the first one | Opus 5.5 | L | T-801, T-802 | `tools/system-test` | — |
 | T-816 | Mutation testing on the invariant carriers | Sonnet 5.5 (Opus review) | M | T-808 | `tools/ci` | — |
 | T-817 | The web tier logs, traces and alarms | Sonnet 5.5 (Opus review) | M | T-805 | `apps/web/src/instrumentation` | — |
+| T-956 | Click rules: automatic unless terms or law need a person | Opus 5.5 | L | T-952, T-953, T-954, T-955 | `packages/core/policy` | D-25 |
+| T-958 | Count which live forms carry a bot check, without sending anything | Sonnet 5.5 (Opus review) | M | T-954 | `tools/form-census` | D-26 |
+| T-961 | Search across every job | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-952 | `packages/db/jobs` | — |
+| T-966 | Verify that an employer is who it says | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-965 | `apps/api/employer` | D-27 |
+| T-971 | A crawler that finds new job sources | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-950, T-951 | `apps/workers/source-finder` | — |
+| T-973 | More hiring systems, each after its terms are read | Sonnet 5.5 (Opus review) | L | T-950 | `packages/sources/ats` | — |
+| T-975 | Candidates choose if employers can find them | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-965 | `packages/core/visibility` | D-28 |
 
 ### Round 3
 
@@ -109,6 +123,13 @@ Peak parallelism is round 1 with 33 items. Sizing the runner pool at 6–8 concu
 | T-708 | Review actions: edit, approve cover template, approve and skip | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-704 | `apps/api/applications/review` | — |
 | T-717 | Notification delivery: senders, preferences and push subscription | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-701, T-703 | `apps/workers/notify` | — |
 | T-718 | Operational metrics, dashboards, alarms and SLOs | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-701, T-703 | `infra/observability` | — |
+| T-957 | The extension sends from the candidate's own browser | Opus 5.5 | XL | T-956 | `apps/extension` | D-25, D-26 |
+| T-962 | Job board screens | Sonnet 5.5 | L | T-961 | `apps/web/jobs` | — |
+| T-963 | Saved searches and alerts | Sonnet 5.5 (Opus review) | M | T-961 | `packages/db/saved-search` | — |
+| T-964 | Public job and company pages | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-961 | `apps/web/public` | — |
+| T-967 | Employers claim or link the jobs they already have | Sonnet 5.5 (Opus review) | L | T-951, T-961, T-966 | `apps/employer/jobs` | D-27 |
+| T-968 | Create a job and its application in the app | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-961, T-966 | `apps/employer/builder` | D-27 |
+| T-972 | Read jobs from company websites | Sonnet 5.5 (Opus review) | L | T-950, T-971 | `packages/sources/sites` | — |
 
 ### Round 4
 
@@ -123,6 +144,9 @@ Peak parallelism is round 1 with 33 items. Sizing the runner pool at 6–8 concu
 | T-728 | Full-stack system test of the core journey | Opus 5.5 | L | T-703, T-704, T-705, T-706, T-707, T-708 | `tools/system-test` | — |
 | T-731 | Installable web app and service-worker CSP for push | Sonnet 5.5 (Opus review) | S | T-717 | `apps/web/lib/csp` | — |
 | T-732 | Phone-to-desktop handoff for applying | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-707, T-708 | `apps/web/app/applications` | — |
+| T-959 | Pilot gate and an off switch per hiring system | Opus 5.5 | M | T-957, T-958 | `tools/auto-gate` | D-26 |
+| T-960 | Show what was sent, what is waiting and why | Sonnet 5.5 | M | T-957 | `apps/web/applications` | — |
+| T-969 | Send applications to employers inside the app | Opus 5.5 | L | T-956, T-968 | `packages/core/delivery` | D-25, D-27 |
 
 ### Round 5
 
@@ -139,6 +163,8 @@ Peak parallelism is round 1 with 33 items. Sizing the runner pool at 6–8 concu
 | T-509 | Notifications | Sonnet 5.5 | M | T-107 | `apps/workers/notify` | — |
 | T-512 | Support console with consented, audited access | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-103, T-105 | `apps/admin` | — |
 | T-607 | Agent runner and guardrails | Opus 5.5 | M | T-107, T-106 | `packages/agents` | — |
+| T-970 | Applicant inbox for employers | Sonnet 5.5 (Opus review) | L | T-969 | `apps/employer/inbox` | D-27 |
+| T-974 | Deliver applications into an employer's own hiring system | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-967, T-969 | `packages/ats-connect` | D-27 |
 
 ### Round 6
 
@@ -153,6 +179,9 @@ Peak parallelism is round 1 with 33 items. Sizing the runner pool at 6–8 concu
 | T-305 | Aggregator connectors (licence-gated) | Sonnet 5.5 | M | T-301 | `packages/sources/aggregators` | — |
 | T-502 | Email classifier and evaluation set | Opus 5.5 | L | T-106, T-113 | `packages/inbox/classifier` | — |
 | T-606 | Content agent (LinkedIn and blog drafts) | Sonnet 5.5 | M | T-607 | `packages/agents/content` | — |
+| T-976 | Virtual job fairs | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | XL | T-970, T-975 | `apps/employer/fairs` | D-28 |
+| T-977 | Employers search for people who are looking | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-970, T-975 | `apps/employer/search` | D-28 |
+| T-978 | System tests for the job board, zero-click and employer journeys | Opus 5.5 | L | T-960, T-962, T-967, T-970 | `tools/system-test` | — |
 
 ### Round 7
 
@@ -239,10 +268,12 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/admin` | T-512 |
 | `apps/api/applications` | T-411, T-707 |
 | `apps/api/applications/review` | T-708 |
+| `apps/api/applying` | T-955 |
 | `apps/api/auth` | T-103 |
 | `apps/api/auth/kv` | T-709 |
 | `apps/api/billing` | T-508 |
 | `apps/api/core` | T-108 |
+| `apps/api/employer` | T-966 |
 | `apps/api/files` | T-109, T-716 |
 | `apps/api/preferences` | T-204 |
 | `apps/api/privacy` | T-210 |
@@ -253,7 +284,13 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/api/src/routing` | T-801 |
 | `apps/api/voice` | T-209 |
 | `apps/apps-script` | T-503 |
-| `apps/extension` | T-408, T-726 |
+| `apps/employer` | T-965 |
+| `apps/employer/builder` | T-968 |
+| `apps/employer/fairs` | T-976 |
+| `apps/employer/inbox` | T-970 |
+| `apps/employer/jobs` | T-967 |
+| `apps/employer/search` | T-977 |
+| `apps/extension` | T-408, T-726, T-957 |
 | `apps/web/answers` | T-206 |
 | `apps/web/app` | T-720 |
 | `apps/web/app/agents` | T-724 |
@@ -261,15 +298,16 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/web/app/applications` | T-732 |
 | `apps/web/app/profiles` | T-721 |
 | `apps/web/app/settings` | T-723 |
-| `apps/web/applications` | T-505 |
+| `apps/web/applications` | T-505, T-960 |
 | `apps/web/coach` | T-602 |
 | `apps/web/e2e` | T-730, T-813 |
 | `apps/web/interviews` | T-506 |
-| `apps/web/jobs` | T-312 |
+| `apps/web/jobs` | T-312, T-962 |
 | `apps/web/layout` | T-110 |
 | `apps/web/lib` | T-725 |
 | `apps/web/lib/csp` | T-731, T-804 |
 | `apps/web/onboarding` | T-208 |
+| `apps/web/public` | T-964 |
 | `apps/web/review` | T-412 |
 | `apps/web/src/app` | T-811 |
 | `apps/web/src/instrumentation` | T-817 |
@@ -279,6 +317,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/workers/coach` | T-601 |
 | `apps/workers/cover` | T-403 |
 | `apps/workers/dedupe` | T-307 |
+| `apps/workers/discovery` | T-950 |
 | `apps/workers/draft` | T-704 |
 | `apps/workers/enrich` | T-306, T-713 |
 | `apps/workers/gmail` | T-504 |
@@ -286,6 +325,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/workers/render` | T-402 |
 | `apps/workers/resume` | T-203 |
 | `apps/workers/site` | T-605 |
+| `apps/workers/source-finder` | T-971 |
 | `apps/workers/workflows/dispatcher` | T-711 |
 | `apps/workers/workflows/scheduled` | T-703 |
 | `docs/adr` | T-001, T-733 |
@@ -304,22 +344,29 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `packages/agents/outreach` | T-604 |
 | `packages/ats-adapters/ashby` | T-407 |
 | `packages/ats-adapters/lever` | T-406 |
+| `packages/ats-connect` | T-974 |
 | `packages/ats-core` | T-405 |
+| `packages/ats-core/dom` | T-954 |
 | `packages/ats-core/guard` | T-008 |
 | `packages/config` | T-111 |
 | `packages/core/answers` | T-404 |
+| `packages/core/delivery` | T-969 |
 | `packages/core/insights` | T-507 |
-| `packages/core/policy` | T-310 |
+| `packages/core/policy` | T-310, T-953, T-956 |
 | `packages/core/provenance` | T-401 |
 | `packages/core/scoring` | T-309 |
 | `packages/core/state-machine` | T-107 |
+| `packages/core/visibility` | T-975 |
 | `packages/crypto` | T-104 |
 | `packages/db` | T-820 |
 | `packages/db/discovery` | T-706 |
 | `packages/db/indexes` | T-715 |
+| `packages/db/jobs` | T-961 |
+| `packages/db/match` | T-952 |
 | `packages/db/match-repo` | T-705 |
 | `packages/db/migrations` | T-806 |
 | `packages/db/migrations/meta` | T-727 |
+| `packages/db/saved-search` | T-963 |
 | `packages/db/schema` | T-101 |
 | `packages/db/seed/titles` | T-201 |
 | `packages/db/src/outbox` | T-805 |
@@ -331,19 +378,23 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `packages/intents/packs` | T-207 |
 | `packages/llm-gateway` | T-106, T-712 |
 | `packages/observability` | T-105 |
+| `packages/sources` | T-951 |
 | `packages/sources/aggregators` | T-305 |
-| `packages/sources/ats` | T-302, T-303 |
+| `packages/sources/ats` | T-302, T-303, T-973 |
 | `packages/sources/core` | T-301, T-714 |
 | `packages/sources/registry` | T-304 |
+| `packages/sources/sites` | T-972 |
 | `packages/ui` | T-719 |
 | `root config` | T-002 |
 | `scripts/setup` | T-004 |
+| `tools/auto-gate` | T-959 |
 | `tools/ci` | T-816 |
 | `tools/deploy` | T-815 |
 | `tools/eslint` | T-807 |
+| `tools/form-census` | T-958 |
 | `tools/load` | T-729 |
 | `tools/plan` | T-812 |
-| `tools/system-test` | T-728, T-810 |
+| `tools/system-test` | T-728, T-810, T-978 |
 | `vitest.config` | T-814 |
 
 Shared-schema rule: every item that adds tables does so in its own schema module file and its own migration; migrations are timestamped; a session rebases and regenerates its migration if another landed first. Any item touching `packages/db` announces its migration in the PR title.
