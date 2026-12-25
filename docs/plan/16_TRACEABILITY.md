@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 38 | 6 | 30 |
-| all | 395 | 62 | 6 | 327 |
+| 8 | 74 | 41 | 6 | 27 |
+| all | 395 | 65 | 6 | 324 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
