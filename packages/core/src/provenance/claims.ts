@@ -331,15 +331,20 @@ const DESTINATION = new Set(['to', 'join']);
 
 /**
  * A first-person possessive or object in a sentence naming the entity claims a tie to it ("my days
- * at Globex", "my experience from Globex"), whatever the noun, unless every mention of the entity
- * is a destination ("excited to bring my skills to Globex"). An entity with no letter head is never
+ * at Globex", "my experience from Globex", "I owe my career to Globex"), whatever the noun, unless
+ * the sentence is a wish ("to <verb>" before the first mention) and every mention of the entity is
+ * a destination ("excited to bring my skills to Globex"). An entity with no letter head is never
  * found, so the tie stands: it fails safe.
  */
 function claimsTie(words: readonly string[], named: readonly string[]): boolean {
   if (!words.some((w) => FIRST_PERSON.has(w))) return false;
   const heads = new Set(named.map((e) => /\p{L}+/u.exec(e)?.[0]));
   const at = words.flatMap((w, i) => (heads.has(w) ? [i] : []));
-  return at.length === 0 || at.some((i) => !DESTINATION.has(String(words[i - 1])));
+  if (at.some((i) => !DESTINATION.has(String(words[i - 1])))) return true;
+  // The wish form: a "to <verb>" (not "to my") before the destination word of the first mention.
+  // With no mention at all, nothing comes before it and the tie stands.
+  const before = words.slice(0, (at[0] ?? 0) - 1);
+  return !before.some((w, i) => w === 'to' && !FIRST_PERSON.has(String(words[i + 1])));
 }
 
 /**

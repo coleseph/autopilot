@@ -354,6 +354,11 @@ const CASES: readonly Case[] = [
     'Excited to bring my skills from Globex to Initech.',
     // Every mention must be a destination, not just one.
     'Excited to bring my skills to Globex, as at Globex before.',
+    // A destination alone is not forward-looking: the "to <verb>" wish must come first.
+    'I owe my career to Globex.',
+    'My heart belongs to Globex.',
+    // "to my" is not the wish form, even with a destination later.
+    'Excited to my team, bringing skills to Globex.',
   ].map((text): Case => [
     `allowed entity, history: ${text}`,
     text,

@@ -109,6 +109,9 @@ allowed entity, history: Grateful to the Globex team for my growth.: unsupported
 allowed entity, history: Excited to bring my experience from Globex.: claim_drift/warn/4 unsupported_claim/block/entity_history
 allowed entity, history: Excited to bring my skills from Globex to Initech.: claim_drift/warn/5 unsupported_claim/block/entity unsupported_claim/block/entity_history
 allowed entity, history: Excited to bring my skills to Globex, as at Globex before.: claim_drift/warn/5 unsupported_claim/block/entity_history
+allowed entity, history: I owe my career to Globex.: unsupported_claim/block/entity_history
+allowed entity, history: My heart belongs to Globex.: unsupported_claim/block/entity_history
+allowed entity, history: Excited to my team, bringing skills to Globex.: claim_drift/warn/4 unsupported_claim/block/entity_history
 allowed entity, digits only: invented_number/block/1999 unsupported_claim/block/entity_history
 allowed entity, forward: Excited to join Globex.: ok
 allowed entity, forward: Excited to build search at Globex.: claim_drift/warn/4
