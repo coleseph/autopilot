@@ -600,6 +600,8 @@ jobs:
     permissions:
       contents: read
       issues: write # system.yml asks for it; its report job runs only at night
+      checks: read # mobile-build.yml's verify job asks for it (T-939)
+      actions: read # and reads the release environments' protection (T-939)
   # T-815: the previous release must run on the new schema (catalog diff, the old release's own
   # tests, a rollback rehearsal). A reusable workflow so ci-ok waits for it; it does the work only
   # when migrations changed and also runs nightly. Like the other heavy jobs it is skipped when the
