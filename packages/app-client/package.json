@@ -10,9 +10,11 @@
     "./insights": "./src/insights/index.ts",
     "./jobs": "./src/jobs/index.ts",
     "./nav": "./src/nav.ts",
+    "./needs-you": "./src/needs-you/index.ts",
     "./practice": "./src/practice/index.ts",
     "./privacy": "./src/privacy/index.ts",
-    "./testing": "./src/testing/index.ts"
+    "./testing": "./src/testing/index.ts",
+    "./today": "./src/today/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.src.json && tsc --noEmit -p tsconfig.json",
