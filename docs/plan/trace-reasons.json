@@ -7,13 +7,21 @@
     "kind": "manual",
     "reason": "The existing suites pass unchanged in the same PRs; no test can assert the absence of a behaviour change"
   },
+  "T-812 AC 1": {
+    "kind": "design-only",
+    "reason": "Superseded on watchdog request: the matrix is no longer committed (it conflicted on every test rename). `trace.py --print` generates it, CI uploads it as an artifact, and docs/plan/16_TRACEABILITY.md describes the rules"
+  },
   "T-818 AC 3": {
     "kind": "manual",
     "reason": "The warning total fell from 282 to 222 (60 fewer); tools/ci/lint-budget.json records it and the lint job fails if it rises or is raised against main"
   },
-  "T-818 AC 4": {
-    "kind": "later-part",
-    "reason": "Part 2 adds the unused-export report and its ratchet"
+  "T-812 AC 4": {
+    "kind": "design-only",
+    "reason": "Superseded with AC 1: a rename cannot leave a committed matrix stale because none is committed; tools/plan/test_trace.py checks the printed matrix follows a renamed test"
+  },
+  "T-902 AC 5": {
+    "kind": "manual",
+    "reason": "The pages reach the API through the web server, which signs the client address since T-802 (its own tests prove two clients do not share a limit); no page-level test can see another person's rate limit"
   },
   "T-814 AC 2": {
     "kind": "manual",
@@ -22,5 +30,55 @@
   "T-814 AC 3": {
     "kind": "manual",
     "reason": "Read from three shuffled runs of the nightly flake job (tools/flake/report.ts) on main, linked in the PR body before the change merges"
+  },
+  "T-905 AC 1": {
+    "kind": "later-part",
+    "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry",
+    "until": "2026-12-31"
+  },
+  "T-905 AC 2": {
+    "kind": "later-part",
+    "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry",
+    "until": "2026-12-31"
+  },
+  "T-905 AC 3": {
+    "kind": "later-part",
+    "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry",
+    "until": "2026-12-31"
+  },
+  "T-910 AC 2": {
+    "kind": "later-part",
+    "reason": "T-910 lands in parts (part 1 is #612, the lost refresh response); the part that proves this criterion names it in a test title and replaces this entry",
+    "until": "2026-12-31"
+  },
+  "T-910 AC 3": {
+    "kind": "later-part",
+    "reason": "T-910 lands in parts (part 1 is #612, the lost refresh response); the part that proves this criterion names it in a test title and replaces this entry",
+    "until": "2026-12-31"
+  },
+  "T-910 AC 4": {
+    "kind": "later-part",
+    "reason": "T-910 lands in parts (part 1 is #612, the lost refresh response); the part that proves this criterion names it in a test title and replaces this entry",
+    "until": "2026-12-31"
+  },
+  "T-910 AC 6": {
+    "kind": "later-part",
+    "reason": "T-910 lands in parts (part 1 is #612, the lost refresh response); the part that proves this criterion names it in a test title and replaces this entry",
+    "until": "2026-12-31"
+  },
+  "T-912 AC 2": {
+    "kind": "later-part",
+    "reason": "T-912 lands in four parts (part 1 is the routes and the shared section list); offline and cached data arrive with the data layer and shared states (parts 2 and 3), and that part names the criterion in a test title and replaces this entry",
+    "until": "2026-12-31"
+  },
+  "T-912 AC 3": {
+    "kind": "later-part",
+    "reason": "T-912 lands in four parts (part 1 is the routes and the shared section list); a failed write is never repeated: the write hook arrives in part 2, and that part names the criterion in a test title and replaces this entry",
+    "until": "2026-12-31"
+  },
+  "T-912 AC 4": {
+    "kind": "later-part",
+    "reason": "T-912 lands in four parts (part 1 is the routes and the shared section list); back and deep-link behaviour arrives in part 4, and that part names the criterion in a test title and replaces this entry",
+    "until": "2026-12-31"
   }
 }

@@ -14,11 +14,10 @@ export async function answerConsentAction(form: FormData): Promise<void> {
   const parsed = parseConsentForm(form.get('answer'), form.get('version'));
   if (parsed === undefined) redirect(`${back}?consent=invalid`);
   const res = await answerAiConsent(await serverDeps(), parsed.answer, parsed.version);
-  // A 409 (`stale_disclosure`) arrives as limit_reached: the wording changed while the page was open.
-  if (!res.ok) {
-    const stale = res.reason === 'invalid' || res.reason === 'limit_reached';
-    redirect(`${back}?consent=${stale ? 'invalid' : 'failed'}`);
-  }
+  // A 409 (`stale_disclosure`): the wording changed while the page was open. A rate limit or an
+  // outage is a plain failure.
+  if (!res.ok) redirect(`${back}?consent=${res.reason === 'invalid' ? 'invalid' : 'failed'}`);
+  if (res.value === 'stale') redirect(`${back}?consent=invalid`);
   revalidatePath('/', 'layout');
   redirect(back === '/' ? '/' : `${back}?consent=${parsed.answer}`);
 }

@@ -9,9 +9,9 @@
     "verbatimModuleSyntax": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["jest"],
+    "types": ["jest", "node"],
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "app.config.ts", "jest.config.cjs", "**/*.d.ts"],
+  "include": ["src", "scripts", "e2e", "app.config.ts", "jest.config.cjs", "**/*.d.ts"],
   "exclude": ["node_modules"]
 }

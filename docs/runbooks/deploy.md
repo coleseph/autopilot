@@ -29,6 +29,17 @@ Design: `docs/design/T-702.md` section 8. Setting up an account first: `docs/run
 
 The schema is never rolled back. Migrations are expand/contract, so the previous release runs on the migrated schema; a contract migration ships only after the release that stopped using the old shape is live everywhere.
 
+CI enforces this (T-815, `.github/workflows/compat.yml`). The targets are the PR's base plus the newest successful GitHub deployment of dev, staging and prod. `compat-static` diffs the catalog of a database migrated from each target against one migrated from the PR (`tools/deploy/compat.ts`); `compat-suite` runs each target's own integration tests (`tools/deploy/compat-suite.json`) on the PR's migrations; `rollback-rehearsal` boots the oldest target's API and workers on the new schema and runs the first five steps of the system journey. They run on PRs that touch `packages/db/migrations` or the schema, and nightly against main.
+
+A breaking change (a column, table, function, enum value or CHECK value removed or renamed, a type narrowed, a column made NOT NULL, a unique key, unique index or trigger removed or changed, row-level security turned on, a privilege, role membership or policy removed or changed). A privilege granted directly to a login role fails the job outright: grant it to the group role passes only with a line in the same migration file, naming the commit that stopped using the object:
+
+```sql
+-- @contract drop-column jobs.legacy_url released-in 4c20aff1b2c3d4e5f60718293a4b5c6d7e8f9012
+-- @contract revoke autopilot_worker select llm_spend_days released-in 4c20aff1b2c3d4e5f60718293a4b5c6d7e8f9012
+```
+
+Kinds: `drop-table`, `drop-column`, `alter-type`, `set-not-null`, `drop-function`, `drop-value`, `revoke`, `policy`, `drop-unique`, `trigger`. The commit must be an ancestor of every target, so the job fails until that release is live in every environment; a declaration that matches no change also fails. A branch behind main is refused (merge main first).
+
 ## Rolling back by hand
 
 Re-run the workflow for an older commit (Actions, deploy, Run workflow, enter its sha). The images for it still exist as long as they are among the last 30 per repository (the lifecycle rule); an older digest is gone and the commit has to be rebuilt. If the platform stack itself is broken, an admin can `cdk deploy Autopilot-<env>-services -c images=<json of the last-good parameter>`.

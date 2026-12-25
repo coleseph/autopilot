@@ -14,6 +14,7 @@ const MESSAGE: PushMessage = {
   urgency: 'high',
 };
 const target = (endpoint = GOOD): PushTarget => ({
+  provider: 'webpush',
   subscriptionId: 's1',
   endpoint,
   p256dh: 'p',

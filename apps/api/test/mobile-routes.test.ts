@@ -41,6 +41,11 @@ const DEFERRED: Readonly<Record<string, { item: string; why: string }>> = {
 const APP_ONLY: Readonly<Record<string, string>> = {
   'auth.mobile_step_up_start': 'starts the system-browser step-up (T-901)',
   'auth.mobile_step_up': 'exchanges the step-up code for a grant (T-901)',
+  'notifications.registerNativePush': 'the phone registers its APNs or FCM token (T-934)',
+  'notifications.removeNativePush':
+    'the phone removes its push token when push is turned off (T-934)',
+  'notifications.nativePushStatus':
+    'the phone asks whether push is available and registered (T-934)',
 };
 
 interface Contract {
@@ -54,7 +59,7 @@ const openToApp = new Set(
   contracts.filter((c) => audiences(c).includes('mobile')).map((c) => c.id),
 );
 
-describe('mobile routes match the parity list (T-906 acceptance 1)', () => {
+describe('mobile routes match the parity list (T-906 AC 1)', () => {
   it('every parity route allows mobile, except the named deferrals', () => {
     const missing = [...parity].filter((id) => !openToApp.has(id) && !(id in DEFERRED));
     expect(missing).toEqual([]);
@@ -82,7 +87,7 @@ describe('mobile routes match the parity list (T-906 acceptance 1)', () => {
   });
 });
 
-describe('the extension still cannot reach a step-up route (T-906 acceptance 4)', () => {
+describe('the extension still cannot reach a step-up route (T-906 AC 4)', () => {
   it('no step-up route in the whole table lists the extension', () => {
     const reachable = contracts.filter((c) => c.stepUp && audiences(c).includes('extension'));
     expect(reachable.map((c) => c.id)).toEqual([]);
@@ -115,7 +120,7 @@ describe('T-906 deferrals expire with their item', () => {
   );
 });
 
-describe('withMobile (T-906 acceptance 3)', () => {
+describe('withMobile (T-906 AC 3)', () => {
   it('only adds mobile beside web on a signed-in policy, and keeps the owner check as it was', () => {
     const owner: AuthPolicy = {
       kind: 'owner',

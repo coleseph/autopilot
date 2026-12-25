@@ -167,6 +167,11 @@ export async function claimDueBoards(tx: Tx, limit: number): Promise<DueBoard[]>
 const dueAt = (next: BoardCadence | undefined) =>
   next === undefined ? sql`NULL` : sql`now() + make_interval(secs => ${clampDueIn(next.dueInS)})`;
 
+/**
+ * Records a check's outcome. The claim cleared due_at, so a due time present now was asked for by
+ * someone else while the check ran; least() keeps the earlier of that and the cadence's own, and
+ * a "check now" is never overwritten (least ignores NULL).
+ */
 export async function recordBoardCheck(tx: Tx, boardId: string, check: BoardCheck): Promise<void> {
   switch (check.status) {
     case 'ok': {
@@ -182,7 +187,7 @@ export async function recordBoardCheck(tx: Tx, boardId: string, check: BoardChec
                                   ELSE detail_sweep_seq END,
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
-          due_at = ${dueAt(next)}
+          due_at = least(due_at, ${dueAt(next)})
         WHERE id = ${boardId}`);
       return;
     }
@@ -194,7 +199,7 @@ export async function recordBoardCheck(tx: Tx, boardId: string, check: BoardChec
           last_modified = coalesce(${storableLastModified(check.lastModified)}, last_modified),
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
-          due_at = ${dueAt(next)}
+          due_at = least(due_at, ${dueAt(next)})
         WHERE id = ${boardId}`);
       return;
     }

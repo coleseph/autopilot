@@ -15,7 +15,33 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A train that landed put on main exactly the files it was tested with. Then nothing here runs again.
+  tested:
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # find the train's run
+    outputs:
+      done: ${{ steps.tree.outputs.done }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: tree
+        if: ${{ github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/ci/already-tested.sh >> "$GITHUB_OUTPUT"
   install:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -33,6 +59,8 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm dedupe --check
   typecheck:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -50,6 +78,8 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm typecheck
   lint:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -59,7 +89,7 @@ jobs:
         with:
           egress-policy: block
           allowed-endpoints: >-
-            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -76,17 +106,30 @@ jobs:
       - run: pnpm format:check
       - run: pnpm boundaries
       - run: pnpm ci:dead-factories
+      # T-818: unused exports and types (knip) may fall but never rise. On a pull request the script
+      # also compares the budget with the base (HEAD^1), so a PR cannot raise its own budget.
+      - run: pnpm ci:unused-exports
       # T-819: a TODO must name an open roadmap item (needs full history: fetch-depth 0 above).
       - run: pnpm ci:todos
-      # T-812: every acceptance criterion of a merged wave 8 item points at a test, the matrix
-      # (docs/plan/16_TRACEABILITY.md) is fresh, and the untraced count only goes down.
+      # T-812: every acceptance criterion of a merged wave 8 item points at a test, a later-part
+      # reason has not expired, and the untraced count only goes down. The matrix is not committed
+      # (docs/plan/16_TRACEABILITY.md describes the rules): it is built here and uploaded.
       - run: pnpm ci:trace
       - if: ${{ github.event_name == 'pull_request' }}
         run: python3 tools/plan/trace.py --check --base "HEAD^1"
+      - run: python3 tools/plan/trace.py --out "${RUNNER_TEMP}/trace-matrix.md"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-matrix
+          path: ${{ runner.temp }}/trace-matrix.md
+          retention-days: 14
+          if-no-files-found: error
   # T-809: edits to existing tests, limits and gate configuration need a reason in the PR body and
   # the watchdog's approval (tools/merge/test-lock.ts). The base branch's copy of the script judges
   # the PR, so a PR cannot loosen it for itself. A push to main has nothing left to judge.
   test-lock:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -116,6 +159,15 @@ jobs:
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
         run: bash tools/merge/test-lock.sh
   unit:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
+    # T-814 AC 2: three shards. Unsharded, the job took 302 s against a 309 s main median, short
+    # of the 25% cut, because 47% of the run is module import (F-39); two shards gave 231 s, at the
+    # edge of it.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -132,14 +184,24 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup
       # T-808: the coverage job merges this with the integration run and enforces the floors.
-      - run: pnpm test:coverage
+      - run: pnpm test:coverage --shard="${SHARD}/3"
+        env:
+          SHARD: ${{ matrix.shard }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-unit
+          name: coverage-unit-${{ matrix.shard }}
           path: coverage/unit/coverage-final.json
           if-no-files-found: error
           retention-days: 7
   integration:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
+    # T-814: three shards, each its own job with its own Postgres and Valkey service, so no two
+    # shards share a database.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -179,19 +241,21 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: pnpm test:integration:coverage
+      - run: pnpm test:integration:coverage --shard="${SHARD}/3"
         env:
           CI: 'true'
+          SHARD: ${{ matrix.shard }}
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
           VALKEY_URL: redis://localhost:6379/9
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-integration
+          name: coverage-integration-${{ matrix.shard }}
           path: coverage/integration/coverage-final.json
           if-no-files-found: error
           retention-days: 7
-      # T-701 AC 5: the local stack boots from env only, signs in and renders Today.
-      - run: pnpm dev:stack --check
+      # T-701 AC 5: the local stack boots from env only, signs in and renders Today (once).
+      - if: ${{ matrix.shard == 1 }}
+        run: pnpm dev:stack --check
         timeout-minutes: 8
         env:
           DEV_STACK_DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
@@ -200,6 +264,8 @@ jobs:
     # carrier rule and 80% of changed lines. The `coverage-floor-override` label lets a PR lower a
     # floor; the label is read from the API so a re-run of this job sees it.
     needs: [unit, integration]
+    # Spelled out: a job below one that was skipped, as `tested` is on a pull request, is skipped too.
+    if: ${{ !cancelled() && needs.unit.result == 'success' && needs.integration.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -235,6 +301,8 @@ jobs:
           fi
           pnpm ci:coverage --dir coverage --base "$base"
   semgrep:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -267,6 +335,8 @@ jobs:
           sarif_file: semgrep.sarif
           category: semgrep
   gitleaks:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -301,6 +371,8 @@ jobs:
             gitleaks detect --config .gitleaks.toml --no-banner --redact --log-opts "$PUSH_SHA"
           fi
   deps:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -344,6 +416,8 @@ jobs:
           path: sbom.cdx.json
           retention-days: 90
   security-docs:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -369,6 +443,8 @@ jobs:
       - run: python3 -m pytest docs/security/tools
       - run: python3 -m pytest tools/plan
   workflow-lint:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -391,6 +467,8 @@ jobs:
       - run: zizmor --offline --pedantic .github
       - run: pnpm ci:pinned
   gates-selftest:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -410,28 +488,10 @@ jobs:
         with:
           tools: gitleaks semgrep
       - run: pnpm ci:selftest
-  fixtures-e2e:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          # Playwright downloads Chromium from rotating CDN IPs, so this job audits instead of blocking.
-          egress-policy: audit
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: ./.github/actions/setup
-      - run: pnpm exec playwright install chromium
-        working-directory: fixtures/ats
-      - run: pnpm test:e2e
-        env:
-          CI: 'true'
   # T-102 AC 1: the RLS drift test and the cross-tenant isolation tests, as their own check.
   rls-drift:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -466,6 +526,8 @@ jobs:
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
   # T-108: every route x {owner, other, anonymous, extension} over the real route table.
   authz-matrix:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -482,6 +544,8 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm exec vitest run --project unit apps/api/test/authz-matrix.test.ts
   mobile-changes:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -507,7 +571,7 @@ jobs:
     needs: mobile-changes
     env:
       EXPO_NO_TELEMETRY: '1'
-    if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
+    if: ${{ !cancelled() && needs.mobile-changes.result == 'success' && needs.mobile-changes.outputs.mobile == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -526,50 +590,36 @@ jobs:
       - run: pnpm --filter @autopilot/mobile test
       - name: Metro bundles the app offline (one React, pnpm workspace)
         run: pnpm --filter @autopilot/mobile export:check
-  mobile-android:
-    needs: mobile-changes
-    env:
-      EXPO_NO_TELEMETRY: '1'
-    if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+  # The browser, full-system and Android tests (slow.yml). A pull request does not run them on every
+  # push: the merge queue starts them on its commit once it is approved and the jobs here passed.
+  # The merge train and main always run them.
+  slow:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' && github.event_name != 'pull_request' }}
+    uses: ./.github/workflows/slow.yml
     permissions:
       contents: read
-    steps:
-      # Gradle, Maven Central and Google Maven are the only extra hosts; nothing here holds a secret.
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: block
-          allowed-endpoints: >-
-            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443 release-assets.githubusercontent.com:443 services.gradle.org:443 downloads.gradle.org:443 plugins.gradle.org:443 plugins-artifacts.gradle.org:443 repo.maven.apache.org:443 repo1.maven.org:443 maven.google.com:443 dl.google.com:443 repo.reactnative.dev:443
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - name: Generate the native project (dev variant, never committed)
-        working-directory: apps/mobile
-        env:
-          APP_VARIANT: dev
-        run: pnpm exec expo prebuild --platform android --no-install
-      - name: Unsigned debug APK
-        working-directory: apps/mobile/android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mobile-android-debug-${{ github.sha }}
-          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
-  # T-728: the full-stack system test, as a reusable workflow so ci-ok waits for it (T-809).
-  system:
-    uses: ./.github/workflows/system.yml
+      issues: write # system.yml asks for it; its report job runs only at night
+      checks: read # mobile-build.yml's verify job asks for it (T-939)
+      actions: read # and reads the release environments' protection (T-939)
+  # T-815: the previous release must run on the new schema (catalog diff, the old release's own
+  # tests, a rollback rehearsal). A reusable workflow so ci-ok waits for it; it does the work only
+  # when migrations changed and also runs nightly. Like the other heavy jobs it is skipped when the
+  # merge queue already tested this exact tree (tested.outputs.done).
+  compat:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
+    uses: ./.github/workflows/compat.yml
     permissions:
       contents: read
+      deployments: read
       # A called workflow cannot hold more than its caller grants. The report job needs issues: write
-      # for the nightly run; it is skipped on PRs, and fork PRs get a read-only token anyway.
+      # for the nightly run; it is skipped on PRs.
       issues: write
   # T-816: mutation testing on the invariant carriers, only for modules a PR changes (nightly: all).
   mutation:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     uses: ./.github/workflows/mutation.yml
     permissions:
       contents: read
@@ -582,6 +632,8 @@ jobs:
   # lockfile or a workflow or action changed, and report success otherwise, so a
   # required check never sits "expected" on a PR that does not touch infrastructure.
   infra:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -648,6 +700,7 @@ jobs:
     if: ${{ always() }}
     needs:
       [
+        tested,
         install,
         typecheck,
         lint,
@@ -663,13 +716,12 @@ jobs:
         gates-selftest,
         rls-drift,
         authz-matrix,
-        fixtures-e2e,
-        system,
+        slow,
+        compat,
         mutation,
         infra,
         mobile-changes,
         mobile-test,
-        mobile-android,
       ]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -679,14 +731,28 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           MOBILE_CHANGED: ${{ needs.mobile-changes.outputs.mobile }}
+          TESTED: ${{ needs.tested.outputs.done }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -o pipefail
           # Fails here when the context is empty or unreadable, before a check could pass on nothing.
           echo "$NEEDS" | jq -ce 'if length > 2 then map_values(.result) else error("no jobs") end'
-          # Every job but the two mobile build jobs must have succeeded: a skipped one fails.
-          if echo "$NEEDS" | jq -r 'del(."mobile-test", ."mobile-android") | .[].result' | grep -qvx success; then exit 1; fi
-          # Mobile jobs are skipped on purpose when the path filter says mobile is untouched, and
-          # must all succeed when it says changed (T-903).
+          result() { echo "$NEEDS" | jq -r --arg job "$1" '.[$job].result'; }
+          # Nothing ran because the merge train passed with exactly these files. Only main can say so.
+          if [ "$TESTED" = "true" ]; then
+            if [ "$EVENT" = "pull_request" ] || [ "$(result tested)" != "success" ]; then exit 1; fi
+            exit 0
+          fi
+          # Every job but these three must have succeeded: a skipped one fails.
+          if echo "$NEEDS" | jq -r 'del(.tested, .slow, ."mobile-test") | .[].result' | grep -qvx success; then exit 1; fi
+          # A pull request leaves the slow tests to the merge queue, which waits for them (T-809).
+          want=success
+          if [ "$EVENT" = "pull_request" ]; then want=skipped; fi
+          for job in tested slow; do
+            if [ "$(result "$job")" != "$want" ]; then exit 1; fi
+          done
+          # The mobile job is skipped on purpose when the path filter says mobile is untouched, and
+          # must succeed when it says changed (T-903).
           want=skipped
           if [ "$MOBILE_CHANGED" = "true" ]; then want=success; fi
-          if echo "$NEEDS" | jq -r '[."mobile-test", ."mobile-android"][].result' | grep -qvx "$want"; then exit 1; fi
+          if [ "$(result mobile-test)" != "$want" ]; then exit 1; fi

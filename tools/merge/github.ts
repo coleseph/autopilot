@@ -138,7 +138,7 @@ export function rerunFailed(sha: string, name: string): boolean {
   if (id === undefined) return false;
   const run = api(z.object({ run_attempt: z.number() }), `actions/runs/${id}`);
   if (run.run_attempt > 3) return false;
-  api(z.unknown(), `actions/runs/${id}/rerun-failed-jobs`, ['-X', 'POST']);
+  rerun(Number(id));
   return true;
 }
 
@@ -190,7 +190,12 @@ export function dispatch(
   ]);
 }
 
-const Run = z.object({ id: z.number(), status: z.string(), conclusion: z.string().nullable() });
+const Run = z.object({
+  id: z.number(),
+  status: z.string(),
+  conclusion: z.string().nullable(),
+  run_attempt: z.number().default(1),
+});
 export type Run = z.infer<typeof Run>;
 
 /** The newest run of a workflow on a commit. */
@@ -202,12 +207,25 @@ export function runOf(workflow: string, sha: string): Run | undefined {
   return workflow_runs.sort((a, b) => a.id - b.id).at(-1);
 }
 
+/** Runs the failed jobs of a run again. */
+export function rerun(id: number): void {
+  api(z.unknown(), `actions/runs/${id}/rerun-failed-jobs`, ['-X', 'POST']);
+}
+
 export function cancelRun(id: number): void {
   try {
     api(z.unknown(), `actions/runs/${id}/cancel`, ['-X', 'POST']);
   } catch {
     // It finished in the meantime.
   }
+}
+
+/** Stops the `ci` runs on main that test another commit than its newest one. */
+export function cancelRunsBefore(tip: string): void {
+  const Runs = z.object({ workflow_runs: z.array(Run.extend({ head_sha: z.string() })) });
+  const { workflow_runs } = api(Runs, 'actions/workflows/ci.yml/runs?branch=main&per_page=20');
+  for (const r of workflow_runs)
+    if (r.status !== 'completed' && r.head_sha !== tip) cancelRun(r.id);
 }
 
 export function createBranch(name: string, sha: string): void {

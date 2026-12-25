@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  NativePushRegisterBody,
+  NativePushRouteBody,
+  NOTIFY_EGRESS_HOSTS,
   NotificationPrefsView,
   parsePushEndpoint,
   PushSubscribeBody,
@@ -126,5 +129,54 @@ describe('notification preferences (T-717 part 4)', () => {
     });
     expect(view.timezone).toBe('America/New_York');
     expect(StoredNotificationPrefs.safeParse(storedNotificationPrefs(input)).success).toBe(true);
+  });
+});
+
+describe('native push registration (T-934)', () => {
+  const APNS = 'a'.repeat(64);
+  const FCM = 'f'.repeat(120);
+
+  it('accepts an apns token with its environment and an fcm token', () => {
+    expect(
+      NativePushRegisterBody.safeParse({ provider: 'apns', token: APNS, apnsEnv: 'sandbox' })
+        .success,
+    ).toBe(true);
+    expect(NativePushRegisterBody.safeParse({ provider: 'fcm', token: FCM }).success).toBe(true);
+  });
+
+  it.each([
+    ['an apns body without its environment', { provider: 'apns', token: APNS }],
+    ['an fcm body with an apns environment', { provider: 'fcm', token: FCM, apnsEnv: 'sandbox' }],
+    ['a short apns token', { provider: 'apns', token: 'ab12', apnsEnv: 'sandbox' }],
+    ['a non-hex apns token', { provider: 'apns', token: 'z'.repeat(64), apnsEnv: 'sandbox' }],
+    ['a short fcm token', { provider: 'fcm', token: 'abc' }],
+    ['an fcm token with a slash', { provider: 'fcm', token: `${'f'.repeat(120)}/x` }],
+    ['a pairing id in the body', { provider: 'fcm', token: FCM, pairingId: crypto.randomUUID() }],
+    ['an unknown provider', { provider: 'webpush', token: FCM }],
+    ['an unknown environment', { provider: 'apns', token: APNS, apnsEnv: 'staging' }],
+  ])('refuses %s', (_name, body) => {
+    expect(NativePushRegisterBody.safeParse(body).success).toBe(false);
+  });
+
+  it('lists only fixed hosts for native push, none from data', () => {
+    expect([...NOTIFY_EGRESS_HOSTS].sort()).toEqual([
+      'api.push.apple.com',
+      'api.sandbox.push.apple.com',
+      'fcm.googleapis.com',
+      'iamcredentials.googleapis.com',
+      'sts.googleapis.com',
+    ]);
+  });
+
+  it('the route body applies the same rules as the provider union', () => {
+    const apns = { provider: 'apns', token: APNS, apnsEnv: 'sandbox' };
+    expect(NativePushRouteBody.safeParse(apns).success).toBe(true);
+    expect(NativePushRouteBody.safeParse({ provider: 'fcm', token: FCM }).success).toBe(true);
+    expect(NativePushRouteBody.safeParse({ provider: 'apns', token: APNS }).success).toBe(false);
+    expect(
+      NativePushRouteBody.safeParse({ provider: 'fcm', token: FCM, apnsEnv: 'sandbox' }).success,
+    ).toBe(false);
+    expect(NativePushRouteBody.safeParse({ ...apns, pairingId: 'x' }).success).toBe(false);
+    expect(NativePushRouteBody.safeParse({ ...apns, token: 'zz'.repeat(40) }).success).toBe(false);
   });
 });

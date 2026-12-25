@@ -14,6 +14,8 @@ rules:
         # T-810: the later journeys' shared setup and user steps, on the same throwaway database.
         - 'tools/system-test/harness.ts'
         - 'tools/system-test/steps/user.ts'
+        # T-815: the compatibility check migrates two throwaway databases and reads their catalog.
+        - tools/deploy/compat-db.ts
     patterns:
       - pattern-either:
           - pattern: |-
