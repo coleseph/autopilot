@@ -1,0 +1,2245 @@
+# edges: event -> from states (table order) => target
+match: discovered => matched
+skip: discovered,matched,awaiting_review,approved,manual_prep => skipped
+queue: discovered,matched => queued
+start_draft: queued => drafting
+draft_ready: drafting => drafted
+route_to_lane: drafted => lane
+approve: awaiting_review => approved
+revise: approved => awaiting_review
+start_submit: approved,auto_ready => submitting
+submit_succeeded: submitting => submitted
+submit_failed_retryable: submitting => failed_retryable
+submit_failed_final: submitting => failed_final
+retry_submit: failed_retryable => submitting
+give_up: failed_retryable => failed_final
+mark_submitted_manually: awaiting_review,approved,manual_prep => submitted
+undo_observed_submit: submitted => undo
+undo_email_outcome: acknowledged,assessment,interview_requested,rejected => revert
+raise_needs_you: discovered,matched,queued,drafting,drafted,awaiting_review,approved,auto_ready,manual_prep => needs_you
+demote_lane: auto_ready => awaiting_review
+submit_interrupted: submitting => needs_you
+resolve_needs_you: needs_you => resume
+withdraw: discovered,matched,queued,drafting,drafted,awaiting_review,approved,auto_ready,manual_prep,needs_you,failed_retryable,submitted,acknowledged,assessment,interview_requested,interviewing,ghosted => withdrawn
+acknowledge: submitted => acknowledged
+assessment_received: submitted,acknowledged => assessment
+interview_requested: submitted,acknowledged,assessment,ghosted => interview_requested
+interview_scheduled: interview_requested => interviewing
+rejected: submitted,acknowledged,assessment,interview_requested,interviewing,ghosted => rejected
+offer_received: submitted,acknowledged,assessment,interview_requested,interviewing => offer
+ghost_timeout: submitted,acknowledged,assessment => ghosted
+
+# every state x event, user actor, the reason each event needs
+match:
+    discovered -> matched reason=null []
+    matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+skip:
+    discovered matched awaiting_review approved manual_prep -> skipped reason=skip_other []
+    skipped queued drafting drafted auto_ready needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+queue:
+    discovered matched -> queued reason=null [workflow.draft]
+    skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+start_draft:
+    discovered matched skipped drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    queued -> drafting reason=null []
+draft_ready:
+    discovered matched skipped queued drafted awaiting_review approved auto_ready manual_prep needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    drafting -> drafted reason=null []
+route_to_lane:
+    discovered matched skipped queued drafting awaiting_review approved auto_ready manual_prep needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    drafted -> awaiting_review reason=null [workflow.prepare_answers]
+approve:
+    discovered matched skipped queued drafting drafted approved auto_ready manual_prep needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    awaiting_review -> approved reason=null [application.approved]
+revise:
+    discovered matched skipped queued drafting drafted awaiting_review auto_ready manual_prep needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    approved -> awaiting_review reason=draft_edited []
+start_submit:
+    discovered matched skipped queued drafting drafted awaiting_review manual_prep needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    approved auto_ready -> submitting reason=null []
+submit_succeeded:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    submitting -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+submit_failed_retryable:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    submitting -> failed_retryable reason=null []
+submit_failed_final:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    submitting -> failed_final reason=null []
+retry_submit:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting submitted failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    failed_retryable -> submitting reason=null []
+give_up:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting submitted failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    failed_retryable -> failed_final reason=null []
+mark_submitted_manually:
+    discovered matched skipped queued drafting drafted auto_ready needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    awaiting_review approved manual_prep -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+undo_observed_submit:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    submitted -> awaiting_review reason=null []
+undo_email_outcome:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting submitted failed_retryable failed_final interviewing offer ghosted withdrawn x edge_not_allowed
+    acknowledged assessment interview_requested rejected -> acknowledged reason=null []
+raise_needs_you:
+    discovered matched queued drafting drafted awaiting_review approved auto_ready manual_prep -> needs_you reason=missing_answer [notify.needs_you(reason=missing_answer)]
+    skipped needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+demote_lane:
+    discovered matched skipped queued drafting drafted awaiting_review approved manual_prep needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    auto_ready -> awaiting_review reason=missing_answer []
+submit_interrupted:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    submitting -> needs_you reason=missing_answer [notify.needs_you(reason=missing_answer)]
+resolve_needs_you:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    needs_you -> drafting reason=null [workflow.draft]
+withdraw:
+    discovered matched queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitted failed_retryable acknowledged assessment interview_requested interviewing ghosted -> withdrawn reason=null []
+    skipped submitting failed_final rejected offer withdrawn x edge_not_allowed
+acknowledge:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    submitted -> acknowledged reason=null []
+assessment_received:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting failed_retryable failed_final assessment interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    submitted acknowledged -> assessment reason=null []
+interview_requested:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting failed_retryable failed_final interview_requested interviewing rejected offer withdrawn x edge_not_allowed
+    submitted acknowledged assessment ghosted -> interview_requested reason=null [notify.status_change(toState=interview_requested)]
+interview_scheduled:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting submitted failed_retryable failed_final acknowledged assessment interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    interview_requested -> interviewing reason=null []
+rejected:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting failed_retryable failed_final rejected offer withdrawn x edge_not_allowed
+    submitted acknowledged assessment interview_requested interviewing ghosted -> rejected reason=null [notify.status_change(toState=rejected)]
+offer_received:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting failed_retryable failed_final rejected offer ghosted withdrawn x edge_not_allowed
+    submitted acknowledged assessment interview_requested interviewing -> offer reason=null [notify.status_change(toState=offer)]
+ghost_timeout:
+    discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting failed_retryable failed_final interview_requested interviewing rejected offer ghosted withdrawn x edge_not_allowed
+    submitted acknowledged assessment -> ghosted reason=null []
+
+# every event x actor x reason, from the first state the event leaves
+match from discovered by user:
+    none -> matched reason=null []
+    user_action -> matched reason=user_action []
+    lane_policy -> matched reason=lane_policy []
+    captcha_or_login_wall -> matched reason=captcha_or_login_wall []
+    unmapped_required_field -> matched reason=unmapped_required_field []
+    missing_answer -> matched reason=missing_answer []
+    knockout_question -> matched reason=knockout_question []
+    ats_error -> matched reason=ats_error []
+    network_error -> matched reason=network_error []
+    retries_exhausted -> matched reason=retries_exhausted []
+    email_signal -> matched reason=email_signal []
+    no_response_timeout -> matched reason=no_response_timeout []
+    job_closed -> matched reason=job_closed []
+    extension_observed -> matched reason=extension_observed []
+    outcome_unknown -> matched reason=outcome_unknown []
+    submit_interrupted -> matched reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> matched reason=draft_failed []
+match from discovered by worker:drafts:
+    none -> matched reason=null []
+    user_action -> matched reason=user_action []
+    lane_policy -> matched reason=lane_policy []
+    captcha_or_login_wall -> matched reason=captcha_or_login_wall []
+    unmapped_required_field -> matched reason=unmapped_required_field []
+    missing_answer -> matched reason=missing_answer []
+    knockout_question -> matched reason=knockout_question []
+    ats_error -> matched reason=ats_error []
+    network_error -> matched reason=network_error []
+    retries_exhausted -> matched reason=retries_exhausted []
+    email_signal -> matched reason=email_signal []
+    no_response_timeout -> matched reason=no_response_timeout []
+    job_closed -> matched reason=job_closed []
+    extension_observed -> matched reason=extension_observed []
+    outcome_unknown -> matched reason=outcome_unknown []
+    submit_interrupted -> matched reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> matched reason=draft_failed []
+match from discovered by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+match from discovered by agent:outreach:
+    none -> matched reason=null []
+    user_action -> matched reason=user_action []
+    lane_policy -> matched reason=lane_policy []
+    captcha_or_login_wall -> matched reason=captcha_or_login_wall []
+    unmapped_required_field -> matched reason=unmapped_required_field []
+    missing_answer -> matched reason=missing_answer []
+    knockout_question -> matched reason=knockout_question []
+    ats_error -> matched reason=ats_error []
+    network_error -> matched reason=network_error []
+    retries_exhausted -> matched reason=retries_exhausted []
+    email_signal -> matched reason=email_signal []
+    no_response_timeout -> matched reason=no_response_timeout []
+    job_closed -> matched reason=job_closed []
+    extension_observed -> matched reason=extension_observed []
+    outcome_unknown -> matched reason=outcome_unknown []
+    submit_interrupted -> matched reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> matched reason=draft_failed []
+match from discovered by system:
+    none -> matched reason=null []
+    user_action -> matched reason=user_action []
+    lane_policy -> matched reason=lane_policy []
+    captcha_or_login_wall -> matched reason=captcha_or_login_wall []
+    unmapped_required_field -> matched reason=unmapped_required_field []
+    missing_answer -> matched reason=missing_answer []
+    knockout_question -> matched reason=knockout_question []
+    ats_error -> matched reason=ats_error []
+    network_error -> matched reason=network_error []
+    retries_exhausted -> matched reason=retries_exhausted []
+    email_signal -> matched reason=email_signal []
+    no_response_timeout -> matched reason=no_response_timeout []
+    job_closed -> matched reason=job_closed []
+    extension_observed -> matched reason=extension_observed []
+    outcome_unknown -> matched reason=outcome_unknown []
+    submit_interrupted -> matched reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> matched reason=draft_failed []
+skip from discovered by user:
+    none -> skipped reason=null []
+    user_action -> skipped reason=user_action []
+    lane_policy -> skipped reason=lane_policy []
+    captcha_or_login_wall -> skipped reason=captcha_or_login_wall []
+    unmapped_required_field -> skipped reason=unmapped_required_field []
+    missing_answer -> skipped reason=missing_answer []
+    knockout_question -> skipped reason=knockout_question []
+    ats_error -> skipped reason=ats_error []
+    network_error -> skipped reason=network_error []
+    retries_exhausted -> skipped reason=retries_exhausted []
+    email_signal -> skipped reason=email_signal []
+    no_response_timeout -> skipped reason=no_response_timeout []
+    job_closed -> skipped reason=job_closed []
+    extension_observed -> skipped reason=extension_observed []
+    outcome_unknown -> skipped reason=outcome_unknown []
+    submit_interrupted -> skipped reason=submit_interrupted []
+    skip_not_a_fit -> skipped reason=skip_not_a_fit []
+    skip_location -> skipped reason=skip_location []
+    skip_compensation -> skipped reason=skip_compensation []
+    skip_company -> skipped reason=skip_company []
+    skip_already_applied -> skipped reason=skip_already_applied []
+    skip_other -> skipped reason=skip_other []
+    draft_edited answers_changed x reason_not_allowed
+    draft_failed -> skipped reason=draft_failed []
+skip from discovered by worker:drafts:
+    none -> skipped reason=null []
+    user_action -> skipped reason=user_action []
+    lane_policy -> skipped reason=lane_policy []
+    captcha_or_login_wall -> skipped reason=captcha_or_login_wall []
+    unmapped_required_field -> skipped reason=unmapped_required_field []
+    missing_answer -> skipped reason=missing_answer []
+    knockout_question -> skipped reason=knockout_question []
+    ats_error -> skipped reason=ats_error []
+    network_error -> skipped reason=network_error []
+    retries_exhausted -> skipped reason=retries_exhausted []
+    email_signal -> skipped reason=email_signal []
+    no_response_timeout -> skipped reason=no_response_timeout []
+    job_closed -> skipped reason=job_closed []
+    extension_observed -> skipped reason=extension_observed []
+    outcome_unknown -> skipped reason=outcome_unknown []
+    submit_interrupted -> skipped reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other x actor_not_allowed
+    draft_edited answers_changed x reason_not_allowed
+    draft_failed -> skipped reason=draft_failed []
+skip from discovered by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed x actor_not_allowed
+    draft_edited answers_changed x reason_not_allowed
+skip from discovered by agent:outreach:
+    none -> skipped reason=null []
+    user_action -> skipped reason=user_action []
+    lane_policy -> skipped reason=lane_policy []
+    captcha_or_login_wall -> skipped reason=captcha_or_login_wall []
+    unmapped_required_field -> skipped reason=unmapped_required_field []
+    missing_answer -> skipped reason=missing_answer []
+    knockout_question -> skipped reason=knockout_question []
+    ats_error -> skipped reason=ats_error []
+    network_error -> skipped reason=network_error []
+    retries_exhausted -> skipped reason=retries_exhausted []
+    email_signal -> skipped reason=email_signal []
+    no_response_timeout -> skipped reason=no_response_timeout []
+    job_closed -> skipped reason=job_closed []
+    extension_observed -> skipped reason=extension_observed []
+    outcome_unknown -> skipped reason=outcome_unknown []
+    submit_interrupted -> skipped reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other x actor_not_allowed
+    draft_edited answers_changed x reason_not_allowed
+    draft_failed -> skipped reason=draft_failed []
+skip from discovered by system:
+    none -> skipped reason=null []
+    user_action -> skipped reason=user_action []
+    lane_policy -> skipped reason=lane_policy []
+    captcha_or_login_wall -> skipped reason=captcha_or_login_wall []
+    unmapped_required_field -> skipped reason=unmapped_required_field []
+    missing_answer -> skipped reason=missing_answer []
+    knockout_question -> skipped reason=knockout_question []
+    ats_error -> skipped reason=ats_error []
+    network_error -> skipped reason=network_error []
+    retries_exhausted -> skipped reason=retries_exhausted []
+    email_signal -> skipped reason=email_signal []
+    no_response_timeout -> skipped reason=no_response_timeout []
+    job_closed -> skipped reason=job_closed []
+    extension_observed -> skipped reason=extension_observed []
+    outcome_unknown -> skipped reason=outcome_unknown []
+    submit_interrupted -> skipped reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other x actor_not_allowed
+    draft_edited answers_changed x reason_not_allowed
+    draft_failed -> skipped reason=draft_failed []
+queue from discovered by user:
+    none -> queued reason=null [workflow.draft]
+    user_action -> queued reason=user_action [workflow.draft]
+    lane_policy -> queued reason=lane_policy [workflow.draft]
+    captcha_or_login_wall -> queued reason=captcha_or_login_wall [workflow.draft]
+    unmapped_required_field -> queued reason=unmapped_required_field [workflow.draft]
+    missing_answer -> queued reason=missing_answer [workflow.draft]
+    knockout_question -> queued reason=knockout_question [workflow.draft]
+    ats_error -> queued reason=ats_error [workflow.draft]
+    network_error -> queued reason=network_error [workflow.draft]
+    retries_exhausted -> queued reason=retries_exhausted [workflow.draft]
+    email_signal -> queued reason=email_signal [workflow.draft]
+    no_response_timeout -> queued reason=no_response_timeout [workflow.draft]
+    job_closed -> queued reason=job_closed [workflow.draft]
+    extension_observed -> queued reason=extension_observed [workflow.draft]
+    outcome_unknown -> queued reason=outcome_unknown [workflow.draft]
+    submit_interrupted -> queued reason=submit_interrupted [workflow.draft]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> queued reason=draft_failed [workflow.draft]
+queue from discovered by worker:drafts:
+    none -> queued reason=null [workflow.draft]
+    user_action -> queued reason=user_action [workflow.draft]
+    lane_policy -> queued reason=lane_policy [workflow.draft]
+    captcha_or_login_wall -> queued reason=captcha_or_login_wall [workflow.draft]
+    unmapped_required_field -> queued reason=unmapped_required_field [workflow.draft]
+    missing_answer -> queued reason=missing_answer [workflow.draft]
+    knockout_question -> queued reason=knockout_question [workflow.draft]
+    ats_error -> queued reason=ats_error [workflow.draft]
+    network_error -> queued reason=network_error [workflow.draft]
+    retries_exhausted -> queued reason=retries_exhausted [workflow.draft]
+    email_signal -> queued reason=email_signal [workflow.draft]
+    no_response_timeout -> queued reason=no_response_timeout [workflow.draft]
+    job_closed -> queued reason=job_closed [workflow.draft]
+    extension_observed -> queued reason=extension_observed [workflow.draft]
+    outcome_unknown -> queued reason=outcome_unknown [workflow.draft]
+    submit_interrupted -> queued reason=submit_interrupted [workflow.draft]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> queued reason=draft_failed [workflow.draft]
+queue from discovered by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+queue from discovered by agent:outreach:
+    none -> queued reason=null [workflow.draft]
+    user_action -> queued reason=user_action [workflow.draft]
+    lane_policy -> queued reason=lane_policy [workflow.draft]
+    captcha_or_login_wall -> queued reason=captcha_or_login_wall [workflow.draft]
+    unmapped_required_field -> queued reason=unmapped_required_field [workflow.draft]
+    missing_answer -> queued reason=missing_answer [workflow.draft]
+    knockout_question -> queued reason=knockout_question [workflow.draft]
+    ats_error -> queued reason=ats_error [workflow.draft]
+    network_error -> queued reason=network_error [workflow.draft]
+    retries_exhausted -> queued reason=retries_exhausted [workflow.draft]
+    email_signal -> queued reason=email_signal [workflow.draft]
+    no_response_timeout -> queued reason=no_response_timeout [workflow.draft]
+    job_closed -> queued reason=job_closed [workflow.draft]
+    extension_observed -> queued reason=extension_observed [workflow.draft]
+    outcome_unknown -> queued reason=outcome_unknown [workflow.draft]
+    submit_interrupted -> queued reason=submit_interrupted [workflow.draft]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> queued reason=draft_failed [workflow.draft]
+queue from discovered by system:
+    none -> queued reason=null [workflow.draft]
+    user_action -> queued reason=user_action [workflow.draft]
+    lane_policy -> queued reason=lane_policy [workflow.draft]
+    captcha_or_login_wall -> queued reason=captcha_or_login_wall [workflow.draft]
+    unmapped_required_field -> queued reason=unmapped_required_field [workflow.draft]
+    missing_answer -> queued reason=missing_answer [workflow.draft]
+    knockout_question -> queued reason=knockout_question [workflow.draft]
+    ats_error -> queued reason=ats_error [workflow.draft]
+    network_error -> queued reason=network_error [workflow.draft]
+    retries_exhausted -> queued reason=retries_exhausted [workflow.draft]
+    email_signal -> queued reason=email_signal [workflow.draft]
+    no_response_timeout -> queued reason=no_response_timeout [workflow.draft]
+    job_closed -> queued reason=job_closed [workflow.draft]
+    extension_observed -> queued reason=extension_observed [workflow.draft]
+    outcome_unknown -> queued reason=outcome_unknown [workflow.draft]
+    submit_interrupted -> queued reason=submit_interrupted [workflow.draft]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> queued reason=draft_failed [workflow.draft]
+start_draft from queued by user:
+    none -> drafting reason=null []
+    user_action -> drafting reason=user_action []
+    lane_policy -> drafting reason=lane_policy []
+    captcha_or_login_wall -> drafting reason=captcha_or_login_wall []
+    unmapped_required_field -> drafting reason=unmapped_required_field []
+    missing_answer -> drafting reason=missing_answer []
+    knockout_question -> drafting reason=knockout_question []
+    ats_error -> drafting reason=ats_error []
+    network_error -> drafting reason=network_error []
+    retries_exhausted -> drafting reason=retries_exhausted []
+    email_signal -> drafting reason=email_signal []
+    no_response_timeout -> drafting reason=no_response_timeout []
+    job_closed -> drafting reason=job_closed []
+    extension_observed -> drafting reason=extension_observed []
+    outcome_unknown -> drafting reason=outcome_unknown []
+    submit_interrupted -> drafting reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> drafting reason=draft_failed []
+start_draft from queued by worker:drafts:
+    none -> drafting reason=null []
+    user_action -> drafting reason=user_action []
+    lane_policy -> drafting reason=lane_policy []
+    captcha_or_login_wall -> drafting reason=captcha_or_login_wall []
+    unmapped_required_field -> drafting reason=unmapped_required_field []
+    missing_answer -> drafting reason=missing_answer []
+    knockout_question -> drafting reason=knockout_question []
+    ats_error -> drafting reason=ats_error []
+    network_error -> drafting reason=network_error []
+    retries_exhausted -> drafting reason=retries_exhausted []
+    email_signal -> drafting reason=email_signal []
+    no_response_timeout -> drafting reason=no_response_timeout []
+    job_closed -> drafting reason=job_closed []
+    extension_observed -> drafting reason=extension_observed []
+    outcome_unknown -> drafting reason=outcome_unknown []
+    submit_interrupted -> drafting reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> drafting reason=draft_failed []
+start_draft from queued by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+start_draft from queued by agent:outreach:
+    none -> drafting reason=null []
+    user_action -> drafting reason=user_action []
+    lane_policy -> drafting reason=lane_policy []
+    captcha_or_login_wall -> drafting reason=captcha_or_login_wall []
+    unmapped_required_field -> drafting reason=unmapped_required_field []
+    missing_answer -> drafting reason=missing_answer []
+    knockout_question -> drafting reason=knockout_question []
+    ats_error -> drafting reason=ats_error []
+    network_error -> drafting reason=network_error []
+    retries_exhausted -> drafting reason=retries_exhausted []
+    email_signal -> drafting reason=email_signal []
+    no_response_timeout -> drafting reason=no_response_timeout []
+    job_closed -> drafting reason=job_closed []
+    extension_observed -> drafting reason=extension_observed []
+    outcome_unknown -> drafting reason=outcome_unknown []
+    submit_interrupted -> drafting reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> drafting reason=draft_failed []
+start_draft from queued by system:
+    none -> drafting reason=null []
+    user_action -> drafting reason=user_action []
+    lane_policy -> drafting reason=lane_policy []
+    captcha_or_login_wall -> drafting reason=captcha_or_login_wall []
+    unmapped_required_field -> drafting reason=unmapped_required_field []
+    missing_answer -> drafting reason=missing_answer []
+    knockout_question -> drafting reason=knockout_question []
+    ats_error -> drafting reason=ats_error []
+    network_error -> drafting reason=network_error []
+    retries_exhausted -> drafting reason=retries_exhausted []
+    email_signal -> drafting reason=email_signal []
+    no_response_timeout -> drafting reason=no_response_timeout []
+    job_closed -> drafting reason=job_closed []
+    extension_observed -> drafting reason=extension_observed []
+    outcome_unknown -> drafting reason=outcome_unknown []
+    submit_interrupted -> drafting reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> drafting reason=draft_failed []
+draft_ready from drafting by user:
+    none -> drafted reason=null []
+    user_action -> drafted reason=user_action []
+    lane_policy -> drafted reason=lane_policy []
+    captcha_or_login_wall -> drafted reason=captcha_or_login_wall []
+    unmapped_required_field -> drafted reason=unmapped_required_field []
+    missing_answer -> drafted reason=missing_answer []
+    knockout_question -> drafted reason=knockout_question []
+    ats_error -> drafted reason=ats_error []
+    network_error -> drafted reason=network_error []
+    retries_exhausted -> drafted reason=retries_exhausted []
+    email_signal -> drafted reason=email_signal []
+    no_response_timeout -> drafted reason=no_response_timeout []
+    job_closed -> drafted reason=job_closed []
+    extension_observed -> drafted reason=extension_observed []
+    outcome_unknown -> drafted reason=outcome_unknown []
+    submit_interrupted -> drafted reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> drafted reason=draft_failed []
+draft_ready from drafting by worker:drafts:
+    none -> drafted reason=null []
+    user_action -> drafted reason=user_action []
+    lane_policy -> drafted reason=lane_policy []
+    captcha_or_login_wall -> drafted reason=captcha_or_login_wall []
+    unmapped_required_field -> drafted reason=unmapped_required_field []
+    missing_answer -> drafted reason=missing_answer []
+    knockout_question -> drafted reason=knockout_question []
+    ats_error -> drafted reason=ats_error []
+    network_error -> drafted reason=network_error []
+    retries_exhausted -> drafted reason=retries_exhausted []
+    email_signal -> drafted reason=email_signal []
+    no_response_timeout -> drafted reason=no_response_timeout []
+    job_closed -> drafted reason=job_closed []
+    extension_observed -> drafted reason=extension_observed []
+    outcome_unknown -> drafted reason=outcome_unknown []
+    submit_interrupted -> drafted reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> drafted reason=draft_failed []
+draft_ready from drafting by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+draft_ready from drafting by agent:outreach:
+    none -> drafted reason=null []
+    user_action -> drafted reason=user_action []
+    lane_policy -> drafted reason=lane_policy []
+    captcha_or_login_wall -> drafted reason=captcha_or_login_wall []
+    unmapped_required_field -> drafted reason=unmapped_required_field []
+    missing_answer -> drafted reason=missing_answer []
+    knockout_question -> drafted reason=knockout_question []
+    ats_error -> drafted reason=ats_error []
+    network_error -> drafted reason=network_error []
+    retries_exhausted -> drafted reason=retries_exhausted []
+    email_signal -> drafted reason=email_signal []
+    no_response_timeout -> drafted reason=no_response_timeout []
+    job_closed -> drafted reason=job_closed []
+    extension_observed -> drafted reason=extension_observed []
+    outcome_unknown -> drafted reason=outcome_unknown []
+    submit_interrupted -> drafted reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> drafted reason=draft_failed []
+draft_ready from drafting by system:
+    none -> drafted reason=null []
+    user_action -> drafted reason=user_action []
+    lane_policy -> drafted reason=lane_policy []
+    captcha_or_login_wall -> drafted reason=captcha_or_login_wall []
+    unmapped_required_field -> drafted reason=unmapped_required_field []
+    missing_answer -> drafted reason=missing_answer []
+    knockout_question -> drafted reason=knockout_question []
+    ats_error -> drafted reason=ats_error []
+    network_error -> drafted reason=network_error []
+    retries_exhausted -> drafted reason=retries_exhausted []
+    email_signal -> drafted reason=email_signal []
+    no_response_timeout -> drafted reason=no_response_timeout []
+    job_closed -> drafted reason=job_closed []
+    extension_observed -> drafted reason=extension_observed []
+    outcome_unknown -> drafted reason=outcome_unknown []
+    submit_interrupted -> drafted reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> drafted reason=draft_failed []
+route_to_lane from drafted by user:
+    none -> awaiting_review reason=null [workflow.prepare_answers]
+    user_action -> awaiting_review reason=user_action [workflow.prepare_answers]
+    lane_policy -> awaiting_review reason=lane_policy [workflow.prepare_answers]
+    captcha_or_login_wall -> awaiting_review reason=captcha_or_login_wall [workflow.prepare_answers]
+    unmapped_required_field -> awaiting_review reason=unmapped_required_field [workflow.prepare_answers]
+    missing_answer -> awaiting_review reason=missing_answer [workflow.prepare_answers]
+    knockout_question -> awaiting_review reason=knockout_question [workflow.prepare_answers]
+    ats_error -> awaiting_review reason=ats_error [workflow.prepare_answers]
+    network_error -> awaiting_review reason=network_error [workflow.prepare_answers]
+    retries_exhausted -> awaiting_review reason=retries_exhausted [workflow.prepare_answers]
+    email_signal -> awaiting_review reason=email_signal [workflow.prepare_answers]
+    no_response_timeout -> awaiting_review reason=no_response_timeout [workflow.prepare_answers]
+    job_closed -> awaiting_review reason=job_closed [workflow.prepare_answers]
+    extension_observed -> awaiting_review reason=extension_observed [workflow.prepare_answers]
+    outcome_unknown -> awaiting_review reason=outcome_unknown [workflow.prepare_answers]
+    submit_interrupted -> awaiting_review reason=submit_interrupted [workflow.prepare_answers]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> awaiting_review reason=draft_failed [workflow.prepare_answers]
+route_to_lane from drafted by worker:drafts:
+    none -> awaiting_review reason=null [workflow.prepare_answers]
+    user_action -> awaiting_review reason=user_action [workflow.prepare_answers]
+    lane_policy -> awaiting_review reason=lane_policy [workflow.prepare_answers]
+    captcha_or_login_wall -> awaiting_review reason=captcha_or_login_wall [workflow.prepare_answers]
+    unmapped_required_field -> awaiting_review reason=unmapped_required_field [workflow.prepare_answers]
+    missing_answer -> awaiting_review reason=missing_answer [workflow.prepare_answers]
+    knockout_question -> awaiting_review reason=knockout_question [workflow.prepare_answers]
+    ats_error -> awaiting_review reason=ats_error [workflow.prepare_answers]
+    network_error -> awaiting_review reason=network_error [workflow.prepare_answers]
+    retries_exhausted -> awaiting_review reason=retries_exhausted [workflow.prepare_answers]
+    email_signal -> awaiting_review reason=email_signal [workflow.prepare_answers]
+    no_response_timeout -> awaiting_review reason=no_response_timeout [workflow.prepare_answers]
+    job_closed -> awaiting_review reason=job_closed [workflow.prepare_answers]
+    extension_observed -> awaiting_review reason=extension_observed [workflow.prepare_answers]
+    outcome_unknown -> awaiting_review reason=outcome_unknown [workflow.prepare_answers]
+    submit_interrupted -> awaiting_review reason=submit_interrupted [workflow.prepare_answers]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> awaiting_review reason=draft_failed [workflow.prepare_answers]
+route_to_lane from drafted by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+route_to_lane from drafted by agent:outreach:
+    none -> awaiting_review reason=null [workflow.prepare_answers]
+    user_action -> awaiting_review reason=user_action [workflow.prepare_answers]
+    lane_policy -> awaiting_review reason=lane_policy [workflow.prepare_answers]
+    captcha_or_login_wall -> awaiting_review reason=captcha_or_login_wall [workflow.prepare_answers]
+    unmapped_required_field -> awaiting_review reason=unmapped_required_field [workflow.prepare_answers]
+    missing_answer -> awaiting_review reason=missing_answer [workflow.prepare_answers]
+    knockout_question -> awaiting_review reason=knockout_question [workflow.prepare_answers]
+    ats_error -> awaiting_review reason=ats_error [workflow.prepare_answers]
+    network_error -> awaiting_review reason=network_error [workflow.prepare_answers]
+    retries_exhausted -> awaiting_review reason=retries_exhausted [workflow.prepare_answers]
+    email_signal -> awaiting_review reason=email_signal [workflow.prepare_answers]
+    no_response_timeout -> awaiting_review reason=no_response_timeout [workflow.prepare_answers]
+    job_closed -> awaiting_review reason=job_closed [workflow.prepare_answers]
+    extension_observed -> awaiting_review reason=extension_observed [workflow.prepare_answers]
+    outcome_unknown -> awaiting_review reason=outcome_unknown [workflow.prepare_answers]
+    submit_interrupted -> awaiting_review reason=submit_interrupted [workflow.prepare_answers]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> awaiting_review reason=draft_failed [workflow.prepare_answers]
+route_to_lane from drafted by system:
+    none -> awaiting_review reason=null [workflow.prepare_answers]
+    user_action -> awaiting_review reason=user_action [workflow.prepare_answers]
+    lane_policy -> awaiting_review reason=lane_policy [workflow.prepare_answers]
+    captcha_or_login_wall -> awaiting_review reason=captcha_or_login_wall [workflow.prepare_answers]
+    unmapped_required_field -> awaiting_review reason=unmapped_required_field [workflow.prepare_answers]
+    missing_answer -> awaiting_review reason=missing_answer [workflow.prepare_answers]
+    knockout_question -> awaiting_review reason=knockout_question [workflow.prepare_answers]
+    ats_error -> awaiting_review reason=ats_error [workflow.prepare_answers]
+    network_error -> awaiting_review reason=network_error [workflow.prepare_answers]
+    retries_exhausted -> awaiting_review reason=retries_exhausted [workflow.prepare_answers]
+    email_signal -> awaiting_review reason=email_signal [workflow.prepare_answers]
+    no_response_timeout -> awaiting_review reason=no_response_timeout [workflow.prepare_answers]
+    job_closed -> awaiting_review reason=job_closed [workflow.prepare_answers]
+    extension_observed -> awaiting_review reason=extension_observed [workflow.prepare_answers]
+    outcome_unknown -> awaiting_review reason=outcome_unknown [workflow.prepare_answers]
+    submit_interrupted -> awaiting_review reason=submit_interrupted [workflow.prepare_answers]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> awaiting_review reason=draft_failed [workflow.prepare_answers]
+approve from awaiting_review by user:
+    none -> approved reason=null [application.approved]
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x reason_not_allowed
+approve from awaiting_review by worker:drafts:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x actor_not_allowed
+approve from awaiting_review by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x actor_not_allowed
+approve from awaiting_review by agent:outreach:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x actor_not_allowed
+approve from awaiting_review by system:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x actor_not_allowed
+revise from approved by user:
+    none x reason_required
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed x reason_not_allowed
+    draft_edited -> awaiting_review reason=draft_edited []
+    answers_changed -> awaiting_review reason=answers_changed []
+revise from approved by worker:drafts:
+    none x reason_required
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed x reason_not_allowed
+    draft_edited -> awaiting_review reason=draft_edited []
+    answers_changed -> awaiting_review reason=answers_changed []
+revise from approved by worker:email_outcome:
+    none x reason_required
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed x reason_not_allowed
+    draft_edited answers_changed x actor_not_allowed
+revise from approved by agent:outreach:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x actor_not_allowed
+revise from approved by system:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x actor_not_allowed
+start_submit from approved by user:
+    none -> submitting reason=null []
+    user_action -> submitting reason=user_action []
+    lane_policy -> submitting reason=lane_policy []
+    captcha_or_login_wall -> submitting reason=captcha_or_login_wall []
+    unmapped_required_field -> submitting reason=unmapped_required_field []
+    missing_answer -> submitting reason=missing_answer []
+    knockout_question -> submitting reason=knockout_question []
+    ats_error -> submitting reason=ats_error []
+    network_error -> submitting reason=network_error []
+    retries_exhausted -> submitting reason=retries_exhausted []
+    email_signal -> submitting reason=email_signal []
+    no_response_timeout -> submitting reason=no_response_timeout []
+    job_closed -> submitting reason=job_closed []
+    extension_observed -> submitting reason=extension_observed []
+    outcome_unknown -> submitting reason=outcome_unknown []
+    submit_interrupted -> submitting reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitting reason=draft_failed []
+start_submit from approved by worker:drafts:
+    none -> submitting reason=null []
+    user_action -> submitting reason=user_action []
+    lane_policy -> submitting reason=lane_policy []
+    captcha_or_login_wall -> submitting reason=captcha_or_login_wall []
+    unmapped_required_field -> submitting reason=unmapped_required_field []
+    missing_answer -> submitting reason=missing_answer []
+    knockout_question -> submitting reason=knockout_question []
+    ats_error -> submitting reason=ats_error []
+    network_error -> submitting reason=network_error []
+    retries_exhausted -> submitting reason=retries_exhausted []
+    email_signal -> submitting reason=email_signal []
+    no_response_timeout -> submitting reason=no_response_timeout []
+    job_closed -> submitting reason=job_closed []
+    extension_observed -> submitting reason=extension_observed []
+    outcome_unknown -> submitting reason=outcome_unknown []
+    submit_interrupted -> submitting reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitting reason=draft_failed []
+start_submit from approved by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+start_submit from approved by agent:outreach:
+    none -> submitting reason=null []
+    user_action -> submitting reason=user_action []
+    lane_policy -> submitting reason=lane_policy []
+    captcha_or_login_wall -> submitting reason=captcha_or_login_wall []
+    unmapped_required_field -> submitting reason=unmapped_required_field []
+    missing_answer -> submitting reason=missing_answer []
+    knockout_question -> submitting reason=knockout_question []
+    ats_error -> submitting reason=ats_error []
+    network_error -> submitting reason=network_error []
+    retries_exhausted -> submitting reason=retries_exhausted []
+    email_signal -> submitting reason=email_signal []
+    no_response_timeout -> submitting reason=no_response_timeout []
+    job_closed -> submitting reason=job_closed []
+    extension_observed -> submitting reason=extension_observed []
+    outcome_unknown -> submitting reason=outcome_unknown []
+    submit_interrupted -> submitting reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitting reason=draft_failed []
+start_submit from approved by system:
+    none -> submitting reason=null []
+    user_action -> submitting reason=user_action []
+    lane_policy -> submitting reason=lane_policy []
+    captcha_or_login_wall -> submitting reason=captcha_or_login_wall []
+    unmapped_required_field -> submitting reason=unmapped_required_field []
+    missing_answer -> submitting reason=missing_answer []
+    knockout_question -> submitting reason=knockout_question []
+    ats_error -> submitting reason=ats_error []
+    network_error -> submitting reason=network_error []
+    retries_exhausted -> submitting reason=retries_exhausted []
+    email_signal -> submitting reason=email_signal []
+    no_response_timeout -> submitting reason=no_response_timeout []
+    job_closed -> submitting reason=job_closed []
+    extension_observed -> submitting reason=extension_observed []
+    outcome_unknown -> submitting reason=outcome_unknown []
+    submit_interrupted -> submitting reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitting reason=draft_failed []
+submit_succeeded from submitting by user:
+    none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    lane_policy -> submitted reason=lane_policy [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    captcha_or_login_wall -> submitted reason=captcha_or_login_wall [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    unmapped_required_field -> submitted reason=unmapped_required_field [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    missing_answer -> submitted reason=missing_answer [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    knockout_question -> submitted reason=knockout_question [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    ats_error -> submitted reason=ats_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    network_error -> submitted reason=network_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    retries_exhausted -> submitted reason=retries_exhausted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    email_signal -> submitted reason=email_signal [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    no_response_timeout -> submitted reason=no_response_timeout [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    job_closed -> submitted reason=job_closed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    extension_observed -> submitted reason=extension_observed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    outcome_unknown -> submitted reason=outcome_unknown [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+submit_succeeded from submitting by worker:drafts:
+    none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    lane_policy -> submitted reason=lane_policy [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    captcha_or_login_wall -> submitted reason=captcha_or_login_wall [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    unmapped_required_field -> submitted reason=unmapped_required_field [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    missing_answer -> submitted reason=missing_answer [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    knockout_question -> submitted reason=knockout_question [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    ats_error -> submitted reason=ats_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    network_error -> submitted reason=network_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    retries_exhausted -> submitted reason=retries_exhausted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    email_signal -> submitted reason=email_signal [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    no_response_timeout -> submitted reason=no_response_timeout [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    job_closed -> submitted reason=job_closed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    extension_observed -> submitted reason=extension_observed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    outcome_unknown -> submitted reason=outcome_unknown [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+submit_succeeded from submitting by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+submit_succeeded from submitting by agent:outreach:
+    none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    lane_policy -> submitted reason=lane_policy [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    captcha_or_login_wall -> submitted reason=captcha_or_login_wall [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    unmapped_required_field -> submitted reason=unmapped_required_field [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    missing_answer -> submitted reason=missing_answer [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    knockout_question -> submitted reason=knockout_question [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    ats_error -> submitted reason=ats_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    network_error -> submitted reason=network_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    retries_exhausted -> submitted reason=retries_exhausted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    email_signal -> submitted reason=email_signal [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    no_response_timeout -> submitted reason=no_response_timeout [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    job_closed -> submitted reason=job_closed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    extension_observed -> submitted reason=extension_observed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    outcome_unknown -> submitted reason=outcome_unknown [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+submit_succeeded from submitting by system:
+    none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    lane_policy -> submitted reason=lane_policy [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    captcha_or_login_wall -> submitted reason=captcha_or_login_wall [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    unmapped_required_field -> submitted reason=unmapped_required_field [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    missing_answer -> submitted reason=missing_answer [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    knockout_question -> submitted reason=knockout_question [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    ats_error -> submitted reason=ats_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    network_error -> submitted reason=network_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    retries_exhausted -> submitted reason=retries_exhausted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    email_signal -> submitted reason=email_signal [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    no_response_timeout -> submitted reason=no_response_timeout [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    job_closed -> submitted reason=job_closed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    extension_observed -> submitted reason=extension_observed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    outcome_unknown -> submitted reason=outcome_unknown [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+submit_failed_retryable from submitting by user:
+    none -> failed_retryable reason=null []
+    user_action -> failed_retryable reason=user_action []
+    lane_policy -> failed_retryable reason=lane_policy []
+    captcha_or_login_wall -> failed_retryable reason=captcha_or_login_wall []
+    unmapped_required_field -> failed_retryable reason=unmapped_required_field []
+    missing_answer -> failed_retryable reason=missing_answer []
+    knockout_question -> failed_retryable reason=knockout_question []
+    ats_error -> failed_retryable reason=ats_error []
+    network_error -> failed_retryable reason=network_error []
+    retries_exhausted -> failed_retryable reason=retries_exhausted []
+    email_signal -> failed_retryable reason=email_signal []
+    no_response_timeout -> failed_retryable reason=no_response_timeout []
+    job_closed -> failed_retryable reason=job_closed []
+    extension_observed -> failed_retryable reason=extension_observed []
+    outcome_unknown -> failed_retryable reason=outcome_unknown []
+    submit_interrupted -> failed_retryable reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> failed_retryable reason=draft_failed []
+submit_failed_retryable from submitting by worker:drafts:
+    none -> failed_retryable reason=null []
+    user_action -> failed_retryable reason=user_action []
+    lane_policy -> failed_retryable reason=lane_policy []
+    captcha_or_login_wall -> failed_retryable reason=captcha_or_login_wall []
+    unmapped_required_field -> failed_retryable reason=unmapped_required_field []
+    missing_answer -> failed_retryable reason=missing_answer []
+    knockout_question -> failed_retryable reason=knockout_question []
+    ats_error -> failed_retryable reason=ats_error []
+    network_error -> failed_retryable reason=network_error []
+    retries_exhausted -> failed_retryable reason=retries_exhausted []
+    email_signal -> failed_retryable reason=email_signal []
+    no_response_timeout -> failed_retryable reason=no_response_timeout []
+    job_closed -> failed_retryable reason=job_closed []
+    extension_observed -> failed_retryable reason=extension_observed []
+    outcome_unknown -> failed_retryable reason=outcome_unknown []
+    submit_interrupted -> failed_retryable reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> failed_retryable reason=draft_failed []
+submit_failed_retryable from submitting by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+submit_failed_retryable from submitting by agent:outreach:
+    none -> failed_retryable reason=null []
+    user_action -> failed_retryable reason=user_action []
+    lane_policy -> failed_retryable reason=lane_policy []
+    captcha_or_login_wall -> failed_retryable reason=captcha_or_login_wall []
+    unmapped_required_field -> failed_retryable reason=unmapped_required_field []
+    missing_answer -> failed_retryable reason=missing_answer []
+    knockout_question -> failed_retryable reason=knockout_question []
+    ats_error -> failed_retryable reason=ats_error []
+    network_error -> failed_retryable reason=network_error []
+    retries_exhausted -> failed_retryable reason=retries_exhausted []
+    email_signal -> failed_retryable reason=email_signal []
+    no_response_timeout -> failed_retryable reason=no_response_timeout []
+    job_closed -> failed_retryable reason=job_closed []
+    extension_observed -> failed_retryable reason=extension_observed []
+    outcome_unknown -> failed_retryable reason=outcome_unknown []
+    submit_interrupted -> failed_retryable reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> failed_retryable reason=draft_failed []
+submit_failed_retryable from submitting by system:
+    none -> failed_retryable reason=null []
+    user_action -> failed_retryable reason=user_action []
+    lane_policy -> failed_retryable reason=lane_policy []
+    captcha_or_login_wall -> failed_retryable reason=captcha_or_login_wall []
+    unmapped_required_field -> failed_retryable reason=unmapped_required_field []
+    missing_answer -> failed_retryable reason=missing_answer []
+    knockout_question -> failed_retryable reason=knockout_question []
+    ats_error -> failed_retryable reason=ats_error []
+    network_error -> failed_retryable reason=network_error []
+    retries_exhausted -> failed_retryable reason=retries_exhausted []
+    email_signal -> failed_retryable reason=email_signal []
+    no_response_timeout -> failed_retryable reason=no_response_timeout []
+    job_closed -> failed_retryable reason=job_closed []
+    extension_observed -> failed_retryable reason=extension_observed []
+    outcome_unknown -> failed_retryable reason=outcome_unknown []
+    submit_interrupted -> failed_retryable reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> failed_retryable reason=draft_failed []
+submit_failed_final from submitting by user:
+    none -> failed_final reason=null []
+    user_action -> failed_final reason=user_action []
+    lane_policy -> failed_final reason=lane_policy []
+    captcha_or_login_wall -> failed_final reason=captcha_or_login_wall []
+    unmapped_required_field -> failed_final reason=unmapped_required_field []
+    missing_answer -> failed_final reason=missing_answer []
+    knockout_question -> failed_final reason=knockout_question []
+    ats_error -> failed_final reason=ats_error []
+    network_error -> failed_final reason=network_error []
+    retries_exhausted -> failed_final reason=retries_exhausted []
+    email_signal -> failed_final reason=email_signal []
+    no_response_timeout -> failed_final reason=no_response_timeout []
+    job_closed -> failed_final reason=job_closed []
+    extension_observed -> failed_final reason=extension_observed []
+    outcome_unknown -> failed_final reason=outcome_unknown []
+    submit_interrupted -> failed_final reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> failed_final reason=draft_failed []
+submit_failed_final from submitting by worker:drafts:
+    none -> failed_final reason=null []
+    user_action -> failed_final reason=user_action []
+    lane_policy -> failed_final reason=lane_policy []
+    captcha_or_login_wall -> failed_final reason=captcha_or_login_wall []
+    unmapped_required_field -> failed_final reason=unmapped_required_field []
+    missing_answer -> failed_final reason=missing_answer []
+    knockout_question -> failed_final reason=knockout_question []
+    ats_error -> failed_final reason=ats_error []
+    network_error -> failed_final reason=network_error []
+    retries_exhausted -> failed_final reason=retries_exhausted []
+    email_signal -> failed_final reason=email_signal []
+    no_response_timeout -> failed_final reason=no_response_timeout []
+    job_closed -> failed_final reason=job_closed []
+    extension_observed -> failed_final reason=extension_observed []
+    outcome_unknown -> failed_final reason=outcome_unknown []
+    submit_interrupted -> failed_final reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> failed_final reason=draft_failed []
+submit_failed_final from submitting by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+submit_failed_final from submitting by agent:outreach:
+    none -> failed_final reason=null []
+    user_action -> failed_final reason=user_action []
+    lane_policy -> failed_final reason=lane_policy []
+    captcha_or_login_wall -> failed_final reason=captcha_or_login_wall []
+    unmapped_required_field -> failed_final reason=unmapped_required_field []
+    missing_answer -> failed_final reason=missing_answer []
+    knockout_question -> failed_final reason=knockout_question []
+    ats_error -> failed_final reason=ats_error []
+    network_error -> failed_final reason=network_error []
+    retries_exhausted -> failed_final reason=retries_exhausted []
+    email_signal -> failed_final reason=email_signal []
+    no_response_timeout -> failed_final reason=no_response_timeout []
+    job_closed -> failed_final reason=job_closed []
+    extension_observed -> failed_final reason=extension_observed []
+    outcome_unknown -> failed_final reason=outcome_unknown []
+    submit_interrupted -> failed_final reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> failed_final reason=draft_failed []
+submit_failed_final from submitting by system:
+    none -> failed_final reason=null []
+    user_action -> failed_final reason=user_action []
+    lane_policy -> failed_final reason=lane_policy []
+    captcha_or_login_wall -> failed_final reason=captcha_or_login_wall []
+    unmapped_required_field -> failed_final reason=unmapped_required_field []
+    missing_answer -> failed_final reason=missing_answer []
+    knockout_question -> failed_final reason=knockout_question []
+    ats_error -> failed_final reason=ats_error []
+    network_error -> failed_final reason=network_error []
+    retries_exhausted -> failed_final reason=retries_exhausted []
+    email_signal -> failed_final reason=email_signal []
+    no_response_timeout -> failed_final reason=no_response_timeout []
+    job_closed -> failed_final reason=job_closed []
+    extension_observed -> failed_final reason=extension_observed []
+    outcome_unknown -> failed_final reason=outcome_unknown []
+    submit_interrupted -> failed_final reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> failed_final reason=draft_failed []
+retry_submit from failed_retryable by user:
+    none -> submitting reason=null []
+    user_action -> submitting reason=user_action []
+    lane_policy -> submitting reason=lane_policy []
+    captcha_or_login_wall -> submitting reason=captcha_or_login_wall []
+    unmapped_required_field -> submitting reason=unmapped_required_field []
+    missing_answer -> submitting reason=missing_answer []
+    knockout_question -> submitting reason=knockout_question []
+    ats_error -> submitting reason=ats_error []
+    network_error -> submitting reason=network_error []
+    retries_exhausted -> submitting reason=retries_exhausted []
+    email_signal -> submitting reason=email_signal []
+    no_response_timeout -> submitting reason=no_response_timeout []
+    job_closed -> submitting reason=job_closed []
+    extension_observed -> submitting reason=extension_observed []
+    outcome_unknown -> submitting reason=outcome_unknown []
+    submit_interrupted -> submitting reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitting reason=draft_failed []
+retry_submit from failed_retryable by worker:drafts:
+    none -> submitting reason=null []
+    user_action -> submitting reason=user_action []
+    lane_policy -> submitting reason=lane_policy []
+    captcha_or_login_wall -> submitting reason=captcha_or_login_wall []
+    unmapped_required_field -> submitting reason=unmapped_required_field []
+    missing_answer -> submitting reason=missing_answer []
+    knockout_question -> submitting reason=knockout_question []
+    ats_error -> submitting reason=ats_error []
+    network_error -> submitting reason=network_error []
+    retries_exhausted -> submitting reason=retries_exhausted []
+    email_signal -> submitting reason=email_signal []
+    no_response_timeout -> submitting reason=no_response_timeout []
+    job_closed -> submitting reason=job_closed []
+    extension_observed -> submitting reason=extension_observed []
+    outcome_unknown -> submitting reason=outcome_unknown []
+    submit_interrupted -> submitting reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitting reason=draft_failed []
+retry_submit from failed_retryable by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+retry_submit from failed_retryable by agent:outreach:
+    none -> submitting reason=null []
+    user_action -> submitting reason=user_action []
+    lane_policy -> submitting reason=lane_policy []
+    captcha_or_login_wall -> submitting reason=captcha_or_login_wall []
+    unmapped_required_field -> submitting reason=unmapped_required_field []
+    missing_answer -> submitting reason=missing_answer []
+    knockout_question -> submitting reason=knockout_question []
+    ats_error -> submitting reason=ats_error []
+    network_error -> submitting reason=network_error []
+    retries_exhausted -> submitting reason=retries_exhausted []
+    email_signal -> submitting reason=email_signal []
+    no_response_timeout -> submitting reason=no_response_timeout []
+    job_closed -> submitting reason=job_closed []
+    extension_observed -> submitting reason=extension_observed []
+    outcome_unknown -> submitting reason=outcome_unknown []
+    submit_interrupted -> submitting reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitting reason=draft_failed []
+retry_submit from failed_retryable by system:
+    none -> submitting reason=null []
+    user_action -> submitting reason=user_action []
+    lane_policy -> submitting reason=lane_policy []
+    captcha_or_login_wall -> submitting reason=captcha_or_login_wall []
+    unmapped_required_field -> submitting reason=unmapped_required_field []
+    missing_answer -> submitting reason=missing_answer []
+    knockout_question -> submitting reason=knockout_question []
+    ats_error -> submitting reason=ats_error []
+    network_error -> submitting reason=network_error []
+    retries_exhausted -> submitting reason=retries_exhausted []
+    email_signal -> submitting reason=email_signal []
+    no_response_timeout -> submitting reason=no_response_timeout []
+    job_closed -> submitting reason=job_closed []
+    extension_observed -> submitting reason=extension_observed []
+    outcome_unknown -> submitting reason=outcome_unknown []
+    submit_interrupted -> submitting reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitting reason=draft_failed []
+give_up from failed_retryable by user:
+    none -> failed_final reason=null []
+    user_action -> failed_final reason=user_action []
+    lane_policy -> failed_final reason=lane_policy []
+    captcha_or_login_wall -> failed_final reason=captcha_or_login_wall []
+    unmapped_required_field -> failed_final reason=unmapped_required_field []
+    missing_answer -> failed_final reason=missing_answer []
+    knockout_question -> failed_final reason=knockout_question []
+    ats_error -> failed_final reason=ats_error []
+    network_error -> failed_final reason=network_error []
+    retries_exhausted -> failed_final reason=retries_exhausted []
+    email_signal -> failed_final reason=email_signal []
+    no_response_timeout -> failed_final reason=no_response_timeout []
+    job_closed -> failed_final reason=job_closed []
+    extension_observed -> failed_final reason=extension_observed []
+    outcome_unknown -> failed_final reason=outcome_unknown []
+    submit_interrupted -> failed_final reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> failed_final reason=draft_failed []
+give_up from failed_retryable by worker:drafts:
+    none -> failed_final reason=null []
+    user_action -> failed_final reason=user_action []
+    lane_policy -> failed_final reason=lane_policy []
+    captcha_or_login_wall -> failed_final reason=captcha_or_login_wall []
+    unmapped_required_field -> failed_final reason=unmapped_required_field []
+    missing_answer -> failed_final reason=missing_answer []
+    knockout_question -> failed_final reason=knockout_question []
+    ats_error -> failed_final reason=ats_error []
+    network_error -> failed_final reason=network_error []
+    retries_exhausted -> failed_final reason=retries_exhausted []
+    email_signal -> failed_final reason=email_signal []
+    no_response_timeout -> failed_final reason=no_response_timeout []
+    job_closed -> failed_final reason=job_closed []
+    extension_observed -> failed_final reason=extension_observed []
+    outcome_unknown -> failed_final reason=outcome_unknown []
+    submit_interrupted -> failed_final reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> failed_final reason=draft_failed []
+give_up from failed_retryable by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+give_up from failed_retryable by agent:outreach:
+    none -> failed_final reason=null []
+    user_action -> failed_final reason=user_action []
+    lane_policy -> failed_final reason=lane_policy []
+    captcha_or_login_wall -> failed_final reason=captcha_or_login_wall []
+    unmapped_required_field -> failed_final reason=unmapped_required_field []
+    missing_answer -> failed_final reason=missing_answer []
+    knockout_question -> failed_final reason=knockout_question []
+    ats_error -> failed_final reason=ats_error []
+    network_error -> failed_final reason=network_error []
+    retries_exhausted -> failed_final reason=retries_exhausted []
+    email_signal -> failed_final reason=email_signal []
+    no_response_timeout -> failed_final reason=no_response_timeout []
+    job_closed -> failed_final reason=job_closed []
+    extension_observed -> failed_final reason=extension_observed []
+    outcome_unknown -> failed_final reason=outcome_unknown []
+    submit_interrupted -> failed_final reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> failed_final reason=draft_failed []
+give_up from failed_retryable by system:
+    none -> failed_final reason=null []
+    user_action -> failed_final reason=user_action []
+    lane_policy -> failed_final reason=lane_policy []
+    captcha_or_login_wall -> failed_final reason=captcha_or_login_wall []
+    unmapped_required_field -> failed_final reason=unmapped_required_field []
+    missing_answer -> failed_final reason=missing_answer []
+    knockout_question -> failed_final reason=knockout_question []
+    ats_error -> failed_final reason=ats_error []
+    network_error -> failed_final reason=network_error []
+    retries_exhausted -> failed_final reason=retries_exhausted []
+    email_signal -> failed_final reason=email_signal []
+    no_response_timeout -> failed_final reason=no_response_timeout []
+    job_closed -> failed_final reason=job_closed []
+    extension_observed -> failed_final reason=extension_observed []
+    outcome_unknown -> failed_final reason=outcome_unknown []
+    submit_interrupted -> failed_final reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> failed_final reason=draft_failed []
+mark_submitted_manually from awaiting_review by user:
+    none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    lane_policy -> submitted reason=lane_policy [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    captcha_or_login_wall -> submitted reason=captcha_or_login_wall [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    unmapped_required_field -> submitted reason=unmapped_required_field [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    missing_answer -> submitted reason=missing_answer [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    knockout_question -> submitted reason=knockout_question [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    ats_error -> submitted reason=ats_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    network_error -> submitted reason=network_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    retries_exhausted -> submitted reason=retries_exhausted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    email_signal -> submitted reason=email_signal [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    no_response_timeout -> submitted reason=no_response_timeout [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    job_closed -> submitted reason=job_closed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    extension_observed -> submitted reason=extension_observed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    outcome_unknown -> submitted reason=outcome_unknown [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+mark_submitted_manually from awaiting_review by worker:drafts:
+    none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    lane_policy -> submitted reason=lane_policy [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    captcha_or_login_wall -> submitted reason=captcha_or_login_wall [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    unmapped_required_field -> submitted reason=unmapped_required_field [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    missing_answer -> submitted reason=missing_answer [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    knockout_question -> submitted reason=knockout_question [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    ats_error -> submitted reason=ats_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    network_error -> submitted reason=network_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    retries_exhausted -> submitted reason=retries_exhausted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    email_signal -> submitted reason=email_signal [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    no_response_timeout -> submitted reason=no_response_timeout [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    job_closed -> submitted reason=job_closed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    extension_observed -> submitted reason=extension_observed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    outcome_unknown -> submitted reason=outcome_unknown [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+mark_submitted_manually from awaiting_review by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+mark_submitted_manually from awaiting_review by agent:outreach:
+    none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    lane_policy -> submitted reason=lane_policy [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    captcha_or_login_wall -> submitted reason=captcha_or_login_wall [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    unmapped_required_field -> submitted reason=unmapped_required_field [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    missing_answer -> submitted reason=missing_answer [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    knockout_question -> submitted reason=knockout_question [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    ats_error -> submitted reason=ats_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    network_error -> submitted reason=network_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    retries_exhausted -> submitted reason=retries_exhausted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    email_signal -> submitted reason=email_signal [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    no_response_timeout -> submitted reason=no_response_timeout [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    job_closed -> submitted reason=job_closed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    extension_observed -> submitted reason=extension_observed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    outcome_unknown -> submitted reason=outcome_unknown [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+mark_submitted_manually from awaiting_review by system:
+    none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    lane_policy -> submitted reason=lane_policy [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    captcha_or_login_wall -> submitted reason=captcha_or_login_wall [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    unmapped_required_field -> submitted reason=unmapped_required_field [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    missing_answer -> submitted reason=missing_answer [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    knockout_question -> submitted reason=knockout_question [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    ats_error -> submitted reason=ats_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    network_error -> submitted reason=network_error [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    retries_exhausted -> submitted reason=retries_exhausted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    email_signal -> submitted reason=email_signal [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    no_response_timeout -> submitted reason=no_response_timeout [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    job_closed -> submitted reason=job_closed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    extension_observed -> submitted reason=extension_observed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    outcome_unknown -> submitted reason=outcome_unknown [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+undo_observed_submit from submitted by user:
+    none -> awaiting_review reason=null []
+    user_action -> awaiting_review reason=user_action []
+    lane_policy -> awaiting_review reason=lane_policy []
+    captcha_or_login_wall -> awaiting_review reason=captcha_or_login_wall []
+    unmapped_required_field -> awaiting_review reason=unmapped_required_field []
+    missing_answer -> awaiting_review reason=missing_answer []
+    knockout_question -> awaiting_review reason=knockout_question []
+    ats_error -> awaiting_review reason=ats_error []
+    network_error -> awaiting_review reason=network_error []
+    retries_exhausted -> awaiting_review reason=retries_exhausted []
+    email_signal -> awaiting_review reason=email_signal []
+    no_response_timeout -> awaiting_review reason=no_response_timeout []
+    job_closed -> awaiting_review reason=job_closed []
+    extension_observed -> awaiting_review reason=extension_observed []
+    outcome_unknown -> awaiting_review reason=outcome_unknown []
+    submit_interrupted -> awaiting_review reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> awaiting_review reason=draft_failed []
+undo_observed_submit from submitted by worker:drafts:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x undo_not_allowed
+undo_observed_submit from submitted by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x undo_not_allowed
+undo_observed_submit from submitted by agent:outreach:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x undo_not_allowed
+undo_observed_submit from submitted by system:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x undo_not_allowed
+undo_email_outcome from acknowledged by user:
+    none -> acknowledged reason=null []
+    user_action -> acknowledged reason=user_action []
+    lane_policy -> acknowledged reason=lane_policy []
+    captcha_or_login_wall -> acknowledged reason=captcha_or_login_wall []
+    unmapped_required_field -> acknowledged reason=unmapped_required_field []
+    missing_answer -> acknowledged reason=missing_answer []
+    knockout_question -> acknowledged reason=knockout_question []
+    ats_error -> acknowledged reason=ats_error []
+    network_error -> acknowledged reason=network_error []
+    retries_exhausted -> acknowledged reason=retries_exhausted []
+    email_signal -> acknowledged reason=email_signal []
+    no_response_timeout -> acknowledged reason=no_response_timeout []
+    job_closed -> acknowledged reason=job_closed []
+    extension_observed -> acknowledged reason=extension_observed []
+    outcome_unknown -> acknowledged reason=outcome_unknown []
+    submit_interrupted -> acknowledged reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> acknowledged reason=draft_failed []
+undo_email_outcome from acknowledged by worker:drafts:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x revert_not_allowed
+undo_email_outcome from acknowledged by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x revert_not_allowed
+undo_email_outcome from acknowledged by agent:outreach:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x revert_not_allowed
+undo_email_outcome from acknowledged by system:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x revert_not_allowed
+raise_needs_you from discovered by user:
+    none x reason_required
+    user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
+    lane_policy -> needs_you reason=lane_policy [notify.needs_you(reason=lane_policy)]
+    captcha_or_login_wall -> needs_you reason=captcha_or_login_wall [notify.needs_you(reason=captcha_or_login_wall)]
+    unmapped_required_field -> needs_you reason=unmapped_required_field [notify.needs_you(reason=unmapped_required_field)]
+    missing_answer -> needs_you reason=missing_answer [notify.needs_you(reason=missing_answer)]
+    knockout_question -> needs_you reason=knockout_question [notify.needs_you(reason=knockout_question)]
+    ats_error -> needs_you reason=ats_error [notify.needs_you(reason=ats_error)]
+    network_error -> needs_you reason=network_error [notify.needs_you(reason=network_error)]
+    retries_exhausted -> needs_you reason=retries_exhausted [notify.needs_you(reason=retries_exhausted)]
+    email_signal -> needs_you reason=email_signal [notify.needs_you(reason=email_signal)]
+    no_response_timeout -> needs_you reason=no_response_timeout [notify.needs_you(reason=no_response_timeout)]
+    job_closed -> needs_you reason=job_closed [notify.needs_you(reason=job_closed)]
+    extension_observed -> needs_you reason=extension_observed [notify.needs_you(reason=extension_observed)]
+    outcome_unknown -> needs_you reason=outcome_unknown [notify.needs_you(reason=outcome_unknown)]
+    submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+raise_needs_you from discovered by worker:drafts:
+    none x reason_required
+    user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
+    lane_policy -> needs_you reason=lane_policy [notify.needs_you(reason=lane_policy)]
+    captcha_or_login_wall -> needs_you reason=captcha_or_login_wall [notify.needs_you(reason=captcha_or_login_wall)]
+    unmapped_required_field -> needs_you reason=unmapped_required_field [notify.needs_you(reason=unmapped_required_field)]
+    missing_answer -> needs_you reason=missing_answer [notify.needs_you(reason=missing_answer)]
+    knockout_question -> needs_you reason=knockout_question [notify.needs_you(reason=knockout_question)]
+    ats_error -> needs_you reason=ats_error [notify.needs_you(reason=ats_error)]
+    network_error -> needs_you reason=network_error [notify.needs_you(reason=network_error)]
+    retries_exhausted -> needs_you reason=retries_exhausted [notify.needs_you(reason=retries_exhausted)]
+    email_signal -> needs_you reason=email_signal [notify.needs_you(reason=email_signal)]
+    no_response_timeout -> needs_you reason=no_response_timeout [notify.needs_you(reason=no_response_timeout)]
+    job_closed -> needs_you reason=job_closed [notify.needs_you(reason=job_closed)]
+    extension_observed -> needs_you reason=extension_observed [notify.needs_you(reason=extension_observed)]
+    outcome_unknown -> needs_you reason=outcome_unknown [notify.needs_you(reason=outcome_unknown)]
+    submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+raise_needs_you from discovered by worker:email_outcome:
+    none x reason_required
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+raise_needs_you from discovered by agent:outreach:
+    none x reason_required
+    user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
+    lane_policy -> needs_you reason=lane_policy [notify.needs_you(reason=lane_policy)]
+    captcha_or_login_wall -> needs_you reason=captcha_or_login_wall [notify.needs_you(reason=captcha_or_login_wall)]
+    unmapped_required_field -> needs_you reason=unmapped_required_field [notify.needs_you(reason=unmapped_required_field)]
+    missing_answer -> needs_you reason=missing_answer [notify.needs_you(reason=missing_answer)]
+    knockout_question -> needs_you reason=knockout_question [notify.needs_you(reason=knockout_question)]
+    ats_error -> needs_you reason=ats_error [notify.needs_you(reason=ats_error)]
+    network_error -> needs_you reason=network_error [notify.needs_you(reason=network_error)]
+    retries_exhausted -> needs_you reason=retries_exhausted [notify.needs_you(reason=retries_exhausted)]
+    email_signal -> needs_you reason=email_signal [notify.needs_you(reason=email_signal)]
+    no_response_timeout -> needs_you reason=no_response_timeout [notify.needs_you(reason=no_response_timeout)]
+    job_closed -> needs_you reason=job_closed [notify.needs_you(reason=job_closed)]
+    extension_observed -> needs_you reason=extension_observed [notify.needs_you(reason=extension_observed)]
+    outcome_unknown -> needs_you reason=outcome_unknown [notify.needs_you(reason=outcome_unknown)]
+    submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+raise_needs_you from discovered by system:
+    none x reason_required
+    user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
+    lane_policy -> needs_you reason=lane_policy [notify.needs_you(reason=lane_policy)]
+    captcha_or_login_wall -> needs_you reason=captcha_or_login_wall [notify.needs_you(reason=captcha_or_login_wall)]
+    unmapped_required_field -> needs_you reason=unmapped_required_field [notify.needs_you(reason=unmapped_required_field)]
+    missing_answer -> needs_you reason=missing_answer [notify.needs_you(reason=missing_answer)]
+    knockout_question -> needs_you reason=knockout_question [notify.needs_you(reason=knockout_question)]
+    ats_error -> needs_you reason=ats_error [notify.needs_you(reason=ats_error)]
+    network_error -> needs_you reason=network_error [notify.needs_you(reason=network_error)]
+    retries_exhausted -> needs_you reason=retries_exhausted [notify.needs_you(reason=retries_exhausted)]
+    email_signal -> needs_you reason=email_signal [notify.needs_you(reason=email_signal)]
+    no_response_timeout -> needs_you reason=no_response_timeout [notify.needs_you(reason=no_response_timeout)]
+    job_closed -> needs_you reason=job_closed [notify.needs_you(reason=job_closed)]
+    extension_observed -> needs_you reason=extension_observed [notify.needs_you(reason=extension_observed)]
+    outcome_unknown -> needs_you reason=outcome_unknown [notify.needs_you(reason=outcome_unknown)]
+    submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+demote_lane from auto_ready by user:
+    none x reason_required
+    user_action -> awaiting_review reason=user_action []
+    lane_policy -> awaiting_review reason=lane_policy []
+    captcha_or_login_wall -> awaiting_review reason=captcha_or_login_wall []
+    unmapped_required_field -> awaiting_review reason=unmapped_required_field []
+    missing_answer -> awaiting_review reason=missing_answer []
+    knockout_question -> awaiting_review reason=knockout_question []
+    ats_error -> awaiting_review reason=ats_error []
+    network_error -> awaiting_review reason=network_error []
+    retries_exhausted -> awaiting_review reason=retries_exhausted []
+    email_signal -> awaiting_review reason=email_signal []
+    no_response_timeout -> awaiting_review reason=no_response_timeout []
+    job_closed -> awaiting_review reason=job_closed []
+    extension_observed -> awaiting_review reason=extension_observed []
+    outcome_unknown -> awaiting_review reason=outcome_unknown []
+    submit_interrupted -> awaiting_review reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> awaiting_review reason=draft_failed []
+demote_lane from auto_ready by worker:drafts:
+    none x reason_required
+    user_action -> awaiting_review reason=user_action []
+    lane_policy -> awaiting_review reason=lane_policy []
+    captcha_or_login_wall -> awaiting_review reason=captcha_or_login_wall []
+    unmapped_required_field -> awaiting_review reason=unmapped_required_field []
+    missing_answer -> awaiting_review reason=missing_answer []
+    knockout_question -> awaiting_review reason=knockout_question []
+    ats_error -> awaiting_review reason=ats_error []
+    network_error -> awaiting_review reason=network_error []
+    retries_exhausted -> awaiting_review reason=retries_exhausted []
+    email_signal -> awaiting_review reason=email_signal []
+    no_response_timeout -> awaiting_review reason=no_response_timeout []
+    job_closed -> awaiting_review reason=job_closed []
+    extension_observed -> awaiting_review reason=extension_observed []
+    outcome_unknown -> awaiting_review reason=outcome_unknown []
+    submit_interrupted -> awaiting_review reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> awaiting_review reason=draft_failed []
+demote_lane from auto_ready by worker:email_outcome:
+    none x reason_required
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+demote_lane from auto_ready by agent:outreach:
+    none x reason_required
+    user_action -> awaiting_review reason=user_action []
+    lane_policy -> awaiting_review reason=lane_policy []
+    captcha_or_login_wall -> awaiting_review reason=captcha_or_login_wall []
+    unmapped_required_field -> awaiting_review reason=unmapped_required_field []
+    missing_answer -> awaiting_review reason=missing_answer []
+    knockout_question -> awaiting_review reason=knockout_question []
+    ats_error -> awaiting_review reason=ats_error []
+    network_error -> awaiting_review reason=network_error []
+    retries_exhausted -> awaiting_review reason=retries_exhausted []
+    email_signal -> awaiting_review reason=email_signal []
+    no_response_timeout -> awaiting_review reason=no_response_timeout []
+    job_closed -> awaiting_review reason=job_closed []
+    extension_observed -> awaiting_review reason=extension_observed []
+    outcome_unknown -> awaiting_review reason=outcome_unknown []
+    submit_interrupted -> awaiting_review reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> awaiting_review reason=draft_failed []
+demote_lane from auto_ready by system:
+    none x reason_required
+    user_action -> awaiting_review reason=user_action []
+    lane_policy -> awaiting_review reason=lane_policy []
+    captcha_or_login_wall -> awaiting_review reason=captcha_or_login_wall []
+    unmapped_required_field -> awaiting_review reason=unmapped_required_field []
+    missing_answer -> awaiting_review reason=missing_answer []
+    knockout_question -> awaiting_review reason=knockout_question []
+    ats_error -> awaiting_review reason=ats_error []
+    network_error -> awaiting_review reason=network_error []
+    retries_exhausted -> awaiting_review reason=retries_exhausted []
+    email_signal -> awaiting_review reason=email_signal []
+    no_response_timeout -> awaiting_review reason=no_response_timeout []
+    job_closed -> awaiting_review reason=job_closed []
+    extension_observed -> awaiting_review reason=extension_observed []
+    outcome_unknown -> awaiting_review reason=outcome_unknown []
+    submit_interrupted -> awaiting_review reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> awaiting_review reason=draft_failed []
+submit_interrupted from submitting by user:
+    none x reason_required
+    user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
+    lane_policy -> needs_you reason=lane_policy [notify.needs_you(reason=lane_policy)]
+    captcha_or_login_wall -> needs_you reason=captcha_or_login_wall [notify.needs_you(reason=captcha_or_login_wall)]
+    unmapped_required_field -> needs_you reason=unmapped_required_field [notify.needs_you(reason=unmapped_required_field)]
+    missing_answer -> needs_you reason=missing_answer [notify.needs_you(reason=missing_answer)]
+    knockout_question -> needs_you reason=knockout_question [notify.needs_you(reason=knockout_question)]
+    ats_error -> needs_you reason=ats_error [notify.needs_you(reason=ats_error)]
+    network_error -> needs_you reason=network_error [notify.needs_you(reason=network_error)]
+    retries_exhausted -> needs_you reason=retries_exhausted [notify.needs_you(reason=retries_exhausted)]
+    email_signal -> needs_you reason=email_signal [notify.needs_you(reason=email_signal)]
+    no_response_timeout -> needs_you reason=no_response_timeout [notify.needs_you(reason=no_response_timeout)]
+    job_closed -> needs_you reason=job_closed [notify.needs_you(reason=job_closed)]
+    extension_observed -> needs_you reason=extension_observed [notify.needs_you(reason=extension_observed)]
+    outcome_unknown -> needs_you reason=outcome_unknown [notify.needs_you(reason=outcome_unknown)]
+    submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+submit_interrupted from submitting by worker:drafts:
+    none x reason_required
+    user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
+    lane_policy -> needs_you reason=lane_policy [notify.needs_you(reason=lane_policy)]
+    captcha_or_login_wall -> needs_you reason=captcha_or_login_wall [notify.needs_you(reason=captcha_or_login_wall)]
+    unmapped_required_field -> needs_you reason=unmapped_required_field [notify.needs_you(reason=unmapped_required_field)]
+    missing_answer -> needs_you reason=missing_answer [notify.needs_you(reason=missing_answer)]
+    knockout_question -> needs_you reason=knockout_question [notify.needs_you(reason=knockout_question)]
+    ats_error -> needs_you reason=ats_error [notify.needs_you(reason=ats_error)]
+    network_error -> needs_you reason=network_error [notify.needs_you(reason=network_error)]
+    retries_exhausted -> needs_you reason=retries_exhausted [notify.needs_you(reason=retries_exhausted)]
+    email_signal -> needs_you reason=email_signal [notify.needs_you(reason=email_signal)]
+    no_response_timeout -> needs_you reason=no_response_timeout [notify.needs_you(reason=no_response_timeout)]
+    job_closed -> needs_you reason=job_closed [notify.needs_you(reason=job_closed)]
+    extension_observed -> needs_you reason=extension_observed [notify.needs_you(reason=extension_observed)]
+    outcome_unknown -> needs_you reason=outcome_unknown [notify.needs_you(reason=outcome_unknown)]
+    submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+submit_interrupted from submitting by worker:email_outcome:
+    none x reason_required
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+submit_interrupted from submitting by agent:outreach:
+    none x reason_required
+    user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
+    lane_policy -> needs_you reason=lane_policy [notify.needs_you(reason=lane_policy)]
+    captcha_or_login_wall -> needs_you reason=captcha_or_login_wall [notify.needs_you(reason=captcha_or_login_wall)]
+    unmapped_required_field -> needs_you reason=unmapped_required_field [notify.needs_you(reason=unmapped_required_field)]
+    missing_answer -> needs_you reason=missing_answer [notify.needs_you(reason=missing_answer)]
+    knockout_question -> needs_you reason=knockout_question [notify.needs_you(reason=knockout_question)]
+    ats_error -> needs_you reason=ats_error [notify.needs_you(reason=ats_error)]
+    network_error -> needs_you reason=network_error [notify.needs_you(reason=network_error)]
+    retries_exhausted -> needs_you reason=retries_exhausted [notify.needs_you(reason=retries_exhausted)]
+    email_signal -> needs_you reason=email_signal [notify.needs_you(reason=email_signal)]
+    no_response_timeout -> needs_you reason=no_response_timeout [notify.needs_you(reason=no_response_timeout)]
+    job_closed -> needs_you reason=job_closed [notify.needs_you(reason=job_closed)]
+    extension_observed -> needs_you reason=extension_observed [notify.needs_you(reason=extension_observed)]
+    outcome_unknown -> needs_you reason=outcome_unknown [notify.needs_you(reason=outcome_unknown)]
+    submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+submit_interrupted from submitting by system:
+    none x reason_required
+    user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
+    lane_policy -> needs_you reason=lane_policy [notify.needs_you(reason=lane_policy)]
+    captcha_or_login_wall -> needs_you reason=captcha_or_login_wall [notify.needs_you(reason=captcha_or_login_wall)]
+    unmapped_required_field -> needs_you reason=unmapped_required_field [notify.needs_you(reason=unmapped_required_field)]
+    missing_answer -> needs_you reason=missing_answer [notify.needs_you(reason=missing_answer)]
+    knockout_question -> needs_you reason=knockout_question [notify.needs_you(reason=knockout_question)]
+    ats_error -> needs_you reason=ats_error [notify.needs_you(reason=ats_error)]
+    network_error -> needs_you reason=network_error [notify.needs_you(reason=network_error)]
+    retries_exhausted -> needs_you reason=retries_exhausted [notify.needs_you(reason=retries_exhausted)]
+    email_signal -> needs_you reason=email_signal [notify.needs_you(reason=email_signal)]
+    no_response_timeout -> needs_you reason=no_response_timeout [notify.needs_you(reason=no_response_timeout)]
+    job_closed -> needs_you reason=job_closed [notify.needs_you(reason=job_closed)]
+    extension_observed -> needs_you reason=extension_observed [notify.needs_you(reason=extension_observed)]
+    outcome_unknown -> needs_you reason=outcome_unknown [notify.needs_you(reason=outcome_unknown)]
+    submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+resolve_needs_you from needs_you by user:
+    none -> drafting reason=null [workflow.draft]
+    user_action -> drafting reason=user_action [workflow.draft]
+    lane_policy -> drafting reason=lane_policy [workflow.draft]
+    captcha_or_login_wall -> drafting reason=captcha_or_login_wall [workflow.draft]
+    unmapped_required_field -> drafting reason=unmapped_required_field [workflow.draft]
+    missing_answer -> drafting reason=missing_answer [workflow.draft]
+    knockout_question -> drafting reason=knockout_question [workflow.draft]
+    ats_error -> drafting reason=ats_error [workflow.draft]
+    network_error -> drafting reason=network_error [workflow.draft]
+    retries_exhausted -> drafting reason=retries_exhausted [workflow.draft]
+    email_signal -> drafting reason=email_signal [workflow.draft]
+    no_response_timeout -> drafting reason=no_response_timeout [workflow.draft]
+    job_closed -> drafting reason=job_closed [workflow.draft]
+    extension_observed -> drafting reason=extension_observed [workflow.draft]
+    outcome_unknown -> drafting reason=outcome_unknown [workflow.draft]
+    submit_interrupted -> drafting reason=submit_interrupted [workflow.draft]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> drafting reason=draft_failed [workflow.draft]
+resolve_needs_you from needs_you by worker:drafts:
+    none -> drafting reason=null [workflow.draft]
+    user_action -> drafting reason=user_action [workflow.draft]
+    lane_policy -> drafting reason=lane_policy [workflow.draft]
+    captcha_or_login_wall -> drafting reason=captcha_or_login_wall [workflow.draft]
+    unmapped_required_field -> drafting reason=unmapped_required_field [workflow.draft]
+    missing_answer -> drafting reason=missing_answer [workflow.draft]
+    knockout_question -> drafting reason=knockout_question [workflow.draft]
+    ats_error -> drafting reason=ats_error [workflow.draft]
+    network_error -> drafting reason=network_error [workflow.draft]
+    retries_exhausted -> drafting reason=retries_exhausted [workflow.draft]
+    email_signal -> drafting reason=email_signal [workflow.draft]
+    no_response_timeout -> drafting reason=no_response_timeout [workflow.draft]
+    job_closed -> drafting reason=job_closed [workflow.draft]
+    extension_observed -> drafting reason=extension_observed [workflow.draft]
+    outcome_unknown -> drafting reason=outcome_unknown [workflow.draft]
+    submit_interrupted -> drafting reason=submit_interrupted [workflow.draft]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> drafting reason=draft_failed [workflow.draft]
+resolve_needs_you from needs_you by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+resolve_needs_you from needs_you by agent:outreach:
+    none -> drafting reason=null [workflow.draft]
+    user_action -> drafting reason=user_action [workflow.draft]
+    lane_policy -> drafting reason=lane_policy [workflow.draft]
+    captcha_or_login_wall -> drafting reason=captcha_or_login_wall [workflow.draft]
+    unmapped_required_field -> drafting reason=unmapped_required_field [workflow.draft]
+    missing_answer -> drafting reason=missing_answer [workflow.draft]
+    knockout_question -> drafting reason=knockout_question [workflow.draft]
+    ats_error -> drafting reason=ats_error [workflow.draft]
+    network_error -> drafting reason=network_error [workflow.draft]
+    retries_exhausted -> drafting reason=retries_exhausted [workflow.draft]
+    email_signal -> drafting reason=email_signal [workflow.draft]
+    no_response_timeout -> drafting reason=no_response_timeout [workflow.draft]
+    job_closed -> drafting reason=job_closed [workflow.draft]
+    extension_observed -> drafting reason=extension_observed [workflow.draft]
+    outcome_unknown -> drafting reason=outcome_unknown [workflow.draft]
+    submit_interrupted -> drafting reason=submit_interrupted [workflow.draft]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> drafting reason=draft_failed [workflow.draft]
+resolve_needs_you from needs_you by system:
+    none -> drafting reason=null [workflow.draft]
+    user_action -> drafting reason=user_action [workflow.draft]
+    lane_policy -> drafting reason=lane_policy [workflow.draft]
+    captcha_or_login_wall -> drafting reason=captcha_or_login_wall [workflow.draft]
+    unmapped_required_field -> drafting reason=unmapped_required_field [workflow.draft]
+    missing_answer -> drafting reason=missing_answer [workflow.draft]
+    knockout_question -> drafting reason=knockout_question [workflow.draft]
+    ats_error -> drafting reason=ats_error [workflow.draft]
+    network_error -> drafting reason=network_error [workflow.draft]
+    retries_exhausted -> drafting reason=retries_exhausted [workflow.draft]
+    email_signal -> drafting reason=email_signal [workflow.draft]
+    no_response_timeout -> drafting reason=no_response_timeout [workflow.draft]
+    job_closed -> drafting reason=job_closed [workflow.draft]
+    extension_observed -> drafting reason=extension_observed [workflow.draft]
+    outcome_unknown -> drafting reason=outcome_unknown [workflow.draft]
+    submit_interrupted -> drafting reason=submit_interrupted [workflow.draft]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> drafting reason=draft_failed [workflow.draft]
+withdraw from discovered by user:
+    none -> withdrawn reason=null []
+    user_action -> withdrawn reason=user_action []
+    lane_policy -> withdrawn reason=lane_policy []
+    captcha_or_login_wall -> withdrawn reason=captcha_or_login_wall []
+    unmapped_required_field -> withdrawn reason=unmapped_required_field []
+    missing_answer -> withdrawn reason=missing_answer []
+    knockout_question -> withdrawn reason=knockout_question []
+    ats_error -> withdrawn reason=ats_error []
+    network_error -> withdrawn reason=network_error []
+    retries_exhausted -> withdrawn reason=retries_exhausted []
+    email_signal -> withdrawn reason=email_signal []
+    no_response_timeout -> withdrawn reason=no_response_timeout []
+    job_closed -> withdrawn reason=job_closed []
+    extension_observed -> withdrawn reason=extension_observed []
+    outcome_unknown -> withdrawn reason=outcome_unknown []
+    submit_interrupted -> withdrawn reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> withdrawn reason=draft_failed []
+withdraw from discovered by worker:drafts:
+    none -> withdrawn reason=null []
+    user_action -> withdrawn reason=user_action []
+    lane_policy -> withdrawn reason=lane_policy []
+    captcha_or_login_wall -> withdrawn reason=captcha_or_login_wall []
+    unmapped_required_field -> withdrawn reason=unmapped_required_field []
+    missing_answer -> withdrawn reason=missing_answer []
+    knockout_question -> withdrawn reason=knockout_question []
+    ats_error -> withdrawn reason=ats_error []
+    network_error -> withdrawn reason=network_error []
+    retries_exhausted -> withdrawn reason=retries_exhausted []
+    email_signal -> withdrawn reason=email_signal []
+    no_response_timeout -> withdrawn reason=no_response_timeout []
+    job_closed -> withdrawn reason=job_closed []
+    extension_observed -> withdrawn reason=extension_observed []
+    outcome_unknown -> withdrawn reason=outcome_unknown []
+    submit_interrupted -> withdrawn reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> withdrawn reason=draft_failed []
+withdraw from discovered by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+withdraw from discovered by agent:outreach:
+    none -> withdrawn reason=null []
+    user_action -> withdrawn reason=user_action []
+    lane_policy -> withdrawn reason=lane_policy []
+    captcha_or_login_wall -> withdrawn reason=captcha_or_login_wall []
+    unmapped_required_field -> withdrawn reason=unmapped_required_field []
+    missing_answer -> withdrawn reason=missing_answer []
+    knockout_question -> withdrawn reason=knockout_question []
+    ats_error -> withdrawn reason=ats_error []
+    network_error -> withdrawn reason=network_error []
+    retries_exhausted -> withdrawn reason=retries_exhausted []
+    email_signal -> withdrawn reason=email_signal []
+    no_response_timeout -> withdrawn reason=no_response_timeout []
+    job_closed -> withdrawn reason=job_closed []
+    extension_observed -> withdrawn reason=extension_observed []
+    outcome_unknown -> withdrawn reason=outcome_unknown []
+    submit_interrupted -> withdrawn reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> withdrawn reason=draft_failed []
+withdraw from discovered by system:
+    none -> withdrawn reason=null []
+    user_action -> withdrawn reason=user_action []
+    lane_policy -> withdrawn reason=lane_policy []
+    captcha_or_login_wall -> withdrawn reason=captcha_or_login_wall []
+    unmapped_required_field -> withdrawn reason=unmapped_required_field []
+    missing_answer -> withdrawn reason=missing_answer []
+    knockout_question -> withdrawn reason=knockout_question []
+    ats_error -> withdrawn reason=ats_error []
+    network_error -> withdrawn reason=network_error []
+    retries_exhausted -> withdrawn reason=retries_exhausted []
+    email_signal -> withdrawn reason=email_signal []
+    no_response_timeout -> withdrawn reason=no_response_timeout []
+    job_closed -> withdrawn reason=job_closed []
+    extension_observed -> withdrawn reason=extension_observed []
+    outcome_unknown -> withdrawn reason=outcome_unknown []
+    submit_interrupted -> withdrawn reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> withdrawn reason=draft_failed []
+acknowledge from submitted by user:
+    none -> acknowledged reason=null []
+    user_action -> acknowledged reason=user_action []
+    lane_policy -> acknowledged reason=lane_policy []
+    captcha_or_login_wall -> acknowledged reason=captcha_or_login_wall []
+    unmapped_required_field -> acknowledged reason=unmapped_required_field []
+    missing_answer -> acknowledged reason=missing_answer []
+    knockout_question -> acknowledged reason=knockout_question []
+    ats_error -> acknowledged reason=ats_error []
+    network_error -> acknowledged reason=network_error []
+    retries_exhausted -> acknowledged reason=retries_exhausted []
+    email_signal -> acknowledged reason=email_signal []
+    no_response_timeout -> acknowledged reason=no_response_timeout []
+    job_closed -> acknowledged reason=job_closed []
+    extension_observed -> acknowledged reason=extension_observed []
+    outcome_unknown -> acknowledged reason=outcome_unknown []
+    submit_interrupted -> acknowledged reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> acknowledged reason=draft_failed []
+acknowledge from submitted by worker:drafts:
+    none -> acknowledged reason=null []
+    user_action -> acknowledged reason=user_action []
+    lane_policy -> acknowledged reason=lane_policy []
+    captcha_or_login_wall -> acknowledged reason=captcha_or_login_wall []
+    unmapped_required_field -> acknowledged reason=unmapped_required_field []
+    missing_answer -> acknowledged reason=missing_answer []
+    knockout_question -> acknowledged reason=knockout_question []
+    ats_error -> acknowledged reason=ats_error []
+    network_error -> acknowledged reason=network_error []
+    retries_exhausted -> acknowledged reason=retries_exhausted []
+    email_signal -> acknowledged reason=email_signal []
+    no_response_timeout -> acknowledged reason=no_response_timeout []
+    job_closed -> acknowledged reason=job_closed []
+    extension_observed -> acknowledged reason=extension_observed []
+    outcome_unknown -> acknowledged reason=outcome_unknown []
+    submit_interrupted -> acknowledged reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> acknowledged reason=draft_failed []
+acknowledge from submitted by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x reason_required
+    email_signal -> acknowledged reason=email_signal [notify.status_change(emailEventId=0190a0b0-0000-7000-8000-000000000003,toState=acknowledged)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+acknowledge from submitted by agent:outreach:
+    none -> acknowledged reason=null []
+    user_action -> acknowledged reason=user_action []
+    lane_policy -> acknowledged reason=lane_policy []
+    captcha_or_login_wall -> acknowledged reason=captcha_or_login_wall []
+    unmapped_required_field -> acknowledged reason=unmapped_required_field []
+    missing_answer -> acknowledged reason=missing_answer []
+    knockout_question -> acknowledged reason=knockout_question []
+    ats_error -> acknowledged reason=ats_error []
+    network_error -> acknowledged reason=network_error []
+    retries_exhausted -> acknowledged reason=retries_exhausted []
+    email_signal -> acknowledged reason=email_signal []
+    no_response_timeout -> acknowledged reason=no_response_timeout []
+    job_closed -> acknowledged reason=job_closed []
+    extension_observed -> acknowledged reason=extension_observed []
+    outcome_unknown -> acknowledged reason=outcome_unknown []
+    submit_interrupted -> acknowledged reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> acknowledged reason=draft_failed []
+acknowledge from submitted by system:
+    none -> acknowledged reason=null []
+    user_action -> acknowledged reason=user_action []
+    lane_policy -> acknowledged reason=lane_policy []
+    captcha_or_login_wall -> acknowledged reason=captcha_or_login_wall []
+    unmapped_required_field -> acknowledged reason=unmapped_required_field []
+    missing_answer -> acknowledged reason=missing_answer []
+    knockout_question -> acknowledged reason=knockout_question []
+    ats_error -> acknowledged reason=ats_error []
+    network_error -> acknowledged reason=network_error []
+    retries_exhausted -> acknowledged reason=retries_exhausted []
+    email_signal -> acknowledged reason=email_signal []
+    no_response_timeout -> acknowledged reason=no_response_timeout []
+    job_closed -> acknowledged reason=job_closed []
+    extension_observed -> acknowledged reason=extension_observed []
+    outcome_unknown -> acknowledged reason=outcome_unknown []
+    submit_interrupted -> acknowledged reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> acknowledged reason=draft_failed []
+assessment_received from submitted by user:
+    none -> assessment reason=null []
+    user_action -> assessment reason=user_action []
+    lane_policy -> assessment reason=lane_policy []
+    captcha_or_login_wall -> assessment reason=captcha_or_login_wall []
+    unmapped_required_field -> assessment reason=unmapped_required_field []
+    missing_answer -> assessment reason=missing_answer []
+    knockout_question -> assessment reason=knockout_question []
+    ats_error -> assessment reason=ats_error []
+    network_error -> assessment reason=network_error []
+    retries_exhausted -> assessment reason=retries_exhausted []
+    email_signal -> assessment reason=email_signal []
+    no_response_timeout -> assessment reason=no_response_timeout []
+    job_closed -> assessment reason=job_closed []
+    extension_observed -> assessment reason=extension_observed []
+    outcome_unknown -> assessment reason=outcome_unknown []
+    submit_interrupted -> assessment reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> assessment reason=draft_failed []
+assessment_received from submitted by worker:drafts:
+    none -> assessment reason=null []
+    user_action -> assessment reason=user_action []
+    lane_policy -> assessment reason=lane_policy []
+    captcha_or_login_wall -> assessment reason=captcha_or_login_wall []
+    unmapped_required_field -> assessment reason=unmapped_required_field []
+    missing_answer -> assessment reason=missing_answer []
+    knockout_question -> assessment reason=knockout_question []
+    ats_error -> assessment reason=ats_error []
+    network_error -> assessment reason=network_error []
+    retries_exhausted -> assessment reason=retries_exhausted []
+    email_signal -> assessment reason=email_signal []
+    no_response_timeout -> assessment reason=no_response_timeout []
+    job_closed -> assessment reason=job_closed []
+    extension_observed -> assessment reason=extension_observed []
+    outcome_unknown -> assessment reason=outcome_unknown []
+    submit_interrupted -> assessment reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> assessment reason=draft_failed []
+assessment_received from submitted by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x reason_required
+    email_signal -> assessment reason=email_signal [notify.status_change(emailEventId=0190a0b0-0000-7000-8000-000000000003,toState=assessment)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+assessment_received from submitted by agent:outreach:
+    none -> assessment reason=null []
+    user_action -> assessment reason=user_action []
+    lane_policy -> assessment reason=lane_policy []
+    captcha_or_login_wall -> assessment reason=captcha_or_login_wall []
+    unmapped_required_field -> assessment reason=unmapped_required_field []
+    missing_answer -> assessment reason=missing_answer []
+    knockout_question -> assessment reason=knockout_question []
+    ats_error -> assessment reason=ats_error []
+    network_error -> assessment reason=network_error []
+    retries_exhausted -> assessment reason=retries_exhausted []
+    email_signal -> assessment reason=email_signal []
+    no_response_timeout -> assessment reason=no_response_timeout []
+    job_closed -> assessment reason=job_closed []
+    extension_observed -> assessment reason=extension_observed []
+    outcome_unknown -> assessment reason=outcome_unknown []
+    submit_interrupted -> assessment reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> assessment reason=draft_failed []
+assessment_received from submitted by system:
+    none -> assessment reason=null []
+    user_action -> assessment reason=user_action []
+    lane_policy -> assessment reason=lane_policy []
+    captcha_or_login_wall -> assessment reason=captcha_or_login_wall []
+    unmapped_required_field -> assessment reason=unmapped_required_field []
+    missing_answer -> assessment reason=missing_answer []
+    knockout_question -> assessment reason=knockout_question []
+    ats_error -> assessment reason=ats_error []
+    network_error -> assessment reason=network_error []
+    retries_exhausted -> assessment reason=retries_exhausted []
+    email_signal -> assessment reason=email_signal []
+    no_response_timeout -> assessment reason=no_response_timeout []
+    job_closed -> assessment reason=job_closed []
+    extension_observed -> assessment reason=extension_observed []
+    outcome_unknown -> assessment reason=outcome_unknown []
+    submit_interrupted -> assessment reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> assessment reason=draft_failed []
+interview_requested from submitted by user:
+    none -> interview_requested reason=null [notify.status_change(toState=interview_requested)]
+    user_action -> interview_requested reason=user_action [notify.status_change(toState=interview_requested)]
+    lane_policy -> interview_requested reason=lane_policy [notify.status_change(toState=interview_requested)]
+    captcha_or_login_wall -> interview_requested reason=captcha_or_login_wall [notify.status_change(toState=interview_requested)]
+    unmapped_required_field -> interview_requested reason=unmapped_required_field [notify.status_change(toState=interview_requested)]
+    missing_answer -> interview_requested reason=missing_answer [notify.status_change(toState=interview_requested)]
+    knockout_question -> interview_requested reason=knockout_question [notify.status_change(toState=interview_requested)]
+    ats_error -> interview_requested reason=ats_error [notify.status_change(toState=interview_requested)]
+    network_error -> interview_requested reason=network_error [notify.status_change(toState=interview_requested)]
+    retries_exhausted -> interview_requested reason=retries_exhausted [notify.status_change(toState=interview_requested)]
+    email_signal -> interview_requested reason=email_signal [notify.status_change(toState=interview_requested)]
+    no_response_timeout -> interview_requested reason=no_response_timeout [notify.status_change(toState=interview_requested)]
+    job_closed -> interview_requested reason=job_closed [notify.status_change(toState=interview_requested)]
+    extension_observed -> interview_requested reason=extension_observed [notify.status_change(toState=interview_requested)]
+    outcome_unknown -> interview_requested reason=outcome_unknown [notify.status_change(toState=interview_requested)]
+    submit_interrupted -> interview_requested reason=submit_interrupted [notify.status_change(toState=interview_requested)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> interview_requested reason=draft_failed [notify.status_change(toState=interview_requested)]
+interview_requested from submitted by worker:drafts:
+    none -> interview_requested reason=null [notify.status_change(toState=interview_requested)]
+    user_action -> interview_requested reason=user_action [notify.status_change(toState=interview_requested)]
+    lane_policy -> interview_requested reason=lane_policy [notify.status_change(toState=interview_requested)]
+    captcha_or_login_wall -> interview_requested reason=captcha_or_login_wall [notify.status_change(toState=interview_requested)]
+    unmapped_required_field -> interview_requested reason=unmapped_required_field [notify.status_change(toState=interview_requested)]
+    missing_answer -> interview_requested reason=missing_answer [notify.status_change(toState=interview_requested)]
+    knockout_question -> interview_requested reason=knockout_question [notify.status_change(toState=interview_requested)]
+    ats_error -> interview_requested reason=ats_error [notify.status_change(toState=interview_requested)]
+    network_error -> interview_requested reason=network_error [notify.status_change(toState=interview_requested)]
+    retries_exhausted -> interview_requested reason=retries_exhausted [notify.status_change(toState=interview_requested)]
+    email_signal -> interview_requested reason=email_signal [notify.status_change(toState=interview_requested)]
+    no_response_timeout -> interview_requested reason=no_response_timeout [notify.status_change(toState=interview_requested)]
+    job_closed -> interview_requested reason=job_closed [notify.status_change(toState=interview_requested)]
+    extension_observed -> interview_requested reason=extension_observed [notify.status_change(toState=interview_requested)]
+    outcome_unknown -> interview_requested reason=outcome_unknown [notify.status_change(toState=interview_requested)]
+    submit_interrupted -> interview_requested reason=submit_interrupted [notify.status_change(toState=interview_requested)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> interview_requested reason=draft_failed [notify.status_change(toState=interview_requested)]
+interview_requested from submitted by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x reason_required
+    email_signal -> interview_requested reason=email_signal [notify.status_change(emailEventId=0190a0b0-0000-7000-8000-000000000003,toState=interview_requested)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+interview_requested from submitted by agent:outreach:
+    none -> interview_requested reason=null [notify.status_change(toState=interview_requested)]
+    user_action -> interview_requested reason=user_action [notify.status_change(toState=interview_requested)]
+    lane_policy -> interview_requested reason=lane_policy [notify.status_change(toState=interview_requested)]
+    captcha_or_login_wall -> interview_requested reason=captcha_or_login_wall [notify.status_change(toState=interview_requested)]
+    unmapped_required_field -> interview_requested reason=unmapped_required_field [notify.status_change(toState=interview_requested)]
+    missing_answer -> interview_requested reason=missing_answer [notify.status_change(toState=interview_requested)]
+    knockout_question -> interview_requested reason=knockout_question [notify.status_change(toState=interview_requested)]
+    ats_error -> interview_requested reason=ats_error [notify.status_change(toState=interview_requested)]
+    network_error -> interview_requested reason=network_error [notify.status_change(toState=interview_requested)]
+    retries_exhausted -> interview_requested reason=retries_exhausted [notify.status_change(toState=interview_requested)]
+    email_signal -> interview_requested reason=email_signal [notify.status_change(toState=interview_requested)]
+    no_response_timeout -> interview_requested reason=no_response_timeout [notify.status_change(toState=interview_requested)]
+    job_closed -> interview_requested reason=job_closed [notify.status_change(toState=interview_requested)]
+    extension_observed -> interview_requested reason=extension_observed [notify.status_change(toState=interview_requested)]
+    outcome_unknown -> interview_requested reason=outcome_unknown [notify.status_change(toState=interview_requested)]
+    submit_interrupted -> interview_requested reason=submit_interrupted [notify.status_change(toState=interview_requested)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> interview_requested reason=draft_failed [notify.status_change(toState=interview_requested)]
+interview_requested from submitted by system:
+    none -> interview_requested reason=null [notify.status_change(toState=interview_requested)]
+    user_action -> interview_requested reason=user_action [notify.status_change(toState=interview_requested)]
+    lane_policy -> interview_requested reason=lane_policy [notify.status_change(toState=interview_requested)]
+    captcha_or_login_wall -> interview_requested reason=captcha_or_login_wall [notify.status_change(toState=interview_requested)]
+    unmapped_required_field -> interview_requested reason=unmapped_required_field [notify.status_change(toState=interview_requested)]
+    missing_answer -> interview_requested reason=missing_answer [notify.status_change(toState=interview_requested)]
+    knockout_question -> interview_requested reason=knockout_question [notify.status_change(toState=interview_requested)]
+    ats_error -> interview_requested reason=ats_error [notify.status_change(toState=interview_requested)]
+    network_error -> interview_requested reason=network_error [notify.status_change(toState=interview_requested)]
+    retries_exhausted -> interview_requested reason=retries_exhausted [notify.status_change(toState=interview_requested)]
+    email_signal -> interview_requested reason=email_signal [notify.status_change(toState=interview_requested)]
+    no_response_timeout -> interview_requested reason=no_response_timeout [notify.status_change(toState=interview_requested)]
+    job_closed -> interview_requested reason=job_closed [notify.status_change(toState=interview_requested)]
+    extension_observed -> interview_requested reason=extension_observed [notify.status_change(toState=interview_requested)]
+    outcome_unknown -> interview_requested reason=outcome_unknown [notify.status_change(toState=interview_requested)]
+    submit_interrupted -> interview_requested reason=submit_interrupted [notify.status_change(toState=interview_requested)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> interview_requested reason=draft_failed [notify.status_change(toState=interview_requested)]
+interview_scheduled from interview_requested by user:
+    none -> interviewing reason=null []
+    user_action -> interviewing reason=user_action []
+    lane_policy -> interviewing reason=lane_policy []
+    captcha_or_login_wall -> interviewing reason=captcha_or_login_wall []
+    unmapped_required_field -> interviewing reason=unmapped_required_field []
+    missing_answer -> interviewing reason=missing_answer []
+    knockout_question -> interviewing reason=knockout_question []
+    ats_error -> interviewing reason=ats_error []
+    network_error -> interviewing reason=network_error []
+    retries_exhausted -> interviewing reason=retries_exhausted []
+    email_signal -> interviewing reason=email_signal []
+    no_response_timeout -> interviewing reason=no_response_timeout []
+    job_closed -> interviewing reason=job_closed []
+    extension_observed -> interviewing reason=extension_observed []
+    outcome_unknown -> interviewing reason=outcome_unknown []
+    submit_interrupted -> interviewing reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> interviewing reason=draft_failed []
+interview_scheduled from interview_requested by worker:drafts:
+    none -> interviewing reason=null []
+    user_action -> interviewing reason=user_action []
+    lane_policy -> interviewing reason=lane_policy []
+    captcha_or_login_wall -> interviewing reason=captcha_or_login_wall []
+    unmapped_required_field -> interviewing reason=unmapped_required_field []
+    missing_answer -> interviewing reason=missing_answer []
+    knockout_question -> interviewing reason=knockout_question []
+    ats_error -> interviewing reason=ats_error []
+    network_error -> interviewing reason=network_error []
+    retries_exhausted -> interviewing reason=retries_exhausted []
+    email_signal -> interviewing reason=email_signal []
+    no_response_timeout -> interviewing reason=no_response_timeout []
+    job_closed -> interviewing reason=job_closed []
+    extension_observed -> interviewing reason=extension_observed []
+    outcome_unknown -> interviewing reason=outcome_unknown []
+    submit_interrupted -> interviewing reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> interviewing reason=draft_failed []
+interview_scheduled from interview_requested by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+interview_scheduled from interview_requested by agent:outreach:
+    none -> interviewing reason=null []
+    user_action -> interviewing reason=user_action []
+    lane_policy -> interviewing reason=lane_policy []
+    captcha_or_login_wall -> interviewing reason=captcha_or_login_wall []
+    unmapped_required_field -> interviewing reason=unmapped_required_field []
+    missing_answer -> interviewing reason=missing_answer []
+    knockout_question -> interviewing reason=knockout_question []
+    ats_error -> interviewing reason=ats_error []
+    network_error -> interviewing reason=network_error []
+    retries_exhausted -> interviewing reason=retries_exhausted []
+    email_signal -> interviewing reason=email_signal []
+    no_response_timeout -> interviewing reason=no_response_timeout []
+    job_closed -> interviewing reason=job_closed []
+    extension_observed -> interviewing reason=extension_observed []
+    outcome_unknown -> interviewing reason=outcome_unknown []
+    submit_interrupted -> interviewing reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> interviewing reason=draft_failed []
+interview_scheduled from interview_requested by system:
+    none -> interviewing reason=null []
+    user_action -> interviewing reason=user_action []
+    lane_policy -> interviewing reason=lane_policy []
+    captcha_or_login_wall -> interviewing reason=captcha_or_login_wall []
+    unmapped_required_field -> interviewing reason=unmapped_required_field []
+    missing_answer -> interviewing reason=missing_answer []
+    knockout_question -> interviewing reason=knockout_question []
+    ats_error -> interviewing reason=ats_error []
+    network_error -> interviewing reason=network_error []
+    retries_exhausted -> interviewing reason=retries_exhausted []
+    email_signal -> interviewing reason=email_signal []
+    no_response_timeout -> interviewing reason=no_response_timeout []
+    job_closed -> interviewing reason=job_closed []
+    extension_observed -> interviewing reason=extension_observed []
+    outcome_unknown -> interviewing reason=outcome_unknown []
+    submit_interrupted -> interviewing reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> interviewing reason=draft_failed []
+rejected from submitted by user:
+    none -> rejected reason=null [notify.status_change(toState=rejected)]
+    user_action -> rejected reason=user_action [notify.status_change(toState=rejected)]
+    lane_policy -> rejected reason=lane_policy [notify.status_change(toState=rejected)]
+    captcha_or_login_wall -> rejected reason=captcha_or_login_wall [notify.status_change(toState=rejected)]
+    unmapped_required_field -> rejected reason=unmapped_required_field [notify.status_change(toState=rejected)]
+    missing_answer -> rejected reason=missing_answer [notify.status_change(toState=rejected)]
+    knockout_question -> rejected reason=knockout_question [notify.status_change(toState=rejected)]
+    ats_error -> rejected reason=ats_error [notify.status_change(toState=rejected)]
+    network_error -> rejected reason=network_error [notify.status_change(toState=rejected)]
+    retries_exhausted -> rejected reason=retries_exhausted [notify.status_change(toState=rejected)]
+    email_signal -> rejected reason=email_signal [notify.status_change(toState=rejected)]
+    no_response_timeout -> rejected reason=no_response_timeout [notify.status_change(toState=rejected)]
+    job_closed -> rejected reason=job_closed [notify.status_change(toState=rejected)]
+    extension_observed -> rejected reason=extension_observed [notify.status_change(toState=rejected)]
+    outcome_unknown -> rejected reason=outcome_unknown [notify.status_change(toState=rejected)]
+    submit_interrupted -> rejected reason=submit_interrupted [notify.status_change(toState=rejected)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> rejected reason=draft_failed [notify.status_change(toState=rejected)]
+rejected from submitted by worker:drafts:
+    none -> rejected reason=null [notify.status_change(toState=rejected)]
+    user_action -> rejected reason=user_action [notify.status_change(toState=rejected)]
+    lane_policy -> rejected reason=lane_policy [notify.status_change(toState=rejected)]
+    captcha_or_login_wall -> rejected reason=captcha_or_login_wall [notify.status_change(toState=rejected)]
+    unmapped_required_field -> rejected reason=unmapped_required_field [notify.status_change(toState=rejected)]
+    missing_answer -> rejected reason=missing_answer [notify.status_change(toState=rejected)]
+    knockout_question -> rejected reason=knockout_question [notify.status_change(toState=rejected)]
+    ats_error -> rejected reason=ats_error [notify.status_change(toState=rejected)]
+    network_error -> rejected reason=network_error [notify.status_change(toState=rejected)]
+    retries_exhausted -> rejected reason=retries_exhausted [notify.status_change(toState=rejected)]
+    email_signal -> rejected reason=email_signal [notify.status_change(toState=rejected)]
+    no_response_timeout -> rejected reason=no_response_timeout [notify.status_change(toState=rejected)]
+    job_closed -> rejected reason=job_closed [notify.status_change(toState=rejected)]
+    extension_observed -> rejected reason=extension_observed [notify.status_change(toState=rejected)]
+    outcome_unknown -> rejected reason=outcome_unknown [notify.status_change(toState=rejected)]
+    submit_interrupted -> rejected reason=submit_interrupted [notify.status_change(toState=rejected)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> rejected reason=draft_failed [notify.status_change(toState=rejected)]
+rejected from submitted by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x reason_required
+    email_signal -> rejected reason=email_signal [notify.status_change(emailEventId=0190a0b0-0000-7000-8000-000000000003,toState=rejected)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+rejected from submitted by agent:outreach:
+    none -> rejected reason=null [notify.status_change(toState=rejected)]
+    user_action -> rejected reason=user_action [notify.status_change(toState=rejected)]
+    lane_policy -> rejected reason=lane_policy [notify.status_change(toState=rejected)]
+    captcha_or_login_wall -> rejected reason=captcha_or_login_wall [notify.status_change(toState=rejected)]
+    unmapped_required_field -> rejected reason=unmapped_required_field [notify.status_change(toState=rejected)]
+    missing_answer -> rejected reason=missing_answer [notify.status_change(toState=rejected)]
+    knockout_question -> rejected reason=knockout_question [notify.status_change(toState=rejected)]
+    ats_error -> rejected reason=ats_error [notify.status_change(toState=rejected)]
+    network_error -> rejected reason=network_error [notify.status_change(toState=rejected)]
+    retries_exhausted -> rejected reason=retries_exhausted [notify.status_change(toState=rejected)]
+    email_signal -> rejected reason=email_signal [notify.status_change(toState=rejected)]
+    no_response_timeout -> rejected reason=no_response_timeout [notify.status_change(toState=rejected)]
+    job_closed -> rejected reason=job_closed [notify.status_change(toState=rejected)]
+    extension_observed -> rejected reason=extension_observed [notify.status_change(toState=rejected)]
+    outcome_unknown -> rejected reason=outcome_unknown [notify.status_change(toState=rejected)]
+    submit_interrupted -> rejected reason=submit_interrupted [notify.status_change(toState=rejected)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> rejected reason=draft_failed [notify.status_change(toState=rejected)]
+rejected from submitted by system:
+    none -> rejected reason=null [notify.status_change(toState=rejected)]
+    user_action -> rejected reason=user_action [notify.status_change(toState=rejected)]
+    lane_policy -> rejected reason=lane_policy [notify.status_change(toState=rejected)]
+    captcha_or_login_wall -> rejected reason=captcha_or_login_wall [notify.status_change(toState=rejected)]
+    unmapped_required_field -> rejected reason=unmapped_required_field [notify.status_change(toState=rejected)]
+    missing_answer -> rejected reason=missing_answer [notify.status_change(toState=rejected)]
+    knockout_question -> rejected reason=knockout_question [notify.status_change(toState=rejected)]
+    ats_error -> rejected reason=ats_error [notify.status_change(toState=rejected)]
+    network_error -> rejected reason=network_error [notify.status_change(toState=rejected)]
+    retries_exhausted -> rejected reason=retries_exhausted [notify.status_change(toState=rejected)]
+    email_signal -> rejected reason=email_signal [notify.status_change(toState=rejected)]
+    no_response_timeout -> rejected reason=no_response_timeout [notify.status_change(toState=rejected)]
+    job_closed -> rejected reason=job_closed [notify.status_change(toState=rejected)]
+    extension_observed -> rejected reason=extension_observed [notify.status_change(toState=rejected)]
+    outcome_unknown -> rejected reason=outcome_unknown [notify.status_change(toState=rejected)]
+    submit_interrupted -> rejected reason=submit_interrupted [notify.status_change(toState=rejected)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> rejected reason=draft_failed [notify.status_change(toState=rejected)]
+offer_received from submitted by user:
+    none -> offer reason=null [notify.status_change(toState=offer)]
+    user_action -> offer reason=user_action [notify.status_change(toState=offer)]
+    lane_policy -> offer reason=lane_policy [notify.status_change(toState=offer)]
+    captcha_or_login_wall -> offer reason=captcha_or_login_wall [notify.status_change(toState=offer)]
+    unmapped_required_field -> offer reason=unmapped_required_field [notify.status_change(toState=offer)]
+    missing_answer -> offer reason=missing_answer [notify.status_change(toState=offer)]
+    knockout_question -> offer reason=knockout_question [notify.status_change(toState=offer)]
+    ats_error -> offer reason=ats_error [notify.status_change(toState=offer)]
+    network_error -> offer reason=network_error [notify.status_change(toState=offer)]
+    retries_exhausted -> offer reason=retries_exhausted [notify.status_change(toState=offer)]
+    email_signal -> offer reason=email_signal [notify.status_change(toState=offer)]
+    no_response_timeout -> offer reason=no_response_timeout [notify.status_change(toState=offer)]
+    job_closed -> offer reason=job_closed [notify.status_change(toState=offer)]
+    extension_observed -> offer reason=extension_observed [notify.status_change(toState=offer)]
+    outcome_unknown -> offer reason=outcome_unknown [notify.status_change(toState=offer)]
+    submit_interrupted -> offer reason=submit_interrupted [notify.status_change(toState=offer)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> offer reason=draft_failed [notify.status_change(toState=offer)]
+offer_received from submitted by worker:drafts:
+    none -> offer reason=null [notify.status_change(toState=offer)]
+    user_action -> offer reason=user_action [notify.status_change(toState=offer)]
+    lane_policy -> offer reason=lane_policy [notify.status_change(toState=offer)]
+    captcha_or_login_wall -> offer reason=captcha_or_login_wall [notify.status_change(toState=offer)]
+    unmapped_required_field -> offer reason=unmapped_required_field [notify.status_change(toState=offer)]
+    missing_answer -> offer reason=missing_answer [notify.status_change(toState=offer)]
+    knockout_question -> offer reason=knockout_question [notify.status_change(toState=offer)]
+    ats_error -> offer reason=ats_error [notify.status_change(toState=offer)]
+    network_error -> offer reason=network_error [notify.status_change(toState=offer)]
+    retries_exhausted -> offer reason=retries_exhausted [notify.status_change(toState=offer)]
+    email_signal -> offer reason=email_signal [notify.status_change(toState=offer)]
+    no_response_timeout -> offer reason=no_response_timeout [notify.status_change(toState=offer)]
+    job_closed -> offer reason=job_closed [notify.status_change(toState=offer)]
+    extension_observed -> offer reason=extension_observed [notify.status_change(toState=offer)]
+    outcome_unknown -> offer reason=outcome_unknown [notify.status_change(toState=offer)]
+    submit_interrupted -> offer reason=submit_interrupted [notify.status_change(toState=offer)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> offer reason=draft_failed [notify.status_change(toState=offer)]
+offer_received from submitted by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+offer_received from submitted by agent:outreach:
+    none -> offer reason=null [notify.status_change(toState=offer)]
+    user_action -> offer reason=user_action [notify.status_change(toState=offer)]
+    lane_policy -> offer reason=lane_policy [notify.status_change(toState=offer)]
+    captcha_or_login_wall -> offer reason=captcha_or_login_wall [notify.status_change(toState=offer)]
+    unmapped_required_field -> offer reason=unmapped_required_field [notify.status_change(toState=offer)]
+    missing_answer -> offer reason=missing_answer [notify.status_change(toState=offer)]
+    knockout_question -> offer reason=knockout_question [notify.status_change(toState=offer)]
+    ats_error -> offer reason=ats_error [notify.status_change(toState=offer)]
+    network_error -> offer reason=network_error [notify.status_change(toState=offer)]
+    retries_exhausted -> offer reason=retries_exhausted [notify.status_change(toState=offer)]
+    email_signal -> offer reason=email_signal [notify.status_change(toState=offer)]
+    no_response_timeout -> offer reason=no_response_timeout [notify.status_change(toState=offer)]
+    job_closed -> offer reason=job_closed [notify.status_change(toState=offer)]
+    extension_observed -> offer reason=extension_observed [notify.status_change(toState=offer)]
+    outcome_unknown -> offer reason=outcome_unknown [notify.status_change(toState=offer)]
+    submit_interrupted -> offer reason=submit_interrupted [notify.status_change(toState=offer)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> offer reason=draft_failed [notify.status_change(toState=offer)]
+offer_received from submitted by system:
+    none -> offer reason=null [notify.status_change(toState=offer)]
+    user_action -> offer reason=user_action [notify.status_change(toState=offer)]
+    lane_policy -> offer reason=lane_policy [notify.status_change(toState=offer)]
+    captcha_or_login_wall -> offer reason=captcha_or_login_wall [notify.status_change(toState=offer)]
+    unmapped_required_field -> offer reason=unmapped_required_field [notify.status_change(toState=offer)]
+    missing_answer -> offer reason=missing_answer [notify.status_change(toState=offer)]
+    knockout_question -> offer reason=knockout_question [notify.status_change(toState=offer)]
+    ats_error -> offer reason=ats_error [notify.status_change(toState=offer)]
+    network_error -> offer reason=network_error [notify.status_change(toState=offer)]
+    retries_exhausted -> offer reason=retries_exhausted [notify.status_change(toState=offer)]
+    email_signal -> offer reason=email_signal [notify.status_change(toState=offer)]
+    no_response_timeout -> offer reason=no_response_timeout [notify.status_change(toState=offer)]
+    job_closed -> offer reason=job_closed [notify.status_change(toState=offer)]
+    extension_observed -> offer reason=extension_observed [notify.status_change(toState=offer)]
+    outcome_unknown -> offer reason=outcome_unknown [notify.status_change(toState=offer)]
+    submit_interrupted -> offer reason=submit_interrupted [notify.status_change(toState=offer)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> offer reason=draft_failed [notify.status_change(toState=offer)]
+ghost_timeout from submitted by user:
+    none -> ghosted reason=null []
+    user_action -> ghosted reason=user_action []
+    lane_policy -> ghosted reason=lane_policy []
+    captcha_or_login_wall -> ghosted reason=captcha_or_login_wall []
+    unmapped_required_field -> ghosted reason=unmapped_required_field []
+    missing_answer -> ghosted reason=missing_answer []
+    knockout_question -> ghosted reason=knockout_question []
+    ats_error -> ghosted reason=ats_error []
+    network_error -> ghosted reason=network_error []
+    retries_exhausted -> ghosted reason=retries_exhausted []
+    email_signal -> ghosted reason=email_signal []
+    no_response_timeout -> ghosted reason=no_response_timeout []
+    job_closed -> ghosted reason=job_closed []
+    extension_observed -> ghosted reason=extension_observed []
+    outcome_unknown -> ghosted reason=outcome_unknown []
+    submit_interrupted -> ghosted reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> ghosted reason=draft_failed []
+ghost_timeout from submitted by worker:drafts:
+    none -> ghosted reason=null []
+    user_action -> ghosted reason=user_action []
+    lane_policy -> ghosted reason=lane_policy []
+    captcha_or_login_wall -> ghosted reason=captcha_or_login_wall []
+    unmapped_required_field -> ghosted reason=unmapped_required_field []
+    missing_answer -> ghosted reason=missing_answer []
+    knockout_question -> ghosted reason=knockout_question []
+    ats_error -> ghosted reason=ats_error []
+    network_error -> ghosted reason=network_error []
+    retries_exhausted -> ghosted reason=retries_exhausted []
+    email_signal -> ghosted reason=email_signal []
+    no_response_timeout -> ghosted reason=no_response_timeout []
+    job_closed -> ghosted reason=job_closed []
+    extension_observed -> ghosted reason=extension_observed []
+    outcome_unknown -> ghosted reason=outcome_unknown []
+    submit_interrupted -> ghosted reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> ghosted reason=draft_failed []
+ghost_timeout from submitted by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+ghost_timeout from submitted by agent:outreach:
+    none -> ghosted reason=null []
+    user_action -> ghosted reason=user_action []
+    lane_policy -> ghosted reason=lane_policy []
+    captcha_or_login_wall -> ghosted reason=captcha_or_login_wall []
+    unmapped_required_field -> ghosted reason=unmapped_required_field []
+    missing_answer -> ghosted reason=missing_answer []
+    knockout_question -> ghosted reason=knockout_question []
+    ats_error -> ghosted reason=ats_error []
+    network_error -> ghosted reason=network_error []
+    retries_exhausted -> ghosted reason=retries_exhausted []
+    email_signal -> ghosted reason=email_signal []
+    no_response_timeout -> ghosted reason=no_response_timeout []
+    job_closed -> ghosted reason=job_closed []
+    extension_observed -> ghosted reason=extension_observed []
+    outcome_unknown -> ghosted reason=outcome_unknown []
+    submit_interrupted -> ghosted reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> ghosted reason=draft_failed []
+ghost_timeout from submitted by system:
+    none -> ghosted reason=null []
+    user_action -> ghosted reason=user_action []
+    lane_policy -> ghosted reason=lane_policy []
+    captcha_or_login_wall -> ghosted reason=captcha_or_login_wall []
+    unmapped_required_field -> ghosted reason=unmapped_required_field []
+    missing_answer -> ghosted reason=missing_answer []
+    knockout_question -> ghosted reason=knockout_question []
+    ats_error -> ghosted reason=ats_error []
+    network_error -> ghosted reason=network_error []
+    retries_exhausted -> ghosted reason=retries_exhausted []
+    email_signal -> ghosted reason=email_signal []
+    no_response_timeout -> ghosted reason=no_response_timeout []
+    job_closed -> ghosted reason=job_closed []
+    extension_observed -> ghosted reason=extension_observed []
+    outcome_unknown -> ghosted reason=outcome_unknown []
+    submit_interrupted -> ghosted reason=submit_interrupted []
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
+    draft_failed -> ghosted reason=draft_failed []
+
+# email event id without the email actor, and the email actor without one
+acknowledge user+emailEventId x actor_not_allowed
+acknowledge email-actor no emailEventId x reason_required
+rejected user+emailEventId x actor_not_allowed
+rejected email-actor no emailEventId x reason_required
+
+# route_to_lane by lane
+auto -> auto_ready reason=null [workflow.submit(lane=auto)]
+one_tap -> awaiting_review reason=null [workflow.prepare_answers]
+manual -> manual_prep reason=null [workflow.prepare_answers]
+null x lane_required
+
+# resume, undo and revert to every state, by user and by worker
+resolve_needs_you by user:
+    none skipped needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x resume_state_invalid
+    discovered -> discovered reason=null []
+    matched -> matched reason=null []
+    queued -> queued reason=null [workflow.draft]
+    drafting -> drafting reason=null [workflow.draft]
+    drafted -> drafted reason=null []
+    awaiting_review approved -> awaiting_review reason=null []
+    auto_ready -> auto_ready reason=null [workflow.submit(lane=auto)]
+    manual_prep -> manual_prep reason=null []
+resolve_needs_you by worker:drafts:
+    none skipped needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x resume_state_invalid
+    discovered -> discovered reason=null []
+    matched -> matched reason=null []
+    queued -> queued reason=null [workflow.draft]
+    drafting -> drafting reason=null [workflow.draft]
+    drafted -> drafted reason=null []
+    awaiting_review approved -> awaiting_review reason=null []
+    auto_ready -> auto_ready reason=null [workflow.submit(lane=auto)]
+    manual_prep -> manual_prep reason=null []
+undo_observed_submit by user:
+    none discovered matched skipped queued drafting drafted auto_ready needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x undo_not_allowed
+    awaiting_review approved -> awaiting_review reason=null []
+    manual_prep -> manual_prep reason=null []
+undo_observed_submit by worker:drafts:
+    none discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x undo_not_allowed
+undo_email_outcome by user:
+    none discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting failed_retryable failed_final rejected offer withdrawn x revert_not_allowed
+    submitted -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    acknowledged -> acknowledged reason=null []
+    assessment -> assessment reason=null []
+    interview_requested -> interview_requested reason=null [notify.status_change(toState=interview_requested)]
+    interviewing -> interviewing reason=null []
+    ghosted -> ghosted reason=null []
+undo_email_outcome by worker:drafts:
+    none discovered matched skipped queued drafting drafted awaiting_review approved auto_ready manual_prep needs_you submitting submitted failed_retryable failed_final acknowledged assessment interview_requested interviewing rejected offer ghosted withdrawn x revert_not_allowed

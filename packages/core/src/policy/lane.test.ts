@@ -352,3 +352,57 @@ describe('lane policy: properties', () => {
     );
   });
 });
+
+describe('exact reasons and messages (T-816 mutants)', () => {
+  const codes = (i: unknown) => classifyLane(i).reasons.map((r) => r.code);
+  const msg = (i: LanePolicyInput, code: LaneReasonCode) =>
+    classifyLane(i).reasons.find((r) => r.code === code)?.message;
+
+  it.each(['workday', 'icims', 'taleo'])('%s is manual only, and only that reason', (kind) => {
+    expect(codes({ ...AUTO, ats: { kind, adapterReady: false } })).toEqual([
+      'ats_manual_only',
+      'ats_not_auto',
+    ]);
+    expect(msg({ ...AUTO, ats: { kind, adapterReady: false } }, 'ats_manual_only')).toBe(
+      `Manual: ${kind} applications are done by hand.`,
+    );
+  });
+
+  it('spells counts in the singular and the plural', () => {
+    const f = (n: number) => ({ ...AUTO, form: { ...AUTO.form, unknownRequiredFields: n } });
+    expect(msg(f(1), 'unknown_required_fields')).toBe(
+      'Manual until answered: 1 required question needs your answer.',
+    );
+    expect(msg(f(2), 'unknown_required_fields')).toBe(
+      'Manual until answered: 2 required questions need your answer.',
+    );
+    expect(msg({ ...AUTO, knockoutUnknowns: 1 }, 'knockout_unanswered')).toBe(
+      'One-tap: 1 eligibility question for you to check.',
+    );
+    expect(msg({ ...AUTO, knockoutUnknowns: 3 }, 'knockout_unanswered')).toBe(
+      'One-tap: 3 eligibility questions for you to check.',
+    );
+    expect(msg({ ...AUTO, daysSinceChallenge: 1 }, 'recent_challenge')).toBe(
+      'One-tap: this board showed a verification check 1 day ago.',
+    );
+    expect(msg({ ...AUTO, daysSinceChallenge: 4 }, 'recent_challenge')).toBe(
+      'One-tap: this board showed a verification check 4 days ago.',
+    );
+  });
+
+  it('fails closed with its own message', () => {
+    expect(classifyLane({ nope: true }).reasons).toEqual([
+      {
+        code: 'policy_input_invalid',
+        lane: 'manual',
+        message: 'Manual: we could not check this application safely.',
+      },
+    ]);
+  });
+
+  it('laneAtLeast orders every pair', () => {
+    const lanes = ['manual', 'one_tap', 'auto'] as const;
+    for (const [ai, a] of lanes.entries())
+      for (const [bi, b] of lanes.entries()) expect(laneAtLeast(a, b)).toBe(ai >= bi);
+  });
+});

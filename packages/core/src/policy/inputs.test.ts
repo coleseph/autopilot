@@ -95,3 +95,24 @@ describe('submitStageLaneInput (T-409)', () => {
     expect(classifyLane(submitStageLaneInput(p, j, f)).lane).not.toBe('auto');
   });
 });
+
+describe('autoConfirmed needs both the profile confirmation and Auto autonomy (T-816 mutants)', () => {
+  const facts = {
+    form: { unknownRequiredFields: 0, untrustedRequiredFields: 0, minRequiredConfidence: 0.99 },
+    riskyIntents: [],
+    knockoutUnknowns: 0,
+    fitScore: 90,
+  };
+  const oneTap = { ...profile().settings, autonomy: 'one_tap' as const };
+  it.each([
+    ['confirmed on the profile, Auto', profile(), true],
+    ['confirmed on the profile, One-tap', profile({ settings: oneTap }), false],
+    ['not confirmed, Auto', profile({ autoConfirmedOnProfile: false }), false],
+    ['not confirmed, One-tap', profile({ autoConfirmedOnProfile: false, settings: oneTap }), false],
+  ] as const)('%s', (_n, p, want) => {
+    expect(matchStageLaneInput(p, job, { score: 90, knockoutUnknowns: 0 }).autoConfirmed).toBe(
+      want,
+    );
+    expect(submitStageLaneInput(p, job, facts).autoConfirmed).toBe(want);
+  });
+});

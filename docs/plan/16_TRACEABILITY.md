@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 35 | 6 | 33 |
-| all | 395 | 59 | 6 | 330 |
+| 8 | 74 | 38 | 6 | 30 |
+| all | 395 | 62 | 6 | 327 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -1022,9 +1022,9 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-816 AC 1 | Mutation score for each listed module is recorded in the repo and enforced as a floor | **untraced** |
-| T-816 AC 2 | Every surviving mutant is either killed by a new test or listed with a reason | **untraced** |
-| T-816 AC 3 | The PR job runs only for changed carrier files and finishes in under 10 minutes | **untraced** |
+| T-816 AC 1 | Mutation score for each listed module is recorded in the repo and enforced as a floor | `tools/mutation/run.test.ts` floors only ratchet (T-816 AC 1, 2) > fails a lowered or removed floor unless the override label is on<br>`tools/mutation/run.test.ts` floors only ratchet (T-816 AC 1, 2) > fails a new survivor when the module source did not change<br>`tools/mutation/run.test.ts` mutation run checks (T-816) > fails a score under the floor and a missing floor (T-816 AC 1) |
+| T-816 AC 2 | Every surviving mutant is either killed by a new test or listed with a reason | `tools/mutation/run.test.ts` floors only ratchet (T-816 AC 1, 2) > fails a lowered or removed floor unless the override label is on<br>`tools/mutation/run.test.ts` floors only ratchet (T-816 AC 1, 2) > fails a new survivor when the module source did not change<br>`tools/mutation/run.test.ts` mutation run checks (T-816) > fails a stale explanation once the mutant is killed (T-816 AC 2)<br>and 1 more |
+| T-816 AC 3 | The PR job runs only for changed carrier files and finishes in under 10 minutes | `tools/ci/ci-gate.test.ts` ci-ok needs list > calls mutation testing as a reusable workflow whose gate job passes when no module changed…<br>`tools/mutation/run.test.ts` mutation run checks (T-816) > selects only modules whose source or guarding tests changed (T-816 AC 3) |
 
 ## T-817 The web tier logs, traces and alarms (wave 8)
 

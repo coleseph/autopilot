@@ -568,6 +568,15 @@ jobs:
       # A called workflow cannot hold more than its caller grants. The report job needs issues: write
       # for the nightly run; it is skipped on PRs, and fork PRs get a read-only token anyway.
       issues: write
+  # T-816: mutation testing on the invariant carriers, only for modules a PR changes (nightly: all).
+  mutation:
+    uses: ./.github/workflows/mutation.yml
+    permissions:
+      contents: read
+      # The select job reads the PR's labels for the floor ratchet's override.
+      pull-requests: read
+      # The report job needs issues: write for the nightly run; it is skipped on PRs.
+      issues: write
   # T-809: the infrastructure checks (formerly infra.yml) run inside the gate. They do the work
   # when infra/, a workspace package it depends on (tools/ci/ci-gate.test.ts checks the list), the
   # lockfile or a workflow or action changed, and report success otherwise, so a
@@ -656,6 +665,7 @@ jobs:
         authz-matrix,
         fixtures-e2e,
         system,
+        mutation,
         infra,
         mobile-changes,
         mobile-test,
