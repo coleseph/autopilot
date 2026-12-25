@@ -1,4 +1,4 @@
-import { Duration, Stack, type StackProps } from 'aws-cdk-lib';
+import { Aws, Duration, Stack, type StackProps } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type { Construct } from 'constructs';
 import { GITHUB_REPO, type EnvConfig } from '../config.js';
@@ -9,6 +9,10 @@ import {
   migrateExecutionRoleName,
   migrateFamily,
   migrateLogGroupName,
+  MOBILE_SYMBOLS_PREFIX,
+  MOBILE_RELEASE_ENVIRONMENT,
+  mobileSymbolsBucketName,
+  mobileSymbolsUploadRoleName,
   platformStackName,
 } from '../names.js';
 import { taskRoleName } from '../org-guardrails.js';
@@ -26,6 +30,24 @@ export interface CiStackProps extends StackProps {
 const GITHUB_OIDC_HOST = 'token.actions.githubusercontent.com';
 
 /** OIDC `sub` for a deploy job in `environment` running on refs/heads/main. */
+/**
+ * OIDC `sub` pattern for the phone release workflow's symbols upload (T-939): only a job in the
+ * `mobile-release-<env>` GitHub environment (never the deploy environments, never the signing
+ * environment), on a `mobile-v*` tag. The repository's subject template
+ * is [repo, context, ref] (docs/runbooks/infra.md), so the tag is part of `sub` and the match is a
+ * pattern. The trust also pins the GitHub-specific claims STS validates (IAM "Available keys for
+ * OIDC federation"): `environment` exactly, and `job_workflow_ref` to the release workflow at a
+ * release tag. One environment per account: a dev release cannot write prod.
+ */
+export function symbolsUploadSubject(environment: string): string {
+  return `repo:${GITHUB_REPO}:environment:${MOBILE_RELEASE_ENVIRONMENT(environment)}:ref:refs/tags/mobile-v*`;
+}
+
+/** The workflow file at a release tag, as the `job_workflow_ref` claim names it. */
+function symbolsUploadWorkflowRef(): string {
+  return `${GITHUB_REPO}/.github/workflows/mobile-release.yml@refs/tags/mobile-v*`;
+}
+
 export function deploySubject(environment: string): string {
   return `repo:${GITHUB_REPO}:environment:${environment}:ref:refs/heads/main`;
 }
@@ -41,6 +63,8 @@ const CDK_QUALIFIER = 'hnb659fds';
  */
 export class CiStack extends Stack {
   public readonly deployRole: iam.Role;
+  /** T-936 D7: the phone release workflow's only AWS identity: put symbols, nothing else. */
+  public readonly symbolsUploadRole: iam.Role;
 
   constructor(scope: Construct, id: string, props: CiStackProps) {
     super(scope, id, props);
@@ -85,7 +109,52 @@ export class CiStack extends Stack {
     // platform role carries; ECS's infrastructure role is the only reader).
     ServiceConnectTls.denySecretRead(this, 'DenyServiceConnectTlsKeys', this.deployRole);
     this.grantPipeline(config.name);
+    this.symbolsUploadRole = new iam.Role(this, 'MobileSymbolsUploadRole', {
+      roleName: mobileSymbolsUploadRoleName(config.name),
+      description: `GitHub Actions (${GITHUB_REPO}, environment ${config.name}) uploads phone release symbols`,
+      maxSessionDuration: Duration.hours(1),
+      assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
+        StringEquals: {
+          [`${GITHUB_OIDC_HOST}:aud`]: 'sts.amazonaws.com',
+          [`${GITHUB_OIDC_HOST}:environment`]: MOBILE_RELEASE_ENVIRONMENT(config.name),
+        },
+        StringLike: {
+          [`${GITHUB_OIDC_HOST}:sub`]: symbolsUploadSubject(config.name),
+          [`${GITHUB_OIDC_HOST}:job_workflow_ref`]: symbolsUploadWorkflowRef(),
+        },
+      }),
+    });
+    this.grantSymbolsUpload(config.name);
     if (props.promoteFrom !== undefined) this.grantPromotion(props.promoteFrom);
+  }
+
+  /**
+   * T-936 D7: the release workflow (T-939) uploads a build's symbols under `symbols/<buildId>/`.
+   * Put only: no read, list or delete, and the key is usable only through S3 for this bucket. The
+   * deploy role gets none of this: a main-branch deploy never writes symbols.
+   */
+  private grantSymbolsUpload(env: string): void {
+    const bucketArn = `arn:aws:s3:::${mobileSymbolsBucketName(env, this.account || Aws.ACCOUNT_ID)}`;
+    this.symbolsUploadRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'MobileSymbolsPut',
+        actions: ['s3:PutObject'],
+        resources: [`${bucketArn}/${MOBILE_SYMBOLS_PREFIX}*`],
+      }),
+    );
+    this.symbolsUploadRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'MobileSymbolsEncrypt',
+        actions: ['kms:GenerateDataKey'],
+        resources: [`arn:aws:kms:${this.region}:${this.account}:key/*`],
+        conditions: {
+          StringEquals: {
+            'kms:ViaService': `s3.${this.region}.amazonaws.com`,
+            'kms:EncryptionContext:aws:s3:arn': bucketArn,
+          },
+        },
+      }),
+    );
   }
 
   /**

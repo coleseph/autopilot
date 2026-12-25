@@ -303,6 +303,14 @@ function buildNativeSenders(
     deployed: !isLocalEnv(ctx.cfg.ENV),
     secrets,
     apnsSecretId: ctx.cfg.NOTIFY_APNS_SECRET_ID,
+    fcm: {
+      projectId: ctx.cfg.NOTIFY_FCM_PROJECT_ID,
+      audience: ctx.cfg.NOTIFY_FCM_AUDIENCE,
+      serviceAccount: ctx.cfg.NOTIFY_FCM_SERVICE_ACCOUNT,
+      region: ctx.cfg.AWS_REGION ?? '',
+      // The SDK's own provider chain (the ECS task role); no network call until a send needs it.
+      credentials: () => new SecretsManagerClient(ctx.region).config.credentials(),
+    },
     warn: (provider) => {
       ctx.log.warn('native push is off for a provider', {
         event: 'notify.native_push_off',

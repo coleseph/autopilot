@@ -22,6 +22,12 @@ The window is 30 days, rolling.
 | Board freshness            | minutes where `discovery.boards_fresh_ratio` ≥ 0.9                                                   | ≥ 95 % of minutes |
 | Outbox delivery            | minutes where `outbox.oldest_pending_seconds` < 300                                                  | ≥ 99 % of minutes |
 
+The phone app (T-936) has one more SLO, per platform (`ios`, `android`), over 7 days rolling:
+crash-free sessions, `1 - mobile.crashes{crash_kind=js_fatal} ÷ mobile.sessions`, at least
+99.5 %. The numbers are `MOBILE_HEALTH` in the same file; the alarms and the dashboard row
+"Phone app" are built from it (`infra/src/constructs/mobile-health-widgets.ts`). How the phone
+reports, and how to read a crash, is in `mobile-health.md`.
+
 Upload routes have no latency SLO. Accept-to-review is on the dashboard only; `review-backlog-old`
 alarms on the backlog instead.
 
@@ -106,6 +112,22 @@ Every alarm name is `autopilot-<env>-<id>`. Its description links to the line be
   points at the API: look at `api-latency-standard` and the API's own 5xx before touching the web.
   The line never holds the error message, so a cause that needs the message is found in the API's
   log by the trace id.
+- `mobile-crash-loop-ios`, `mobile-crash-loop-android` (page): crash-free sessions on that
+  platform are under 97% over 30 minutes, with at least 100 sessions in the window (fewer counts
+  as crash-free, so one crash on a quiet night pages nobody). A release or a server change is
+  crashing the app on start. Find the error class and top frame in the `client.event` log lines
+  (`clientEvent=app.crash`, by `appVersion` and `buildId`), symbolicate one
+  (`pnpm mobile:symbolicate`, `mobile-health.md`), and if one build is the cause halt its staged
+  rollout in the store console and raise the minimum version past it (T-914). If every build
+  crashes at once, look at what the API changed: a response the app cannot parse is the usual
+  cause, so roll back the API.
+- `mobile-crash-free-ios`, `mobile-crash-free-android` (ticket): crash-free sessions are under
+  99.5% over 24 hours with at least 500 sessions. Open a ticket, rank the crashes by error class
+  and frame, and fix the largest in the next release.
+- `mobile-cold-start-ios`, `mobile-cold-start-android` (ticket): the p95 of cold start (process
+  start to first screen drawn, `mobile.cold_start`) is over 4 s in 3 of 5 hours. Compare by
+  `appVersion` in the `client.event` lines: a new release points at its start-up work; every
+  release at once points at the session check against the API (`api-latency-standard`).
 - `alb-target-5xx`: the web or API targets answered 10 or more requests with 5xx in each of 2
   periods of 5 minutes (the load balancer's `HTTPCode_Target_5XX_Count`; `alb-5xx` counts only the
   5xx the balancer makes itself). Split by target group in the console to see which service, then
