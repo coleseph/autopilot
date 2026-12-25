@@ -339,6 +339,40 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
     await q('DELETE FROM posting_report_flags WHERE job_id = $1', [jobId]);
   });
 
+  it('T-952 AC 3: a role already sent through another copy is not filled', async () => {
+    const [{ job_id: jobId } = { job_id: '' }] = await q<{ job_id: string }>(
+      'SELECT job_id FROM applications WHERE id = $1',
+      [appA],
+    );
+    const [{ id: root } = { id: '' }] = await q<{ id: string }>(
+      "INSERT INTO jobs (title, external_id, terms_flags) VALUES ('Engineer', 'orig', $1::jsonb) RETURNING id",
+      [JSON.stringify(TEST_TERMS_FLAGS)],
+    );
+    const sent = await newApp(A, root);
+    const client = await tdb.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SELECT set_config('app.state_transition', $1, true)", [sent]);
+      await client.query("UPDATE applications SET state = 'submitting' WHERE id = $1", [sent]);
+      await client.query(
+        "INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor) VALUES ($1, $2, 'awaiting_review', 'submitting', 'test_seed', 'system')",
+        [A, sent],
+      );
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+    await q('UPDATE jobs SET duplicate_of = $2 WHERE id = $1', [jobId, root]);
+    const refused = await call(A, '/v1/extension/fill-session', { url: URL_OK });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json<{ error: { details: unknown } }>().error.details).toEqual([
+      { path: 'state', code: 'duplicate_applied' },
+    ]);
+    expect(JSON.stringify(refused.json())).not.toContain('Female');
+    await q('UPDATE jobs SET duplicate_of = NULL WHERE id = $1', [jobId]);
+    expect((await call(A, '/v1/extension/fill-session', { url: URL_OK })).statusCode).toBe(200);
+  });
+
   it('an embedded fill is audited with ids only; the embedder host is display data and not stored (T-726)', async () => {
     const res = await call(A, '/v1/extension/fill-session', {
       url: `${URL_OK}?embed=1`,
