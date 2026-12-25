@@ -3,6 +3,7 @@
 import { fakeAnswers as agents } from './agents.js';
 import { fakeAnswers as answers } from './answers.js';
 import { fakeAnswers as applications } from './applications.js';
+import { fakeAnswers as billing } from './billing.js';
 import { fakeAnswers as contacts } from './contacts.js';
 import { fakeAnswers as copySheet } from './copy-sheet.js';
 import { fakeAnswers as experience } from './experience.js';
@@ -24,6 +25,7 @@ export const allFakeAnswers: readonly [RegExp, unknown][] = [
   ...agents,
   ...answers,
   ...applications,
+  ...billing,
   ...contacts,
   ...copySheet,
   ...experience,
