@@ -20,6 +20,9 @@ export const MOBILE_SCREENS = [
   '(tabs)/more/insights/index',
   '(tabs)/more/profiles/index',
   '(tabs)/more/settings/index',
+  // T-931 settings pages
+  '(tabs)/more/settings/security',
+  '(tabs)/more/settings/support',
 ] as const;
 export type MobileScreen = (typeof MOBILE_SCREENS)[number];
 

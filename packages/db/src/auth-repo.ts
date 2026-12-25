@@ -29,6 +29,8 @@ export interface NewPairing {
   /** Defaults to 'extension'. */
   readonly audience?: PairingAudience;
   readonly deviceKey?: PairingDeviceKey;
+  /** The phone's operating system, when its build says (T-931). Mobile pairings only. */
+  readonly platform?: 'ios' | 'android' | undefined;
   readonly deviceLabel: string;
   /** Install id from the extension (T-726); a re-pair from the same install replaces the old pairing. */
   readonly installationId?: string | undefined;
@@ -162,6 +164,7 @@ export async function createPairing(tx: Tx, input: NewPairing): Promise<PairingR
     audience,
     devicePublicJwk: input.deviceKey?.jwk ?? null,
     deviceKeyThumbprint: input.deviceKey?.thumbprint ?? null,
+    platform: input.platform ?? null,
     expiresAt: new Date(input.now.getTime() + input.absoluteMs),
   });
   // Same transaction as the insert above, and only reached after the PKCE exchange succeeded:
@@ -327,6 +330,7 @@ async function insertSuccessor(
     audience: row.audience,
     devicePublicJwk: row.devicePublicJwk,
     deviceKeyThumbprint: row.deviceKeyThumbprint,
+    platform: row.platform,
     expiresAt: new Date(expires),
   });
 }
@@ -426,6 +430,7 @@ export async function revokePairing(
 export interface DeviceSummary {
   readonly pairingId: string;
   readonly audience: PairingAudience;
+  readonly platform: 'ios' | 'android' | null;
   readonly deviceLabel: string;
   readonly pairedAt: Date;
   readonly lastRefreshAt: Date;
@@ -439,6 +444,7 @@ export async function listDevices(tx: Tx, now: Date): Promise<DeviceSummary[]> {
       deviceLabel: sql<string>`max(${extensionPairings.deviceLabel})`,
       // One pairing has one audience (createPairing never mixes them); max() only satisfies GROUP BY.
       audience: sql<PairingAudience>`max(${extensionPairings.audience})`,
+      platform: sql<'ios' | 'android' | null>`max(${extensionPairings.platform})`,
       pairedAt: sql<Date>`min(${extensionPairings.createdAt})`,
       lastRefreshAt: sql<Date>`max(${extensionPairings.createdAt})`,
     })
@@ -451,6 +457,7 @@ export async function listDevices(tx: Tx, now: Date): Promise<DeviceSummary[]> {
           {
             pairingId: r.pairingId,
             audience: r.audience,
+            platform: r.platform,
             deviceLabel: r.deviceLabel,
             pairedAt: new Date(r.pairedAt),
             lastRefreshAt: new Date(r.lastRefreshAt),

@@ -1,0 +1,10 @@
+-- T-931: the device list says which phone is which. A phone pairing may record its operating system
+-- ('ios' or 'android'), sent once at pairing and copied to each refresh row of the pairing. Expand
+-- only: one nullable column and a check that only a mobile row has it, with one of the two values.
+-- Older builds send nothing and stay null. The value is not personal data (no model, no version),
+-- so it is S1 and keeps the table's existing RLS policy and grants.
+ALTER TABLE "extension_pairings" ADD COLUMN "platform" text;
+--> statement-breakpoint
+ALTER TABLE "extension_pairings" ADD CONSTRAINT "extension_pairings_platform_ck" CHECK ("extension_pairings"."platform" IS NULL OR ("extension_pairings"."audience" = 'mobile' AND "extension_pairings"."platform" IN ('ios', 'android')));
+--> statement-breakpoint
+COMMENT ON COLUMN "extension_pairings"."platform" IS 'class=S1 flags=';

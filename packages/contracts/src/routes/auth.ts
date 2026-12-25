@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   DevicePublicJwk,
+  MobilePlatform,
   DeviceSummary,
   ExtensionTokenPair,
   SessionSummary,
@@ -238,6 +239,8 @@ export const authMobileToken = defineContract({
     /** Random id of this app install; a re-pair from it replaces the old pairing. */
     installationId: z.uuid(),
     devicePublicJwk: DevicePublicJwk,
+    /** What this phone runs, for the device list (T-931). Optional so an older build still pairs. */
+    platform: MobilePlatform.optional(),
   }),
   response: ExtensionTokenPair,
   auth: { kind: 'public' },

@@ -1,5 +1,5 @@
 {
-  "id": "06a4e053-7f2c-43ea-8b85-e2832b7edf95",
+  "id": "31fc6ae4-3a3e-4191-b5a7-392a51297bde",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -208,6 +208,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "platform": {
+          "name": "platform",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -317,6 +323,10 @@
         "extension_pairings_public_jwk_ck": {
           "name": "extension_pairings_public_jwk_ck",
           "value": "\"extension_pairings\".\"device_public_jwk\" IS NULL OR NOT (\"extension_pairings\".\"device_public_jwk\" ? 'd')"
+        },
+        "extension_pairings_platform_ck": {
+          "name": "extension_pairings_platform_ck",
+          "value": "\"extension_pairings\".\"platform\" IS NULL OR (\"extension_pairings\".\"audience\" = 'mobile' AND \"extension_pairings\".\"platform\" IN ('ios', 'android'))"
         }
       },
       "isRLSEnabled": false

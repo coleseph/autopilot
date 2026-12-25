@@ -36,6 +36,8 @@ export interface Session {
   signIn(): Promise<void>;
   /** Revokes this phone's pairing (best effort), then wipes everything. */
   signOut(): Promise<void>;
+  /** This phone's pairing id, for marking it in the device list; null when signed out. */
+  pairingId(): string | null;
   /** auth.me again: on return to the foreground from link_pending, or after an offline start. */
   recheck(): Promise<void>;
   readonly transport: BearerTransport;
@@ -97,7 +99,15 @@ async function exchange(c: Ctx, code: string, codeVerifier: string, at: number):
     const installationId = uuid4(ports.crypto.randomBytes(16));
     const pair = await callRoute(
       authMobileToken,
-      { body: { code, codeVerifier, installationId, devicePublicJwk } },
+      {
+        body: {
+          code,
+          codeVerifier,
+          installationId,
+          devicePublicJwk,
+          ...(config.platform ? { platform: config.platform } : {}),
+        },
+      },
       {
         baseUrl: config.apiOrigin,
         fetch: ports.fetch,
@@ -180,6 +190,19 @@ async function signOut(c: Ctx): Promise<void> {
   await c.wipe('signed_out');
 }
 
+type Listener = (view: SessionView) => void;
+
+const subscribeTo = (listeners: Set<Listener>) => (listener: Listener) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+/** The pairing id in the access token held now, or null when none is. */
+function currentPairingId(keeper: TokenKeeper): string | null {
+  const token = keeper.current();
+  return token === null ? null : pairingIdOf(token);
+}
+
 export function createSession(ports: SessionPorts, given: SessionConfig): Session {
   const config = normaliseSessionConfig(given);
   let view: SessionView = STARTING;
@@ -233,14 +256,12 @@ export function createSession(ports: SessionPorts, given: SessionConfig): Sessio
   };
   return {
     view: () => view,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe: subscribeTo(listeners),
     start: () => start(c),
     signIn: () => signIn(c),
     signOut: () => signOut(c),
     recheck: () => askMe(c),
+    pairingId: () => currentPairingId(keeper),
     transport,
   };
 }

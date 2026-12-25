@@ -84,6 +84,8 @@ export interface SessionConfig {
   readonly webOrigin: string;
   /** The name the pairing page suggests for this phone. */
   readonly deviceLabel: string;
+  /** What this phone runs; sent once at pairing so the device list can say so (T-931). */
+  readonly platform?: 'ios' | 'android';
   /** Validate API responses with the contracts' schemas (dev and staging builds). */
   readonly validateResponses?: boolean;
 }
