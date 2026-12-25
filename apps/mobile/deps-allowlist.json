@@ -27,6 +27,8 @@
     "@types/react": "React types",
     "jest": "test runner for apps/mobile only (MD-10)",
     "jest-expo": "the supported way to run React Native tests (MD-10)",
+    "react-dom": "peer of react-native-web, pinned to the react version (19.3.0): react-dom 19.3.1 refuses to run beside react 19.3.0",
+    "react-native-web": "draws the component gallery in Chromium for the light, dark and 200% text screenshots (T-907 criterion 3); never part of a build",
     "react-server-dom-webpack": "peer of jest-expo",
     "test-renderer": "peer of @testing-library/react-native"
   }

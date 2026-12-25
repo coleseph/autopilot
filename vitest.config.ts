@@ -88,6 +88,7 @@ export default defineConfig({
             'packages/*/src/**/*.e2e.test.ts',
             'apps/extension/e2e/**/*.e2e.test.ts',
             'apps/runner/src/**/*.e2e.test.ts',
+            'tools/mobile/**/*.e2e.test.ts',
           ],
           exclude,
           // One shared production build for the web e2e files (apps/web/e2e/support).
