@@ -233,6 +233,64 @@ export interface EnrichedJobWrite {
   readonly route: { readonly requirements: string; readonly knockouts: string };
 }
 
+async function replaceLocations(tx: Tx, w: EnrichedJobWrite): Promise<void> {
+  await tx.execute(sql`DELETE FROM job_locations WHERE job_id = ${w.jobId}`);
+  if (w.locations.length > 0) {
+    await tx.execute(sql`
+      INSERT INTO job_locations (job_id, raw, city, region, country, geo_place_id, lat, lon, kind)
+      SELECT ${w.jobId}::uuid, raw, city, region, country, geo_place_id, lat, lon, kind
+        FROM jsonb_to_recordset(${JSON.stringify(
+          w.locations.map((l) => ({
+            raw: l.raw,
+            city: l.city,
+            region: l.region,
+            country: l.country,
+            geo_place_id: l.geoPlaceId,
+            lat: l.lat,
+            lon: l.lon,
+            kind: l.kind,
+          })),
+        )}::jsonb) AS x(raw text, city text, region text, country text, geo_place_id uuid,
+                        lat double precision, lon double precision, kind text)`);
+  }
+}
+
+async function replaceModelRows(
+  tx: Tx,
+  w: EnrichedJobWrite,
+  enrichedHash: string | null,
+): Promise<void> {
+  // Replace the model rows when the content moved on, or whenever a model enrichment is written:
+  // a job put back to pending (an upgrade, or a re-enrichment after an ENRICHMENT_VERSION bump)
+  // must end with the rows of the enrichment it was given, not the ones it had.
+  const enrichment = w.enrichment;
+  if (enrichedHash !== w.contentHash || enrichment !== null) {
+    await tx.execute(sql`DELETE FROM job_requirements WHERE job_id = ${w.jobId}`);
+    await tx.execute(sql`DELETE FROM job_knockouts WHERE job_id = ${w.jobId}`);
+    if (enrichment !== null && enrichment.requirements.length > 0) {
+      await tx.execute(sql`
+        INSERT INTO job_requirements (job_id, kind, text, importance, route, prompt_version,
+                                      required, years, content_hash)
+        SELECT ${w.jobId}::uuid, kind, text, CASE WHEN required THEN 1 ELSE 0.5 END,
+               ${w.route.requirements}, ${enrichment.promptVersions[w.route.requirements] ?? null},
+               required, years, ${w.contentHash}
+          FROM jsonb_to_recordset(${JSON.stringify(enrichment.requirements)}::jsonb)
+               AS x(kind text, text text, required boolean, years integer)`);
+    }
+    if (enrichment !== null && enrichment.knockouts.length > 0) {
+      await tx.execute(sql`
+        INSERT INTO job_knockouts (job_id, kind, text, confidence, quote_start, quote_end,
+                                   detail, content_hash)
+        SELECT ${w.jobId}::uuid, kind, quote, CASE WHEN source = 'detector' THEN 1 ELSE 0.8 END,
+               "quoteStart", "quoteEnd", detail, ${w.contentHash}
+          FROM jsonb_to_recordset(${JSON.stringify(enrichment.knockouts)}::jsonb)
+               AS x(kind text, quote text, detail text, required boolean, source text,
+                    "quoteStart" integer, "quoteEnd" integer)
+         WHERE required`);
+    }
+  }
+}
+
 /**
  * Writes one job's normalized columns, replaces its locations, and (when the enrichment is not
  * the one already applied) replaces its requirements and knockouts. One transaction, so readers
@@ -263,55 +321,9 @@ export async function applyEnrichment(tx: Tx, w: EnrichedJobWrite): Promise<bool
       enrich_claimed_at = NULL
     WHERE id = ${w.jobId}`);
 
-  await tx.execute(sql`DELETE FROM job_locations WHERE job_id = ${w.jobId}`);
-  if (w.locations.length > 0) {
-    await tx.execute(sql`
-      INSERT INTO job_locations (job_id, raw, city, region, country, geo_place_id, lat, lon, kind)
-      SELECT ${w.jobId}::uuid, raw, city, region, country, geo_place_id, lat, lon, kind
-        FROM jsonb_to_recordset(${JSON.stringify(
-          w.locations.map((l) => ({
-            raw: l.raw,
-            city: l.city,
-            region: l.region,
-            country: l.country,
-            geo_place_id: l.geoPlaceId,
-            lat: l.lat,
-            lon: l.lon,
-            kind: l.kind,
-          })),
-        )}::jsonb) AS x(raw text, city text, region text, country text, geo_place_id uuid,
-                        lat double precision, lon double precision, kind text)`);
-  }
+  await replaceLocations(tx, w);
 
-  // Replace the model rows when the content moved on, or whenever a model enrichment is written:
-  // a job put back to pending (an upgrade, or a re-enrichment after an ENRICHMENT_VERSION bump)
-  // must end with the rows of the enrichment it was given, not the ones it had.
-  const enrichment = w.enrichment;
-  if (job.enriched_hash !== w.contentHash || enrichment !== null) {
-    await tx.execute(sql`DELETE FROM job_requirements WHERE job_id = ${w.jobId}`);
-    await tx.execute(sql`DELETE FROM job_knockouts WHERE job_id = ${w.jobId}`);
-    if (enrichment !== null && enrichment.requirements.length > 0) {
-      await tx.execute(sql`
-        INSERT INTO job_requirements (job_id, kind, text, importance, route, prompt_version,
-                                      required, years, content_hash)
-        SELECT ${w.jobId}::uuid, kind, text, CASE WHEN required THEN 1 ELSE 0.5 END,
-               ${w.route.requirements}, ${enrichment.promptVersions[w.route.requirements] ?? null},
-               required, years, ${w.contentHash}
-          FROM jsonb_to_recordset(${JSON.stringify(enrichment.requirements)}::jsonb)
-               AS x(kind text, text text, required boolean, years integer)`);
-    }
-    if (enrichment !== null && enrichment.knockouts.length > 0) {
-      await tx.execute(sql`
-        INSERT INTO job_knockouts (job_id, kind, text, confidence, quote_start, quote_end,
-                                   detail, content_hash)
-        SELECT ${w.jobId}::uuid, kind, quote, CASE WHEN source = 'detector' THEN 1 ELSE 0.8 END,
-               "quoteStart", "quoteEnd", detail, ${w.contentHash}
-          FROM jsonb_to_recordset(${JSON.stringify(enrichment.knockouts)}::jsonb)
-               AS x(kind text, quote text, detail text, required boolean, source text,
-                    "quoteStart" integer, "quoteEnd" integer)
-         WHERE required`);
-    }
-  }
+  await replaceModelRows(tx, w, job.enriched_hash);
   return true;
 }
 
