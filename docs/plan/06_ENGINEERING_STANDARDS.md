@@ -38,6 +38,7 @@ RLS on every user table; Zod at every boundary; secrets only in the secret manag
 4. Docs: ADR if a decision was made; README for a new package; runbook for a new worker.
 5. Opus review done if the item touches an invariant carrier (doc 09 §3).
 6. Reachable: the capability has a UI, API or worker path; dead code doesn't count.
+7. Migrations: the previous release must still run on the new schema (T-815). The `compat` CI job diffs the old and new catalog. A migration that drops or renames something old code reads, narrows a type or a CHECK, adds a NOT NULL column without a default, or removes a privilege, policy or function must carry `-- @contract <kind> <object> released-in <sha>` for the commit that removed the last reader, and that commit must be deployed everywhere (docs/runbooks/deploy.md).
 
 ## 7. Repo CLAUDE.md (draft, committed in T-002)
 
