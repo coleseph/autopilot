@@ -246,6 +246,9 @@ importers:
       expo-router:
         specifier: ~58.1.2
         version: 58.1.2(8681fdf53d01519311763494bbb65077)
+      expo-secure-store:
+        specifier: ~58.0.4
+        version: 58.0.4(expo@58.1.5)
       expo-status-bar:
         specifier: ~58.0.6
         version: 58.0.6(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.21)(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)
@@ -264,6 +267,9 @@ importers:
       react-native-screens:
         specifier: ~4.31.0
         version: 4.31.0(react-native@0.88.2(@babel/core@7.29.21)(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@babel/core':
         specifier: ^7.29.21
@@ -814,6 +820,9 @@ importers:
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@autopilot/core':
+        specifier: workspace:*
+        version: link:../core
       '@autopilot/db':
         specifier: workspace:*
         version: link:../db
@@ -5351,6 +5360,11 @@ packages:
         optional: true
       react-server-dom-webpack:
         optional: true
+
+  expo-secure-store@58.0.4:
+    resolution: {integrity: sha512-NOsccElIP6A/uVli0qLKgM4LJfvJgrz7fFgV72F1dAPgKnYDpiG5ppNK88k1MZxwb1DCDSKYKA+qMI4kxPPzMg==}
+    peerDependencies:
+      expo: '*'
 
   expo-server@58.1.2:
     resolution: {integrity: sha512-scpiqNAaRtWYfLIgRPECPg5qsclbLZrdGyVCZH7yFZPZBA1jEwxswyOqo6cNUlr0kfjL/4RpENldrvxYqvrJIg==}
@@ -12839,6 +12853,10 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react'
       - '@types/react-dom'
+
+  expo-secure-store@58.0.4(expo@58.1.5):
+    dependencies:
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-router@58.1.2)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21)(@types/react@19.3.4)(react@19.3.0))(react-server-dom-webpack@19.3.1(react-dom@19.3.1(react@19.3.0))(react@19.3.0)(webpack@5.114.3(esbuild@0.28.2)))(react@19.3.0)(typescript@6.0.3)
 
   expo-server@58.1.2: {}
 
