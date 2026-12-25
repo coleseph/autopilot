@@ -1,6 +1,6 @@
 # 08 — Implementation roadmap
 
-Waves W0–W8, each item a `T-xxx` block. Every item names its model (doc 09 explains why), its lane, what it depends on, which open decisions block it, the hot file group it shares with other items (doc 10 collision rules), and its acceptance criteria and tests (the definition of done with doc 06 §6).
+Waves W0–W8 and W10 (W9 is the [mobile plan](./mobile/00_README.md)), each item a `T-xxx` block. Every item names its model (doc 09 explains why), its lane, what it depends on, which open decisions block it, the hot file group it shares with other items (doc 10 collision rules), and its acceptance criteria and tests (the definition of done with doc 06 §6).
 
 **Reading protocol for a coding session.** (1) repo `CLAUDE.md`; (2) your item block here; (3) the ADRs it cites; (4) the architecture section it touches in doc 04 and the security rules in doc 05; (5) the actual code. The code is the truth; if it contradicts the block, stop and report rather than improvise.
 
@@ -19,7 +19,8 @@ Waves W0–W8, each item a `T-xxx` block. Every item names its model (doc 09 exp
 | W6 — Interview coach and agents | 7 | 1 | 3 | 3 | 0 / 5 / 2 / 0 | 1 / 2 |
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
 | W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
-| **Total** | **128** | **31** | **32** | **65** | 17 / 83 / 27 / 1 | 39 / 56 |
+| W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 9 / 13 |
+| **Total** | **157** | **38** | **44** | **75** | 18 / 92 / 44 / 3 | 48 / 69 |
 
 ## Wave gates
 
@@ -32,6 +33,7 @@ Waves W0–W8, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **W6 — Interview coach and agents:** Interview coach and agents live behind approvals.
 - **W7 — Audit 1 remediation: make it run, then make it scale:** Findings in doc 12 closed: every process starts from environment variables and is deployed, discovery to review runs unattended and is proven by the full-stack system test (T-728), auth state and limits are shared across tasks, failures are visible, every navigation section has a real screen, and capacity numbers exist.
 - **W8 — Audit 2 remediation: prove it, trace it, keep it fast:** Findings in doc 14 closed: an active user stays signed in and limits key on the real visitor, coverage is measured and ratcheted, browser and system tests gate every merge, each acceptance criterion points at a test, one trace id follows an action through every process, and the web tier is observable.
+- **W10 — Job board, zero-click applying and employers:** Every job is searchable once, applications in cole's pilot are confirmed by employers at the rate of sends by hand before any system opens to others, a verified employer can post a job and receive an application in the app, and T-978 passes.
 
 **Critical path** (size-weighted): T-005 → T-101 → T-105 → T-107 → T-301 → T-302 → T-306 → T-401 → T-402 → T-411 → T-505 → T-506 → T-601 → T-602.
 
@@ -1721,3 +1723,376 @@ Waves W0–W8, each item a `T-xxx` block. Every item names its model (doc 09 exp
 - **Tests:** packages/db integration test against real Postgres | Catalog test
 - **Files likely affected:** `packages/db/migrations/*`, `packages/db/src/*.int.test.ts`
 - **Why this model:** One trigger; Opus because packages/db is an invariant carrier.
+
+
+---
+
+# W10 — Job board, zero-click applying and employers
+
+### T-950 — Parallel crawl lanes
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/discovery`
+- **Delivers:** `discovery.crawl` is one leased job for the whole fleet, 50 boards every 5 minutes (apps/workers/src/discovery/tick.ts), so it tops out near 600 boards an hour. The capacity model (packages/sources/src/core/capacity.ts) needs about 1,980 for 9,000 boards. Opus designs separate lanes per source kind (hiring-system feeds, company sites, other job boards, source finding) so a slow lane cannot hold up another; many workers per lane, each claiming the next due source; a numbered lease per claim so a stalled worker's late write is refused; and a pause state for a source that shows a bot check or a robots.txt refusal. Keep Postgres and DBOS as the queue, the shared per-host budget (T-714) and `FOR UPDATE SKIP LOCKED`. Every source is read once for all users and read whole.
+- **Acceptance criteria:** (1) With 9,000 seeded due boards and fake hosts, three workers refresh at least 2,000 boards in a simulated hour without exceeding any host's budget (2) A worker whose lease was taken over cannot write postings or advance the source (test) (3) A lane whose sources all time out does not reduce the throughput of the others (4) A source that answers with a bot check or a robots.txt refusal is paused with a reason and is not retried until its review date
+- **Tests:** Integration tests against real Postgres with several workers | Capacity simulation with fake hosts
+- **Files likely affected:** `docs/design/T-950.md`, `apps/workers/src/discovery/*`, `packages/contracts/src/schedule.ts`, `packages/sources/src/core/capacity.ts`, `packages/db/migrations/*`
+- **Why this model:** Opus designs the lease and lane rules (a wrong one corrupts closures silently); Sonnet builds.
+- **Unblocks:** T-971, T-972, T-973
+
+### T-951 — Connect the job feeds and source importers already built
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/sources`
+- **Delivers:** The aggregator readers (Hacker News, The Muse, Arbeitnow), `seedFromDirectory`, `discoverFromPage` and `addUserBoard` have no caller in any app. Give each one: a scheduled job for the readers whose licence note allows it, an operator command for the directory import (idempotent, keeps its attribution), and an API route plus a small web form for a user to add a company careers page. Added pages go through the existing URL safety checks and join the source list only after the board returns at least one job.
+- **Acceptance criteria:** (1) Each connected reader writes postings through the same upsert path as the boards and shows its source and licence note (2) Running the directory import twice adds nothing the second time (3) A user-added page that resolves to a private address or a forbidden site (LinkedIn, Indeed, Glassdoor) is refused (4) A user-added page with no jobs is reported to the user and does not join the crawl
+- **Tests:** Integration tests per reader with recorded responses | SSRF cases for the add-a-page route
+- **Files likely affected:** `apps/workers/src/discovery/*`, `packages/sources/src/aggregators/*`, `packages/sources/src/registry/*`, `apps/api/src/**`, `apps/web/src/**`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** Wiring of tested parts; Opus review because the route fetches user-supplied URLs.
+- **Unblocks:** T-967, T-971
+
+### T-952 — A user is matched to a job once, however often it is posted
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** S · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/db/match`
+- **Delivers:** The dedupe pass sets `jobs.duplicate_of`, but matching (packages/db/src/match-repo.ts) ignores it, so the same role can enter a queue twice and, with automatic sending, be applied to twice. Match only canonical jobs; when a job becomes a duplicate later, fold its open match into the canonical one without losing the user's decision; refuse a second application to a duplicate of a job already applied to.
+- **Acceptance criteria:** (1) Two postings of one role give one match (2) A skip or an application on either copy applies to the role (3) A send for a job whose duplicate was already applied to is refused before any form is opened
+- **Tests:** Integration tests against real Postgres
+- **Files likely affected:** `packages/db/src/match-repo.ts`, `packages/db/src/dedupe.ts`, `apps/workers/src/dedupe/pass.ts`
+- **Why this model:** Small query change; Opus review because packages/db is an invariant carrier.
+- **Unblocks:** T-956, T-961
+
+### T-953 — Register of what each application site's terms allow
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** —
+- **Blocked by decisions:** D-25
+- **Hot files / collision group:** `packages/core/policy`
+- **Delivers:** ADR-0033 sends with zero clicks unless terms or law say otherwise, so the code needs one place that says what each site allows. A typed, versioned register in packages/core/src/policy, one entry per hiring system and optional per-employer override: `auto_allowed`, `one_click` or `manual`, the reason shown to the user, the terms URL, the date read, who read it and a re-read date. Anything missing, unread or past its re-read date is `one_click`. Seed it from the 2026-12-25 reading in doc 17: Greenhouse without a MyGreenhouse login, Lever and Ashby allowed; SmartRecruiters and Workable one click until a lawyer has looked; Workday one click; the rest one click until read. A weekly job stores a hash of each terms page and opens an operator task when it changes; it never changes an entry by itself.
+- **Acceptance criteria:** (1) A system with no entry, an unread entry or an expired one resolves to one click (table test) (2) Every `auto_allowed` entry has a terms URL, a read date and a re-read date at most 180 days later (lint) (3) A changed terms page moves nothing by itself, but raises an operator task and is visible in admin (4) LinkedIn, Indeed and Glassdoor cannot be added (test)
+- **Tests:** Truth table | Register lint
+- **Files likely affected:** `docs/design/T-953.md`, `packages/core/src/policy/submission-terms.ts`, `apps/workers/src/**`, `apps/admin/src/**`
+- **Why this model:** Opus sets the entry rules and defaults because they carry the legal line; Sonnet builds the table and the watcher.
+- **Unblocks:** T-956
+
+### T-954 — Tell an invisible bot check from one that asks for something
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** —
+- **Blocked by decisions:** D-26
+- **Hot files / collision group:** `packages/ats-core/dom`
+- **Delivers:** `detectChallenges` (packages/ats-core/src/dom/challenges.ts) fires on any reCAPTCHA, hCaptcha or Turnstile marker, so a form with a background check looks the same as one showing a puzzle. Return two classes: `passive` (a script, badge or hidden response field with nothing for a person to do) and `interactive` (a visible widget, checkbox or puzzle, an emailed code, a login wall, an unknown kind). Anything uncertain is `interactive`. ADR-0034: code may go on past a passive check without touching it; an interactive check always stops the attempt, also when it appears after the click. SubmitGate takes the class and allows `passive` only when the per-system switch from T-959 is on; until then every check still refuses. No code reads, sets, waits on or replays a check's token, and no user agent, fingerprint, timing or pointer movement is changed to influence a score. Update the challenge wording in doc 04 section 6, doc 05, AB-08 and TM-RUN-03 through their generators.
+- **Acceptance criteria:** (1) Fixtures for each vendor's invisible and visible variants classify correctly, and an unknown vendor is interactive (2) With the switch off, a page with any check is refused exactly as today (3) A passive check that turns visible before or after the click ends the attempt in needs_you with no further action on the page and no second click (4) A Semgrep rule fails code that reads or writes a challenge response field or imports a solver or stealth package
+- **Tests:** Classifier table tests over DOM snapshots | Fixture e2e for each vendor | SubmitGate truth table | Semgrep fixtures
+- **Files likely affected:** `packages/ats-core/src/dom/challenges.ts`, `packages/ats-core/src/guard/submit-gate.ts`, `packages/ats-core/src/run/*`, `fixtures/ats/**`, `.semgrep/*`, `docs/security/register/*`
+- **Why this model:** This is the line between open submission and evasion; a wrong class breaks a hard rule.
+- **Unblocks:** T-956, T-958
+
+### T-955 — One approval at setup that covers later sends
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** —
+- **Blocked by decisions:** D-25
+- **Hot files / collision group:** `apps/api/applying`
+- **Delivers:** Zero-click needs the candidate's clear permission once. Opus designs the approval: what the person agrees to in plain words, for which profiles, daily limit, minimum fit, excluded companies, and which saved answers may be used; step-up sign-in to turn on; a versioned text, so a material change asks again; one switch that stops everything at once. It stands in for the per-application Approved step (T-708) only for sends it covers, and everything the validators require still runs on each one: facts, provenance, scam and duplicate checks. A form that asks the person to certify something about this application (for example that no AI was used) is never covered. Sonnet builds the table with RLS, the API and the onboarding and settings screens. Audit every grant, change and withdrawal.
+- **Acceptance criteria:** (1) No send without a click happens for a user with no current approval, an outdated text version or a withdrawn approval (integration test at the send step) (2) Withdrawing stops queued and scheduled sends within 30 seconds, and a send already past its click is reported as sent (3) Turning it on needs step-up; turning it off does not (4) A form with a certification question about the application goes to one click whatever the approval says (5) A draft that fails provenance is never sent
+- **Tests:** Integration tests including withdraw-while-queued | Authorization matrix | Browser test of the setup and settings screens
+- **Files likely affected:** `docs/design/T-955.md`, `packages/contracts/src/**`, `packages/db/migrations/*`, `apps/api/src/**`, `apps/web/src/**`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** Consent wording and scope decide whether a send was authorised; Opus designs, Sonnet builds the forms.
+- **Unblocks:** T-956
+
+### T-956 — Click rules: automatic unless terms or law need a person
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** T-952, T-953, T-954, T-955
+- **Blocked by decisions:** D-25
+- **Hot files / collision group:** `packages/core/policy`
+- **Delivers:** Lane policy v2 (packages/core/src/policy/lane.ts, ADR-0033). One click is left only for legal and compliance reasons: terms that bar automated sending, an interactive check, a new account, a certification about this application. The other rules that lead to One-tap today change: a weak match is skipped; a reached daily limit waits for the next day; an unfamiliar or low-confidence required question is asked once, saved, and then sent; `auto_not_confirmed` becomes the T-955 approval. A user may still choose to review everything. Self-ID, work authorisation, sponsorship, criminal history and other risky questions use only an answer the user saved and confirmed. Every outcome keeps a reason in plain words. Move the state machine through `transition` for the new skip, wait and ask-once paths, bump LANE_POLICY_VERSION, and re-place open matches in batches.
+- **Acceptance criteria:** (1) Truth table: every one-click outcome names a terms, check, account or certification reason, or the user's own choice to review (2) A weak match never produces a click request (3) An application over the daily limit is sent on a later day if the job is still open and all checks pass again (4) A question answered once is not asked again for an equivalent field, and a risky question is never answered from a guess (5) Invalid input or an error still fails closed to manual
+- **Tests:** Truth table and property tests | State-machine tests | Migration test over existing matches
+- **Files likely affected:** `packages/core/src/policy/lane.ts`, `packages/contracts/src/**`, `packages/core/src/state-machine/*`, `apps/workers/src/match/*`, `docs/plan/04_ARCHITECTURE.md`
+- **Why this model:** The lane policy is an invariant carrier and this reverses its default.
+- **Unblocks:** T-957, T-969
+
+### T-957 — The extension sends from the candidate's own browser
+
+- **Model:** Opus 5.5 · **Size:** XL · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** T-956
+- **Blocked by decisions:** D-25, D-26
+- **Hot files / collision group:** `apps/extension`
+- **Delivers:** Today the extension cannot submit by design (depcruise `extension-never-submits`, Semgrep `extension-no-submit`, a bundle test). Add one submit path and keep every other one blocked. The background worker takes the next covered application from a queue, opens the form in a tab it owns, fills it with the existing plan, verifies it, asks the API for a one-use permit, and clicks once. The API issues the permit only after the SubmitGate rules pass on fresh inputs: production, the terms register, the T-955 approval, the lane, limits, the duplicate check and the kill switch. A permit names one application and one page and lasts 60 seconds. The page must not be signed in to a MyGreenhouse account. An interactive check, an unexpected page or an unclear result stops and tells the user; an unclear result is never retried. Applications wait while the browser is closed. Work happens at most one at a time, never takes focus, and pauses from the side panel. Replace the three guards with ones that allow exactly this module.
+- **Acceptance criteria:** (1) A covered fixture application is sent with no click and recorded once, also when the worker is restarted between the click and the report (2) No permit is issued outside production for a real host, and a dev, test or staging build contains no path that can submit to one (3) A replayed, expired or mismatched permit is refused and audited (4) An unclear result shows as 'check this one' and is not sent again (5) The guards fail when any other extension file reaches the submit step (6) A page signed in to MyGreenhouse is not submitted
+- **Tests:** Extension e2e on fixtures, including restart and visible-check cases | Permit API integration tests | Guard self-tests with planted violations | Bundle test per build target
+- **Files likely affected:** `docs/design/T-957.md`, `apps/extension/src/**`, `packages/ats-core/src/run/submit.ts`, `apps/api/src/**`, `.dependency-cruiser.cjs`, `.semgrep/extension-no-submit.yml`, `tools/boundaries/*`
+- **Why this model:** Unattended submission in a user's browser: the highest-consequence path in the product.
+- **Unblocks:** T-959, T-960
+
+### T-958 — Count which live forms carry a bot check, without sending anything
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** A (Apply engine)
+- **Depends on:** T-954
+- **Blocked by decisions:** D-26
+- **Hot files / collision group:** `tools/form-census`
+- **Delivers:** Nobody has published how many live forms have a check, so measure it. A tool that opens a sample of about 200 open postings per system (Greenhouse, Lever, Ashby), spread over many employers, in an ordinary browser, records which checks load and whether each is passive or interactive, and closes the page. It types nothing, uploads nothing and clicks nothing. It keeps to the crawl budget and robots.txt, and stores counts and check kinds only. It writes a JSON report that the pilot gate (T-959) reads.
+- **Acceptance criteria:** (1) The tool has no code path that types, uploads, clicks or submits (driver exposes read-only calls; test) (2) Requests that are not GETs to the application endpoint are blocked at the browser (3) The report gives, per system, the sample size, share with no check, a passive check and an interactive one, with the date (4) Tests run on fixtures only; a live run needs an explicit operator flag
+- **Tests:** Fixture run with each variant | Blocked-request test
+- **Files likely affected:** `tools/form-census/**`, `docs/runbooks/zero-click-pilot.md`
+- **Why this model:** Bounded tool; Opus review because it touches live employer pages.
+- **Unblocks:** T-959
+
+### T-959 — Pilot gate and an off switch per hiring system
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** T-957, T-958
+- **Blocked by decisions:** D-26
+- **Hot files / collision group:** `tools/auto-gate`
+- **Delivers:** No system opens to other users until it is proven on cole's own account. Extend the auto-runner gate (docs/runbooks/auto-runner-gate.md) with one record per hiring system and route: the T-958 count, 20 watched applications from cole's account only, and the watchdog's review. Success is an employer confirmation, on the page and by email, matched by the existing email-outcome linker, not our own click. A database switch per system decides who may send automatically: nobody, the owner, or everyone; everyone needs the record. After opening, compare the confirmation rate of automatic sends with sends by hand on the same system over a rolling window, and turn the system off, with an alarm and a notice to affected users, when it falls clearly below. Opus fixes the window, minimum sample and margin and writes them in the runbook.
+- **Acceptance criteria:** (1) No setting, environment value or admin action opens a system to everyone while its record is incomplete (test) (2) A wrong submit, an unclear outcome or a mishandled check resets the watched count to 0 (3) A seeded drop in confirmations turns the system off and queued applications go to one click with the reason (4) Below the minimum sample no conclusion is drawn and the system stays limited to its current audience
+- **Tests:** Gate truth table | Integration test with seeded outcomes
+- **Files likely affected:** `tools/auto-gate/*`, `docs/security/auto-runner/gate-status.json`, `docs/runbooks/zero-click-pilot.md`, `packages/db/migrations/*`, `apps/workers/src/**`, `infra/src/constructs/observability.ts`
+- **Why this model:** Decides when unattended sending is safe for other people.
+
+### T-960 — Show what was sent, what is waiting and why
+
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-957
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/applications`
+- **Delivers:** With no click there is no moment when the user sees an application go, so the app must show it. On Today and Applications: sent automatically (when, from where, what was sent, with the snapshot), waiting for your browser to open, waiting for tomorrow's limit, needs one click and the exact reason, asked once, and check this one. A daily summary notification, a pause button on every page that lists sends, and an undo window before a send that the user can set to zero.
+- **Acceptance criteria:** (1) Every automatic send can be opened to the exact answers and files that were sent (2) Each waiting or one-click item states its reason in one sentence with the next step (3) Pause stops new sends within 30 seconds from web, extension and phone web (4) Each new page and action has a parity row
+- **Tests:** Browser tests with axe | Component tests for each state
+- **Files likely affected:** `apps/web/src/**`, `packages/app-client/**`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** Screens over existing data and tested states.
+- **Unblocks:** T-978
+
+### T-961 — Search across every job
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** T-952
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/db/jobs`
+- **Delivers:** There is no way to search or browse jobs, only a matched queue. Opus designs the canonical job model (one job, many source postings, the employer's own copy wins, history kept when copies merge or split) and the search: Postgres full text plus filters for title, location with radius, remote, pay, seniority, company, source, posted date and visa sponsorship where stated; keyset paging; counts per filter; ranking that does not depend on who is asking unless they choose 'for me'. State the size at which it moves to OpenSearch (about one million live jobs) and keep the search behind one interface. Sonnet builds it with expand-only migrations.
+- **Acceptance criteria:** (1) Search returns each role once and lists every place it was posted (2) p95 under 300 ms with 500,000 live jobs and five filters on the benchmark machine (3) Closed jobs leave results within one crawl cycle of closing (4) Paging is stable while new jobs arrive (5) A job field that came from a page is escaped in every response consumer (test)
+- **Tests:** Integration tests on real Postgres | Benchmark with EXPLAIN assertions
+- **Files likely affected:** `docs/design/T-961.md`, `packages/db/src/**`, `packages/db/migrations/*`, `packages/contracts/src/**`, `apps/api/src/**`
+- **Why this model:** Opus settles the canonical model that search, matching and employer posts share; Sonnet builds the queries.
+- **Unblocks:** T-962, T-963, T-964, T-967, T-968
+
+### T-962 — Job board screens
+
+- **Model:** Sonnet 5.5 · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-961
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/jobs`
+- **Delivers:** A Jobs section: search box, filters kept in the URL, results with pay, location, age, where it was posted and whether it can be sent automatically, and a job page with the details, the company's other roles, the user's fit with reasons, and Apply, Save, Hide and Report. Apply enters the same pipeline as the queue. It works before a user has finished their profile, with a prompt for what applying still needs.
+- **Acceptance criteria:** (1) A new user can search and open a job before finishing onboarding (2) A shared URL restores the same search (3) Apply on a job already applied to, or on its duplicate, says so and does not apply again (4) Works at 390px and passes axe; parity rows added
+- **Tests:** Browser tests | Component tests
+- **Files likely affected:** `apps/web/src/**`, `packages/app-client/**`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** Screens against a finished API.
+- **Unblocks:** T-978
+
+### T-963 — Saved searches and alerts
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
+- **Depends on:** T-961
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/db/saved-search`
+- **Delivers:** Save a search, name it, and get new matches in the app, by email or by push at once, daily or weekly. New jobs are matched to saved searches as they arrive rather than by re-running every search. An option to apply automatically to new results, inside the T-955 approval and its limits.
+- **Acceptance criteria:** (1) A job is alerted at most once per user across all searches and its duplicates (2) 10,000 saved searches against 5,000 new jobs finish within one crawl cycle on the benchmark machine (3) Every alert email has a one-click unsubscribe (4) The new tables have RLS policies in the same migration
+- **Tests:** Integration tests | Benchmark
+- **Files likely affected:** `packages/db/**`, `apps/workers/src/**`, `apps/api/src/**`, `apps/web/src/**`
+- **Why this model:** Known pattern; Opus review for the RLS tables and the automatic option.
+
+### T-964 — Public job and company pages
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
+- **Depends on:** T-961
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/public`
+- **Delivers:** Pages anyone can open without an account, which is how people and employers find the board. Until a lawyer clears more, a crawled job shows facts, a short summary we write from the facts, and a link to the original, never the full description; a job the employer posted or claimed shows in full. Structured JobPosting data goes only on jobs the employer posted or claimed. Closed jobs say closed. A company page lists its open roles and carries 'Is this your company?'. Opus sets the indexing, caching, scraping-limit and takedown rules, using the existing takedown runbook.
+- **Acceptance criteria:** (1) A crawled job's full description never appears in public HTML, structured data or API output (test) (2) Public pages read through a role that can see no user table (3) A takedown request hides a job or company from pages, search and the sitemap within one hour (4) A closed job is out of the sitemap and marked closed
+- **Tests:** Browser tests signed out | Database role test
+- **Files likely affected:** `docs/design/T-964.md`, `apps/web/src/app/**`, `apps/api/src/**`, `docs/runbooks/site-takedown.md`
+- **Why this model:** First signed-out surface over the catalogue; Opus sets exposure rules, Sonnet builds pages.
+
+### T-965 — Employer accounts, kept apart from candidate data
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** —
+- **Blocked by decisions:** D-27
+- **Hot files / collision group:** `apps/employer`
+- **Delivers:** The employer product starts here (ADR-0035): a separate app `apps/employer`, its own sign-in audience and session, employer organisations with owner, recruiter and viewer roles, invitations, and a database role with no grant on any candidate table. Employer tables carry RLS by organisation. Anything an employer sees about a candidate is a separate shared copy made by the candidate's own action (T-969, T-977), never a view over their account. Extend the threat model and abuse cases: fake employers harvesting resumes, a current employer looking for its own staff, cross-organisation reads, a person who is both candidate and recruiter. Boundary rule: `apps/employer` may not import candidate modules.
+- **Acceptance criteria:** (1) The employer database role gets permission denied on every candidate table (catalogue test that fails when a new table is added without a decision) (2) An employer token is refused on every candidate route and the reverse (matrix over all routes) (3) A member of one organisation cannot read or guess at another's rows (4) One person can be a candidate and a recruiter with no link between the two visible to an employer (5) Every employer read of candidate-shared data is audited
+- **Tests:** Role and RLS catalogue tests | Authorization matrix over the new audience | Boundary self-test
+- **Files likely affected:** `docs/design/T-965.md`, `apps/employer/**`, `packages/contracts/src/route.ts`, `packages/db/migrations/*`, `apps/api/src/auth/*`, `docs/security/register/*`, `.dependency-cruiser.cjs`
+- **Why this model:** A new trust boundary next to the most sensitive data in the product.
+- **Unblocks:** T-966, T-975
+
+### T-966 — Verify that an employer is who it says
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** T-965
+- **Blocked by decisions:** D-27
+- **Hot files / collision group:** `apps/api/employer`
+- **Delivers:** Self-serve verification before an organisation can publish a job or receive an application: a work email on the company's domain, control of that domain by DNS record or a file on the site, and a live job or business record. Free-mail, look-alike and newly registered domains, and domains already claimed, go to a person in admin. Two people claiming one company is a dispute, not first come first served. Verification lapses when the domain check stops passing.
+- **Acceptance criteria:** (1) An unverified organisation can draft but not publish, receive or invite (test at the API) (2) A look-alike of a known company's domain goes to manual review (3) A second claim on a verified company opens a dispute and changes nothing (4) When verification lapses, published jobs stop taking applications and candidates with open ones are told
+- **Tests:** Truth table for the review rules | Integration tests with a fake resolver
+- **Files likely affected:** `docs/design/T-966.md`, `apps/api/src/**`, `apps/employer/**`, `apps/admin/src/**`, `packages/db/migrations/*`
+- **Why this model:** Opus sets the fraud rules; Sonnet builds the checks and screens.
+- **Unblocks:** T-967, T-968
+
+### T-967 — Employers claim or link the jobs they already have
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-951, T-961, T-966
+- **Blocked by decisions:** D-27
+- **Hot files / collision group:** `apps/employer/jobs`
+- **Delivers:** A verified employer claims the listings we already crawled for its domain, or pastes a careers page, board link or feed file. We show what we found and it picks which jobs to list. It gives recorded permission to read and show them, with the exact text, person and time, and can withdraw it. Claimed jobs refresh on a faster schedule and become the main copy of the role. Linking gives us the job, not a way to deliver an application, so the flow ends with one question: receive applications in the app, by email, or in your hiring system. Until it is answered, sending stays as it was for that site.
+- **Acceptance criteria:** (1) Pasting a supported board link lists its jobs in under a minute (2) Only jobs on a domain the organisation verified, or a board that links to or from it, can be claimed (3) Withdrawing permission returns the jobs to the crawled rules, including the short public form (4) A linked job is not marked zero-click until a delivery choice is made (5) The page fetch passes the existing URL safety checks
+- **Tests:** Integration tests with recorded boards | Browser test of the claim flow
+- **Files likely affected:** `apps/employer/**`, `apps/api/src/**`, `packages/sources/src/registry/*`, `packages/db/migrations/*`
+- **Why this model:** Reuses the page reader from T-951; Opus review for ownership rules and URL fetching.
+- **Unblocks:** T-974, T-978
+
+### T-968 — Create a job and its application in the app
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-961, T-966
+- **Blocked by decisions:** D-27
+- **Hot files / collision group:** `apps/employer/builder`
+- **Delivers:** An employer writes a job (title, description, location, remote policy, pay range, closing date) and builds its application form. Questions come first from the Question Intent Library, so candidates' saved answers fit exactly; custom ones can be short or long text, choice, number, date or file, required or optional. Pay range is required. Salary history, date of birth, health and early criminal-history questions are blocked or flagged by place. Voluntary self-ID questions are a fixed block the employer cannot edit and the hiring team never sees by person. Preview as a candidate, close and reopen, and versions: editing a live form never changes an application already sent. Opus designs the form schema (it should be the existing `FormSchema`) and the blocked-question rules; a lawyer's review of that list is noted as open.
+- **Acceptance criteria:** (1) A form made only of library questions is filled for a complete profile with no question asked (2) A blocked question cannot be published, also when reworded as custom text that the intent matcher recognises (3) Editing a published form creates a version, and earlier applications still show the one they answered (4) A job cannot be published without a pay range (5) The scam checks run on employer-written jobs before they are listed
+- **Tests:** Schema property tests | Blocked-question table | Browser test: build, preview, publish
+- **Files likely affected:** `docs/design/T-968.md`, `apps/employer/**`, `packages/contracts/src/**`, `packages/core/src/**`, `packages/db/migrations/*`
+- **Why this model:** Opus designs the schema shared with the apply engine and the blocked list; Sonnet builds the screens.
+- **Unblocks:** T-969
+
+### T-969 — Send applications to employers inside the app
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** A (Apply engine)
+- **Depends on:** T-956, T-968
+- **Blocked by decisions:** D-25, D-27
+- **Hot files / collision group:** `packages/core/delivery`
+- **Delivers:** The most reliable zero-click route: no outside form at all. An in-app job goes to automatic when the T-955 approval covers it and required answers exist. Sending creates a frozen copy of exactly what the candidate shares (answers, resume file, cover text) that belongs to the employer's organisation, plus a receipt for the candidate. Self-ID answers go to a separate store that only aggregate reports read. The candidate can withdraw: the employer keeps the fact of the application and loses access to the content, subject to the retention rule Opus writes with the legal question noted. The employer never learns fit score, other applications, automatic or manual sending rules, or inbox contents.
+- **Acceptance criteria:** (1) One application gives exactly one employer copy and one receipt, also under retries (2) No employer response or export contains a self-ID answer, fit score or anything about another employer (schema test plus planted values) (3) The state moves only through `transition` (4) After withdrawal the employer's next read of the content is refused (5) Outside production an application can be sent only to a test organisation
+- **Tests:** Integration tests including retries and withdrawal | Leak test with planted values
+- **Files likely affected:** `docs/design/T-969.md`, `packages/core/src/**`, `packages/db/migrations/*`, `apps/api/src/**`, `apps/workers/src/**`, `docs/security/data-classification.md`
+- **Why this model:** First path that hands candidate data to another party.
+- **Unblocks:** T-970, T-974
+
+### T-970 — Applicant inbox for employers
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-969
+- **Blocked by decisions:** D-27
+- **Hot files / collision group:** `apps/employer/inbox`
+- **Delivers:** A list per job with stages new, reviewing, interview, offer and rejected, the application as sent, notes, team mentions, bulk stage changes, templated messages and filters on facts the candidate gave. No score or ranking (open choice, doc 17). A stage change appears in the candidate's tracker through the state machine, and a rejection waits a short, cancellable time. Verified employers can instead have new applications sent to one address on their domain, as a notice with a sign-in link.
+- **Acceptance criteria:** (1) A stage change shows in the candidate's tracker once, with the employer as its source (2) A viewer role cannot change a stage or message a candidate (3) Files open through short-lived links, are served as downloads or sandboxed previews, and every view is audited (4) A notice email holds the job and the candidate's name only, never answers or files (5) No filter or sort uses a protected characteristic or a model's score
+- **Tests:** Authorization tests per role | Browser test of the inbox | Email content test
+- **Files likely affected:** `apps/employer/**`, `apps/api/src/**`, `packages/core/src/state-machine/*`, `apps/workers/src/**`
+- **Why this model:** Standard inbox screens; Opus review for file access and the state-machine edge.
+- **Unblocks:** T-976, T-977, T-978
+
+### T-971 — A crawler that finds new job sources
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** T-950, T-951
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/source-finder`
+- **Delivers:** A separate lane whose only output is candidate sources, never jobs. Three finders: Common Crawl's public URL index for known hiring-system addresses, careers links from company homepages and company lists, and unknown addresses seen in postings, user submissions and employer sign-ups. A checker then confirms each candidate is live, has jobs, is not already known under another address and has a readable robots.txt before it joins the source list, with where it was found. It reports new sources per week, dead share and which finder they came from. Opus designs the finders' budgets, the identity rule for a source, and how much of a web index to read per run.
+- **Acceptance criteria:** (1) Given a recorded index page, it proposes each board once, whatever address form it appears in (2) A candidate with no jobs or a forbidden host never reaches the crawl lanes (3) A finder run is bounded in bytes, requests and time, and resumes where it stopped (4) The weekly report shows sources added, rejected with reasons, and gone dead
+- **Tests:** Recorded index and homepage fixtures | Integration test from finder to first crawl
+- **Files likely affected:** `docs/design/T-971.md`, `apps/workers/src/source-finder/*`, `packages/sources/src/registry/*`, `packages/db/migrations/*`, `docs/policies/crawler-policy.md`
+- **Why this model:** Opus sets the budgets and identity rule; Sonnet writes the finders.
+- **Unblocks:** T-972
+
+### T-972 — Read jobs from company websites
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** MEDIUM · **Lane:** D (Data & discovery)
+- **Depends on:** T-950, T-971
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/sources/sites`
+- **Delivers:** Company sites that carry JobPosting markup: find the job pages through the sitemap and careers page, read the markup, detect closings, one budget per site. For sites with no markup, a reader learned once per site: a model proposes selectors from saved pages through the LLM gateway, a check against several of the site's own pages accepts or rejects them, and after that the reader runs with no model. A reader whose output changes shape is paused, not trusted.
+- **Acceptance criteria:** (1) On recorded sites with markup, every open job is found and a removed one closes (2) A learned reader runs without a model call after it is accepted (3) Page text cannot change the reader's instructions or reach a tool (prompt-injection fixture) (4) A site redesign pauses the reader instead of closing all its jobs
+- **Tests:** Recorded site fixtures | Replay-mode gateway tests | Injection fixture
+- **Files likely affected:** `packages/sources/src/sites/*`, `packages/llm-gateway/src/routes/*`, `apps/workers/src/discovery/*`
+- **Why this model:** Bounded by recorded fixtures; Opus review because hostile pages reach a model.
+
+### T-973 — More hiring systems, each after its terms are read
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** MEDIUM · **Lane:** D (Data & discovery)
+- **Depends on:** T-950
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/sources/ats`
+- **Delivers:** Readers for Workday (listings only), Personio, JazzHR, BambooHR, Teamtailor and iCIMS. For each: read the terms and robots.txt first and write the licence note ADR-0010 asks for; build the reader only when the note allows it; otherwise record why not and leave it out. Workday is first because it holds the most jobs, and applying there stays with the person. One pull request per system.
+- **Acceptance criteria:** (1) No reader is enabled without a note that names the terms URL and the date read (lint) (2) Each enabled reader passes the shared connector contract tests on recorded responses (3) Workday jobs never resolve to automatic sending (4) A system whose terms bar reading has a note and no code
+- **Tests:** Connector contract tests per system | Note lint
+- **Files likely affected:** `packages/sources/src/ats/*`, `docs/policies/crawler-policy.md`
+- **Why this model:** Same shape as six existing connectors; Opus reviews each terms note.
+
+### T-974 — Deliver applications into an employer's own hiring system
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** A (Apply engine)
+- **Depends on:** T-967, T-969
+- **Blocked by decisions:** D-27
+- **Hot files / collision group:** `packages/ats-connect`
+- **Delivers:** A verified employer authorises its Greenhouse account first, then Lever and Ashby, so applications arrive in its system with no form to fill. Opus designs one connection interface from each vendor's current API documentation: how the credential is granted and its narrowest scope, job and question sync, sending an application, the receipt, and what happens when a connection breaks. Credentials are encrypted per organisation and readable only by the delivery worker. A partner agreement a vendor requires is a step for cole and is listed in the runbook, not worked around.
+- **Acceptance criteria:** (1) A sent application stores the vendor's receipt id, and a retry does not create a second one (2) A revoked or failing credential moves waiting applications to the employer's other choice or to one click, and tells the employer (3) No route or log returns a credential (4) Tests use recorded responses and a sandbox account, never a real employer
+- **Tests:** Contract tests on recorded responses | Retry and revocation tests
+- **Files likely affected:** `docs/design/T-974.md`, `packages/ats-connect/**`, `apps/api/src/**`, `apps/workers/src/**`, `docs/runbooks/employer-connections.md`
+- **Why this model:** Opus designs the credential and exactly-once rules; Sonnet builds each vendor.
+
+### T-975 — Candidates choose if employers can find them
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** MEDIUM · **Lane:** S (Security)
+- **Depends on:** T-965
+- **Blocked by decisions:** D-28
+- **Hot files / collision group:** `packages/core/visibility`
+- **Delivers:** Off by default. A candidate who opts in picks which facts to share and stays anonymous until they accept an invitation. It ends after 60 days unless renewed. Current and past employers are blocked, with a plain warning that this lowers the risk and cannot remove it. Opus designs the shared copy (role, level, skills, region, active this month), how small groups are protected so a person cannot be worked out from filters, and how a change or withdrawal reaches every copy. Employers never see where someone applied, how often, results, inbox data or self-ID.
+- **Acceptance criteria:** (1) A user who has not opted in is absent from the employer database copy, not just hidden by a filter (2) Withdrawal or expiry removes the shared copy within one minute (3) A filter result smaller than the minimum group size shows no profiles (4) A blocked employer's members, on any verified domain of it, get no result for that person
+- **Tests:** Integration tests for opt-in, expiry and withdrawal | Re-identification tests on a seeded population
+- **Files likely affected:** `docs/design/T-975.md`, `packages/core/src/visibility/*`, `packages/db/migrations/*`, `apps/web/src/**`
+- **Why this model:** Exposing a job search can cost someone their job; Opus designs the privacy rules.
+- **Unblocks:** T-976, T-977
+
+### T-976 — Virtual job fairs
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** XL · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
+- **Depends on:** T-970, T-975
+- **Blocked by decisions:** D-28
+- **Hot files / collision group:** `apps/employer/fairs`
+- **Delivers:** A first fair of one role type, 10 to 15 employers and 150 to 300 candidates. Before: employer booths with open roles and pay, registration, mutual matching and booked one-to-one slots. During: a live queue, 8 to 10 minute video calls and recruiter notes. After: a follow-up list of people who agreed to share, and interviews in the tracker. Buy the video behind an adapter and check current prices and data terms; build the event, queue and consent parts. Registering shares nothing: each candidate shares with each employer by their own action. Opus designs the queue, no-show handling and the video boundary; recording is off.
+- **Acceptance criteria:** (1) A full simulated fair (12 employers, 200 candidates) finishes with no double booking and no one stuck in a queue (2) An employer sees a candidate's name and resume only after that candidate shared with it (3) If video fails, both people keep their place and can rejoin (4) Everything works with a keyboard and a screen reader, and captions are offered
+- **Tests:** Queue simulation | Browser test with a fake video provider
+- **Files likely affected:** `docs/design/T-976.md`, `apps/employer/**`, `apps/web/src/**`, `apps/api/src/**`, `packages/db/migrations/*`
+- **Why this model:** Opus designs the live queue and sharing rules; Sonnet builds the screens.
+
+### T-977 — Employers search for people who are looking
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
+- **Depends on:** T-970, T-975
+- **Blocked by decisions:** D-28
+- **Hot files / collision group:** `apps/employer/search`
+- **Delivers:** Verified employers with a live job filter opted-in, anonymous candidates by role, level, skills, region and work preference, and invite them to that job. The candidate sees who is asking, the job and the pay, and accepts, declines or blocks. Only an acceptance reveals who they are. Daily invitation limits, templates that must name the job and pay, reports, and a stop on employers with high decline or report rates. Filters only, no fit score or ranking by a model, until a lawyer has covered the hiring-algorithm laws.
+- **Acceptance criteria:** (1) An employer without verification and a live job gets no results (2) Nothing that identifies a candidate is in any response before they accept (planted-value test) (3) Over-limit or reported employers are stopped automatically and reviewed (4) Result order does not depend on a protected characteristic or a model score, and the page says how it is ordered
+- **Tests:** Leak test | Limit and stop tests | Browser test of invite and accept
+- **Files likely affected:** `docs/design/T-977.md`, `apps/employer/**`, `apps/web/src/**`, `apps/api/src/**`
+- **Why this model:** Opus sets the exposure and abuse rules; Sonnet builds search and invitations.
+
+### T-978 — System tests for the job board, zero-click and employer journeys
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** HIGH · **Lane:** P (Platform)
+- **Depends on:** T-960, T-962, T-967, T-970
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `tools/system-test`
+- **Delivers:** Extend the full-stack system test (T-728, T-810) with fixtures only. Journeys: search, open and apply; a zero-click send through the extension with an invisible check, then with a visible one; approval withdrawn while sends wait; an employer signs up, verifies, claims a job, builds another, receives an application and rejects it, and the candidate sees each step; an employer from another organisation tries to read it.
+- **Acceptance criteria:** (1) Each journey passes in CI against the fixtures with no call to a real employer (2) The visible-check journey ends in needs_you with no action on the check (3) The cross-organisation read is refused and audited (4) A planted failure in each journey turns the suite red
+- **Tests:** The journeys
+- **Files likely affected:** `tools/system-test/**`, `fixtures/ats/**`
+- **Why this model:** Needs judgement about what to assert across every boundary; same reason T-728 was Opus.
