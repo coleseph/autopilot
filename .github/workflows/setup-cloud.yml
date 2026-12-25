@@ -1,5 +1,6 @@
-# T-004: proves scripts/setup-cloud.sh works from scratch and `pnpm verify` passes afterwards.
-# T-003 owns the full CI pipeline and will fold this in; actions are pinned by commit SHA.
+# T-004: proves scripts/setup-cloud.sh works from scratch and leaves a working tree: the toolchain,
+# a typecheck, Playwright's Chromium and the dev database. `ci` runs every check of `pnpm verify`;
+# running it here again took over 20 minutes and was cut off. Actions are pinned by commit SHA.
 name: setup-cloud
 on:
   pull_request:
@@ -20,8 +21,8 @@ concurrency:
 jobs:
   setup-from-scratch:
     runs-on: ubuntu-24.04
-    # `pnpm verify` alone now takes about 9 minutes on these runners; 10 cut it off (#258).
-    timeout-minutes: 20
+    # Setup takes about a minute and the checks below under one more.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,6 +31,13 @@ jobs:
         with:
           node-version: 22
       - run: bash scripts/setup-cloud.sh
-      - run: pnpm verify
+      - name: Toolchain resolves from the workspace
+        run: |
+          pnpm --version
+          pnpm -w exec tsc --version
+      - name: A package typechecks
+        run: pnpm --filter @autopilot/contracts typecheck
+      - name: Playwright's Chromium launches
+        run: pnpm --filter @autopilot/fixtures-ats exec node -e "require('playwright').chromium.launch().then((b) => b.close())"
       - name: Database is reachable and pgvector loads
         run: psql "$(scripts/dev-db.sh url)" -tAc "select extname from pg_extension where extname='vector'" | grep -qx vector

@@ -75,4 +75,6 @@ export const SCREENS = [
     ready: 'self-id-ready',
   },
   { screen: 'voice', route: '/more/answers/voice', scenario: 'voice.basic', ready: 'voice-ready' },
+  { screen: 'today', route: '/today', scenario: 'today.basic', ready: 'today-ready' },
+  { screen: 'today', route: '/today', scenario: 'today.empty', ready: 'today-ready' },
 ] as const;

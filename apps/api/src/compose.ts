@@ -50,6 +50,7 @@ import { CompositionError, type ApiClients, type Ctx, type Keys } from './compos
 import {
   createDbAuditSink,
   createDbExtensionVersionGate,
+  createDbMobileVersionGate,
   createDbFloorGate,
   createDbIdentityStore,
   createDbDeviceStore,
@@ -220,6 +221,7 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
     // reads them, fail closed.
     floors: createDbFloorGate(ctx.data),
     extensionVersion: createDbExtensionVersionGate(ctx.data),
+    mobileVersion: createDbMobileVersionGate(ctx.data),
     secrets: {
       grantKey: cfg.AUTH_GRANT_KEY,
       csrfKey: cfg.AUTH_CSRF_KEY,

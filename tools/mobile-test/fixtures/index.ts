@@ -4,6 +4,7 @@ import { EXPERIENCE_SCENARIOS } from './experience.js';
 import { INBOX_SCENARIOS } from './inbox.js';
 import { INSIGHT_SCENARIOS } from './insights.js';
 import { INTERVIEW_SCENARIOS } from './interviews.js';
+import { TODAY_SCENARIOS } from './today.js';
 
 export const ALL_SCENARIOS = [
   ...INSIGHT_SCENARIOS,
@@ -11,4 +12,5 @@ export const ALL_SCENARIOS = [
   ...INBOX_SCENARIOS,
   ...INTERVIEW_SCENARIOS,
   ...ANSWERS_SCENARIOS,
+  ...TODAY_SCENARIOS,
 ] as const;
