@@ -4,9 +4,7 @@
  * new component cannot skip it.
  */
 /* eslint-disable max-lines-per-function -- one describe per theme, a case per component */
-import { render, screen, userEvent } from '@testing-library/react-native';
-import type { ReactElement } from 'react';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { screen, userEvent } from '@testing-library/react-native';
 import { hitSlopFor, minTarget } from './accessibility';
 import { BUTTON_SM_HEIGHT, Button, ICON_BUTTON_BOX, IconButton } from './button';
 import { CloseIcon } from './icons';
@@ -14,51 +12,7 @@ import { Cluster, Grid, Page, PageHeader, Section, Stack, gridColumns } from './
 import { EmptyState, ErrorState, LoadingState, Skeleton } from './states';
 import { Badge, Card } from './surfaces';
 import { Text } from './text';
-import { ThemeProvider } from './theme';
-
-const metrics = {
-  frame: { x: 0, y: 0, width: 390, height: 844 },
-  insets: { top: 47, left: 0, right: 0, bottom: 34 },
-};
-
-async function show(ui: ReactElement, preference: 'light' | 'dark' = 'light') {
-  await render(
-    <SafeAreaProvider initialMetrics={metrics}>
-      <ThemeProvider preference={preference}>{ui}</ThemeProvider>
-    </SafeAreaProvider>,
-  );
-}
-
-interface HostNode {
-  type: string;
-  props: Record<string, unknown>;
-  children: (HostNode | string)[];
-}
-
-const textOf = (n: HostNode | string): string =>
-  typeof n === 'string' ? n : n.children.map(textOf).join('');
-
-/** Every host element that can be pressed or toggled. */
-function controls(node: HostNode, out: HostNode[] = []): HostNode[] {
-  if (typeof node.props.onClick === 'function' || typeof node.props.onValueChange === 'function')
-    out.push(node);
-  for (const c of node.children) if (typeof c !== 'string') controls(c, out);
-  return out;
-}
-
-const find = (n: HostNode, test: (n: HostNode) => boolean): boolean =>
-  test(n) || n.children.some((c) => typeof c !== 'string' && find(c, test));
-
-function expectAccessible(): void {
-  const list = controls(screen.root as unknown as HostNode);
-  for (const c of list) {
-    const role = c.props.accessibilityRole ?? c.props.role;
-    const label = c.props.accessibilityLabel;
-    const name = (typeof label === 'string' ? label.trim() : '') || textOf(c).trim();
-    expect([role !== undefined && role !== '', name.length > 0]).toEqual([true, true]);
-    expect(c.props.accessibilityState).toBeDefined();
-  }
-}
+import { expectAccessible, find, show, textOf, type HostNode } from './test-support';
 
 describe.each(['light', 'dark'] as const)('T-907 components in the %s theme', (theme) => {
   it('Button exposes role, name and state, and fires on press', async () => {
