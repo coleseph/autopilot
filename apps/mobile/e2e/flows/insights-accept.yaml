@@ -1,0 +1,38 @@
+# Insights, the accept path (T-929, layer L4): "I will do this" asks first, only the confirmation sends, and the fake API recorded exactly one accept call.
+# Run with the `insights.accept` scenario (tools/mobile-test/flows/run-android.sh picks it).
+appId: com.autopilotjobs.app.e2e
+---
+- runFlow: setup.yaml
+- assertVisible:
+    id: home-title
+- tapOn:
+    id: home-insights-link
+- extendedWaitUntil:
+    visible:
+      id: insights-card-0
+    timeout: 10000
+- tapOn:
+    id: insights-accept-0
+- extendedWaitUntil:
+    visible:
+      id: insights-confirm-accept
+    timeout: 10000
+- runScript:
+    file: ../scripts/assert-calls.js
+    env:
+      CONTROL: ${CONTROL}
+      CONTRACT: insights.accept
+      COUNT: '0'
+- tapOn:
+    id: insights-confirm-accept
+- extendedWaitUntil:
+    visible:
+      id: insights-notice
+    timeout: 10000
+- runScript:
+    file: ../scripts/assert-calls.js
+    env:
+      CONTROL: ${CONTROL}
+      CONTRACT: insights.accept
+      COUNT: '1'
+- runFlow: teardown.yaml

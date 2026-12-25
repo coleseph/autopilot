@@ -1,0 +1,6 @@
+{
+  "Insights": {
+    "screen": "apps/mobile/src/insights/InsightsScreen.tsx",
+    "test": "apps/mobile/src/insights/InsightsScreen.test.tsx"
+  }
+}

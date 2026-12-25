@@ -5,7 +5,7 @@
  * (`metro.config.cjs`; `release-bundle.e2e.test.ts` proves it).
  */
 import { getRandomBytes } from 'expo-crypto';
-import { run, type Call, type Transport } from '@autopilot/app-client';
+import type { Transport } from '@autopilot/app-client';
 
 export const FAKE_BEARER = 'Bearer fake.018f0000-0000-7000-8000-0000000000a1';
 
@@ -22,8 +22,3 @@ export function fakeTransport(apiOrigin: string): Transport {
     randomBytes: (n) => getRandomBytes(n),
   };
 }
-
-export const fakeCall =
-  (apiOrigin: string): Call =>
-  (fn) =>
-    run(fakeTransport(apiOrigin), fn);
