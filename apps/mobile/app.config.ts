@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
+import { withE2eCleartext } from './plugins/e2e-cleartext.ts';
 import { releaseFromEnv } from './src/config/release.ts';
 import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
 
@@ -51,6 +52,8 @@ const config: ExpoConfig = {
         android: { minSdkVersion: ANDROID_MIN_SDK, usesCleartextTraffic: false },
       },
     ],
+    // The e2e debug APK alone may use plain http, to 10.0.2.2 and localhost only (T-908).
+    ...(v.variant === 'e2e' ? [withE2eCleartext as unknown as string] : []),
   ],
   experiments: { typedRoutes: true },
   extra: { variant: v.variant, apiOrigin: v.apiOrigin, webOrigin: v.webOrigin },

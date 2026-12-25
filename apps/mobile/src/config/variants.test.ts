@@ -157,4 +157,31 @@ describe('build variants (T-903)', () => {
       resolveVariant({ APP_VARIANT: 'prod', API_ORIGIN: 'http://10.0.2.2:4310' }),
     ).toThrow(/https/u);
   });
+
+  it('T-908: the e2e build runs against the host machine only; every other variant still needs https', () => {
+    const host = {
+      variant: 'e2e',
+      apiOrigin: 'http://10.0.2.2:4310',
+      webOrigin: 'http://localhost:4310',
+    };
+    expect(readRuntimeConfig(host)).toEqual(host);
+    for (const bad of [
+      'http://api.example.test',
+      'https://api.example.test',
+      'http://10.0.2.3:4310',
+    ]) {
+      expect(() => readRuntimeConfig({ ...host, apiOrigin: bad })).toThrow(
+        /not on the host machine/u,
+      );
+      expect(() => readRuntimeConfig({ ...host, webOrigin: bad })).toThrow(
+        /not on the host machine/u,
+      );
+    }
+    const prod = {
+      variant: 'prod',
+      apiOrigin: 'http://10.0.2.2:4310',
+      webOrigin: 'https://app.example.test',
+    };
+    expect(() => readRuntimeConfig(prod)).toThrow(/not https/u);
+  });
 });

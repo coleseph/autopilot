@@ -75,6 +75,19 @@ export function normaliseOrigin(raw: string, allowHttp: boolean, what = 'API ori
  */
 export const E2E_HOSTS = ['127.0.0.1', 'localhost', '10.0.2.2'] as const;
 
+/** True for an origin the e2e variant may use: on the host machine only, http or https. */
+export function isE2eOrigin(origin: string): boolean {
+  try {
+    const u = new URL(origin);
+    return (
+      (u.protocol === 'http:' || u.protocol === 'https:') &&
+      (E2E_HOSTS as readonly string[]).includes(u.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 function e2eOrigin(origin: string | undefined, key: string, what: string): string {
   if (origin === undefined || origin === '')
     throw new VariantConfigError(`${key} is required for the e2e variant`);
