@@ -113,7 +113,7 @@ async function start(
   userId: string,
   pairingId: string,
   clientChallenge: string,
-): Promise<{ url: string }> {
+): Promise<{ url: string; state: string }> {
   const { store, appOrigin } = ctx.deps;
   const state = `m.${b64url(randomBytes(24))}`;
   const ticket = b64url(randomBytes(24));
@@ -127,7 +127,7 @@ async function start(
   await store.set(stateKey(state), JSON.stringify(rec), STATE_TTL_S);
   await store.set(ticketKey(ticket), state, TICKET_TTL_S);
   await audit(ctx, userId, 'inbox.gmail_connect_started', 'client_mobile');
-  return { url: `${appOrigin}/m/gmail-start?t=${ticket}` };
+  return { url: `${appOrigin}/m/gmail-start?t=${ticket}`, state };
 }
 
 /** Step 2: the web server trades the ticket (once) for Google's URL and the flow cookie. */

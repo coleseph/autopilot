@@ -48,6 +48,17 @@ describe('expo-web-browser adapter', () => {
     expect(calls).toEqual([['https://app.example/m/pair#x', 'https://app.example/m/callback']]);
   });
 
+  it('T-926: an ephemeral session asks the system for no shared cookies, and no option asks for none', async () => {
+    const options: unknown[] = [];
+    const browser = expoBrowser((_url, _ret, opts) => {
+      options.push(opts);
+      return Promise.resolve({ type: 'cancel' } as never);
+    });
+    await browser.openAuthSession('https://a.example/', 'https://a.example/r', { ephemeral: true });
+    await browser.openAuthSession('https://a.example/', 'https://a.example/r');
+    expect(options).toEqual([{ preferEphemeralSession: true }, undefined]);
+  });
+
   it.each(['cancel', 'dismiss', 'locked', 'opened'] as const)(
     'treats a %s ending as the user going back',
     async (type) => {
