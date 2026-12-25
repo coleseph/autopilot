@@ -100,6 +100,17 @@ export function compareExtensionVersions(a: string, b: string): number {
 }
 
 /**
+ * True when `current` is below `minimum`, by the same grammar the minimum-version switches accept
+ * (EXTENSION_VERSION_RE, written by `ops:switch`). Either one unreadable gives false: the phone
+ * never locks itself out on a value it cannot read, and the server's 426 stays the real gate (T-914).
+ */
+export function isBelowMinimum(current: string, minimum: string | null): boolean {
+  if (minimum === null) return false;
+  if (!EXTENSION_VERSION_RE.test(current) || !EXTENSION_VERSION_RE.test(minimum)) return false;
+  return compareExtensionVersions(current, minimum) < 0;
+}
+
+/**
  * Headers the phone app sends on every API call: its own build version and its platform (T-914).
  * The server refuses a phone build below the minimum an operator set for that platform
  * (`mobile.min_version.<platform>`), with 426 `upgrade_required`. Like the extension's, this is the

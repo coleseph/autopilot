@@ -3,10 +3,14 @@ import { Linking } from 'react-native';
 import { getRandomBytes } from 'expo-crypto';
 import { Stack, usePathname, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import Constants from 'expo-constants';
 import { installE2eIfBuilt } from '../config/e2e-hook';
+import { readStoreUrl } from '../config/runtime';
+import { useUpdateRequired } from '../data/update-required';
 import { PrivacyCover } from '../security/privacy-cover';
 import { AppData, useSignedIn } from '../shell/app-data';
 import { appSource } from '../shell/app-source';
+import { UpdateRequiredScreen } from '../shell/update-required-screen';
 import { appTelemetry, globalErrorUtils, setCurrentScreen } from '../telemetry';
 
 installE2eIfBuilt();
@@ -48,6 +52,19 @@ function RootStack() {
   );
 }
 
+/** Once the server refuses this build (426), the update page replaces the whole app (T-914). */
+function GatedStack() {
+  const updateRequired = useUpdateRequired();
+  if (updateRequired)
+    return (
+      <UpdateRequiredScreen
+        storeUrl={readStoreUrl(Constants.expoConfig?.extra)}
+        openLink={openLink}
+      />
+    );
+  return <RootStack />;
+}
+
 /**
  * Root layout (T-903): the stack under the app-switcher cover (T-911 R4) and the one data layer
  * (T-912 part 4). Events are sent once a session exists: the session mount calls
@@ -61,7 +78,7 @@ export default function RootLayout() {
       <TelemetryTracker />
       <StatusBar style="auto" />
       <AppData source={source} screen={screen} openLink={openLink} randomBytes={getRandomBytes}>
-        <RootStack />
+        <GatedStack />
       </AppData>
     </PrivacyCover>
   );
