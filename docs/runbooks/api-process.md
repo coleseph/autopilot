@@ -51,7 +51,10 @@ Optional everywhere, all-or-nothing groups (a partly set group fails naming the 
 - Gmail: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GMAIL_REDIRECT_URI`,
   `GMAIL_PUSH_AUDIENCE`, `GMAIL_PUSH_SERVICE_ACCOUNT`, `GMAIL_PUSH_SUBSCRIPTION`, plus
   `KMS_CREDENTIALS_KEY_ID` on AWS KMS. Unset: Gmail status reads "not connected" and
-  connecting answers 503.
+  connecting answers 503. `GMAIL_MOBILE_CONNECT=on` (not part of the group) opens the phone's
+  Gmail connect (T-926). Leave it off until a released app build claims `/m/gmail-return`: the
+  one-time return nonce reaches the app only through that link. Needs the `/.well-known` files
+  (`MOBILE_REDIRECT_URIS`, team id and fingerprint) to be on.
 - Stripe: `STRIPE_SECRET_KEY` (live keys only in prod), `STRIPE_WEBHOOK_SECRETS`
   (comma-separated, current first). Unset: checkout and portal answer 503.
 

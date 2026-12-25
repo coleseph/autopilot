@@ -38,6 +38,7 @@ describe('T-902 association routes', () => {
     const ios = (await aasa.GET().json()) as { applinks: { details: { components: object[] }[] } };
     expect(ios.applinks.details[0]?.components).toEqual([
       { '/': '/m/callback', comment: 'Return to the app after a hand-off' },
+      { '/': '/m/gmail-return', comment: 'Return to the app after a hand-off' },
     ]);
     const android = (await assetlinks.GET().json()) as {
       target: { sha256_cert_fingerprints: string[] };
