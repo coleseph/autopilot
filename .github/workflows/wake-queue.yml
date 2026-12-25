@@ -1,0 +1,32 @@
+name: wake-queue
+# T-809: the last job of the runs that the merge queue starts or re-runs. GitHub sends no event when a
+# run of the workflow token ends, so the queue would hear of it only when another run ended, or from
+# its schedule, which GitHub can delay for hours. It may start a workflow, though. The queue
+# gets the id of the run that called this, and waits for its end.
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # start merge-queue.yml
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: api.github.com:443
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        # Not waking the queue says nothing about the tests, so it must not turn their run red: it warns,
+        # and the next run that ends, or the schedule, starts the queue.
+        run: |
+          for pause in 5 20 0; do
+            if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/merge-queue.yml/dispatches" \
+              -f ref=main -f "inputs[run]=$GITHUB_RUN_ID"; then exit 0; fi
+            sleep "$pause"
+          done
+          echo "::warning::the merge queue was not started"
