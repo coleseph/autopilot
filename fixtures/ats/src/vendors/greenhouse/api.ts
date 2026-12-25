@@ -59,6 +59,44 @@ function question(f: FieldDef): GhQuestion {
   return { description: f.helpText ?? null, label: f.label, required: f.required, fields };
 }
 
+type Fields = Variant['fields'];
+
+function dataCompliance(consent: Fields) {
+  if (!consent.length) return [];
+  return [
+    {
+      type: 'gdpr',
+      requires_consent: true,
+      requires_processing_consent: consent.some((f) => f.key === 'gdpr_processing'),
+      requires_retention_consent: consent.some((f) => f.key === 'gdpr_retention'),
+      retention_period: null,
+      demographic_data_consent_applies: false,
+    },
+  ];
+}
+
+function eeocCompliance(eeoc: Fields) {
+  if (!eeoc.length) return [];
+  return [
+    { type: 'eeoc', description: 'Voluntary self-identification', questions: eeoc.map(question) },
+  ];
+}
+
+function demographicSurvey(demo: Fields) {
+  if (!demo.length) return null;
+  return {
+    header: 'Voluntary demographic survey',
+    description: 'Responses are optional.',
+    questions: demo.map((f, i) => ({
+      id: 9000 + i,
+      label: f.label,
+      required: f.required,
+      type: 'multiple_choice',
+      answer_options: (f.options ?? []).map((label, j) => ({ id: j + 1, label, free_form: false })),
+    })),
+  };
+}
+
 /** Shape of `GET /v1/boards/{token}/jobs/{id}?questions=true` from the public Job Board API. */
 export function greenhouseJob(
   variant: Variant,
@@ -92,45 +130,10 @@ export function greenhouseJob(
     content: `&lt;p&gt;${variant.description}&lt;/p&gt;`,
     departments: [{ id: 1, name: 'Engineering', child_ids: [], parent_id: null }],
     offices: [],
-    data_compliance: consent.length
-      ? [
-          {
-            type: 'gdpr',
-            requires_consent: true,
-            requires_processing_consent: consent.some((f) => f.key === 'gdpr_processing'),
-            requires_retention_consent: consent.some((f) => f.key === 'gdpr_retention'),
-            retention_period: null,
-            demographic_data_consent_applies: false,
-          },
-        ]
-      : [],
+    data_compliance: dataCompliance(consent),
     questions: rest.map(question),
     location_questions: variant.fields.filter((f) => f.key === 'location').map(question),
-    compliance: eeoc.length
-      ? [
-          {
-            type: 'eeoc',
-            description: 'Voluntary self-identification',
-            questions: eeoc.map(question),
-          },
-        ]
-      : [],
-    demographic_questions: demo.length
-      ? {
-          header: 'Voluntary demographic survey',
-          description: 'Responses are optional.',
-          questions: demo.map((f, i) => ({
-            id: 9000 + i,
-            label: f.label,
-            required: f.required,
-            type: 'multiple_choice',
-            answer_options: (f.options ?? []).map((label, j) => ({
-              id: j + 1,
-              label,
-              free_form: false,
-            })),
-          })),
-        }
-      : null,
+    compliance: eeocCompliance(eeoc),
+    demographic_questions: demographicSurvey(demo),
   };
 }

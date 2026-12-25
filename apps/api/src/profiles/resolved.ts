@@ -53,6 +53,53 @@ function latestPerKey(rows: IntentRow[]): IntentRow[] {
   return [...best.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
+type AnswerRow = typeof answers.$inferSelect;
+type OverrideRow = typeof profileAnswerOverrides.$inferSelect;
+
+const stored = (r: {
+  id: string;
+  confirmedAt: Date | null;
+  source?: string | null;
+}): StoredAnswer => ({
+  ref: r.id,
+  confirmedAt: r.confirmedAt,
+  source: r.source === 'pack' || r.source === 'composed' ? r.source : 'user',
+});
+
+/** How one intent resolves for this profile, and its key when a profile override is ignored. */
+function resolveIntent(
+  row: typeof questionIntents.$inferSelect,
+  override: OverrideRow | undefined,
+  ans: AnswerRow | undefined,
+  user: typeof users.$inferSelect | undefined,
+): { entry: ResolvedView['intents'][number]; ignored?: string } {
+  const info = intentInfo(row);
+  const userField = USER_FIELD_BY_INTENT[info.key];
+  const accountRef =
+    userField && user?.[userField]
+      ? `users.${userField}`
+      : ans && (ans.value ?? ans.encValue)
+        ? ans.id
+        : undefined;
+  const res = resolveForProfile({
+    intent: info,
+    ...(accountRef ? { account: { ref: accountRef } } : {}),
+    ...(override && (override.value ?? override.encValue)
+      ? { profileOverride: stored({ ...override, source: 'user' }) }
+      : {}),
+    ...(ans && (ans.value ?? ans.encValue) ? { userAnswer: stored(ans) } : {}),
+    canCompose: false, // composition arrives with T-404
+  });
+  const entry = {
+    key: info.key,
+    rule: info.rule,
+    kind: res.kind,
+    ...(res.kind === 'needs_you' ? { reason: res.reason } : {}),
+  };
+  const ignored = override && info.rule !== 'profile_overridable' ? info.key : undefined;
+  return ignored === undefined ? { entry } : { entry, ignored };
+}
+
 /** Effective settings, remaining allowance and per-intent resolution kinds. Never returns answer values. */
 export async function resolvedView(
   tx: Tx,
@@ -84,45 +131,13 @@ export async function resolvedView(
   );
   const overrideByIntent = new Map(overrideRows.map((o) => [o.intentId, o]));
   const answerByIntent = new Map(answerRows.map((a) => [a.intentId, a]));
-  const stored = (r: {
-    id: string;
-    confirmedAt: Date | null;
-    source?: string | null;
-  }): StoredAnswer => ({
-    ref: r.id,
-    confirmedAt: r.confirmedAt,
-    source: r.source === 'pack' || r.source === 'composed' ? r.source : 'user',
-  });
 
   const intents: ResolvedView['intents'] = [];
   const ignored: string[] = [];
   for (const row of latestPerKey(intentRows)) {
-    const info = intentInfo(row);
-    const override = overrideByIntent.get(row.id);
-    if (override && info.rule !== 'profile_overridable') ignored.push(info.key);
-    const ans = answerByIntent.get(row.id);
-    const userField = USER_FIELD_BY_INTENT[info.key];
-    const accountRef =
-      userField && user?.[userField]
-        ? `users.${userField}`
-        : ans && (ans.value ?? ans.encValue)
-          ? ans.id
-          : undefined;
-    const res = resolveForProfile({
-      intent: info,
-      ...(accountRef ? { account: { ref: accountRef } } : {}),
-      ...(override && (override.value ?? override.encValue)
-        ? { profileOverride: stored({ ...override, source: 'user' }) }
-        : {}),
-      ...(ans && (ans.value ?? ans.encValue) ? { userAnswer: stored(ans) } : {}),
-      canCompose: false, // composition arrives with T-404
-    });
-    intents.push({
-      key: info.key,
-      rule: info.rule,
-      kind: res.kind,
-      ...(res.kind === 'needs_you' ? { reason: res.reason } : {}),
-    });
+    const r = resolveIntent(row, overrideByIntent.get(row.id), answerByIntent.get(row.id), user);
+    if (r.ignored !== undefined) ignored.push(r.ignored);
+    intents.push(r.entry);
   }
   return {
     settings: effective,
