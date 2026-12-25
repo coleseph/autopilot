@@ -165,10 +165,8 @@ function cors(req: IncomingMessage, res: ServerResponse): boolean {
   }
   if (req.method !== 'OPTIONS') return false;
   res.setHeader('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE');
-  res.setHeader(
-    'access-control-allow-headers',
-    req.headers['access-control-request-headers'] ?? 'authorization, content-type, traceparent',
-  );
+  // A fixed list, like the real API's: what the app sends, and nothing a page asks for.
+  res.setHeader('access-control-allow-headers', 'authorization, content-type, traceparent');
   res.statusCode = 204;
   res.end();
   return true;
