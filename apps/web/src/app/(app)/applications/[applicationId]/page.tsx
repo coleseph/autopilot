@@ -3,13 +3,18 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PipelineUnavailableError, getPipelineSource } from '../../../../pipeline/source.js';
-import { LANE_LABEL, STATE_LABEL, clampScore } from '../../../../pipeline/view.js';
+import {
+  ACTOR_LABEL,
+  LANE_LABEL,
+  STATE_LABEL,
+  clampScore,
+  isApplicationId,
+  nextStepOf,
+  stateTone,
+} from '../../../../pipeline/view.js';
 
 export const metadata: Metadata = { title: 'Application' };
 export const dynamic = 'force-dynamic';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const ACTOR = { you: 'You', system: 'Autopilot', agent: 'Agent (draft only)' } as const;
 
 interface Props {
   readonly params: Promise<{ applicationId: string }>;
@@ -17,14 +22,12 @@ interface Props {
 
 export default async function ApplicationPage({ params }: Props) {
   const { applicationId } = await params;
-  if (!UUID.test(applicationId)) notFound();
+  if (!isApplicationId(applicationId)) notFound();
   try {
     const app = await getPipelineSource().get(applicationId);
     if (app === null) notFound();
-    // CO-16: a posting under review is never opened for review, approval or fill.
-    const reviewable =
-      !app.postingUnderReview &&
-      (app.state === 'awaiting_review' || app.state === 'approved' || app.state === 'needs_you');
+    // CO-16 and the state rule live in app-client, so the phone offers the same next step.
+    const next = nextStepOf(app);
     return (
       <>
         <PageHeader
@@ -32,15 +35,17 @@ export default async function ApplicationPage({ params }: Props) {
           description={`Profile ${app.profile}. Lane ${app.lane === null ? 'not set' : LANE_LABEL[app.lane]}.`}
           back={{ href: '/applications', label: 'All applications' }}
           actions={
-            reviewable ? (
+            next === null ? undefined : (
               <Button asChild>
-                <Link href={`/review/${app.id}`}>Open the review screen</Link>
+                <Link
+                  href={
+                    next.kind === 'review' ? `/review/${app.id}` : `/applications/${app.id}/copy`
+                  }
+                >
+                  {next.label}
+                </Link>
               </Button>
-            ) : app.state === 'manual_prep' && !app.postingUnderReview ? (
-              <Button asChild>
-                <Link href={`/applications/${app.id}/copy`}>Open the copy sheet</Link>
-              </Button>
-            ) : undefined
+            )
           }
         />
         <Stack gap="4">
@@ -54,9 +59,7 @@ export default async function ApplicationPage({ params }: Props) {
             </Card>
           ) : null}
           <p>
-            <Badge tone={app.state === 'needs_you' ? 'attention' : 'neutral'}>
-              {STATE_LABEL[app.state]}
-            </Badge>
+            <Badge tone={stateTone(app.state)}>{STATE_LABEL[app.state]}</Badge>
           </p>
           <Section id="strength" title="Strength">
             {app.strength === null ? (
@@ -78,7 +81,8 @@ export default async function ApplicationPage({ params }: Props) {
             <ol>
               {app.timeline.map((t) => (
                 <li key={t.at + t.label}>
-                  <time dateTime={t.at}>{t.at.slice(0, 10)}</time> {t.label} ({ACTOR[t.actor]})
+                  <time dateTime={t.at}>{t.at.slice(0, 10)}</time> {t.label} ({ACTOR_LABEL[t.actor]}
+                  )
                 </li>
               ))}
             </ol>

@@ -1,0 +1,57 @@
+name: mobile-cert-expiry
+# T-939 runbook (docs/runbooks/mobile-release.md, Rotation): once a month, warn 30 days before the
+# Apple distribution certificate expires. The App Store profile is renewed with it. The check reads
+# only the certificate's public half, kept as the repository variable MOBILE_IOS_DIST_CERT_PEM; no
+# secret and no environment is involved. Inside 30 days it opens one issue (or leaves the open one)
+# and fails, so the owner also gets GitHub's failed-run email.
+# Android upload keys and App Store Connect API keys do not expire, so they are not checked here.
+on:
+  schedule:
+    - cron: '23 6 1 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 codeload.github.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci
+          sparse-checkout-cone-mode: true
+      - name: Distribution certificate expiry
+        env:
+          CERT_PEM: ${{ vars.MOBILE_IOS_DIST_CERT_PEM }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$CERT_PEM" ]; then
+            echo "::warning::MOBILE_IOS_DIST_CERT_PEM is not set yet (cole's checklist, docs/plan/mobile/02_DECISIONS.md)"
+            exit 0
+          fi
+          status=0
+          printf '%s\n' "$CERT_PEM" | bash tools/ci/mobile-cert-expiry.sh 30 > expiry.txt || status=$?
+          cat expiry.txt
+          if [ "$status" -eq 10 ]; then
+            title="Apple distribution certificate expires within 30 days"
+            echo "::error::$title. Renew it and the App Store profile (docs/runbooks/mobile-release.md, Rotation)."
+            open=$(gh issue list --repo "$REPO" --state open --search "$title in:title" --json title \
+              --jq "[.[] | select(.title == \"$title\")] | length")
+            if [ "$open" = 0 ]; then
+              gh issue create --repo "$REPO" --title "$title" --body "$(cat expiry.txt)
+
+          Renew the certificate and the App Store profile as in docs/runbooks/mobile-release.md, Rotation, then update the variable MOBILE_IOS_DIST_CERT_PEM and close this issue."
+            fi
+          fi
+          exit "$status"

@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { INSIGHT_SCENARIOS } from '../fixtures/insights.js';
+import { ALL_SCENARIOS } from '../fixtures/index.js';
 import { assertNoViolations, startFakeApi } from '../fake-api/server.js';
 import { capture } from './capture.js';
 import { exportWeb } from './export-web.js';
@@ -31,7 +31,7 @@ export async function runScreens(
   const entries = await loadManifest(options.manifest ?? join(APP, 'e2e/screens.manifest.ts'));
   mkdirSync(outDir, { recursive: true });
   const work = mkdtempSync(join(tmpdir(), 'autopilot-screens-'));
-  const api = await startFakeApi(INSIGHT_SCENARIOS);
+  const api = await startFakeApi(ALL_SCENARIOS);
   const files: string[] = [];
   try {
     await exportWeb(APP, join(work, 'web'), api.origin);
