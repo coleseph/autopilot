@@ -374,10 +374,10 @@
     },
     {
       "file": "packages/core/src/provenance/claims.ts",
-      "mutator": "Regex",
-      "original": "/^\\p{L}[\\p{L}\\p{N}-]*\\.\\p{L}[\\p{L}\\p{N}.-]*$/u",
-      "reason": "Reviewed limit: these dotted-name variants differ only for tokens with a character outside the name class after the dot, which trimming at the token edges makes rare; the pinned cases (vue.js, example.com, web3.js, lib.v2) behave the same.",
-      "replacement": "/^\\p{L}[\\p{L}\\p{N}-]*\\.\\p{L}[\\p{L}\\p{N}.-]*/u"
+      "mutator": "ConditionalExpression",
+      "original": "next !== undefined",
+      "reason": "Equivalent: Set.has(undefined) is false, so the guard only narrows the type for ATTITUDE_NEXT.has(next).",
+      "replacement": "true"
     },
     {
       "file": "packages/core/src/provenance/claims.ts",

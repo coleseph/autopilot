@@ -1,0 +1,26 @@
+# The example screen through the real native app (T-908 section 8, layer L4): open Insights from Home, dismiss the first suggestion, and check the fake API recorded exactly one dismiss call.
+# Run with the `insights.dismiss` scenario (tools/mobile-test/flows/run-android.sh picks it).
+appId: com.autopilotjobs.app.e2e
+---
+- runFlow: setup.yaml
+- assertVisible:
+    id: home-title
+- tapOn:
+    id: home-insights-link
+- extendedWaitUntil:
+    visible:
+      id: insights-card-0
+    timeout: 10000
+- tapOn:
+    id: insights-dismiss-0
+- extendedWaitUntil:
+    visible:
+      id: insights-notice
+    timeout: 10000
+- runScript:
+    file: ../scripts/assert-calls.js
+    env:
+      CONTROL: ${CONTROL}
+      CONTRACT: insights.dismiss
+      COUNT: '1'
+- runFlow: teardown.yaml

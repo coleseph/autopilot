@@ -172,6 +172,8 @@ export function createNotificationsService(
       return db.withUserTx(userId, async (raw) => {
         const tx = raw as Tx;
         // The caller's own live mobile pairing: the bearer proved it, this closes the race with a revoke.
+        // FOR SHARE: a revoke (an UPDATE of these rows) that is mid-commit makes this wait and then
+        // re-read, so a push row is never written for a pairing revoked in between.
         // Live: the caller's own mobile pairing, not revoked, and its family started after the
         // `pairings.not_before` floor (`ops:revoke pairings` sets a floor and no `revoked_at`).
         const live = await tx.execute(sql`
@@ -182,7 +184,7 @@ export function createNotificationsService(
                             WHERE f.refresh_family_id = ep.refresh_family_id), ep.created_at)
                  >= COALESCE((SELECT (ff.default_value #>> '{}')::timestamptz FROM feature_flags ff
                                WHERE ff.key = 'pairings.not_before'), '-infinity'::timestamptz)
-           LIMIT 1`);
+           FOR SHARE OF ep`);
         if (live.rows.length === 0) throw new AppError('forbidden', 'Forbidden');
         // A phone handed to another account: the other account's row with this token goes (count only).
         const claimed = await tx.execute<{ n: number }>(

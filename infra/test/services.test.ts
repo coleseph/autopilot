@@ -576,6 +576,24 @@ describe('services stack', { timeout: 60_000 }, () => {
       expect(prodEnv.ENV).toBe('prod');
       expect(prodEnv).not.toHaveProperty('NOTIFY_ALLOW_EMAILS');
     });
+    it('workers get the federation settings only with the notify group, and boot with them (T-934)', () => {
+      const fcm = {
+        projectId: 'autopilot-dev',
+        audience:
+          '//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/p/providers/w',
+        serviceAccount: 'fcm-sender@autopilot-dev.iam.gserviceaccount.com',
+      };
+      const env = plainEnvironment('workers', { ...inputs, notify, fcm });
+      expect(env.NOTIFY_FCM_PROJECT_ID).toBe(fcm.projectId);
+      expect(env.NOTIFY_FCM_AUDIENCE).toBe(fcm.audience);
+      expect(env.NOTIFY_FCM_SERVICE_ACCOUNT).toBe(fcm.serviceAccount);
+      expect(plainEnvironment('workers', { ...inputs, fcm })).not.toHaveProperty(
+        'NOTIFY_FCM_PROJECT_ID',
+      );
+      expect(plainEnvironment('api', { ...inputs, notify, fcm })).not.toHaveProperty(
+        'NOTIFY_FCM_PROJECT_ID',
+      );
+    });
     it('api with notifications gets the notify key and the public VAPID key', () => {
       const vapid = 'B'.repeat(87);
       const env = plainEnvironment('api', { ...inputs, notify, vapidPublicKey: vapid });

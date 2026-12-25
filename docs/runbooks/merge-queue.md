@@ -24,6 +24,8 @@ The first job of the workflow runs the branch's code and has a read-only token. 
 
 Do not merge with the GitHub button or `pulls/N/merge`.
 
+The queue runs when a `ci` or `slow` run ends. GitHub sends no event for runs that the queue itself started, so those wake it with their last job, `wake-queue`. The schedule in `merge-queue.yml` is only a fallback: GitHub can start it hours late.
+
 ## What the queue checks
 
 A labelled pull request from this repository lands when:
