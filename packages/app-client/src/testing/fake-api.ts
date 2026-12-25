@@ -22,6 +22,30 @@ const answers: readonly [RegExp, unknown][] = [
   [/^POST \/v1\/jobs\/[^/]+\/report$/u, { jobId: ID, reported: true, created: true }],
 ];
 
+// Privacy (T-905).
+const DELETION = {
+  status: 'scheduled',
+  requestedAt: '2026-12-19T00:00:00.000Z',
+  scheduledFor: '2026-12-26T00:00:00.000Z',
+};
+const EXPORT = {
+  exportId: ID,
+  status: 'ready',
+  requestedAt: '2026-12-19T00:00:00.000Z',
+  expiresAt: '2026-12-22T00:00:00.000Z',
+};
+const privacyAnswers: readonly [RegExp, unknown][] = [
+  [/^GET \/v1\/privacy\/deletion$/u, DELETION],
+  [/^GET \/v1\/privacy\/exports\/latest$/u, { export: EXPORT }],
+  [/^POST \/v1\/privacy\/exports$/u, EXPORT],
+  [
+    /^POST \/v1\/privacy\/exports\/[^/]+\/download$/u,
+    { url: 'https://bucket.s3.amazonaws.com/x', expiresAt: '2026-12-19T00:10:00.000Z' },
+  ],
+  [/^POST \/v1\/privacy\/deletion$/u, DELETION],
+  [/^DELETE \/v1\/privacy\/deletion$/u, { ...DELETION, status: 'cancelled', scheduledFor: null }],
+];
+
 // Agents (T-905).
 const agentsAnswers: readonly [RegExp, unknown][] = [
   [/^GET \/v1\/agents\/actions$/u, { items: [], nextCursor: null }],
@@ -92,9 +116,13 @@ export function createFakeApi(): FakeApi {
     const key = `${init?.method ?? 'GET'} ${url.pathname}`;
     seen.push(key);
     if (typeof init?.body === 'string') bodies.push(init.body);
-    const hit = [...answers, ...agentsAnswers, ...practiceAnswers, ...contactsAnswers].find(
-      ([re]) => re.test(key),
-    );
+    const hit = [
+      ...answers,
+      ...agentsAnswers,
+      ...privacyAnswers,
+      ...practiceAnswers,
+      ...contactsAnswers,
+    ].find(([re]) => re.test(key));
     return Promise.resolve(
       new Response(JSON.stringify(hit ? hit[1] : { error: { code: 'not_found' } }), {
         status: hit ? 200 : 404,
