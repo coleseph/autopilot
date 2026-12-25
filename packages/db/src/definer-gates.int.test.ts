@@ -31,6 +31,7 @@ export const DEFINER_GATES = [
   'app.email_fingerprint',
   'app.audit_export',
   'app.account_flags',
+  'app.posting_clear',
 ] as const;
 
 /**

@@ -27,7 +27,7 @@
  * gateway failure path at the system level. Mutation recorded in the PR: making
  * raiseNeedsYou in apps/workers/src/draft/workflow.ts skip the item fails step 2.
  */
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { OUTBOX_MAX_ATTEMPTS } from '../../packages/db/src/outbox.js';
 import { withSupportTx } from '../../packages/db/src/support.js';
@@ -341,15 +341,18 @@ run('journey 6: failures end in a visible, recoverable state (T-810)', () => {
       [staffId],
     );
     const support = await s.databaseAs('support');
-    const requeued = await withSupportTx(support, { staffId, traceId: 'recovery-journey' }, (tx) =>
+    // A W3C trace id: audit_events.trace_id only takes 32 lowercase hex characters (T-805).
+    const traceId = randomBytes(16).toString('hex');
+    const requeued = await withSupportTx(support, { staffId, traceId }, (tx) =>
       tx.requeueOutbox(rowId, 'SUP-810'),
     );
     expect(requeued).toBe(true);
-    const audit = await s.pool.query<{ actor: string }>(
-      `SELECT actor FROM audit_events WHERE action = 'support.outbox.requeue' AND target_id = $1`,
+    const audit = await s.pool.query<{ actor: string; trace_id: string | null }>(
+      `SELECT actor, trace_id FROM audit_events WHERE action = 'support.outbox.requeue' AND target_id = $1`,
       [rowId],
     );
     expect(audit.rows[0]?.actor).toBe(`support:${staffId}`);
+    expect(audit.rows[0]?.trace_id, 'the requeue is audited under the caller trace').toBe(traceId);
 
     // The user's retry: the item is done, the draft runs, and the application reaches review.
     if (item === undefined) throw new Error('no item to resolve');

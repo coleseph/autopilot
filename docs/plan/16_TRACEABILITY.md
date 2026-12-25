@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 31 | 6 | 37 |
-| all | 395 | 55 | 6 | 334 |
+| 8 | 74 | 34 | 6 | 34 |
+| all | 395 | 58 | 6 | 331 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -927,7 +927,7 @@ goes up (`tools/plan/trace-baseline.json`).
 | Criterion | Text | Checked by |
 | --- | --- | --- |
 | T-805 AC 1 | `enqueueOutbox` and `transition` do not compile without a trace origin; no production call passes a null trace id (grep test) | **untraced** |
-| T-805 AC 2 | For the system journey, one query by trace id returns the API request, the outbox row, the workflow steps, the llm_calls rows and the appli… | `tools/system-test/journey.system.test.ts` 8b. one trace id finds the accept and the approve everywhere they went (T-805 AC 2)<br>`tools/system-test/steps/trace.test.ts` trace step (T-805 AC 2) > finds nothing missing when every store holds the trace ids |
+| T-805 AC 2 | For the system journey, one query by trace id returns the API request, the outbox row, the workflow steps, the llm_calls rows and the appli… | **untraced** |
 | T-805 AC 3 | Every audit event written from a web request has trace_id and session_id | **untraced** |
 | T-805 AC 4 | The web server sends traceparent on every API call and the API adopts it | **untraced** |
 
@@ -1030,10 +1030,10 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-817 AC 1 | A thrown server error produces one structured log line with digest and trace id and no S2 or S3 value (test with a planted secret in the er… | **untraced** |
-| T-817 AC 2 | The digest a user sees finds that line | **untraced** |
-| T-817 AC 3 | Web 5xx and error-rate alarms exist in infra and are covered by the alarm tests | **untraced** |
-| T-817 AC 4 | No raw console output from the web server in a production build (test) | **untraced** |
+| T-817 AC 1 | A thrown server error produces one structured log line with digest and trace id and no S2 or S3 value (test with a planted secret in the er… | `apps/web/e2e/observability.test.ts` one trace id per request > T-817 AC 1: the error line and the API call of the same request share one trace id…<br>`apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 1 and 2: a thrown error is one structured line with a digest a…<br>`apps/web/src/lib/request-error.test.ts` onRequestError line (T-817) > T-817 AC 1: keeps the caller trace id, an API error code (never its message) an…<br>and 4 more |
+| T-817 AC 2 | The digest a user sees finds that line | `apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 1 and 2: a thrown error is one structured line with a digest a… |
+| T-817 AC 3 | Web 5xx and error-rate alarms exist in infra and are covered by the alarm tests | `infra/test/slo-alarms.test.ts` T-718 SLO alarms and dashboard > T-817 AC 3: has the web error-rate alarm on errors over requests, quiet peri… |
+| T-817 AC 4 | No raw console output from the web server in a production build (test) | `apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 4: every line the server writes after it starts is structured<br>`apps/web/src/lib/request-error.test.ts` console output (T-817) > T-817 AC 4: console calls become structured lines without their text |
 
 ## T-818 Lint warning budget and the largest files (wave 8)
 
