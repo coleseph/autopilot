@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { QueryClient } from '../data/client';
 import type { SessionView } from '../session/machine';
 
@@ -24,12 +32,20 @@ const BindingContext = createContext<Binding | null>(null);
 export function SessionBinding({
   session,
   client,
+  onSessionEnd,
   children,
 }: {
   readonly session: SessionPort;
   readonly client: QueryClient;
+  /**
+   * Runs whenever the session ends: on sign-out, and on any state that holds no signed-in user. The
+   * step-up provider passes its `dismiss` here, so a prompt left open never resumes after sign-out.
+   */
+  readonly onSessionEnd?: () => void;
   readonly children: ReactNode;
 }) {
+  const endRef = useRef(onSessionEnd);
+  endRef.current = onSessionEnd;
   const [view, setView] = useState<SessionView>(() => session.view());
   useEffect(() => {
     const apply = (next: SessionView) => {
@@ -37,6 +53,7 @@ export function SessionBinding({
         if (next.userId !== null) client.bindUser(next.userId);
       } else if (next.state !== 'starting') {
         client.bindUser(null);
+        endRef.current?.();
       }
       setView(next);
     };
@@ -49,6 +66,7 @@ export function SessionBinding({
       signOut: async () => {
         await session.signOut();
         client.clear();
+        endRef.current?.();
       },
     }),
     [view, session, client],

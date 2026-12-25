@@ -97,6 +97,19 @@ describe('account menu (T-912 D3)', () => {
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 
+  it('shows the account entry in a header only when a session is mounted', async () => {
+    const view = await render(<ScreenHeader title="Jobs" />);
+    expect(screen.queryByRole('button', { name: 'Account menu' })).toBeNull();
+    await view.rerender(
+      <SessionBinding session={fakeSession(signedIn('u1'))} client={new QueryClient()}>
+        <ScreenHeader title="Jobs" />
+      </SessionBinding>,
+    );
+    expect(screen.getByRole('button', { name: 'Account menu' })).toBeTruthy();
+  });
+});
+
+describe('the end of a session (T-912 section 5, point 4)', () => {
   it('sign out, then sign in as another user: the next person finds an empty cache', async () => {
     const client = new QueryClient();
     const session = fakeSession(signedIn('userA'));
@@ -126,15 +139,26 @@ describe('account menu (T-912 D3)', () => {
     expect(client.get('jobs.feed:{}')).toBeDefined();
   });
 
-  it('shows the account entry in a header only when a session is mounted', async () => {
-    const view = await render(<ScreenHeader title="Jobs" />);
-    expect(screen.queryByRole('button', { name: 'Account menu' })).toBeNull();
-    await view.rerender(
-      <SessionBinding session={fakeSession(signedIn('u1'))} client={new QueryClient()}>
-        <ScreenHeader title="Jobs" />
+  it('tells the step-up prompt to go away when the session ends, however it ends', async () => {
+    const session = fakeSession(signedIn('u1'));
+    const ended = jest.fn();
+    await render(
+      <SessionBinding session={session} client={new QueryClient()} onSessionEnd={ended}>
+        <AccountMenu />
       </SessionBinding>,
     );
-    expect(screen.getByRole('button', { name: 'Account menu' })).toBeTruthy();
+    expect(ended).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Account menu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+    await act(async () => {
+      session.finishSignOut();
+      await Promise.resolve();
+    });
+    expect(ended).toHaveBeenCalledTimes(1);
+    await act(() => {
+      session.emit({ state: 'signed_out' });
+    });
+    expect(ended).toHaveBeenCalledTimes(2);
   });
 });
 
