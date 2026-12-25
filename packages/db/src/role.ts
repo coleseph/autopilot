@@ -44,11 +44,12 @@ export async function roleSentElsewhere(tx: Tx, applicationId: string): Promise<
      WHERE me.id = ${applicationId} AND a.job_id <> me.job_id
        AND (EXISTS (SELECT 1 FROM application_events e
                      WHERE e.application_id = a.id AND e.event = 'start_submit')
-            OR (EXISTS (SELECT 1 FROM application_events e
-                         WHERE e.application_id = a.id AND e.event = 'mark_submitted_manually')
-                AND NOT EXISTS (SELECT 1 FROM application_events e
-                                 WHERE e.application_id = a.id
-                                   AND e.event = 'undo_observed_submit')))
+            OR EXISTS (SELECT 1 FROM application_events e
+                        WHERE e.application_id = a.id AND e.event = 'mark_submitted_manually'
+                          AND NOT EXISTS (SELECT 1 FROM application_events u
+                                           WHERE u.application_id = a.id
+                                             AND u.event = 'undo_observed_submit'
+                                             AND (u.created_at, u.id) > (e.created_at, e.id))))
      LIMIT 1`);
   return res.rows.length > 0;
 }

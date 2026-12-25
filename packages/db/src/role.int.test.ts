@@ -111,7 +111,10 @@ describe.skipIf(DATABASE_URL === undefined)('one match per role (T-952)', () => 
       );
       const id = rows[0]?.id as string;
       let from = 'queued';
+      // One transaction per step, so every event has its own timestamp, as in production.
+      await client.query('COMMIT');
       for (const [event, to] of steps) {
+        await client.query('BEGIN');
         if (to === 'submitted') await insertTestSnapshot(client, who.user, id);
         await client.query("SELECT set_config('app.state_transition', $1, true)", [id]);
         await client.query('UPDATE applications SET state = $2 WHERE id = $1', [id, to]);
@@ -120,8 +123,8 @@ describe.skipIf(DATABASE_URL === undefined)('one match per role (T-952)', () => 
           [who.user, id, from, to, event, 'system'],
         );
         from = to;
+        await client.query('COMMIT');
       }
-      await client.query('COMMIT');
       return id;
     } catch (err) {
       await client.query('ROLLBACK');
@@ -281,6 +284,22 @@ describe.skipIf(DATABASE_URL === undefined)('one match per role (T-952)', () => 
       expect(await withUserTx(db, who.user, (tx) => roleSentElsewhere(tx, draft))).toBe(true);
     },
   );
+
+  it('T-952 AC 3: a recorded submit counts unless an undo came after the latest one', async () => {
+    const who = await user();
+    const root = await job();
+    const copy = await job();
+    await copyOf(copy, root);
+    const mark = ['mark_submitted_manually', 'submitted'] as const;
+    const undo = ['undo_observed_submit', 'awaiting_review'] as const;
+    const draft = await app(who, copy, [['route_to_lane', 'auto_ready']]);
+    const refused = () => withUserTx(db, who.user, (tx) => roleSentElsewhere(tx, draft));
+    await app(who, root, [mark, undo]);
+    expect(await refused()).toBe(false);
+    // The user records the submit again after the undo: it counts again.
+    await app(who, root, [mark, undo, mark]);
+    expect(await refused()).toBe(true);
+  });
 
   it('T-952 AC 3: nothing was sent, so nothing is refused', async () => {
     const who = await user();
