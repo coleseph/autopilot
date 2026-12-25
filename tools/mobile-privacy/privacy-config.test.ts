@@ -4,6 +4,7 @@
 // a native project, so this runs on any machine and in the unit job. The network security config
 // file is written by a file-writing mod that introspection skips, so its text is checked directly.
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
@@ -95,5 +96,26 @@ describe('T-911 device privacy build config', () => {
         /cleartextTrafficPermitted="true"|src="user"|debug-overrides|<domain/u,
       );
     }
+  });
+});
+
+// R1 and R8's native half (part 2): the device-key module's app delegate subscriber. Introspection
+// cannot see native start-up code, so this pins the registration and the two settings in source;
+// the part 3 emulator and simulator flow checks their effect on a device.
+describe('T-911 native start-up privacy settings', () => {
+  const dir = `${MOBILE}modules/device-key/`;
+  it('registers the app delegate subscriber with autolinking', () => {
+    const config = JSON.parse(readFileSync(`${dir}expo-module.config.json`, 'utf8')) as {
+      apple: { appDelegateSubscribers: string[] };
+    };
+    expect(config.apple.appDelegateSubscribers).toContain('DevicePrivacyAppDelegateSubscriber');
+  });
+
+  it('gives URLCache no disk and keeps Application Support out of backups', () => {
+    const swift = readFileSync(`${dir}ios/DevicePrivacyAppDelegateSubscriber.swift`, 'utf8');
+    expect(swift).toMatch(/class DevicePrivacyAppDelegateSubscriber: ExpoAppDelegateSubscriber/u);
+    expect(swift).toMatch(/URLCache\.shared = URLCache\([^)]*diskCapacity: 0[,)]/u);
+    expect(swift).toMatch(/\.applicationSupportDirectory/u);
+    expect(swift).toMatch(/isExcludedFromBackup = true/u);
   });
 });
