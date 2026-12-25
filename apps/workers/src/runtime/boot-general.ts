@@ -63,6 +63,7 @@ import {
   pushRouter,
   restrictEmailSender,
   restrictPushTargets,
+  type PushSender,
   type EventDeps,
   type NotifyDeps,
   type QueueLike,
@@ -316,6 +317,17 @@ function buildNativeSenders(
   return native;
 }
 
+/** The providers that are on, by name, for the push router. */
+function nativeRoutes(native: { apns?: PushSender; fcm?: PushSender }): {
+  apns?: PushSender;
+  fcm?: PushSender;
+} {
+  return {
+    ...(native.apns === undefined ? {} : { apns: native.apns }),
+    ...(native.fcm === undefined ? {} : { fcm: native.fcm }),
+  };
+}
+
 /**
  * T-509 and T-717. With the whole notify group set (the notify key, K_notify, the SES sender and
  * configuration set, the events queue and the VAPID secret id), mail goes through SES and push
@@ -371,8 +383,7 @@ function buildNotify(
     push: pushRouter(
       {
         webpush: createWebPushSender(lazyPushTransport(() => loadVapid(secrets, vapidId))),
-        ...(native.apns === undefined ? {} : { apns: native.apns }),
-        ...(native.fcm === undefined ? {} : { fcm: native.fcm }),
+        ...nativeRoutes(native),
       },
       createNativePushEnabled(ctx.data),
     ),
@@ -381,10 +392,8 @@ function buildNotify(
     notifyKeys: keys,
     log: ctx.log,
   };
-  const queue = createSqsQueue(
-    ctx.clients.sqs ?? new SQSClient(ctx.region),
-    cfg.NOTIFY_EVENTS_QUEUE_URL ?? '',
-  );
+  const sqs = ctx.clients.sqs ?? new SQSClient(ctx.region);
+  const queue = createSqsQueue(sqs, cfg.NOTIFY_EVENTS_QUEUE_URL ?? '');
   return { notify, events: { deps: { data: ctx.data, keys, onMetric: count }, queue } };
 }
 
