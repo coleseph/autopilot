@@ -126,3 +126,15 @@ export const insights = {
   totals: { submitted: 12, resolved: 6, positive: 2, pending: 6 },
   items: [],
 };
+
+export const topInsight = {
+  id: ID(900),
+  ruleKey: 'cover_letter',
+  status: 'new',
+  narrative: 'Applications with a cover letter heard back more often.',
+  action: { kind: 'attach_cover_letter' },
+  better: { label: 'With a cover letter', n: 12, k: 5, mean: 0.42, lo: 0.2, hi: 0.66 },
+  worse: { label: 'Without', n: 14, k: 2, mean: 0.14, lo: 0.04, hi: 0.31 },
+  confidence: 0.91,
+  createdAt: '2026-12-18T00:00:00.000Z',
+};

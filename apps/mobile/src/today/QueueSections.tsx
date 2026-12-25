@@ -53,7 +53,8 @@ function QueueList({
                 accessibilityRole="link"
                 accessibilityLabel={`${action}: ${e.title}, ${e.company}`}
                 onPress={() => {
-                  onOpen(e.href);
+                  // The phone has no review screen until T-919; a row opens the application's own page (T-918).
+                  onOpen(`/applications/${e.id}`);
                 }}
                 hitSlop={hitSlopFor(minTarget(), 20)}
                 style={{ minHeight: minTarget(), justifyContent: 'center' }}

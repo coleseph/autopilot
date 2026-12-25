@@ -4,8 +4,9 @@
  * from `packages/app-client`; this file only lays it out.
  */
 import { useState } from 'react';
-import { View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
 import { loadInsights } from '@autopilot/app-client/insights';
+import { mobileHref } from '@autopilot/app-client/nav';
 import { loadNeedsYou, type NeedsYouItem } from '@autopilot/app-client/needs-you';
 import { TODAY_COPY, buildToday, loadTodayApplications } from '@autopilot/app-client/today';
 import { keyOf, useQuery, type Query } from '../data';
@@ -53,7 +54,7 @@ function NeedsYouSection({
                     key={item.id}
                     item={item}
                     onOpenSelfId={() => {
-                      open('/answers');
+                      open(mobileHref('answers'));
                     }}
                     onResolved={onResolved}
                   />
@@ -88,7 +89,7 @@ export function TodayScreen({
   const { needs, apps, insights, refreshing, refreshAll } = useTodayReads();
   const [notice, setNotice] = useState<string | undefined>(undefined);
   return (
-    <Page onRefresh={refreshAll} refreshing={refreshing}>
+    <Page refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} />}>
       <PageHeader title={TODAY_COPY.title} description={TODAY_COPY.description} />
       {notice === undefined ? null : (
         <Text testID="today-notice" accessibilityLiveRegion="polite" accessibilityRole="alert">
@@ -114,7 +115,7 @@ export function TodayScreen({
             view={buildToday(list, now())}
             onOpen={open}
             onSeeAll={() => {
-              open('/applications');
+              open(mobileHref('applications'));
             }}
           />
         )}
@@ -128,7 +129,7 @@ export function TodayScreen({
           <InsightSlot
             data={data}
             onOpen={() => {
-              open('/insights');
+              open(mobileHref('insights'));
             }}
           />
         )}
