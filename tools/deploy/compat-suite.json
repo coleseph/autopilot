@@ -6,6 +6,10 @@
   ],
   "exclude": [
     {
+      "path": "packages/db/src/fk-indexes.int.test.ts",
+      "reason": "Calls findSchemaDrift: compares the Drizzle schema of that release with the migrated database, which is the newer schema here."
+    },
+    {
       "path": "packages/db/src/gmail-group.int.test.ts",
       "reason": "Asserts the exact grant and policy lists of the Gmail group role; a newer schema is meant to differ."
     },

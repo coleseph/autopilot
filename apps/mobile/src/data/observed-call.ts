@@ -1,4 +1,10 @@
-import { newTraceparent, run, type Call, type Transport } from '@autopilot/app-client';
+import {
+  newTraceparent,
+  run,
+  type Call,
+  type StepUpGrant,
+  type Transport,
+} from '@autopilot/app-client';
 
 /** What the data layer learns about one call besides its outcome. */
 export interface CallInfo {
@@ -14,6 +20,8 @@ export interface CallInfo {
 
 export interface ObservedCall {
   readonly call: Call;
+  /** The same watched call carrying one step-up grant (T-913); used only to resume a parked action. */
+  readonly callWith: (grant: StepUpGrant) => Call;
   readonly info: () => CallInfo;
 }
 
@@ -38,6 +46,14 @@ export function observeCall(transport: Transport, options: ObserveOptions = {}):
     preflight: (grant) => transport.preflight(grant),
     randomBytes: (n) => transport.randomBytes(n),
     traceId: () => traceId,
+    // A call our own signal cancelled is dropped, never reported (T-936: only real failures).
+    ...(transport.onCallFailed === undefined
+      ? {}
+      : {
+          onCallFailed: (f) => {
+            if (options.signal?.aborted !== true) transport.onCallFailed?.(f);
+          },
+        }),
     options: async (grant) => {
       const base = await transport.options(grant);
       const doFetch = base.fetch ?? fetch;
@@ -74,6 +90,7 @@ export function observeCall(transport: Transport, options: ObserveOptions = {}):
   };
   return {
     call: (fn) => run(watched, fn),
+    callWith: (grant) => (fn) => run(watched, fn, grant),
     info: () => ({ traceId, aborted: options.signal?.aborted === true, noResponse, responded }),
   };
 }
