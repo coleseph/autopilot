@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 35 | 6 | 33 |
-| all | 395 | 59 | 6 | 330 |
+| 8 | 74 | 38 | 6 | 30 |
+| all | 395 | 62 | 6 | 327 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -1014,9 +1014,9 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-815 AC 1 | A PR that drops or renames a column the previous release still reads fails the compatibility job | **untraced** |
-| T-815 AC 2 | A contract migration passes only when it names the release that stopped using the object and that release is deployed | **untraced** |
-| T-815 AC 3 | The rehearsal runs nightly and on PRs that touch migrations | **untraced** |
+| T-815 AC 1 | A PR that drops or renames a column the previous release still reads fails the compatibility job | `tools/deploy/compat.int.test.ts` T-815 AC 1: dropping a column the previous release reads fails<br>`tools/deploy/compat.int.test.ts` T-815 AC 1: renaming a column fails<br>`tools/deploy/compat.test.ts` the contract check > T-815 AC 1: an undeclared drop fails and the report says what to do |
+| T-815 AC 2 | A contract migration passes only when it names the release that stopped using the object and that release is deployed | `tools/deploy/compat.int.test.ts` T-815 AC 2: a declaration that matches nothing fails<br>`tools/deploy/compat.int.test.ts` T-815 AC 2: a declared drop passes only when its release is an ancestor of every target<br>`tools/deploy/compat.test.ts` the contract check > T-815 AC 2: a declaration passes only when its release is an ancestor of every target<br>and 1 more |
+| T-815 AC 3 | The rehearsal runs nightly and on PRs that touch migrations | `tools/deploy/compat-workflow.test.ts` the compatibility workflow (T-815) > T-815 AC 3: the rehearsal runs nightly and on PRs that touch migrations |
 
 ## T-816 Mutation testing on the invariant carriers (wave 8)
 
