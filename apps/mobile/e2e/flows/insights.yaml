@@ -1,10 +1,12 @@
-# The example screen through the real native app (T-908 section 8, layer L4): open Insights by its
-# link (More, Insights), dismiss the first suggestion, and check the fake API recorded exactly one dismiss call.
+# The example screen through the real native app (T-908 section 8, layer L4): open Insights from Home, dismiss the first suggestion, and check the fake API recorded exactly one dismiss call.
 # Run with the `insights.dismiss` scenario (tools/mobile-test/flows/run-android.sh picks it).
 appId: com.autopilotjobs.app.e2e
 ---
 - runFlow: setup.yaml
-- openLink: com.autopilotjobs.app.e2e:///more/insights
+- assertVisible:
+    id: home-title
+- tapOn:
+    id: home-insights-link
 - extendedWaitUntil:
     visible:
       id: insights-card-0
