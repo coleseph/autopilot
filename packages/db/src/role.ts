@@ -7,27 +7,6 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 
-/**
- * Applications that have been or are being sent to the employer. An application still in draft or
- * review does not block its sibling: the first copy to go out wins and the other is refused.
- */
-export const SENT_STATES = [
-  'submitting',
-  'submitted',
-  'acknowledged',
-  'assessment',
-  'interview_requested',
-  'interviewing',
-  'rejected',
-  'offer',
-  'ghosted',
-] as const;
-
-const sent = sql.join(
-  SENT_STATES.map((s) => sql`${s}`),
-  sql`, `,
-);
-
 /** True when the user has any application on this job or on another copy of the same role. */
 export async function hasApplicationForRole(
   tx: Tx,
@@ -51,8 +30,8 @@ export async function hasApplicationForRole(
 }
 
 /**
- * True when the same user has already sent an application for ANOTHER copy of this application's
- * role (a different job row that dedupe pointed at the same original). One application per job is
+ * True when the same user has sent, or may have sent, an application for ANOTHER copy of this
+ * application's role (a different job row that dedupe pointed at the same original). One application per job is
  * enforced where it is accepted (`hasApplicationForRole`). Callers refuse before any form is opened.
  */
 export async function roleSentElsewhere(tx: Tx, applicationId: string): Promise<boolean> {
@@ -62,7 +41,14 @@ export async function roleSentElsewhere(tx: Tx, applicationId: string): Promise<
       JOIN jobs mj ON mj.id = me.job_id
       JOIN jobs j ON j.id = coalesce(mj.duplicate_of, mj.id) OR j.duplicate_of = coalesce(mj.duplicate_of, mj.id)
       JOIN applications a ON a.job_id = j.id AND a.user_id = me.user_id AND a.id <> me.id
-     WHERE me.id = ${applicationId} AND a.state IN (${sent}) AND a.job_id <> me.job_id
+     WHERE me.id = ${applicationId} AND a.job_id <> me.job_id
+       AND (EXISTS (SELECT 1 FROM application_events e
+                     WHERE e.application_id = a.id AND e.event = 'start_submit')
+            OR (EXISTS (SELECT 1 FROM application_events e
+                         WHERE e.application_id = a.id AND e.event = 'mark_submitted_manually')
+                AND NOT EXISTS (SELECT 1 FROM application_events e
+                                 WHERE e.application_id = a.id
+                                   AND e.event = 'undo_observed_submit')))
      LIMIT 1`);
   return res.rows.length > 0;
 }

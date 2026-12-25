@@ -355,7 +355,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 extension routes (real Postgr
       await client.query("SELECT set_config('app.state_transition', $1, true)", [sent]);
       await client.query("UPDATE applications SET state = 'submitting' WHERE id = $1", [sent]);
       await client.query(
-        "INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor) VALUES ($1, $2, 'awaiting_review', 'submitting', 'test_seed', 'system')",
+        "INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor) VALUES ($1, $2, 'awaiting_review', 'submitting', 'start_submit', 'system')",
         [A, sent],
       );
       await client.query('COMMIT');

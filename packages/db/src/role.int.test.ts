@@ -12,6 +12,7 @@ import { hasApplicationForRole, roleSentElsewhere } from './role.js';
 import { withUserTx } from './tx.js';
 import {
   createTestDatabase,
+  insertTestSnapshot,
   DATABASE_URL,
   loginDatabase,
   type TestDatabase,
@@ -93,22 +94,14 @@ describe.skipIf(DATABASE_URL === undefined)('one match per role (T-952)', () => 
       'SELECT job_id, status, skip_reason FROM matches WHERE profile_id = $1 ORDER BY job_id',
       [profile],
     );
-  /** Applications start in `queued`; the state is then set the way the state machine would. */
+  /** Applications start in `queued`; each step is then recorded the way the state machine would. */
   const app = async (
     who: { user: string; profile: string },
     jobId: string,
-    state: string,
+    steps: readonly (readonly [event: string, to: string])[] = [],
     matchId?: string,
   ): Promise<string> => {
     const client = await tdb.pool.connect();
-    const move = async (id: string, from: string, to: string) => {
-      await client.query("SELECT set_config('app.state_transition', $1, true)", [id]);
-      await client.query('UPDATE applications SET state = $2 WHERE id = $1', [id, to]);
-      await client.query(
-        "INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor) VALUES ($1, $2, $3, $4, 'test_seed', 'system')",
-        [who.user, id, from, to],
-      );
-    };
     try {
       await client.query('BEGIN');
       const { rows } = await client.query<{ id: string }>(
@@ -117,7 +110,17 @@ describe.skipIf(DATABASE_URL === undefined)('one match per role (T-952)', () => 
         [who.user, who.profile, jobId, matchId ?? null, randomUUID()],
       );
       const id = rows[0]?.id as string;
-      if (state !== 'queued') await move(id, 'queued', state);
+      let from = 'queued';
+      for (const [event, to] of steps) {
+        if (to === 'submitted') await insertTestSnapshot(client, who.user, id);
+        await client.query("SELECT set_config('app.state_transition', $1, true)", [id]);
+        await client.query('UPDATE applications SET state = $2 WHERE id = $1', [id, to]);
+        await client.query(
+          'INSERT INTO application_events (user_id, application_id, from_state, to_state, event, actor) VALUES ($1, $2, $3, $4, $5, $6)',
+          [who.user, id, from, to, event, 'system'],
+        );
+        from = to;
+      }
       await client.query('COMMIT');
       return id;
     } catch (err) {
@@ -198,7 +201,7 @@ describe.skipIf(DATABASE_URL === undefined)('one match per role (T-952)', () => 
       copy,
       who.profile,
     ]);
-    await app(who, copy, 'queued', copyMatch);
+    await app(who, copy, [], copyMatch);
     await copyOf(copy, root);
     await save(who, [root]);
     // The copy's match stays, because an application points at it; the queue shows neither.
@@ -225,22 +228,69 @@ describe.skipIf(DATABASE_URL === undefined)('one match per role (T-952)', () => 
     const root = await job();
     const copy = await job();
     await copyOf(copy, root);
-    const sent = await app(who, root, 'submitting');
-    const draft = await app(who, copy, 'auto_ready');
+    const sent = await app(who, root, [['start_submit', 'submitting']]);
+    const draft = await app(who, copy, [['route_to_lane', 'auto_ready']]);
     expect(await withUserTx(db, who.user, (tx) => roleSentElsewhere(tx, draft))).toBe(true);
-    // The application that went out is not blocked by itself, .
+    // The application that went out is not blocked by itself.
     expect(await withUserTx(db, who.user, (tx) => roleSentElsewhere(tx, sent))).toBe(false);
     const facts = await withUserTx(db, who.user, (tx) => loadSubmitFacts(tx, who.user, draft));
     expect(facts?.roleSent).toBe(true);
     const auto = await withUserTx(db, who.user, (tx) => loadAutoApplication(tx, who.user, draft));
     expect(auto?.roleSent).toBe(true);
-    // A role nobody sent is free.
-    const free = await user();
-    const root2 = await job();
-    const copy2 = await job();
-    await copyOf(copy2, root2);
-    await app(free, root2, 'awaiting_review');
-    const second = await app(free, copy2, 'auto_ready');
-    expect(await withUserTx(db, free.user, (tx) => roleSentElsewhere(tx, second))).toBe(false);
+  });
+
+  it.each([
+    [
+      'a retry pending',
+      [
+        ['start_submit', 'submitting'],
+        ['submit_failed_retryable', 'failed_retryable'],
+      ],
+    ],
+    [
+      'an interrupted submit',
+      [
+        ['start_submit', 'submitting'],
+        ['submit_interrupted', 'needs_you'],
+      ],
+    ],
+    [
+      'a withdrawal after the submit',
+      [
+        ['start_submit', 'submitting'],
+        ['withdraw', 'withdrawn'],
+      ],
+    ],
+    [
+      'a final failure after the click',
+      [
+        ['start_submit', 'submitting'],
+        ['submit_failed_final', 'failed_final'],
+      ],
+    ],
+    ['a submit the user recorded themselves', [['mark_submitted_manually', 'submitted']]],
+  ] as const)(
+    'T-952 AC 3: a sibling with %s still refuses the other copy',
+    async (_name, steps) => {
+      const who = await user();
+      const root = await job();
+      const copy = await job();
+      await copyOf(copy, root);
+      await app(who, root, steps);
+      const draft = await app(who, copy, [['route_to_lane', 'auto_ready']]);
+      expect(await withUserTx(db, who.user, (tx) => roleSentElsewhere(tx, draft))).toBe(true);
+    },
+  );
+
+  it('T-952 AC 3: nothing was sent, so nothing is refused', async () => {
+    const who = await user();
+    const root = await job();
+    const copy = await job();
+    await copyOf(copy, root);
+    // Still in review, or withdrawn before any submit.
+    await app(who, root, [['route_to_lane', 'awaiting_review']]);
+    await app(who, root, [['withdraw', 'withdrawn']]);
+    const draft = await app(who, copy, [['route_to_lane', 'auto_ready']]);
+    expect(await withUserTx(db, who.user, (tx) => roleSentElsewhere(tx, draft))).toBe(false);
   });
 });
