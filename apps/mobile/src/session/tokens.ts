@@ -30,7 +30,12 @@ export const BACKOFF_MAX_MS = 60_000;
  * network delay and clock drift between the phone and the API.
  */
 export const ATTEMPT_TIMEOUT_MS = 2500;
-/** The latest the last same-token attempt may leave, after the first: 1 s inside the grace. */
+/**
+ * The latest the last same-token attempt may leave, after the first: 1 s inside the grace. It
+ * bounds departure, not arrival: on a slow upload the last attempt can reach the API up to about
+ * 10.5 s after the first left. A repeat that lands just past the grace is then a late retry (part
+ * 1), which the API accepts with the fresh proof, so it is still never a reuse.
+ */
 export const LOST_RESPONSE_BUDGET_MS = 9000;
 
 /** `definite`: the API refused the token for good (the session wipes). `transient`: try later. */

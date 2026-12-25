@@ -29,7 +29,7 @@
     "ci:pinned": "node --experimental-strip-types tools/ci/check-pinned-actions.ts .github",
     "ci:todos": "python3 tools/plan/check_todos.py",
     "ci:trace": "python3 tools/plan/trace.py --check",
-    "gen:trace": "python3 tools/plan/trace.py",
+    "gen:trace": "python3 tools/plan/trace.py --print",
     "merge:prep": "node --experimental-strip-types --no-warnings tools/merge/prep.ts",
     "merge:next": "node --experimental-strip-types --no-warnings tools/merge/queue.ts",
     "merge:lock": "node --experimental-strip-types --no-warnings tools/merge/test-lock.ts",

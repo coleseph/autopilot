@@ -114,7 +114,8 @@ export class FakeStripe implements StripePort {
     this.meterInFlight.set(event.customerId, n);
     this.maxMeterInFlight = Math.max(this.maxMeterInFlight, n);
     try {
-      await new Promise((r) => setTimeout(r, 1));
+      // One macrotask, with no clock (T-814): enough for concurrent sends to overlap here.
+      await new Promise<void>((r) => setImmediate(r));
       if (!this.meterEvents.some((e) => e.identifier === event.identifier))
         this.meterEvents.push(event);
     } finally {
