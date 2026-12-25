@@ -8,6 +8,7 @@ import {
   appClientImportPatterns,
 } from './tools/eslint/app-client-rules.mjs';
 import {
+  MOBILE_GUARDED_SYNTAX,
   MOBILE_SENSITIVE_SCREENS,
   MOBILE_TEXT_INPUT_PATH,
   mobileImportPatterns,
@@ -221,6 +222,7 @@ export default defineConfig(
         'error',
         { patterns: [MODEL_SDKS, NO_APPS, RAW_DB, ...mobileImportPatterns()] },
       ],
+      'no-restricted-syntax': ['error', TENANT_GUC, ...MOBILE_GUARDED_SYNTAX],
     },
   },
   {
@@ -247,7 +249,10 @@ export default defineConfig(
   {
     // The wrappers themselves, and their tests, which stand in for the native modules.
     files: ['apps/mobile/src/security/**'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS, RAW_DB] }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS, RAW_DB] }],
+      'no-restricted-syntax': ['error', TENANT_GUC],
+    },
   },
   {
     files: ['**/*.test.ts'],
