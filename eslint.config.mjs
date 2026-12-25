@@ -207,6 +207,27 @@ export default defineConfig(
     },
   },
   {
+    // T-908: the web-only stand-ins for native modules (`*.web.ts` under `web-stubs/`, used by the
+    // screenshot export only) are reached by Metro's platform resolution and never by path, so
+    // no native build can import one by accident.
+    files: ['apps/mobile/src/**/*.{ts,tsx}'],
+    ignores: ['**/web-stubs/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/web-stubs/**', '**/*.web', '**/*.web.ts'],
+              message:
+                'Web stubs are picked by Metro for the screens export; never import one by path (T-908).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.test.ts'],
     rules: { 'max-lines-per-function': 'off' },
   },
