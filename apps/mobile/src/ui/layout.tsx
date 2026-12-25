@@ -3,7 +3,13 @@
  * the safe area; `Grid` is one column below 600 pt wide and wraps to the width above it.
  */
 import type { ReactNode } from 'react';
-import { ScrollView, View, useWindowDimensions, type ViewProps } from 'react-native';
+import {
+  RefreshControl,
+  ScrollView,
+  View,
+  useWindowDimensions,
+  type ViewProps,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from './button';
 import { ChevronLeftIcon } from './icons';
@@ -11,11 +17,25 @@ import { Text } from './text';
 import { useTheme } from './theme';
 import { space } from './tokens.gen';
 
-export function Page({ children }: { children: ReactNode }) {
+export function Page({
+  children,
+  onRefresh,
+  refreshing = false,
+}: {
+  children: ReactNode;
+  /** Pull to refresh: set it and the page shows the system refresh control. */
+  onRefresh?: () => void;
+  refreshing?: boolean;
+}) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <ScrollView
+      refreshControl={
+        onRefresh === undefined ? undefined : (
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        )
+      }
       style={{ flex: 1, backgroundColor: theme.colors.bg }}
       contentContainerStyle={{
         padding: space.space3,
