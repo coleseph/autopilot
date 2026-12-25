@@ -15,7 +15,7 @@ import {
   type NextStep,
   type PipelineApplication,
 } from '@autopilot/app-client/applications';
-import { applicationsDetail } from '@autopilot/contracts';
+import { MOBILE_SCREENS, applicationsDetail } from '@autopilot/contracts';
 import { keyOf, useQuery } from '../data';
 import { OldDataBanner } from '../shell/notes';
 import { StateView, stateKindFor } from '../shell/state-view';
@@ -25,6 +25,25 @@ export const detailKey = (applicationId: string): string =>
   keyOf(applicationsDetail.id, { params: { applicationId } });
 
 const day = (iso: string): string => iso.slice(0, 10);
+
+/** The screen each next step opens, by its expo-router route id. */
+export const NEXT_STEP_SCREEN: Readonly<Record<NextStep['kind'], string>> = {
+  review: 'review/[applicationId]',
+  copy: 'applications/[applicationId]/copy',
+};
+
+const SCREENS: ReadonlySet<string> = new Set(MOBILE_SCREENS);
+
+/**
+ * A next step shows only once the phone has its screen (watchdog, T-918): a button never leads to a
+ * route the app does not have. T-919 and T-920 add theirs to MOBILE_SCREENS, and the buttons appear.
+ */
+export function shownNextStep(
+  next: NextStep | null,
+  screens: ReadonlySet<string> = SCREENS,
+): NextStep | null {
+  return next !== null && screens.has(NEXT_STEP_SCREEN[next.kind]) ? next : null;
+}
 
 export interface ApplicationScreenProps {
   /** Null when the route's id is not a UUID: not found, and the API is never asked. */
@@ -123,7 +142,7 @@ function Detail({
     );
   }
   const app = s.data;
-  const next = nextStepOf(app);
+  const next = shownNextStep(nextStepOf(app));
   return (
     <Page refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={q.refresh} />}>
       {s.old ? <OldDataBanner fetchedAt={s.fetchedAt} now={now()} onRetry={q.refresh} /> : null}

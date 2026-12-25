@@ -1,4 +1,8 @@
-/** T-918: the Applications board, list and detail on the phone, over the shared app-client rules. */
+/**
+ * T-918: the Applications board, list and detail on the phone, over the shared app-client rules.
+ * TODO(T-918): screenshots at 390 wide (light, dark, 200% text) and the Maestro flow come once
+ * #647's T-908 harness is on main.
+ */
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import type { Transport } from '@autopilot/app-client';
@@ -11,10 +15,10 @@ import {
   nextStepOf,
   type SortKey,
 } from '@autopilot/app-client/applications';
-import { APPLICATION_STATES, type ApplicationState } from '@autopilot/contracts';
+import { APPLICATION_STATES, MOBILE_SCREENS, type ApplicationState } from '@autopilot/contracts';
 import { DataProvider, QueryClient } from '../data';
 import { show } from '../ui/test-support';
-import { ApplicationScreen, detailKey } from './ApplicationScreen';
+import { ApplicationScreen, NEXT_STEP_SCREEN, detailKey, shownNextStep } from './ApplicationScreen';
 import { ApplicationsScreen, LIST_KEY } from './ApplicationsScreen';
 
 const id = (n: number) => `01a2aca6-545a-74db-862b-${n.toString(16).padStart(12, '0')}`;
@@ -294,7 +298,8 @@ describe('Application detail (T-918)', () => {
         <ApplicationScreen applicationId={id(1)} onBack={noop} onNextStep={onNextStep} />,
       );
       expect(await screen.findByText(STATE_LABEL[state])).toBeTruthy();
-      const next = nextStepOf({ state, postingUnderReview: false });
+      // Web's step for the state, shown once the phone has the screen it opens.
+      const next = shownNextStep(nextStepOf({ state, postingUnderReview: false }));
       if (next === null) {
         expect(screen.queryByRole('button', { name: /^Open the /u })).toBeNull();
       } else {
@@ -353,6 +358,18 @@ describe('Application detail: edges (T-918)', () => {
       expect(screen.getByRole('button', { name: 'All applications' })).toBeTruthy();
       await screen.unmount();
     }
+  });
+
+  it('never shows a next step whose screen is not in the route table', () => {
+    const screens = new Set<string>(MOBILE_SCREENS);
+    for (const state of APPLICATION_STATES) {
+      const shown = shownNextStep(nextStepOf({ state, postingUnderReview: false }));
+      if (shown !== null)
+        expect([state, screens.has(NEXT_STEP_SCREEN[shown.kind])]).toEqual([state, true]);
+    }
+    const review = nextStepOf({ state: 'awaiting_review', postingUnderReview: false });
+    expect(shownNextStep(review, new Set())).toBeNull();
+    expect(shownNextStep(review, new Set([NEXT_STEP_SCREEN.review]))).toEqual(review);
   });
 
   it('caches the detail under its own key per application', () => {
