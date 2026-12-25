@@ -1,0 +1,13 @@
+# Every flow starts here (T-908 section 6): pick the fake API scenario, then launch the app clean.
+# `SCENARIO`, `CONTROL` and `FLOW` come from the runner (-e flags); the control port is never given to
+# the app. The recording is the video the CI job stores on failure.
+appId: com.autopilotjobs.app.e2e
+---
+- runScript:
+    file: ../scripts/set-scenario.js
+    env:
+      CONTROL: ${CONTROL}
+      SCENARIO: ${SCENARIO}
+- launchApp:
+    clearState: true
+- startRecording: ${FLOW}

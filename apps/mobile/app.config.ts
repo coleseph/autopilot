@@ -6,6 +6,8 @@ import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
  * time; the app reads it from there and nowhere else (src/config/runtime.ts).
  */
 const v = resolveVariant(process.env);
+// Inlined into the bundle by Metro (T-908): only an e2e build contains the e2e-only modules.
+process.env.EXPO_PUBLIC_APP_VARIANT ??= v.variant;
 // The sign-in return link `${webOrigin}/m/callback`, claimed for this variant only (T-910).
 const claims = returnLinkClaims(v.webOrigin);
 

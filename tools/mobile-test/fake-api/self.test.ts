@@ -178,4 +178,26 @@ describe('the fake API serves the contract (T-908 AC 2)', () => {
     });
     expect(switched.status).toBe(200);
   });
+
+  it('records an egress report from the e2e app as a violation, host only', async () => {
+    api.scenario('insights.empty');
+    const res = await fetch(`${api.origin}/v1/__e2e/egress`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ host: 'example.invalid' }),
+    });
+    expect(res.status).toBe(204);
+    expect(api.violations().map((v) => [v.kind, v.issues[0]?.path])).toEqual([
+      ['egress', 'host:example.invalid'],
+    ]);
+    expect(() => {
+      assertNoViolations(api);
+    }).toThrow('egress');
+  });
+
+  it('can listen on the fixed ports a device build is given', async () => {
+    const fixed = await startFakeApi(INSIGHT_SCENARIOS, { ports: { api: 0, control: 0 } });
+    expect(fixed.origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    await fixed.close();
+  });
 });

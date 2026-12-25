@@ -1,0 +1,152 @@
+name: mobile
+# T-908 layer L4: Maestro flows on an Android emulator, against the contract-true fake API. It lives
+# outside ci.yml like mobile-ios.yml and is NOT part of ci-ok until it has proved stable; T-903's
+# mobile-android job still builds the dev variant. The iOS simulator flows (main and nightly) come
+# with the iOS workflow's promotion to required (T-907), not here.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'tools/mobile-test/**'
+      - 'packages/contracts/**'
+      - 'packages/core/**'
+      - 'packages/app-client/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/mobile.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+  # The e2e build bakes its API origin in. The Android emulator reaches the runner's loopback as
+  # 10.0.2.2, and the fake API binds 127.0.0.1 only.
+  FAKE_API_PORT: '4310'
+  FAKE_CONTROL_PORT: '4311'
+  # Maestro CLI, pinned by version and SHA-256 (T-908 section 6). Analytics are off.
+  MAESTRO_VERSION: 2.14.0
+  MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+  MAESTRO_CLI_NO_ANALYTICS: '1'
+
+jobs:
+  # Static checks that need no device: the flow lint (retries are zero, elements by testID).
+  flow-lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm exec tsx tools/mobile-test/flows/lint-flows.ts apps/mobile/e2e/flows
+
+  # The e2e debug APK. Gradle, Maven Central and Google Maven are the extra hosts; no secrets here.
+  build-android-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      APP_VARIANT: e2e
+      EXPO_PUBLIC_APP_VARIANT: e2e
+      API_ORIGIN: http://10.0.2.2:4310
+      WEB_ORIGIN: http://10.0.2.2:4310
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443 release-assets.githubusercontent.com:443 services.gradle.org:443 downloads.gradle.org:443 plugins.gradle.org:443 plugins-artifacts.gradle.org:443 repo.maven.apache.org:443 repo1.maven.org:443 maven.google.com:443 dl.google.com:443 repo.reactnative.dev:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Generate the native project (e2e variant, never committed)
+        working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform android --no-install
+      - name: Debug APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-android-e2e-apk
+          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  # AC 4: the flows run in under 15 minutes, and a failure keeps video and logs.
+  flows-android:
+    needs: [flow-lint, build-android-e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443 release-assets.githubusercontent.com:443 dl.google.com:443 maven.google.com:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mobile-android-e2e-apk
+          path: apk
+      - name: Install the Maestro CLI (pinned version and SHA-256)
+        run: |
+          curl -fsSL -o maestro.zip "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
+          echo "${MAESTRO_SHA256}  maestro.zip" | sha256sum -c -
+          unzip -q maestro.zip -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Start the fake API (loopback only, behind the egress guard)
+        run: |
+          mkdir -p out
+          nohup node --import ./tools/system-test/egress-guard.mjs --import tsx tools/mobile-test/fake-api/serve.ts > out/fake-api.log 2>&1 &
+          for _ in $(seq 1 30); do grep -q '^ready' out/fake-api.log && exit 0; sleep 1; done
+          cat out/fake-api.log
+          exit 1
+      - name: Allow KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the flows on an API 34 emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash tools/mobile-test/flows/run-android.sh
+      - name: Stop the fake API
+        if: always()
+        run: |
+          if pgrep -f 'fake-api/serve.ts' > /dev/null; then pkill -f 'fake-api/serve.ts'; fi
+      - name: Report a rerun (a pass on rerun is a flake to fix)
+        if: always()
+        env:
+          JOB: flows-android
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: pnpm exec tsx tools/mobile-test/flows/rerun-report.ts 2>> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: mobile-flows-android-${{ github.run_attempt }}
+          path: out
+          if-no-files-found: warn
+          retention-days: 14

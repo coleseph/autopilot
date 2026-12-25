@@ -113,9 +113,31 @@ function refuse(h: Harness, res: ServerResponse, s: Stop, at: { method: string; 
   send(res, s.status, envelope(s.code, s.message, s.violation?.issues));
 }
 
+/** The route only the fake API has: the e2e app reports a refused outside host here (T-908 L4). */
+export const E2E_EGRESS_PATH = '/v1/__e2e/egress';
+
+async function reportEgress(h: Harness, req: IncomingMessage, res: ServerResponse, at: Place) {
+  let host = 'unknown';
+  try {
+    const parsed = JSON.parse(await readBody(req)) as { host?: unknown };
+    if (typeof parsed.host === 'string') host = parsed.host.slice(0, 255);
+  } catch {
+    // An unreadable report is still a report: the violation stands with an unknown host.
+  }
+  h.violate('egress', null, at, [{ path: `host:${host}`, code: 'egress' }]);
+  h.record({ contract: null, status: 204, userId: null }, at);
+  res.writeHead(204).end();
+}
+
+type Place = { method: string; path: string };
+
 async function handle(h: Harness, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://127.0.0.1');
   const at = { method: req.method ?? 'GET', path: url.pathname };
+  if (at.method === 'POST' && at.path === E2E_EGRESS_PATH) {
+    await reportEgress(h, req, res, at);
+    return;
+  }
   let raw: string;
   try {
     raw = await readBody(req);
@@ -177,9 +199,9 @@ async function control(h: Harness, req: IncomingMessage, res: ServerResponse): P
   } else send(res, 404, { ok: false });
 }
 
-function listen(server: Server): Promise<string> {
+function listen(server: Server, port = 0): Promise<string> {
   return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => {
+    server.listen(port, '127.0.0.1', () => {
       resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
     });
   });
@@ -196,7 +218,11 @@ function closeOne(server: Server): Promise<void> {
 
 export async function startFakeApi(
   scenarios: readonly Scenario[],
-  options: { readonly initial?: string } = {},
+  options: {
+    readonly initial?: string;
+    /** Fixed ports, for a device that is given the origin at build time. Default: any free port. */
+    readonly ports?: { readonly api: number; readonly control: number };
+  } = {},
 ): Promise<FakeApi> {
   const h = new Harness(scenarios, options.initial);
   const api = createServer((req, res) => {
@@ -209,7 +235,10 @@ export async function startFakeApi(
       send(res, 500, { ok: false });
     });
   });
-  const [origin, controlOrigin] = [await listen(api), await listen(ctl)];
+  const [origin, controlOrigin] = [
+    await listen(api, options.ports?.api),
+    await listen(ctl, options.ports?.control),
+  ];
   return {
     origin,
     controlOrigin,
