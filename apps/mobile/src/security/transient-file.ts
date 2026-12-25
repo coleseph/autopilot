@@ -7,6 +7,7 @@
  * path or name is logged (R12).
  */
 import { Directory, File, Paths } from 'expo-file-system';
+import type { TransientFileNative } from '../../modules/device-key/transient';
 
 export type TransientKind = 'import' | 'download' | 'export';
 
@@ -34,6 +35,9 @@ export interface TransientDeps {
   readonly now: () => number;
   /** Counts a failed delete by kind only (no path, no name). */
   readonly onDeleteFailed?: (kind: TransientKind) => void;
+  /** The native share, revoke and protection calls; null where the module is not built in. */
+  readonly native?: TransientFileNative | null;
+  readonly platform?: 'ios' | 'android';
 }
 
 /** What the caller gets: the URI to hand to a native API, and a place to register a cancel. */
@@ -45,6 +49,15 @@ export interface TransientHandle {
    * calls it, and waits for it, before deleting a file that is still in use (R1a condition d).
    */
   onCancel(cancel: () => Promise<void>): void;
+  /** iOS: this file alone gets CompleteUnlessOpen, for a background PUT (R1a condition f). */
+  protectForUpload(): Promise<void>;
+  /**
+   * Opens the system share sheet on this file (R1a condition h). iOS resolves when the sheet
+   * closes, and the file is deleted as usual. Android cannot tell when the receiver has read the
+   * URI, so the file and its one read grant are kept until a sweep revokes and deletes them; the
+   * 15-minute sweep is the real bound.
+   */
+  share(mime: string): Promise<void>;
 }
 
 /** Thrown when the file could not be deleted after its work: the screen must say so. */
@@ -62,6 +75,8 @@ interface Live {
   readonly createdAt: number;
   cancel: (() => Promise<void>) | null;
   gone: boolean;
+  /** Shared on Android: kept, with its grant, until a sweep revokes and deletes it. */
+  held: boolean;
 }
 
 const live = new Map<string, Live>();
@@ -77,7 +92,18 @@ export function transientName(
   return `${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}.${ext}`;
 }
 
-function removeQuietly(deps: TransientDeps, name: string, kind: TransientKind): boolean {
+async function removeQuietly(
+  deps: TransientDeps,
+  name: string,
+  kind: TransientKind,
+): Promise<boolean> {
+  try {
+    // A grant must not outlive its file: revoke first, so a receiver can never open a new file
+    // that reuses the URI (R1a condition h). A failed revoke is not a reason to keep the file.
+    await deps.native?.revoke(deps.store.uriOf(name));
+  } catch {
+    // Nothing granted, or the platform has nothing to revoke.
+  }
   try {
     deps.store.remove(name);
     return true;
@@ -100,13 +126,20 @@ export async function withTransientFile<T>(
 ): Promise<T> {
   deps.store.ensureDir();
   const name = transientName(ext, deps.randomBytes);
-  const entry: Live = { kind, createdAt: deps.now(), cancel: null, gone: false };
+  const entry: Live = { kind, createdAt: deps.now(), cancel: null, gone: false, held: false };
   live.set(name, entry);
   const handle: TransientHandle = {
     uri: deps.store.uriOf(name),
     kind,
     onCancel(cancel) {
       entry.cancel = cancel;
+    },
+    async protectForUpload() {
+      if (deps.platform === 'ios') await requireNative(deps).protectUnlessOpen(handle.uri);
+    },
+    async share(mime) {
+      await requireNative(deps).share(handle.uri, mime);
+      if (deps.platform === 'android') entry.held = true;
     },
   };
   let result: { value: T } | { error: unknown };
@@ -115,9 +148,16 @@ export async function withTransientFile<T>(
   } catch (error) {
     result = { error };
   }
-  live.delete(name);
-  // A file left behind outranks fn's own result: the screen must say it could not be removed.
-  if (!entry.gone && !removeQuietly(deps, name, kind)) throw new TransientCleanupError(kind);
+  if (entry.held && !entry.gone) {
+    // Android share: the sweep owns it from here (revoke, then delete, by 15 minutes at most).
+    entry.cancel = null;
+  } else {
+    live.delete(name);
+    // A file left behind outranks fn's own result: the screen must say it could not be removed.
+    if (!entry.gone && !(await removeQuietly(deps, name, kind))) {
+      throw new TransientCleanupError(kind);
+    }
+  }
   if ('error' in result) throw result.error;
   return result.value;
 }
@@ -149,12 +189,20 @@ export async function sweepTransient(reason: SweepReason, deps: TransientDeps): 
     }
     // Marked gone only once it really is: if this delete fails, the owning call deletes again and
     // throws TransientCleanupError, so the screen still hears about it (R1a condition c).
-    if (removeQuietly(deps, name, entry?.kind ?? 'import')) {
-      if (entry !== undefined) entry.gone = true;
+    if (await removeQuietly(deps, name, entry?.kind ?? 'import')) {
+      if (entry !== undefined) {
+        entry.gone = true;
+        if (entry.held) live.delete(name);
+      }
       deleted += 1;
     }
   }
   return deleted;
+}
+
+function requireNative(deps: TransientDeps): TransientFileNative {
+  if (deps.native === undefined || deps.native === null) throw new Error('Not available here.');
+  return deps.native;
 }
 
 /** Whether a name is one this module made (tests and the leak check use it). */

@@ -9,6 +9,7 @@ import {
 
 // An in-memory stand-in for expo-file-system's File, with the synchronous calls the module uses.
 const mockDisk = new Map<string, string>();
+const mockLocked = { on: false };
 jest.mock('expo-file-system', () => {
   class File {
     readonly uri: string;
@@ -25,6 +26,7 @@ jest.mock('expo-file-system', () => {
       mockDisk.set(this.uri, text);
     }
     textSync(): string {
+      if (mockLocked.on) throw new Error('protected data unavailable');
       const t = mockDisk.get(this.uri);
       if (t === undefined) throw new Error('missing');
       return t;
@@ -54,6 +56,7 @@ const CRASH: Crash = {
 
 beforeEach(() => {
   mockDisk.clear();
+  mockLocked.on = false;
 });
 
 describe('the pending crash file (T-936 D5)', () => {
@@ -90,5 +93,14 @@ describe('the pending crash file (T-936 D5)', () => {
     mockDisk.set(pendingFile().uri, 'x'.repeat(PENDING_MAX_BYTES + 1));
     expect(takePendingCrash()).toBeNull();
     expect(mockDisk.size).toBe(0);
+  });
+
+  it('T-911 R1a: an unreadable file (a background launch while locked) is kept for the next launch', () => {
+    savePendingCrash(CRASH);
+    mockLocked.on = true;
+    expect(takePendingCrash()).toBeNull();
+    expect(mockDisk.size).toBe(1);
+    mockLocked.on = false;
+    expect(takePendingCrash()).toEqual({ ...CRASH, restarted: true });
   });
 });
