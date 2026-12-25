@@ -202,3 +202,108 @@ describe('T-911 R1a sweep', () => {
     expect(r.failed).toEqual(['import', 'import']);
   });
 });
+
+/** A fake native half: share grants a read on the URI, revoke takes it back. */
+function nativeFake() {
+  const grants = new Set<string>();
+  const calls: string[] = [];
+  return {
+    grants,
+    calls,
+    native: {
+      protectUnlessOpen: (uri: string) => {
+        calls.push(`protect ${uri.slice(-4)}`);
+        return Promise.resolve();
+      },
+      share: (uri: string) => {
+        grants.add(uri);
+        calls.push('share');
+        return Promise.resolve();
+      },
+      revoke: (uri: string) => {
+        if (grants.delete(uri)) calls.push('revoke');
+        return Promise.resolve();
+      },
+    },
+  };
+}
+
+describe('T-911 R1a share and upload protection', () => {
+  it('on Android keeps a shared file and its grant until the 15-minute sweep revokes, then deletes', async () => {
+    const r = rig();
+    const n = nativeFake();
+    const deps = { ...r.deps, native: n.native, platform: 'android' as const };
+    await withTransientFile(
+      'download',
+      'pdf',
+      async (f) => {
+        r.write(f.uri);
+        await f.share('application/pdf');
+      },
+      deps,
+    );
+    expect(r.files.size).toBe(1);
+    expect(n.grants.size).toBe(1);
+    expect(await sweepTransient('screen', deps)).toBe(0);
+    expect(n.grants.size).toBe(1);
+    r.tick(TRANSIENT_MAX_AGE_MS);
+    expect(await sweepTransient('screen', deps)).toBe(1);
+    expect(n.grants.size).toBe(0);
+    expect(r.files.size).toBe(0);
+    expect(n.calls).toEqual(['share', 'revoke']);
+  });
+
+  it('on Android revokes a shared file’s grant when the session ends', async () => {
+    const r = rig();
+    const n = nativeFake();
+    const deps = { ...r.deps, native: n.native, platform: 'android' as const };
+    await withTransientFile(
+      'download',
+      'pdf',
+      async (f) => {
+        r.write(f.uri);
+        await f.share('application/pdf');
+      },
+      deps,
+    );
+    await sweepTransient('session_end', deps);
+    expect(n.grants.size).toBe(0);
+    expect(r.files.size).toBe(0);
+  });
+
+  it('on iOS deletes the file once the share sheet closes', async () => {
+    const r = rig();
+    const n = nativeFake();
+    const deps = { ...r.deps, native: n.native, platform: 'ios' as const };
+    await withTransientFile(
+      'download',
+      'pdf',
+      async (f) => {
+        r.write(f.uri);
+        await f.share('application/pdf');
+      },
+      deps,
+    );
+    expect(r.files.size).toBe(0);
+  });
+
+  it('protects the upload file on iOS only, and refuses to share where the module is missing', async () => {
+    const r = rig();
+    const n = nativeFake();
+    for (const platform of ['ios', 'android'] as const) {
+      await withTransientFile('import', 'pdf', (f) => f.protectForUpload(), {
+        ...r.deps,
+        native: n.native,
+        platform,
+      });
+    }
+    expect(n.calls).toEqual(['protect .pdf']);
+    await expect(
+      withTransientFile('download', 'pdf', (f) => f.share('application/pdf'), {
+        ...r.deps,
+        native: null,
+        platform: 'ios',
+      }),
+    ).rejects.toThrow('Not available here.');
+  });
+});
