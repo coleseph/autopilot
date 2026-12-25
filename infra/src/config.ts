@@ -266,7 +266,7 @@ function gmailOf(lookup: Lookup, name: EnvName): GmailInputs | undefined {
   return values;
 }
 
-export interface FcmInputs {
+interface FcmInputs {
   readonly projectId: string;
   readonly audience: string;
   readonly serviceAccount: string;

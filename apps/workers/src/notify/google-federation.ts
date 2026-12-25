@@ -14,8 +14,8 @@ import { createHash, createHmac } from 'node:crypto';
 import { z } from 'zod';
 import type { FcmAccessTokens } from './fcm.js';
 
-export const GOOGLE_STS_HOST = 'sts.googleapis.com';
-export const GOOGLE_IAM_HOST = 'iamcredentials.googleapis.com';
+const GOOGLE_STS_HOST = 'sts.googleapis.com';
+const GOOGLE_IAM_HOST = 'iamcredentials.googleapis.com';
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const EARLY_MS = 5 * 60_000;
 const TIMEOUT_MS = 5000;
@@ -43,7 +43,7 @@ export type GoogleTransport = (
   request: GoogleRequest,
 ) => Promise<{ readonly status: number; readonly body: unknown }>;
 
-export interface FederationConfig {
+interface FederationConfig {
   readonly transport: GoogleTransport;
   readonly credentials: () => Promise<AwsCredentials>;
   readonly region: string;
@@ -70,7 +70,7 @@ const sha256 = (s: string): string => hex(createHash('sha256').update(s).digest(
 const hmac = (key: Buffer | string, data: string): Buffer =>
   createHmac('sha256', key).update(data).digest();
 
-export interface SigV4Input {
+interface SigV4Input {
   readonly method: string;
   readonly host: string;
   readonly path: string;

@@ -8,7 +8,7 @@ import type * as sns from 'aws-cdk-lib/aws-sns';
 import { Construct } from 'constructs';
 import { KEY_USE_NAMESPACE } from './key-use-alarm.js';
 
-export interface SecretReadAlarmProps {
+interface SecretReadAlarmProps {
   readonly envName: string;
   readonly trailLogGroup: logs.ILogGroup;
   /** The secret whose reads are watched. */
