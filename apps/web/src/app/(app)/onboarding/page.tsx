@@ -73,6 +73,11 @@ function StepCard({ s }: { s: Step }) {
             <p>
               <a href={copy.href}>{copy.linkLabel}</a>
             </p>
+            {copy.also === undefined ? null : (
+              <p>
+                <a href={copy.also.href}>{copy.also.linkLabel}</a>
+              </p>
+            )}
             <Outcome step={s} outcome="done" label="I have finished this step" />
             {s.skippable ? (
               <Outcome step={s} outcome="skipped" label="Skip for now" secondary />

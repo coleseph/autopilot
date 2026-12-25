@@ -5,6 +5,7 @@ import {
   type AgentActionView,
 } from '@autopilot/app-client/agents';
 import { loadAgentActions } from '@autopilot/app-client/agents';
+import { Link } from 'expo-router';
 import { keyOf, useQuery } from '../data';
 import { OldDataBanner, WriteNote } from '../shell/notes';
 import { ScreenHeader } from '../shell/screen-header';
@@ -32,6 +33,7 @@ export function AgentsScreen({ ports = defaultPorts }: { readonly ports?: Agents
         <Text variant="sm" color="textMuted">
           Agents only draft. Nothing is sent, and nothing is handed over, until you approve it here.
         </Text>
+        <Link href="/more/agents/contacts">Manage your contacts</Link>
         {state.status === 'loading' ? <StateView kind="loading" /> : null}
         {state.status === 'error' && failure !== null ? (
           <StateView

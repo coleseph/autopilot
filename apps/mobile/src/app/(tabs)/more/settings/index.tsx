@@ -1,5 +1,5 @@
-import { SectionPlaceholder } from '../../../../shell/SectionPlaceholder';
+import { SettingsHub } from '../../../../settings/hub-screen';
 
 export default function Screen() {
-  return <SectionPlaceholder slug="settings" />;
+  return <SettingsHub />;
 }

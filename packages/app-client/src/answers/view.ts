@@ -41,6 +41,8 @@ export interface AnswerRow {
   readonly intentKey: string;
   readonly label: string;
   readonly value: string;
+  /** Saved as `yes` or `no`, so the screen offers those two and nothing else. */
+  readonly yesNo: boolean;
   readonly source: string;
   readonly confirmed: string;
 }
@@ -55,6 +57,7 @@ export function answerRow(a: AnswerItem): AnswerRow {
     intentKey: a.intentKey,
     label: a.label,
     value: a.value,
+    yesNo: a.answerType === 'yes_no',
     source: SOURCE_LABEL[a.source],
     confirmed:
       a.confirmedAt === null ? 'Not confirmed yet' : `Confirmed ${dateLabel(a.confirmedAt)}`,
@@ -68,6 +71,43 @@ export function sortAnswers(items: readonly AnswerItem[]): AnswerItem[] {
     const cb = b.confirmedAt === null ? 1 : 0;
     return ca - cb || a.label.localeCompare(b.label);
   });
+}
+
+/** The questions nearly every form asks, offered on the Answers screen until each has an answer. */
+export interface StandardQuestion {
+  readonly intentKey: string;
+  readonly label: string;
+  readonly type: 'text' | 'tel' | 'date' | 'yes_no';
+  readonly hint?: string;
+}
+
+export const STANDARD_QUESTIONS: readonly StandardQuestion[] = [
+  { intentKey: 'first_name', label: 'First name', type: 'text' },
+  { intentKey: 'last_name', label: 'Last name', type: 'text' },
+  { intentKey: 'phone', label: 'Phone number', type: 'tel' },
+  {
+    intentKey: 'current_location',
+    label: 'Where you live now',
+    type: 'text',
+    hint: 'City and state.',
+  },
+  {
+    intentKey: 'work_authorization',
+    label: 'Are you legally authorized to work in the United States?',
+    type: 'yes_no',
+  },
+  {
+    intentKey: 'sponsorship_required',
+    label: 'Will you now or in the future need visa sponsorship?',
+    type: 'yes_no',
+  },
+  { intentKey: 'start_date', label: 'Earliest start date', type: 'date' },
+];
+
+/** The standard questions with no saved answer yet, in the order they are asked. */
+export function unansweredStandard(items: readonly AnswerItem[]): StandardQuestion[] {
+  const saved = new Set(items.map((a) => a.intentKey));
+  return STANDARD_QUESTIONS.filter((q) => !saved.has(q.intentKey));
 }
 
 export const MASK = '••••••';

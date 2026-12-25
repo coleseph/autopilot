@@ -61,3 +61,4 @@ None of these blocks building. They block the first store upload.
 5. Create the Firebase project for Android push.
 6. Fill in tax and banking forms, and enrol in Google's external content links program.
 7. Approve store screenshots and text.
+8. In the Apple Developer portal, turn on **Data Protection (Complete Protection)** for the app id `com.autopilotjobs.app`, then regenerate the App Store provisioning profile the release job uses. The app asks for it (T-911 R1a), and release signing is manual (`mobile-release.yml`), so Apple does not turn it on by itself. An iOS release fails to sign until this is done.
