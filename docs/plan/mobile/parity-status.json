@@ -23,6 +23,14 @@
     "screen": "apps/mobile/src/app/(tabs)/more/agents/index.tsx",
     "test": "apps/mobile/src/agents/agents.test.tsx"
   },
+  "Inbox status, mode, activity, undo, disconnect": {
+    "screen": "apps/mobile/src/inbox/InboxScreen.tsx",
+    "test": "apps/mobile/src/inbox/InboxScreen.test.tsx"
+  },
+  "Connect Gmail": {
+    "screen": "apps/mobile/src/inbox/connect-flow.ts",
+    "test": "apps/mobile/src/inbox/connect-flow.test.ts"
+    },
   "Interview queue": {
     "screen": "apps/mobile/src/interviews/queue-screen.tsx",
     "test": "apps/mobile/src/interviews/queue.test.tsx"

@@ -39,6 +39,7 @@ describe('T-902 association routes', () => {
     const ios = (await aasa.GET().json()) as { applinks: { details: { components: object[] }[] } };
     expect(ios.applinks.details[0]?.components).toEqual([
       { '/': '/m/callback', comment: 'Return to the app after a hand-off' },
+      { '/': '/m/gmail-return', comment: 'Return to the app after a hand-off' },
       ...APP_LINK_EXCLUDES.map((p) => ({ '/': p, exclude: true, comment: 'Stays in the browser' })),
       ...APP_LINK_PATHS.map((p) => ({ '/': p, comment: 'Opens the same screen in the app' })),
     ]);

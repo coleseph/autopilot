@@ -109,14 +109,17 @@ describe('build variants (T-903)', () => {
     ).toBe('https://app.example.test');
   });
 
-  it('T-910: the app claims exactly /m/callback on the web host, and nothing on plain http', () => {
+  it('T-910, T-926: the app claims exactly /m/callback and /m/gmail-return on the web host, and nothing on plain http', () => {
     const claims = returnLinkClaims('https://app.example.test');
     expect(claims.associatedDomains).toEqual(['applinks:app.example.test']);
     expect(claims.intentFilters).toEqual([
       {
         action: 'VIEW',
         autoVerify: true,
-        data: [{ scheme: 'https', host: 'app.example.test', path: '/m/callback' }],
+        data: [
+          { scheme: 'https', host: 'app.example.test', path: '/m/callback' },
+          { scheme: 'https', host: 'app.example.test', path: '/m/gmail-return' },
+        ],
         category: ['BROWSABLE', 'DEFAULT'],
       },
     ]);

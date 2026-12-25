@@ -39,6 +39,11 @@ export const DEV_DEFAULT_WEB_ORIGIN = 'http://localhost:3000';
 
 /** The path the app claims as its sign-in return link; it must be on MOBILE_REDIRECT_URIS (T-902). */
 export const RETURN_PATH = '/m/callback';
+/**
+ * The path Gmail connect returns to (T-926). The web claims it in its association files whenever app
+ * links are on (apps/web/src/lib/mobile-association.ts); it carries a one-time nonce, never a Google value.
+ */
+export const GMAIL_RETURN_PATH = '/m/gmail-return';
 
 export class VariantConfigError extends Error {
   constructor(message: string) {
@@ -166,7 +171,7 @@ export interface AppLinkFilter {
 
 /**
  * The native claims for the return link (T-910 section 2): an iOS associated domain and an
- * Android App Link for exactly RETURN_PATH on the web host. A dev build on plain http claims
+ * Android App Link for exactly RETURN_PATH and GMAIL_RETURN_PATH on the web host. A dev build on plain http claims
  * nothing, because neither platform verifies an http link.
  */
 export function returnLinkClaims(webOrigin: string): {
@@ -186,7 +191,10 @@ export function returnLinkClaims(webOrigin: string): {
       {
         action: 'VIEW',
         autoVerify: true,
-        data: [{ scheme: 'https', host: u.host, path: RETURN_PATH }],
+        data: [
+          { scheme: 'https', host: u.host, path: RETURN_PATH },
+          { scheme: 'https', host: u.host, path: GMAIL_RETURN_PATH },
+        ],
         category: ['BROWSABLE', 'DEFAULT'],
       },
     ],
