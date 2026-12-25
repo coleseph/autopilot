@@ -1,0 +1,134 @@
+name: slow
+# T-809: the tests that take the most runner time. `ci` calls this on main and on the merge train. For a
+# pull request the merge queue starts it on the branch, once, when it is approved and `ci` passed; they
+# used to run on every push. To run it earlier:
+#   gh api -X POST repos/coleseph/autopilot/actions/workflows/slow.yml/dispatches -f ref=<branch>
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: slow-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  # T-728: the full-stack system test, as a reusable workflow so slow-ok waits for it.
+  system:
+    uses: ./.github/workflows/system.yml
+    permissions:
+      contents: read
+      # A called workflow cannot hold more than its caller grants. The report job needs issues: write
+      # for the nightly run only.
+      issues: write
+  fixtures-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          # Playwright downloads Chromium from rotating CDN IPs, so this job audits instead of blocking.
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright install chromium
+        working-directory: fixtures/ats
+      - run: pnpm test:e2e
+        env:
+          CI: 'true'
+  mobile-changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      mobile: ${{ steps.diff.outputs.mobile }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        # Mobile jobs run only when apps/mobile or a package it imports changed (T-903).
+        env:
+          BASE: ${{ github.event.before || github.event.merge_group.base_sha }}
+        run: bash tools/ci/mobile-changed.sh "$BASE" >> "$GITHUB_OUTPUT"
+  mobile-android:
+    needs: mobile-changes
+    env:
+      EXPO_NO_TELEMETRY: '1'
+    if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      # Gradle, Maven Central and Google Maven are the only extra hosts; nothing here holds a secret.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443 release-assets.githubusercontent.com:443 services.gradle.org:443 downloads.gradle.org:443 plugins.gradle.org:443 plugins-artifacts.gradle.org:443 repo.maven.apache.org:443 repo1.maven.org:443 maven.google.com:443 dl.google.com:443 repo.reactnative.dev:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Generate the native project (dev variant, never committed)
+        working-directory: apps/mobile
+        env:
+          APP_VARIANT: dev
+        run: pnpm exec expo prebuild --platform android --no-install
+      - name: Unsigned debug APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-android-debug-${{ github.sha }}
+          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+  # T-939: the store build as a dry run (prod variant, unsigned, smoke-checked, dry-run signed),
+  # so a release tag never meets a build that was not tested. iOS runs in mobile-ios.yml.
+  mobile-release:
+    needs: mobile-changes
+    if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
+    uses: ./.github/workflows/mobile-build.yml
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+    with:
+      release: false
+      ios: false
+  slow-ok:
+    if: ${{ always() }}
+    needs: [system, fixtures-e2e, mobile-changes, mobile-android, mobile-release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every slow job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          MOBILE_CHANGED: ${{ needs.mobile-changes.outputs.mobile }}
+        run: |
+          set -o pipefail
+          echo "$NEEDS" | jq -ce 'if length > 2 then map_values(.result) else error("no jobs") end'
+          if echo "$NEEDS" | jq -r 'del(."mobile-android", ."mobile-release") | .[].result' | grep -qvx success; then exit 1; fi
+          # Skipped on purpose when the path filter says mobile is untouched (T-903, T-939).
+          want=skipped
+          if [ "$MOBILE_CHANGED" = "true" ]; then want=success; fi
+          for job in mobile-android mobile-release; do
+            if [ "$(echo "$NEEDS" | jq -r --arg job "$job" '.[$job].result')" != "$want" ]; then exit 1; fi
+          done

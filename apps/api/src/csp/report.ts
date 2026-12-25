@@ -30,8 +30,8 @@ const MAX_PATH_CHARS = 120;
 const MAX_ORIGIN_CHARS = 200;
 const KEYWORDS = new Set(['inline', 'eval', 'data', 'blob', 'about', 'self', 'wasm-eval']);
 const DIRECTIVES: ReadonlySet<string> = new Set(CSP_DIRECTIVES);
-const ID_SEGMENT =
-  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]{4,}|[A-Za-z0-9_-]{24,})$/i;
+/** A route word: lower-case letters and hyphens only. Anything else (digits, long or mixed tokens) is an id. */
+const WORD_SEGMENT = /^[a-z][a-z-]{0,31}$/u;
 const EXTENSION_SCHEMES = new Set([
   'chrome-extension:',
   'moz-extension:',
@@ -74,7 +74,7 @@ export function pathOf(raw: string): string {
       .split('/')
       .filter((s) => s !== '')
       .slice(0, 6)
-      .map((s) => (ID_SEGMENT.test(s) ? ':id' : s.replace(/[^A-Za-z0-9._~-]/gu, '_')));
+      .map((s) => (WORD_SEGMENT.test(s) ? s : ':id'));
     return `/${segments.join('/')}`.slice(0, MAX_PATH_CHARS);
   } catch {
     return '/';

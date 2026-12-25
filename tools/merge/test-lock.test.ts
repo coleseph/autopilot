@@ -96,6 +96,19 @@ describe('the test lock', () => {
     expect(held()).toEqual([]);
   });
 
+  it('holds a change to the unused-export scope (knip.json), and a raised budget but not a lowered one', () => {
+    put('knip.json', '{"ignoreWorkspaces":["apps/a"]}\n');
+    expect(held()).toEqual(['knip.json: gate configuration changed']);
+    rmSync(join(dir, 'knip.json'));
+    put('tools/ci/unused-exports-budget.json', '{"exports":10,"types":4}\n');
+    base = save();
+    sh('checkout', '-qb', 'budget');
+    put('tools/ci/unused-exports-budget.json', '{"exports":9,"types":4}\n');
+    expect(held()).toEqual([]);
+    put('tools/ci/unused-exports-budget.json', '{"exports":11,"types":4}\n');
+    expect(held()[0]).toContain('/exports 10 -> 11');
+  });
+
   it('holds gate configuration and a changed script, not a new script', () => {
     put('.github/workflows/ci.yml', 'on: push\n');
     expect(held()).toEqual(['.github/workflows/ci.yml: gate configuration changed']);

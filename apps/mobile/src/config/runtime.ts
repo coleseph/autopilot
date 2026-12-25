@@ -9,15 +9,26 @@ export interface RuntimeConfig {
 }
 
 export function readRuntimeConfig(extra: Record<string, unknown> | undefined): RuntimeConfig {
-  const variant = parseVariant(
-    typeof extra?.['variant'] === 'string' ? extra['variant'] : undefined,
-  );
+  const baked = extra?.['variant'];
+  const parsed = typeof baked === 'string' && baked !== '' ? parseVariant(baked) : null;
   const apiOrigin = extra?.['apiOrigin'];
   if (typeof apiOrigin !== 'string' || apiOrigin === '')
     throw new Error('the app was built without an API origin');
   const webOrigin = extra?.['webOrigin'];
   if (typeof webOrigin !== 'string' || webOrigin === '')
     throw new Error('the app was built without a web origin');
+  // The build-time default (dev) is for local runs only. At run time a missing variant fails
+  // closed, so a misbaked build can never be treated as dev and allowed plain http.
+  if (parsed === null) throw new Error('the app was built without a variant');
+  const variant: Variant = parsed;
+  // Fail closed on a misbaked release build: only dev may talk plain http (T-910 review).
+  if (variant !== 'dev')
+    for (const [what, origin] of [
+      ['API', apiOrigin],
+      ['web', webOrigin],
+    ] as const)
+      if (!origin.startsWith('https://'))
+        throw new Error(`the ${variant} build has a ${what} origin that is not https`);
   return { variant, apiOrigin, webOrigin };
 }
 

@@ -96,6 +96,31 @@ describe('POST /v1/csp-report (T-804)', () => {
     ]);
   });
 
+  it('turns every segment that is not a plain lower-case word into :id (tokens, digits, mixed case)', async () => {
+    const { logs, post } = await setup();
+    for (const doc of [
+      'https://app.example.test/u/3q2Zx9aaBBccDDeeFF',
+      'https://app.example.test/auth/magic/abcdefghijklmnopqrstuvwxyzabcdefghij',
+      'https://app.example.test/v1/Jobs/12',
+      'https://app.example.test/settings/privacy?x=1',
+    ])
+      await post(
+        JSON.stringify({
+          'csp-report': {
+            'effective-directive': 'img-src',
+            'blocked-uri': 'data',
+            'document-uri': doc,
+          },
+        }),
+      );
+    expect(logs.map((l) => l.path)).toEqual([
+      '/u/:id',
+      '/auth/magic/:id',
+      '/:id/:id/:id',
+      '/settings/privacy',
+    ]);
+  });
+
   it('answers the same, and counts nothing, for a body that is not a report', async () => {
     const { logs, post } = await setup();
     for (const body of ['not json', '[]', '{"a":1}', '{"csp-report":"x"}', '']) {
