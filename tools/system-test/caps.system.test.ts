@@ -223,7 +223,7 @@ run('journey 3: application caps (T-810)', () => {
     expect(open.remaining.week).toBe(FREE.weeklyCap - FREE.dailyCap);
   });
 
-  it('5. no journey call reached a real host, and no S3 field reached a log', async () => {
+  it('5. no journey call reached a real host, and no S3 field reached a log (T-810 AC 1, 3)', async () => {
     if (sys === undefined) throw new Error('setup did not run');
     const { egress, s3 } = await sys.finish();
     expect(egress.missing, 'every process printed the egress guard exit line').toEqual([]);

@@ -15,6 +15,7 @@ const read = (p: string): string => readFileSync(root(p), 'utf8');
 const build = read('.github/workflows/mobile-build.yml');
 const release = read('.github/workflows/mobile-release.yml');
 const ci = read('.github/workflows/ci.yml');
+const slow = read('.github/workflows/slow.yml');
 
 /** The jobs of a workflow, as name -> body text (2-space job keys under `jobs:`). */
 const jobs = (text: string): Map<string, string> => {
@@ -58,8 +59,10 @@ describe('who can start a release (T-939, AC 1)', () => {
     expect(verify).toContain('git fetch --force --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"');
   });
 
-  it('runs the dry run from ci.yml on every mobile change, under ci-ok, never as a release (T-939, AC 4)', () => {
-    const caller = jobs(ci).get('mobile-release') ?? '';
+  it('runs the dry run from slow.yml on every mobile change, under slow-ok, never as a release (T-939, AC 4)', () => {
+    // slow.yml is what ci runs on main and the merge train, and the queue runs before a PR lands.
+    expect(ci).toContain('uses: ./.github/workflows/slow.yml');
+    const caller = jobs(slow).get('mobile-release') ?? '';
     expect(caller).toContain('uses: ./.github/workflows/mobile-build.yml');
     expect(caller).toContain("if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}");
     expect(caller).toMatch(/release: false\n/u);

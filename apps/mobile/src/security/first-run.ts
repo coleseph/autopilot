@@ -11,7 +11,7 @@
  * The file holds only the fixed text `1` (T-911 R1 lists it with that reason).
  */
 import { File, Paths } from 'expo-file-system';
-import type { FirstRun } from '../ports';
+import type { FirstRun } from '../session/ports';
 
 export const MARKER_NAME = '.installed';
 export const MARKER_TEXT = '1';
