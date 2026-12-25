@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreWorkspaces": ["apps/mobile"],
+  "workspaces": {
+    ".": { "entry": ["tools/**/*.ts"], "project": ["tools/**/*.ts"] },
+    "apps/*": { "project": ["src/**/*.{ts,tsx}"] },
+    "packages/*": { "project": ["src/**/*.{ts,tsx}"] }
+  }
+}

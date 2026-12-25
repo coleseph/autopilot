@@ -154,7 +154,7 @@ describe('T-910 cold start', () => {
     expect(r.ports.vault.peek()).not.toBeNull();
   });
 
-  it('offline at start keeps the session; recheck fills in the user later', async () => {
+  it('offline at start keeps the session; recheck fills in the user later (T-910 AC 6)', async () => {
     const r = await signedIn();
     r.api.refreshes('down', 'down', 'down');
     const restarted = createSession(r.ports, CONFIG);
@@ -190,7 +190,7 @@ describe('T-910 cold start', () => {
 });
 
 describe('T-910 test 5: reinstall', () => {
-  it('a token in the vault with no first-run marker is wiped without a network call', async () => {
+  it('a token in the vault with no first-run marker is wiped without a network call (T-910 AC 5)', async () => {
     const held = { refreshToken: `ap_mrt_${'a'.repeat(43)}`, pairingId: 'p', installationId: 'i' };
     const r = rig({ vault: held, firstRunMarked: false });
     await r.session.start();

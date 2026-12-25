@@ -1,6 +1,6 @@
 /** T-809: migration numbers follow merge order. */
 import { describe, expect, it } from 'vitest';
-import { type Journal, planMigrations, renameTags } from './renumber.ts';
+import { extendsMain, type Journal, planMigrations, renameTags } from './renumber.ts';
 
 const journal = (...tags: [string, number][]): Journal => ({
   version: '7',
@@ -45,5 +45,16 @@ describe('renameTags', () => {
       { from: '0094_x', to: '0095_x' },
     ];
     expect(renameTags('0093_x.sql 0094_x 0093_x_more', r)).toBe('0094_x.sql 0095_x 0093_x_more');
+  });
+});
+
+describe('extendsMain', () => {
+  it('accepts added entries, and no change to the ones main has', () => {
+    expect(extendsMain(main, journal(['0000_a', 10], ['0092_b', 100], ['0093_c', 200]))).toBe(true);
+    expect(extendsMain(main, journal(['0000_a', 10], ['0092_b', 150], ['0093_c', 200]))).toBe(
+      false,
+    );
+    expect(extendsMain(main, journal(['0000_a', 10], ['0093_c', 200]))).toBe(false);
+    expect(extendsMain(main, journal(['0000_a', 10]))).toBe(false);
   });
 });

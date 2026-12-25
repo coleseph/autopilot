@@ -49,4 +49,4 @@ password page. Ctrl-C stops every process.
 
 ## CI
 
-`.github/workflows/setup-cloud.yml` runs the setup script from scratch and then `pnpm verify` (10 minute budget).
+`.github/workflows/setup-cloud.yml` runs the setup script from scratch and then `pnpm verify`, once a day and when the scripts, `package.json` or the lockfile change on main.
