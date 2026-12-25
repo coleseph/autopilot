@@ -1,7 +1,8 @@
 // T-911 R3: the T-901 device key. A P-256 key made in the Secure Enclave, usable only while the
 // device is unlocked and never exported or backed up. Only the public point and signatures cross
-// to JavaScript. The simulator has no Secure Enclave, so there the key is an ordinary Keychain key
-// with the same access class, and the module says so (level "software").
+// to JavaScript. The simulator has no Secure Enclave, so there (and only there) the key is an
+// ordinary Keychain key with the same access class, reported as level "software". A real device
+// without a Secure Enclave gets no key at all.
 import CryptoKit
 import ExpoModulesCore
 import Foundation
@@ -37,6 +38,9 @@ enum DeviceKeyStore {
   static func create() throws -> [String: String] {
     remove()
     let enclave = SecureEnclave.isAvailable
+    #if !targetEnvironment(simulator)
+      guard enclave else { throw failure("no secure enclave") }
+    #endif
     var error: Unmanaged<CFError>?
     let flags: SecAccessControlCreateFlags = enclave ? [.privateKeyUsage] : []
     guard
@@ -68,6 +72,7 @@ enum DeviceKeyStore {
       kSecClass as String: kSecClassKey,
       kSecAttrApplicationTag as String: tag,
       kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+      kSecAttrKeyClass as String: kSecAttrKeyClassPrivate,
       kSecReturnRef as String: true,
     ]
     var item: CFTypeRef?

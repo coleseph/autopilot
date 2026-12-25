@@ -1,5 +1,6 @@
 // T-911 R3: the T-901 device key. A P-256 key in the Android Keystore, in StrongBox where the
-// device has one and in the TEE otherwise, usable only to sign. It is never exported; only the
+// device has one and in the TEE otherwise, usable only to sign and only while the device is
+// unlocked. It is never exported; only the
 // public point and signatures cross to JavaScript. The module reports where the key lives.
 package com.autopilotjobs.devicekey
 
@@ -44,7 +45,12 @@ class DeviceKeyModule : Module() {
     val builder = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
       .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
       .setDigests(KeyProperties.DIGEST_SHA256)
-    if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) builder.setIsStrongBoxBacked(true)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      // Like iOS WhenUnlockedThisDeviceOnly: the key signs only while the device is unlocked.
+      // A device that refuses this fails key creation; the flag is never dropped.
+      builder.setUnlockedDeviceRequired(true)
+      if (strongBox) builder.setIsStrongBoxBacked(true)
+    }
     return builder.build()
   }
 

@@ -37,11 +37,15 @@ function derInteger(der: Uint8Array, at: number): { value: Uint8Array; next: num
   const end = start + len;
   if (len < 1 || len > 33 || end > der.length) throw new DeviceKeyError('signature');
   let bytes = der.slice(start, end);
-  // A leading zero only keeps the number positive; a 33-byte value must start with one.
-  if (bytes.length === 33) {
-    if (bytes[0] !== 0x00) throw new DeviceKeyError('signature');
+  const first = bytes[0] ?? 0;
+  const second = bytes[1] ?? 0;
+  // Strict DER: no negative values, and a leading zero only where the next byte needs it.
+  if (first >= 0x80) throw new DeviceKeyError('signature');
+  if (first === 0x00 && bytes.length > 1) {
+    if (second < 0x80) throw new DeviceKeyError('signature');
     bytes = bytes.slice(1);
   }
+  if (bytes.length > 32) throw new DeviceKeyError('signature');
   const value = new Uint8Array(32);
   value.set(bytes, 32 - bytes.length);
   return { value, next: end };
