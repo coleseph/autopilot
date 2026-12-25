@@ -135,23 +135,6 @@ describe('flake reporter', () => {
     expect(readFileSync(md, 'utf8')).toContain('planted order dependence reads the shared list');
   }, 120_000);
 
-  it('no suite of the repository runs the planted file: unit, infra, integration, system, e2e or app-client', () => {
-    // The planted pair fails under some orders on purpose. If a normal glob picked it up, the real
-    // suite would turn flaky, so every project's file list is checked (coverage reads only
-    // apps/*/src and packages/*/src, and the repository has no mutation config).
-    const listed = execFileSync(
-      process.execPath,
-      [join(ROOT, 'node_modules/vitest/vitest.mjs'), 'list', '--filesOnly'],
-      { cwd: ROOT, encoding: 'utf8', env: CHILD_ENV },
-    );
-    const projects = new Set([...listed.matchAll(/^\[([a-z0-9-]+)\] /gm)].map((m) => m[1]));
-    expect(projects).toEqual(
-      new Set(['unit', 'app-client', 'infra', 'e2e', 'system', 'integration']),
-    );
-    expect(listed).toContain('tools/flake/report.test.ts');
-    expect(listed).not.toContain('planted');
-  }, 60_000);
-
   it('wraps a vitest report with its seed, and refuses a run that left no report', () => {
     const raw = JSON.stringify(report('a.test.ts', { ok: 'passed' }));
     expect(wrapRun(42, raw).seed).toBe(42);

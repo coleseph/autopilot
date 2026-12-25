@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-107 tables, 1180 columns: 5 S3, 77 S2, 670 S1, 428 S0.
+107 tables, 1186 columns: 5 S3, 79 S2, 672 S1, 430 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1941,6 +1941,7 @@ Owner **user** · RLS **yes** · item T-509 · retention: 90 days
 | `payload` | S1 |  | no S2/S3 in push or email bodies |
 | `dedupe_key` | S1 |  |  |
 | `sent_at` | S1 |  |  |
+| `push_sent_to` | S1 |  | push subscription ids that already accepted this notification, so a retry skips them (T-934) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -1955,6 +1956,11 @@ Owner **user** · RLS **yes** · item T-509 · retention: until revoked or expir
 | `endpoint` | S2 |  |  |
 | `p256dh` | S2 |  |  |
 | `enc_auth_secret` | S2 | K |  |
+| `provider` | S0 |  | webpush \| apns \| fcm (T-934) |
+| `pairing_id` | S1 |  | the phone pairing a native token belongs to (T-934); no FK, the column is not unique |
+| `enc_device_token` | S2 | K | APNs or FCM token sealed under the notify key (T-934) |
+| `device_token_hash` | S2 | H | keyed hash of the device token: dedupe and the cross-account claim (T-934) |
+| `apns_env` | S0 |  | sandbox \| production; apns rows only (T-934) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

@@ -39,26 +39,26 @@ JSON
 
 ## What the gates are
 
-| Check            | Fails the PR when                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------------------- |
-| `ci-ok`          | any job below is not successful                                                                         |
-| `fixtures-e2e`   | a Playwright journey against the ATS fixtures fails                                                     |
-| `system`         | the T-728 system test fails or takes longer than 10 minutes (`.github/workflows/system.yml`)            |
-| `infra`          | infra typecheck, synth snapshots, cdk-nag or Checkov fail (only when infra or the lockfile changed)     |
-| `install`        | the lockfile is not deduped or `--frozen-lockfile` fails                                                |
-| `typecheck`      | `pnpm typecheck` fails                                                                                  |
-| `lint`           | ESLint, Prettier or dependency-cruiser fails                                                            |
-| `test-lock`      | an existing test, limit or gate changed without a reason in the PR body and the watchdog's approval     |
-| `unit`           | Vitest unit project fails                                                                               |
-| `integration`    | tests fail against Postgres 16 + pgvector (the service is pinned by digest), or an outbound call works  |
-| `semgrep`        | any custom rule in `.semgrep/` or an OWASP/TypeScript pack rule matches                                 |
-| `gitleaks`       | a secret appears in the PR's commit range                                                               |
-| `deps`           | critical advisory older than 7 days, high older than 30 days, a banned package, or a disallowed licence |
-| `security-docs`  | the T-005 register check, generated S3 rule staleness, or ADR lint fails                                |
-| `workflow-lint`  | actionlint or zizmor findings, or any `uses:` not pinned to a commit SHA                                |
-| `gates-selftest` | a seeded violation is no longer caught by gitleaks or Semgrep                                           |
-| `rls-drift`      | a user table without a forced RLS policy, a permissive policy, or a cross-tenant read or write succeeds |
-| `authz-matrix`   | a route answers the wrong user, anonymous or the extension, or a non-public route has no fixture        |
+| Check            | Fails the PR when                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `ci-ok`          | any job below is not successful                                                                                 |
+| `fixtures-e2e`   | a Playwright journey against the ATS fixtures fails                                                             |
+| `system`         | the T-728 system test fails or takes longer than 10 minutes (`.github/workflows/system.yml`)                    |
+| `infra`          | infra typecheck, synth snapshots, cdk-nag or Checkov fail (only when infra or the lockfile changed)             |
+| `install`        | the lockfile is not deduped or `--frozen-lockfile` fails                                                        |
+| `typecheck`      | `pnpm typecheck` fails                                                                                          |
+| `lint`           | ESLint, Prettier or dependency-cruiser fails                                                                    |
+| `test-lock`      | an existing test, limit or gate changed without a reason in the PR body and the watchdog's approval             |
+| `unit`           | 3 shards: the Vitest unit or app-client project fails                                                           |
+| `integration`    | 3 shards, one database each (pinned by digest): tests fail on Postgres 16 + pgvector, or an outbound call works |
+| `semgrep`        | any custom rule in `.semgrep/` or an OWASP/TypeScript pack rule matches                                         |
+| `gitleaks`       | a secret appears in the PR's commit range                                                                       |
+| `deps`           | critical advisory older than 7 days, high older than 30 days, a banned package, or a disallowed licence         |
+| `security-docs`  | the T-005 register check, generated S3 rule staleness, or ADR lint fails                                        |
+| `workflow-lint`  | actionlint or zizmor findings, or any `uses:` not pinned to a commit SHA                                        |
+| `gates-selftest` | a seeded violation is no longer caught by gitleaks or Semgrep                                                   |
+| `rls-drift`      | a user table without a forced RLS policy, a permissive policy, or a cross-tenant read or write succeeds         |
+| `authz-matrix`   | a route answers the wrong user, anonymous or the extension, or a non-public route has no fixture                |
 
 ## Maintaining the gates
 
