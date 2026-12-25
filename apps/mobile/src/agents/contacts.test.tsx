@@ -88,6 +88,7 @@ describe('contacts list and add (T-930 D9)', () => {
     await waitFor(() => {
       expect(screen.getByText('Contact added.')).toBeTruthy();
     });
+    expect(screen.getByLabelText('Name, required').props.value).toBe('');
     expect(mockApi.add.mock.calls[0]?.[1]).toEqual({
       name: 'Pat',
       email: 'pat@acme.com',
@@ -104,6 +105,7 @@ describe('contacts list and add (T-930 D9)', () => {
     await waitFor(() => {
       expect(screen.getByText(/Check the name and email address/)).toBeTruthy();
     });
+    expect(screen.getByLabelText('Name, required').props.value).toBe('Pat');
   });
 });
 

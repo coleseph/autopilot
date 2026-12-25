@@ -14,6 +14,7 @@ export const MOBILE_SCREENS = [
   '(tabs)/interviews/index',
   '(tabs)/more/index',
   '(tabs)/more/agents/index',
+  '(tabs)/more/agents/contacts',
   '(tabs)/more/answers/index',
   '(tabs)/more/experience/index',
   '(tabs)/more/inbox/index',

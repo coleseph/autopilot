@@ -23,12 +23,12 @@ export function useContactActions(reload: () => void) {
   const add = useWrite((call, input: NewContact) => addContact(call, input));
   const mark = useWrite((call, id: string) => markContactSuppressed(call, id));
   const busy = add.state.status === 'pending' || mark.state.status === 'pending';
-  const onAdd = (input: NewContact): void => {
-    void add.run(input).then((out) => {
-      if (out === undefined) return;
-      setNotice(out.ok ? (ADD_NOTICE[out.value] ?? null) : failureText(out.reason));
-      reload();
-    });
+  const onAdd = async (input: NewContact): Promise<boolean> => {
+    const out = await add.run(input);
+    if (out === undefined) return false;
+    setNotice(out.ok ? (ADD_NOTICE[out.value] ?? null) : failureText(out.reason));
+    reload();
+    return out.ok && out.value === 'added';
   };
   const onSuppress = (id: string): void => {
     void ConfirmDialog(MARK_CONFIRM).then((yes) => {

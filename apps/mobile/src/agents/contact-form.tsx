@@ -13,7 +13,8 @@ export function ContactForm({
   onAdd,
   disabled,
 }: {
-  readonly onAdd: (contact: NewContact) => void;
+  /** Resolves true when the contact was added; the fields clear only then, so a failed add keeps them. */
+  readonly onAdd: (contact: NewContact) => Promise<boolean>;
   readonly disabled: boolean;
 }) {
   const [name, setName] = useState('');
@@ -44,10 +45,14 @@ export function ContactForm({
       <Button
         disabled={disabled || !ready}
         onPress={() => {
-          onAdd({ name: name.trim(), email: email.trim(), roleTitle: roleTitle.trim() });
-          setName('');
-          setRoleTitle('');
-          setEmail('');
+          void onAdd({ name: name.trim(), email: email.trim(), roleTitle: roleTitle.trim() }).then(
+            (added) => {
+              if (!added) return;
+              setName('');
+              setRoleTitle('');
+              setEmail('');
+            },
+          );
         }}
       >
         Add contact
