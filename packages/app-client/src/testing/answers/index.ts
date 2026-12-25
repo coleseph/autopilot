@@ -8,6 +8,7 @@ import { fakeAnswers as interviews } from './interviews.js';
 import { fakeAnswers as jobs } from './jobs.js';
 import { fakeAnswers as practice } from './practice.js';
 import { fakeAnswers as privacy } from './privacy.js';
+import { fakeAnswers as review } from './review.js';
 import { fakeAnswers as support } from './support.js';
 
 export const allFakeAnswers: readonly [RegExp, unknown][] = [
@@ -19,5 +20,6 @@ export const allFakeAnswers: readonly [RegExp, unknown][] = [
   ...jobs,
   ...practice,
   ...privacy,
+  ...review,
   ...support,
 ];
