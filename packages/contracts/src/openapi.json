@@ -7582,7 +7582,8 @@
                                 "applications/[applicationId]",
                                 "(tabs)/more/settings/security",
                                 "(tabs)/more/settings/support",
-                                "(tabs)/more/settings/data"
+                                "(tabs)/more/settings/data",
+                                "review/[applicationId]"
                               ]
                             },
                             "uptimeMs": { "type": "integer", "minimum": 0, "maximum": 604800000 },
@@ -7652,7 +7653,8 @@
                                 "applications/[applicationId]",
                                 "(tabs)/more/settings/security",
                                 "(tabs)/more/settings/support",
-                                "(tabs)/more/settings/data"
+                                "(tabs)/more/settings/data",
+                                "review/[applicationId]"
                               ]
                             },
                             "renderMs": { "type": "integer", "minimum": 500, "maximum": 120000 },
