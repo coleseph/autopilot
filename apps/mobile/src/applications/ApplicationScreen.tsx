@@ -1,0 +1,149 @@
+/**
+ * Application detail (T-918): status, strength parts, the timeline with who acted, linked emails
+ * (a classification and a date only, S2), and the one next step web offers for the state. The rule
+ * for that step, CO-16 included, is `nextStepOf` in app-client.
+ */
+import { RefreshControl } from 'react-native';
+import {
+  ACTOR_LABEL,
+  LANE_LABEL,
+  STATE_LABEL,
+  clampScore,
+  loadApplication,
+  nextStepOf,
+  stateTone,
+  type NextStep,
+  type PipelineApplication,
+} from '@autopilot/app-client/applications';
+import { applicationsDetail } from '@autopilot/contracts';
+import { keyOf, useQuery } from '../data';
+import { OldDataBanner } from '../shell/notes';
+import { StateView, stateKindFor } from '../shell/state-view';
+import { Badge, Button, Card, Page, PageHeader, Section, Stack, Text } from '../ui';
+
+export const detailKey = (applicationId: string): string =>
+  keyOf(applicationsDetail.id, { params: { applicationId } });
+
+const day = (iso: string): string => iso.slice(0, 10);
+
+export interface ApplicationScreenProps {
+  /** Null when the route's id is not a UUID: not found, and the API is never asked. */
+  readonly applicationId: string | null;
+  readonly onBack: () => void;
+  readonly onNextStep: (step: NextStep['kind'], applicationId: string) => void;
+  readonly now?: () => number;
+}
+
+function NotFound({ onBack }: { readonly onBack: () => void }) {
+  return (
+    <Page>
+      <PageHeader title="Application" onBack={onBack} backLabel="All applications" />
+      <StateView
+        kind="empty"
+        title="Page not found"
+        description="That page does not exist or has moved."
+      />
+    </Page>
+  );
+}
+
+/** Status, strength, the timeline and the linked emails, as web's detail page shows them. */
+function DetailBody({ app }: { readonly app: PipelineApplication }) {
+  return (
+    <>
+      {app.postingUnderReview ? (
+        <Card>
+          <Badge tone="attention">Under review</Badge>
+          <Text accessibilityRole="alert">
+            This posting is being checked and cannot be filled or approved right now. Nothing was
+            sent to the employer. You can skip or withdraw this application.
+          </Text>
+        </Card>
+      ) : null}
+      <Badge tone={stateTone(app.state)}>{STATE_LABEL[app.state]}</Badge>
+      <Section title="Strength">
+        {app.strength === null ? (
+          <Text>Not scored yet.</Text>
+        ) : (
+          <Card>
+            <Text>{`Overall ${String(clampScore(app.strength))} of 100.`}</Text>
+            {app.strengthParts.map((p) => (
+              <Text key={p.label}>{`${p.label}: ${String(clampScore(p.score))} of 100`}</Text>
+            ))}
+          </Card>
+        )}
+      </Section>
+      <Section title="Timeline">
+        <Stack gap="2">
+          {app.timeline.map((t) => (
+            <Text key={t.at + t.label}>{`${day(t.at)} ${t.label} (${ACTOR_LABEL[t.actor]})`}</Text>
+          ))}
+        </Stack>
+      </Section>
+      <Section title="Linked emails">
+        {app.emails.length === 0 ? (
+          <Text>No emails are linked to this application.</Text>
+        ) : (
+          <Stack gap="2">
+            {app.emails.map((e) => (
+              <Text key={e.id}>{`${e.kindLabel}, received ${day(e.receivedAt)}`}</Text>
+            ))}
+          </Stack>
+        )}
+      </Section>
+    </>
+  );
+}
+
+export function ApplicationScreen(props: ApplicationScreenProps) {
+  if (props.applicationId === null) return <NotFound onBack={props.onBack} />;
+  return <Detail {...props} applicationId={props.applicationId} />;
+}
+
+function Detail({
+  applicationId,
+  onBack,
+  onNextStep,
+  now = Date.now,
+}: ApplicationScreenProps & { readonly applicationId: string }) {
+  const q = useQuery(detailKey(applicationId), (call) => loadApplication(call, applicationId));
+  const s = q.state;
+  const back = { onBack, backLabel: 'All applications' };
+  if (s.status === 'loading') return <StateView kind="loading" />;
+  if (s.status === 'error') {
+    // Web answers an unknown id with its not-found page; the phone says the same, under a way back.
+    if (s.reason === 'not_found' && !s.offline) return <NotFound onBack={onBack} />;
+    const kind = stateKindFor(s.reason, s.offline);
+    if (kind === null) return null;
+    return (
+      <Page>
+        <PageHeader title="Application" {...back} />
+        <StateView kind={kind} traceId={s.traceId} onRetry={q.refresh} />
+      </Page>
+    );
+  }
+  const app = s.data;
+  const next = nextStepOf(app);
+  return (
+    <Page refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={q.refresh} />}>
+      {s.old ? <OldDataBanner fetchedAt={s.fetchedAt} now={now()} onRetry={q.refresh} /> : null}
+      <PageHeader
+        title={`${app.title}, ${app.company}`}
+        description={`Profile ${app.profile}. Lane ${app.lane === null ? 'not set' : LANE_LABEL[app.lane]}.`}
+        {...back}
+        actions={
+          next === null ? undefined : (
+            <Button
+              onPress={() => {
+                onNextStep(next.kind, app.id);
+              }}
+            >
+              {next.label}
+            </Button>
+          )
+        }
+      />
+      <DetailBody app={app} />
+    </Page>
+  );
+}
