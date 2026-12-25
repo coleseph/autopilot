@@ -70,5 +70,20 @@
     "kind": "later-part",
     "reason": "T-912 lands in four parts (part 1 is the routes and the shared section list); back and deep-link behaviour arrives in part 4, and that part names the criterion in a test title and replaces this entry",
     "until": "2026-12-31"
+  },
+  "T-930 AC 1": {
+    "kind": "later-part",
+    "reason": "T-930 is built in two parts after its design; the part that builds the screen names this criterion in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-930 AC 2": {
+    "kind": "later-part",
+    "reason": "T-930 is built in two parts after its design; the part that builds the screen names this criterion in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-930 AC 3": {
+    "kind": "later-part",
+    "reason": "T-930 is built in two parts after its design; the part that builds the screen names this criterion in a test title and removes this entry",
+    "until": "2026-12-31"
   }
 }

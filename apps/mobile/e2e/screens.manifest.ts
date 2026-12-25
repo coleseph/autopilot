@@ -10,4 +10,10 @@
  */
 export const SCREENS = [
   { screen: 'home', route: '/', scenario: 'insights.empty', ready: 'home-title' },
+  {
+    screen: 'insights',
+    route: '/more/insights',
+    scenario: 'insights.basic',
+    ready: 'insights-ready',
+  },
 ] as const;
