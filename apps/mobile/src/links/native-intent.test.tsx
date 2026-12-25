@@ -20,4 +20,8 @@ describe('system links (T-915)', () => {
       expect(redirectSystemPath({ path: `${origin}/nope`, initial })).toBe('/today');
     }
   });
+
+  it('T-915 AC 3: opening the app from the launcher shows its own start screen, not Today', () => {
+    for (const path of ['', '/']) expect(redirectSystemPath({ path, initial: true })).toBe('/');
+  });
 });

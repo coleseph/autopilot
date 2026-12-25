@@ -7,6 +7,8 @@ import { routeFor } from '../links';
  * never logged, kept or shown.
  */
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
+  // The launcher opens the app with no path: that is the app's own start screen, not a link.
+  if (path === '' || path === '/') return '/';
   let origin: string | null = null;
   try {
     origin = runtimeConfig().webOrigin;
