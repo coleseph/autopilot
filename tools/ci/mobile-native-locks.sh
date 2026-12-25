@@ -17,6 +17,12 @@ case "$platform" in
   android) name=verification-metadata.xml; inner=gradle ;;
   *) echo "mobile-native-locks: unknown platform $platform" >&2; exit 1 ;;
 esac
+# Every pinned (component, artifact, sha256) of a Gradle verification file, one per line, sorted.
+pins() {
+  awk '/<component /{ match($0, /group="[^"]*" name="[^"]*" version="[^"]*"/); c = substr($0, RSTART, RLENGTH) }
+       /<artifact /{ match($0, /name="[^"]*"/); a = substr($0, RSTART, RLENGTH) }
+       /<sha256 /{ match($0, /value="[^"]*"/); print c " " a " " substr($0, RSTART, RLENGTH) }' "$1" | LC_ALL=C sort -u
+}
 [ -d "$dir" ] || { echo "mobile-native-locks: no generated project at $dir" >&2; exit 1; }
 case "$mode" in
   apply)
@@ -33,6 +39,10 @@ case "$mode" in
     mkdir -p "$out"
     cp "$dir/$inner/$name" "$out/$name"
     if cmp -s "$out/$name" "$locks/$name"; then
+      echo "drift=false"
+    elif [ "$platform" = android ] && [ -s "$locks/$name" ] && [ -z "$(comm -23 <(pins "$out/$name") <(pins "$locks/$name"))" ]; then
+      # Gradle writes only what this run downloaded, so a resolve that skipped an artifact the lock
+      # already pins is not drift; a new artifact or another hash for a known one is.
       echo "drift=false"
     else
       echo "drift=true"

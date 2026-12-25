@@ -162,7 +162,7 @@ locks live in `apps/mobile/native/`: `Podfile.lock` and Gradle's `verification-m
 every download. Anything not in the locks fails the build.
 
 When a PR changes the app's dependencies, the `mobile-native-locks` workflow runs on it, resolves
-both platforms from scratch and fails if the result differs from the committed locks. To refresh:
+both platforms from scratch and fails if the result differs from the committed locks. Gradle writes only what a run downloaded, so an Android resolve that pins nothing new (no new artifact, no changed hash) is not drift. To refresh:
 
 1. Read the diff of the new locks in the run's artifacts. A new pod or Maven artifact should match a
    dependency change in the same PR.
