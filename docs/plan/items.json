@@ -4363,7 +4363,8 @@
   "delivers": "ADR-0033 sends with zero clicks unless terms or law say otherwise, so the code needs one place that says what each site allows. A typed, versioned register in packages/core/src/policy, one entry per hiring system and optional per-employer override: `auto_allowed`, `one_click` or `manual`, the reason shown to the user, the terms URL, the date read, who read it and a re-read date. Anything missing, unread or past its re-read date is `one_click`. Seed it from the 2026-12-25 reading in doc 17: Greenhouse without a MyGreenhouse login, Lever and Ashby allowed; SmartRecruiters and Workable one click until a lawyer has looked; Workday one click; the rest one click until read. A weekly job stores a hash of each terms page and opens an operator task when it changes; it never changes an entry by itself.",
   "acc": [
    "A system with no entry, an unread entry or an expired one resolves to one click (table test)",
-   "Every `auto_allowed` entry has a terms URL, a read date and a re-read date at most 180 days later (lint)",
+   "Every `auto_allowed` entry has a terms URL, a read date, a re-read date at most 180 days later and the named person who confirmed it (cole or a lawyer, never a build session) (lint)",
+   "The seeded entries are one click until that person has confirmed them",
    "A changed terms page moves nothing by itself, but raises an operator task and is visible in admin",
    "LinkedIn, Indeed and Glassdoor cannot be added (test)"
   ],
@@ -4520,6 +4521,7 @@
    "A covered fixture application is sent with no click and recorded once, also when the worker is restarted between the click and the report",
    "No permit is issued outside production for a real host, and a dev, test or staging build contains no path that can submit to one",
    "A replayed, expired or mismatched permit is refused and audited",
+   "The T-959 switch for the system and the global `auto.kill` are read again for every permit: turning either off after an application was queued stops it (test)",
    "An unclear result shows as 'check this one' and is not sent again",
    "The guards fail when any other extension file reaches the submit step",
    "A page signed in to MyGreenhouse is not submitted"
@@ -4562,6 +4564,7 @@
   "acc": [
    "The tool has no code path that types, uploads, clicks or submits (driver exposes read-only calls; test)",
    "Requests that are not GETs to the application endpoint are blocked at the browser",
+   "Each page opens in a fresh browser profile with no cookies, storage or sign-in (test)",
    "The report gives, per system, the sample size, share with no check, a passive check and an interactive one, with the date",
    "Tests run on fixtures only; a live run needs an explicit operator flag"
   ],
