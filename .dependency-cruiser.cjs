@@ -233,6 +233,6 @@ module.exports = {
       conditionNames: ['import', 'require', 'node', 'default'],
       extensions: ['.ts', '.tsx', '.js', '.mjs', '.cjs', '.json'],
     },
-    exclude: { path: '(^|/)(dist|node_modules|\\.next)/|(^|/)next-env\\.d\\.ts$' },
+    exclude: { path: '(^|/)(dist|node_modules|\\.next|\\.stryker-tmp)/|(^|/)next-env\\.d\\.ts$' },
   },
 };

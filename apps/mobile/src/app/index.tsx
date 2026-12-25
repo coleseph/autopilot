@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { isSessionReady } from '../session/ready';
 
 export default function Index() {
   return (
@@ -6,11 +7,23 @@ export default function Index() {
       <Text accessibilityRole="header" style={styles.title}>
         Autopilot
       </Text>
+      {isSessionReady() ? (
+        <Pressable accessibilityRole="button" style={styles.button}>
+          <Text style={styles.buttonText}>Sign in</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  root: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24 },
   title: { fontSize: 24, fontWeight: '600' },
+  button: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+    backgroundColor: '#1f4fd1',
+  },
+  buttonText: { color: '#ffffff', fontSize: 16, fontWeight: '600' },
 });

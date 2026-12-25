@@ -80,6 +80,39 @@ describe('server errors in a production build', () => {
   });
 });
 
+describe('client error beacon in a production build', () => {
+  const post = (body: string, headers: Record<string, string> = {}): Promise<Response> =>
+    fetch(`${base}/beacon/error`, {
+      method: 'POST',
+      headers: { origin: base, 'content-type': 'application/json', ...headers },
+      body,
+    });
+
+  it('T-817 AC 1: logs the error class and the route, nothing else, and refuses what is not exactly that', async () => {
+    const ok = await post(
+      JSON.stringify({
+        errorClass: 'ChunkLoadError',
+        route: '/applications/12345?email=jane@example.com',
+      }),
+    );
+    expect(ok.status).toBe(204);
+    const line = await waitForLine((l) => l.event === 'web_client_error');
+    expect(line).toMatchObject({
+      errorClass: 'ChunkLoadError',
+      route: '/applications/:id',
+      level: 'warn',
+    });
+    expect(stdoutLines(server).join('\n')).not.toContain('jane@example.com');
+    // A report that names a phone page (/m/*) is acknowledged and dropped (T-902 keeps secrets in the URL).
+    expect((await post('{"errorClass":"PhoneError","route":"/m/callback"}')).status).toBe(204);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(stdoutLines(server).join('\n')).not.toContain('PhoneError');
+    expect((await post('{"errorClass":"Error","route":"/","message":"x"}')).status).toBe(400);
+    expect((await post('x'.repeat(600))).status).toBe(413);
+    expect((await post('{}', { origin: 'https://evil.example' })).status).toBe(403);
+  });
+});
+
 describe('one trace id per request', () => {
   let api: Server;
   let web: ChildProcess;
