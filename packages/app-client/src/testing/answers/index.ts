@@ -10,6 +10,7 @@ import { fakeAnswers as inbox } from './inbox.js';
 import { fakeAnswers as insights } from './insights.js';
 import { fakeAnswers as interviews } from './interviews.js';
 import { fakeAnswers as jobs } from './jobs.js';
+import { fakeAnswers as notifications } from './notifications.js';
 import { fakeAnswers as onboarding } from './onboarding.js';
 import { fakeAnswers as practice } from './practice.js';
 import { fakeAnswers as needsYou } from './needs-you.js';
@@ -32,6 +33,7 @@ export const allFakeAnswers: readonly [RegExp, unknown][] = [
   ...interviews,
   ...jobs,
   ...needsYou,
+  ...notifications,
   ...onboarding,
   ...practice,
   ...privacy,
