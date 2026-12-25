@@ -11,6 +11,8 @@ import {
   BURN_WINDOWS,
   EMF_DIMENSION_SETS,
   EMF_NAMESPACE,
+  MOBILE_ALARM_IDS,
+  MOBILE_HEALTH,
   OPS_ALARMS,
   SLO,
   T718_ALARM_IDS,
@@ -47,8 +49,73 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
     const n =
       Object.keys(t.findResources('AWS::CloudWatch::Alarm')).length +
       Object.keys(t.findResources('AWS::CloudWatch::CompositeAlarm')).length;
-    expect(n).toBe(12 + BURN_SLOS.length * BURN_WINDOWS.length * 3);
+    expect(n).toBe(12 + MOBILE_ALARM_IDS.length + BURN_SLOS.length * BURN_WINDOWS.length * 3);
   });
+
+  type MathAlarm = {
+    Threshold: number;
+    ComparisonOperator: string;
+    EvaluationPeriods: number;
+    TreatMissingData?: string;
+    Metrics: {
+      Id: string;
+      Expression?: string;
+      MetricStat?: { Metric: { MetricName: string; Dimensions: unknown[] }; Period: number };
+    }[];
+  };
+  it.each(MOBILE_HEALTH.platforms)(
+    'T-936 §5: %s has the crash-loop page and crash-free ticket on js_fatal over sessions, with a minimum',
+    (platform) => {
+      for (const [id, below, minutes, min] of [
+        [
+          'crash-loop',
+          MOBILE_HEALTH.crashLoopBelow,
+          MOBILE_HEALTH.crashLoopMinutes,
+          MOBILE_HEALTH.crashLoopMinSessions,
+        ],
+        [
+          'crash-free',
+          MOBILE_HEALTH.crashFreeTarget,
+          MOBILE_HEALTH.crashFreeMinutes,
+          MOBILE_HEALTH.crashFreeMinSessions,
+        ],
+      ] as const) {
+        const a = named(`mobile-${id}-${platform}`) as MathAlarm;
+        expect(a, id).toMatchObject({ Threshold: below, ComparisonOperator: 'LessThanThreshold' });
+        const expr = a.Metrics.find((m) => m.Expression !== undefined);
+        expect(expr?.Expression).toBe(`IF(s >= ${String(min)}, 1 - FILL(c, 0) / s, 1)`);
+        const stat = (mid: string) => a.Metrics.find((m) => m.Id === mid)?.MetricStat;
+        expect(stat('c')?.Metric).toMatchObject({
+          MetricName: 'mobile.crashes',
+          Dimensions: expect.arrayContaining([
+            { Name: 'platform', Value: platform },
+            { Name: 'crash_kind', Value: 'js_fatal' },
+          ]) as unknown,
+        });
+        expect(stat('s')?.Metric).toMatchObject({
+          MetricName: 'mobile.sessions',
+          Dimensions: [{ Name: 'platform', Value: platform }],
+        });
+        expect(stat('c')?.Period).toBe(minutes * 60);
+      }
+    },
+  );
+
+  it.each(MOBILE_HEALTH.platforms)(
+    'T-936 §5: %s cold start p95 alarms in 3 of 5 hours',
+    (platform) => {
+      expect(named(`mobile-cold-start-${platform}`)).toMatchObject({
+        Namespace: EMF_NAMESPACE,
+        MetricName: 'mobile.cold_start',
+        ExtendedStatistic: 'p95',
+        Period: MOBILE_HEALTH.coldStartPeriodMinutes * 60,
+        Threshold: MOBILE_HEALTH.coldStartP95Ms,
+        EvaluationPeriods: MOBILE_HEALTH.coldStartPeriods,
+        DatapointsToAlarm: MOBILE_HEALTH.coldStartDatapoints,
+        ComparisonOperator: 'GreaterThanThreshold',
+      });
+    },
+  );
 
   it('has the CSP violation alarm on the reported rate, and no data is not an alarm (T-804)', () => {
     expect(named('csp-violations-sustained')).toMatchObject({
@@ -197,11 +264,21 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       'Workers and outbox',
       'Scheduler',
       'Discovery and LLM',
+      'Phone app',
       'Alarms',
     ])
       expect(body, row).toContain(`## ${row}`);
     for (const id of T718_ALARM_IDS) expect(byName(id), id).toBeDefined();
     expect(body).toContain('Security, platform and SLO alarms');
+    // T-936 §5: the phone row reads the T-936 instruments.
+    for (const metric of [
+      'mobile.crashes',
+      'mobile.sessions',
+      'mobile.cold_start',
+      'mobile.screen_slow',
+      'mobile.call_failed',
+    ])
+      expect(body, metric).toContain(metric);
   });
 
   it('every alarm on an EMF metric reads a dimension set the instrument publishes', () => {

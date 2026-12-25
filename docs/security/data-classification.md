@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-107 tables, 1186 columns: 5 S3, 79 S2, 672 S1, 430 S0.
+107 tables, 1187 columns: 5 S3, 79 S2, 673 S1, 430 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -227,6 +227,7 @@ Owner **user** · RLS **yes** · item T-103 · retention: 90 days after revoke o
 | `revoked_at` | S1 |  |  |
 | `device_public_jwk` | S2 |  | public P-256 JWK of the phone's hardware key (T-901 T2b); a stable device id, so S2; null for the extension |
 | `device_key_thumbprint` | S2 |  | RFC 7638 thumbprint of device_public_jwk; keys the DPoP jti replay set |
+| `platform` | S1 |  | ios \| android, sent at phone pairing so the device list names the phone (T-931); the OS only. Client-asserted: display label only, never used for authorization, rate limits or push routing |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

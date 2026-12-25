@@ -49,7 +49,16 @@ None of these blocks building. They block the first store upload.
 
 1. Open the Apple Developer Program account ($99 a year) and the Google Play Console account ($25 once), after choosing MD-03. A D-U-N-S number can take weeks, so start there. [Estimate]
 2. Pick the app's store name. "Autopilot" is probably taken, so have a second choice.
-3. Create the App Store Connect and Play API keys and the Apple push key, and put them in the protected GitHub environment T-939 sets up.
-4. Create the Firebase project for Android push.
-5. Fill in tax and banking forms, and enrol in Google's external content links program.
-6. Approve store screenshots and text.
+3. Set up the release pipeline's accounts and settings (T-939). docs/runbooks/mobile-release.md, "One-time setup", gives the exact steps; no placeholder for any of them is in the repo:
+   - the Play upload key (Play App Signing on), the Apple distribution certificate and App Store profile, and the App Store Connect API key;
+   - Play access through Workload Identity Federation, with the service account as "Release manager" for this app only;
+   - the `mobile-release` and `mobile-promote` environments: cole as required reviewer, no admin bypass, deployments only from tags named `mobile-v*`;
+   - the environment secrets and the repository variables the runbook lists, including the certificate's public half for the expiry check;
+   - a tag ruleset so that only cole can create `mobile-v*` tags and nobody can move or delete one;
+   - immutable releases, so the signed hashes recorded at release can't be replaced;
+   - on the first release, confirm the verify job can read the environments' protection (the runbook's "First run check").
+4. Create the Apple push key and put it in the protected environment T-934 names.
+5. Create the Firebase project for Android push.
+6. Fill in tax and banking forms, and enrol in Google's external content links program.
+7. Approve store screenshots and text.
+8. In the Apple Developer portal, turn on **Data Protection (Complete Protection)** for the app id `com.autopilotjobs.app`, then regenerate the App Store provisioning profile the release job uses. The app asks for it (T-911 R1a), and release signing is manual (`mobile-release.yml`), so Apple does not turn it on by itself. An iOS release fails to sign until this is done.

@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.autopilotjobs'
+version = '0.0.1'
+
+android {
+  namespace "com.autopilotjobs.devicekey"
+  defaultConfig {
+    versionCode 1
+    versionName '0.0.1'
+  }
+}

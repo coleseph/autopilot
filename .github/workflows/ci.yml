@@ -600,6 +600,10 @@ jobs:
     permissions:
       contents: read
       issues: write # system.yml asks for it; its report job runs only at night
+      checks: read # mobile-build.yml's verify job asks for it (T-939)
+      # Its wake-queue job writes: it starts the merge queue, only when slow.yml runs on its own. The
+      # release job reads the release environments' protection (T-939).
+      actions: write
   # T-815: the previous release must run on the new schema (catalog diff, the old release's own
   # tests, a rollback rehearsal). A reusable workflow so ci-ok waits for it; it does the work only
   # when migrations changed and also runs nightly. Like the other heavy jobs it is skipped when the
@@ -754,3 +758,10 @@ jobs:
           want=skipped
           if [ "$MOBILE_CHANGED" = "true" ]; then want=success; fi
           if [ "$(result mobile-test)" != "$want" ]; then exit 1; fi
+  # After ci-ok on purpose: nothing waits for it, and it checks nothing.
+  wake-queue:
+    needs: ci-ok
+    if: ${{ always() && github.triggering_actor == 'github-actions[bot]' }}
+    uses: ./.github/workflows/wake-queue.yml
+    permissions:
+      actions: write # start merge-queue.yml

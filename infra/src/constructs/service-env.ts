@@ -79,6 +79,8 @@ export interface EnvInputs {
   readonly gmail?: GmailInputs;
   /** The public half of the VAPID key pair (not a secret), for the API's `vapid-public-key` route. */
   readonly vapidPublicKey?: string;
+  /** Google federation settings for Android push (T-934); none is a secret. */
+  readonly fcm?: { projectId: string; audience: string; serviceAccount: string };
   /** Short build identity (the image digest prefix) logged with every line. */
   readonly version: string;
 }
@@ -169,6 +171,13 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         CRAWL_KV_USER: i.kv.workersUser,
         CRAWL_KV_CACHE_NAME: i.kv.cacheName,
         ...(i.notify === undefined ? {} : { KMS_NOTIFY_KEY_ID: i.notifyKeyArn, ...i.notify }),
+        ...(i.notify === undefined || i.fcm === undefined
+          ? {}
+          : {
+              NOTIFY_FCM_PROJECT_ID: i.fcm.projectId,
+              NOTIFY_FCM_AUDIENCE: i.fcm.audience,
+              NOTIFY_FCM_SERVICE_ACCOUNT: i.fcm.serviceAccount,
+            }),
         // Outside prod the senders refuse everyone not listed; unset lists mean nobody (#351).
         ...(i.notify === undefined || env === 'prod'
           ? {}

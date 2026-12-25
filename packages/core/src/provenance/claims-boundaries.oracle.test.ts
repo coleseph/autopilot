@@ -239,6 +239,19 @@ const CASES: readonly Case[] = [
     {},
   ],
   ['lower-case word, no dot', 'Ran deployments for the platform with vuejs.', ['f-tools'], {}],
+  // The dotted-name shape covers the whole word: a part of it is not a name.
+  [
+    'dotted tail after an underscore',
+    'Ran deployments for the platform with my_tool.js.',
+    ['f-tools'],
+    {},
+  ],
+  [
+    'dotted head before an underscore',
+    'Ran deployments for the platform with vue.js_old.',
+    ['f-tools'],
+    {},
+  ],
   [
     'sentence end then capital word, double space',
     'Ran deployments.  Initech used the platform.',
@@ -309,6 +322,89 @@ const CASES: readonly Case[] = [
     ['f-tools'],
     { allowedEntities: ['Globex  Labs'] },
   ],
+  // An attitude word must not hide a history claim: nouns and verbs of past or returning work block.
+  ...[
+    'Inspired by my time at Globex, building search.',
+    'Impressed with Globex during my internship there.',
+    'Excited to rejoin Globex.',
+    'Thrilled to return to Globex.',
+    'Excited to be back at Globex.',
+    'Delighted to work with Globex again.',
+    'Interested in Globex after years there.',
+    'Pleased to be a former Globex engineer.',
+    'Excited about my years at Globex.',
+    // A first-person possessive or object with the entity claims a tie to it, whatever the noun.
+    'Inspired by my days at Globex.',
+    'Inspired by my Globex projects.',
+    'Excited about Globex since my role there.',
+    'Excited about Globex, my old employer.',
+    'Excited to my old Globex team.',
+    'My Globex badge, eager to grow.',
+    'Globex is where our team grows.',
+    'Globex suits me.',
+    'Globex hosts us.',
+    'The Globex seat is mine.',
+    'The Globex badge is ours.',
+    // With a first-person word, only an entity that is the destination ("to Globex", "join Globex")
+    // is forward-looking; a "to <verb>" earlier in the sentence does not clear the tie.
+    'Excited to share my Globex projects.',
+    'Excited to talk about my projects at Globex.',
+    'Grateful to the Globex team for my growth.',
+    'Excited to bring my experience from Globex.',
+    'Excited to bring my skills from Globex to Initech.',
+    // Every mention must be a destination, not just one.
+    'Excited to bring my skills to Globex, as at Globex before.',
+    // A destination alone is not forward-looking: the "to <verb>" wish must come first.
+    'I owe my career to Globex.',
+    'My heart belongs to Globex.',
+    // "to my" is not the wish form, even with a destination later.
+    'Excited to my team, bringing skills to Globex.',
+  ].map((text): Case => [
+    `allowed entity, history: ${text}`,
+    text,
+    ['f-tools'],
+    { allowedEntities: ['Globex'] },
+  ]),
+  // An entity with no letters still has the tie rule applied, never a crash.
+  ['allowed entity, digits only', 'My 1999 badge.', ['f-tools'], { allowedEntities: ['1999'] }],
+  // With no letter head there is no mention, so even a wish form keeps the tie.
+  [
+    'allowed entity, digits only, wish form',
+    'Excited to bring my skills to 1999.',
+    ['f-tools'],
+    { allowedEntities: ['1999'] },
+  ],
+  // The forward-looking attitude form stays ok: "to <verb> ... <entity>".
+  ...[
+    'Excited to join Globex.',
+    'Excited to build search at Globex.',
+    'Excited to bring my search skills to Globex.',
+    'Excited to join Globex with my team.',
+  ].map((text): Case => [
+    `allowed entity, forward: ${text}`,
+    text,
+    ['f-tools'],
+    { allowedEntities: ['Globex'] },
+  ]),
+  // Every attitude preposition, an attitude word at the end, and every -ed word that is never past.
+  ...['to', 'by', 'about', 'in', 'with', 'for', 'at'].map((prep): Case => [
+    `allowed entity, excited ${prep}`,
+    `Excited ${prep} the Globex platform.`,
+    ['f-tools'],
+    { allowedEntities: ['Globex'] },
+  ]),
+  [
+    'allowed entity, attitude word last',
+    'The Globex platform has me excited.',
+    ['f-tools'],
+    { allowedEntities: ['Globex'] },
+  ],
+  ...['hundred', 'speed', 'embed', 'exceed', 'proceed', 'succeed', 'indeed'].map((word): Case => [
+    `allowed entity, never past: ${word}`,
+    `The Globex platform: ${word}.`,
+    ['f-tools'],
+    { allowedEntities: ['Globex'] },
+  ]),
 ];
 
 describe('claim checker boundaries oracle (T-816)', () => {

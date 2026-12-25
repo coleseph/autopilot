@@ -44,7 +44,8 @@ BEGIN
     RAISE EXCEPTION 'invalid trace id' USING ERRCODE = 'invalid_parameter_value';
   END IF;
   IF p_key IN ('agents.kill.all', 'agents.kill.follow_up', 'agents.kill.outreach',
-               'agents.kill.content', 'agents.kill.portfolio', 'auto.kill') THEN
+               'agents.kill.content', 'agents.kill.portfolio', 'auto.kill',
+               'notify.native_push.kill') THEN
     IF p_value IS NULL OR jsonb_typeof(p_value) <> 'boolean' THEN
       RAISE EXCEPTION 'a switch takes true or false' USING ERRCODE = 'invalid_parameter_value';
     END IF;

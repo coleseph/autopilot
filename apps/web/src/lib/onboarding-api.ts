@@ -1,21 +1,16 @@
 /**
- * Server-side calls for the first-login stepper (T-208). Like the other pages, every call goes
- * through the API with the visitor's own cookies and CSRF token; the API owns the resume position
- * and checks each step's precondition before it records `done`.
+ * Server-side calls for the first-login stepper (T-208). The calls live in
+ * `@autopilot/app-client/onboarding`; web supplies its cookie transport through `call()`. The API
+ * owns the resume position and checks each step's precondition before it records `done`.
  */
-import {
-  callRoute,
-  onboardingGet,
-  onboardingRecordStep,
-  type OnboardingStepId,
-  type OnboardingView,
-} from '@autopilot/contracts';
+import type { OnboardingStepId, OnboardingView } from '@autopilot/contracts';
+import * as api from '@autopilot/app-client/onboarding';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
 
 export type ApiDeps = SupportApiDeps;
 
 export function loadOnboarding(deps: ApiDeps): Promise<Outcome<OnboardingView>> {
-  return call(deps, (opts) => callRoute(onboardingGet, undefined, opts));
+  return api.loadOnboarding((fn) => call(deps, fn));
 }
 
 export function recordOnboardingStep(
@@ -23,7 +18,5 @@ export function recordOnboardingStep(
   step: OnboardingStepId,
   outcome: 'done' | 'skipped',
 ): Promise<Outcome<OnboardingView>> {
-  return call(deps, (opts) =>
-    callRoute(onboardingRecordStep, { params: { step }, body: { outcome } }, opts),
-  );
+  return api.recordOnboardingStep((fn) => call(deps, fn), step, outcome);
 }

@@ -6063,7 +6063,7 @@
     "Observability/authz-denial-spike/Resource": "AWS::CloudWatch::Alarm 6b8e5668483a6066",
     "Observability/crawl-budget-unavailable/Resource": "AWS::CloudWatch::Alarm 3a537dbaff4909aa",
     "Observability/crawl-host-budget-high/Resource": "AWS::CloudWatch::Alarm 76e6a5492fc36bd1",
-    "Observability/Dashboard/Resource": "AWS::CloudWatch::Dashboard 122016722b9ce68d",
+    "Observability/Dashboard/Resource": "AWS::CloudWatch::Dashboard 77a22d620ae0b577",
     "Observability/email-reuse/Resource": "AWS::CloudWatch::Alarm d1566dbf762a9f6d",
     "Observability/error-rate/Resource": "AWS::CloudWatch::Alarm 8cb115c19bfabd74",
     "Observability/kv-unavailable/Resource": "AWS::CloudWatch::Alarm 2b248657d06672d8",
@@ -6394,7 +6394,7 @@
     "ServiceConnectTlsStack/ServiceConnectTls/RootCertificate": "AWS::ACMPCA::Certificate 83da7606867e94ae",
     "ServiceConnectTlsStack/ServiceConnectTls/RotationFailedAlarm/Resource": "AWS::CloudWatch::Alarm bde96104a83975b4",
     "ServiceConnectTlsStack/ServiceConnectTls/RotationFailedFilter/Resource": "AWS::Logs::MetricFilter 58029b65d7415b8d",
-    "Storage/AccessLogs/Policy/Resource": "AWS::S3::BucketPolicy f92f025868081f9e",
+    "Storage/AccessLogs/Policy/Resource": "AWS::S3::BucketPolicy 2094d2d62126729a",
     "Storage/AccessLogs/Resource": "AWS::S3::Bucket f18bc06dbf716450",
     "Storage/AlbLogs/Policy/Resource": "AWS::S3::BucketPolicy 297065adf09aeb9e",
     "Storage/AlbLogs/Resource": "AWS::S3::Bucket 67a8ee02f37f8cad",
@@ -6415,6 +6415,14 @@
     "Storage/Traces/Policy/Resource": "AWS::S3::BucketPolicy 807d71635058506c",
     "Storage/Traces/Resource": "AWS::S3::Bucket 79199b37a75e2cc0",
     "WorkersDekUnwrap/Alarm/Resource": "AWS::CloudWatch::Alarm 90d89c1c3ba96ab2",
-    "WorkersDekUnwrap/Filter/Resource": "AWS::Logs::MetricFilter afa5ee7019b823b0"
+    "WorkersDekUnwrap/Filter/Resource": "AWS::Logs::MetricFilter afa5ee7019b823b0",
+    "Observability/Slo/SloAlarms/mobile-cold-start-android/Resource": "AWS::CloudWatch::Alarm c561abcc9101fc76",
+    "Observability/Slo/SloAlarms/mobile-cold-start-ios/Resource": "AWS::CloudWatch::Alarm 63ac092ff449f54d",
+    "Observability/Slo/SloAlarms/mobile-crash-free-android/Resource": "AWS::CloudWatch::Alarm fdd8270065929d9b",
+    "Observability/Slo/SloAlarms/mobile-crash-free-ios/Resource": "AWS::CloudWatch::Alarm 9d5d37ea6a10c963",
+    "Observability/Slo/SloAlarms/mobile-crash-loop-android/Resource": "AWS::CloudWatch::Alarm a46c3265457b8054",
+    "Observability/Slo/SloAlarms/mobile-crash-loop-ios/Resource": "AWS::CloudWatch::Alarm ef1993ec33e9c202",
+    "Storage/MobileSymbols/Policy/Resource": "AWS::S3::BucketPolicy c09a33e62fde5be8",
+    "Storage/MobileSymbols/Resource": "AWS::S3::Bucket 4d09d49c4b29d193"
   }
 }

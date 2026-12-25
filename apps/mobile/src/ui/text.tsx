@@ -4,7 +4,7 @@
  */
 import type { ComponentRef, Ref } from 'react';
 import { Platform, Text as NativeText, type TextProps as NativeTextProps } from 'react-native';
-import { DENSE_TEXT_MAX_MULTIPLIER } from './accessibility';
+import { DENSE_TEXT_MAX_MULTIPLIER, useAppliedFontScale } from './accessibility';
 import { useTheme } from './theme';
 import { fontSize, fonts, type ColorName } from './tokens.gen';
 
@@ -39,6 +39,7 @@ export function Text({
   ...rest
 }: TextProps) {
   const theme = useTheme();
+  const applied = useAppliedFontScale();
   const family = (mono ? fonts.fontMono : fonts.font)[Platform.OS === 'ios' ? 'ios' : 'android'];
   return (
     <NativeText
@@ -48,7 +49,8 @@ export function Text({
         {
           color: theme.colors[color],
           fontFamily: family,
-          fontSize: SIZE[variant],
+          fontSize:
+            SIZE[variant] * (dense ? Math.min(applied, DENSE_TEXT_MAX_MULTIPLIER) : applied),
           fontWeight: bold ? '600' : '400',
         },
         style,

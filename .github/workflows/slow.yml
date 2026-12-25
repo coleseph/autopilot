@@ -98,9 +98,22 @@ jobs:
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+  # T-939: the store build as a dry run (prod variant, unsigned, smoke-checked, dry-run signed),
+  # so a release tag never meets a build that was not tested. iOS runs in mobile-ios.yml.
+  mobile-release:
+    needs: mobile-changes
+    if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}
+    uses: ./.github/workflows/mobile-build.yml
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+    with:
+      release: false
+      ios: false
   slow-ok:
     if: ${{ always() }}
-    needs: [system, fixtures-e2e, mobile-changes, mobile-android]
+    needs: [system, fixtures-e2e, mobile-changes, mobile-android, mobile-release]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -112,8 +125,17 @@ jobs:
         run: |
           set -o pipefail
           echo "$NEEDS" | jq -ce 'if length > 2 then map_values(.result) else error("no jobs") end'
-          if echo "$NEEDS" | jq -r 'del(."mobile-android") | .[].result' | grep -qvx success; then exit 1; fi
-          # Skipped on purpose when the path filter says mobile is untouched (T-903).
+          if echo "$NEEDS" | jq -r 'del(."mobile-android", ."mobile-release") | .[].result' | grep -qvx success; then exit 1; fi
+          # Skipped on purpose when the path filter says mobile is untouched (T-903, T-939).
           want=skipped
           if [ "$MOBILE_CHANGED" = "true" ]; then want=success; fi
-          if [ "$(echo "$NEEDS" | jq -r '."mobile-android".result')" != "$want" ]; then exit 1; fi
+          for job in mobile-android mobile-release; do
+            if [ "$(echo "$NEEDS" | jq -r --arg job "$job" '.[$job].result')" != "$want" ]; then exit 1; fi
+          done
+  # Inside `ci` the workflow name is `ci`, which wakes the queue itself.
+  wake-queue:
+    needs: slow-ok
+    if: ${{ always() && github.workflow == 'slow' && github.triggering_actor == 'github-actions[bot]' }}
+    uses: ./.github/workflows/wake-queue.yml
+    permissions:
+      actions: write # start merge-queue.yml

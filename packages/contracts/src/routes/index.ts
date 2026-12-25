@@ -65,6 +65,11 @@ import { healthLive, healthReady } from './health';
 import {
   gmailActivity,
   gmailConnectComplete,
+  gmailConnectStartMobile,
+  gmailFlowBegin,
+  gmailCallbackStash,
+  gmailConnectCompleteMobile,
+  gmailConnectCancelMobile,
   gmailConnectStart,
   gmailDisconnect,
   gmailModePut,
@@ -85,6 +90,7 @@ import {
 import { needsYouList, needsYouResolve } from './needs-you';
 import { postingsReport } from './postings';
 import { cspReport } from './csp';
+import { clientEvents } from './client-events';
 import { queueAccept, queueList, queueSkip } from './queue';
 import { billingCheckout, billingGet, billingPortal, billingStripeWebhook } from './billing';
 import { openapiDoc } from './openapi';
@@ -196,6 +202,11 @@ export const routes = {
   'inbox.gmail_status': gmailStatus,
   'inbox.gmail_connect_start': gmailConnectStart,
   'inbox.gmail_connect_complete': gmailConnectComplete,
+  'inbox.gmail_connect_start_mobile': gmailConnectStartMobile,
+  'inbox.gmail_flow_begin': gmailFlowBegin,
+  'inbox.gmail_callback_stash': gmailCallbackStash,
+  'inbox.gmail_connect_complete_mobile': gmailConnectCompleteMobile,
+  'inbox.gmail_connect_cancel_mobile': gmailConnectCancelMobile,
   'inbox.gmail_mode_put': gmailModePut,
   'inbox.gmail_activity': gmailActivity,
   'inbox.gmail_undo': gmailUndo,
@@ -237,6 +248,7 @@ export const routes = {
   'stories.hide': storiesHide,
   'postings.report': postingsReport,
   'csp.report': cspReport,
+  'client.events': clientEvents,
   'queue.list': queueList,
   'queue.accept': queueAccept,
   'queue.skip': queueSkip,

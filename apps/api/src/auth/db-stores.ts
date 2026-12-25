@@ -91,6 +91,7 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
           userId: input.userId,
           audience,
           ...(input.deviceKey ? { deviceKey: input.deviceKey } : {}),
+          platform: input.platform,
           deviceLabel: input.deviceLabel,
           installationId: input.installationId,
           tokenHash: asHmac(input.tokenHash),
@@ -136,6 +137,7 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
       return rows.map((r) => ({
         pairingId: r.pairingId,
         kind: r.audience === 'mobile' ? ('phone' as const) : ('extension' as const),
+        platform: r.platform,
         deviceLabel: r.deviceLabel,
         pairedAt: r.pairedAt.toISOString(),
         lastRefreshAt: r.lastRefreshAt.toISOString(),

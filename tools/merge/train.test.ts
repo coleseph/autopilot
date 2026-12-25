@@ -285,6 +285,22 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
   const approval = (number: number): string =>
     `Watchdog Opus review: APPROVED at ${git('rev-parse', `pr${number}`)}\n\nTest changes: approved`;
 
+  it('leaves one that was built on another off the train until the other has landed', () => {
+    for (const n of [2, 6]) open(n, `apps/web/n${n}.ts`);
+    open(4, 'apps/web/n4.ts');
+    // #6 holds #4's own commit and edits the same line. The train merges history, so there it is clean.
+    // On main #4 is one new commit, and #6 conflicts with it.
+    git('checkout', '-qB', 'pr6', 'pr4');
+    put('apps/web/n4.ts', 'six\n');
+    save();
+    git('push', '-q', '-f', 'origin', 'pr6');
+    git('checkout', '-q', 'main');
+    expect(next()).toContain('#6 wait: conflicts with one ahead of it in the train');
+    finish(() => 'success');
+    next();
+    expect(landed()).toEqual(['landed #2', 'landed #4']);
+  });
+
   it('lands a workflow change with the App, and leaves it to a session without', () => {
     open(2, '.github/workflows/x.yml');
     change(2, { comments: [approval(2)] });

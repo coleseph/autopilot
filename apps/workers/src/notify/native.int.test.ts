@@ -21,7 +21,12 @@ import { createApnsSender } from './apns.js';
 import { notifyHandlers, type NotifyDeps } from './deliver.js';
 import { createFcmSender } from './fcm.js';
 import { fakeApnsTransport, fakeFcmTransport } from './fake-native.js';
-import { createPushGone, createPushTargetLoader, createWebPushSender } from './push.js';
+import {
+  createNativePushEnabled,
+  createPushGone,
+  createPushTargetLoader,
+  createWebPushSender,
+} from './push.js';
 import { MemoryEmailSender, pushRouter } from './senders.js';
 
 const it = originIt(vitestIt);
@@ -240,14 +245,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-934 native push delivery', () => 
     return {
       data,
       email: new MemoryEmailSender(),
-      push: pushRouter({
-        webpush: createWebPushSender((target) => {
-          web.push(target.endpoint);
-          return Promise.resolve();
-        }),
-        apns: apnsSender,
-        fcm: fcmSender,
-      }),
+      push: pushRouter(
+        {
+          webpush: createWebPushSender((target) => {
+            web.push(target.endpoint);
+            return Promise.resolve();
+          }),
+          apns: apnsSender,
+          fcm: fcmSender,
+        },
+        createNativePushEnabled(data),
+      ),
       pushTargets: loader(),
       pushGone: createPushGone(data),
       // Midday UTC: the default quiet hours would defer the push when CI runs at night.
@@ -304,6 +312,55 @@ describe.skipIf(DATABASE_URL === undefined)('T-934 native push delivery', () => 
     const left = await tdb.pool.query<{ id: string }>('SELECT id FROM push_subscriptions');
     expect(left.rows.map((r) => r.id)).toEqual([kept]);
     expect(gone).not.toBe(kept);
+    // The deletion is audited with the id and the provider, never the token.
+    const audit = await tdb.pool.query<{ action: string; target_id: string; reason: string }>(
+      "SELECT action, target_id, reason FROM audit_events WHERE action = 'notify.push_gone'",
+    );
+    expect(audit.rows).toEqual([
+      { action: 'notify.push_gone', target_id: gone, reason: 'push_apns' },
+    ]);
+  });
+
+  const setFlag = (key: string, value: unknown) =>
+    tdb.pool.query(
+      `INSERT INTO feature_flags (key, default_value) VALUES ($1, $2::jsonb)
+       ON CONFLICT (key) DO UPDATE SET default_value = EXCLUDED.default_value`,
+      [key, JSON.stringify(value)],
+    );
+
+  it('the notify.native_push.kill switch stops phones and leaves web push alone', async () => {
+    const web: string[] = [];
+    const apns = fakeApnsTransport();
+    await addWeb(user);
+    await addNative(user, 'apns', await addPairing(user));
+    try {
+      await setFlag('notify.native_push.kill', true);
+      expect((await deliverNeedsYou(depsWith(web, apns))).failed).toBe(0);
+      expect(web).toHaveLength(1);
+      expect(apns.requests).toHaveLength(0);
+      await setFlag('notify.native_push.kill', false);
+      expect(await createNativePushEnabled(data)()).toBe(true);
+      expect((await deliverNeedsYou(depsWith(web, apns))).failed).toBe(0);
+      expect(apns.requests).toHaveLength(1);
+    } finally {
+      await tdb.pool.query("DELETE FROM feature_flags WHERE key = 'notify.native_push.kill'");
+    }
+  });
+
+  it('a malformed pairings floor sends nothing: the loader fails and the event retries', async () => {
+    const web: string[] = [];
+    const apns = fakeApnsTransport();
+    await addWeb(user);
+    await addNative(user, 'apns', await addPairing(user));
+    try {
+      await setFlag('pairings.not_before', 'not a time');
+      await expect(loader()(user)).rejects.toThrow();
+      expect((await deliverNeedsYou(depsWith(web, apns))).failed).toBe(1);
+      expect(web).toHaveLength(0);
+      expect(apns.requests).toHaveLength(0);
+    } finally {
+      await tdb.pool.query("DELETE FROM feature_flags WHERE key = 'pairings.not_before'");
+    }
   });
 
   it('a phone whose pairing was revoked gets nothing', async () => {
