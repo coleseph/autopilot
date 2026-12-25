@@ -91,6 +91,7 @@ allowed entity, history: Excited to be back at Globex.: unsupported_claim/block/
 allowed entity, history: Delighted to work with Globex again.: unsupported_claim/block/entity_history
 allowed entity, history: Interested in Globex after years there.: claim_drift/warn/5 unsupported_claim/block/entity_history
 allowed entity, history: Pleased to be a former Globex engineer.: claim_drift/warn/4 unsupported_claim/block/entity_history
+allowed entity, history: Excited about my years at Globex.: claim_drift/warn/4 unsupported_claim/block/entity_history
 allowed entity, excited to: ok
 allowed entity, excited by: ok
 allowed entity, excited about: ok

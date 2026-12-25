@@ -332,6 +332,7 @@ const CASES: readonly Case[] = [
     'Delighted to work with Globex again.',
     'Interested in Globex after years there.',
     'Pleased to be a former Globex engineer.',
+    'Excited about my years at Globex.',
   ].map((text): Case => [
     `allowed entity, history: ${text}`,
     text,
