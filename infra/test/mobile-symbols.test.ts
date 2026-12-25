@@ -1,5 +1,5 @@
 /**
- * T-936 D7 (T-936 AC 5, symbols half): the phone's symbols bucket is private, encrypted with the
+ * T-936 D7 (T-936 §5): the phone's symbols bucket is private, encrypted with the
  * object key, versioned, kept 400 days and written only by the deploy role under `symbols/`. No
  * platform role may read it; operators read it through SSO.
  */

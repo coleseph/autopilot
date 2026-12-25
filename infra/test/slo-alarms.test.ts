@@ -64,7 +64,7 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
     }[];
   };
   it.each(MOBILE_HEALTH.platforms)(
-    'T-936 AC 5: %s has the crash-loop page and crash-free ticket on js_fatal over sessions, with a minimum',
+    'T-936 §5: %s has the crash-loop page and crash-free ticket on js_fatal over sessions, with a minimum',
     (platform) => {
       for (const [id, below, minutes, min] of [
         [
@@ -102,7 +102,7 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
   );
 
   it.each(MOBILE_HEALTH.platforms)(
-    'T-936 AC 5: %s cold start p95 alarms in 3 of 5 hours',
+    'T-936 §5: %s cold start p95 alarms in 3 of 5 hours',
     (platform) => {
       expect(named(`mobile-cold-start-${platform}`)).toMatchObject({
         Namespace: EMF_NAMESPACE,
@@ -270,7 +270,7 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       expect(body, row).toContain(`## ${row}`);
     for (const id of T718_ALARM_IDS) expect(byName(id), id).toBeDefined();
     expect(body).toContain('Security, platform and SLO alarms');
-    // T-936 AC 5: the phone row reads the T-936 instruments.
+    // T-936 §5: the phone row reads the T-936 instruments.
     for (const metric of [
       'mobile.crashes',
       'mobile.sessions',
