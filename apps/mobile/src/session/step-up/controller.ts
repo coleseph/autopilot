@@ -49,18 +49,58 @@ interface Pending {
 const IDLE: StepUpView = { status: 'idle' };
 const NEEDS_STEP_UP = fail('step_up_required');
 
+/** The prompt's current view and who listens to it. */
+function createViewStore() {
+  let view: StepUpView = IDLE;
+  const listeners = new Set<(v: StepUpView) => void>();
+  return {
+    view: (): StepUpView => view,
+    show: (next: StepUpView): void => {
+      view = next;
+      for (const l of listeners) l(next);
+    },
+    subscribe: (listener: (v: StepUpView) => void): (() => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+/** An action waiting for the person's confirm; `settle` answers the caller that is waiting on it. */
+function park<T>(
+  action: StepUpAction<T>,
+  screen: string,
+  resolve: (outcome: Outcome<T>) => void,
+): Pending {
+  return {
+    label: action.label,
+    screen,
+    resume: (grant) => action.run(grant),
+    settle: (outcome) => {
+      resolve(outcome as Outcome<T>);
+    },
+  };
+}
+
+/** Sends the parked action again with the grant; a throw is an `unavailable` answer. */
+async function resumeWith(mine: Pending, grant: StepUpGrant): Promise<void> {
+  try {
+    mine.settle(await mine.resume(grant));
+  } catch {
+    mine.settle(fail('unavailable'));
+  }
+}
+
 export function createStepUp(input: {
   readonly ports: SessionPorts;
   readonly config: SessionConfig;
   readonly transport: BearerTransport;
 }): StepUp {
-  let view: StepUpView = IDLE;
+  const store = createViewStore();
+  const { show } = store;
   let pending: Pending | null = null;
-  const listeners = new Set<(v: StepUpView) => void>();
-  const show = (next: StepUpView) => {
-    view = next;
-    for (const l of listeners) l(next);
-  };
 
   /** Ends the prompt without running anything: the parked caller gets step_up_required back. */
   const cancel = (): void => {
@@ -71,13 +111,8 @@ export function createStepUp(input: {
   };
 
   return {
-    view: () => view,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    view: store.view,
+    subscribe: store.subscribe,
     enrollUrl: () => `${input.config.webOrigin}${ENROLL_PATH}`,
 
     async perform<T>(action: StepUpAction<T>, screen: string): Promise<Outcome<T>> {
@@ -85,27 +120,20 @@ export function createStepUp(input: {
       if (first.ok) return first;
       if (first.reason !== 'step_up_required' && first.reason !== 'enroll_factor') return first;
       // One prompt at a time: a second sensitive call while it is open is simply refused.
-      if (pending !== null || view.status !== 'idle') return NEEDS_STEP_UP;
+      if (pending !== null || store.view().status !== 'idle') return NEEDS_STEP_UP;
       if (first.reason === 'enroll_factor') {
         show({ status: 'enroll', label: action.label });
         return first;
       }
       return new Promise<Outcome<T>>((resolve) => {
-        pending = {
-          label: action.label,
-          screen,
-          resume: (grant) => action.run(grant),
-          settle: (outcome) => {
-            resolve(outcome as Outcome<T>);
-          },
-        };
+        pending = park(action, screen, resolve);
         show({ status: 'asking', label: action.label, failed: false });
       });
     },
 
     async confirm() {
       const mine = pending;
-      if (mine === null || view.status !== 'asking') return;
+      if (mine === null || store.view().status !== 'asking') return;
       show({ status: 'confirming', label: mine.label });
       const result = await confirmInBrowser(input);
       // Cancelled, or the screen changed, while the browser was open: the grant is dropped unused.
@@ -117,21 +145,17 @@ export function createStepUp(input: {
       }
       pending = null;
       show(IDLE);
-      try {
-        mine.settle(await mine.resume(result.grant));
-      } catch {
-        mine.settle(fail('unavailable'));
-      }
+      await resumeWith(mine, result.grant);
     },
 
     dismiss() {
       if (pending !== null) cancel();
-      else if (view.status !== 'idle') show(IDLE);
+      else if (store.view().status !== 'idle') show(IDLE);
     },
 
     screenChanged(screen) {
       if (pending !== null && pending.screen !== screen) cancel();
-      else if (pending === null && view.status === 'enroll') show(IDLE);
+      else if (pending === null && store.view().status === 'enroll') show(IDLE);
     },
   };
 }

@@ -1,3 +1,4 @@
+/* eslint-disable max-lines-per-function -- one describe with a case per prompt state */
 /** T-913: the shared prompt shows the action, confirms, and offers enrolment when there is no factor. */
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { createStepUp } from './controller';

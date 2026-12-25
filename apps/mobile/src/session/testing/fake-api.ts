@@ -298,11 +298,11 @@ function playStepUp(s: Server, url: string, returnUrl: string): BrowserResult {
   return { type: 'success', url: `${returnUrl}#${formEncode({ code, state })}` };
 }
 
-export function createFakeAuthApi(
+function newServer(
   apiOrigin: string,
-  options: { readonly checkProofs?: boolean; readonly now?: () => number } = {},
-): FakeAuthApi {
-  const s: Server = {
+  options: { readonly checkProofs?: boolean; readonly now?: () => number },
+): Server {
+  return {
     apiOrigin,
     checkProofs: options.checkProofs ?? true,
     now: options.now ?? (() => Date.now()),
@@ -325,6 +325,13 @@ export function createFakeAuthApi(
     pageMode: 'approve',
     n: 0,
   };
+}
+
+export function createFakeAuthApi(
+  apiOrigin: string,
+  options: { readonly checkProofs?: boolean; readonly now?: () => number } = {},
+): FakeAuthApi {
+  const s = newServer(apiOrigin, options);
   return {
     fetch: (input: string | URL | Request, init?: RequestInit) => serve(s, input, init),
     sent: s.sent,
