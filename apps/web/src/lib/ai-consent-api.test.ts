@@ -48,6 +48,12 @@ describe('AI consent calls (T-924)', () => {
 
   it('maps refusals to the closed failure reasons', async () => {
     expect(await answerAiConsent(recorder(() => err(409, 'conflict')).deps, 'granted', 1)).toEqual({
+      ok: true,
+      value: 'stale',
+    });
+    expect(
+      await answerAiConsent(recorder(() => err(429, 'rate_limited')).deps, 'granted', 1),
+    ).toEqual({
       ok: false,
       reason: 'limit_reached',
     });

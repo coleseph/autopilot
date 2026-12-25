@@ -60,7 +60,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-21 new-device notice deliv
       now: () => clock,
       pushTargets: () =>
         Promise.resolve([
-          { endpoint: 'https://push.example.test/e', p256dh: 'k', authSecret: 's' },
+          {
+            provider: 'webpush',
+            endpoint: 'https://push.example.test/e',
+            p256dh: 'k',
+            authSecret: 's',
+          },
         ]),
     };
     await tdb.pool.query('DELETE FROM outbox');

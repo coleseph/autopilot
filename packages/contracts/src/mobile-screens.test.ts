@@ -1,7 +1,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MOBILE_SCREENS, screenIdOf } from './mobile-screens';
+import { MOBILE_SCREENS, screenIdOf, screenMetricKey } from './mobile-screens';
 
 const APP_DIR = join(__dirname, '../../../apps/mobile/src/app');
 
@@ -29,5 +29,14 @@ describe('mobile screen ids (T-936 section 3)', () => {
     expect(screenIdOf('+not-found.tsx')).toBeNull();
     expect(screenIdOf('settings/devices.tsx')).toBe('settings/devices');
     expect(screenIdOf('(tabs)/index.tsx')).toBe('(tabs)/index');
+  });
+
+  it('maps every screen to a distinct metric-safe key', () => {
+    const keys = MOBILE_SCREENS.map(screenMetricKey);
+    for (const k of keys) expect(k).toMatch(/^[A-Za-z0-9_.]{1,64}$/u);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(screenMetricKey('(tabs)/more/agents/index')).toBe('more.agents');
+    expect(screenMetricKey('(tabs)/more/index')).toBe('more');
+    expect(screenMetricKey('index')).toBe('index');
   });
 });

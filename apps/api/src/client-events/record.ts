@@ -3,7 +3,7 @@
  * one `client.event` log line. Neither carries the user, the pairing, the address or the user
  * agent (D2): the events are not linked to anyone.
  */
-import { AppError, routes, type ClientEvent } from '@autopilot/contracts';
+import { AppError, routes, screenMetricKey, type ClientEvent } from '@autopilot/contracts';
 import { defineCounter, defineHistogram } from '@autopilot/observability';
 import type { Logger } from '../deps';
 
@@ -61,7 +61,7 @@ function recordClientEvent(ev: ClientEvent): void {
       mobileCrashes.add(1, { platform, app_version: ev.appVersion, crash_kind: ev.kind });
       return;
     case 'screen.slow':
-      mobileScreenSlow.add(ev.sample, { platform, screen: ev.screen });
+      mobileScreenSlow.add(ev.sample, { platform, screen: screenMetricKey(ev.screen) });
       return;
     case 'call.failed':
       mobileCallFailed.add(1, {

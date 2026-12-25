@@ -54,6 +54,7 @@ describe('ci-ok needs list', () => {
         'rls-drift',
         'authz-matrix',
         'slow',
+        'compat',
         'mutation',
         'infra',
         'mobile-changes',
@@ -63,7 +64,7 @@ describe('ci-ok needs list', () => {
   });
 
   it('waits for every other job in ci.yml, so a new job cannot be forgotten', () => {
-    const others = jobNames(ci).filter((j) => j !== 'ci-ok');
+    const others = jobNames(ci).filter((j) => j !== 'ci-ok' && j !== 'wake-queue');
     expect([...ciOkNeeds()].sort()).toEqual([...others].sort());
   });
 
@@ -181,11 +182,19 @@ describe('slow tests (T-809)', () => {
       /\n {2}slow-ok:\n[\s\S]*?needs:\s*\[([^\]]+)\]/u.exec(slow)?.[1]?.split(',') ?? [];
     expect(needs.map((s) => s.trim()).sort()).toEqual(
       jobNames(slow)
-        .filter((j) => j !== 'slow-ok')
+        .filter((j) => j !== 'slow-ok' && j !== 'wake-queue')
         .sort(),
     );
-    expect(needs).toHaveLength(4);
+    expect(needs).toHaveLength(5);
     expect(slow).toMatch(/slow-ok:\n {4}if: \$\{\{ always\(\) \}\}/u);
+  });
+
+  it('runs the store build dry run (T-939) beside the Android build, under slow-ok', () => {
+    const job = slow.slice(slow.indexOf('\n  mobile-release:\n'), slow.indexOf('\n  slow-ok:\n'));
+    expect(job).toContain("if: ${{ needs.mobile-changes.outputs.mobile == 'true' }}");
+    expect(job).toContain('uses: ./.github/workflows/mobile-build.yml');
+    expect(job).toMatch(/with:\n {6}release: false\n {6}ios: false/u);
+    expect(slow).toContain('for job in mobile-android mobile-release; do');
   });
 
   it('ci leaves them out on a pull request only', () => {
@@ -198,10 +207,38 @@ describe('slow tests (T-809)', () => {
 
   it('every job of ci.yml runs unless the train tested these files', () => {
     // The skipped `tested` of a pull request would otherwise skip everything below it.
-    for (const name of jobNames(ci).filter((j) => j !== 'tested' && j !== 'ci-ok')) {
+    const after = ['tested', 'ci-ok', 'wake-queue'];
+    for (const name of jobNames(ci).filter((j) => !after.includes(j))) {
       const job = ci.slice(ci.indexOf(`\n  ${name}:\n`) + 1);
       expect(/^ {4}if: (.*)$/mu.exec(job)?.[1], name).toMatch(/^\$\{\{ !cancelled\(\) && /u);
     }
+  });
+});
+
+describe('waking the merge queue (T-809)', () => {
+  const queue = read('.github/workflows/merge-queue.yml');
+  const wake = read('.github/workflows/wake-queue.yml');
+  const jobOf = (text: string): string => text.slice(text.indexOf('\n  wake-queue:\n'));
+
+  it('runs of a session or the App wake it with their event', () => {
+    expect(queue).toContain('workflows: [ci, slow]');
+  });
+
+  it('runs that the queue started wake it themselves, passed or failed', () => {
+    // GitHub sends no event for what the workflow token started.
+    const bot = "github.triggering_actor == 'github-actions[bot]' }}";
+    expect(jobOf(ci)).toContain(`needs: ci-ok\n    if: \${{ always() && ${bot}`);
+    expect(jobOf(slow)).toContain(
+      `needs: slow-ok\n    if: \${{ always() && github.workflow == 'slow' && ${bot}`,
+    );
+    for (const text of [ci, slow])
+      expect(jobOf(text)).toContain('uses: ./.github/workflows/wake-queue.yml');
+    expect(wake).toContain('actions/workflows/merge-queue.yml/dispatches"');
+    expect(wake).toContain('-f ref=main -f "inputs[run]=$GITHUB_RUN_ID"');
+    // A failure would turn the run of a green train red.
+    expect(wake).not.toContain('exit 1');
+    // The queue would read a run that has not ended as pending, and stop.
+    expect(queue).toContain('RUN: ${{ inputs.run }}');
   });
 });
 
@@ -253,6 +290,7 @@ function existsInfraWorkflow(): boolean {
 describe('scheduled workflows report failures', () => {
   for (const [file, job] of [
     ['.github/workflows/system.yml', 'system'],
+    ['.github/workflows/compat.yml', 'compat'],
     ['.github/workflows/nightly-load.yml', 'load'],
     ['.github/workflows/mutation.yml', 'mutation'],
   ] as const) {

@@ -3,7 +3,7 @@
  * user-added-company store. Network work happens outside any transaction: claim, probe, record.
  */
 import {
-  claimDueBoards,
+  claimBoardsForHealthProbe,
   countCompaniesAddedBy,
   recordHealthProbe,
   upsertBoards,
@@ -46,8 +46,10 @@ export interface HealthPassSummary {
 }
 
 /**
- * Probes up to `limit` due boards and records each result. The claim stamps last_checked_at, so
- * concurrent workers skip the same boards; retirement happens inside recordHealthProbe.
+ * Probes up to `limit` boards that discovery has not scheduled (never checked, failing or
+ * unsupported) and records each result. The claim stamps last_checked_at, so concurrent workers
+ * skip the same boards, and it leaves a board with a due time to discovery; retirement happens
+ * inside recordHealthProbe.
  */
 export async function runHealthPass(
   data: DataAccess,
@@ -55,7 +57,9 @@ export async function runHealthPass(
   limit = 200,
   signal?: AbortSignal,
 ): Promise<HealthPassSummary> {
-  const due = await sys(data, 'claim boards for health probe', (tx) => claimDueBoards(tx, limit));
+  const due = await sys(data, 'claim boards for health probe', (tx) =>
+    claimBoardsForHealthProbe(tx, limit),
+  );
   let ok = 0;
   let gone = 0;
   let errors = 0;

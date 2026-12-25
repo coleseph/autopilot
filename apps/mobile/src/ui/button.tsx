@@ -75,7 +75,7 @@ function Face({
       }}
     >
       {pending ? <Spinner color={p.fg} /> : null}
-      <Text color={p.fg} bold>
+      <Text color={p.fg} bold style={{ flexShrink: 1 }}>
         {label}
       </Text>
     </View>

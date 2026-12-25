@@ -48,7 +48,9 @@ export interface EmailMessage {
   readonly unsubscribeToken?: string;
 }
 
-export interface PushTarget {
+/** A browser's web push subscription (T-717). */
+export interface WebPushTarget {
+  readonly provider: 'webpush';
   /** The subscription row, so a push service's "gone" answer deletes the right one. */
   readonly subscriptionId?: string;
   readonly endpoint: string;
@@ -56,10 +58,24 @@ export interface PushTarget {
   readonly authSecret: string;
 }
 
+/** A phone's APNs or FCM device token (T-934). The token is S2: never log it or build a URL from it. */
+export interface NativePushTarget {
+  readonly provider: 'apns' | 'fcm';
+  readonly subscriptionId: string;
+  readonly token: string;
+  /** apns only. */
+  readonly apnsEnv?: 'sandbox' | 'production';
+}
+
+export type PushTarget = WebPushTarget | NativePushTarget;
+
 export interface PushMessage {
+  /** The notification kind; a native push carries it, and only it, as text (T-934 D4). */
+  readonly kind?: string;
   readonly title: string;
   readonly body: string;
   readonly link: string;
+  /** The notification row id: the opaque `nid` of a native payload and every provider's collapse id. */
   readonly idempotencyKey: string;
   /** Push urgency: `high` for needs_you and interview, `normal` for the rest. */
   readonly urgency?: 'high' | 'normal';
@@ -115,6 +131,28 @@ export class MemoryEmailSender implements EmailSender {
     this.sent.push(message);
     return Promise.resolve();
   }
+}
+
+/**
+ * Dispatches on the target's provider. A provider with no sender, or one the kill switch has
+ * stopped, answers nothing (`undefined`): the target is skipped and not recorded as sent.
+ */
+export function pushRouter(
+  senders: {
+    readonly webpush: PushSender;
+    readonly apns?: PushSender;
+    readonly fcm?: PushSender;
+  },
+  nativeEnabled: () => Promise<boolean> = () => Promise.resolve(true),
+): PushSender {
+  return {
+    send: async (target, message) => {
+      const sender = senders[target.provider];
+      if (sender === undefined) return undefined;
+      if (target.provider !== 'webpush' && !(await nativeEnabled())) return undefined;
+      return sender.send(target, message);
+    },
+  };
 }
 
 export class MemoryPushSender implements PushSender {

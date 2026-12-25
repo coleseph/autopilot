@@ -12,3 +12,4 @@ One per worker or operational procedure.
 - [mobile-health.md](mobile-health.md): the phone app's crash, start-time and failed-call reports, symbolicating a crash, native crash reports and fixing a crash loop (T-936).
 - [admin-process.md](admin-process.md): the support console process, its variables, break-glass broker, egress and shutdown (T-701).
 - [notify-mail.md](notify-mail.md): sending domain, DNS records, VAPID key pair, the SES sandbox live test, the bounce queue and its alarm (T-717).
+- [native-push.md](native-push.md): how phone push (APNs, FCM) is wired, the `notify.native_push.kill` switch, the egress pin and the audit events (T-934).

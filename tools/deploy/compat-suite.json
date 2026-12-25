@@ -1,0 +1,25 @@
+{
+  "include": [
+    "packages/db/src/**/*.int.test.ts",
+    "apps/api/src/**/*.int.test.ts",
+    "apps/workers/src/**/*.int.test.ts"
+  ],
+  "exclude": [
+    {
+      "path": "packages/db/src/gmail-group.int.test.ts",
+      "reason": "Asserts the exact grant and policy lists of the Gmail group role; a newer schema is meant to differ."
+    },
+    {
+      "path": "packages/db/src/login-roles.int.test.ts",
+      "reason": "Asserts the exact session settings of each login role; a newer migration may change them."
+    },
+    {
+      "path": "packages/db/src/schema-drift.int.test.ts",
+      "reason": "Compares the Drizzle schema of that release with the migrated database, which is the newer schema here."
+    },
+    {
+      "path": "packages/db/src/security.int.test.ts",
+      "reason": "Asserts that every column carries a classification comment from that release's register; new columns have none for it."
+    }
+  ]
+}

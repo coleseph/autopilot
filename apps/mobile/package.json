@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "jest --passWithNoTests",
-    "export:check": "EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 expo export --platform android --output-dir /tmp/autopilot-mobile-export"
+    "export:check": "EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 expo export --platform android --output-dir /tmp/autopilot-mobile-export",
+    "screens": "tsx ../../tools/mobile-test/screens/run.ts"
   },
   "dependencies": {
     "@autopilot/app-client": "workspace:*",
@@ -32,12 +33,15 @@
   },
   "devDependencies": {
     "@babel/core": "^7.29.21",
+    "@expo/metro-runtime": "^58.0.19",
     "@react-native/jest-preset": "~0.88.2",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/react": "^19.2.0",
     "jest": "^30.0.0",
     "jest-expo": "~58.0.18",
+    "react-dom": "19.3.0",
+    "react-native-web": "~0.22.0",
     "react-server-dom-webpack": "~19.3.0",
     "test-renderer": "1.3.0"
   }
