@@ -673,6 +673,13 @@
       "when": 1798169193672,
       "tag": "0099_t931_pairing_platform",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798190000000,
+      "tag": "0097_t914_mobile_min_version",
+      "breakpoints": true
     }
   ]
 }
