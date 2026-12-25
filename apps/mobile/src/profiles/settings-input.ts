@@ -24,7 +24,7 @@ const text = (n: number | null): string => (n === null ? '' : String(n));
 export function settingsForm(p: Profile): SettingsForm {
   return {
     name: p.name,
-    autonomy: p.autonomy === 'manual' || p.autonomy === 'one_tap' ? p.autonomy : '',
+    autonomy: p.autonomy ?? '',
     dailyCap: text(p.dailyCap),
     weeklyCap: text(p.weeklyCap),
     fitThreshold: text(p.fitThreshold),
@@ -52,7 +52,13 @@ export function settingsInput(form: SettingsForm): SettingsInput {
     ok: true,
     input: {
       name,
-      autonomy: form.autonomy === 'manual' || form.autonomy === 'one_tap' ? form.autonomy : null,
+      // A profile on `auto` keeps it: the phone neither shows nor sends the setting (T-921 D4).
+      ...(form.autonomy === 'auto'
+        ? {}
+        : {
+            autonomy:
+              form.autonomy === 'manual' || form.autonomy === 'one_tap' ? form.autonomy : null,
+          }),
       dailyCap: dailyCap ?? null,
       weeklyCap: weeklyCap ?? null,
       fitThreshold: fitThreshold ?? null,

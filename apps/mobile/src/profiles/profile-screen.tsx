@@ -1,5 +1,5 @@
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { loadProfile } from '@autopilot/app-client/profiles';
+import { isId, loadProfile } from '@autopilot/app-client/profiles';
 import type { Profile } from '@autopilot/contracts';
 import { keyOf, useQuery } from '../data';
 import { OldDataBanner } from '../shell/notes';
@@ -11,6 +11,25 @@ import { TitlesPanel } from './titles-panel';
 
 /** One profile: its settings and target titles, as on web (T-921 D4 to D7). */
 export function ProfileScreen({ profileId }: { readonly profileId: string }) {
+  // A link that is not a profile id never reaches the API.
+  return isId(profileId) ? <ProfileLoader profileId={profileId} /> : <NotFound />;
+}
+
+function NotFound() {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+      <ScreenHeader title="Profile" />
+      <StateView
+        kind="empty"
+        title="That could not be found"
+        description="This profile link is not valid."
+      />
+    </View>
+  );
+}
+
+function ProfileLoader({ profileId }: { readonly profileId: string }) {
   const { colors } = useTheme();
   const query = useQuery(keyOf('profiles.get', { profileId }), (call) =>
     loadProfile(call, profileId),

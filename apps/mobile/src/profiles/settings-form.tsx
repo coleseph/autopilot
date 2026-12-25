@@ -113,15 +113,19 @@ function SettingsFields({
           autoComplete="off"
         />
       </Field>
-      <Field label="How applications are sent" error={errors.autonomy}>
-        <Select
-          options={AUTONOMY_OPTIONS}
-          value={values.autonomy}
-          onChange={(v) => {
-            set('autonomy', v);
-          }}
-        />
-      </Field>
+      {values.autonomy === 'auto' ? (
+        <Text>How applications are sent: Auto (change it on the website)</Text>
+      ) : (
+        <Field label="How applications are sent" error={errors.autonomy}>
+          <Select
+            options={AUTONOMY_OPTIONS}
+            value={values.autonomy}
+            onChange={(v) => {
+              set('autonomy', v);
+            }}
+          />
+        </Field>
+      )}
       <NumberFields values={values} errors={errors} set={set} archived={archived} />
       <Field
         label="Contact email for this profile"

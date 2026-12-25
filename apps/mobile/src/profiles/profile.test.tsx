@@ -110,10 +110,35 @@ describe('profile settings (T-921 D4)', () => {
     });
   });
 
-  it('never sends auto, and shows a blank field as not set', async () => {
-    await open(profile({ autonomy: 'auto', dailyCap: null }));
+  it('shows a blank field as not set', async () => {
+    await open(profile({ dailyCap: null }));
     expect(screen.getByLabelText('Daily limit').props.value).toBe('');
-    expect(settingsForm(profile({ autonomy: 'auto' })).autonomy).toBe('');
+  });
+
+  it('a profile on auto keeps it: a rename sends no autonomy key', async () => {
+    const user = userEvent.setup();
+    await open(profile({ autonomy: 'auto' }));
+    expect(screen.getByText(/Auto \(change it on the website\)/)).toBeTruthy();
+    mockApi.update.mockResolvedValue(ok(profile({ autonomy: 'auto', name: 'Platform' })));
+    await user.clear(screen.getByLabelText('Name, required'));
+    await user.type(screen.getByLabelText('Name, required'), 'Platform');
+    await user.press(screen.getByText('Save settings'));
+    await waitFor(() => {
+      expect(mockApi.update).toHaveBeenCalledTimes(1);
+    });
+    const sent = mockApi.update.mock.calls[0]?.[2] as Record<string, unknown>;
+    expect(sent.name).toBe('Platform');
+    expect(Object.hasOwn(sent, 'autonomy')).toBe(false);
+  });
+
+  it('a link that is not a profile id never calls the API', async () => {
+    await show(
+      <DataProvider client={new QueryClient()} transport={transport}>
+        <ProfileScreen profileId="not-an-id" />
+      </DataProvider>,
+    );
+    expect(screen.getByText('That could not be found')).toBeTruthy();
+    expect(mockApi.load).not.toHaveBeenCalled();
   });
 });
 
