@@ -25,6 +25,7 @@
     "dev:db": "bash scripts/dev-db.sh start",
     "dev:db:stop": "bash scripts/dev-db.sh stop",
     "dev:stack": "bash scripts/dev-stack.sh",
+    "demo": "bash scripts/demo.sh",
     "ci:selftest": "bash tools/ci/selftest-gitleaks.sh && bash tools/ci/selftest-semgrep.sh && python3 tools/ci/gen-s3-fields.py --check",
     "ci:pinned": "node --experimental-strip-types tools/ci/check-pinned-actions.ts .github",
     "ci:todos": "python3 tools/plan/check_todos.py",
