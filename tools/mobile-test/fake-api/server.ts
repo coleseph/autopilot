@@ -5,7 +5,13 @@
  * with an error and recorded as a violation that every test and flow reads at its end. It binds
  * to 127.0.0.1 only. The control routes live on a second port the app is never given.
  */
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import {
+  STATUS_CODES,
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { ERROR_CODES, STATUS_BY_CODE, type ErrorCode } from '@autopilot/contracts';
 import { check, issuesOf, type Stop } from './check.js';
@@ -41,8 +47,12 @@ async function readBody(req: IncomingMessage): Promise<string> {
 
 /** Only a real HTTP status reaches `writeHead`, whatever a fixture or a code table produced. */
 function send(res: ServerResponse, status: number, body: unknown): void {
-  const safe = Number.isInteger(status) && status >= 200 && status <= 599 ? status : 500;
-  res.writeHead(safe, { 'content-type': 'application/json' });
+  // Pick the code from node's own table, so only a known status (never the input) reaches the head.
+  const known = Object.keys(STATUS_CODES)
+    .map(Number)
+    .find((code) => code >= 200 && code === status);
+  res.statusCode = known ?? 500;
+  res.setHeader('content-type', 'application/json');
   res.end(JSON.stringify(body));
 }
 

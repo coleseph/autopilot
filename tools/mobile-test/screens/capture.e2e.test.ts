@@ -1,5 +1,5 @@
 /**
- * T-908 AC 3 for layer L3: a planted call to an outside host fails the capture. Needs Chromium, so
+ * T-908 criterion 3 for layer L3: a planted call to an outside host fails the capture. Needs Chromium, so
  * it runs in the e2e project (the job that installs Playwright browsers), not in unit tests.
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

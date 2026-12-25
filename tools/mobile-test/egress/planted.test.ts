@@ -1,5 +1,5 @@
 /**
- * T-908 AC 3: a planted call to an outside host fails the run, in the layers that exist so far.
+ * T-908 criterion 3: a planted call to an outside host fails the run, in the layers that exist so far.
  * Each case runs the planted code on purpose and asserts the run exits non-zero for the right
  * reason, so the guard is proved able to fail.
  */
@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
-describe('a planted outside call fails the run (T-908 AC 3)', () => {
+describe('a planted outside call fails the run (T-908 criterion 3)', () => {
   it('L2: a Node process under the egress guard refuses it (a literal TEST-NET address, so the connect itself is refused, not just the lookup) and counts the refusal', () => {
     const run = spawnSync(
       process.execPath,
