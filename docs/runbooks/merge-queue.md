@@ -35,14 +35,22 @@ A labelled pull request from this repository lands when:
 - neither reviewer's last verdict asks for changes. One reviewer's approval does not lift the other's request;
 - the last finished `ci` run on main passed. The pull request that repairs main carries `fixes-main`, which also puts it first.
 
+## Slow tests
+
+The browser tests, the full-system test and the Android build (`slow.yml`) do not run on every push. When a pull request is approved and its other checks passed, the queue starts them on the branch, and it lands only when they pass. When they fail, the queue runs the failed jobs once more before it asks for a fix, because the cause is often a download that failed. Image builds start with them and are only shown. A documentation-only change needs none.
+
+To run them earlier, before asking for a review of something that touches those journeys: `gh api -X POST repos/coleseph/autopilot/actions/workflows/slow.yml/dispatches -f ref=<branch>`. The queue uses that result.
+
+The merge train and main always run everything. A branch from before `slow.yml` existed lands through a train.
+
 ## The merge train
 
 A ready pull request lands at once when nothing that landed since it last took main can affect it: no common file, no common workspace, no workspace that one side builds on, and no build or CI file on one side with code on the other.
 
 The others are tested together. The queue merges up to ten of them, in order, onto main in the branch `merge-train`, and runs `ci` and `CodeQL` on it once.
 
-- Both pass: it lands them all, one squash commit each, and checks that main now holds exactly the files the train tested.
-- One fails: it tries the first half, and so on. A pull request that fails alone on top of main gets a comment and waits for a push; the rest carry on.
+- Both pass: it lands them all, one squash commit each, and checks that main now holds exactly the files the train tested. The `ci` run on main then sees that too (`tested`, tools/ci/already-tested.sh) and passes without running them again.
+- One fails: its failed jobs run once more. If they fail again, it tries the first half, and so on. A pull request that fails alone on top of main gets a comment and waits for a push; the rest carry on.
 - Main moves, or a pull request on the train is pushed to, unlabelled or loses its approval: it drops the train and builds a new one.
 - One that conflicts with another ahead of it stays off until that one landed. Then it gets the comment about the conflict.
 
@@ -52,7 +60,7 @@ Never push to `merge-train`; the queue deletes and rebuilds it.
 
 A check that is `missing` makes the pull request wait. Both `CodeQL` checks run on every pull request, docs-only ones included, so a missing one means the run did not start: look for a merge conflict first (GitHub starts no checks on a conflicted pull request), then run step 1 again.
 
-After landing something, the workflow starts `ci`, `CodeQL` and `setup-cloud` on main, because GitHub does not start push workflows for merges made with a workflow's token.
+After landing something, the workflow starts `ci` and `CodeQL` on main, because GitHub does not start push workflows for merges made with a workflow's token.
 
 A workflow's own token may not change files under `.github/workflows`, and what it pushes starts no CI. The queue therefore writes as the merge App. Before the App is set up, it logs pull requests that change workflows, and the watchdog lands them with `pnpm merge:next` from a session: the same code and the same checks. `pnpm merge:next --dry-run` prints what the queue would do.
 

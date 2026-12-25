@@ -81,6 +81,13 @@ describe('build variants (T-903)', () => {
     expect(readRuntimeConfig(dev)).toEqual(dev);
   });
 
+  it('T-910: a build whose bundled config has no variant is refused, never treated as dev', () => {
+    const origins = { apiOrigin: 'http://localhost:4000', webOrigin: 'http://localhost:3000' };
+    expect(() => readRuntimeConfig(origins)).toThrow(/without a variant/u);
+    expect(() => readRuntimeConfig({ ...origins, variant: 7 })).toThrow(/without a variant/u);
+    expect(readRuntimeConfig({ ...origins, variant: 'dev' }).variant).toBe('dev');
+  });
+
   it('T-910: the web origin follows the API origin rules, and dev defaults to next dev', () => {
     expect(resolveVariant({}).webOrigin).toBe('http://localhost:3000');
     const api = { API_ORIGIN: 'https://api.example.test' };

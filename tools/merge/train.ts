@@ -106,18 +106,37 @@ export function nextStep(
   return { do: 'halve', cars: train.cars.slice(0, Math.ceil(train.cars.length / 2)) };
 }
 
-/** Starts the tests that have not started and says how they stand. */
+/** How the newest run of a workflow on a commit stands. Undefined when there is none. */
+export function resultOf(workflow: string, sha: string): TestResult | undefined {
+  const run = github.runOf(workflow, sha);
+  if (run === undefined) return undefined;
+  if (run.status !== 'completed') return 'pending';
+  if (run.conclusion === 'success' || run.conclusion === 'cancelled') return run.conclusion;
+  return 'failure';
+}
+
+/**
+ * The run whose failed jobs deserve one more try: the cause is often a download that failed. Without
+ * it a pull request waits for a push, and a train is split, which costs everything on it a full round.
+ */
+export function failedOnce(workflow: string, sha: string): number | undefined {
+  if (resultOf(workflow, sha) !== 'failure') return undefined;
+  const run = github.runOf(workflow, sha);
+  return run?.run_attempt === 1 ? run.id : undefined;
+}
+
+/** Starts the tests that have not started, or failed only once, and says how they stand. */
 export function testTrain(sha: string): TestResult {
   return combine(
     TESTS.map((w) => {
-      const run = github.runOf(w, sha);
-      if (run === undefined) {
-        github.dispatch(w, TRAIN);
+      const again = failedOnce(w, sha);
+      if (again !== undefined) {
+        github.rerun(again);
         return 'pending';
       }
-      if (run.status !== 'completed') return 'pending';
-      if (run.conclusion === 'success' || run.conclusion === 'cancelled') return run.conclusion;
-      return 'failure';
+      const result = resultOf(w, sha);
+      if (result === undefined) github.dispatch(w, TRAIN);
+      return result ?? 'pending';
     }),
   );
 }

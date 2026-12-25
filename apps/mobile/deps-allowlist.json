@@ -5,17 +5,22 @@
     "@autopilot/contracts": "API request and response schemas shared with the server",
     "@autopilot/core": "pure product rules the app shares with web (names are reviewed per use)",
     "expo": "the Expo SDK runtime and CLI (MD-12: the SDK npm marks latest when T-903 began)",
+    "expo-build-properties": "build-time config plugin only: iOS 17.4 and Android 10 minimums, no cleartext traffic (T-939, T-911 R9); adds no runtime code",
     "expo-constants": "reads the build's baked app config (variant and API origin)",
     "expo-crypto": "the platform secure random source and SHA-256 for PKCE, state and the refresh proof (T-910)",
     "expo-file-system": "the first-run marker in the cache directory, the reinstall check (T-910 section 7); nothing else is written",
+    "expo-haptics": "the three fixed haptic cues, called only from src/ui/haptics.ts (T-907 D9)",
     "expo-linking": "claimed HTTPS link handling for sign-in return (T-907)",
     "expo-router": "file-based navigation",
+    "expo-secure-store": "the Keychain and Keystore store for the refresh token, pairing id and app-lock flag only (T-911 R2); wrapped by src/security/secure-store.ts",
     "expo-status-bar": "status bar styling",
     "expo-web-browser": "the system browser auth session for sign-in and step-up: ASWebAuthenticationSession and Custom Tabs (T-910)",
     "react": "exactly one React for the app, pinned to the version Expo SDK 58 ships",
     "react-native": "the native runtime, pinned to the version Expo SDK 58 ships",
     "react-native-safe-area-context": "required by expo-router",
-    "react-native-screens": "required by expo-router"
+    "react-native-screens": "required by expo-router",
+    "react-native-svg": "the icon set: the same path data as web, drawn natively, no icon font (T-907 D11)",
+    "zod": "validates what the app reads back from its own secure store (T-911 R2); the same version the contracts use"
   },
   "devDependencies": {
     "@babel/core": "pins the Babel 7 that jest-expo and babel-preset-expo are built for; without it pnpm resolves their auto-installed peer to the root's Babel 8 (StrykerJS, T-816)",

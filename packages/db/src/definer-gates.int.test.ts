@@ -32,6 +32,7 @@ export const DEFINER_GATES = [
   'app.audit_export',
   'app.account_flags',
   'app.posting_clear',
+  'app.push_token_claim',
 ] as const;
 
 /**

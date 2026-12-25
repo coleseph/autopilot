@@ -28,7 +28,7 @@ const GATE_CONFIG: readonly RegExp[] = [
   /^\.github\/(zizmor\.yml|actionlint\.yaml)$/u,
   /^\.semgrep\//u,
   /^\.(semgrepignore|trivyignore\.yaml|gitleaks\.toml|gitleaksignore|prettierignore)$/u,
-  /^(vitest\.config\.ts|eslint\.config\.mjs|osv-scanner\.toml|\.dependency-cruiser\.cjs)$/u,
+  /^(vitest\.config\.ts|eslint\.config\.mjs|knip\.json|osv-scanner\.toml|\.dependency-cruiser\.cjs)$/u,
   /^tools\/(ci|merge|eslint|mutation|flake|boundaries)\//u,
   /^tools\/plan\/(trace|check_todos)\.py$/u,
   /^docs\/plan\/trace-reasons\.json$/u,
@@ -41,6 +41,7 @@ const LIMITS: Readonly<Record<string, 'min' | 'max'>> = {
   'tools/ci/coverage-floors.json': 'min',
   'tools/mutation/floors.json': 'min',
   'tools/ci/lint-budget.json': 'max',
+  'tools/ci/unused-exports-budget.json': 'max',
   'apps/web/perf-budgets.json': 'max',
 };
 

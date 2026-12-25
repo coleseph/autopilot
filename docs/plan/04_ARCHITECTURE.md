@@ -57,7 +57,7 @@ Every app and package, with what it may import. The table is generated from `too
 | `packages/intents` | Question Intent Library: taxonomy, lexicon and matcher | `contracts`, `core`, `db`, `llm-gateway`, `observability` |
 | `packages/kv` | Shared key-value store (Valkey) for auth state and rate limits, fail-closed | `contracts` |
 | `packages/llm-gateway` | The only path to any model: routing, prompts, caching, budgets, ledger, replay | `db`, `observability` |
-| `packages/observability` | OpenTelemetry setup, the redacting logger and the audit writer | `contracts`, `db` |
+| `packages/observability` | OpenTelemetry setup, the redacting logger and the audit writer | `contracts`, `core`, `db` |
 | `packages/sources` | Discovery connectors, the crawler policy and the job resolver | `contracts`, `kv` |
 | `packages/speech` | Speech-to-text and text-to-speech ports for interview practice | nothing in the workspace |
 | `packages/ui` | Design-system components | nothing in the workspace |

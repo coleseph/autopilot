@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
+import { releaseFromEnv } from './src/config/release.ts';
 import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
 
 /**
@@ -8,13 +9,18 @@ import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
 const v = resolveVariant(process.env);
 // Inlined into the bundle by Metro (T-908): only an e2e build contains the e2e-only modules.
 process.env.EXPO_PUBLIC_APP_VARIANT ??= v.variant;
+const IOS_DEPLOYMENT_TARGET = '17.4';
+/** Android 10. */
+const ANDROID_MIN_SDK = 29;
 // The sign-in return link `${webOrigin}/m/callback`, claimed for this variant only (T-910).
 const claims = returnLinkClaims(v.webOrigin);
+// Version and build number come from the release tag (T-939 D3); a dev build has none.
+const release = releaseFromEnv(v.variant, process.env);
 
 const config: ExpoConfig = {
   name: v.name,
   slug: 'autopilot',
-  version: '0.0.1',
+  version: release.version,
   orientation: 'portrait',
   scheme: v.scheme,
   userInterfaceStyle: 'automatic',
@@ -23,17 +29,29 @@ const config: ExpoConfig = {
     bundleIdentifier: v.appId,
     supportsTablet: false,
     associatedDomains: [...claims.associatedDomains],
-    // Oldest supported iOS is 17.4 (MD-05); applied by expo-build-properties in T-939.
+    buildNumber: String(release.buildNumber),
+    // Oldest supported iOS is 17.4 (MD-05, T-911 R9).
+    deploymentTarget: IOS_DEPLOYMENT_TARGET,
   },
   android: {
     package: v.appId,
+    versionCode: release.buildNumber,
     intentFilters: claims.intentFilters.map((f) => ({
       ...f,
       data: [...f.data],
       category: [...f.category],
     })),
   },
-  plugins: ['expo-router'],
+  plugins: [
+    'expo-router',
+    // Android 10 is the oldest supported version, and no plain-http traffic (MD-05, T-911 R9).
+    [
+      'expo-build-properties',
+      {
+        android: { minSdkVersion: ANDROID_MIN_SDK, usesCleartextTraffic: false },
+      },
+    ],
+  ],
   experiments: { typedRoutes: true },
   extra: { variant: v.variant, apiOrigin: v.apiOrigin, webOrigin: v.webOrigin },
 };

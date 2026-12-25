@@ -164,6 +164,8 @@ export const WorkerBootSchema = z.object({
   ),
   /** The Secrets Manager id of the VAPID key pair (read on the first push). */
   NOTIFY_VAPID_SECRET_ID: optional(z.string().regex(/^[\w/+=.@-]{1,512}$/)),
+  /** The Secrets Manager id of the APNs key and ids (T-934). Optional: unset leaves APNs off in staging and prod. */
+  NOTIFY_APNS_SECRET_ID: optional(z.string().regex(/^[\w/+=.@-]{1,512}$/)),
 
   /**
    * Outside prod the senders refuse everyone not listed here (T-717): `NOTIFY_ALLOW_EMAILS` is a
