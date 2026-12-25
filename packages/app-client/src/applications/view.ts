@@ -156,6 +156,33 @@ export function buildTable(
   return out;
 }
 
+/** The sort choices, in the order both web's Sort by select and the phone's sort sheet list them. */
+export const SORT_OPTIONS: readonly { readonly key: SortKey; readonly label: string }[] = [
+  { key: 'updated', label: 'Last updated' },
+  { key: 'strength', label: 'Strength' },
+  { key: 'company', label: 'Company' },
+];
+
+/**
+ * The one step an application offers (T-918 D6), shared so web and the phone agree. A posting under
+ * review (CO-16) is never opened for review, approval or fill, so it offers nothing.
+ */
+export type NextAction =
+  | { readonly kind: 'review'; readonly label: string }
+  | { readonly kind: 'copy_sheet'; readonly label: string }
+  | null;
+
+export function nextActionFor(
+  app: Pick<PipelineApplication, 'state' | 'postingUnderReview'>,
+): NextAction {
+  if (app.postingUnderReview) return null;
+  if (app.state === 'awaiting_review' || app.state === 'approved' || app.state === 'needs_you') {
+    return { kind: 'review', label: 'Open the review screen' };
+  }
+  if (app.state === 'manual_prep') return { kind: 'copy_sheet', label: 'Open the copy sheet' };
+  return null;
+}
+
 export function parseSort(v: string | undefined): SortKey {
   return v === 'strength' || v === 'company' ? v : 'updated';
 }

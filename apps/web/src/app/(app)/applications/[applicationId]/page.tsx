@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PipelineUnavailableError, getPipelineSource } from '../../../../pipeline/source.js';
-import { LANE_LABEL, STATE_LABEL, clampScore } from '../../../../pipeline/view.js';
+import { LANE_LABEL, STATE_LABEL, clampScore, nextActionFor } from '../../../../pipeline/view.js';
 
 export const metadata: Metadata = { title: 'Application' };
 export const dynamic = 'force-dynamic';
@@ -21,10 +21,8 @@ export default async function ApplicationPage({ params }: Props) {
   try {
     const app = await getPipelineSource().get(applicationId);
     if (app === null) notFound();
-    // CO-16: a posting under review is never opened for review, approval or fill.
-    const reviewable =
-      !app.postingUnderReview &&
-      (app.state === 'awaiting_review' || app.state === 'approved' || app.state === 'needs_you');
+    // CO-16: a posting under review offers no next step; nextActionFor holds that rule.
+    const next = nextActionFor(app);
     return (
       <>
         <PageHeader
@@ -32,15 +30,17 @@ export default async function ApplicationPage({ params }: Props) {
           description={`Profile ${app.profile}. Lane ${app.lane === null ? 'not set' : LANE_LABEL[app.lane]}.`}
           back={{ href: '/applications', label: 'All applications' }}
           actions={
-            reviewable ? (
+            next === null ? undefined : (
               <Button asChild>
-                <Link href={`/review/${app.id}`}>Open the review screen</Link>
+                <Link
+                  href={
+                    next.kind === 'review' ? `/review/${app.id}` : `/applications/${app.id}/copy`
+                  }
+                >
+                  {next.label}
+                </Link>
               </Button>
-            ) : app.state === 'manual_prep' && !app.postingUnderReview ? (
-              <Button asChild>
-                <Link href={`/applications/${app.id}/copy`}>Open the copy sheet</Link>
-              </Button>
-            ) : undefined
+            )
           }
         />
         <Stack gap="4">

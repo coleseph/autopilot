@@ -23,6 +23,7 @@ import {
 import {
   LANE_LABEL,
   PIPELINE_COLUMNS,
+  SORT_OPTIONS,
   STATE_LABEL,
   applyFilter,
   buildBoard,
@@ -223,9 +224,11 @@ export default async function ApplicationsPage({ searchParams }: Props) {
           <>
             <label htmlFor="f-sort">Sort by</label>
             <Select id="f-sort" name="sort" defaultValue={sort}>
-              <option value="updated">Last updated</option>
-              <option value="strength">Strength</option>
-              <option value="company">Company</option>
+              {SORT_OPTIONS.map((o) => (
+                <option key={o.key} value={o.key}>
+                  {o.label}
+                </option>
+              ))}
             </Select>
           </>
         ) : null}

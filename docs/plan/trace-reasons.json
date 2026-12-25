@@ -70,5 +70,10 @@
     "kind": "later-part",
     "reason": "T-912 lands in four parts (part 1 is the routes and the shared section list); back and deep-link behaviour arrives in part 4, and that part names the criterion in a test title and replaces this entry",
     "until": "2026-12-31"
+  },
+  "T-918 AC 1": {
+    "kind": "later-part",
+    "reason": "T-918 lands in three parts (part 1 is the shared next step and sort choices); part 2 builds the list and board and names this criterion in a test title, replacing this entry",
+    "until": "2026-12-31"
   }
 }
