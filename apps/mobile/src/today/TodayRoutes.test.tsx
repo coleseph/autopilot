@@ -1,11 +1,10 @@
 /**
- * T-916: every place Today sends the person is a route the app has. Reads the route files under
- * src/app, so a link to a screen that does not exist yet fails here and not on a phone.
+ * T-916: every place Today sends the person is a screen the app has, by `MOBILE_SCREENS` (the list a
+ * route file must be named in), so a link to a screen that does not exist yet fails here and not on a phone.
  */
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { SECTION_CAP } from '@autopilot/app-client/today';
+import { MOBILE_SCREENS } from '@autopilot/contracts';
 import { TodayScreen } from './TodayScreen';
 import {
   application,
@@ -38,25 +37,24 @@ async function mount(setup: (api: Api) => void) {
   );
 }
 
-/** The routes under src/app as segment lists: `(group)` folders vanish, `index` is the folder itself. */
-function appRoutes(dir = join(__dirname, '..', 'app'), prefix: readonly string[] = []): string[][] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    if (e.isDirectory())
-      return appRoutes(join(dir, e.name), /^\(.*\)$/u.test(e.name) ? prefix : [...prefix, e.name]);
-    const name = e.name.replace(/\.tsx?$/u, '');
-    if (name === e.name || name === '_layout') return [];
-    return [name === 'index' ? [...prefix] : [...prefix, name]];
-  });
-}
+/** The URL path of a screen id: route groups vanish and `index` is its folder (`(tabs)/more/index` is `/more`). */
+const pathOf = (screen: string): string[] =>
+  screen
+    .replace(/\([a-z]+\)\//gu, '')
+    .replace(/(?:^|\/)index$/u, '')
+    .split('/')
+    .filter(Boolean);
 
-/** True when `href` matches a route file: a `[param]` segment matches any one segment. */
+/** True when `href` is the path of a screen in MOBILE_SCREENS; a `[param]` segment matches any one segment. */
 function routeExists(href: string): boolean {
   const parts = href.split('/').filter(Boolean);
-  return appRoutes().some(
-    (r) =>
+  return MOBILE_SCREENS.filter((s) => s !== 'none').some((screen) => {
+    const r = pathOf(screen);
+    return (
       r.length === parts.length &&
-      r.every((seg, i) => /^\[[^\]]+\]$/u.test(seg) || seg === parts[i]),
-  );
+      r.every((seg, i) => /^\[[^\]]+\]$/u.test(seg) || seg === parts[i])
+    );
+  });
 }
 
 describe('Today: where taps lead', () => {
