@@ -7566,6 +7566,7 @@
                                 "(tabs)/jobs/index",
                                 "(tabs)/applications/index",
                                 "(tabs)/interviews/index",
+                                "interviews/[itemId]/prep",
                                 "(tabs)/more/index",
                                 "(tabs)/more/agents/index",
                                 "(tabs)/more/answers/index",
@@ -7574,6 +7575,7 @@
                                 "(tabs)/more/insights/index",
                                 "(tabs)/more/profiles/index",
                                 "(tabs)/more/settings/index",
+                                "applications/[applicationId]",
                                 "(tabs)/more/settings/security",
                                 "(tabs)/more/settings/support",
                                 "(tabs)/more/settings/data"
@@ -7633,6 +7635,7 @@
                                 "(tabs)/jobs/index",
                                 "(tabs)/applications/index",
                                 "(tabs)/interviews/index",
+                                "interviews/[itemId]/prep",
                                 "(tabs)/more/index",
                                 "(tabs)/more/agents/index",
                                 "(tabs)/more/answers/index",
@@ -7641,6 +7644,7 @@
                                 "(tabs)/more/insights/index",
                                 "(tabs)/more/profiles/index",
                                 "(tabs)/more/settings/index",
+                                "applications/[applicationId]",
                                 "(tabs)/more/settings/security",
                                 "(tabs)/more/settings/support",
                                 "(tabs)/more/settings/data"

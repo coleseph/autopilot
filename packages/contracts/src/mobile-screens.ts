@@ -12,6 +12,7 @@ export const MOBILE_SCREENS = [
   '(tabs)/jobs/index',
   '(tabs)/applications/index',
   '(tabs)/interviews/index',
+  'interviews/[itemId]/prep',
   '(tabs)/more/index',
   '(tabs)/more/agents/index',
   '(tabs)/more/answers/index',
@@ -20,6 +21,8 @@ export const MOBILE_SCREENS = [
   '(tabs)/more/insights/index',
   '(tabs)/more/profiles/index',
   '(tabs)/more/settings/index',
+  // T-918
+  'applications/[applicationId]',
   // T-931 settings pages
   '(tabs)/more/settings/security',
   '(tabs)/more/settings/support',
@@ -30,13 +33,15 @@ export type MobileScreen = (typeof MOBILE_SCREENS)[number];
 
 /**
  * A screen id as a metric attribute value, which allows only `[A-Za-z0-9_.]`: route groups like
- * `(tabs)/` are dropped, a trailing `/index` too, and `/` becomes `.` (`(tabs)/more/agents/index`
- * is `more.agents`). Logs keep the full id.
+ * `(tabs)/` are dropped, a trailing `/index` too, a `[param]` keeps its name, and `/` becomes `.`
+ * (`(tabs)/more/agents/index` is `more.agents`, `applications/[applicationId]` is
+ * `applications.applicationId`). Logs keep the full id.
  */
 export function screenMetricKey(id: MobileScreen): string {
   return id
     .replace(/\([a-z]+\)\//gu, '')
     .replace(/\/index$/u, '')
+    .replace(/\[([A-Za-z]+)\]/gu, '$1')
     .replaceAll('/', '.');
 }
 
