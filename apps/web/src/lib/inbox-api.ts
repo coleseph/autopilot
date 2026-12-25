@@ -1,34 +1,22 @@
 /**
- * Server-side calls for the Inbox screen (T-723, T-504): Gmail status, connect, mode, recent
- * triage activity with undo, and disconnect. Google's consent URL comes from the API; nothing here
- * reads mail.
+ * Server-side calls for the Inbox screen (T-723, T-504). The shared calls (status, mode, activity,
+ * undo, disconnect) live in `@autopilot/app-client/inbox` (T-905); web adds the browser connect, whose
+ * consent URL comes from the API. Nothing here reads mail.
  */
+import * as api from '@autopilot/app-client/inbox';
+import type { GmailModeValue } from '@autopilot/app-client/inbox';
 import {
   callRoute,
-  gmailActivity,
   gmailConnectComplete,
   gmailConnectStart,
-  gmailDisconnect,
-  gmailModePut,
-  gmailStatus,
-  gmailUndo,
   type GmailStatus,
 } from '@autopilot/contracts';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
-import type { GmailActivity, GmailModeValue } from './inbox-view.js';
 
-export interface InboxData {
-  readonly status: GmailStatus;
-  readonly activity: readonly GmailActivity[];
-}
+export type { InboxData } from '@autopilot/app-client/inbox';
 
-export function loadInbox(deps: SupportApiDeps): Promise<Outcome<InboxData>> {
-  return call(deps, async (opts) => {
-    const status = await callRoute(gmailStatus, undefined, opts);
-    if (!status.connected) return { status, activity: [] };
-    const { items } = await callRoute(gmailActivity, { query: { limit: 25 } }, opts);
-    return { status, activity: items };
-  });
+export function loadInbox(deps: SupportApiDeps): Promise<Outcome<api.InboxData>> {
+  return api.loadInbox((fn) => call(deps, fn));
 }
 
 export function startConnect(deps: SupportApiDeps): Promise<Outcome<string>> {
@@ -44,7 +32,7 @@ export function completeConnect(
 }
 
 export function setMode(deps: SupportApiDeps, mode: GmailModeValue): Promise<Outcome<GmailStatus>> {
-  return call(deps, (opts) => callRoute(gmailModePut, { body: { mode } }, opts));
+  return api.setMode((fn) => call(deps, fn), mode);
 }
 
 /** Undoes one action; the result says what happened to the application the email moved (T-728). */
@@ -52,15 +40,9 @@ export function undoActivity(
   deps: SupportApiDeps,
   eventId: string,
 ): Promise<Outcome<'reverted' | 'kept' | 'none'>> {
-  return call(
-    deps,
-    async (opts) => (await callRoute(gmailUndo, { params: { eventId } }, opts)).application,
-  );
+  return api.undoActivity((fn) => call(deps, fn), eventId);
 }
 
 export function disconnectGmail(deps: SupportApiDeps): Promise<Outcome<true>> {
-  return call(deps, async (opts) => {
-    await callRoute(gmailDisconnect, undefined, opts);
-    return true as const;
-  });
+  return api.disconnectGmail((fn) => call(deps, fn));
 }

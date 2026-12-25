@@ -12,6 +12,7 @@
 import {
   CLIENT_ASSERTION_REJECT_REASONS,
   CLIENT_CRASH_KINDS,
+  CLIENT_EVENT_NAMES,
   CLIENT_PLATFORMS,
   CSP_DIRECTIVES,
   MOBILE_APP_RELEASES,
@@ -82,6 +83,8 @@ export const METRIC_ATTRIBUTES = Object.freeze({
   app_version: oneOf(MOBILE_APP_RELEASES, 'other'),
   screen: oneOf(MOBILE_SCREENS.map(screenMetricKey), 'other'),
   crash_kind: oneOf(CLIENT_CRASH_KINDS),
+  /** T-936: a phone event's name (closed list), for the per-user quota's dropped count. */
+  client_event: oneOf(CLIENT_EVENT_NAMES),
 } satisfies Record<string, Domain>);
 export type MetricAttribute = keyof typeof METRIC_ATTRIBUTES;
 
