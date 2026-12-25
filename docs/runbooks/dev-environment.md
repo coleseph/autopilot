@@ -49,4 +49,4 @@ password page. Ctrl-C stops every process.
 
 ## CI
 
-`.github/workflows/setup-cloud.yml` runs the setup script from scratch and then `pnpm verify`, once a day and when the scripts, `package.json` or the lockfile change on main.
+`.github/workflows/setup-cloud.yml` runs the setup script from scratch, once a day and when the scripts, `package.json` or the lockfile change on main. It then checks that the tree works: the toolchain resolves, `@autopilot/contracts` typechecks, Playwright's Chromium launches and the dev database loads pgvector. It does not run `pnpm verify`, because `ci` already runs every check in it.
