@@ -215,4 +215,17 @@ describe('CSP report fields (T-804 log line)', () => {
       path: '/m/:id',
     });
   });
+
+  it('drops a path that carries a token-like or digit segment', () => {
+    const before = unknownKeyCount();
+    for (const path of [
+      '/u/3q2Zx9aaBBccDDeeFF',
+      '/u/abcdefghijklmnopqrstuvwxyzabcdefgh',
+      '/v1/x',
+      '/A/b',
+    ])
+      expect(redactFields({ path } as never)).toEqual({});
+    expect(unknownKeyCount() - before).toBe(4);
+    expect(redactFields({ path: '/u/:id' } as never)).toEqual({ path: '/u/:id' });
+  });
 });

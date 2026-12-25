@@ -27,8 +27,8 @@ const member =
 /** T-804: a scheme and host (optional port) of an http(s) origin, or one of the report keywords. */
 const CSP_BLOCKED_KEYWORDS = ['inline', 'eval', 'data', 'blob', 'about', 'self', 'wasm-eval'];
 const CSP_BLOCKED_ORIGIN = /^https?:\/\/[A-Za-z0-9.-]{1,200}(?::\d{1,5})?$/;
-/** A route template: slash-separated plain segments, ids already as `:id`, no query or fragment. */
-const ROUTE_TEMPLATE = /^(?:\/[A-Za-z0-9._~:-]{1,40}){0,6}\/?$/;
+/** A route template: lower-case words or exactly `:id` (no digits, so no token fits), no query or fragment. */
+const ROUTE_TEMPLATE = /^(?:\/(?:[a-z][a-z-]{0,31}|:id)){0,6}\/?$/;
 
 /**
  * Fields that are kept only when the value passes a closed check (a member of a fixed set, or a
