@@ -1,6 +1,6 @@
 # ADR-0003 — Three job lanes with a deterministic policy
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by ADR-0033
 - **Date:** 2026-12-19
 - **Deciders:** cole
 - **Source:** D-03
