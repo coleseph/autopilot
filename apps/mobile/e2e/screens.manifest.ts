@@ -46,6 +46,8 @@ export const SCREENS = [
     scenario: 'experience.empty',
     ready: 'experience-ready',
   },
+  { screen: 'inbox', route: '/more/inbox', scenario: 'inbox.connected', ready: 'inbox-ready' },
+  { screen: 'inbox', route: '/more/inbox', scenario: 'inbox.not_connected', ready: 'inbox-ready' },
   {
     screen: 'interviews',
     route: '/interviews',

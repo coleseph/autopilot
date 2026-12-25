@@ -27,6 +27,8 @@ export const MOBILE_SCREENS = [
   // T-931 settings pages
   '(tabs)/more/settings/security',
   '(tabs)/more/settings/support',
+  // T-932
+  '(tabs)/more/settings/data',
   // T-919
   'review/[applicationId]',
 ] as const;
