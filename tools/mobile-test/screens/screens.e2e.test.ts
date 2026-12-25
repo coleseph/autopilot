@@ -1,5 +1,5 @@
 /**
- * T-908 AC 1: `screens` writes screenshots with no emulator. Runs the real pipeline (Expo web
+ * T-908 criterion 1: `screens` writes screenshots with no emulator. Runs the real pipeline (Expo web
  * export, loopback server, Chromium) for the committed manifest into a temp directory and checks
  * each file is a PNG at the viewport width times the device scale factor.
  */
@@ -14,7 +14,7 @@ afterAll(() => {
   rmSync(out, { recursive: true, force: true });
 });
 
-describe('pnpm screens (T-908 AC 1)', () => {
+describe('pnpm screens (T-908 criterion 1)', () => {
   it('writes one PNG per screen, width, and colour scheme', async () => {
     const { files } = await runScreens({ outDir: out });
     expect(files.map((f) => basename(f)).sort()).toEqual([

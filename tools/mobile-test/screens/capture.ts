@@ -22,6 +22,15 @@ export function isLoopbackUrl(raw: string): boolean {
   }
 }
 
+/** The host to report; a URL that will not parse is reported whole, never dropped. */
+function hostnameOrUrl(raw: string): string {
+  try {
+    return new URL(raw).hostname;
+  } catch {
+    return raw;
+  }
+}
+
 export interface Shot {
   readonly url: string;
   /** The `data-testid` the screen renders once its data has loaded. */
@@ -44,7 +53,7 @@ export async function capture(browser: Browser, shot: Shot): Promise<void> {
     const url = route.request().url();
     if (isLoopbackUrl(url)) await route.continue();
     else {
-      refused.push(new URL(url).hostname);
+      refused.push(hostnameOrUrl(url));
       await route.abort('blockedbyclient');
     }
   });
