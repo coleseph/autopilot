@@ -4,6 +4,7 @@
  * reached from the Android emulator as 10.0.2.2) and `FAKE_CONTROL_PORT` (flows and teardown only).
  * Both bind to 127.0.0.1. It prints `ready` once listening and runs until it is stopped.
  */
+import { INBOX_SCENARIOS } from '../fixtures/inbox.js';
 import { INSIGHT_SCENARIOS } from '../fixtures/insights.js';
 import { startFakeApi } from './server.js';
 
@@ -15,7 +16,7 @@ function port(name: string, fallback: number): number {
   return value;
 }
 
-const api = await startFakeApi(INSIGHT_SCENARIOS, {
+const api = await startFakeApi([...INSIGHT_SCENARIOS, ...INBOX_SCENARIOS], {
   ports: { api: port('FAKE_API_PORT', 4310), control: port('FAKE_CONTROL_PORT', 4311) },
 });
 process.stdout.write(`ready api=${api.origin} control=${api.controlOrigin}\n`);

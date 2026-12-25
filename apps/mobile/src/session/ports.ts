@@ -39,7 +39,15 @@ export type BrowserResult =
 
 /** The system browser auth session: ASWebAuthenticationSession on iOS, Custom Tabs on Android. */
 export interface Browser {
-  openAuthSession(url: string, returnUrl: string): Promise<BrowserResult>;
+  /**
+   * `ephemeral` keeps the session's cookies out of Safari's (iOS `preferEphemeralSession`); Gmail
+   * connect uses it so a flow cookie never outlives its flow (T-926). Custom Tabs have no such switch.
+   */
+  openAuthSession(
+    url: string,
+    returnUrl: string,
+    options?: { readonly ephemeral?: boolean },
+  ): Promise<BrowserResult>;
 }
 
 export interface Crypto {

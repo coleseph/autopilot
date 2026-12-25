@@ -34,4 +34,6 @@ export const SCREENS = [
     scenario: 'insights.unavailable',
     ready: 'insights-failed',
   },
+  { screen: 'inbox', route: '/more/inbox', scenario: 'inbox.connected', ready: 'inbox-ready' },
+  { screen: 'inbox', route: '/more/inbox', scenario: 'inbox.not_connected', ready: 'inbox-ready' },
 ] as const;

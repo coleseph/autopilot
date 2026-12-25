@@ -4,8 +4,8 @@
  * environment may open this host's claimed return paths, and nothing else.
  *
  * The claimed paths are exactly the paths of `MOBILE_REDIRECT_URIS` (the same list the API checks),
- * so the hand-off pages themselves (/m/pair, /m/step-up) are never claimed and always open in the
- * browser. The app id comes from the environment: the base below plus `.dev` or `.staging`,
+ * so the hand-off pages themselves (/m/pair, /m/step-up, /m/gmail-start) are never claimed and
+ * always open in the browser. The one addition is the Gmail return (T-926). The app id comes from the environment: the base below plus `.dev` or `.staging`,
  * matching apps/mobile/src/config/variants.ts (pinned by a test). With no team id or no
  * certificate fingerprint configured, the file is not served (404) and app links are off.
  */
@@ -50,12 +50,20 @@ export function mobileAppId(env: AssociationEnv): string | null {
   return suffix === undefined ? null : `${MOBILE_APP_ID_BASE}${suffix}`;
 }
 
-/** The exact paths the app may claim on this host, from the redirect allowlist. */
+/**
+ * Where Gmail connect returns to the app (T-926). It carries only a one-time nonce, so unlike the
+ * sign-in return it is not a redirect target the API checks; it is claimed whenever app links are on.
+ * Must equal GMAIL_RETURN_PATH in apps/mobile/src/config/variants.ts (pinned by a test).
+ */
+export const MOBILE_GMAIL_RETURN_PATH = '/m/gmail-return';
+
+/** The exact paths the app may claim on this host: the redirect allowlist's, plus the Gmail return. */
 export function claimedPaths(env: AssociationEnv): string[] {
   const paths = [...mobileRedirectAllowlist(env.MOBILE_REDIRECT_URIS)].map(
     (u) => new URL(u).pathname,
   );
-  return [...new Set(paths.filter((p) => EXACT_PATH.test(p) && p !== '/'))].sort();
+  const exact = [...new Set(paths.filter((p) => EXACT_PATH.test(p) && p !== '/'))];
+  return (exact.length === 0 ? exact : [...exact, MOBILE_GMAIL_RETURN_PATH]).sort();
 }
 
 export function appleAppSiteAssociation(env: AssociationEnv): object | null {
