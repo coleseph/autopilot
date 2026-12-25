@@ -3,6 +3,9 @@
 //   reading an already-open file after the phone locks, while nothing can open it anew (f).
 // - share: the system share sheet, resolved when the sheet closes, so the caller deletes then (h).
 // - revoke: nothing to revoke on iOS; the sheet copies through the file URL it was given.
+// - exportFile: the document picker in export mode (T-932), which copies the file to the place the
+//   person picks; resolved when the picker closes (true when picked, false when cancelled), so the
+//   caller deletes then.
 // Every URL must sit in Library/Caches/transient, or the call is refused.
 import ExpoModulesCore
 import Foundation
@@ -16,15 +19,52 @@ private func transientURL(_ uri: String) throws -> URL {
   guard let url = URL(string: uri), url.isFileURL,
     let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
   else { throw TransientFileException() }
-  let dir = caches.appendingPathComponent("transient", isDirectory: true).standardizedFileURL.path
-  let path = url.standardizedFileURL.path
+  // Both sides resolve symlinks, so /var and /private/var name the same directory.
+  let dir = caches.appendingPathComponent("transient", isDirectory: true)
+    .standardizedFileURL.resolvingSymlinksInPath().path
+  let path = url.standardizedFileURL.resolvingSymlinksInPath().path
   guard path.hasPrefix(dir + "/"), !path.dropFirst(dir.count + 1).contains("/") else {
     throw TransientFileException()
   }
   return url
 }
 
+private func topViewController() -> UIViewController? {
+  guard let root = UIApplication.shared.connectedScenes
+    .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController }).first
+  else { return nil }
+  var top = root
+  while let shown = top.presentedViewController { top = shown }
+  return top
+}
+
+/// Resolves the export once: true when the person picked a place, false when they cancelled.
+private final class ExportPickerDelegate: NSObject, UIDocumentPickerDelegate {
+  private var promise: Promise?
+  private let done: () -> Void
+
+  init(promise: Promise, done: @escaping () -> Void) {
+    self.promise = promise
+    self.done = done
+  }
+
+  private func finish(_ picked: Bool) {
+    promise?.resolve(picked)
+    promise = nil
+    done()
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    finish(true)
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish(false) }
+}
+
 public class TransientFileModule: Module {
+  // The picker holds its delegate weakly; keep it until the picker closes.
+  private var exportDelegate: ExportPickerDelegate?
+
   public func definition() -> ModuleDefinition {
     Name("TransientFile")
 
@@ -53,5 +93,23 @@ public class TransientFileModule: Module {
     }
 
     AsyncFunction("revoke") { (_: String) in }
+
+    AsyncFunction("exportFile") { (uri: String, promise: Promise) in
+      let url = try transientURL(uri)
+      DispatchQueue.main.async {
+        guard let top = topViewController() else {
+          promise.reject(TransientFileException())
+          return
+        }
+        // asCopy: the picker copies the file out; the original stays ours to delete.
+        let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+        let delegate = ExportPickerDelegate(promise: promise) { [weak self] in
+          self?.exportDelegate = nil
+        }
+        self.exportDelegate = delegate
+        picker.delegate = delegate
+        top.present(picker, animated: true)
+      }
+    }
   }
 }
