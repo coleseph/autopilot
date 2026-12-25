@@ -95,14 +95,62 @@ describe('tokens, secrets and fork reach (T-939, AC 3)', () => {
     }
   });
 
-  it('gives the OIDC token only to the attest job, which runs no project code and only on a tag push', () => {
+  it('gives the OIDC token only to attest and the environment-gated sign jobs, never to a build', () => {
+    const allowed = new Set(['attest', 'sign-upload-android', 'sign-upload-ios']);
     for (const [name, body] of [...jobs(build), ...jobs(release)]) {
-      if (name === 'attest') continue;
+      if (allowed.has(name)) continue;
       expect(body, name).not.toMatch(/id-token: write|attestations: write/u);
     }
     const attest = jobs(release).get('attest') ?? '';
     expect(attest).toContain("if: ${{ github.event_name == 'push' }}");
     expect(attest).not.toMatch(/actions\/checkout|pnpm|\.\/\.github\/actions/u);
+  });
+
+  it('signs only in the mobile-release environment, after proving the bytes are the attested build (T-939 D5)', () => {
+    for (const name of ['sign-upload-android', 'sign-upload-ios']) {
+      const body = jobs(release).get(name) ?? '';
+      expect(body, name).toMatch(/\n {4}environment: mobile-release\n/u);
+      expect(body, name).toMatch(/\n {4}needs: \[build, attest\]\n/u);
+      expect(body, name).toContain("if: ${{ github.event_name == 'push' }}");
+      // No project install or build runs where the keys are.
+      const code = body.replace(/^\s*#.*$/gmu, '');
+      expect(code, name).not.toMatch(
+        /pnpm|npm |npx|\.\/\.github\/actions|gradlew|pod install|\bexpo\b/u,
+      );
+      const verify = body.indexOf('gh attestation verify');
+      expect(verify, name).toBeGreaterThan(0);
+      expect(body, name).toContain(
+        '--signer-workflow "$REPO/.github/workflows/mobile-release.yml"',
+      );
+      expect(body, name).toContain('--source-ref "refs/tags/$TAG"');
+      // Every secret is read after the attestation check, and only into a step's env.
+      for (const m of body.matchAll(/secrets\.[A-Z0-9_]+/gu)) {
+        expect(m.index, `${name} ${m[0]}`).toBeGreaterThan(verify);
+        const line = body.slice(body.lastIndexOf('\n', m.index) + 1, body.indexOf('\n', m.index));
+        expect(line, `${name} ${m[0]}`).toMatch(
+          /^ {10}[A-Z0-9_]+: \$\{\{ secrets\.[A-Z0-9_]+ \}\}$/u,
+        );
+      }
+      expect(body, name).toMatch(
+        /if: \$\{\{ always\(\) \}\}\n {8}run: [\s\S]{0,200}(rm -f|security delete-keychain)/u,
+      );
+    }
+    const android = jobs(release).get('sign-upload-android') ?? '';
+    expect(android).toContain('sparse-checkout: tools/mobile-release');
+    expect(android).toContain('[ "$fp" = "$UPLOAD_CERT_SHA256" ]');
+    expect(android).toContain('jarsigner -verify -strict -keystore "$ks"');
+    expect(android).toMatch(/uses: google-github-actions\/auth@[0-9a-f]{40}/u);
+    expect(android).not.toMatch(/credentials_json/u);
+    const ios = jobs(release).get('sign-upload-ios') ?? '';
+    expect(ios).not.toMatch(/actions\/checkout/u);
+    expect(ios).toContain('codesign --verify --deep --strict');
+  });
+
+  it('records the signed hashes in a GitHub release from a job with no environment and no secret', () => {
+    const record = jobs(release).get('record') ?? '';
+    expect(record).toContain('needs: [build, sign-upload-android, sign-upload-ios]');
+    expect(record).not.toMatch(/environment:|secrets\.|id-token/u);
+    expect(record).toContain('gh release create "$TAG" --repo "$REPO" --verify-tag');
   });
 
   it('pins every action by commit', () => {

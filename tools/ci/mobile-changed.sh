@@ -12,7 +12,7 @@ if ! files=$(git diff --name-only "$base" HEAD 2>/dev/null); then
   echo "mobile=true"
   exit 0
 fi
-if printf '%s\n' "$files" | grep -qE '^(apps/mobile/|packages/(contracts|core|app-client)/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.dependency-cruiser\.cjs$|\.github/workflows/(ci|mobile-build|mobile-release)\.yml$|tools/ci/mobile-)'; then
+if printf '%s\n' "$files" | grep -qE '^(apps/mobile/|packages/(contracts|core|app-client)/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.dependency-cruiser\.cjs$|\.github/workflows/(ci|mobile-build|mobile-release)\.yml$|tools/ci/mobile-|tools/mobile-release/)'; then
   echo "mobile=true"
 else
   echo "mobile=false"

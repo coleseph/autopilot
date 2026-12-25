@@ -19,6 +19,13 @@ on:
       ios:
         type: boolean
         default: false
+    outputs:
+      version:
+        description: 'The store version the build carries'
+        value: ${{ jobs.verify.outputs.version }}
+      build:
+        description: 'The build number (versionCode, CFBundleVersion)'
+        value: ${{ jobs.verify.outputs.build }}
 
 permissions: {}
 

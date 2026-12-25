@@ -74,3 +74,240 @@ jobs:
           path: sbom.cdx.json
           if-no-files-found: error
           retention-days: 90
+
+  # D5/D6: signing runs no project code. These are the only jobs that name an environment, so the
+  # only ones that can see a secret. `mobile-release` has cole as required reviewer and allows only
+  # mobile-v* tags (cole's checklist, docs/runbooks/mobile-release.md). Each job first proves that
+  # the bytes it signs are the attested unsigned build of this tag.
+  sign-upload-android:
+    name: sign the Android bundle and upload it to internal testing
+    needs: [build, attest]
+    if: ${{ github.event_name == 'push' }}
+    environment: mobile-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ github.ref_name }}
+      REPO: ${{ github.repository }}
+      KEY_ALIAS: ${{ vars.MOBILE_ANDROID_UPLOAD_KEY_ALIAS }}
+      UPLOAD_CERT_SHA256: ${{ vars.MOBILE_ANDROID_UPLOAD_CERT_SHA256 }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            api.github.com:443 github.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 productionresultssa0.blob.core.windows.net:443 fulcio.sigstore.dev:443 rekor.sigstore.dev:443 tuf-repo-cdn.sigstore.dev:443 sts.googleapis.com:443 iamcredentials.googleapis.com:443 androidpublisher.googleapis.com:443
+      # Only the upload script, no package install: the signing job runs no npm or Gradle code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/mobile-release
+          sparse-checkout-cone-mode: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+          path: in
+      - name: The bundle is the attested unsigned build of this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd in && sha256sum -c unsigned.sha256)
+          gh attestation verify in/*.aab --repo "$REPO" \
+            --signer-workflow "$REPO/.github/workflows/mobile-release.yml" \
+            --source-ref "refs/tags/$TAG" --deny-self-hosted-runners
+      - name: Sign with the upload key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+        shell: bash
+        run: |
+          [[ "$UPLOAD_CERT_SHA256" =~ ^([0-9A-F]{2}:){31}[0-9A-F]{2}$ ]] || { echo "set MOBILE_ANDROID_UPLOAD_CERT_SHA256 (keytool form)" >&2; exit 1; }
+          [ -n "$KEY_ALIAS" ] || { echo "set MOBILE_ANDROID_UPLOAD_KEY_ALIAS" >&2; exit 1; }
+          ks="$RUNNER_TEMP/upload.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"
+          # The keystore must hold the certificate Play has on record, so a swapped secret fails here.
+          fp=$(keytool -list -v -keystore "$ks" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" | sed -n 's/^[[:space:]]*SHA256: //p')
+          [ "$fp" = "$UPLOAD_CERT_SHA256" ] || { echo "the upload key is not the one on record" >&2; exit 1; }
+          aab=$(ls in/*.aab)
+          mkdir -p signed
+          out="signed/$(basename "$aab" -unsigned.aab).aab"
+          cp "$aab" "$out"
+          jarsigner -keystore "$ks" -storepass:env KEYSTORE_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 "$out" "$KEY_ALIAS"
+          jarsigner -verify -strict -keystore "$ks" -storepass:env KEYSTORE_PASSWORD "$out"
+          (cd signed && sha256sum ./*.aab | tee android-signed.sha256)
+      - name: Remove the keystore
+        if: ${{ always() }}
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'signed/*.aab'
+      # D7: Workload Identity Federation from the job's OIDC token; no service-account key exists.
+      - id: play
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.MOBILE_PLAY_WIF_PROVIDER }}
+          service_account: ${{ vars.MOBILE_PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 900s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Upload to the internal track
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.play.outputs.access_token }}
+          PLAY_PACKAGE: com.autopilotjobs.app
+          APP_BUILD_NUMBER: ${{ needs.build.outputs.build }}
+        run: node --experimental-strip-types tools/mobile-release/play-upload.ts signed/*.aab
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-signed-hash
+          path: signed/android-signed.sha256
+          if-no-files-found: error
+          retention-days: 90
+
+  sign-upload-ios:
+    name: sign the iOS archive and upload it to TestFlight
+    needs: [build, attest]
+    if: ${{ github.event_name == 'push' }}
+    environment: mobile-release
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ github.ref_name }}
+      REPO: ${{ github.repository }}
+      TEAM_ID: ${{ vars.MOBILE_APPLE_TEAM_ID }}
+      PROFILE_NAME: ${{ vars.MOBILE_IOS_PROFILE_NAME }}
+      ASC_KEY_ID: ${{ vars.MOBILE_ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ vars.MOBILE_ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-unsigned
+          path: in
+      - name: The archive is the attested unsigned build of this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd in && shasum -a 256 -c unsigned.sha256)
+          gh attestation verify in/*.xcarchive.zip --repo "$REPO" \
+            --signer-workflow "$REPO/.github/workflows/mobile-release.yml" \
+            --source-ref "refs/tags/$TAG" --deny-self-hosted-runners
+      - name: Export a signed App Store package
+        env:
+          CERT_P12_B64: ${{ secrets.IOS_DIST_CERT_P12_B64 }}
+          CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          PROFILE_B64: ${{ secrets.IOS_APPSTORE_PROFILE_B64 }}
+        shell: bash
+        run: |
+          [[ "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo "set MOBILE_APPLE_TEAM_ID" >&2; exit 1; }
+          [ -n "$PROFILE_NAME" ] || { echo "set MOBILE_IOS_PROFILE_NAME" >&2; exit 1; }
+          kc="$RUNNER_TEMP/release.keychain-db"
+          kcpass=$(openssl rand -hex 24)
+          security create-keychain -p "$kcpass" "$kc"
+          security set-keychain-settings -lut 900 "$kc"
+          security unlock-keychain -p "$kcpass" "$kc"
+          printf '%s' "$CERT_P12_B64" | base64 -D > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/dist.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpass" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc"
+          profiles="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$profiles"
+          printf '%s' "$PROFILE_B64" | base64 -D > "$profiles/release.mobileprovision"
+          ditto -x -k in/*.xcarchive.zip "$RUNNER_TEMP/archive"
+          archive=$(find "$RUNNER_TEMP/archive" -maxdepth 1 -name '*.xcarchive' -print -quit)
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>provisioningProfiles</key><dict><key>com.autopilotjobs.app</key><string>$PROFILE_NAME</string></dict>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$archive" -exportPath signed \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+          ipa=$(ls signed/*.ipa)
+          unzip -q -o "$ipa" -d "$RUNNER_TEMP/ipa"
+          codesign --verify --deep --strict "$RUNNER_TEMP"/ipa/Payload/*.app
+          (cd signed && shasum -a 256 ./*.ipa | tee ios-signed.sha256)
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'signed/*.ipa'
+      - name: Upload to TestFlight
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        shell: bash
+        run: |
+          [[ "$ASC_KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo "set MOBILE_ASC_KEY_ID" >&2; exit 1; }
+          [[ "$ASC_ISSUER_ID" =~ ^[0-9a-f-]{36}$ ]] || { echo "set MOBILE_ASC_ISSUER_ID" >&2; exit 1; }
+          keys="$HOME/.appstoreconnect/private_keys"
+          mkdir -p "$keys"
+          printf '%s' "$ASC_KEY_P8" > "$keys/AuthKey_$ASC_KEY_ID.p8"
+          xcrun altool --upload-app -f signed/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+      - name: Remove the keychain, profile and API key
+        if: ${{ always() }}
+        run: |
+          kc="$RUNNER_TEMP/release.keychain-db"
+          if [ -e "$kc" ]; then security delete-keychain "$kc"; fi
+          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/release.mobileprovision" "$HOME"/.appstoreconnect/private_keys/AuthKey_*.p8
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-signed-hash
+          path: signed/ios-signed.sha256
+          if-no-files-found: error
+          retention-days: 90
+
+  # D9: the GitHub release records both signed hashes; mobile-promote.yml checks the store's
+  # build against this record. No secret, no environment.
+  record:
+    name: record the release
+    needs: [build, sign-upload-android, sign-upload-ios]
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            api.github.com:443 uploads.github.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 productionresultssa0.blob.core.windows.net:443
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-hash'
+          path: hashes
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: hashes
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          APP_VERSION: ${{ needs.build.outputs.version }}
+          APP_BUILD_NUMBER: ${{ needs.build.outputs.build }}
+        run: |
+          {
+            echo "Store build $APP_VERSION ($APP_BUILD_NUMBER), uploaded to Play internal testing and TestFlight."
+            echo
+            echo "Signed SHA-256:"
+            echo '```'
+            cat hashes/android-signed.sha256 hashes/ios-signed.sha256
+            echo '```'
+          } > notes.md
+          gh release create "$TAG" --repo "$REPO" --verify-tag --title "Mobile $APP_VERSION ($APP_BUILD_NUMBER)" \
+            --notes-file notes.md hashes/android-signed.sha256 hashes/ios-signed.sha256 hashes/sbom.cdx.json
