@@ -8,6 +8,9 @@ id = "anthropic-api-key"
 description = "Anthropic API key (also covers admin keys)"
 regex = '''sk-ant-(?:api|admin)\d{2}-[A-Za-z0-9_\-]{32,}'''
 keywords = ["sk-ant-"]
+[[rules.allowlists]]
+description = "History only: T-817 planted fake key in the web error-line test, since replaced by a runtime-built value"
+commits = ["e9c2c1683de699572853bbd9092d848292eab39c"]
 
 [[allowlists]]
 description = "Lockfile integrity hashes, seeded gate fixtures and LLM replay fixture keys only. No blanket regex allowlists."

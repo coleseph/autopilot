@@ -18,6 +18,46 @@ export interface Column<Row> {
 
 export type SortDir = 'asc' | 'desc';
 
+function HeaderCell<Row>({
+  column: c,
+  sort,
+  sortHref,
+}: {
+  readonly column: Column<Row>;
+  readonly sort: { readonly key: string; readonly dir: SortDir } | undefined;
+  readonly sortHref: ((key: string, dir: SortDir) => string) | undefined;
+}) {
+  const active = sort?.key === c.key;
+  const next: SortDir = active && sort.dir === 'asc' ? 'desc' : 'asc';
+  return (
+    <th
+      scope="col"
+      data-align={c.align}
+      data-width={c.width}
+      {...(c.sortable
+        ? {
+            'aria-sort': active
+              ? sort.dir === 'asc'
+                ? ('ascending' as const)
+                : ('descending' as const)
+              : ('none' as const),
+          }
+        : {})}
+    >
+      {c.sortable && sortHref ? (
+        <a href={sortHref(c.key, next)}>
+          {c.header}
+          <VisuallyHidden>
+            {next === 'asc' ? ', sort ascending' : ', sort descending'}
+          </VisuallyHidden>
+        </a>
+      ) : (
+        c.header
+      )}
+    </th>
+  );
+}
+
 export function DataTable<Row>({
   id,
   caption,
@@ -51,38 +91,9 @@ export function DataTable<Row>({
         </caption>
         <thead>
           <tr>
-            {columns.map((c) => {
-              const active = sort?.key === c.key;
-              const next: SortDir = active && sort.dir === 'asc' ? 'desc' : 'asc';
-              return (
-                <th
-                  key={c.key}
-                  scope="col"
-                  data-align={c.align}
-                  data-width={c.width}
-                  {...(c.sortable
-                    ? {
-                        'aria-sort': active
-                          ? sort.dir === 'asc'
-                            ? ('ascending' as const)
-                            : ('descending' as const)
-                          : ('none' as const),
-                      }
-                    : {})}
-                >
-                  {c.sortable && sortHref ? (
-                    <a href={sortHref(c.key, next)}>
-                      {c.header}
-                      <VisuallyHidden>
-                        {next === 'asc' ? ', sort ascending' : ', sort descending'}
-                      </VisuallyHidden>
-                    </a>
-                  ) : (
-                    c.header
-                  )}
-                </th>
-              );
-            })}
+            {columns.map((c) => (
+              <HeaderCell key={c.key} column={c} sort={sort} sortHref={sortHref} />
+            ))}
           </tr>
         </thead>
         <tbody>
