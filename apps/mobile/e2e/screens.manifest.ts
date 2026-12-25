@@ -35,6 +35,18 @@ export const SCREENS = [
     ready: 'insights-failed',
   },
   {
+    screen: 'experience',
+    route: '/more/experience',
+    scenario: 'experience.basic',
+    ready: 'experience-ready',
+  },
+  {
+    screen: 'experience-empty',
+    route: '/more/experience',
+    scenario: 'experience.empty',
+    ready: 'experience-ready',
+  },
+  {
     screen: 'interviews',
     route: '/interviews',
     scenario: 'interviews.queue',
