@@ -57,6 +57,23 @@ export const SAFE_KEYS = [
   'traceId',
   'errorClass',
   'routeType',
+  // T-936: a phone's client.event line. All numbers, enums or fixed-format ids (contract
+  // ClientEvent): clientEvent is the event name, sessionMs the time since the app started, and
+  // callTraceId the trace id the phone sent with a failed call (traceId stays the line's own trace).
+  'clientEvent',
+  'callTraceId',
+  'sessionMs',
+  'platform',
+  'osMajor',
+  'appVersion',
+  'buildId',
+  'coldStartMs',
+  'crashKind',
+  'screen',
+  'uptimeMs',
+  'restarted',
+  'renderMs',
+  'sample',
 ] as const;
 export type SafeKey = (typeof SAFE_KEYS)[number];
 
@@ -78,4 +95,6 @@ export type LogFields = Partial<Record<SafeKey, string | number | boolean>> & {
   /** The cause of a denial. Kept only when it is a client-assertion reject reason. */
   reason?: ClientAssertionRejectReason;
   cols?: readonly ColValue[];
+  /** A phone crash's stack positions (T-936 D4). Kept only as at most 50 [bundle, line, column] integer triples. */
+  frames?: readonly (readonly [number, number, number])[];
 };

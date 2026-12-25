@@ -18,6 +18,8 @@ export const GLOBAL_SWITCH_KEYS = [
   'agents.kill.portfolio',
   /** The Auto lane: nothing is submitted without the user's tap (T-409 reads it at SubmitGate). */
   'auto.kill',
+  /** T-934: no native push (APNs, FCM) is sent; web push is unaffected. The workers read it before each native send. */
+  'notify.native_push.kill',
 ] as const;
 export type GlobalSwitchKey = (typeof GLOBAL_SWITCH_KEYS)[number];
 

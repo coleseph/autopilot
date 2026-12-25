@@ -23,6 +23,7 @@ Always:
 - stage files by explicit path; commit as `T-xxx: summary`
 - use expand/contract migrations; never edit a merged migration
 - land a PR with `pnpm merge:prep --queue`; never renumber migrations or merge by hand (docs/runbooks/merge-queue.md)
+- every web page, server action and API route has a row in docs/plan/mobile/tools/parity.py (`python3 tools/plan/parity.py` prints parity and fails on drift); a `done` row names an existing screen and test in docs/plan/mobile/parity-status.json
 - when an existing test, limit or gate has to change, say why under `## Test changes` in the PR
 
 ## Commands

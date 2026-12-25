@@ -92,6 +92,15 @@ row("Pair the browser extension", ["extension/pair"], a("extension/pair", "reque
 row("Email unsubscribe", ["u/[token]"], a("u/[token]", "unsubscribeAction") + a("u/[token]/one-click", "POST GET"), "",
     "web-only", "Must work without signing in, from any mail app")
 row("Outreach opt-out", ["optout"], a("optout", "optOutAction"), "", "web-only", "For recipients who have no account")
+row("AI consent", ["settings/privacy"], [], "", "T-924",
+    "Same; its routes open to the phone with T-925, see the web-only route list")
+row("Phone pairing and step-up pages", ["m/callback", "m/pair", "m/step-up"],
+    a("m", "openHandoffAction approvePairAction declineAction passkeyStepUpAction codeStepUpAction completeStepUpAction codeVerifyStepUpAction"),
+    "", "web-only", "The phone opens these in the system browser, where the signed-in person approves it or passes a step-up check")
+row("App link files", [], a(".well-known/apple-app-site-association", "GET") + a(".well-known/assetlinks.json", "GET"), "",
+    "web-only", "Files the phone's operating system reads to open links in the app")
+row("Browser error beacon", [], a("beacon/error", "POST"), "", "web-only", "Web crash reports; the phone reports through T-936")
+row("End-to-end test page", ["e2e-throw"], [], "", "web-only", "Test fixture that throws on purpose")
 row("Health checks", [], a("healthz", "GET") + a("readyz", "GET"), "", "web-only", "Server probes, not a feature")
 
 # API routes web calls that the app does not, each with the reason.
@@ -106,4 +115,9 @@ WEB_ONLY_ROUTES = {
     "notifications.vapidKey": "Web Push only",
     "notify.unsubscribe": "public email link",
     "outreach.optOut": "public recipient page",
+    "aiConsent.get": "mobile audience joins with T-925 (ai-consent.ts); move it to the AI consent row then",
+    "aiConsent.put": "mobile audience joins with T-925; move it to the AI consent row then",
+    "aiConsent.withdraw": "mobile audience joins with T-925; move it to the AI consent row then",
+    "auth.mobile_pair_start": "web page where the signed-in person approves a phone; the phone side is T-901's routes",
+    "auth.mobile_step_up_complete": "web page where the signed-in person completes a phone's step-up check",
 }

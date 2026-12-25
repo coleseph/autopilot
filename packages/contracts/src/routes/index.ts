@@ -85,6 +85,7 @@ import {
 import { needsYouList, needsYouResolve } from './needs-you';
 import { postingsReport } from './postings';
 import { cspReport } from './csp';
+import { clientEvents } from './client-events';
 import { queueAccept, queueList, queueSkip } from './queue';
 import { billingCheckout, billingGet, billingPortal, billingStripeWebhook } from './billing';
 import { openapiDoc } from './openapi';
@@ -237,6 +238,7 @@ export const routes = {
   'stories.hide': storiesHide,
   'postings.report': postingsReport,
   'csp.report': cspReport,
+  'client.events': clientEvents,
   'queue.list': queueList,
   'queue.accept': queueAccept,
   'queue.skip': queueSkip,

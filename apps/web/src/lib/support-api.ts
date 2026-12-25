@@ -4,19 +4,9 @@
  * `__Host-ap_csrf`; nothing here decides who may see what, the API does. Failures become a closed
  * set of reasons so the page never shows an API message or a trace id.
  */
-import {
-  authStepUpChallenge,
-  authStepUpVerify,
-  callRoute,
-  supportActivity,
-  supportGrantsCreate,
-  supportGrantsList,
-  supportGrantsRevoke,
-  type SupportActivityItem,
-  type SupportDuration,
-  type SupportGrant,
-  type SupportScope,
-} from '@autopilot/contracts';
+import type { callRoute } from '@autopilot/contracts';
+import { authStepUpVerify, type SupportGrant } from '@autopilot/contracts';
+import * as api from '@autopilot/app-client/support';
 import { fail, ok, run, type FailureReason, type Outcome } from '@autopilot/app-client';
 import { forwardedCookies } from './api-session.js';
 import { cookieValue, webTransport } from './web-transport.js';
@@ -44,61 +34,26 @@ export async function call<T>(
   return run(transport, fn, extraCookies === '' ? undefined : transport.grant(extraCookies));
 }
 
-export interface SupportPageData {
-  readonly grants: readonly SupportGrant[];
-  readonly activity: readonly SupportActivityItem[];
-  readonly hasMore: boolean;
-}
+export type { SupportPageData } from '@autopilot/app-client/support';
 
-export async function loadSupportPage(deps: SupportApiDeps): Promise<Outcome<SupportPageData>> {
-  return call(deps, async (opts) => {
-    const [grants, activity] = await Promise.all([
-      callRoute(supportGrantsList, undefined, opts),
-      callRoute(supportActivity, { query: { limit: 50 } }, opts),
-    ]);
-    return {
-      grants: grants.items,
-      activity: activity.items,
-      hasMore: activity.nextBefore !== null,
-    };
-  });
-}
-
-export interface CreateGrantInput {
-  readonly scopes: readonly SupportScope[];
-  readonly duration: SupportDuration;
-  readonly ticketRef?: string;
+export function loadSupportPage(deps: SupportApiDeps): Promise<Outcome<api.SupportPageData>> {
+  return api.loadSupportPage((fn) => call(deps, fn));
 }
 
 export function createGrant(
   deps: SupportApiDeps,
-  input: CreateGrantInput,
+  input: api.CreateGrantInput,
   stepUpCookie = '',
 ): Promise<Outcome<SupportGrant>> {
-  return call(
-    deps,
-    (opts) =>
-      callRoute(
-        supportGrantsCreate,
-        {
-          body: {
-            scopes: [...input.scopes],
-            duration: input.duration,
-            ...(input.ticketRef ? { ticketRef: input.ticketRef } : {}),
-          },
-        },
-        opts,
-      ),
-    stepUpCookie,
-  );
+  return api.createGrant((fn) => call(deps, fn, stepUpCookie), input);
 }
 
 export function revokeGrant(deps: SupportApiDeps, grantId: string): Promise<Outcome<SupportGrant>> {
-  return call(deps, (opts) => callRoute(supportGrantsRevoke, { params: { grantId } }, opts));
+  return api.revokeGrant((fn) => call(deps, fn), grantId);
 }
 
 export function startStepUp(deps: SupportApiDeps): Promise<Outcome<{ challengeId: string }>> {
-  return call(deps, (opts) => callRoute(authStepUpChallenge, undefined, opts));
+  return api.startStepUp((fn) => call(deps, fn));
 }
 
 /**
