@@ -106,7 +106,7 @@ export function compareExtensionVersions(a: string, b: string): number {
  */
 export const MOBILE_VERSION_HEADER = 'x-autopilot-app-version';
 export const MOBILE_PLATFORM_HEADER = 'x-autopilot-app-platform';
-export const MOBILE_PLATFORMS = ['ios', 'android'] as const;
+const MOBILE_PLATFORMS = ['ios', 'android'] as const;
 export type MobilePlatform = (typeof MOBILE_PLATFORMS)[number];
 export function isMobilePlatform(v: unknown): v is MobilePlatform {
   return typeof v === 'string' && (MOBILE_PLATFORMS as readonly string[]).includes(v);

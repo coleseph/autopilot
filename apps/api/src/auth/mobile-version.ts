@@ -29,7 +29,7 @@ export interface MobileVersionGate {
   check(headers: Readonly<Record<string, string | string[] | undefined>>): Promise<void>;
 }
 
-export const MOBILE_MIN_VERSION_CACHE_MS = 15_000;
+const MOBILE_MIN_VERSION_CACHE_MS = 15_000;
 
 const first = (v: string | string[] | undefined): string | undefined =>
   Array.isArray(v) ? v[0] : v;
@@ -72,6 +72,3 @@ export function createMobileVersionGate(
     },
   };
 }
-
-/** No minimum: the gate every deployment starts with until one is wired. */
-export const OPEN_MOBILE_GATE: MobileVersionGate = { check: () => Promise.resolve() };

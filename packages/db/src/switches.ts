@@ -123,7 +123,7 @@ export async function setExtensionMinVersion(tx: Tx, change: MinVersionChange): 
  */
 export const MOBILE_PLATFORMS = ['ios', 'android'] as const;
 export type MobilePlatformKey = (typeof MOBILE_PLATFORMS)[number];
-export const mobileMinVersionKey = (platform: MobilePlatformKey): string =>
+const mobileMinVersionKey = (platform: MobilePlatformKey): string =>
   `mobile.min_version.${platform}`;
 
 export type MobileMinVersions = Readonly<Record<MobilePlatformKey, string | null>>;
