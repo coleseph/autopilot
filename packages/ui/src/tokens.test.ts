@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { CONTRAST_PAIRS as pairs, contrastRatio as ratio } from './contrast-pairs.js';
 
 const css = readFileSync(fileURLToPath(new URL('./css/tokens.css', import.meta.url)), 'utf8');
 
@@ -24,43 +25,6 @@ function block(selector: string): Map<string, string> {
 const light = block(':root');
 const darkMedia = block(":root:not([data-theme='light'])");
 const darkAttr = block("[data-theme='dark']");
-
-function channel(v: number): number {
-  const c = v / 255;
-  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-}
-function luminance(hex: string): number {
-  const n = parseInt(hex.slice(1), 16);
-  return (
-    0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255)
-  );
-}
-function ratio(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
-  return (hi + 0.05) / (lo + 0.05);
-}
-
-const TEXT = 4.5;
-const UI = 3;
-const TONES = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
-const pairs: readonly (readonly [string, string, number])[] = [
-  ...['--ap-bg', '--ap-surface', '--ap-raised', '--ap-sunken'].map(
-    (bg) => ['--ap-text', bg, TEXT] as const,
-  ),
-  ['--ap-text-muted', '--ap-bg', TEXT],
-  ['--ap-text-muted', '--ap-surface', TEXT],
-  ['--ap-primary', '--ap-bg', TEXT],
-  ['--ap-primary-hover', '--ap-bg', TEXT],
-  ['--ap-on-primary', '--ap-primary', TEXT],
-  ['--ap-on-primary', '--ap-danger', TEXT],
-  ['--ap-danger', '--ap-bg', TEXT],
-  ['--ap-text', '--ap-highlight', TEXT],
-  ['--ap-border-strong', '--ap-bg', UI],
-  ['--ap-border-strong', '--ap-surface', UI],
-  ['--ap-focus', '--ap-bg', UI],
-  ['--ap-focus', '--ap-surface', UI],
-  ...TONES.map((t) => [`--ap-tone-${t}-fg`, `--ap-tone-${t}-bg`, TEXT] as const),
-];
 
 describe.each([
   ['light', light],
