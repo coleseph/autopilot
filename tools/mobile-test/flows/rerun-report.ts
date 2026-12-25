@@ -1,5 +1,5 @@
 /**
- * Rerun reporting (T-908 AC 5, section 7). A mobile job that runs again (`run_attempt > 1`) writes
+ * Rerun reporting (T-908 criterion 5, section 7). A mobile job that runs again (`run_attempt > 1`) writes
  * a warning annotation and a job-summary line, so a pass on rerun reads as a flake to fix, never as
  * a pass. Pure text builders here; the workflow prints them.
  */

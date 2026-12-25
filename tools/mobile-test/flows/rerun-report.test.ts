@@ -1,4 +1,4 @@
-/** T-908 AC 5: a rerun is reported as a flake, and a first attempt prints nothing. */
+/** T-908 criterion 5: a rerun is reported as a flake, and a first attempt prints nothing. */
 import { describe, expect, it } from 'vitest';
 import { isRerun, rerunAnnotation, rerunSummary } from './rerun-report.js';
 

@@ -1,4 +1,4 @@
-/** T-908 AC 5 (flakes): the flow lint refuses retries, text selectors and fixed waits; the real flows pass. */
+/** T-908 criterion 5 (flakes): the flow lint refuses retries, text selectors and fixed waits; the real flows pass. */
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { lintFlow, lintFlowDir } from './lint-flows.js';

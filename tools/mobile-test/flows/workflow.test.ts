@@ -1,5 +1,5 @@
 /**
- * T-908 AC 4 and 5 as checks on .github/workflows/mobile.yml: the Android flow job is bounded at 15
+ * T-908 criterion 4 and 5 as checks on .github/workflows/mobile.yml: the Android flow job is bounded at 15
  * minutes, keeps video and logs on failure, pins Maestro by version and SHA-256, and nothing in the
  * workflow retries or continues past a failure.
  */
@@ -20,7 +20,7 @@ function job(name: string): string {
   return next ? rest.slice(0, next.index + 1) : rest;
 }
 
-describe('mobile.yml (T-908 AC 4 and 5)', () => {
+describe('mobile.yml (T-908 criterion 4 and 5)', () => {
   it('bounds the Android flow job at 15 minutes and never raises it', () => {
     const m = /timeout-minutes:\s*(\d+)/.exec(job('flows-android'));
     expect(Number(m?.[1])).toBeLessThanOrEqual(15);
