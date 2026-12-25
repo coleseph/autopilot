@@ -173,7 +173,7 @@ run('journey 1: two users at once (T-810)', () => {
     expect(sessionsB.items.some((s) => idsA.has(s.id))).toBe(false);
   });
 
-  it('6. no process left loopback and no S3 field reached a log', async () => {
+  it('6. no process left loopback and no S3 field reached a log (T-810 AC 1, 3)', async () => {
     if (sys === undefined) throw new Error('setup did not run');
     const { egress, s3 } = await sys.finish();
     expect(egress.missing, 'every process printed the egress guard exit line').toEqual([]);
