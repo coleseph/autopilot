@@ -167,6 +167,11 @@ export async function claimDueBoards(tx: Tx, limit: number): Promise<DueBoard[]>
 const dueAt = (next: BoardCadence | undefined) =>
   next === undefined ? sql`NULL` : sql`now() + make_interval(secs => ${clampDueIn(next.dueInS)})`;
 
+/**
+ * Records a check's outcome. The claim cleared due_at, so a due time present now was asked for by
+ * someone else while the check ran; least() keeps the earlier of that and the cadence's own, and
+ * a "check now" is never overwritten (least ignores NULL).
+ */
 export async function recordBoardCheck(tx: Tx, boardId: string, check: BoardCheck): Promise<void> {
   switch (check.status) {
     case 'ok': {
@@ -182,7 +187,7 @@ export async function recordBoardCheck(tx: Tx, boardId: string, check: BoardChec
                                   ELSE detail_sweep_seq END,
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
-          due_at = ${dueAt(next)}
+          due_at = least(due_at, ${dueAt(next)})
         WHERE id = ${boardId}`);
       return;
     }
@@ -194,7 +199,7 @@ export async function recordBoardCheck(tx: Tx, boardId: string, check: BoardChec
           last_modified = coalesce(${storableLastModified(check.lastModified)}, last_modified),
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
-          due_at = ${dueAt(next)}
+          due_at = least(due_at, ${dueAt(next)})
         WHERE id = ${boardId}`);
       return;
     }
@@ -243,29 +248,14 @@ export async function markPostingsSeen(
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex');
 
-/**
- * Inserts or refreshes jobs seen on a board. Every row gets the source's terms flags (T-301) and a
- * content hash (T-306): when the hash changes the job's version goes up and it is queued for
- * enrichment again; an unchanged posting only bumps last_seen_at, so a re-run never costs a model
- * call. A reopened (previously skipped) job is queued again too.
- *
- * T-714 §5: one `INSERT … SELECT FROM jsonb_to_recordset` per 500 jobs, never a statement per row.
- * A posting listed twice keeps its last entry (one row may not be upserted twice in a statement).
- */
-export async function upsertDiscoveredJobs(
-  tx: Tx,
-  input: {
-    readonly sourceId: string;
-    readonly boardId: string;
-    readonly jobs: readonly DiscoveredJob[];
-  },
-): Promise<number> {
+/** One row per posting for the bulk upsert: a posting listed twice keeps its last entry. */
+function discoveredRows(jobs: readonly DiscoveredJob[]) {
   const byId = new Map<string, DiscoveredJob>();
-  for (const job of input.jobs) {
+  for (const job of jobs) {
     byId.delete(job.externalId);
     byId.set(job.externalId, job);
   }
-  const rows = [...byId.values()].map((job) => {
+  return [...byId.values()].map((job) => {
     const terms = TermsFlagsSchema.parse(job.termsFlags);
     const description = storedDescription(job.descriptionText);
     const hashes = upsertHashes(
@@ -295,6 +285,26 @@ export async function upsertDiscoveredJobs(
       listing_hash: job.listingHash ?? null,
     };
   });
+}
+
+/**
+ * Inserts or refreshes jobs seen on a board. Every row gets the source's terms flags (T-301) and a
+ * content hash (T-306): when the hash changes the job's version goes up and it is queued for
+ * enrichment again; an unchanged posting only bumps last_seen_at, so a re-run never costs a model
+ * call. A reopened (previously skipped) job is queued again too.
+ *
+ * T-714 §5: one `INSERT … SELECT FROM jsonb_to_recordset` per 500 jobs, never a statement per row.
+ * A posting listed twice keeps its last entry (one row may not be upserted twice in a statement).
+ */
+export async function upsertDiscoveredJobs(
+  tx: Tx,
+  input: {
+    readonly sourceId: string;
+    readonly boardId: string;
+    readonly jobs: readonly DiscoveredJob[];
+  },
+): Promise<number> {
+  const rows = discoveredRows(input.jobs);
   for (const chunk of chunks(rows)) {
     await tx.execute(sql`
       INSERT INTO jobs (source_id, board_id, company_id, external_id, canonical_url, title,

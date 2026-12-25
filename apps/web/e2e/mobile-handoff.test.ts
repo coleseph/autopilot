@@ -174,7 +174,7 @@ function expectNoSecretInUrls(urls: string[]) {
 const fragment = (u: string) => Object.fromEntries(new URLSearchParams(new URL(u).hash.slice(1)));
 
 describe('T-902 pairing a phone', () => {
-  it('signed out: signs in, comes back, names the phone, and returns to the app with the code only in the fragment', async () => {
+  it('T-902 AC 4: signed out: signs in, comes back, names the phone, and returns to the app with the code only in the fragment', async () => {
     const { context, page, urls, referers, returned } = await phoneBrowser();
     const request = new URLSearchParams({
       redirect_uri: LINK,
@@ -190,14 +190,16 @@ describe('T-902 pairing a phone', () => {
         (u) => u.pathname === '/auth/login',
         async (route) => {
           const res = await route.fetch({ maxRedirects: 0 });
-          resolve(res.headers()['location'] ?? '');
           // A 200 with the same headers keeps the cookies; a browser ignores Location on a 200.
           await route.fulfill({ response: res, status: 200, body: '' });
+          resolve(res.headers()['location'] ?? '');
         },
       );
     });
     await page.goto(`${webBase}/m/pair#${request.toString()}`);
     expect((await toProvider).startsWith(PROVIDER)).toBe(true);
+    // The page's own navigation to /auth/login must finish first, or the goto below races it.
+    await page.waitForURL((u) => u.pathname === '/auth/login', { waitUntil: 'load' });
     await page.goto(`${webBase}/auth/callback?code=c&state=s`);
     // The sign-in round trip runs and lands back on the page, request restored from the cookie.
     await page.getByRole('heading', { level: 1, name: 'Connect the Autopilot app' }).waitFor();
@@ -245,7 +247,7 @@ describe('T-902 pairing a phone', () => {
     await context.close();
   });
 
-  it('opened without a request, it says to use the app; the pages are never stored and send no Referer', async () => {
+  it('T-902 AC 2: opened without a request, it says to use the app; the pages are never stored and send no Referer', async () => {
     const { context, page } = await phoneBrowser();
     const res = await page.goto(`${webBase}/m/pair`);
     expect(res?.headers()['cache-control']).toContain('no-store');
@@ -298,7 +300,7 @@ describe('T-902 the return page', () => {
 
 describe('T-902 app-link association files', () => {
   it.each(['/.well-known/apple-app-site-association', '/.well-known/assetlinks.json'])(
-    '%s is JSON with a 200 and no redirect, and claims only the return path',
+    'T-902 AC 3: %s is JSON with a 200 and no redirect, and claims only the return path',
     async (path) => {
       const res = await fetch(`${webBase}${path}`, { redirect: 'manual' });
       expect(res.status).toBe(200);

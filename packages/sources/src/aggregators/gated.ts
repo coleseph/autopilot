@@ -29,26 +29,50 @@ export interface AdzunaCredentials {
   readonly appKey: string;
 }
 
+const ADZUNA_SOURCE: SourceConnector['source'] = {
+  key: ADZUNA_SOURCE_KEY,
+  name: 'Adzuna',
+  licenceNote:
+    'Commercial use needs an Adzuna licence after the 14-day trial; show the Adzuna attribution logo. Keep OFF until the licence is recorded.',
+  terms: {
+    v: 1,
+    source: ADZUNA_SOURCE_KEY,
+    access: 'licensed',
+    automatedApply: 'manual_only',
+    attributionRequired: true,
+    rawRetentionDays: 7,
+    reviewedAt: '2026-12-19',
+  },
+};
+
+function normalizeAdzuna(
+  posting: Parameters<SourceConnector['normalize']>[0],
+): ReturnType<SourceConnector['normalize']> {
+  const j = AdzunaJob.parse(posting.payload);
+  const hasComp = j.salary_min != null && j.salary_max != null;
+  return {
+    externalId: String(j.id),
+    canonicalUrl: j.redirect_url,
+    title: clip(j.company === undefined ? j.title : `${j.title} at ${j.company.display_name}`, 300),
+    ...(j.location === undefined ? {} : { location: clip(j.location.display_name, 300) }),
+    ...(j.description === undefined ? {} : { descriptionText: htmlToText(j.description) }),
+    ...(hasComp
+      ? {
+          compMin: Math.round(j.salary_min ?? 0),
+          compMax: Math.round(j.salary_max ?? 0),
+          compCurrency: 'USD',
+        }
+      : {}),
+    ...(j.created === undefined ? {} : { postedAt: new Date(j.created) }),
+  };
+}
+
 /** Adzuna: free dev key, but commercial use needs a licence after a 14-day trial; logo attribution. */
 export function createAdzunaConnector(creds: AdzunaCredentials): SourceConnector {
   return {
     ats: 'adzuna',
     mode: 'api',
-    source: {
-      key: ADZUNA_SOURCE_KEY,
-      name: 'Adzuna',
-      licenceNote:
-        'Commercial use needs an Adzuna licence after the 14-day trial; show the Adzuna attribution logo. Keep OFF until the licence is recorded.',
-      terms: {
-        v: 1,
-        source: ADZUNA_SOURCE_KEY,
-        access: 'licensed',
-        automatedApply: 'manual_only',
-        attributionRequired: true,
-        rawRetentionDays: 7,
-        reviewedAt: '2026-12-19',
-      },
-    },
+    source: ADZUNA_SOURCE,
     async list(board, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
       // board.slug is a search phrase.
       const what = encodeURIComponent(board.slug.slice(0, 100));
@@ -72,28 +96,7 @@ export function createAdzunaConnector(creds: AdzunaCredentials): SourceConnector
         })),
       };
     },
-    normalize(posting) {
-      const j = AdzunaJob.parse(posting.payload);
-      const hasComp = j.salary_min != null && j.salary_max != null;
-      return {
-        externalId: String(j.id),
-        canonicalUrl: j.redirect_url,
-        title: clip(
-          j.company === undefined ? j.title : `${j.title} at ${j.company.display_name}`,
-          300,
-        ),
-        ...(j.location === undefined ? {} : { location: clip(j.location.display_name, 300) }),
-        ...(j.description === undefined ? {} : { descriptionText: htmlToText(j.description) }),
-        ...(hasComp
-          ? {
-              compMin: Math.round(j.salary_min ?? 0),
-              compMax: Math.round(j.salary_max ?? 0),
-              compCurrency: 'USD',
-            }
-          : {}),
-        ...(j.created === undefined ? {} : { postedAt: new Date(j.created) }),
-      };
-    },
+    normalize: normalizeAdzuna,
   };
 }
 

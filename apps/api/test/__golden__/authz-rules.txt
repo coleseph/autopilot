@@ -1,0 +1,171 @@
+# policy x principal x method (csrf header "tok")
+public none GET: ok
+public none HEAD: ok
+public none OPTIONS: ok
+public none POST: ok
+public none DELETE: ok
+public web+csrf GET: ok
+public web+csrf HEAD: ok
+public web+csrf OPTIONS: ok
+public web+csrf POST: ok
+public web+csrf DELETE: ok
+public web-no-csrf GET: ok
+public web-no-csrf HEAD: ok
+public web-no-csrf OPTIONS: ok
+public web-no-csrf POST: ok
+public web-no-csrf DELETE: ok
+public extension GET: ok
+public extension HEAD: ok
+public extension OPTIONS: ok
+public extension POST: ok
+public extension DELETE: ok
+public mobile GET: ok
+public mobile HEAD: ok
+public mobile OPTIONS: ok
+public mobile POST: ok
+public mobile DELETE: ok
+system none GET: forbidden: Not available to API callers
+system none HEAD: forbidden: Not available to API callers
+system none OPTIONS: forbidden: Not available to API callers
+system none POST: forbidden: Not available to API callers
+system none DELETE: forbidden: Not available to API callers
+system web+csrf GET: forbidden: Not available to API callers
+system web+csrf HEAD: forbidden: Not available to API callers
+system web+csrf OPTIONS: forbidden: Not available to API callers
+system web+csrf POST: forbidden: Not available to API callers
+system web+csrf DELETE: forbidden: Not available to API callers
+system web-no-csrf GET: forbidden: Not available to API callers
+system web-no-csrf HEAD: forbidden: Not available to API callers
+system web-no-csrf OPTIONS: forbidden: Not available to API callers
+system web-no-csrf POST: forbidden: Not available to API callers
+system web-no-csrf DELETE: forbidden: Not available to API callers
+system extension GET: forbidden: Not available to API callers
+system extension HEAD: forbidden: Not available to API callers
+system extension OPTIONS: forbidden: Not available to API callers
+system extension POST: forbidden: Not available to API callers
+system extension DELETE: forbidden: Not available to API callers
+system mobile GET: forbidden: Not available to API callers
+system mobile HEAD: forbidden: Not available to API callers
+system mobile OPTIONS: forbidden: Not available to API callers
+system mobile POST: forbidden: Not available to API callers
+system mobile DELETE: forbidden: Not available to API callers
+auth[web] none GET: unauthenticated: Authentication required
+auth[web] none HEAD: unauthenticated: Authentication required
+auth[web] none OPTIONS: unauthenticated: Authentication required
+auth[web] none POST: unauthenticated: Authentication required
+auth[web] none DELETE: unauthenticated: Authentication required
+auth[web] web+csrf GET: ok
+auth[web] web+csrf HEAD: ok
+auth[web] web+csrf OPTIONS: ok
+auth[web] web+csrf POST: ok
+auth[web] web+csrf DELETE: ok
+auth[web] web-no-csrf GET: ok
+auth[web] web-no-csrf HEAD: ok
+auth[web] web-no-csrf OPTIONS: ok
+auth[web] web-no-csrf POST: forbidden: CSRF token missing or invalid
+auth[web] web-no-csrf DELETE: forbidden: CSRF token missing or invalid
+auth[web] extension GET: forbidden: Not allowed
+auth[web] extension HEAD: forbidden: Not allowed
+auth[web] extension OPTIONS: forbidden: Not allowed
+auth[web] extension POST: forbidden: Not allowed
+auth[web] extension DELETE: forbidden: Not allowed
+auth[web] mobile GET: forbidden: Not allowed
+auth[web] mobile HEAD: forbidden: Not allowed
+auth[web] mobile OPTIONS: forbidden: Not allowed
+auth[web] mobile POST: forbidden: Not allowed
+auth[web] mobile DELETE: forbidden: Not allowed
+auth[extension] none GET: unauthenticated: Authentication required
+auth[extension] none HEAD: unauthenticated: Authentication required
+auth[extension] none OPTIONS: unauthenticated: Authentication required
+auth[extension] none POST: unauthenticated: Authentication required
+auth[extension] none DELETE: unauthenticated: Authentication required
+auth[extension] web+csrf GET: forbidden: Not allowed
+auth[extension] web+csrf HEAD: forbidden: Not allowed
+auth[extension] web+csrf OPTIONS: forbidden: Not allowed
+auth[extension] web+csrf POST: forbidden: Not allowed
+auth[extension] web+csrf DELETE: forbidden: Not allowed
+auth[extension] web-no-csrf GET: forbidden: Not allowed
+auth[extension] web-no-csrf HEAD: forbidden: Not allowed
+auth[extension] web-no-csrf OPTIONS: forbidden: Not allowed
+auth[extension] web-no-csrf POST: forbidden: Not allowed
+auth[extension] web-no-csrf DELETE: forbidden: Not allowed
+auth[extension] extension GET: ok
+auth[extension] extension HEAD: ok
+auth[extension] extension OPTIONS: ok
+auth[extension] extension POST: ok
+auth[extension] extension DELETE: ok
+auth[extension] mobile GET: forbidden: Not allowed
+auth[extension] mobile HEAD: forbidden: Not allowed
+auth[extension] mobile OPTIONS: forbidden: Not allowed
+auth[extension] mobile POST: forbidden: Not allowed
+auth[extension] mobile DELETE: forbidden: Not allowed
+owner[web,mobile] none GET: unauthenticated: Authentication required
+owner[web,mobile] none HEAD: unauthenticated: Authentication required
+owner[web,mobile] none OPTIONS: unauthenticated: Authentication required
+owner[web,mobile] none POST: unauthenticated: Authentication required
+owner[web,mobile] none DELETE: unauthenticated: Authentication required
+owner[web,mobile] web+csrf GET: ok
+owner[web,mobile] web+csrf HEAD: ok
+owner[web,mobile] web+csrf OPTIONS: ok
+owner[web,mobile] web+csrf POST: ok
+owner[web,mobile] web+csrf DELETE: ok
+owner[web,mobile] web-no-csrf GET: ok
+owner[web,mobile] web-no-csrf HEAD: ok
+owner[web,mobile] web-no-csrf OPTIONS: ok
+owner[web,mobile] web-no-csrf POST: forbidden: CSRF token missing or invalid
+owner[web,mobile] web-no-csrf DELETE: forbidden: CSRF token missing or invalid
+owner[web,mobile] extension GET: forbidden: Not allowed
+owner[web,mobile] extension HEAD: forbidden: Not allowed
+owner[web,mobile] extension OPTIONS: forbidden: Not allowed
+owner[web,mobile] extension POST: forbidden: Not allowed
+owner[web,mobile] extension DELETE: forbidden: Not allowed
+owner[web,mobile] mobile GET: ok
+owner[web,mobile] mobile HEAD: ok
+owner[web,mobile] mobile OPTIONS: ok
+owner[web,mobile] mobile POST: ok
+owner[web,mobile] mobile DELETE: ok
+
+# web CSRF on POST
+header matching: ok
+header different: forbidden: CSRF token missing or invalid
+header prefix: forbidden: CSRF token missing or invalid
+header empty: forbidden: CSRF token missing or invalid
+header missing: forbidden: CSRF token missing or invalid
+session without token, header "": forbidden: CSRF token missing or invalid
+method get without header: forbidden: CSRF token missing or invalid
+method Post without header: forbidden: CSRF token missing or invalid
+
+# pending identity link
+/v1/auth/link/confirm: ok
+/v1/auth/: ok
+/v1/authx: forbidden: Confirm or decline the pending account link first
+/v1/x: forbidden: Confirm or decline the pending account link first
+/x/v1/auth/y: forbidden: Confirm or decline the pending account link first
+
+# deletion grace period
+auth.me: ok
+privacy.cancelDeletion: ok
+privacy.export: pending_deletion: This account is scheduled for deletion
+applications.list: pending_deletion: This account is scheduled for deletion
+link pending and deleting, /v1/x: forbidden: Confirm or decline the pending account link first
+
+# step-up (max age 300 s)
+sign-in fresh, grant fresh: ok
+sign-in fresh, grant at limit: ok
+sign-in fresh, grant one over: step_up_required: Recent authentication required
+sign-in fresh, grant missing: step_up_required: Recent authentication required
+sign-in at limit, grant fresh: ok
+sign-in at limit, grant at limit: ok
+sign-in at limit, grant one over: step_up_required: Recent authentication required
+sign-in at limit, grant missing: step_up_required: Recent authentication required
+sign-in one over, grant fresh: step_up_required: Recent authentication required
+sign-in one over, grant at limit: step_up_required: Recent authentication required
+sign-in one over, grant one over: step_up_required: Recent authentication required
+sign-in one over, grant missing: step_up_required: Recent authentication required
+sign-in missing, grant fresh: step_up_required: Recent authentication required
+sign-in missing, grant at limit: step_up_required: Recent authentication required
+sign-in missing, grant one over: step_up_required: Recent authentication required
+sign-in missing, grant missing: step_up_required: Recent authentication required
+route with stepUp, fresh: ok
+route with stepUp, no grant: step_up_required: Recent authentication required
+route without stepUp, no grant: ok

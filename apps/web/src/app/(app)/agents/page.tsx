@@ -104,6 +104,55 @@ function Pending({ a }: { a: AgentActionView }) {
   );
 }
 
+function DraftGroups({ groups }: { groups: ReturnType<typeof groupActions> }) {
+  return (
+    <>
+      <section aria-labelledby="pending-heading">
+        <h2 id="pending-heading">Waiting for you</h2>
+        {groups.pending.length === 0 ? (
+          <EmptyState
+            title="No drafts waiting"
+            description="When an agent writes something for you, it shows up here to approve or reject."
+          />
+        ) : (
+          <ul>
+            {groups.pending.map((a) => (
+              <Pending key={a.id} a={a} />
+            ))}
+          </ul>
+        )}
+      </section>
+      {groups.approved.length === 0 ? null : (
+        <section aria-labelledby="approved-heading">
+          <h2 id="approved-heading">Approved, ready to hand over</h2>
+          <ul>
+            {groups.approved.map((a) => (
+              <li key={a.id}>
+                <Draft a={a} />
+                <HandoffForm actionId={a.id} execute={executeDraftAction} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section aria-labelledby="history-heading">
+        <h2 id="history-heading">History</h2>
+        {groups.history.length === 0 ? (
+          <p>Nothing decided yet.</p>
+        ) : (
+          <ul>
+            {groups.history.map((a) => (
+              <li key={a.id}>
+                <Draft a={a} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
+
 export default async function AgentsPage({ searchParams }: Props) {
   const q = await searchParams;
   const res = await loadAgentActions(await serverDeps());
@@ -141,50 +190,7 @@ export default async function AgentsPage({ searchParams }: Props) {
           description={AGENTS_FAILURE_TEXT[res.ok ? 'unavailable' : res.reason]}
         />
       ) : (
-        <>
-          <section aria-labelledby="pending-heading">
-            <h2 id="pending-heading">Waiting for you</h2>
-            {groups.pending.length === 0 ? (
-              <EmptyState
-                title="No drafts waiting"
-                description="When an agent writes something for you, it shows up here to approve or reject."
-              />
-            ) : (
-              <ul>
-                {groups.pending.map((a) => (
-                  <Pending key={a.id} a={a} />
-                ))}
-              </ul>
-            )}
-          </section>
-          {groups.approved.length === 0 ? null : (
-            <section aria-labelledby="approved-heading">
-              <h2 id="approved-heading">Approved, ready to hand over</h2>
-              <ul>
-                {groups.approved.map((a) => (
-                  <li key={a.id}>
-                    <Draft a={a} />
-                    <HandoffForm actionId={a.id} execute={executeDraftAction} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <section aria-labelledby="history-heading">
-            <h2 id="history-heading">History</h2>
-            {groups.history.length === 0 ? (
-              <p>Nothing decided yet.</p>
-            ) : (
-              <ul>
-                {groups.history.map((a) => (
-                  <li key={a.id}>
-                    <Draft a={a} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
+        <DraftGroups groups={groups} />
       )}
     </>
   );

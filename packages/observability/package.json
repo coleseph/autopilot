@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./alert-rules": "./src/alert-rules.ts",
     "./redact": "./src/redact.ts",
+    "./web": "./src/web.ts",
     "./testing": "./src/test-support.ts"
   },
   "scripts": {

@@ -59,7 +59,7 @@ jobs:
         with:
           egress-policy: block
           allowed-endpoints: >-
-            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeql.github.com:443 codeload.github.com:443 registry.npmjs.org:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 *.blob.core.windows.net:443
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -67,24 +67,30 @@ jobs:
       - uses: ./.github/actions/setup
       # T-818: warnings are counted per rule against tools/ci/lint-budget.json (a rise fails). On a
       # pull request the budget file is also compared with the base's, so it cannot be raised.
+      # HEAD^1 is main as merged into this checkout. origin/main may have moved on since, and a limit
+      # tightened there would read as one this pull request loosened (T-809).
       - if: ${{ github.event_name != 'pull_request' }}
         run: pnpm lint
       - if: ${{ github.event_name == 'pull_request' }}
-        run: pnpm lint --base "origin/${BASE_REF}"
-        env:
-          BASE_REF: ${{ github.base_ref }}
+        run: pnpm lint --base "HEAD^1"
       - run: pnpm format:check
       - run: pnpm boundaries
       - run: pnpm ci:dead-factories
       # T-819: a TODO must name an open roadmap item (needs full history: fetch-depth 0 above).
       - run: pnpm ci:todos
-      # T-812: every acceptance criterion of a merged wave 8 item points at a test, the matrix
-      # (docs/plan/16_TRACEABILITY.md) is fresh, and the untraced count only goes down.
+      # T-812: every acceptance criterion of a merged wave 8 item points at a test, a later-part
+      # reason has not expired, and the untraced count only goes down. The matrix is not committed
+      # (docs/plan/16_TRACEABILITY.md describes the rules): it is built here and uploaded.
       - run: pnpm ci:trace
       - if: ${{ github.event_name == 'pull_request' }}
-        run: python3 tools/plan/trace.py --check --base "origin/${BASE_REF}"
-        env:
-          BASE_REF: ${{ github.base_ref }}
+        run: python3 tools/plan/trace.py --check --base "HEAD^1"
+      - run: python3 tools/plan/trace.py --out "${RUNNER_TEMP}/trace-matrix.md"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-matrix
+          path: ${{ runner.temp }}/trace-matrix.md
+          retention-days: 14
+          if-no-files-found: error
   # T-809: edits to existing tests, limits and gate configuration need a reason in the PR body and
   # the watchdog's approval (tools/merge/test-lock.ts). The base branch's copy of the script judges
   # the PR, so a PR cannot loosen it for itself. A push to main has nothing left to judge.
@@ -118,6 +124,13 @@ jobs:
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
         run: bash tools/merge/test-lock.sh
   unit:
+    # T-814 AC 2: three shards. Unsharded, the job took 302 s against a 309 s main median, short
+    # of the 25% cut, because 47% of the run is module import (F-39); two shards gave 231 s, at the
+    # edge of it.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -134,14 +147,22 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup
       # T-808: the coverage job merges this with the integration run and enforces the floors.
-      - run: pnpm test:coverage
+      - run: pnpm test:coverage --shard="${SHARD}/3"
+        env:
+          SHARD: ${{ matrix.shard }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-unit
+          name: coverage-unit-${{ matrix.shard }}
           path: coverage/unit/coverage-final.json
           if-no-files-found: error
           retention-days: 7
   integration:
+    # T-814: three shards, each its own job with its own Postgres and Valkey service, so no two
+    # shards share a database.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -181,19 +202,21 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: pnpm test:integration:coverage
+      - run: pnpm test:integration:coverage --shard="${SHARD}/3"
         env:
           CI: 'true'
+          SHARD: ${{ matrix.shard }}
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
           VALKEY_URL: redis://localhost:6379/9
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-integration
+          name: coverage-integration-${{ matrix.shard }}
           path: coverage/integration/coverage-final.json
           if-no-files-found: error
           retention-days: 7
-      # T-701 AC 5: the local stack boots from env only, signs in and renders Today.
-      - run: pnpm dev:stack --check
+      # T-701 AC 5: the local stack boots from env only, signs in and renders Today (once).
+      - if: ${{ matrix.shard == 1 }}
+        run: pnpm dev:stack --check
         timeout-minutes: 8
         env:
           DEV_STACK_DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
@@ -226,12 +249,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          BASE_REF: ${{ github.base_ref }}
           REPO: ${{ github.repository }}
         run: |
           base=""
           if [ -n "$PR_NUMBER" ]; then
-            base="origin/$BASE_REF"
+            base="HEAD^1" # main as merged into this checkout, not a newer one (T-809)
             if gh api "repos/$REPO/issues/$PR_NUMBER/labels" --jq '.[].name' | grep -qx 'coverage-floor-override'; then
               export COVERAGE_FLOOR_OVERRIDE=1
             fi
@@ -571,6 +593,15 @@ jobs:
       # A called workflow cannot hold more than its caller grants. The report job needs issues: write
       # for the nightly run; it is skipped on PRs, and fork PRs get a read-only token anyway.
       issues: write
+  # T-816: mutation testing on the invariant carriers, only for modules a PR changes (nightly: all).
+  mutation:
+    uses: ./.github/workflows/mutation.yml
+    permissions:
+      contents: read
+      # The select job reads the PR's labels for the floor ratchet's override.
+      pull-requests: read
+      # The report job needs issues: write for the nightly run; it is skipped on PRs.
+      issues: write
   # T-809: the infrastructure checks (formerly infra.yml) run inside the gate. They do the work
   # when infra/, a workspace package it depends on (tools/ci/ci-gate.test.ts checks the list), the
   # lockfile or a workflow or action changed, and report success otherwise, so a
@@ -659,6 +690,7 @@ jobs:
         authz-matrix,
         fixtures-e2e,
         system,
+        mutation,
         infra,
         mobile-changes,
         mobile-test,

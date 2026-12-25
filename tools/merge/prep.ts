@@ -6,19 +6,22 @@
  *
  * Generated files that conflict are rebuilt. A conflict in any other file stops the script with the
  * tree as it was: that one needs a person or a session to decide.
+ *
+ * .github/workflows/merge-prep.yml runs the same thing for an approved pull request that conflicts.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { z } from 'zod';
 import { git } from './diff.ts';
-import { api, fromThisRepo, openPulls } from './github.ts';
+import { addLabel, fromThisRepo, openPulls } from './github.ts';
 import { Journal, planMigrations, renameTags } from './renumber.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
 const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
+// Not generated any more (the matrix is built in CI), but still listed: open branches carry the old
+// committed matrix, and on a conflict prep gives them main's copy.
 const TRACE = 'docs/plan/16_TRACEABILITY.md';
-const LOCKFILE = 'pnpm-lock.yaml';
+export const LOCKFILE = 'pnpm-lock.yaml';
 const MAIN = 'origin/main';
 
 const isSnapshot = (p: string): boolean =>
@@ -153,10 +156,6 @@ export function prep(now: number): void {
   renumber(start, now);
   refreshGenerated();
   commit('merge:prep: take main, number migrations and refresh generated files');
-  // After the merge commit: the matrix reads which items have merged from the branch's history.
-  run('pnpm', ['gen:trace']);
-  if (existsSync(TRACE)) git(['add', '--', TRACE]);
-  commit('merge:prep: refresh the traceability matrix');
 }
 
 function queue(): void {
@@ -168,12 +167,7 @@ function queue(): void {
     console.log('pushed. Open the pull request, then add the label `merge-queue`.');
     return;
   }
-  api(z.array(z.object({ name: z.string() })), `issues/${pull.number}/labels`, [
-    '-X',
-    'POST',
-    '-f',
-    'labels[]=merge-queue',
-  ]);
+  addLabel(pull.number, 'merge-queue');
   console.log(`#${pull.number} is in the merge queue.`);
 }
 

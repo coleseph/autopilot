@@ -71,6 +71,37 @@ export function resumeOutcomeOf(err: unknown): ResumeFileOutcome {
   }
 }
 
+async function loadReview(applicationId: string): Promise<ReviewData | null> {
+  const res = await call(await deps(), (opts) =>
+    callRoute(applicationsReview, { params: { applicationId } }, opts),
+  );
+  if (res.ok) {
+    const r = res.value;
+    return { ...r, resume: { ...r.resume, summary: r.resume.summary ?? null } };
+  }
+  if (res.reason === 'not_found') return null;
+  throw new ReviewUnavailableError();
+}
+
+async function loadResumeFile(
+  applicationId: string,
+  format: Parameters<ReviewSource['resumeFile']>[1],
+): Promise<ResumeFileOutcome> {
+  const res = await call(await deps(), async (opts): Promise<ResumeFileOutcome> => {
+    try {
+      const file = await callRoute(
+        applicationsResumeFile,
+        { params: { applicationId }, query: { format } },
+        opts,
+      );
+      return { ok: true, file };
+    } catch (err) {
+      return resumeOutcomeOf(err);
+    }
+  });
+  return res.ok ? res.value : { ok: false, kind: 'unavailable' };
+}
+
 export function createApiReviewSource(): ReviewSource {
   /** Runs one decision; the route's own refusals become values, never exceptions. */
   const decide = async (run: (opts: Parameters<typeof callRoute>[2]) => Promise<unknown>) => {
@@ -85,17 +116,7 @@ export function createApiReviewSource(): ReviewSource {
     return res.ok ? res.value : ({ ok: false, kind: 'unavailable' } as const);
   };
   return {
-    async load(applicationId): Promise<ReviewData | null> {
-      const res = await call(await deps(), (opts) =>
-        callRoute(applicationsReview, { params: { applicationId } }, opts),
-      );
-      if (res.ok) {
-        const r = res.value;
-        return { ...r, resume: { ...r.resume, summary: r.resume.summary ?? null } };
-      }
-      if (res.reason === 'not_found') return null;
-      throw new ReviewUnavailableError();
-    },
+    load: loadReview,
     saveEdit: (applicationId, data, clientKey) =>
       decide((opts) =>
         callRoute(
@@ -119,21 +140,7 @@ export function createApiReviewSource(): ReviewSource {
           opts,
         ),
       ),
-    async resumeFile(applicationId, format) {
-      const res = await call(await deps(), async (opts): Promise<ResumeFileOutcome> => {
-        try {
-          const file = await callRoute(
-            applicationsResumeFile,
-            { params: { applicationId }, query: { format } },
-            opts,
-          );
-          return { ok: true, file };
-        } catch (err) {
-          return resumeOutcomeOf(err);
-        }
-      });
-      return res.ok ? res.value : { ok: false, kind: 'unavailable' };
-    },
+    resumeFile: loadResumeFile,
     skip: (applicationId, reason, clientKey) => {
       const parsed = SkipReasonSchema.safeParse(reason);
       return decide((opts) =>
