@@ -28,10 +28,12 @@ function Queue({
   items,
   state,
   query,
+  openPrep,
 }: {
   readonly items: readonly InterviewItem[];
   readonly state: Ready;
   readonly query: Query<readonly InterviewItem[]>;
+  readonly openPrep: ((itemId: string) => void) | undefined;
 }) {
   const actions = useQueueActions(query.refresh);
   const now = new Date();
@@ -39,6 +41,7 @@ function Queue({
     disabled: state.old || actions.write.state.status === 'pending',
     pending: actions.write.state.status === 'pending',
     run: actions.run,
+    ...(openPrep === undefined ? {} : { openPrep }),
   };
   return (
     <>
@@ -76,7 +79,11 @@ function Queue({
 }
 
 /** The interview action queue (T-927): what to schedule, what is coming up, and which thank-yous are due. */
-export function InterviewsScreen() {
+export function InterviewsScreen({
+  onOpenPrep,
+}: {
+  readonly onOpenPrep?: (itemId: string) => void;
+}) {
   const { colors } = useTheme();
   const query = useQuery(keyOf('interviews.list'), loadInterviews);
   const { state } = query;
@@ -115,7 +122,7 @@ export function InterviewsScreen() {
         ) : null}
         {state.status === 'ready' && state.data.length > 0 ? (
           <View testID="interviews-ready" style={styles.body}>
-            <Queue items={state.data} state={state} query={query} />
+            <Queue items={state.data} state={state} query={query} openPrep={onOpenPrep} />
           </View>
         ) : null}
       </ScrollView>

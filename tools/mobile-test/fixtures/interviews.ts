@@ -3,7 +3,7 @@
  * far from any real clock (2020 and 2099) so the buckets and reminders do not change from day to
  * day, and no reply-by is set for the same reason.
  */
-import type { InterviewItem } from '@autopilot/contracts';
+import type { InterviewItem, PrepPack } from '@autopilot/contracts';
 import { fail, defineScenario } from '../fake-api/types.js';
 import { seeded } from './build.js';
 
@@ -83,4 +83,50 @@ export const interviewsEmpty = defineScenario({
   handlers: { 'interviews.list': { items: [], nextCursor: null } },
 });
 
-export const INTERVIEW_SCENARIOS = [interviewsQueue, interviewsEmpty] as const;
+function prepPack(itemId: string): PrepPack {
+  const s = seeded(7);
+  s.id();
+  const [story, fact, question, application] = [s.id(), s.id(), s.id(), s.id()];
+  return {
+    itemId,
+    applicationId: application,
+    status: 'ready',
+    stage: 'unknown',
+    questions: [
+      {
+        id: question,
+        text: 'Tell me about a time you owned a project end to end.',
+        kind: 'behavioral',
+        competencies: ['ownership'],
+        storyIds: [story],
+      },
+    ],
+    asks: [{ key: 'team', text: 'How is the team organized?' }],
+    gaps: [{ kind: 'no_result', storyId: story }],
+    stories: [
+      {
+        id: story,
+        title: 'Cut the build time',
+        competencies: ['ownership'],
+        situation: 'Builds took forty minutes.',
+        task: null,
+        action: 'I split the pipeline into parallel stages.',
+        result: null,
+        factIds: [fact],
+        facts: [{ id: fact, text: 'Reduced CI time from 40 to 10 minutes' }],
+        edited: false,
+      },
+    ],
+    storiesOutcome: 'ok',
+    brief: { status: null, claims: [], sources: [] },
+    updatedAt: s.iso(30),
+  };
+}
+
+export const interviewsPrep = defineScenario({
+  name: 'interviews.prep',
+  state: () => ({}),
+  handlers: { 'interviews.prepPack': (req) => prepPack(req.params.itemId) },
+});
+
+export const INTERVIEW_SCENARIOS = [interviewsQueue, interviewsEmpty, interviewsPrep] as const;

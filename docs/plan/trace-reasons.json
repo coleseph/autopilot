@@ -70,15 +70,5 @@
     "kind": "later-part",
     "reason": "T-930 is built in two parts after its design; the part that builds the screen names this criterion in a test title and removes this entry",
     "until": "2026-12-31"
-  },
-  "T-927 AC 1": {
-    "kind": "later-part",
-    "reason": "T-927 is built in two parts (part 1 is the queue screen); the part that builds the prep pack names this criterion in a test title and removes this entry",
-    "until": "2026-12-31"
-  },
-  "T-927 AC 3": {
-    "kind": "later-part",
-    "reason": "T-927 is built in two parts (part 1 is the queue screen); the part that builds the prep pack names this criterion in a test title and removes this entry",
-    "until": "2026-12-31"
   }
 }

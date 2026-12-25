@@ -12,6 +12,7 @@ export const MOBILE_SCREENS = [
   '(tabs)/jobs/index',
   '(tabs)/applications/index',
   '(tabs)/interviews/index',
+  'interviews/[itemId]/prep',
   '(tabs)/more/index',
   '(tabs)/more/agents/index',
   '(tabs)/more/answers/index',

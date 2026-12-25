@@ -13,6 +13,8 @@ export interface ItemControls {
   readonly disabled: boolean;
   readonly pending: boolean;
   readonly run: (action: QueueAction) => void;
+  /** Opens the prep pack; absent where the screen has no router (tests). */
+  readonly openPrep?: (itemId: string) => void;
 }
 
 /** The sentence about the scheduling link, in web's words. */
@@ -47,6 +49,67 @@ function Facts({ item, now }: { readonly item: InterviewItem; readonly now: Date
   );
 }
 
+function PrepLink({
+  item,
+  openPrep,
+}: {
+  readonly item: InterviewItem;
+  readonly openPrep: ItemControls['openPrep'];
+}) {
+  if (openPrep === undefined || item.applicationId === null) return null;
+  return (
+    <Button
+      variant="secondary"
+      testID={`interview-prep-${item.id}`}
+      onPress={() => {
+        openPrep(item.id);
+      }}
+    >
+      Open prep pack
+    </Button>
+  );
+}
+
+function EndButtons({
+  item,
+  bucket,
+  controls,
+}: {
+  readonly item: InterviewItem;
+  readonly bucket: QueueBucket;
+  readonly controls: ItemControls;
+}) {
+  const { disabled, pending, run } = controls;
+  return (
+    <View style={{ gap: 8 }}>
+      {bucket === 'follow_up' ? (
+        <Button
+          variant="secondary"
+          testID={`interview-thanks-${item.id}`}
+          pending={pending}
+          disabled={disabled}
+          onPress={() => {
+            run({ kind: 'thank_you', id: item.id });
+          }}
+        >
+          I sent my thank-you note
+        </Button>
+      ) : null}
+      <Button
+        variant="ghost"
+        testID={`interview-dismiss-${item.id}`}
+        pending={pending}
+        disabled={disabled}
+        onPress={() => {
+          run({ kind: 'dismiss', id: item.id });
+        }}
+      >
+        Remove from queue
+      </Button>
+    </View>
+  );
+}
+
 export function QueueItem({
   item,
   bucket,
@@ -58,12 +121,13 @@ export function QueueItem({
   readonly now: Date;
   readonly controls: ItemControls;
 }) {
-  const { disabled, pending, run } = controls;
+  const { disabled, pending, run, openPrep } = controls;
   const url = item.schedulingUrl;
   return (
     <Card testID={`interview-${item.id}`}>
       <Stack gap="2">
         <Facts item={item} now={now} />
+        <PrepLink item={item} openPrep={openPrep} />
         {url === null ? null : (
           <Button
             variant="secondary"
@@ -83,32 +147,7 @@ export function QueueItem({
             }}
           />
         ) : null}
-        <View style={{ gap: 8 }}>
-          {bucket === 'follow_up' ? (
-            <Button
-              variant="secondary"
-              testID={`interview-thanks-${item.id}`}
-              pending={pending}
-              disabled={disabled}
-              onPress={() => {
-                run({ kind: 'thank_you', id: item.id });
-              }}
-            >
-              I sent my thank-you note
-            </Button>
-          ) : null}
-          <Button
-            variant="ghost"
-            testID={`interview-dismiss-${item.id}`}
-            pending={pending}
-            disabled={disabled}
-            onPress={() => {
-              run({ kind: 'dismiss', id: item.id });
-            }}
-          >
-            Remove from queue
-          </Button>
-        </View>
+        <EndButtons item={item} bucket={bucket} controls={controls} />
       </Stack>
     </Card>
   );

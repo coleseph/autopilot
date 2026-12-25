@@ -14,5 +14,9 @@
   "Interview queue": {
     "screen": "apps/mobile/src/interviews/queue-screen.tsx",
     "test": "apps/mobile/src/interviews/queue.test.tsx"
+  },
+  "Prep pack and stories": {
+    "screen": "apps/mobile/src/interviews/prep-screen.tsx",
+    "test": "apps/mobile/src/interviews/prep.test.tsx"
   }
 }
