@@ -236,6 +236,15 @@ export default defineConfig(
     },
   },
   {
+    // The Babel config and its console-strip plugin (T-911 R12) are CommonJS that Babel loads as is.
+    files: ['apps/mobile/babel.config.js', 'apps/mobile/plugins/*.js'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: { module: 'writable', require: 'readonly' },
+    },
+  },
+  {
     // The wrappers themselves, and their tests, which stand in for the native modules.
     files: ['apps/mobile/src/security/**'],
     rules: { 'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS, RAW_DB] }] },
