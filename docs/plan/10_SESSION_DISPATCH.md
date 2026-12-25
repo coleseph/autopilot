@@ -10,7 +10,7 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 
 | Round | Items (parallel) | Opus 5.5 | design→impl | Sonnet 5.5 | Decisions that must be answered first |
 |---|---|---|---|---|---|
-| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819 | 7 | 5 | 20 | D-21, D-23, D-24 |
+| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819, T-820 | 8 | 5 | 20 | D-21, D-23, D-24 |
 | 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730, T-810, T-816, T-817 | 6 | 6 | 11 | — |
 | 3 | T-102, T-105, T-110, T-111, T-201, T-705, T-708, T-717, T-718 | 1 | 5 | 3 | — |
 | 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732 | 4 | 3 | 2 | — |
@@ -25,7 +25,7 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 | 13 | T-510, T-601, T-603 | 1 | 1 | 1 | — |
 | 14 | T-602 | 0 | 1 | 0 | — |
 
-Peak parallelism is round 1 with 32 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
+Peak parallelism is round 1 with 33 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
 
 ## 2. Round detail
 
@@ -66,6 +66,7 @@ Peak parallelism is round 1 with 32 items. Sizing the runner pool at 6–8 concu
 | T-815 | Previous release runs on the new schema | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | — | `tools/deploy` | — |
 | T-818 | Lint warning budget and the largest files | Sonnet 5.5 | M | — | `eslint.config` | — |
 | T-819 | Documentation and tooling drift | Sonnet 5.5 | S | — | `docs/plan` | — |
+| T-820 | The database keeps an agent draft as it was approved | Opus 5.5 | S | — | `packages/db` | — |
 
 ### Round 2
 
@@ -313,6 +314,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `packages/core/scoring` | T-309 |
 | `packages/core/state-machine` | T-107 |
 | `packages/crypto` | T-104 |
+| `packages/db` | T-820 |
 | `packages/db/discovery` | T-706 |
 | `packages/db/indexes` | T-715 |
 | `packages/db/match-repo` | T-705 |
