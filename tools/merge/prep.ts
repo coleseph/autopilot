@@ -18,12 +18,16 @@ import { Journal, planMigrations, renameTags } from './renumber.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
 const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
+// Not generated any more (the matrix is built in CI), but still listed: open branches carry the old
+// committed matrix, and on a conflict prep gives them main's copy.
+const TRACE = 'docs/plan/16_TRACEABILITY.md';
 export const LOCKFILE = 'pnpm-lock.yaml';
 const MAIN = 'origin/main';
 
 const isSnapshot = (p: string): boolean =>
   /^packages\/db\/migrations\/meta\/\d+_snapshot\.json$/u.test(p);
-export const isGenerated = (p: string): boolean => p === JOURNAL || p === LOCKFILE || isSnapshot(p);
+export const isGenerated = (p: string): boolean =>
+  p === JOURNAL || p === TRACE || p === LOCKFILE || isSnapshot(p);
 
 const run = (cmd: string, args: readonly string[], cwd = '.'): void => {
   execFileSync(cmd, [...args], { cwd, stdio: 'inherit' });
