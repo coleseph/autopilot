@@ -41,14 +41,20 @@ docs/plan/mobile/02_DECISIONS.md under "Steps only cole can do".
    - enable the Google Play Android Developer API;
    - in Play Console, Users and permissions, invite the service account's email with the "Release
      manager" permissions for this app only.
-6. **Environments.** GitHub, Settings, Environments. Create both `mobile-release` and
-   `mobile-promote`, each with:
+6. **Environments.** GitHub, Settings, Environments. Create `mobile-release`, `mobile-promote`,
+   `mobile-release-dev` and `mobile-release-prod`, each with:
    - Required reviewers: cole (and one more maintainer when there is one). Prevent self-review.
    - "Allow administrators to bypass configured protection rules": off.
    - Deployment branches and tags: "Selected branches and tags", with one rule, of type **tag**, named
      `mobile-v*`. Nothing else.
      Both workflows check these settings with `tools/ci/mobile-env-check.sh` before any job that
-     reads a secret, and refuse to go on if one is missing.
+     reads a secret or assumes a role, and refuse to go on if one is missing.
+     `mobile-release-dev` and `mobile-release-prod` hold no secrets. Only the `upload-symbols` job uses
+     them, one per AWS account (T-936 D7). Its OIDC token can assume only that account's
+     `autopilot-<env>-mobile-symbols` role, which may only put under `symbols/` in
+     `autopilot-<env>-mobile-symbols-<account>`. The role and bucket come from the infra deploy
+     (docs/runbooks/infra.md); the role's trust names this workflow, a `mobile-v*` tag and exactly
+     this environment.
 7. **Secrets**, set on the environment, never on the repository:
    - `mobile-release`: `ANDROID_UPLOAD_KEYSTORE_B64` (`base64 -w0 upload.jks`),
      `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `IOS_DIST_CERT_P12_B64`, `IOS_DIST_CERT_PASSWORD`,
@@ -65,6 +71,9 @@ docs/plan/mobile/02_DECISIONS.md under "Steps only cole can do".
      app record).
    - `MOBILE_IOS_DIST_CERT_PEM`: the distribution certificate's public half, for the expiry check:
      `openssl pkcs12 -in dist.p12 -clcerts -nokeys | openssl x509`.
+   - On each of `mobile-release-dev` and `mobile-release-prod` (environment variables, not
+     repository ones): `MOBILE_SYMBOLS_AWS_ACCOUNT` (that environment's 12-digit AWS account id)
+     and `MOBILE_SYMBOLS_AWS_REGION` (its region, for example `us-east-1`).
 9. **Tag ruleset (D1).** Settings, Rules, Rulesets, New tag ruleset: enforcement active, target tags
    matching `mobile-v*`, rules "Restrict creations", "Restrict updates", "Restrict deletions" and
    "Block force pushes". Add the Repository admin role to the bypass list so that cole can create
@@ -152,3 +161,22 @@ record the incident (docs/runbooks/incident-response.md).
   run the workflow by hand to confirm, and close the issue.
 - The Android upload key (25 years) and App Store Connect API keys do not expire. The Play access
   token lives 10 to 15 minutes and is made fresh on each run.
+
+## Native locks
+
+The generated `ios/` and `android/` projects are never committed (Expo CNG), so their dependency
+locks live in `apps/mobile/native/`: `Podfile.lock` and Gradle's `verification-metadata.xml`
+(SHA-256 of every Maven artifact and Gradle plugin). The store build copies them in
+(`tools/ci/mobile-native-locks.sh apply`), runs `pod install --deployment`, and lets Gradle verify
+every download. Anything not in the locks fails the build.
+
+When a PR changes the app's dependencies, the `mobile-native-locks` workflow runs on it, resolves
+both platforms from scratch and fails if the result differs from the committed locks. Gradle writes only what a run downloaded, so an Android resolve that pins nothing new (no new artifact, no changed hash) is not drift. To refresh:
+
+1. Read the diff of the new locks in the run's artifacts. A new pod or Maven artifact should match a
+   dependency change in the same PR.
+2. `gh run download <run id> -p 'native-locks-*' -D /tmp/locks && cp /tmp/locks/*/* apps/mobile/native/`
+3. Commit both files in the same PR. They are reviewed like code.
+
+The workflow can also be dispatched by hand on any branch to refresh the locks without a dependency
+change, for example to pick up a CocoaPods CDN fix.

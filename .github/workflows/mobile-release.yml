@@ -55,6 +55,11 @@ jobs:
         with:
           pattern: '*-unsigned'
           path: unsigned
+      # The symbols bundles are attested too, so upload-symbols can check them before any put.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: 'symbols-*'
+          path: symbols
       - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: unsigned
@@ -68,7 +73,7 @@ jobs:
           sbom-path: sbom.cdx.json
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: 'unsigned/*/*.aab, unsigned/*/*.xcarchive.zip'
+          subject-path: 'unsigned/*/*.aab, unsigned/*/*.xcarchive.zip, symbols/*/*.tar.gz'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
@@ -76,10 +81,11 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # D5/D6: signing runs no project code. These are the only jobs that name an environment, so the
-  # only ones that can see a secret. `mobile-release` has cole as required reviewer and allows only
-  # mobile-v* tags (cole's checklist, docs/runbooks/mobile-release.md). Each job first proves that
-  # the bytes it signs are the attested unsigned build of this tag.
+  # D5/D6: signing installs no packages and runs only tools/mobile-release from the tag. These and
+  # upload-symbols are the only jobs that name an environment, and only these two read a secret.
+  # `mobile-release` has cole as required reviewer and allows only mobile-v* tags (cole's
+  # checklist, docs/runbooks/mobile-release.md). Each job first proves that the bytes it signs are
+  # the attested unsigned build of this tag.
   sign-upload-android:
     name: sign the Android bundle and upload it to internal testing
     needs: [build, attest]
@@ -274,6 +280,84 @@ jobs:
           path: signed/ios-signed.sha256
           if-no-files-found: error
           retention-days: 90
+
+  # T-936 D7: the symbols go to the private bucket of each AWS account, in their own job and in
+  # their own environment, mobile-release-<env>: no signing or store secret is ever here. It holds
+  # no secret at all. The job's OIDC token assumes only autopilot-<env>-mobile-symbols, whose trust
+  # names this workflow, a mobile-v* tag and exactly this environment, and which may only put under
+  # symbols/. Nothing is put until each bundle is shown to be the attested build of this tag.
+  upload-symbols:
+    name: upload the symbols to ${{ matrix.env }}
+    needs: [build, attest]
+    if: ${{ github.event_name == 'push' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [dev, prod]
+    environment: mobile-release-${{ matrix.env }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    env:
+      TAG: ${{ github.ref_name }}
+      SHA: ${{ github.sha }}
+      REPO: ${{ github.repository }}
+      ENV_NAME: ${{ matrix.env }}
+      AWS_ACCOUNT: ${{ vars.MOBILE_SYMBOLS_AWS_ACCOUNT }}
+      AWS_REGION: ${{ vars.MOBILE_SYMBOLS_AWS_REGION }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            api.github.com:443 github.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 productionresultssa0.blob.core.windows.net:443 tuf-repo-cdn.sigstore.dev:443 sts.amazonaws.com:443 sts.${{ vars.MOBILE_SYMBOLS_AWS_REGION }}.amazonaws.com:443 s3.${{ vars.MOBILE_SYMBOLS_AWS_REGION }}.amazonaws.com:443 autopilot-${{ matrix.env }}-mobile-symbols-${{ vars.MOBILE_SYMBOLS_AWS_ACCOUNT }}.s3.${{ vars.MOBILE_SYMBOLS_AWS_REGION }}.amazonaws.com:443
+      # Only the two check scripts, no package install: no project code runs where the role is.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci
+          sparse-checkout-cone-mode: true
+      - name: The environment is protected and set
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # GitHub creates a missing environment with no protection on first use (D1, D6).
+          bash tools/ci/mobile-env-check.sh "mobile-release-$ENV_NAME"
+          [[ "$AWS_ACCOUNT" =~ ^[0-9]{12}$ ]] || { echo "set MOBILE_SYMBOLS_AWS_ACCOUNT in mobile-release-$ENV_NAME" >&2; exit 1; }
+          [[ "$AWS_REGION" =~ ^[a-z]{2}(-[a-z]+)+-[0-9]$ ]] || { echo "set MOBILE_SYMBOLS_AWS_REGION in mobile-release-$ENV_NAME" >&2; exit 1; }
+          # The build id the app reports, as the build computed it: exactly 12 lowercase hex.
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "unexpected sha $SHA" >&2; exit 1; }
+          echo "BUILD_ID=${SHA:0:12}" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: 'symbols-*'
+          path: in
+      - name: Each bundle is the attested build of this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for p in android ios; do
+            gh attestation verify "in/symbols-$p-$BUILD_ID/symbols-$p-$BUILD_ID.tar.gz" --repo "$REPO" \
+              --signer-workflow "$REPO/.github/workflows/mobile-release.yml" \
+              --source-ref "refs/tags/$TAG" --deny-self-hosted-runners
+          done
+      - name: Check and unpack the bundles
+        run: bash tools/ci/mobile-symbols-stage.sh in "$BUILD_ID" staged
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.MOBILE_SYMBOLS_AWS_ACCOUNT }}:role/autopilot-${{ matrix.env }}-mobile-symbols
+          role-session-name: mobile-symbols-${{ github.run_id }}
+          aws-region: ${{ vars.MOBILE_SYMBOLS_AWS_REGION }}
+          role-duration-seconds: 900
+      - name: Put the symbols under symbols/<buildId>/
+        run: |
+          # The role may only put: a multipart upload would need kms:Decrypt, so each file is one PUT.
+          aws configure set default.s3.multipart_threshold 5GB
+          aws s3 cp staged/ "s3://autopilot-$ENV_NAME-mobile-symbols-$AWS_ACCOUNT/symbols/$BUILD_ID/" \
+            --recursive --only-show-errors --no-progress
 
   # D9: the GitHub release records both signed hashes; mobile-promote.yml checks the store's
   # build against this record. No secret, no environment.

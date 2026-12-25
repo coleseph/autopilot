@@ -40,6 +40,11 @@ export function nextRelease(
   if (step === 'start') {
     if (current?.versionCodes.includes(versionCode) === true)
       throw new PlayError(`version code ${versionCode} is already in production`);
+    // Play would replace a rollout in progress without a word; a halted one is replaced by its fix.
+    if (current?.status === 'inProgress')
+      throw new PlayError(
+        `version code ${current.versionCodes.join(', ')} is still rolling out; complete or halt it first`,
+      );
     return { versionCodes: [versionCode], status: 'inProgress', userFraction: 0.01 };
   }
   if (current?.versionCodes.includes(versionCode) !== true)
