@@ -69,6 +69,8 @@ export const METRIC_ATTRIBUTES = Object.freeze({
   ),
   /** T-718 §4: the API latency SLO class; `standard` is every route outside the llm and upload classes. */
   latency_class: oneOf(['standard', 'llm']),
+  /** T-817: what the web server was doing when a request failed. */
+  web_kind: oneOf(['render', 'action', 'route', 'proxy'], 'other'),
 } satisfies Record<string, Domain>);
 export type MetricAttribute = keyof typeof METRIC_ATTRIBUTES;
 

@@ -34,6 +34,8 @@ export const ALLOWED_IMPORTS: readonly string[] = [
   '@autopilot/contracts',
   '@autopilot/core',
   '@autopilot/observability/redact',
+  // T-817: the logger, the instruments and the EMF start-up, without the database client.
+  '@autopilot/observability/web',
   '@autopilot/ui',
   /** T-802: only `lib/client-assertion.ts` signs the visitor address with an HMAC (checked below). */
   'node:crypto',

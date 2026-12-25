@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 33 | 6 | 35 |
-| all | 395 | 57 | 6 | 332 |
+| 8 | 74 | 34 | 6 | 34 |
+| all | 395 | 58 | 6 | 331 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -1014,9 +1014,9 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-815 AC 1 | A PR that drops or renames a column the previous release still reads fails the compatibility job | `tools/deploy/compat.int.test.ts` T-815 AC 1: dropping a column the previous release reads fails<br>`tools/deploy/compat.int.test.ts` T-815 AC 1: renaming a column fails<br>`tools/deploy/compat.test.ts` the contract check > T-815 AC 1: an undeclared drop fails and the report says what to do |
-| T-815 AC 2 | A contract migration passes only when it names the release that stopped using the object and that release is deployed | `tools/deploy/compat.int.test.ts` T-815 AC 2: a declaration that matches nothing fails<br>`tools/deploy/compat.int.test.ts` T-815 AC 2: a declared drop passes only when its release is an ancestor of every target<br>`tools/deploy/compat.test.ts` the contract check > T-815 AC 2: a declaration passes only when its release is an ancestor of every target<br>and 1 more |
-| T-815 AC 3 | The rehearsal runs nightly and on PRs that touch migrations | `tools/deploy/compat-workflow.test.ts` the compatibility workflow (T-815) > T-815 AC 3: the rehearsal runs nightly and on PRs that touch migrations |
+| T-815 AC 1 | A PR that drops or renames a column the previous release still reads fails the compatibility job | **untraced** |
+| T-815 AC 2 | A contract migration passes only when it names the release that stopped using the object and that release is deployed | **untraced** |
+| T-815 AC 3 | The rehearsal runs nightly and on PRs that touch migrations | **untraced** |
 
 ## T-816 Mutation testing on the invariant carriers (wave 8)
 
@@ -1030,10 +1030,10 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-817 AC 1 | A thrown server error produces one structured log line with digest and trace id and no S2 or S3 value (test with a planted secret in the er… | **untraced** |
-| T-817 AC 2 | The digest a user sees finds that line | **untraced** |
-| T-817 AC 3 | Web 5xx and error-rate alarms exist in infra and are covered by the alarm tests | **untraced** |
-| T-817 AC 4 | No raw console output from the web server in a production build (test) | **untraced** |
+| T-817 AC 1 | A thrown server error produces one structured log line with digest and trace id and no S2 or S3 value (test with a planted secret in the er… | `apps/web/e2e/observability.test.ts` one trace id per request > T-817 AC 1: the error line and the API call of the same request share one trace id…<br>`apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 1 and 2: a thrown error is one structured line with a digest a…<br>`apps/web/src/lib/request-error.test.ts` onRequestError line (T-817) > T-817 AC 1: keeps the caller trace id, an API error code (never its message) an…<br>and 4 more |
+| T-817 AC 2 | The digest a user sees finds that line | `apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 1 and 2: a thrown error is one structured line with a digest a… |
+| T-817 AC 3 | Web 5xx and error-rate alarms exist in infra and are covered by the alarm tests | `infra/test/slo-alarms.test.ts` T-718 SLO alarms and dashboard > T-817 AC 3: has the web error-rate alarm on errors over requests, quiet peri… |
+| T-817 AC 4 | No raw console output from the web server in a production build (test) | `apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 4: every line the server writes after it starts is structured<br>`apps/web/src/lib/request-error.test.ts` console output (T-817) > T-817 AC 4: console calls become structured lines without their text |
 
 ## T-818 Lint warning budget and the largest files (wave 8)
 
