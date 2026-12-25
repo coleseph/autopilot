@@ -54,7 +54,7 @@ run('journey 2: browsing stays signed in; sign-in limits are per address (T-810)
     expect((await api.auth.me({})).userId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('2. 30 page loads and 10 actions inside a minute, and still signed in', async () => {
+  it('2. 30 page loads and 10 actions inside a minute, and still signed in (T-810 AC 4)', async () => {
     if (me === undefined || api === undefined) throw new Error('step 1 did not run');
     const t0 = Date.now();
     const pages: string[] = [];
@@ -78,7 +78,7 @@ run('journey 2: browsing stays signed in; sign-in limits are per address (T-810)
     expect(landing(await webGet(me, '/'))).toBe('ok');
   });
 
-  it('3. one address spends its sign-in limit; another address is not affected', async () => {
+  it('3. one address spends its sign-in limit; another address is not affected (T-810 AC 4)', async () => {
     const busy = visitor('203.0.113.40');
     const starts: string[] = [];
     for (let i = 0; i < AUTH_LIMIT_PER_MINUTE + 1; i++) starts.push(await startSignIn(busy));
@@ -93,7 +93,7 @@ run('journey 2: browsing stays signed in; sign-in limits are per address (T-810)
     if (me !== undefined) expect(landing(await webGet(me, '/'))).toBe('ok');
   });
 
-  it('4. no process left loopback and no S3 field reached a log', async () => {
+  it('4. no process left loopback and no S3 field reached a log (T-810 AC 1, 3)', async () => {
     if (sys === undefined) throw new Error('setup did not run');
     const { egress, s3 } = await sys.finish();
     expect(egress.missing, 'every process printed the egress guard exit line').toEqual([]);
