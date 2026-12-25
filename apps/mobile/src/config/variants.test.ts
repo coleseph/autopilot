@@ -132,4 +132,15 @@ describe('build variants (T-903)', () => {
       resolveVariant({ APP_VARIANT: 'prod', API_ORIGIN: 'http://10.0.2.2:4310' }),
     ).toThrow(/https/u);
   });
+
+  it('T-908: a prod or staging build refuses the fake-API flag; dev and e2e accept it', () => {
+    const https = { API_ORIGIN: 'https://api.example.com', WEB_ORIGIN: 'https://app.example.com' };
+    for (const variant of ['prod', 'staging']) {
+      expect(() =>
+        resolveVariant({ ...https, APP_VARIANT: variant, EXPO_PUBLIC_FAKE_API: '1' }),
+      ).toThrow(/fake API/u);
+    }
+    expect(resolveVariant({ APP_VARIANT: 'dev', EXPO_PUBLIC_FAKE_API: '1' }).variant).toBe('dev');
+    expect(resolveVariant({ ...https, APP_VARIANT: 'prod' }).variant).toBe('prod');
+  });
 });

@@ -106,6 +106,10 @@ function originFor(
  */
 export function resolveVariant(env: Readonly<Record<string, string | undefined>>): VariantConfig {
   const variant = parseVariant(env['APP_VARIANT']);
+  if (env['EXPO_PUBLIC_FAKE_API'] === '1' && (variant === 'prod' || variant === 'staging'))
+    throw new VariantConfigError(
+      `EXPO_PUBLIC_FAKE_API=1 would put the fake API's credential in a ${variant} build`,
+    );
   const apiOrigin = originFor(variant, env, 'API_ORIGIN', DEV_DEFAULT_API_ORIGIN);
   const webOrigin = originFor(variant, env, 'WEB_ORIGIN', DEV_DEFAULT_WEB_ORIGIN);
   const appId = `${APP_ID_BASE}${SUFFIX[variant]}`;
