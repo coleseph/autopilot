@@ -1,4 +1,4 @@
-/** T-908 AC 3 (layer L1): the guard lets loopback through and refuses anything else, recorded. */
+/** T-908 criterion 3 (layer L1): the guard lets loopback through and refuses anything else, recorded. */
 import { hostOf, installEgressGuard, isLoopbackHost, type EgressTarget } from './egress';
 
 function target(): EgressTarget & { calls: string[] } {
@@ -25,7 +25,7 @@ function target(): EgressTarget & { calls: string[] } {
   };
 }
 
-describe('egress guard (T-908 AC 3)', () => {
+describe('egress guard (T-908 criterion 3)', () => {
   it('knows loopback hosts', () => {
     for (const h of ['127.0.0.1', '127.9.9.9', 'localhost', '::1', '[::1]'])
       expect(isLoopbackHost(h)).toBe(true);

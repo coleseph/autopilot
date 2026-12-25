@@ -1,5 +1,5 @@
 /**
- * T-908 AC 2: the fake API rejects a request or a fixture that breaks its contract. Every case
+ * T-908 criterion 2: the fake API rejects a request or a fixture that breaks its contract. Every case
  * here must produce a recorded violation and a failed assertion, so the harness is proved able to
  * fail before any screen relies on it.
  */
@@ -46,7 +46,7 @@ async function call(
   });
 }
 
-describe('the fake API serves the contract (T-908 AC 2)', () => {
+describe('the fake API serves the contract (T-908 criterion 2)', () => {
   it('answers a valid call from the scenario and records it with no violation', async () => {
     api.scenario('insights.basic');
     const res = await call('GET', '/v1/insights');
