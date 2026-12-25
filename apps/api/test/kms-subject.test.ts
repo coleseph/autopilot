@@ -106,13 +106,15 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     R('bound', 'the key was just fetched for the same userId'),
   'apps/api/src/notifications/service.ts::createNotificationsService>subscribePush>sealed::KeyManagementService.encrypt':
     R('principal', 'route passes uid(c); the context user is that id (dynamic test below)'),
+  'apps/api/src/notifications/service.ts::createNotificationsService>registerNativePush>sealed::KeyManagementService.encrypt':
+    R('principal', 'route passes uid(c); the context user is that id (dynamic test below)'),
   'apps/api/src/compose.ts::provisioningIdentities>createUser::UserKeyring.provision': R(
     'fresh',
     'the id of the user row this call just created (sign-in callback)',
   ),
-  'apps/workers/src/notify/push.ts::createPushTargetLoader>secret::KeyManagementService.decrypt': R(
+  'apps/workers/src/notify/push.ts::createPushTargetLoader>open::KeyManagementService.decrypt': R(
     'row',
-    'the subscription row’s own user id; the context must match the one sealed with',
+    'the loader’s user id and the subscription row’s own id (web secrets and native device tokens); the context must match the one sealed with',
   ),
   'apps/workers/src/privacy/export.ts::collectFiles>data::UserKey.decrypt': R(
     'bound',
@@ -291,5 +293,23 @@ describe('CO-19: recording KMS sees the subject in every context', () => {
       })
       .catch(() => undefined);
     expect(kms.calls.map((c) => c.context['user_id'])).toEqual([USER]);
+  });
+
+  it('registerNativePush: the sealed device token is bound to the registering user (T-934)', async () => {
+    const kms = new LocalKms();
+    const svc = createNotificationsService({
+      db: { withUserTx: () => Promise.reject(new Error('stop after KMS')) },
+      kms,
+      notifyKeyId: kms.createKey(),
+      notifyHmacKeys: [{ version: 1, key: new Uint8Array(32).fill(1) }],
+    } as never);
+    await svc
+      .registerNativePush(USER, '018f0000-0000-7000-8000-000000000009', {
+        provider: 'fcm',
+        token: `fcm:${'Z'.repeat(120)}`,
+      })
+      .catch(() => undefined);
+    expect(kms.calls.map((c) => c.context['user_id'])).toEqual([USER]);
+    expect(kms.calls.map((c) => c.context['purpose'])).toEqual(['push']);
   });
 });

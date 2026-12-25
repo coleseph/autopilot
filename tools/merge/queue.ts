@@ -134,7 +134,8 @@ export interface Facts {
   readonly rejected: boolean;
 }
 
-export type SlowTests = 'missing' | train.TestResult;
+/** `retry`: they failed, but only once. */
+export type SlowTests = 'missing' | 'retry' | train.TestResult;
 
 export type Decision =
   /** Ready: it lands now, or in a train when main moved under it. */
@@ -186,6 +187,8 @@ export function decide(f: Facts): Decision {
     };
   if (f.slow === 'missing' || f.slow === 'cancelled')
     return { do: 'slow', why: 'starting its slow tests' };
+  if (f.slow === 'retry')
+    return { do: 'slow', why: 'its slow tests failed, running the failed ones once more' };
   if (f.slow === 'pending') return { do: 'wait', why: 'its slow tests are running' };
   if (f.slow === 'failure')
     return { do: 'tell', why: 'the slow tests (workflow `slow`) failed. Fix it and push.' };
@@ -239,11 +242,17 @@ const SLOW = '.github/workflows/slow.yml';
 function slowTests(sha: string): SlowTests | 'docs' | 'train' {
   if (changedBy(sha).every((f) => areaOf(f) === 'docs')) return 'docs';
   if (git(['ls-tree', '--name-only', sha, '--', SLOW]) === '') return 'train';
+  if (train.failedOnce('slow.yml', sha) !== undefined) return 'retry';
   return train.resultOf('slow.yml', sha) ?? 'missing';
 }
 
 /** The image builds go along. They are shown on the pull request but do not hold it (images.yml). */
 function startSlowTests(p: github.Pull): void {
+  const again = train.failedOnce('slow.yml', p.head.sha);
+  if (again !== undefined) {
+    github.rerun(again);
+    return;
+  }
   github.dispatch('slow.yml', p.head.ref);
   if (changedBy(p.head.sha).some((f) => /^(apps|packages)\//u.test(f)))
     github.dispatch('images.yml', p.head.ref);
