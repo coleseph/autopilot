@@ -18,13 +18,13 @@ const code = async (p: Promise<void>) => {
 const NONE: MobileMinVersions = { ios: null, android: null };
 
 describe('mobile version gate (T-914)', () => {
-  it('T-914, AC 1: lets everything through while no minimum is set', async () => {
+  it('T-914 AC 1: lets everything through while no minimum is set', async () => {
     const gate = createMobileVersionGate(() => Promise.resolve(NONE));
     expect(await code(gate.check(h()))).toBe('ok');
     expect(await code(gate.check(h('ios', '0.0.1')))).toBe('ok');
   });
 
-  it('T-914, AC 1, 2: refuses a build below its platform minimum, a missing version and a malformed one', async () => {
+  it('T-914 AC 1, 2: refuses a build below its platform minimum, a missing version and a malformed one', async () => {
     const gate = createMobileVersionGate(() => Promise.resolve({ ios: '1.4.0', android: null }));
     expect(await code(gate.check(h('ios', '1.3.9')))).toBe('upgrade_required');
     expect(await code(gate.check(h('ios', '1.4')))).toBe('ok'); // 1.4 == 1.4.0
@@ -36,7 +36,7 @@ describe('mobile version gate (T-914)', () => {
     );
   });
 
-  it('T-914, AC 1: the minimum is per platform', async () => {
+  it('T-914 AC 1: the minimum is per platform', async () => {
     const gate = createMobileVersionGate(() => Promise.resolve({ ios: '2.0.0', android: '1.0.0' }));
     expect(await code(gate.check(h('android', '1.0.0')))).toBe('ok');
     expect(await code(gate.check(h('ios', '1.0.0')))).toBe('upgrade_required');
@@ -44,14 +44,14 @@ describe('mobile version gate (T-914)', () => {
     expect(await code(onlyIos.check(h('android', '0.1.0')))).toBe('ok');
   });
 
-  it('T-914, AC 2: once a minimum is set, a call naming no known platform is refused', async () => {
+  it('T-914 AC 2: once a minimum is set, a call naming no known platform is refused', async () => {
     const gate = createMobileVersionGate(() => Promise.resolve({ ios: null, android: '1.0.0' }));
     expect(await code(gate.check(h(undefined, '9.9.9')))).toBe('upgrade_required');
     expect(await code(gate.check(h('windows', '9.9.9')))).toBe('upgrade_required');
     expect(await code(gate.check(h('ios', '0.0.1')))).toBe('ok'); // iOS has no minimum
   });
 
-  it('T-914, AC 1: reads the minimums through a short cache', async () => {
+  it('T-914 AC 1: reads the minimums through a short cache', async () => {
     let t = 0;
     let mins: MobileMinVersions = NONE;
     let loads = 0;

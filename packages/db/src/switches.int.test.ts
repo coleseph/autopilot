@@ -243,7 +243,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
     await expect(readMin()).rejects.toThrow('bad extension.min_version');
   });
 
-  it('T-914, AC 3: stores the minimum phone version per platform, only through the definer function', async () => {
+  it('T-914 AC 3: stores the minimum phone version per platform, only through the definer function', async () => {
     const set = (platform: 'ios' | 'android', version: string | null) =>
       withOpsTx(odb, ops, (tx) =>
         setMobileMinVersion(tx, {

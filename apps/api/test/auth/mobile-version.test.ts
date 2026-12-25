@@ -15,7 +15,7 @@ const app = (platform: string, version: string) => ({
 });
 
 describe('minimum phone-app version (T-914)', () => {
-  it('T-914, AC 1, 2: refuses API calls, refresh and pairing from builds below the minimum', async () => {
+  it('T-914 AC 1, 2: refuses API calls, refresh and pairing from builds below the minimum', async () => {
     let mins: MobileMinVersions = { ios: null, android: null };
     const stack = await makeStack(
       {},
