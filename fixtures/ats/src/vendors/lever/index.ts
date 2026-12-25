@@ -32,6 +32,14 @@ const chrome: Chrome = {
     '<textarea name="h-captcha-response" hidden></textarea></div>',
   captchaChallenge: () =>
     '<div class="h-captcha"><iframe title="Main content of the hCaptcha challenge" data-hcaptcha-widget-id="fixture" src="about:blank" width="400" height="600"></iframe></div><p role="alert">Please verify you are human.</p>',
+  passiveCheck: () =>
+    '<div class="h-captcha" data-sitekey="fixture-sitekey" data-size="invisible">' +
+    '<iframe title="Widget containing checkbox for hCaptcha security challenge" data-hcaptcha-widget-id="fixture" src="about:blank" style="display:none"></iframe>' +
+    '<textarea name="h-captcha-response" hidden></textarea><textarea name="g-recaptcha-response" hidden></textarea></div>' +
+    '<div style="visibility:hidden;position:absolute;top:-10000px"><iframe title="Main content of the hCaptcha challenge" src="about:blank"></iframe></div>',
+  visibleCheck: () =>
+    '<div class="h-captcha" data-sitekey="fixture-sitekey"><iframe title="Widget containing checkbox for hCaptcha security challenge" data-hcaptcha-widget-id="fixture" src="about:blank" width="303" height="78"></iframe>' +
+    '<textarea name="h-captcha-response" hidden></textarea></div>',
   emailCodeStep: () =>
     '<div class="application-verification"><h2>Check your email</h2><p>We sent a verification code to your email address. Enter the code to submit your application.</p>' +
     '<label for="security-code">Verification code</label><input id="security-code" name="security_code" type="text" maxlength="8" autocomplete="one-time-code"></div>',

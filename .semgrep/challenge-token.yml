@@ -1,0 +1,31 @@
+rules:
+  - id: autopilot.challenge-token
+    message: >-
+      Never read, set, wait on or replay a bot check's token, and never call a check vendor's
+      script (T-954, ADR-0034, AB-08). A check is detected by name only, in
+      packages/ats-core/src/dom; a page with a check is handled through SubmitGate.
+    severity: ERROR
+    languages: [typescript, javascript]
+    paths:
+      exclude:
+        # The detector names the fields; the snapshot skips their values; the fixture sites
+        # render them; and the tests that prove all three build pages with them.
+        - packages/ats-core/src/dom/challenges.ts
+        - packages/ats-core/src/dom/snapshot.ts
+        - packages/ats-core/src/dom/challenges.test.ts
+        - packages/ats-core/src/dom/challenges.class.test.ts
+        - packages/ats-core/src/run/submit.passive.test.ts
+        - packages/ats-adapters/src/passive-checks.e2e.test.ts
+        - fixtures/ats/src/vendors/**
+    pattern-either:
+      # The response field, by any of its names (a selector, a FormData key, an attribute).
+      - pattern-regex: (?i)\b(?:g-recaptcha|h-captcha|cf-turnstile)-response\b
+      # The vendors' page scripts: execute, getResponse, render, reset, ready and the rest.
+      - pattern: grecaptcha.$F(...)
+      - pattern: grecaptcha.enterprise.$F(...)
+      - pattern: hcaptcha.$F(...)
+      - pattern: turnstile.$F(...)
+      - pattern: window.grecaptcha
+      - pattern: window.hcaptcha
+      - pattern: window.turnstile
+      - pattern-regex: \b___grecaptcha_cfg\b

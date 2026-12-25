@@ -3,7 +3,19 @@ import { z } from 'zod';
 export const VENDORS = ['greenhouse', 'lever', 'ashby'] as const;
 export type Vendor = (typeof VENDORS)[number];
 
-export const CHALLENGES = ['none', 'captcha', 'email-code', 'login'] as const;
+/**
+ * `captcha` is an invisible check that turns into a puzzle on submit. T-954 adds two that only
+ * the `?challenge=` flag selects: `captcha-passive` (an invisible check that never asks anything,
+ * so the site accepts the post) and `captcha-visible` (a checkbox widget shown from the start).
+ */
+export const CHALLENGES = [
+  'none',
+  'captcha',
+  'email-code',
+  'login',
+  'captcha-passive',
+  'captcha-visible',
+] as const;
 export type Challenge = (typeof CHALLENGES)[number];
 
 export const FIELD_KINDS = [
