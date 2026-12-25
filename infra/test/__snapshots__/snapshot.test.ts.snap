@@ -246,11 +246,11 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
               "Condition": {
                 "StringEquals": {
                   "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                  "token.actions.githubusercontent.com:environment": "mobile-release",
+                  "token.actions.githubusercontent.com:environment": "mobile-release-dev",
                 },
                 "StringLike": {
                   "token.actions.githubusercontent.com:job_workflow_ref": "coleseph/autopilot/.github/workflows/mobile-release.yml@refs/tags/mobile-v*",
-                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:mobile-release:ref:refs/tags/mobile-v*",
+                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:mobile-release-dev:ref:refs/tags/mobile-v*",
                 },
               },
               "Effect": "Allow",
@@ -15234,11 +15234,11 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
               "Condition": {
                 "StringEquals": {
                   "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                  "token.actions.githubusercontent.com:environment": "mobile-release",
+                  "token.actions.githubusercontent.com:environment": "mobile-release-prod",
                 },
                 "StringLike": {
                   "token.actions.githubusercontent.com:job_workflow_ref": "coleseph/autopilot/.github/workflows/mobile-release.yml@refs/tags/mobile-v*",
-                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:mobile-release:ref:refs/tags/mobile-v*",
+                  "token.actions.githubusercontent.com:sub": "repo:coleseph/autopilot:environment:mobile-release-prod:ref:refs/tags/mobile-v*",
                 },
               },
               "Effect": "Allow",

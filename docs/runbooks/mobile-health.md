@@ -61,11 +61,18 @@ The `autopilot-<env>` dashboard has a "Phone app" row:
 The release workflow (T-939) uploads the Hermes source maps, the iOS dSYM and the Android R8
 mapping to that bucket. It uses its own role, `autopilot-<env>-mobile-symbols`, which may only put
 under `symbols/`. GitHub can assume that role only from the `mobile-release.yml` workflow, in the
-`mobile-release` environment, on a `mobile-v*` tag: the role trust checks `sub`, `environment` and
-`job_workflow_ref`. The bucket policy denies every other principal a put, an ACL change or a
-delete, and the main-branch deploy roles have no access to the bucket. The `mobile-release`
-environment's protection (only `mobile-v*` tags, and only admins may push them) is in
-`mobile-release.md`.
+`mobile-release-<env>` environment, on a `mobile-v*` tag: the role trust checks `sub`,
+`environment` and `job_workflow_ref`. The bucket policy denies every other principal a put, an ACL
+change or a delete, and the main-branch deploy roles have no access to the bucket.
+
+The upload runs in its own job, never in the signing jobs' `mobile-release` environment. Before any
+workflow step assumes the role (T-939):
+
+- `mobile-release-dev` and `mobile-release-prod` get the same protection as `mobile-release`
+  (cole as required reviewer, no admin bypass, `mobile-v*` tags only), on cole's checklist and
+  checked by `mobile-env-check.sh`, so a release fails closed if one is unprotected.
+- They hold no signing or store secrets.
+- The upload job's environment name is pinned in `mobile-release.test.ts`.
 
 The symbols are never GitHub Actions artifacts: the repository is public. The bucket keeps them
 400 days, longer than a release stays in the stores.

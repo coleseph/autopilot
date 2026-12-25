@@ -90,10 +90,10 @@ describe.each(['dev', 'prod'] as const)('%s mobile symbols', { timeout: 60_000 }
     expect(upload?.Properties.AssumeRolePolicyDocument.Statement[0]?.Condition).toEqual({
       StringEquals: {
         'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-        'token.actions.githubusercontent.com:environment': 'mobile-release',
+        'token.actions.githubusercontent.com:environment': `mobile-release-${env}`,
       },
       StringLike: {
-        'token.actions.githubusercontent.com:sub': symbolsUploadSubject(),
+        'token.actions.githubusercontent.com:sub': symbolsUploadSubject(env),
         'token.actions.githubusercontent.com:job_workflow_ref':
           'coleseph/autopilot/.github/workflows/mobile-release.yml@refs/tags/mobile-v*',
       },
@@ -105,8 +105,8 @@ describe.each(['dev', 'prod'] as const)('%s mobile symbols', { timeout: 60_000 }
     expect(JSON.stringify(deploy?.Properties.AssumeRolePolicyDocument)).not.toMatch(
       /mobile|refs\/tags/u,
     );
-    expect(symbolsUploadSubject()).toMatch(
-      /^repo:coleseph\/autopilot:environment:mobile-release:ref:refs\/tags\/mobile-v\*$/u,
+    expect(symbolsUploadSubject(env)).toMatch(
+      /^repo:coleseph\/autopilot:environment:mobile-release-(dev|prod):ref:refs\/tags\/mobile-v\*$/u,
     );
     const policies = Object.values(ci.findResources('AWS::IAM::Policy')) as {
       Properties: { Roles: { Ref: string }[]; PolicyDocument: { Statement: Statement[] } };
