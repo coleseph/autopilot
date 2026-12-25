@@ -12,6 +12,6 @@
     "types": ["jest", "node"],
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "app.config.ts", "jest.config.cjs", "**/*.d.ts"],
+  "include": ["src", "e2e", "app.config.ts", "jest.config.cjs", "**/*.d.ts"],
   "exclude": ["node_modules"]
 }

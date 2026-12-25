@@ -112,9 +112,9 @@ const REGISTRY: Record<string, { source: Source; why: string }> = {
     'fresh',
     'the id of the user row this call just created (sign-in callback)',
   ),
-  'apps/workers/src/notify/push.ts::createPushTargetLoader>secret::KeyManagementService.decrypt': R(
+  'apps/workers/src/notify/push.ts::createPushTargetLoader>open::KeyManagementService.decrypt': R(
     'row',
-    'the subscription row’s own user id; the context must match the one sealed with',
+    'the loader’s user id and the subscription row’s own id (web secrets and native device tokens); the context must match the one sealed with',
   ),
   'apps/workers/src/privacy/export.ts::collectFiles>data::UserKey.decrypt': R(
     'bound',

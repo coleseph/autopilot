@@ -4,7 +4,7 @@ import { isSessionReady } from '../session/ready';
 export default function Index() {
   return (
     <View style={styles.root}>
-      <Text accessibilityRole="header" style={styles.title}>
+      <Text accessibilityRole="header" testID="home-title" style={styles.title}>
         Autopilot
       </Text>
       {isSessionReady() ? (

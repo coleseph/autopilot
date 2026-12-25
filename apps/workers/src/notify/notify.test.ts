@@ -183,7 +183,7 @@ describe('message safety', () => {
     ).rejects.toBeInstanceOf(UnsafeMessageError);
     await expect(
       guardedPush(push).send(
-        { endpoint: 'https://push.test/x', p256dh: 'p', authSecret: 'a' },
+        { provider: 'webpush', endpoint: 'https://push.test/x', p256dh: 'p', authSecret: 'a' },
         { title: 't', body: 'a@b.test', link: '/x', idempotencyKey: 'k' },
       ),
     ).rejects.toBeInstanceOf(UnsafeMessageError);
