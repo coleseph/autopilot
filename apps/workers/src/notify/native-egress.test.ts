@@ -23,6 +23,12 @@ const SOURCES = [
 const HOSTNAME =
   /['"`](?:https?:\/\/)?((?:[a-z0-9-]+\.)+(?:com|net|org|io|dev|apple|google))[/'"`:]/gi;
 
+/** The only scope names the federation code uses; exact strings, so a real host can never hide inside one. */
+const OAUTH_SCOPES = [
+  'https://www.googleapis.com/auth/firebase.messaging',
+  'https://www.googleapis.com/auth/cloud-platform',
+];
+
 describe('native push egress (T-934)', () => {
   it('every hostname in the native sender sources is a pinned notify egress host', () => {
     const found = new Set<string>();
@@ -31,7 +37,7 @@ describe('native push egress (T-934)', () => {
       for (const line of src.split('\n')) {
         if (line.trim().startsWith('//') || line.trim().startsWith('*')) continue;
         // OAuth scope names look like URLs but are identifiers, never a request destination.
-        const code = line.replaceAll(/https:\/\/www\.googleapis\.com\/auth\/[a-z.-]+/g, '');
+        const code = OAUTH_SCOPES.reduce((l, scope) => l.split(scope).join(''), line);
         for (const m of code.matchAll(HOSTNAME))
           if (m[1] !== undefined) found.add(m[1].toLowerCase());
       }
