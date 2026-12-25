@@ -46,11 +46,6 @@
     "reason": "T-905 lands in parts (part 1 is #590, the contacts section); the part that proves this criterion names it in a test title and replaces this entry",
     "until": "2026-12-31"
   },
-  "T-910 AC 1": {
-    "kind": "later-part",
-    "reason": "T-910 lands in parts (part 1 is #612, the lost refresh response); the part that proves this criterion names it in a test title and replaces this entry",
-    "until": "2026-12-31"
-  },
   "T-910 AC 2": {
     "kind": "later-part",
     "reason": "T-910 lands in parts (part 1 is #612, the lost refresh response); the part that proves this criterion names it in a test title and replaces this entry",
@@ -62,11 +57,6 @@
     "until": "2026-12-31"
   },
   "T-910 AC 4": {
-    "kind": "later-part",
-    "reason": "T-910 lands in parts (part 1 is #612, the lost refresh response); the part that proves this criterion names it in a test title and replaces this entry",
-    "until": "2026-12-31"
-  },
-  "T-910 AC 5": {
     "kind": "later-part",
     "reason": "T-910 lands in parts (part 1 is #612, the lost refresh response); the part that proves this criterion names it in a test title and replaces this entry",
     "until": "2026-12-31"
