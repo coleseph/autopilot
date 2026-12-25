@@ -11,6 +11,7 @@ import {
   declarations,
   font,
   generate,
+  generateIcons,
   kindOf,
   length,
   render,
@@ -44,6 +45,12 @@ describe('T-907 token check: the token file is generated from tokens.css', () =>
     const dark = css.indexOf("[data-theme='dark'] {");
     const cut = css.slice(0, dark) + css.slice(dark).replace(/\n {2}--ap-focus: [^;]+;/u, '');
     expect(() => render(cut)).toThrow(/dark theme does not define focus/u);
+  });
+});
+
+describe('the icon shapes are copied from packages/ui', () => {
+  it('T-907 token check: the committed icons.gen.ts is what the generator writes now', async () => {
+    expect(await generateIcons()).toBe(read('apps/mobile/src/ui/icons.gen.ts'));
   });
 });
 
