@@ -11,7 +11,6 @@
     "screen": "apps/mobile/src/app/(tabs)/more/agents/index.tsx",
     "test": "apps/mobile/src/agents/agents.test.tsx"
   },
-<<<<<<< HEAD
   "Interview queue": {
     "screen": "apps/mobile/src/interviews/queue-screen.tsx",
     "test": "apps/mobile/src/interviews/queue.test.tsx"
@@ -19,7 +18,7 @@
   "Prep pack and stories": {
     "screen": "apps/mobile/src/interviews/prep-screen.tsx",
     "test": "apps/mobile/src/interviews/prep.test.tsx"
-=======
+  },
   "Application detail": {
     "screen": "apps/mobile/src/app/applications/[applicationId].tsx",
     "test": "apps/mobile/src/applications/applications.test.tsx"
@@ -27,6 +26,5 @@
   "Applications board and table": {
     "screen": "apps/mobile/src/app/(tabs)/applications/index.tsx",
     "test": "apps/mobile/src/applications/applications.test.tsx"
->>>>>>> origin/main
   }
 }
