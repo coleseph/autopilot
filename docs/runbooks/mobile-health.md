@@ -53,13 +53,15 @@ The `autopilot-<env>` dashboard has a "Phone app" row:
      --bucket autopilot-prod-mobile-symbols-<account> --event '<the log line>'
    ```
 
-   It copies `symbols/<buildId>/js/<bundle>.map` from the private symbols bucket and prints each
+   It copies `symbols/<buildId>/<platform>/js/<bundle>.map` from the private symbols bucket and prints each
    frame as function and file. A frame that says `no map` is a bundle the release did not upload;
    `no mapping` is a position outside the app's own code (React Native or Hermes internals). For a
    local build pass `--map <file>` instead of `--bucket`.
 
 The release workflow (T-939) uploads the Hermes source maps, the iOS dSYM and the Android R8
-mapping to that bucket. It uses its own role, `autopilot-<env>-mobile-symbols`, which may only put
+mapping to that bucket. Both platforms share a build id, so the layout is per platform:
+`symbols/<buildId>/<ios|android>/js/<n>.map` (composed Hermes maps, 0 is the main bundle),
+`symbols/<buildId>/ios/dsym/` and `symbols/<buildId>/android/mapping.txt`. It uses its own role, `autopilot-<env>-mobile-symbols`, which may only put
 under `symbols/`. GitHub can assume that role only from the `mobile-release.yml` workflow, in the
 `mobile-release-<env>` environment, on a `mobile-v*` tag: the role trust checks `sub`,
 `environment` and `job_workflow_ref`. The bucket policy denies every other principal a put, an ACL

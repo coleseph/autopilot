@@ -6,7 +6,8 @@
  *
  * A crash carries only positions: up to 50 `[bundle, line, column]` triples and the build id (D4).
  * The build's Hermes source maps live in the private symbols bucket under
- * `symbols/<buildId>/js/<bundle>.map` (D7). With `--bucket` the map is copied with the AWS CLI under
+ * `symbols/<buildId>/<platform>/js/<bundle>.map` (D7): both platforms share a build id, each has its
+ * own bundles. With `--bucket` the map is copied with the AWS CLI under
  * the operator's own SSO session (AWS_PROFILE); the API never reads symbols. With `--map` a local map
  * stands for bundle 0 (the device test, T-936 AC 2). Nothing here sends anything anywhere else.
  */
@@ -18,11 +19,15 @@ import { SourceMapConsumer, type RawSourceMap } from 'source-map';
 
 export const MAX_FRAMES = 50;
 const BUILD_ID = /^[0-9a-f]{12}$/u;
+const PLATFORMS = ['ios', 'android'] as const;
+export type Platform = (typeof PLATFORMS)[number];
+const isPlatform = (p: unknown): p is Platform => PLATFORMS.includes(p as Platform);
 const BUCKET = /^autopilot-[a-z]+-mobile-symbols-[0-9]{12}$/u;
 
 export type Frame = readonly [bundle: number, line: number, column: number];
 export interface Crash {
   readonly buildId: string;
+  readonly platform: Platform;
   readonly errorClass: string;
   readonly frames: readonly Frame[];
 }
@@ -36,6 +41,8 @@ export function parseCrash(line: string): Crash {
   const buildId = ev['buildId'];
   if (typeof buildId !== 'string' || !BUILD_ID.test(buildId))
     throw new Error('buildId must be 12 lowercase hex characters');
+  const platform = ev['platform'];
+  if (!isPlatform(platform)) throw new Error('platform must be ios or android');
   const raw = ev['frames'];
   if (!Array.isArray(raw) || raw.length > MAX_FRAMES)
     throw new Error(`frames must be an array of at most ${String(MAX_FRAMES)} triples`);
@@ -45,13 +52,14 @@ export function parseCrash(line: string): Crash {
     return [f[0] as number, f[1] as number, f[2] as number];
   });
   const errorClass = typeof ev['errorClass'] === 'string' ? ev['errorClass'] : 'other';
-  return { buildId, errorClass, frames };
+  return { buildId, platform, errorClass, frames };
 }
 
 /** The object key of one bundle's map: the only layout the release upload (T-939) writes. */
-export function symbolsKey(buildId: string, bundle: number): string {
-  if (!BUILD_ID.test(buildId) || !isIndex(bundle)) throw new Error('bad build id or bundle');
-  return `symbols/${buildId}/js/${String(bundle)}.map`;
+export function symbolsKey(buildId: string, platform: Platform, bundle: number): string {
+  if (!BUILD_ID.test(buildId) || !isPlatform(platform) || !isIndex(bundle))
+    throw new Error('bad build id, platform or bundle');
+  return `symbols/${buildId}/${platform}/js/${String(bundle)}.map`;
 }
 
 /** Each frame as one stack line; a frame whose bundle has no map, or no mapping, says so. */
@@ -61,7 +69,7 @@ export async function symbolicate(
 ): Promise<string[]> {
   const consumers = new Map<number, SourceMapConsumer | undefined>();
   try {
-    const out = [`${crash.errorClass} (build ${crash.buildId})`];
+    const out = [`${crash.errorClass} (${crash.platform} build ${crash.buildId})`];
     for (const [b, l, c] of crash.frames) {
       if (!consumers.has(b)) {
         const raw = mapFor(b);
@@ -127,7 +135,7 @@ async function main(argv: readonly string[]): Promise<number> {
         ? b === 0
           ? (JSON.parse(readFileSync(local, 'utf8')) as RawSourceMap)
           : undefined
-        : fetchMap(bucket as string, symbolsKey(crash.buildId, b), dir, b);
+        : fetchMap(bucket as string, symbolsKey(crash.buildId, crash.platform, b), dir, b);
     process.stdout.write(`${(await symbolicate(crash, mapFor)).join('\n')}\n`);
     return 0;
   } finally {

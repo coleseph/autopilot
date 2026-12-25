@@ -12,6 +12,7 @@ const line = (over: Record<string, unknown> = {}): string =>
     event: 'client.event',
     clientEvent: 'app.crash',
     buildId: BUILD,
+    platform: 'android',
     errorClass: 'TypeError',
     frames: [[0, 1, 11]],
     ...over,
@@ -46,7 +47,7 @@ describe('mobile:symbolicate', () => {
       }),
     );
     expect(await symbolicate(crash, (b) => (b === 0 ? bundleMap() : undefined))).toEqual([
-      `TypeError (build ${BUILD})`,
+      `TypeError (android build ${BUILD})`,
       '    at crashNow (src/screens/gallery.tsx:42:4)',
       '    at <anonymous> (src/app/_layout.tsx:7:2)',
       '    at <bundle 1 3:4, no map>',
@@ -86,14 +87,18 @@ describe('mobile:symbolicate', () => {
       /at most/,
     ],
     ['no frames field', line({ frames: undefined }), /frames/],
+    ['no platform', line({ platform: undefined }), /platform/],
+    ['an unknown platform', line({ platform: 'web' }), /platform/],
   ])('refuses %s', (_name, input, error) => {
     expect(() => parseCrash(input)).toThrow(error);
   });
 
-  it('keeps an unknown error class as other, and the key layout fixed', () => {
+  it('keeps an unknown error class as other, and the key layout fixed per platform', () => {
     expect(parseCrash(line({ errorClass: undefined })).errorClass).toBe('other');
-    expect(symbolsKey(BUILD, 0)).toBe(`symbols/${BUILD}/js/0.map`);
-    expect(() => symbolsKey('../x', 0)).toThrow();
-    expect(() => symbolsKey(BUILD, -1)).toThrow();
+    expect(symbolsKey(BUILD, 'ios', 0)).toBe(`symbols/${BUILD}/ios/js/0.map`);
+    expect(symbolsKey(BUILD, 'android', 2)).toBe(`symbols/${BUILD}/android/js/2.map`);
+    expect(() => symbolsKey('../x', 'ios', 0)).toThrow();
+    expect(() => symbolsKey(BUILD, 'ios', -1)).toThrow();
+    expect(() => symbolsKey(BUILD, '..' as never, 0)).toThrow();
   });
 });
