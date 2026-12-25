@@ -28,6 +28,12 @@ regexes = [
 # Scoped allowlists (T-003 follow-up). Rule-level entries extend the default rules and each names
 # one path or commit; none is a blanket regex.
 [[rules]]
+id = "aws-access-token"
+[[rules.allowlists]]
+description = "History only: T-911 part 1a planted a fake AWS key in the core scrub test, since replaced by a runtime-built value"
+commits = ["79dd9c3bfea34033993ec278821bc91044e6c7d1"]
+
+[[rules]]
 id = "generic-api-key"
 [[rules.allowlists]]
 description = "CDK asset hashes (S3Key sha256 .zip names) in infra snapshots are content hashes, not secrets"

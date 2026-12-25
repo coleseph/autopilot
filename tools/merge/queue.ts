@@ -12,10 +12,11 @@
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { changesBetween, fingerprint, git } from './diff.ts';
+import { changesBetween, fileAt, fingerprint, git } from './diff.ts';
 import * as github from './github.ts';
-import { isGenerated, LOCKFILE } from './prep.ts';
+import { isGenerated, JOURNAL, LOCKFILE } from './prep.ts';
 import { prepStopped } from './publish.ts';
+import { extendsMain, Journal } from './renumber.ts';
 import { approvalFor, reviewsFor, testChangesReason, type Approval } from './review.ts';
 import { lockBetween } from './test-lock.ts';
 import * as train from './train.ts';
@@ -125,15 +126,23 @@ export interface Facts {
   readonly review: Approval | undefined;
   /** The test-lock job failed before the reason and the approval it wants were there. */
   readonly lockIsStale: boolean;
+  /** It rewrites journal entries of migrations that main already has. */
+  readonly journalRewritten?: boolean;
+  /** The tests of slow.yml on this commit. Absent when they are not its own to run (see slowTests). */
+  readonly slow?: SlowTests;
   /** This commit already failed on its own on top of main. */
   readonly rejected: boolean;
 }
+
+export type SlowTests = 'missing' | train.TestResult;
 
 export type Decision =
   /** Ready: it lands now, or in a train when main moved under it. */
   | { readonly do: 'merge' }
   | { readonly do: 'wait'; readonly why: string }
   | { readonly do: 'rerun'; readonly why: string }
+  /** Everything else is fine, so its slow tests are worth their time now. */
+  | { readonly do: 'slow'; readonly why: string }
   /** merge-prep.yml takes main into the branch. */
   | { readonly do: 'prep'; readonly why: string }
   /** The branch owner has something to do; the queue says so once per commit. */
@@ -155,6 +164,11 @@ export function decide(f: Facts): Decision {
       do: 'tell',
       why: 'this conflicts with main. Run `pnpm merge:prep --queue` on the branch.',
     };
+  if (f.journalRewritten === true)
+    return {
+      do: 'tell',
+      why: 'this changes journal entries of migrations that are already on main. Restore them.',
+    };
   if (f.rejected) return { do: 'wait', why: 'its tests fail on top of the current main' };
   if (f.review?.ok === false) return { do: 'wait', why: f.review.why };
   if (f.lockIsStale && f.checks['ci-ok'] === 'failure')
@@ -170,6 +184,11 @@ export function decide(f: Facts): Decision {
       do: 'wait',
       why: `ci on main is ${f.mainResult}; only a pull request labelled \`${REPAIR_LABEL}\` can land`,
     };
+  if (f.slow === 'missing' || f.slow === 'cancelled')
+    return { do: 'slow', why: 'starting its slow tests' };
+  if (f.slow === 'pending') return { do: 'wait', why: 'its slow tests are running' };
+  if (f.slow === 'failure')
+    return { do: 'tell', why: 'the slow tests (workflow `slow`) failed. Fix it and push.' };
   return { do: 'merge' };
 }
 
@@ -202,6 +221,34 @@ function conflictsWithMain(sha: string): boolean {
   }
 }
 
+/** The approvals leave the journal out, because `merge:prep` rebuilds it, so it is checked here. */
+function rewritesJournal(sha: string): boolean {
+  const base = git(['merge-base', 'origin/main', sha]).trim();
+  const [before, after] = [base, sha].map((ref) => fileAt(ref, JOURNAL));
+  if (before === undefined || before === after) return false;
+  const read = (text: string): Journal => Journal.parse(JSON.parse(text));
+  return after === undefined || !extendsMain(read(before), read(after));
+}
+
+const SLOW = '.github/workflows/slow.yml';
+
+/**
+ * How a pull request's slow tests stand (slow.yml). `docs` needs none. `train` means that the branch is
+ * older than slow.yml, so GitHub cannot run it there: only a train, which holds main, can test it.
+ */
+function slowTests(sha: string): SlowTests | 'docs' | 'train' {
+  if (changedBy(sha).every((f) => areaOf(f) === 'docs')) return 'docs';
+  if (git(['ls-tree', '--name-only', sha, '--', SLOW]) === '') return 'train';
+  return train.resultOf('slow.yml', sha) ?? 'missing';
+}
+
+/** The image builds go along. They are shown on the pull request but do not hold it (images.yml). */
+function startSlowTests(p: github.Pull): void {
+  github.dispatch('slow.yml', p.head.ref);
+  if (changedBy(p.head.sha).some((f) => /^(apps|packages)\//u.test(f)))
+    github.dispatch('images.yml', p.head.ref);
+}
+
 const rejectMark = (sha: string): string => `<!-- merge-queue rejected ${sha} -->`;
 
 function factsOf(p: github.Pull, mainResult: string): Facts {
@@ -210,6 +257,7 @@ function factsOf(p: github.Pull, mainResult: string): Facts {
   const held = lock.held.length > 0;
   const print = ownWork(sha);
   const comments = github.comments(p.number);
+  const slow = slowTests(sha);
   const review = reviewsFor(
     {
       number: p.number,
@@ -232,6 +280,8 @@ function factsOf(p: github.Pull, mainResult: string): Facts {
       ? {}
       : { prep: prepStopped(comments, sha) ? ('stopped' as const) : ('auto' as const) }),
     review,
+    journalRewritten: rewritesJournal(sha),
+    ...(slow === 'docs' || slow === 'train' ? {} : { slow }),
     lockIsStale:
       held &&
       review?.ok === true &&
@@ -292,6 +342,7 @@ function readyPulls(dryRun: boolean): github.Pull[] {
     const d = decide(factsOf(p, mainResult));
     log(`#${p.number} ${d.do === 'merge' ? 'ready' : `${d.do}: ${d.why}`}`);
     if (d.do === 'tell' && !dryRun) tell(p, d.why);
+    if (d.do === 'slow' && !dryRun) startSlowTests(p);
     if (d.do === 'prep' && !dryRun)
       github.dispatch('merge-prep.yml', 'main', { pull: String(p.number) });
     if (d.do === 'rerun' && !dryRun && !github.rerunFailed(p.head.sha, 'test-lock'))
@@ -321,6 +372,7 @@ function land(p: github.Pull): boolean {
 function untouched(ready: readonly github.Pull[]): github.Pull[] {
   const deps = workspaceDeps(process.cwd());
   return ready.filter((p) => {
+    if (slowTests(p.head.sha) === 'train') return false;
     const base = git(['merge-base', 'origin/main', p.head.sha]).trim();
     return overlap(changedBy(p.head.sha), names(base, 'origin/main'), deps) === undefined;
   });
@@ -359,7 +411,11 @@ function runTrain(t: train.Train, ready: readonly github.Pull[]): number | undef
     }
     train.dropTrain(t);
     git(['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
-    if (landed === cars.length) train.assertSameTree(t);
+    if (landed === cars.length) {
+      train.assertSameTree(t);
+      // Main's last commit holds what the train tested; the ones before it were never meant to stand.
+      if (landed > 1) github.cancelRunsBefore(mainSha());
+    }
     return landed;
   }
   train.dropTrain(t);
@@ -414,7 +470,7 @@ function main(): void {
     // Merges made with the workflow's own token do not start push workflows, so start them here.
     // The App's merges start them by themselves.
     if (landed > 0 && inActions && github.mergeToken() === undefined)
-      for (const w of ['ci.yml', 'codeql.yml', 'setup-cloud.yml']) github.dispatch(w);
+      for (const w of ['ci.yml', 'codeql.yml']) github.dispatch(w);
   }
 }
 

@@ -11,7 +11,10 @@ describe('the compatibility workflow (T-815)', () => {
   it('T-815 AC 3: the rehearsal runs nightly and on PRs that touch migrations', () => {
     expect(compat).toMatch(/\n {2}schedule:\n {4}- cron: '/u);
     expect(compat).toMatch(/\n {2}workflow_call:/u);
-    expect(ci).toMatch(/\n {2}compat:\n {4}uses: \.\/\.github\/workflows\/compat\.yml/u);
+    // Like the other heavy jobs it waits for `tested` and skips when the queue already tested the tree.
+    expect(ci).toMatch(
+      /\n {2}compat:\n {4}needs: tested\n {4}if: \$\{\{ !cancelled\(\) && needs\.tested\.outputs\.done != 'true' \}\}\n {4}uses: \.\/\.github\/workflows\/compat\.yml/u,
+    );
     const rehearsal = compat.slice(
       compat.indexOf('\n  rollback-rehearsal:\n'),
       compat.indexOf('\n  compat:\n'),
@@ -48,7 +51,7 @@ describe('the compatibility workflow (T-815)', () => {
     expect(compat).not.toMatch(/(?<!issues): write/u);
     expect(compat).toContain('deployments: read');
     expect(ci).toMatch(
-      /compat:\n {4}uses: [^\n]+\n {4}permissions:\n {6}contents: read\n {6}deployments: read/u,
+      /compat:\n(?: {4}(?:needs|if):[^\n]+\n)+ {4}uses: [^\n]+\n {4}permissions:\n {6}contents: read\n {6}deployments: read/u,
     );
   });
 });

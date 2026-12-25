@@ -8,12 +8,31 @@
  * Reported:
  * - `new Promise((r) => setTimeout(r, ms))` and every shape where setTimeout's callback resolves
  *   the enclosing promise (`setTimeout(() => r(x), ms)`, `setTimeout(() => { r(); }, ms)`);
- * - `setTimeout` imported from `node:timers/promises` (or `timers/promises`).
+ * - the same through a member call: `globalThis.setTimeout`, `global.setTimeout`,
+ *   `window.setTimeout`, `self.setTimeout`, `timers.setTimeout` (T-814 part 2);
+ * - `setTimeout` imported from `node:timers/promises` (or `timers/promises`), and a call to
+ *   `<name>.setTimeout` where `<name>` is a default or namespace import of that module.
  *
  * A setTimeout that does something else (a timer under test) is not a sleep and is left alone.
  * Process-level tests that must wait on real time go in the allow-list in eslint.config.mjs.
  */
 const TIMER_PROMISES = new Set(['node:timers/promises', 'timers/promises']);
+/** Objects whose `.setTimeout` is the global timer. */
+const GLOBAL_OBJECTS = new Set(['globalThis', 'global', 'window', 'self', 'timers']);
+
+/** `setTimeout` or `<global>.setTimeout`, else null; the member form gives the object name. */
+function timerCallee(callee) {
+  if (callee.type === 'Identifier') return callee.name === 'setTimeout' ? { object: null } : null;
+  if (
+    callee.type === 'MemberExpression' &&
+    !callee.computed &&
+    callee.property.type === 'Identifier' &&
+    callee.property.name === 'setTimeout' &&
+    callee.object.type === 'Identifier'
+  )
+    return { object: callee.object.name };
+  return null;
+}
 
 /** The resolve parameter name of the nearest `new Promise(executor)` around `node`, if any. */
 function enclosingResolve(node) {
@@ -51,15 +70,25 @@ export default {
     schema: [],
   },
   create(context) {
+    // Default and namespace imports of timers/promises: `<name>.setTimeout(ms)` is a sleep.
+    const promiseTimers = new Set();
     return {
       ImportDeclaration(node) {
         if (!TIMER_PROMISES.has(String(node.source.value))) return;
-        for (const s of node.specifiers)
+        for (const s of node.specifiers) {
           if (s.type === 'ImportSpecifier' && s.imported.name === 'setTimeout')
             context.report({ node: s, messageId: 'sleep' });
+          else if (s.type !== 'ImportSpecifier') promiseTimers.add(s.local.name);
+        }
       },
       CallExpression(node) {
-        if (node.callee.type !== 'Identifier' || node.callee.name !== 'setTimeout') return;
+        const timer = timerCallee(node.callee);
+        if (timer === null) return;
+        if (timer.object !== null && promiseTimers.has(timer.object)) {
+          context.report({ node, messageId: 'sleep' });
+          return;
+        }
+        if (timer.object !== null && !GLOBAL_OBJECTS.has(timer.object)) return;
         const resolve = enclosingResolve(node);
         if (resolve === null) return;
         const cb = node.arguments[0];
