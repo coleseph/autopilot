@@ -18,6 +18,7 @@ import {
   type SessionView,
   type SignedOutNotice,
 } from './machine';
+import { stampApp } from './app-stamp';
 import { newPkce, newState } from './pkce';
 import {
   normaliseSessionConfig,
@@ -203,8 +204,10 @@ function currentPairingId(keeper: TokenKeeper): string | null {
   return token === null ? null : pairingIdOf(token);
 }
 
-export function createSession(ports: SessionPorts, given: SessionConfig): Session {
-  const config = normaliseSessionConfig(given);
+export function createSession(given: SessionPorts, givenConfig: SessionConfig): Session {
+  const config = normaliseSessionConfig(givenConfig);
+  // Every call to the API carries the build's version and platform (T-914).
+  const ports = stampApp(given, config);
   let view: SessionView = STARTING;
   const listeners = new Set<(v: SessionView) => void>();
   const keeper = createTokenKeeper(ports, config);
