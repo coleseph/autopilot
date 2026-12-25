@@ -198,6 +198,9 @@ describe('T-902 pairing a phone', () => {
     });
     await page.goto(`${webBase}/m/pair#${request.toString()}`);
     expect((await toProvider).startsWith(PROVIDER)).toBe(true);
+    // The route answers inside the page's own navigation to /auth/login. Let that navigation finish
+    // before starting the next one, or a slow runner sees the callback interrupted by it.
+    await page.waitForURL((u) => u.pathname === '/auth/login');
     await page.goto(`${webBase}/auth/callback?code=c&state=s`);
     // The sign-in round trip runs and lands back on the page, request restored from the cookie.
     await page.getByRole('heading', { level: 1, name: 'Connect the Autopilot app' }).waitFor();
