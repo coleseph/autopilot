@@ -33,7 +33,7 @@ allowed entity, joined: unsupported_claim/block/entity_history
 allowed entity, join: unsupported_claim/block/entity unsupported_claim/block/entity_history
 allowed entity, works: unsupported_claim/block/entity_history
 allowed entity, to work: unsupported_claim/block/entity
-allowed entity, no history: unsupported_claim/block/entity_history
+allowed entity, no history: ok
 allowed entity, empty entity: ok
 allowed entity, two words: claim_drift/warn/4 unsupported_claim/block/entity_history
 allowed entity, supported: ok
@@ -58,9 +58,11 @@ acronym with a digit first: invented_number/block/2 unsupported_claim/block/enti
 lower-case dotted name: unsupported_claim/block/entity
 lower-case domain: unsupported_claim/block/entity
 lower-case dotted name with digits: invented_number/block/3 unsupported_claim/block/entity
-dotted name with a digit head: ok
+dotted name with a digit head: unsupported_claim/block/entity
 dotted name with a digit tail: invented_number/block/0.2
 lower-case word, no dot: ok
+dotted tail after an underscore: ok
+dotted head before an underscore: ok
 sentence end then capital word, double space: unsupported_claim/block/entity
 colon then capital word: unsupported_claim/block/entity
 dot inside a word then capital: unsupported_claim/block/entity
@@ -81,3 +83,18 @@ allowed entity, currently: unsupported_claim/block/entity_history
 allowed entity, working: unsupported_claim/block/entity_history
 allowed entity, hyphen word: unsupported_claim/block/entity
 allowed entity with space split: unsupported_claim/block/entity_history
+allowed entity, excited to: ok
+allowed entity, excited by: ok
+allowed entity, excited about: ok
+allowed entity, excited in: ok
+allowed entity, excited with: ok
+allowed entity, excited for: ok
+allowed entity, excited at: ok
+allowed entity, attitude word last: unsupported_claim/block/entity_history
+allowed entity, never past: hundred: ok
+allowed entity, never past: speed: ok
+allowed entity, never past: embed: ok
+allowed entity, never past: exceed: ok
+allowed entity, never past: proceed: ok
+allowed entity, never past: succeed: ok
+allowed entity, never past: indeed: ok

@@ -239,6 +239,19 @@ const CASES: readonly Case[] = [
     {},
   ],
   ['lower-case word, no dot', 'Ran deployments for the platform with vuejs.', ['f-tools'], {}],
+  // The dotted-name shape covers the whole word: a part of it is not a name.
+  [
+    'dotted tail after an underscore',
+    'Ran deployments for the platform with my_tool.js.',
+    ['f-tools'],
+    {},
+  ],
+  [
+    'dotted head before an underscore',
+    'Ran deployments for the platform with vue.js_old.',
+    ['f-tools'],
+    {},
+  ],
   [
     'sentence end then capital word, double space',
     'Ran deployments.  Initech used the platform.',
@@ -309,6 +322,25 @@ const CASES: readonly Case[] = [
     ['f-tools'],
     { allowedEntities: ['Globex  Labs'] },
   ],
+  // Every attitude preposition, an attitude word at the end, and every -ed word that is never past.
+  ...['to', 'by', 'about', 'in', 'with', 'for', 'at'].map((prep): Case => [
+    `allowed entity, excited ${prep}`,
+    `Excited ${prep} the Globex platform.`,
+    ['f-tools'],
+    { allowedEntities: ['Globex'] },
+  ]),
+  [
+    'allowed entity, attitude word last',
+    'The Globex platform has me excited.',
+    ['f-tools'],
+    { allowedEntities: ['Globex'] },
+  ],
+  ...['hundred', 'speed', 'embed', 'exceed', 'proceed', 'succeed', 'indeed'].map((word): Case => [
+    `allowed entity, never past: ${word}`,
+    `The Globex platform: ${word}.`,
+    ['f-tools'],
+    { allowedEntities: ['Globex'] },
+  ]),
 ];
 
 describe('claim checker boundaries oracle (T-816)', () => {
