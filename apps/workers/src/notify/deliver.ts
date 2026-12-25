@@ -246,6 +246,37 @@ async function release(deps: NotifyDeps, userId: string, ids: readonly string[])
   });
 }
 
+async function sentTo(deps: NotifyDeps, userId: string, id: string): Promise<Set<string>> {
+  const rows = await deps.data.withSystemTx(
+    request(userId, 'read push targets already sent'),
+    (tx) =>
+      tx
+        .select({ done: notifications.pushSentTo })
+        .from(notifications)
+        .where(eq(notifications.id, id)),
+  );
+  return new Set(rows[0]?.done ?? []);
+}
+
+async function recordSent(
+  deps: NotifyDeps,
+  userId: string,
+  id: string,
+  subscriptionId: string,
+): Promise<void> {
+  await deps.data.withSystemTx(request(userId, 'record push target sent'), async (tx) => {
+    await tx
+      .update(notifications)
+      .set({ pushSentTo: sql`array_append(${notifications.pushSentTo}, ${subscriptionId}::uuid)` })
+      .where(
+        and(
+          eq(notifications.id, id),
+          sql`NOT (${subscriptionId}::uuid = ANY(${notifications.pushSentTo}))`,
+        ),
+      );
+  });
+}
+
 /** Send claimed rows; rows whose transport throws are released and the first error is rethrown. */
 async function sendClaimed(
   deps: NotifyDeps,
@@ -275,9 +306,14 @@ async function sendClaimed(
         });
       } else {
         const targets = (await deps.pushTargets?.(userId)) ?? [];
+        // Targets that already accepted this notification are skipped, so a retry after a failure
+        // on another target does not send twice (T-934 AC 1).
+        const done = targets.length === 0 ? new Set<string>() : await sentTo(deps, userId, row.id);
         for (const target of targets) {
+          if (target.subscriptionId !== undefined && done.has(target.subscriptionId)) continue;
           const urgency = row.content.kind === 'needs_you' || row.content.kind === 'interview';
           const result = await push.send(target, {
+            kind: row.content.kind,
             title,
             body,
             link,
@@ -285,6 +321,9 @@ async function sendClaimed(
             urgency: urgency ? 'high' : 'normal',
           });
           if (result === 'gone') await deps.pushGone?.(userId, target);
+          // Recorded right away, in its own statement: a throw on the next target keeps this one.
+          if (result !== undefined && target.subscriptionId !== undefined)
+            await recordSent(deps, userId, row.id, target.subscriptionId);
         }
       }
     } catch (error) {

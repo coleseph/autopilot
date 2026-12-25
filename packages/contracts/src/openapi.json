@@ -8069,6 +8069,106 @@
         "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
       }
     },
+    "/v1/notifications/push/native": {
+      "put": {
+        "operationId": "notifications.registerNativePush",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": { "type": "string", "enum": ["apns", "fcm"] },
+                  "token": { "type": "string", "minLength": 64, "maxLength": 4096 },
+                  "apnsEnv": { "type": "string", "enum": ["sandbox", "production"] }
+                },
+                "required": ["provider", "token"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["mobile"] }
+      },
+      "delete": {
+        "operationId": "notifications.removeNativePush",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["mobile"] }
+      },
+      "get": {
+        "operationId": "notifications.nativePushStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": { "type": "boolean" },
+                    "registered": { "type": "boolean" }
+                  },
+                  "required": ["available", "registered"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [{ "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["mobile"] }
+      }
+    },
     "/v1/ai-consent": {
       "get": {
         "operationId": "aiConsent.get",
