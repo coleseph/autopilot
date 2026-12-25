@@ -15,6 +15,7 @@ import {
 } from '../../../../lib/support-view.js';
 import { createGrantAction, requestCodeAction, revokeGrantAction } from './actions.js';
 import { serverDeps } from '../../../../lib/server-api.js';
+import { StepUpCode } from '../../../../components/step-up-code.js';
 
 export const metadata: Metadata = { title: 'Support access' };
 export const dynamic = 'force-dynamic';
@@ -39,6 +40,24 @@ function Banner({ error, notice }: { error: string | undefined; notice: string |
   return null;
 }
 
+function ScopeFieldset() {
+  return (
+    <fieldset>
+      <legend>What support may see</legend>
+      {SCOPE_OPTIONS.map((s) => (
+        <div key={s.value}>
+          <label>
+            <input type="checkbox" name="scopes" value={s.value} /> <strong>{s.label}</strong>
+          </label>
+          <p>
+            Sees: {s.sees} Never: {s.never}
+          </p>
+        </div>
+      ))}
+    </fieldset>
+  );
+}
+
 function NewGrantForm({ challenge }: { challenge: string | undefined }) {
   return (
     <Card>
@@ -49,19 +68,7 @@ function NewGrantForm({ challenge }: { challenge: string | undefined }) {
         your answers, resume text, email text or any sensitive field.
       </p>
       <form action={createGrantAction}>
-        <fieldset>
-          <legend>What support may see</legend>
-          {SCOPE_OPTIONS.map((s) => (
-            <div key={s.value}>
-              <label>
-                <input type="checkbox" name="scopes" value={s.value} /> <strong>{s.label}</strong>
-              </label>
-              <p>
-                Sees: {s.sees} Never: {s.never}
-              </p>
-            </div>
-          ))}
-        </fieldset>
+        <ScopeFieldset />
         <label>
           For how long{' '}
           <select name="duration" defaultValue="24h">
@@ -76,21 +83,7 @@ function NewGrantForm({ challenge }: { challenge: string | undefined }) {
           Ticket number (optional){' '}
           <input name="ticketRef" maxLength={64} pattern="[A-Za-z0-9\-]{1,64}" autoComplete="off" />
         </label>
-        {challenge === undefined ? null : (
-          <>
-            <input type="hidden" name="challenge" value={challenge} />
-            <label>
-              Code from your authenticator app{' '}
-              <input
-                name="code"
-                inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
-                autoComplete="one-time-code"
-              />
-            </label>
-          </>
-        )}
+        <StepUpCode challenge={challenge} />
         <Button type="submit">Allow access</Button>
       </form>
       {challenge === undefined ? (

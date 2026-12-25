@@ -86,6 +86,52 @@ function paragraphs(text: string): { start: number; end: number }[] {
 const blocks = (issues: readonly ProvenanceIssue[]): boolean =>
   issues.some((i) => i.severity === 'block');
 
+/** Greeting and sign-off are not claims: leave the first and last paragraph out when they are those. */
+function bodyParagraphs(text: string): ReturnType<typeof paragraphs> {
+  let ps = paragraphs(text);
+  const first = ps[0];
+  if (first !== undefined && GREETING.test(text.slice(first.start, first.end).trim()))
+    ps = ps.slice(1);
+  const last = ps[ps.length - 1];
+  if (last !== undefined && SIGN_OFF.test(text.slice(last.start, last.end).trim()))
+    ps = ps.slice(0, -1);
+  return ps;
+}
+
+/** One sentence: 'experience' when it holds up as a claim, otherwise the issues that mark it. */
+function checkSentence(
+  s: ReturnType<typeof splitSentences>[number],
+  path: string,
+  cited: readonly string[],
+  facts: ReadonlyMap<string, CitableFact>,
+  ctx: CoverEditContext,
+  allowed: readonly string[],
+): 'experience' | CoverEditIssue[] {
+  const asClaim = checkClaim({ text: s.text, factIds: cited }, facts, {
+    path,
+    postingTerms: ctx.provenance.postingTerms,
+    bannedPhrases: ctx.provenance.bannedPhrases,
+    voice: ctx.provenance.voice ?? null,
+    allowedEntities: allowed,
+  });
+  if (!blocks(asClaim)) return 'experience';
+  // Not supported as a claim about the user: it may still be a plain sentence about the
+  // company or the role, which may cite nothing and may say nothing about the user's work.
+  const asContext = checkContextSentence(s.text, ctx.posting, {
+    path,
+    bannedPhrases: ctx.provenance.bannedPhrases,
+  });
+  const voice: ProvenanceIssue[] = [];
+  checkVoice(s.text, ctx.provenance.voice, (code, severity, detail) => {
+    voice.push(detail === undefined ? { code, severity, path } : { code, severity, path, detail });
+  });
+  const found = blocks(asContext) || blocks(voice) ? [...asClaim] : [];
+  return found.map((i) => {
+    const span = issueSpan(s.text, i);
+    return { ...i, span: { start: s.start + span.start, end: s.start + span.end } };
+  });
+}
+
 export function validateCoverEdit(letter: CoverEditLetter, ctx: CoverEditContext): CoverEditResult {
   const issues: CoverEditIssue[] = [];
   const whole: IssueSpan = { start: 0, end: letter.text.length };
@@ -101,14 +147,7 @@ export function validateCoverEdit(letter: CoverEditLetter, ctx: CoverEditContext
       });
   }
 
-  // Greeting and sign-off are not claims: leave the first and last paragraph out when they are those.
-  let ps = paragraphs(letter.text);
-  const first = ps[0];
-  if (first !== undefined && GREETING.test(letter.text.slice(first.start, first.end).trim()))
-    ps = ps.slice(1);
-  const last = ps[ps.length - 1];
-  if (last !== undefined && SIGN_OFF.test(letter.text.slice(last.start, last.end).trim()))
-    ps = ps.slice(0, -1);
+  const ps = bodyParagraphs(letter.text);
 
   const body = ps.map((p) => letter.text.slice(p.start, p.end).trim()).join(' ');
   if (
@@ -129,34 +168,12 @@ export function validateCoverEdit(letter: CoverEditLetter, ctx: CoverEditContext
     for (const s of splitSentences(letter.text, p.start, p.end)) {
       const path = `coverLetter.sentences[${String(n)}]`;
       n += 1;
-      const asClaim = checkClaim({ text: s.text, factIds: cited }, facts, {
-        path,
-        postingTerms: ctx.provenance.postingTerms,
-        bannedPhrases: ctx.provenance.bannedPhrases,
-        voice: ctx.provenance.voice ?? null,
-        allowedEntities: allowed,
-      });
-      if (!blocks(asClaim)) {
+      const checked = checkSentence(s, path, cited, facts, ctx, allowed);
+      if (checked === 'experience') {
         experience += 1;
         continue;
       }
-      // Not supported as a claim about the user: it may still be a plain sentence about the
-      // company or the role, which may cite nothing and may say nothing about the user's work.
-      const asContext = checkContextSentence(s.text, ctx.posting, {
-        path,
-        bannedPhrases: ctx.provenance.bannedPhrases,
-      });
-      const voice: ProvenanceIssue[] = [];
-      checkVoice(s.text, ctx.provenance.voice, (code, severity, detail) => {
-        voice.push(
-          detail === undefined ? { code, severity, path } : { code, severity, path, detail },
-        );
-      });
-      const found = blocks(asContext) || blocks(voice) ? [...asClaim] : [];
-      for (const i of found) {
-        const span = issueSpan(s.text, i);
-        issues.push({ ...i, span: { start: s.start + span.start, end: s.start + span.end } });
-      }
+      issues.push(...checked);
     }
   }
   if (experience === 0 && !issues.some((i) => i.severity === 'block')) {

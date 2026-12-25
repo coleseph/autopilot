@@ -5,7 +5,15 @@
  * are the only shell pieces that need state; the frame around them is a server component and
  * works without JavaScript (the Menu control is a link to /menu until hydration upgrades it).
  */
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { cx } from './classnames.js';
 import { ChevronDownIcon, CloseIcon, MenuIcon } from './icons.js';
 import { VisuallyHidden } from './components.js';
@@ -18,6 +26,77 @@ export function initialsOf(label: string): string {
     .slice(0, 2);
   const out = words.map((w) => w.charAt(0).toUpperCase()).join('');
   return out === '' ? '?' : out;
+}
+
+function MenuTrigger({
+  hydrated,
+  open,
+  id,
+  fallbackHref,
+  onOpen,
+}: {
+  readonly hydrated: boolean;
+  readonly open: boolean;
+  readonly id: string;
+  readonly fallbackHref: string;
+  readonly onOpen: () => void;
+}) {
+  if (!hydrated) {
+    return (
+      <a className="ap-topbar__menu" href={fallbackHref}>
+        <MenuIcon />
+        Menu
+      </a>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="ap-topbar__menu"
+      aria-expanded={open}
+      aria-controls={id}
+      onClick={onOpen}
+    >
+      <MenuIcon />
+      Menu
+    </button>
+  );
+}
+
+function DrawerDialog({
+  dialog,
+  id,
+  open,
+  onClose,
+  children,
+}: {
+  readonly dialog: RefObject<HTMLDialogElement | null>;
+  readonly id: string;
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <dialog
+      ref={dialog}
+      id={id}
+      className="ap-drawer"
+      aria-label="Menu"
+      onClose={onClose}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('a')) onClose();
+      }}
+    >
+      <div className="ap-drawer__head">
+        <span className="ap-shell__brand">Autopilot</span>
+        <button type="button" className="ap-icon-button" onClick={onClose}>
+          <CloseIcon />
+          <VisuallyHidden>Close menu</VisuallyHidden>
+        </button>
+      </div>
+      {open ? children : null}
+    </dialog>
+  );
 }
 
 /**
@@ -55,53 +134,26 @@ export function NavDrawer({
 
   return (
     <>
+      <MenuTrigger
+        hydrated={hydrated}
+        open={open}
+        id={id}
+        fallbackHref={fallbackHref}
+        onOpen={() => {
+          setOpen(true);
+        }}
+      />
       {hydrated ? (
-        <button
-          type="button"
-          className="ap-topbar__menu"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => {
-            setOpen(true);
-          }}
-        >
-          <MenuIcon />
-          Menu
-        </button>
-      ) : (
-        <a className="ap-topbar__menu" href={fallbackHref}>
-          <MenuIcon />
-          Menu
-        </a>
-      )}
-      {hydrated ? (
-        <dialog
-          ref={dialog}
+        <DrawerDialog
+          dialog={dialog}
           id={id}
-          className="ap-drawer"
-          aria-label="Menu"
+          open={open}
           onClose={() => {
             setOpen(false);
           }}
-          onClick={(e) => {
-            if ((e.target as HTMLElement).closest('a')) setOpen(false);
-          }}
         >
-          <div className="ap-drawer__head">
-            <span className="ap-shell__brand">Autopilot</span>
-            <button
-              type="button"
-              className="ap-icon-button"
-              onClick={() => {
-                setOpen(false);
-              }}
-            >
-              <CloseIcon />
-              <VisuallyHidden>Close menu</VisuallyHidden>
-            </button>
-          </div>
-          {open ? children : null}
-        </dialog>
+          {children}
+        </DrawerDialog>
       ) : null}
     </>
   );

@@ -15,6 +15,46 @@ import {
 
 export type Errors = Record<string, string>;
 
+function DateFields({
+  prefix: p,
+  item,
+  errors,
+}: {
+  prefix: string;
+  item: ExperienceItem | null;
+  errors: Errors;
+}) {
+  const err = (k: string) => errors[k];
+  return (
+    <>
+      <Field
+        id={`${p}start`}
+        label="Start"
+        hint="Month and year (2021-03) or just a year (2019)."
+        error={err('start')}
+      >
+        <input
+          id={`${p}start`}
+          name="start"
+          placeholder="2021-03"
+          defaultValue={monthValue(item?.start ?? null)}
+          aria-invalid={err('start') === undefined ? undefined : true}
+          aria-describedby={describedBy(`${p}start`, true, err('start'))}
+        />
+      </Field>
+      <Field id={`${p}end`} label="End" hint="Leave blank if it is current." error={err('end')}>
+        <input
+          id={`${p}end`}
+          name="end"
+          defaultValue={monthValue(item?.end ?? null)}
+          aria-invalid={err('end') === undefined ? undefined : true}
+          aria-describedby={describedBy(`${p}end`, true, err('end'))}
+        />
+      </Field>
+    </>
+  );
+}
+
 /** The item form, for adding (no item) or editing one. `where` ties API errors to this form. */
 export function ItemForm({
   item,
@@ -56,30 +96,7 @@ export function ItemForm({
           <option value="volunteer">Volunteering</option>
         </select>
       </Field>
-      <Field
-        id={`${p}start`}
-        label="Start"
-        hint="Month and year (2021-03) or just a year (2019)."
-        error={err('start')}
-      >
-        <input
-          id={`${p}start`}
-          name="start"
-          placeholder="2021-03"
-          defaultValue={monthValue(item?.start ?? null)}
-          aria-invalid={err('start') === undefined ? undefined : true}
-          aria-describedby={describedBy(`${p}start`, true, err('start'))}
-        />
-      </Field>
-      <Field id={`${p}end`} label="End" hint="Leave blank if it is current." error={err('end')}>
-        <input
-          id={`${p}end`}
-          name="end"
-          defaultValue={monthValue(item?.end ?? null)}
-          aria-invalid={err('end') === undefined ? undefined : true}
-          aria-describedby={describedBy(`${p}end`, true, err('end'))}
-        />
-      </Field>
+      <DateFields prefix={p} item={item} errors={errors} />
       <p>
         <label>
           <input type="checkbox" name="isCurrent" defaultChecked={item?.isCurrent ?? false} /> I
@@ -111,6 +128,41 @@ function FlagButton({
         {label}
       </Button>
     </form>
+  );
+}
+
+function FactEditor({ fact, error: err }: { fact: ExperienceFact; error: string | undefined }) {
+  return (
+    <details open={err !== undefined}>
+      <summary>Edit or remove</summary>
+      <form action={saveFactAction} noValidate>
+        <input type="hidden" name="factId" value={fact.id} />
+        <Field id={`fact-${fact.id}`} label="Fact" error={err}>
+          <textarea
+            id={`fact-${fact.id}`}
+            name="text"
+            rows={2}
+            defaultValue={fact.text}
+            maxLength={500}
+            aria-invalid={err === undefined ? undefined : true}
+            aria-describedby={describedBy(`fact-${fact.id}`, false, err)}
+          />
+        </Field>
+        <Button type="submit" variant="secondary">
+          Save fact
+        </Button>
+      </form>
+      <form action={deleteFactAction}>
+        <input type="hidden" name="factId" value={fact.id} />
+        <Button
+          type="submit"
+          variant="secondary"
+          aria-label={`Remove fact: ${fact.text.slice(0, 60)}`}
+        >
+          Remove fact
+        </Button>
+      </form>
+    </details>
   );
 }
 
@@ -159,36 +211,7 @@ export function FactRow({
           </Link>
         ) : null}
       </div>
-      <details open={err !== undefined}>
-        <summary>Edit or remove</summary>
-        <form action={saveFactAction} noValidate>
-          <input type="hidden" name="factId" value={fact.id} />
-          <Field id={`fact-${fact.id}`} label="Fact" error={err}>
-            <textarea
-              id={`fact-${fact.id}`}
-              name="text"
-              rows={2}
-              defaultValue={fact.text}
-              maxLength={500}
-              aria-invalid={err === undefined ? undefined : true}
-              aria-describedby={describedBy(`fact-${fact.id}`, false, err)}
-            />
-          </Field>
-          <Button type="submit" variant="secondary">
-            Save fact
-          </Button>
-        </form>
-        <form action={deleteFactAction}>
-          <input type="hidden" name="factId" value={fact.id} />
-          <Button
-            type="submit"
-            variant="secondary"
-            aria-label={`Remove fact: ${fact.text.slice(0, 60)}`}
-          >
-            Remove fact
-          </Button>
-        </form>
-      </details>
+      <FactEditor fact={fact} error={err} />
     </li>
   );
 }
