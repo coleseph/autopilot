@@ -4007,8 +4007,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "properties": { "url": { "type": "string", "format": "uri" } },
-                  "required": ["url"],
+                  "properties": {
+                    "url": { "type": "string", "format": "uri" },
+                    "state": { "type": "string", "pattern": "^m\\.[A-Za-z0-9_-]{32}$" }
+                  },
+                  "required": ["url", "state"],
                   "additionalProperties": false
                 }
               }
@@ -7579,7 +7582,8 @@
                                 "(tabs)/more/settings/index",
                                 "applications/[applicationId]",
                                 "(tabs)/more/settings/security",
-                                "(tabs)/more/settings/support"
+                                "(tabs)/more/settings/support",
+                                "(tabs)/more/settings/data"
                               ]
                             },
                             "uptimeMs": { "type": "integer", "minimum": 0, "maximum": 604800000 },
@@ -7649,7 +7653,8 @@
                                 "(tabs)/more/settings/index",
                                 "applications/[applicationId]",
                                 "(tabs)/more/settings/security",
-                                "(tabs)/more/settings/support"
+                                "(tabs)/more/settings/support",
+                                "(tabs)/more/settings/data"
                               ]
                             },
                             "renderMs": { "type": "integer", "minimum": 500, "maximum": 120000 },

@@ -14,7 +14,7 @@ import {
 } from '@autopilot/app-client/support';
 import type { Call, Outcome } from '@autopilot/app-client';
 import type { SupportDuration, SupportGrant, SupportScope } from '@autopilot/contracts';
-import { keyOf, referenceOf, useData, useQuery, useWrite } from '../data';
+import { keyOf, referenceOf, useQuery, useWrite } from '../data';
 import { useStepUp } from '../session/step-up/prompt';
 import {
   Badge,
@@ -30,7 +30,6 @@ import {
   Section,
   Text,
 } from '../ui';
-import { callWithGrant } from './grant-call';
 import { SUPPORT_COPY } from './copy';
 import { WriteNotice } from './write-notice';
 
@@ -142,15 +141,14 @@ function Ready({
 }
 
 export function SupportScreen() {
-  const { transport } = useData();
   const stepUp = useStepUp();
   const query = useQuery<SupportPageData>(keyOf('support.page'), loadSupportPage);
-  const write = useWrite<Args, unknown>((call, args) => {
+  const write = useWrite<Args, unknown>((call, args, ctx) => {
     // Allowing support access asks for a step-up first; the API decides, this only resumes it.
     return stepUp.perform(
       {
         label: args.kind === 'grant' ? SUPPORT_COPY.grantLabel : SUPPORT_COPY.revokeLabel,
-        run: (grant) => sendFor(args, grant === undefined ? call : callWithGrant(transport, grant)),
+        run: (grant) => sendFor(args, grant === undefined ? call : ctx.callWith(grant)),
       },
       'support',
     );
