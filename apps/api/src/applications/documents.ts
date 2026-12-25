@@ -56,6 +56,26 @@ const fileRef = (userId: string, rowId: string) => ({
 
 const db = (tx: UserTx): Tx => tx as Tx;
 
+/** Renders the resume; a refusal from the renderer becomes a conflict the caller can show. */
+function renderOrConflict(inputs: {
+  readonly name: string | null;
+  readonly contact: Parameters<typeof renderResume>[0]['contact'];
+  readonly resume: unknown;
+}): ReturnType<typeof renderResume> {
+  try {
+    return renderResume(
+      { name: inputs.name ?? '', contact: inputs.contact },
+      inputs.resume as TailoredResume,
+    );
+  } catch (err) {
+    if (err instanceof RenderRefusedError)
+      throw new AppError('conflict', 'The resume could not be rendered', [
+        { path: 'resume', code: err.code },
+      ]);
+    throw err;
+  }
+}
+
 export function createDocumentsService(deps: DocumentsDeps): DocumentsService {
   const max = deps.maxInFlight ?? DEFAULT_MAX_IN_FLIGHT_RENDERS;
   let inFlight = 0;
@@ -107,19 +127,7 @@ export function createDocumentsService(deps: DocumentsDeps): DocumentsService {
     );
     if (inputs === null) return null;
 
-    let rendered;
-    try {
-      rendered = renderResume(
-        { name: inputs.name ?? '', contact: inputs.contact },
-        inputs.resume as TailoredResume,
-      );
-    } catch (err) {
-      if (err instanceof RenderRefusedError)
-        throw new AppError('conflict', 'The resume could not be rendered', [
-          { path: 'resume', code: err.code },
-        ]);
-      throw err;
-    }
+    const rendered = renderOrConflict(inputs);
     const file = rendered[format];
     const filename = `resume.${format}`;
 

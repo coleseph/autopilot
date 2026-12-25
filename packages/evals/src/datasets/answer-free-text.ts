@@ -109,26 +109,35 @@ function makeCase(
     id: `golden-${intent}-${persona}-${String(k + 1)}`,
     persona,
     intent,
-    input: {
-      question: QUESTIONS[intent],
-      intent,
-      facts: picked.map((f) => ({ id: f.id, text: f.text })),
-      posting: {
-        company: posting.company,
-        title: posting.title,
-        summary: posting.summary,
-        terms: [...posting.terms],
-      },
-      voice: {
-        styleHints: [...voice.styleHints],
-        bannedPhrases: [...voice.bannedPhrases],
-      },
-      limit: LIMITS[intent],
-      retry: null,
-    },
+    input: caseInput(intent, picked, posting, voice),
     expected: { sentences, declined: null },
     facts: picked,
     posting,
+  };
+}
+
+function caseInput(
+  intent: ComposableIntent,
+  picked: CitableFact[],
+  posting: PostingContext,
+  voice: ReturnType<typeof buildVoiceContext>,
+): FreeTextCase['input'] {
+  return {
+    question: QUESTIONS[intent],
+    intent,
+    facts: picked.map((f) => ({ id: f.id, text: f.text })),
+    posting: {
+      company: posting.company,
+      title: posting.title,
+      summary: posting.summary,
+      terms: [...posting.terms],
+    },
+    voice: {
+      styleHints: [...voice.styleHints],
+      bannedPhrases: [...voice.bannedPhrases],
+    },
+    limit: LIMITS[intent],
+    retry: null,
   };
 }
 

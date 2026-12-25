@@ -92,23 +92,27 @@ export async function approveCoverTemplateFor(
   return deps.data.withUserTx(req.userId, (tx) => approveCoverTemplate(tx, req.profileId));
 }
 
-async function run(deps: CoverDeps, req: CoverRequest): Promise<CoverOutcome> {
-  const loaded = await deps.data.withUserTx(req.userId, async (tx) => ({
-    inputs: await loadTailoringInputs(tx, req.userId, req.jobId),
-    approval: await getCoverApproval(tx, req.profileId),
-  }));
-  const { inputs, approval } = loaded;
-  if (inputs === null) return { kind: 'needs_you', reason: 'job_not_found' };
-  if (approval === 'profile_not_found') return { kind: 'needs_you', reason: 'profile_not_found' };
-  const company = inputs.posting.company;
-  if (company === null || company.trim() === '') return { kind: 'needs_you', reason: 'no_company' };
+type NeedsYou = Extract<CoverOutcome, { kind: 'needs_you' }>;
 
-  const terms = postingTermsFrom(inputs.posting.requirements);
-  const facts = selectFacts(inputs.facts, inputs.roles, terms, { maxRoles: 4, maxFactsPerRole: 4 })
-    .flatMap((s) => s.facts)
-    .slice(0, MAX_FACTS);
-  if (facts.length === 0) return { kind: 'needs_you', reason: 'no_citable_facts' };
+/** What a failed model call means for the person; null for an error that is not the model's. */
+function llmFailureOutcome(err: unknown): NeedsYou | null {
+  if (isLlmError(err, 'consent_required'))
+    return { kind: 'needs_you', reason: 'ai_consent_required' };
+  if (isLlmError(err, 'refused')) return { kind: 'needs_you', reason: 'model_refused' };
+  if (isLlmError(err, 'over_budget') || isLlmError(err, 'budget_unavailable'))
+    return { kind: 'needs_you', reason: 'over_budget' };
+  if (isLlmError(err)) return { kind: 'needs_you', reason: 'model_failed' };
+  return null;
+}
 
+/** The model input and the checking context for one letter. */
+function promptParts(
+  inputs: NonNullable<Awaited<ReturnType<typeof loadTailoringInputs>>>,
+  facts: ReturnType<typeof selectFacts>[number]['facts'],
+  company: string,
+  terms: readonly string[],
+  signoffName: CoverRequest['signoffName'],
+) {
   const voice = buildVoiceContext(inputs.voice.styleFeatures, inputs.voice.bannedPhrases);
   const posting = {
     company,
@@ -130,8 +134,29 @@ async function run(deps: CoverDeps, req: CoverRequest): Promise<CoverOutcome> {
     posting,
     bannedPhrases: voice.bannedPhrases,
     voice: { avoidEmDash: false, avoidExclamation: true, avoidFirstPerson: false },
-    signoffName: req.signoffName,
+    signoffName,
   };
+  return { base, ctx };
+}
+
+async function run(deps: CoverDeps, req: CoverRequest): Promise<CoverOutcome> {
+  const loaded = await deps.data.withUserTx(req.userId, async (tx) => ({
+    inputs: await loadTailoringInputs(tx, req.userId, req.jobId),
+    approval: await getCoverApproval(tx, req.profileId),
+  }));
+  const { inputs, approval } = loaded;
+  if (inputs === null) return { kind: 'needs_you', reason: 'job_not_found' };
+  if (approval === 'profile_not_found') return { kind: 'needs_you', reason: 'profile_not_found' };
+  const company = inputs.posting.company;
+  if (company === null || company.trim() === '') return { kind: 'needs_you', reason: 'no_company' };
+
+  const terms = postingTermsFrom(inputs.posting.requirements);
+  const facts = selectFacts(inputs.facts, inputs.roles, terms, { maxRoles: 4, maxFactsPerRole: 4 })
+    .flatMap((s) => s.facts)
+    .slice(0, MAX_FACTS);
+  if (facts.length === 0) return { kind: 'needs_you', reason: 'no_citable_facts' };
+
+  const { base, ctx } = promptParts(inputs, facts, company, terms, req.signoffName);
 
   let retry: { issueCodes: string[]; droppedPaths: string[] } | null = null;
   let cost = 0;
@@ -141,12 +166,8 @@ async function run(deps: CoverDeps, req: CoverRequest): Promise<CoverOutcome> {
     try {
       result = await deps.gateway.run(coverLetter, { userId: req.userId }, { ...base, retry });
     } catch (err) {
-      if (isLlmError(err, 'consent_required'))
-        return { kind: 'needs_you', reason: 'ai_consent_required' };
-      if (isLlmError(err, 'refused')) return { kind: 'needs_you', reason: 'model_refused' };
-      if (isLlmError(err, 'over_budget') || isLlmError(err, 'budget_unavailable'))
-        return { kind: 'needs_you', reason: 'over_budget' };
-      if (isLlmError(err)) return { kind: 'needs_you', reason: 'model_failed' };
+      const outcome = llmFailureOutcome(err);
+      if (outcome !== null) return outcome;
       throw err;
     }
     cost += result.costUsdMicros;

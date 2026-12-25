@@ -20,8 +20,8 @@ goes up (`tools/plan/trace-baseline.json`).
 | 5 | 30 | 1 | 0 | 29 |
 | 6 | 16 | 1 | 0 | 15 |
 | 7 | 135 | 17 | 0 | 118 |
-| 8 | 74 | 30 | 6 | 38 |
-| all | 395 | 54 | 6 | 335 |
+| 8 | 74 | 34 | 6 | 34 |
+| all | 395 | 58 | 6 | 331 |
 
 ## T-001 Lock decisions into ADRs (wave 0)
 
@@ -1030,10 +1030,10 @@ goes up (`tools/plan/trace-baseline.json`).
 
 | Criterion | Text | Checked by |
 | --- | --- | --- |
-| T-817 AC 1 | A thrown server error produces one structured log line with digest and trace id and no S2 or S3 value (test with a planted secret in the er… | **untraced** |
-| T-817 AC 2 | The digest a user sees finds that line | **untraced** |
-| T-817 AC 3 | Web 5xx and error-rate alarms exist in infra and are covered by the alarm tests | **untraced** |
-| T-817 AC 4 | No raw console output from the web server in a production build (test) | **untraced** |
+| T-817 AC 1 | A thrown server error produces one structured log line with digest and trace id and no S2 or S3 value (test with a planted secret in the er… | `apps/web/e2e/observability.test.ts` one trace id per request > T-817 AC 1: the error line and the API call of the same request share one trace id…<br>`apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 1 and 2: a thrown error is one structured line with a digest a…<br>`apps/web/src/lib/request-error.test.ts` onRequestError line (T-817) > T-817 AC 1: keeps the caller trace id, an API error code (never its message) an…<br>and 4 more |
+| T-817 AC 2 | The digest a user sees finds that line | `apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 1 and 2: a thrown error is one structured line with a digest a… |
+| T-817 AC 3 | Web 5xx and error-rate alarms exist in infra and are covered by the alarm tests | `infra/test/slo-alarms.test.ts` T-718 SLO alarms and dashboard > T-817 AC 3: has the web error-rate alarm on errors over requests, quiet peri… |
+| T-817 AC 4 | No raw console output from the web server in a production build (test) | `apps/web/e2e/observability.test.ts` server errors in a production build > T-817 AC 4: every line the server writes after it starts is structured<br>`apps/web/src/lib/request-error.test.ts` console output (T-817) > T-817 AC 4: console calls become structured lines without their text |
 
 ## T-818 Lint warning budget and the largest files (wave 8)
 
@@ -1041,7 +1041,7 @@ goes up (`tools/plan/trace-baseline.json`).
 | --- | --- | --- |
 | T-818 AC 1 | CI fails when the count of any tracked warning rises | `tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > counts warnings per rule and ignores errors<br>`tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > fails on a warning from a rule that has no budget<br>`tools/ci/lint.test.ts` lint warning budget (T-818 AC 1) > fails when the count of any tracked rule rises<br>and 3 more |
 | T-818 AC 2 | apps/admin/src/app.ts is under 400 lines and the admin test suite passes unchanged | `apps/admin/src/app-size.unit.test.ts` admin app size (T-818 AC 2) > keeps app.ts under 400 lines, with the routes in their own modules |
-| T-818 AC 3 | The warning total drops by at least 60 in this item | later-part: Part 4 lowers the warning total by 60; the lint budget in tools/ci/lint-budget.json records it |
+| T-818 AC 3 | The warning total drops by at least 60 in this item | manual: The warning total fell from 282 to 222 (60 fewer); tools/ci/lint-budget.json records it and the lint job fail… |
 | T-818 AC 4 | The unused-export count is recorded and ratcheted | later-part: Part 2 adds the unused-export report and its ratchet |
 
 ## T-819 Documentation and tooling drift (wave 8)
