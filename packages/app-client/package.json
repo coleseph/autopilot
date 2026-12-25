@@ -16,6 +16,7 @@
     "./jobs": "./src/jobs/index.ts",
     "./nav": "./src/nav.ts",
     "./needs-you": "./src/needs-you/index.ts",
+    "./onboarding": "./src/onboarding/index.ts",
     "./practice": "./src/practice/index.ts",
     "./profiles": "./src/profiles/index.ts",
     "./privacy": "./src/privacy/index.ts",
