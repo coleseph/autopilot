@@ -216,7 +216,12 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         {
+          // Restated in full: flat config replaces `no-restricted-imports` for the files a block
+          // matches, so the base chokepoints (models, apps, raw db) must be listed again here.
           patterns: [
+            MODEL_SDKS,
+            NO_APPS,
+            RAW_DB,
             {
               group: ['**/web-stubs/**', '**/*.web', '**/*.web.ts'],
               message:
