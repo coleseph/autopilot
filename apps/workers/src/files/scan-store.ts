@@ -50,6 +50,52 @@ const missing = (err: unknown): boolean =>
   err instanceof NotFound ||
   (err instanceof Error && err.name === 'NoSuchVersion');
 
+const encryptionOf = (kmsKeyId: string | undefined) => ({
+  ServerSideEncryption: 'aws:kms' as const,
+  ...(kmsKeyId === undefined ? {} : { SSEKMSKeyId: kmsKeyId }),
+});
+
+/** The `CopySource` of one object version: bucket and key path, each part escaped. */
+const sourceOf = (bucket: string, key: string, versionId: string) =>
+  `${bucket}/${key.split('/').map(encodeURIComponent).join('/')}?versionId=${encodeURIComponent(versionId)}`;
+
+async function objectBody(
+  client: Pick<S3Client, 'send'>,
+  bucket: string,
+  key: string,
+  versionId: string,
+  range?: string,
+): Promise<Readable> {
+  const res = await client.send(
+    new GetObjectCommand({
+      Bucket: bucket,
+      Key: guard(key),
+      VersionId: versionId,
+      ...(range === undefined ? {} : { Range: range }),
+    }),
+  );
+  if (!(res.Body instanceof Readable)) throw new Error('the object store returned no body');
+  return res.Body;
+}
+
+/** The size of one object version, or null when it is gone. */
+async function headVersionOf(
+  client: Pick<S3Client, 'send'>,
+  bucket: string,
+  key: string,
+  versionId: string,
+): Promise<{ sizeBytes: number } | null> {
+  try {
+    const res = await client.send(
+      new HeadObjectCommand({ Bucket: bucket, Key: guard(key), VersionId: versionId }),
+    );
+    return { sizeBytes: res.ContentLength ?? 0 };
+  } catch (err) {
+    if (missing(err)) return null;
+    throw err;
+  }
+}
+
 export function createS3ScanStore(opts: {
   readonly client: Pick<S3Client, 'send'>;
   readonly quarantineBucket: string;
@@ -58,36 +104,12 @@ export function createS3ScanStore(opts: {
   readonly kmsKeyId?: string;
 }): ScanStore {
   const { client, quarantineBucket: q, cleanBucket: c } = opts;
-  const encryption = {
-    ServerSideEncryption: 'aws:kms' as const,
-    ...(opts.kmsKeyId === undefined ? {} : { SSEKMSKeyId: opts.kmsKeyId }),
-  };
-  const source = (key: string, versionId: string) =>
-    `${q}/${key.split('/').map(encodeURIComponent).join('/')}?versionId=${encodeURIComponent(versionId)}`;
-  const bodyOf = async (key: string, versionId: string, range?: string) => {
-    const res = await client.send(
-      new GetObjectCommand({
-        Bucket: q,
-        Key: guard(key),
-        VersionId: versionId,
-        ...(range === undefined ? {} : { Range: range }),
-      }),
-    );
-    if (!(res.Body instanceof Readable)) throw new Error('the object store returned no body');
-    return res.Body;
-  };
+  const encryption = encryptionOf(opts.kmsKeyId);
+  const source = (key: string, versionId: string) => sourceOf(q, key, versionId);
+  const bodyOf = (key: string, versionId: string, range?: string) =>
+    objectBody(client, q, key, versionId, range);
   return {
-    async headVersion(key, versionId) {
-      try {
-        const res = await client.send(
-          new HeadObjectCommand({ Bucket: q, Key: guard(key), VersionId: versionId }),
-        );
-        return { sizeBytes: res.ContentLength ?? 0 };
-      } catch (err) {
-        if (missing(err)) return null;
-        throw err;
-      }
-    },
+    headVersion: (key, versionId) => headVersionOf(client, q, key, versionId),
     async readRange(key, versionId, start, end) {
       const body = await bodyOf(key, versionId, `bytes=${start}-${end}`);
       const parts: Buffer[] = [];

@@ -32,6 +32,27 @@ export interface FilesSweepSummary {
   readonly requeued: number;
 }
 
+async function auditSweep(
+  data: DataAccess,
+  request: { readonly scope: 'files_sweep'; readonly trace: ReturnType<typeof currentOrigin> },
+  deleted: number,
+  failed: number,
+): Promise<void> {
+  await data.withSystemTx({ ...request, reason: 'files sweep audit' }, (tx) =>
+    writeAudit(tx, {
+      userId: null,
+      actor: 'system:files_sweep',
+      action: 'data.delete',
+      target: {
+        type: 'system_scope',
+        id:
+          failed > 0 ? `files.abandoned:${deleted}:failed${failed}` : `files.abandoned:${deleted}`,
+      },
+      reason: 'retention',
+    }),
+  );
+}
+
 export async function runFilesSweep(deps: {
   readonly data: DataAccess;
   readonly store: QuarantineStore;
@@ -80,22 +101,6 @@ export async function runFilesSweep(deps: {
     (tx) => requeueStalledScans(tx, FILES_SWEEP_BATCH),
   );
 
-  if (deleted > 0 || failed > 0) {
-    await deps.data.withSystemTx({ ...request, reason: 'files sweep audit' }, (tx) =>
-      writeAudit(tx, {
-        userId: null,
-        actor: 'system:files_sweep',
-        action: 'data.delete',
-        target: {
-          type: 'system_scope',
-          id:
-            failed > 0
-              ? `files.abandoned:${deleted}:failed${failed}`
-              : `files.abandoned:${deleted}`,
-        },
-        reason: 'retention',
-      }),
-    );
-  }
+  if (deleted > 0 || failed > 0) await auditSweep(deps.data, request, deleted, failed);
   return { deleted, failed, more, requeued };
 }

@@ -9824,6 +9824,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilityalbtarget5xxC3BE89E3",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityqueuestuckAB8B47CB",
                   "Arn",
                 ],
@@ -9959,6 +9966,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotdevplatformObservabilitySloSloAlarmscspviolationssustained32E861C9Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotdevplatformObservabilitySloSloAlarmsweberrorrate52E6A4C5Arn",
                 ],
               },
               "","",
@@ -10107,7 +10121,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/8593292e84a5f0ff2947afd02b98592eda1eb854b18dc32fef3194871e023109.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/85032c6898ded54865fc515802d4398a4f02d186cedd5967b4df11b5e43baa24.json",
             ],
           ],
         },
@@ -10138,6 +10152,47 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         ],
         "EvaluationPeriods": 1,
         "MetricName": "HTTPCode_ELB_5XX_Count",
+        "Namespace": "AWS/ApplicationELB",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 10,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityalbtarget5xxC3BE89E3": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Web or API targets answered 10 or more requests with 5xx in each of 2 periods of 5 minutes",
+        "AlarmName": "autopilot-dev-alb-target-5xx",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "LoadBalancer",
+            "Value": {
+              "Fn::GetAtt": [
+                "EdgeAlb09518372",
+                "LoadBalancerFullName",
+              ],
+            },
+          },
+        ],
+        "EvaluationPeriods": 2,
+        "MetricName": "HTTPCode_Target_5XX_Count",
         "Namespace": "AWS/ApplicationELB",
         "Period": 300,
         "Statistic": "Sum",
@@ -24714,6 +24769,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "Observabilityalbtarget5xxC3BE89E3",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityqueuestuckAB8B47CB",
                   "Arn",
                 ],
@@ -24849,6 +24911,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
                 "Fn::GetAtt": [
                   "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
                   "Outputs.AutopilotprodplatformObservabilitySloSloAlarmscspviolationssustained2810FAC9Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitySloSloAlarmsNestedStackSloAlarmsNestedStackResourceBE287C29",
+                  "Outputs.AutopilotprodplatformObservabilitySloSloAlarmsweberrorrate232488E7Arn",
                 ],
               },
               "","",
@@ -24997,7 +25066,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/4e4b5fffb9b4b1c41bc54ade0ee059a7a04a84cbe4b08ee91172e1519d46d219.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/4ae77fdde81cff5837374473746db524f0b2784b53e69ebf9151e26243dba654.json",
             ],
           ],
         },
@@ -25028,6 +25097,47 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         ],
         "EvaluationPeriods": 1,
         "MetricName": "HTTPCode_ELB_5XX_Count",
+        "Namespace": "AWS/ApplicationELB",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 10,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilityalbtarget5xxC3BE89E3": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Web or API targets answered 10 or more requests with 5xx in each of 2 periods of 5 minutes",
+        "AlarmName": "autopilot-prod-alb-target-5xx",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "LoadBalancer",
+            "Value": {
+              "Fn::GetAtt": [
+                "EdgeAlb09518372",
+                "LoadBalancerFullName",
+              ],
+            },
+          },
+        ],
+        "EvaluationPeriods": 2,
+        "MetricName": "HTTPCode_Target_5XX_Count",
         "Namespace": "AWS/ApplicationELB",
         "Period": 300,
         "Statistic": "Sum",

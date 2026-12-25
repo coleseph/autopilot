@@ -5,11 +5,15 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { buildCsp, newNonce, securityHeaders } from './lib/csp.js';
+import { countRequest } from './lib/request-count.js';
+import { newTraceparent } from './lib/trace.js';
 
 const HANDOFF_PAGES = /^\/m(\/|$)/;
 const NO_STORE_PAGES = /^\/(applications\/[^/]+\/copy|answers\/self-id)(\/|$)/;
 
 export function proxy(request: NextRequest): NextResponse {
+  // T-817: the denominator of the web error rate.
+  countRequest();
   const nonce = newNonce();
   const csp = buildCsp({
     nonce,
@@ -18,6 +22,8 @@ export function proxy(request: NextRequest): NextResponse {
   });
   const headers = new Headers(request.headers);
   headers.set('x-nonce', nonce);
+  // T-817: one trace id for this request, whatever the browser sent. Server-side API calls carry it.
+  headers.set('traceparent', newTraceparent());
   headers.set('content-security-policy', csp);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', csp);

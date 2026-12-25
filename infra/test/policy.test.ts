@@ -989,6 +989,7 @@ describe('T-112 observability', () => {
       'queue-stuck',
       'llm-budget-burn',
       'alb-5xx',
+      'alb-target-5xx',
     ]) {
       expect(names.some((n) => n.endsWith(`-${id}`))).toBe(true);
     }

@@ -1,6 +1,7 @@
 name: nightly-flake
 # T-814 AC 3 and 4: the unit and integration suites run three times each with a shuffled order and
-# a different seed (unit: test order; integration: file order). tools/flake/report.ts reads every run and names each test that failed under
+# a different seed (unit: test order; integration: file order). tools/flake/report.ts reads every
+# run and names each test that failed under
 # some seeds and passed under others (order dependent), or failed under all of them. Any finding
 # opens or updates one issue that names the tests and the seeds that replay them; a clean night
 # closes it.
