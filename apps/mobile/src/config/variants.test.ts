@@ -63,6 +63,24 @@ describe('build variants (T-903)', () => {
     );
   });
 
+  it('T-910: a staging or prod build refuses a plain http origin at run time', () => {
+    const baked = { apiOrigin: 'https://api.example.test', webOrigin: 'https://app.example.test' };
+    for (const variant of ['staging', 'prod']) {
+      expect(() =>
+        readRuntimeConfig({ ...baked, variant, apiOrigin: 'http://api.example.test' }),
+      ).toThrow(/API origin that is not https/u);
+      expect(() =>
+        readRuntimeConfig({ ...baked, variant, webOrigin: 'http://app.example.test' }),
+      ).toThrow(/web origin that is not https/u);
+    }
+    const dev = {
+      variant: 'dev',
+      apiOrigin: 'http://localhost:8080',
+      webOrigin: 'http://localhost:3000',
+    };
+    expect(readRuntimeConfig(dev)).toEqual(dev);
+  });
+
   it('T-910: the web origin follows the API origin rules, and dev defaults to next dev', () => {
     expect(resolveVariant({}).webOrigin).toBe('http://localhost:3000');
     const api = { API_ORIGIN: 'https://api.example.test' };
