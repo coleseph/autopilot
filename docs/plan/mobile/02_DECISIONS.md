@@ -52,7 +52,8 @@ None of these blocks building. They block the first store upload.
 3. Set up the release pipeline's accounts and settings (T-939). docs/runbooks/mobile-release.md, "One-time setup", gives the exact steps; no placeholder for any of them is in the repo:
    - the Play upload key (Play App Signing on), the Apple distribution certificate and App Store profile, and the App Store Connect API key;
    - Play access through Workload Identity Federation, with the service account as "Release manager" for this app only;
-   - the `mobile-release` and `mobile-promote` environments: cole as required reviewer, no admin bypass, deployments only from tags named `mobile-v*`;
+   - the `mobile-release`, `mobile-promote`, `mobile-release-dev` and `mobile-release-prod` environments: cole as required reviewer, no admin bypass, deployments only from tags named `mobile-v*`;
+   - on `mobile-release-dev` and `mobile-release-prod`, the variables `MOBILE_SYMBOLS_AWS_ACCOUNT` and `MOBILE_SYMBOLS_AWS_REGION`, for the symbols upload (T-936 D7; no secrets there);
    - the environment secrets and the repository variables the runbook lists, including the certificate's public half for the expiry check;
    - a tag ruleset so that only cole can create `mobile-v*` tags and nobody can move or delete one;
    - immutable releases, so the signed hashes recorded at release can't be replaced;

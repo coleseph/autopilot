@@ -93,6 +93,9 @@ jobs:
             bash tools/ci/mobile-release-verify.sh "$TAG" "$SHA" >> "$GITHUB_OUTPUT"
             # GitHub creates a missing environment with no protection on first use (D1, D6).
             bash tools/ci/mobile-env-check.sh mobile-release
+            # upload-symbols runs in one environment per AWS account (T-936 D7).
+            bash tools/ci/mobile-env-check.sh mobile-release-dev
+            bash tools/ci/mobile-env-check.sh mobile-release-prod
           else
             bash tools/ci/mobile-release-verify.sh --dry-run >> "$GITHUB_OUTPUT"
           fi
