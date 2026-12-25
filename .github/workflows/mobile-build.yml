@@ -1,0 +1,343 @@
+# Mobile store build (T-939, docs/design/T-939.md), called by mobile-release.yml for a release and
+# by ci.yml as a dry run on every mobile change. The jobs hold no secret and no OIDC token: they
+# build the prod variant once, UNSIGNED (D4), run the smoke check on those exact bytes and hand
+# them on as artifacts. Attesting, signing and upload happen in the calling release workflow.
+#
+# A release is only a pushed protected annotated tag `mobile-v<semver>+<n>` on a commit of green
+# main (D1, D2): verify refuses `release: true` from any other event. A dry run (section 3) builds
+# the same way under the synthetic version 0.0.0+1, signs the Android bundle with a throwaway key
+# made inside the job, checks the signature and stops. No job here names an environment, so no
+# secret exists for it to see.
+name: mobile-build
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
+      ios:
+        type: boolean
+        default: false
+    outputs:
+      version:
+        description: 'The store version the build carries'
+        value: ${{ jobs.verify.outputs.version }}
+      build:
+        description: 'The build number (versionCode, CFBundleVersion)'
+        value: ${{ jobs.verify.outputs.build }}
+
+permissions: {}
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  verify:
+    name: verify the tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+    outputs:
+      release: ${{ steps.mode.outputs.release }}
+      ios: ${{ steps.mode.outputs.ios }}
+      version: ${{ steps.verify.outputs.APP_VERSION }}
+      build: ${{ steps.verify.outputs.APP_BUILD_NUMBER }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 release-assets.githubusercontent.com:443 raw.githubusercontent.com:443
+      - id: mode
+        # A called workflow sees its caller's event, so only a tag push can be a release.
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          RELEASE_INPUT: ${{ inputs.release }}
+          IOS_INPUT: ${{ inputs.ios }}
+        run: |
+          if [ "$RELEASE_INPUT" = "true" ]; then
+            if [ "$EVENT" != "push" ] || [[ "$REF" != refs/tags/mobile-v* ]]; then
+              echo "a release starts only from a pushed mobile-v tag" >&2
+              exit 1
+            fi
+            { echo "release=true"; echo "ios=true"; } >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            if [ "$IOS_INPUT" = "true" ]; then echo "ios=true"; else echo "ios=false"; fi >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Node 22 runs the TypeScript helpers with --experimental-strip-types; no packages are installed.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - id: verify
+        env:
+          RELEASE: ${{ steps.mode.outputs.release }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$RELEASE" = "true" ]; then
+            # The name first, then the real tag: actions/checkout can leave a lightweight copy.
+            node --experimental-strip-types --no-warnings apps/mobile/scripts/release-env.ts "$TAG" > /dev/null
+            git fetch --force --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
+            bash tools/ci/mobile-release-verify.sh "$TAG" "$SHA" >> "$GITHUB_OUTPUT"
+            # GitHub creates a missing environment with no protection on first use (D1, D6).
+            bash tools/ci/mobile-env-check.sh mobile-release
+          else
+            bash tools/ci/mobile-release-verify.sh --dry-run >> "$GITHUB_OUTPUT"
+          fi
+
+  build-android:
+    name: build the Android bundle (unsigned)
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      APP_VARIANT: prod
+      APP_VERSION: ${{ needs.verify.outputs.version }}
+      APP_BUILD_NUMBER: ${{ needs.verify.outputs.build }}
+      RELEASE: ${{ needs.verify.outputs.release }}
+      PROD_API_ORIGIN: ${{ vars.MOBILE_PROD_API_ORIGIN }}
+      PROD_WEB_ORIGIN: ${{ vars.MOBILE_PROD_WEB_ORIGIN }}
+    steps:
+      # Gradle, Maven Central and Google Maven are the only extra hosts; nothing here holds a secret.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 release-assets.githubusercontent.com:443 services.gradle.org:443 downloads.gradle.org:443 plugins.gradle.org:443 plugins-artifacts.gradle.org:443 repo.maven.apache.org:443 repo1.maven.org:443 maven.google.com:443 dl.google.com:443 repo.reactnative.dev:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 productionresultssa0.blob.core.windows.net:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Origins
+        run: |
+          if [ "$RELEASE" = "true" ]; then
+            for o in "$PROD_API_ORIGIN" "$PROD_WEB_ORIGIN"; do
+              [[ "$o" =~ ^https://[a-z0-9.-]+$ ]] || { echo "set MOBILE_PROD_API_ORIGIN and MOBILE_PROD_WEB_ORIGIN (https, bare)"; exit 1; }
+            done
+            { echo "API_ORIGIN=$PROD_API_ORIGIN"; echo "WEB_ORIGIN=$PROD_WEB_ORIGIN"; } >> "$GITHUB_ENV"
+          else
+            { echo "API_ORIGIN=https://api.dry-run.invalid"; echo "WEB_ORIGIN=https://app.dry-run.invalid"; } >> "$GITHUB_ENV"
+          fi
+      - name: Generate the native project (prod variant, never committed)
+        working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform android --no-install
+      - name: No over-the-air updates, release build unsigned
+        run: |
+          bash tools/ci/mobile-no-ota.sh apps/mobile/android
+          python3 tools/ci/mobile-unsigned-release.py apps/mobile/android/app/build.gradle
+      - name: Unsigned release bundle
+        working-directory: apps/mobile/android
+        run: ./gradlew bundleRelease --no-daemon --stacktrace
+      - name: The bundle is unsigned and the tree is clean
+        shell: bash
+        run: |
+          aab=apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
+          test -f "$aab"
+          if jarsigner -verify "$aab" | grep -q 'jar verified'; then echo "the bundle is signed" >&2; exit 1; fi
+          # A build step that edited a tracked file makes the tree dirty (D2).
+          test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
+          mkdir -p out
+          cp "$aab" "out/autopilot-$APP_VERSION+$APP_BUILD_NUMBER-unsigned.aab"
+          # R8 writes a mapping file only when minify is on.
+          map=apps/mobile/android/app/build/outputs/mapping/release/mapping.txt
+          if [ -f "$map" ]; then cp "$map" out/; fi
+          (cd out && sha256sum ./*.aab | tee unsigned.sha256)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-unsigned
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
+
+  smoke-android:
+    name: smoke check the built bundle on an emulator
+    needs: [verify, build-android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: {}
+    env:
+      APP_ID: com.autopilotjobs.app
+      BUNDLETOOL_VERSION: 1.18.3
+      BUNDLETOOL_SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
+    steps:
+      # The emulator runner reaches several Google mirrors for system images, so this job audits
+      # egress instead of blocking it. It has no checkout, no secret and no token permissions.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+          path: in
+      - name: Universal APK from the unsigned bundle, signed with a key made here, for install only
+        run: |
+          curl -sSfL -o bundletool.jar "https://github.com/google/bundletool/releases/download/$BUNDLETOOL_VERSION/bundletool-all-$BUNDLETOOL_VERSION.jar"
+          echo "$BUNDLETOOL_SHA256  bundletool.jar" | sha256sum -c -
+          (cd in && sha256sum -c unsigned.sha256)
+          pass=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore install.jks -storepass "$pass" -keypass "$pass" -alias install \
+            -keyalg RSA -keysize 2048 -validity 1 -dname "CN=install only" -noprompt
+          java -jar bundletool.jar build-apks --mode=universal --bundle in/*.aab --output app.apks \
+            --ks install.jks --ks-pass "pass:$pass" --ks-key-alias install --key-pass "pass:$pass"
+          unzip -o app.apks universal.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # Until the T-908 device flows exist this is a launch check: the app installs, starts, stays
+      # up for 20 seconds and logs no fatal exception.
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: >-
+            adb install -r universal.apk &&
+            adb shell monkey -p "$APP_ID" -c android.intent.category.LAUNCHER 1 &&
+            sleep 20 &&
+            adb shell pidof "$APP_ID" &&
+            ! adb logcat -d | grep -E 'FATAL EXCEPTION|AndroidRuntime: FATAL'
+
+  build-ios:
+    name: build the iOS archive (unsigned)
+    needs: verify
+    if: ${{ needs.verify.outputs.ios == 'true' }}
+    # harden-runner cannot block egress on macOS runners, so this job holds no secret and only read
+    # access (T-903 note, D4).
+    runs-on: macos-26
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    env:
+      APP_VARIANT: prod
+      APP_VERSION: ${{ needs.verify.outputs.version }}
+      APP_BUILD_NUMBER: ${{ needs.verify.outputs.build }}
+      RELEASE: ${{ needs.verify.outputs.release }}
+      PROD_API_ORIGIN: ${{ vars.MOBILE_PROD_API_ORIGIN }}
+      PROD_WEB_ORIGIN: ${{ vars.MOBILE_PROD_WEB_ORIGIN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Select the newest installed release Xcode (Expo SDK 58 targets the iOS 27 SDK)
+        run: |
+          xc=$(find /Applications -maxdepth 1 -name 'Xcode_2[6-9]*.app' ! -name '*beta*' | sort -V | tail -1)
+          if [ -z "$xc" ]; then echo "no Xcode 26 or newer on this runner image" >&2; exit 1; fi
+          sudo xcode-select -s "$xc"
+          xcodebuild -version
+      - name: Origins
+        run: |
+          if [ "$RELEASE" = "true" ]; then
+            for o in "$PROD_API_ORIGIN" "$PROD_WEB_ORIGIN"; do
+              [[ "$o" =~ ^https://[a-z0-9.-]+$ ]] || { echo "set MOBILE_PROD_API_ORIGIN and MOBILE_PROD_WEB_ORIGIN (https, bare)"; exit 1; }
+            done
+            { echo "API_ORIGIN=$PROD_API_ORIGIN"; echo "WEB_ORIGIN=$PROD_WEB_ORIGIN"; } >> "$GITHUB_ENV"
+          else
+            { echo "API_ORIGIN=https://api.dry-run.invalid"; echo "WEB_ORIGIN=https://app.dry-run.invalid"; } >> "$GITHUB_ENV"
+          fi
+      - name: Generate the native project (prod variant, never committed)
+        working-directory: apps/mobile
+        run: |
+          pnpm exec expo prebuild --platform ios --no-install
+          (cd ios && pod install)
+      - name: No over-the-air updates
+        run: bash tools/ci/mobile-no-ota.sh apps/mobile/ios
+      - name: Unsigned device archive and a simulator build from the same sources
+        working-directory: apps/mobile/ios
+        run: |
+          ws=$(find . -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          scheme=$(basename "$ws" .xcworkspace)
+          xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Autopilot.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+          xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release \
+            -sdk iphonesimulator -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: The archive is the release we meant (T-911 R9)
+        shell: bash
+        run: |
+          app=$(find apps/mobile/ios/build/Autopilot.xcarchive/Products/Applications -maxdepth 1 -name '*.app' -print -quit)
+          plist="$app/Info.plist"
+          get() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist"; }
+          [ "$(get CFBundleIdentifier)" = "com.autopilotjobs.app" ]
+          [ "$(get CFBundleShortVersionString)" = "$APP_VERSION" ]
+          [ "$(get CFBundleVersion)" = "$APP_BUILD_NUMBER" ]
+          [ "$(get MinimumOSVersion)" = "17.4" ]
+          if /usr/libexec/PlistBuddy -c 'Print :NSAppTransportSecurity:NSAllowsArbitraryLoads' "$plist" 2>/dev/null | grep -qi true; then
+            echo "NSAllowsArbitraryLoads is on" >&2; exit 1
+          fi
+          if codesign -dv "$app" 2>/dev/null; then echo "the archive is signed" >&2; exit 1; fi
+          test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
+          mkdir -p out
+          ditto -c -k --keepParent apps/mobile/ios/build/Autopilot.xcarchive "out/autopilot-$APP_VERSION+$APP_BUILD_NUMBER-unsigned.xcarchive.zip"
+          (cd out && shasum -a 256 ./*.zip | tee unsigned.sha256)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-unsigned
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
+
+  # Dry run of the Android signing step (section 3): the same commands the sign job runs, with a
+  # throwaway upload key made here. No environment, so no secret.
+  sign-dry-android:
+    name: dry run of Android signing
+    needs: [verify, build-android, smoke-android]
+    if: ${{ needs.verify.outputs.release != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: {}
+    env:
+      BUNDLETOOL_VERSION: 1.18.3
+      BUNDLETOOL_SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 release-assets.githubusercontent.com:443 objects.githubusercontent.com:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 productionresultssa0.blob.core.windows.net:443
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+          path: in
+      - name: Sign with a throwaway upload key and check the signature
+        shell: bash
+        run: |
+          curl -sSfL -o bundletool.jar "https://github.com/google/bundletool/releases/download/$BUNDLETOOL_VERSION/bundletool-all-$BUNDLETOOL_VERSION.jar"
+          echo "$BUNDLETOOL_SHA256  bundletool.jar" | sha256sum -c -
+          (cd in && sha256sum -c unsigned.sha256)
+          aab=$(ls in/*.aab)
+          pass=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore upload.jks -storepass "$pass" -keypass "$pass" -alias upload \
+            -keyalg RSA -keysize 4096 -validity 1 -dname "CN=dry run upload key" -noprompt
+          cp "$aab" signed.aab
+          jarsigner -keystore upload.jks -storepass "$pass" -keypass "$pass" \
+            -sigalg SHA256withRSA -digestalg SHA-256 signed.aab upload
+          # -strict against the keystore: a self-signed upload key (as Play's is) has no CA chain, so
+          # the keystore is the trust anchor; an unsigned or tampered bundle exits non-zero.
+          jarsigner -verify -strict -keystore upload.jks -storepass "$pass" signed.aab
+          java -jar bundletool.jar build-apks --mode=universal --bundle signed.aab --output signed.apks \
+            --ks upload.jks --ks-pass "pass:$pass" --ks-key-alias upload --key-pass "pass:$pass"
+          unzip -o signed.apks universal.apk
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs universal.apk | tee certs.txt
+          grep -q 'CN=dry run upload key' certs.txt
+          echo "Would upload to Play internal testing:"
+          sha256sum signed.aab
