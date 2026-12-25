@@ -289,6 +289,41 @@ function descriptionCue(description: string | null | undefined): RemoteType | nu
   return null;
 }
 
+/** One stored row for a parsed part: remote-only groups and region-only parts carry no city. */
+function locationRow(
+  p: Part,
+  kind: LocationKind,
+  geo: GeoIndex,
+  contextCountries: ReadonlySet<string>,
+): JobLocation {
+  const none = { city: null, region: null, country: null, geoPlaceId: null, lat: null, lon: null };
+  if (p.group !== null) return { raw: p.raw, ...none, kind: 'remote' };
+  if (p.city === null) {
+    return { raw: p.raw, ...none, region: p.region, country: p.country, kind: p.mode ?? 'remote' };
+  }
+  const place = pick(geo.find(p.city), p, contextCountries);
+  if (place) {
+    return {
+      raw: p.raw,
+      city: place.name,
+      region: place.region,
+      country: place.country,
+      geoPlaceId: place.id,
+      lat: place.lat,
+      lon: place.lon,
+      kind,
+    };
+  }
+  return {
+    raw: p.raw,
+    ...none,
+    city: titleCase(p.city),
+    region: p.region,
+    country: p.country,
+    kind,
+  };
+}
+
 /** Parses the strings, geocodes against the gazetteer and decides the job's remote type. */
 export function parseLocations(input: LocationInput, geo: GeoIndex = EMPTY_GEO): ParsedLocations {
   const parts = input.raw.flatMap((raw) => splitRaw(raw).flatMap(parseChunk));
@@ -306,53 +341,7 @@ export function parseLocations(input: LocationInput, geo: GeoIndex = EMPTY_GEO):
   const seen = new Set<string>();
   for (const p of parts) {
     const kind: LocationKind = p.mode ?? modeOfJob ?? 'onsite';
-    let row: JobLocation;
-    if (p.group !== null) {
-      row = {
-        raw: p.raw,
-        city: null,
-        region: null,
-        country: null,
-        geoPlaceId: null,
-        lat: null,
-        lon: null,
-        kind: 'remote',
-      };
-    } else if (p.city === null) {
-      row = {
-        raw: p.raw,
-        city: null,
-        region: p.region,
-        country: p.country,
-        geoPlaceId: null,
-        lat: null,
-        lon: null,
-        kind: p.mode ?? 'remote',
-      };
-    } else {
-      const place = pick(geo.find(p.city), p, contextCountries);
-      row = place
-        ? {
-            raw: p.raw,
-            city: place.name,
-            region: place.region,
-            country: place.country,
-            geoPlaceId: place.id,
-            lat: place.lat,
-            lon: place.lon,
-            kind,
-          }
-        : {
-            raw: p.raw,
-            city: titleCase(p.city),
-            region: p.region,
-            country: p.country,
-            geoPlaceId: null,
-            lat: null,
-            lon: null,
-            kind,
-          };
-    }
+    const row = locationRow(p, kind, geo, contextCountries);
     const key = `${row.city ?? ''}|${row.region ?? ''}|${row.country ?? ''}|${row.kind}`;
     if (seen.has(key)) continue;
     seen.add(key);

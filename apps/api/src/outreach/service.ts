@@ -43,6 +43,66 @@ export interface OutreachServiceOptions {
 
 const db = (tx: UserTx): Tx => tx as Tx;
 
+async function addContact(
+  t: Tx,
+  c: {
+    readonly suppressed: (tx: Tx, email: string) => Promise<boolean>;
+    readonly key: Parameters<typeof contactEmailHash>[0];
+  },
+  userId: string,
+  body: Parameters<OutreachService['add']>[2],
+): ReturnType<OutreachService['add']> {
+  if (await c.suppressed(t, body.email)) return 'suppressed';
+  const result = await addUserContact(t, userId, {
+    companyId: null,
+    jobId: body.jobId ?? null,
+    name: body.name,
+    roleTitle: body.roleTitle ?? null,
+    email: normalizeEmail(body.email),
+    emailHash: contactEmailHash(c.key, body.email),
+    roleBucket: body.roleBucket ?? null,
+    source: 'user',
+    sourceUrl: null,
+  });
+  if (result === 'added')
+    await t.insert(auditEvents).values({
+      userId,
+      actor: `user:${userId}`,
+      action: 'contact.add',
+      targetType: 'contact',
+      reason: 'user_request',
+    });
+  return result;
+}
+
+async function recordRecipientOptOut(
+  data: OutreachServiceOptions['data'],
+  keys: OutreachServiceOptions['keys'],
+  email: string,
+): Promise<void> {
+  const trace = currentOrigin();
+  await data.withSystemTx(
+    {
+      scope: 'contact_optout',
+      reason: 'recipient opt-out from outreach',
+      trace,
+    },
+    async (tx) => {
+      await recordOptOut(tx, keys, email, 'recipient_link');
+      // No address, no hash: the trace id only.
+      await tx.insert(auditEvents).values({
+        userId: null,
+        actor: 'system:outreach',
+        action: 'outreach.optout',
+        targetType: 'system_scope',
+        targetId: 'contact_optout',
+        reason: 'consent_withdrawn',
+        traceId: trace.traceId,
+      });
+    },
+  );
+}
+
 export function createOutreachService(opts: OutreachServiceOptions): OutreachService {
   const { data, kv, keys, logger } = opts;
   const suppressed = createContactSuppression(keys);
@@ -53,30 +113,7 @@ export function createOutreachService(opts: OutreachServiceOptions): OutreachSer
   return {
     list: (tx, page) => listContacts(db(tx), page.limit + 1, page.offset),
 
-    async add(tx, userId, body) {
-      const t = db(tx);
-      if (await suppressed(t, body.email)) return 'suppressed';
-      const result = await addUserContact(t, userId, {
-        companyId: null,
-        jobId: body.jobId ?? null,
-        name: body.name,
-        roleTitle: body.roleTitle ?? null,
-        email: normalizeEmail(body.email),
-        emailHash: contactEmailHash(newest.key, body.email),
-        roleBucket: body.roleBucket ?? null,
-        source: 'user',
-        sourceUrl: null,
-      });
-      if (result === 'added')
-        await t.insert(auditEvents).values({
-          userId,
-          actor: `user:${userId}`,
-          action: 'contact.add',
-          targetType: 'contact',
-          reason: 'user_request',
-        });
-      return result;
-    },
+    add: (tx, userId, body) => addContact(db(tx), { suppressed, key: newest.key }, userId, body),
 
     async markSuppressed(tx, userId, contactId) {
       const r = await markContactSuppressed(db(tx), keys, contactId);
@@ -108,27 +145,7 @@ export function createOutreachService(opts: OutreachServiceOptions): OutreachSer
       // Alarm at the cap and every 1,000 after it; never refuse, never log the address.
       if (n > OPTOUT_DAILY_CAP && (n - OPTOUT_DAILY_CAP) % 1000 === 1)
         logger.error({ alarm: 'optout_daily_cap', count: n }, 'recipient opt-out daily cap passed');
-      const trace = currentOrigin();
-      await data.withSystemTx(
-        {
-          scope: 'contact_optout',
-          reason: 'recipient opt-out from outreach',
-          trace,
-        },
-        async (tx) => {
-          await recordOptOut(tx, keys, email, 'recipient_link');
-          // No address, no hash: the trace id only.
-          await tx.insert(auditEvents).values({
-            userId: null,
-            actor: 'system:outreach',
-            action: 'outreach.optout',
-            targetType: 'system_scope',
-            targetId: 'contact_optout',
-            reason: 'consent_withdrawn',
-            traceId: trace.traceId,
-          });
-        },
-      );
+      await recordRecipientOptOut(data, keys, email);
     },
   };
 }

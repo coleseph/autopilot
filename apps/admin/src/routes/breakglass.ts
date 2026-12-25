@@ -19,42 +19,66 @@ import { WithResponse, withoutCeremony } from './util.js';
 const minutesLeft = (now: () => number, from: number) =>
   Math.max(0, Math.ceil((from + APPROVAL_WINDOW_MS - now()) / 60_000));
 
+function breakglassRow(r: BreakglassRecord, ctx: Ctx, now: () => number) {
+  const mine = r.requesterId === ctx.staff.staffId;
+  let action: Raw = raw('');
+  if (
+    r.status === 'pending' &&
+    !mine &&
+    ctx.staff.role === 'admin' &&
+    minutesLeft(now, r.createdAt) > 0
+  ) {
+    action = html`<button type="button" class="approve-bg" data-id="${r.id}">
+      Approve with security key
+    </button>`;
+  } else if (
+    r.status === 'approved' &&
+    mine &&
+    r.approvedAt !== undefined &&
+    minutesLeft(now, r.approvedAt) > 0
+  ) {
+    action = html`<button type="button" class="issue-bg" data-id="${r.id}">
+      Collect access with security key
+    </button>`;
+  }
+  return html`<tr>
+    <td>${r.incidentId}</td>
+    <td>${r.environment}</td>
+    <td>${String(r.durationMinutes)} min</td>
+    <td>${r.requesterEmail}</td>
+    <td>${r.status}</td>
+    <td>${new Date(r.createdAt).toISOString()}</td>
+    <td>${action}</td>
+  </tr>`;
+}
+
+function requestForm(csrf: string) {
+  return html`<form method="post" action="/breakglass/request">
+    <input type="hidden" name="_csrf" value="${csrf}" />
+    <label>Incident id <input name="incidentId" required maxlength="64" /></label>
+    <label
+      >Reason
+      <textarea name="reason" required minlength="10" maxlength="1000" rows="3"></textarea>
+    </label>
+    <label
+      >Environment
+      <select name="environment">
+        <option>staging</option>
+        <option>prod</option>
+      </select>
+    </label>
+    <label
+      >Minutes (15 to 60)
+      <input name="durationMinutes" type="number" min="15" max="60" value="60" required
+    /></label>
+    <button>Request access</button>
+  </form>`;
+}
+
 async function breakglassPage(env: AdminEnv, ctx: Ctx, banner?: Raw): Promise<string> {
   const { deps, now } = env;
   const broker = deps.breakglass as BreakglassBroker;
   const records = await broker.list();
-  const row = (r: BreakglassRecord) => {
-    const mine = r.requesterId === ctx.staff.staffId;
-    let action: Raw = raw('');
-    if (
-      r.status === 'pending' &&
-      !mine &&
-      ctx.staff.role === 'admin' &&
-      minutesLeft(now, r.createdAt) > 0
-    ) {
-      action = html`<button type="button" class="approve-bg" data-id="${r.id}">
-        Approve with security key
-      </button>`;
-    } else if (
-      r.status === 'approved' &&
-      mine &&
-      r.approvedAt !== undefined &&
-      minutesLeft(now, r.approvedAt) > 0
-    ) {
-      action = html`<button type="button" class="issue-bg" data-id="${r.id}">
-        Collect access with security key
-      </button>`;
-    }
-    return html`<tr>
-      <td>${r.incidentId}</td>
-      <td>${r.environment}</td>
-      <td>${String(r.durationMinutes)} min</td>
-      <td>${r.requesterEmail}</td>
-      <td>${r.status}</td>
-      <td>${new Date(r.createdAt).toISOString()}</td>
-      <td>${action}</td>
-    </tr>`;
-  };
   return layout(
     ctx,
     'Break-glass access',
@@ -68,26 +92,7 @@ async function breakglassPage(env: AdminEnv, ctx: Ctx, banner?: Raw): Promise<st
         using their security key. Every step is audited and the people whose data is read are told
         afterwards.
       </p>
-      <form method="post" action="/breakglass/request">
-        <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />
-        <label>Incident id <input name="incidentId" required maxlength="64" /></label>
-        <label
-          >Reason
-          <textarea name="reason" required minlength="10" maxlength="1000" rows="3"></textarea>
-        </label>
-        <label
-          >Environment
-          <select name="environment">
-            <option>staging</option>
-            <option>prod</option>
-          </select>
-        </label>
-        <label
-          >Minutes (15 to 60)
-          <input name="durationMinutes" type="number" min="15" max="60" value="60" required
-        /></label>
-        <button>Request access</button>
-      </form>
+      ${requestForm(ctx.session.csrf)}
       <h2>Requests</h2>
       <table>
         <thead>
@@ -102,7 +107,7 @@ async function breakglassPage(env: AdminEnv, ctx: Ctx, banner?: Raw): Promise<st
           </tr>
         </thead>
         <tbody>
-          ${records.map(row)}
+          ${records.map((r) => breakglassRow(r, ctx, now))}
         </tbody>
       </table>`,
     '/static/admin.js',

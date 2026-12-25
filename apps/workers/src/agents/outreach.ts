@@ -68,13 +68,40 @@ function currentKey(keys: readonly ContactKey[]): ContactKey {
   return k;
 }
 
-/** Builds the dependencies for ONE outreach run. Call again for the next run. */
-export function createOutreachRunDeps(cfg: OutreachRunConfig): OutreachDeps {
-  const key = currentKey(cfg.contactKeys);
-  const suppressed = createContactSuppression(cfg.contactKeys);
-  const now = cfg.now ?? (() => new Date());
-  let fetchesUsed = 0;
+function discoveredInputs(
+  prospect: Parameters<OutreachDeps['storeDiscovered']>[1],
+  ranked: Parameters<OutreachDeps['storeDiscovered']>[2],
+  key: ContactKey,
+): ContactInput[] {
+  return ranked
+    .filter((r) => r.candidate.source === 'company_page')
+    .map((r) => ({
+      companyId: prospect.companyId,
+      jobId: prospect.jobId,
+      name: r.candidate.name ?? '',
+      roleTitle: r.candidate.roleTitle,
+      email: r.candidate.email,
+      emailHash: r.candidate.email === null ? null : contactEmailHash(key.key, r.candidate.email),
+      roleBucket: r.bucket,
+      source: 'company_page',
+      sourceUrl: r.candidate.sourceUrl,
+    }));
+}
 
+/** The few verified facts a prospect note may cite, trimmed to the length the model is shown. */
+function citableFacts(
+  inputs: NonNullable<Awaited<ReturnType<typeof loadTailoringInputs>>>,
+): OutreachFact[] {
+  const terms = postingTermsFrom(inputs.posting.requirements);
+  return selectFacts(inputs.facts, inputs.roles, terms, { maxRoles: 3, maxFactsPerRole: 2 })
+    .flatMap((s) => s.facts)
+    .slice(0, OUTREACH_MAX_FACTS)
+    .map((f): OutreachFact => ({ id: f.id, text: f.text.slice(0, FACT_TEXT_MAX) }));
+}
+
+/** A crawl that spends from one budget of fetches across every domain of the run. */
+function budgetedCrawl(cfg: OutreachRunConfig): (domain: string) => Promise<OutreachCrawlResult> {
+  let fetchesUsed = 0;
   const crawl = async (domain: string): Promise<OutreachCrawlResult> => {
     const left = MAX_FETCHES_PER_RUN - fetchesUsed;
     if (left <= 0) return { candidates: [], pagesRead: 0 };
@@ -94,6 +121,15 @@ export function createOutreachRunDeps(cfg: OutreachRunConfig): OutreachDeps {
       fetchesUsed += crawler.fetchCount();
     }
   };
+  return crawl;
+}
+
+/** Builds the dependencies for ONE outreach run. Call again for the next run. */
+export function createOutreachRunDeps(cfg: OutreachRunConfig): OutreachDeps {
+  const key = currentKey(cfg.contactKeys);
+  const suppressed = createContactSuppression(cfg.contactKeys);
+  const now = cfg.now ?? (() => new Date());
+  const crawl = budgetedCrawl(cfg);
 
   return {
     gateway: cfg.gateway,
@@ -121,20 +157,7 @@ export function createOutreachRunDeps(cfg: OutreachRunConfig): OutreachDeps {
       ),
 
     storeDiscovered: async (userId, prospect, ranked) => {
-      const inputs: ContactInput[] = ranked
-        .filter((r) => r.candidate.source === 'company_page')
-        .map((r) => ({
-          companyId: prospect.companyId,
-          jobId: prospect.jobId,
-          name: r.candidate.name ?? '',
-          roleTitle: r.candidate.roleTitle,
-          email: r.candidate.email,
-          emailHash:
-            r.candidate.email === null ? null : contactEmailHash(key.key, r.candidate.email),
-          roleBucket: r.bucket,
-          source: 'company_page',
-          sourceUrl: r.candidate.sourceUrl,
-        }));
+      const inputs = discoveredInputs(prospect, ranked, key);
       if (inputs.length === 0) return { stored: [], capped: 0 };
       return cfg.data.withUserTx(userId, async (tx) => {
         const { capped } = await persistCandidates(tx, userId, inputs);
@@ -149,11 +172,7 @@ export function createOutreachRunDeps(cfg: OutreachRunConfig): OutreachDeps {
         loadTailoringInputs(tx, userId, jobId),
       );
       if (inputs === null) return [];
-      const terms = postingTermsFrom(inputs.posting.requirements);
-      return selectFacts(inputs.facts, inputs.roles, terms, { maxRoles: 3, maxFactsPerRole: 2 })
-        .flatMap((s) => s.facts)
-        .slice(0, OUTREACH_MAX_FACTS)
-        .map((f): OutreachFact => ({ id: f.id, text: f.text.slice(0, FACT_TEXT_MAX) }));
+      return citableFacts(inputs);
     },
 
     loadBannedPhrases: (userId) =>
