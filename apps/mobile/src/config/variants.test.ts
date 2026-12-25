@@ -2,11 +2,11 @@ import {
   APP_ID_BASE,
   parseVariant,
   resolveVariant,
-  appLinkFilters,
   returnLinkClaims,
   VariantConfigError,
 } from './variants';
 import { readRuntimeConfig } from './runtime';
+import { appLinkFilters } from './app-links';
 
 describe('build variants (T-903)', () => {
   it('has separate app ids and names for dev, staging and prod', () => {

@@ -1,6 +1,7 @@
 import type { ExpoConfig } from 'expo/config';
 import { buildIdFromEnv, releaseFromEnv } from './src/config/release.ts';
-import { appLinkFilters, resolveVariant, returnLinkClaims } from './src/config/variants.ts';
+import { appLinkFilters } from './src/config/app-links.ts';
+import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
 
 /**
  * Expo config for the three build variants (T-903). The API and web origins are baked into `extra` at build
