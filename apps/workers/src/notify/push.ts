@@ -122,97 +122,126 @@ export interface PushTargetLoaderOptions {
   readonly onSkipped?: (count: number) => void;
 }
 
+type TargetRow = {
+  readonly id: string;
+  readonly provider: string | null;
+  readonly endpoint: string | null;
+  readonly p256dh: string | null;
+  readonly sealed: Uint8Array | null;
+  readonly sealedToken: Uint8Array | null;
+  readonly apnsEnv: string | null;
+  readonly pairingLive: boolean;
+};
+
+/**
+ * The user's subscriptions with, for a native one, whether its phone's pairing is live (T-934 D2):
+ * the current refresh row is neither used, revoked nor expired, and its family started after the
+ * `pairings.not_before` floor that `ops:revoke pairings` sets (that floor sets no `revoked_at`).
+ * This stops the next send even if a revoke path missed deleting the row.
+ * The columns are written out: drizzle drops the table name from a single-table select, and a bare
+ * `pairing_id` would bind to the subquery's own table and match every row.
+ */
+function readTargetRows(data: DataAccess, userId: string): Promise<readonly TargetRow[]> {
+  return data.withSystemTx(request(userId, 'load push targets'), (tx) =>
+    tx
+      .select({
+        id: pushSubscriptions.id,
+        provider: pushSubscriptions.provider,
+        endpoint: pushSubscriptions.endpoint,
+        p256dh: pushSubscriptions.p256dh,
+        sealed: pushSubscriptions.encAuthSecret,
+        sealedToken: pushSubscriptions.encDeviceToken,
+        apnsEnv: pushSubscriptions.apnsEnv,
+        pairingLive: sql<boolean>`(push_subscriptions.pairing_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM extension_pairings ep
+           WHERE ep.pairing_id = push_subscriptions.pairing_id AND ep.user_id = push_subscriptions.user_id
+             AND ep.audience = 'mobile' AND ep.used_at IS NULL AND ep.revoked_at IS NULL
+             AND ep.expires_at > now()
+             AND COALESCE((SELECT min(f.created_at) FROM extension_pairings f WHERE f.refresh_family_id = ep.refresh_family_id), ep.created_at)
+                 >= COALESCE((SELECT (ff.default_value #>> '{}')::timestamptz FROM feature_flags ff
+                               WHERE ff.key = 'pairings.not_before'), '-infinity'::timestamptz)))`,
+      })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, userId))
+      .orderBy(asc(pushSubscriptions.createdAt), asc(pushSubscriptions.id)),
+  );
+}
+
+type Opened = { readonly target: PushTarget | null; readonly skipped: boolean };
+const SKIP: Opened = { target: null, skipped: true };
+const NONE: Opened = { target: null, skipped: false };
+
+async function openNative(
+  r: TargetRow,
+  open: (sealed: Uint8Array) => Promise<Uint8Array>,
+): Promise<Opened> {
+  // A revoked or expired phone is not a target; the row goes when its revoke path ran.
+  if (!r.pairingLive) return NONE;
+  if (r.sealedToken === null || (r.provider === 'apns' && r.apnsEnv === null)) return SKIP;
+  try {
+    const token = await open(new Uint8Array(r.sealedToken));
+    return {
+      skipped: false,
+      target: {
+        provider: r.provider === 'apns' ? 'apns' : 'fcm',
+        subscriptionId: r.id,
+        token: Buffer.from(token).toString('utf8'),
+        ...(r.provider === 'apns' && r.apnsEnv !== null
+          ? { apnsEnv: r.apnsEnv === 'sandbox' ? 'sandbox' : 'production' }
+          : {}),
+      },
+    };
+  } catch {
+    return SKIP;
+  }
+}
+
+async function openWeb(
+  r: TargetRow,
+  open: (sealed: Uint8Array) => Promise<Uint8Array>,
+): Promise<Opened> {
+  if (r.endpoint === null || r.p256dh === null || r.sealed === null) return SKIP;
+  const base = {
+    provider: 'webpush' as const,
+    subscriptionId: r.id,
+    endpoint: r.endpoint,
+    p256dh: r.p256dh,
+  };
+  // An endpoint that is no longer allowed is handed on as is: the sender answers `gone` and the
+  // row is deleted, without spending a KMS call on it.
+  if (parsePushEndpoint(r.endpoint) === null)
+    return { skipped: false, target: { ...base, authSecret: '' } };
+  try {
+    const secret = await open(new Uint8Array(r.sealed));
+    return {
+      skipped: false,
+      target: { ...base, authSecret: Buffer.from(secret).toString('base64url') },
+    };
+  } catch {
+    return SKIP;
+  }
+}
+
 export function createPushTargetLoader(
   opts: PushTargetLoaderOptions,
 ): (userId: string) => Promise<readonly PushTarget[]> {
   return async (userId) => {
-    const rows = await opts.data.withSystemTx(request(userId, 'load push targets'), (tx) =>
-      tx
-        .select({
-          id: pushSubscriptions.id,
-          provider: pushSubscriptions.provider,
-          endpoint: pushSubscriptions.endpoint,
-          p256dh: pushSubscriptions.p256dh,
-          sealed: pushSubscriptions.encAuthSecret,
-          sealedToken: pushSubscriptions.encDeviceToken,
-          apnsEnv: pushSubscriptions.apnsEnv,
-          // A native token is a target only while its phone's pairing is live (T-934 D2): the
-          // current refresh row is neither used, revoked nor expired. This stops the next send
-          // even if a revoke path missed deleting the row.
-          // The columns are written out: drizzle drops the table name from a single-table select,
-          // and a bare `pairing_id` would bind to the subquery's own table and match every row.
-          pairingLive: sql<boolean>`(push_subscriptions.pairing_id IS NOT NULL AND EXISTS (
-            SELECT 1 FROM extension_pairings ep
-             WHERE ep.pairing_id = push_subscriptions.pairing_id AND ep.user_id = push_subscriptions.user_id
-               AND ep.audience = 'mobile' AND ep.used_at IS NULL AND ep.revoked_at IS NULL
-               AND ep.expires_at > now()))`,
-        })
-        .from(pushSubscriptions)
-        .where(eq(pushSubscriptions.userId, userId))
-        .orderBy(asc(pushSubscriptions.createdAt), asc(pushSubscriptions.id)),
-    );
+    const rows = await readTargetRows(opts.data, userId);
     const targets: PushTarget[] = [];
     let skipped = 0;
-    const context = (id: string) => ({ user_id: userId, subscription_id: id, purpose: 'push' });
     for (const r of rows) {
-      if (r.provider === 'apns' || r.provider === 'fcm') {
-        // A revoked or expired phone is not a target; the row goes when its revoke path ran.
-        if (!r.pairingLive) continue;
-        if (r.sealedToken === null || (r.provider === 'apns' && r.apnsEnv === null)) {
-          skipped += 1;
-          continue;
-        }
-        try {
-          const token = await opts.kms.decrypt(
-            opts.notifyKeyId,
-            new Uint8Array(r.sealedToken),
-            context(r.id),
-          );
-          targets.push({
-            provider: r.provider,
-            subscriptionId: r.id,
-            token: Buffer.from(token).toString('utf8'),
-            ...(r.provider === 'apns' && r.apnsEnv !== null
-              ? { apnsEnv: r.apnsEnv === 'sandbox' ? 'sandbox' : 'production' }
-              : {}),
-          });
-        } catch {
-          skipped += 1;
-        }
-        continue;
-      }
-      if (r.endpoint === null || r.p256dh === null || r.sealed === null) {
-        skipped += 1;
-        continue;
-      }
-      // An endpoint that is no longer allowed is handed on as is: the sender answers `gone` and the
-      // row is deleted, without spending a KMS call on it.
-      if (parsePushEndpoint(r.endpoint) === null) {
-        targets.push({
-          provider: 'webpush',
-          subscriptionId: r.id,
-          endpoint: r.endpoint,
-          p256dh: r.p256dh,
-          authSecret: '',
+      const open = (sealed: Uint8Array) =>
+        opts.kms.decrypt(opts.notifyKeyId, sealed, {
+          user_id: userId,
+          subscription_id: r.id,
+          purpose: 'push',
         });
-        continue;
-      }
-      try {
-        const secret = await opts.kms.decrypt(
-          opts.notifyKeyId,
-          new Uint8Array(r.sealed),
-          context(r.id),
-        );
-        targets.push({
-          provider: 'webpush',
-          subscriptionId: r.id,
-          endpoint: r.endpoint,
-          p256dh: r.p256dh,
-          authSecret: Buffer.from(secret).toString('base64url'),
-        });
-      } catch {
-        skipped += 1;
-      }
+      const out =
+        r.provider === 'apns' || r.provider === 'fcm'
+          ? await openNative(r, open)
+          : await openWeb(r, open);
+      if (out.target !== null) targets.push(out.target);
+      if (out.skipped) skipped += 1;
     }
     if (skipped > 0) opts.onSkipped?.(skipped);
     return targets;

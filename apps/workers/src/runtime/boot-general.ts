@@ -292,6 +292,29 @@ function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
   };
 }
 
+/** APNs and FCM senders (T-934): real only where their credentials are configured; the HTTP/2 session closes with the worker. */
+function buildNativeSenders(
+  ctx: WorkerCtx,
+  secrets: Parameters<typeof createNativeSenders>[0]['secrets'],
+) {
+  const native = createNativeSenders({
+    deployed: !isLocalEnv(ctx.cfg.ENV),
+    secrets,
+    apnsSecretId: ctx.cfg.NOTIFY_APNS_SECRET_ID,
+    warn: (provider) => {
+      ctx.log.warn('native push is off for a provider', {
+        event: 'notify.native_push_off',
+        component: provider,
+      });
+    },
+  });
+  ctx.closers.push(() => {
+    native.close();
+    return Promise.resolve();
+  });
+  return native;
+}
+
 /**
  * T-509 and T-717. With the whole notify group set (the notify key, K_notify, the SES sender and
  * configuration set, the events queue and the VAPID secret id), mail goes through SES and push
@@ -332,21 +355,7 @@ function buildNotify(
     appOrigin: new URL(cfg.WEB_ORIGIN).origin,
     onMetric: count,
   });
-  const native = createNativeSenders({
-    deployed: !isLocalEnv(cfg.ENV),
-    secrets,
-    apnsSecretId: cfg.NOTIFY_APNS_SECRET_ID,
-    warn: (provider) => {
-      ctx.log.warn('native push is off for a provider', {
-        event: 'notify.native_push_off',
-        component: provider,
-      });
-    },
-  });
-  ctx.closers.push(() => {
-    native.close();
-    return Promise.resolve();
-  });
+  const native = buildNativeSenders(ctx, secrets);
   const targets = createPushTargetLoader({
     data: ctx.data,
     kms,

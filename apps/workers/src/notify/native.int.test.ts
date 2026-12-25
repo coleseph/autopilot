@@ -155,6 +155,27 @@ describe.skipIf(DATABASE_URL === undefined)('T-934 native push delivery', () => 
     expect((await tdb.pool.query('SELECT 1 FROM push_subscriptions')).rowCount).toBe(1);
   });
 
+  it('a bulk pairings floor (ops:revoke pairings, no revoked_at) stops a phone paired before it', async () => {
+    const setFloor = (iso: string | null) =>
+      tdb.pool.query(
+        `INSERT INTO feature_flags (key, default_value) VALUES ('pairings.not_before', $1::jsonb)
+         ON CONFLICT (key) DO UPDATE SET default_value = EXCLUDED.default_value`,
+        [JSON.stringify(iso)],
+      );
+    await addNative(user, 'fcm', await addPairing(user));
+    try {
+      await setFloor(null);
+      expect(await loader()(user)).toHaveLength(1);
+      await setFloor(new Date(Date.now() - 3_600_000).toISOString());
+      expect(await loader()(user)).toHaveLength(1);
+      await setFloor(new Date(Date.now() + 3_600_000).toISOString());
+      expect(await loader()(user)).toEqual([]);
+      expect((await tdb.pool.query('SELECT 1 FROM push_subscriptions')).rowCount).toBe(1);
+    } finally {
+      await tdb.pool.query("DELETE FROM feature_flags WHERE key = 'pairings.not_before'");
+    }
+  });
+
   it('skips a token sealed for another user and reports it', async () => {
     const id = randomUUID();
     await tdb.pool.query(

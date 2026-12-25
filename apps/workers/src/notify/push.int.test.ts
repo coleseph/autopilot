@@ -91,6 +91,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-717 push targets and delivery', (
     await addSub(other, 3);
     const targets = await loader()(user);
     const web = targets.filter((t): t is WebPushTarget => t.provider === 'webpush');
+    // The filter above must not hide a native target.
+    expect(web).toHaveLength(targets.length);
     expect(web.map((t) => [t.subscriptionId, t.authSecret])).toEqual([
       [a.id, a.auth],
       [b.id, b.auth],
