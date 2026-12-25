@@ -7,6 +7,7 @@ import type { TermsFlags } from '@autopilot/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Database } from './client.js';
 import {
+  type BoardCheck,
   claimDueBoards,
   ensureJobSources,
   loadListingHashes,
@@ -261,6 +262,26 @@ describe.skipIf(DATABASE_URL === undefined)('T-301 discovery persistence', () =>
         sweepBucket: null,
       });
       expect((await board(id))?.due_in_s).toBeNull();
+    });
+
+    it('keeps a due time that was set while the check ran, so a "check now" is never lost', async () => {
+      // The claim clears due_at, so one present when the check is recorded was asked for later.
+      const cases: [string, BoardCheck][] = [
+        ['asked-ok', { status: 'ok', etag: null, next: { intervalS: 3600, dueInS: 3500 } }],
+        ['asked-none', { status: 'ok', etag: null }],
+        ['asked-quiet', { status: 'not_modified', next: { intervalS: 5400, dueInS: 5000 } }],
+      ];
+      for (const [slug, check] of cases) {
+        const id = await addBoard(slug);
+        await sys((tx) => claimDueBoards(tx, 10));
+        await tdb.pool.query('UPDATE company_boards SET due_at = now() WHERE id = $1', [id]);
+        await sys((tx) => recordBoardCheck(tx, id, check));
+        const claimed = await sys((tx) => claimDueBoards(tx, 10));
+        expect(
+          claimed.map((b) => b.id),
+          slug,
+        ).toContain(id);
+      }
     });
 
     it('stores Last-Modified only as printable text of at most 64 chars', async () => {
