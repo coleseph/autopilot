@@ -1,6 +1,8 @@
 import { ActionForm, Badge, Card, ErrorState, PageHeader, Textarea } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { TurnOnAi } from '../../../../components/turn-on-ai.js';
+import { getSession } from '../../../../lib/session.js';
 import { ReviewUnavailableError, getReviewSource } from '../../../../review/source.js';
 import {
   MAX_BULLET_CHARS,
@@ -264,7 +266,15 @@ export default async function ReviewPage({ params }: Props) {
   try {
     const data = await getReviewSource().load(applicationId);
     if (!data) notFound();
-    return <ReviewBody view={buildReviewView(data)} />;
+    const aiAllowed = (await getSession())?.aiAllowed === true;
+    return (
+      <>
+        {aiAllowed ? null : (
+          <TurnOnAi what="New tailored resumes and cover letters are not written while AI is off. This draft can still be reviewed." />
+        )}
+        <ReviewBody view={buildReviewView(data)} />
+      </>
+    );
   } catch (err) {
     if (!(err instanceof ReviewUnavailableError)) throw err;
     return (

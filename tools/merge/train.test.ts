@@ -367,6 +367,20 @@ describe('pnpm merge:next', { timeout: 60_000 }, () => {
     expect(landed()).toEqual(['landed #4', 'landed #2']);
   });
 
+  it('runs failed slow tests once more before it asks for a fix', () => {
+    writeFileSync(state, JSON.stringify({ ...read(), slowTests: true }));
+    open(2, 'apps/web/two.ts');
+    next();
+    finish(() => 'failure');
+    expect(next()).toContain('running the failed ones once more');
+    expect(read().runs.map((r) => r.workflow)).toEqual(['slow.yml', 'images.yml']);
+    expect(next()).toContain('its slow tests are running');
+
+    finish(() => 'failure');
+    expect(next()).toContain('Fix it and push');
+    expect(landed()).toEqual([]);
+  });
+
   it('sends a branch from before slow.yml through a train', () => {
     git('rm', '-q', '.github/workflows/slow.yml');
     save();

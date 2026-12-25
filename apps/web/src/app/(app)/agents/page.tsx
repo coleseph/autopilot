@@ -15,6 +15,8 @@ import {
   isAgentDenial,
   isAgentsNotice,
 } from '../../../lib/agents-view.js';
+import { TurnOnAi } from '../../../components/turn-on-ai.js';
+import { getSession } from '../../../lib/session.js';
 import { serverDeps } from '../../../lib/server-api.js';
 import type { FailureReason } from '../../../lib/support-api.js';
 import {
@@ -154,6 +156,7 @@ function DraftGroups({ groups }: { groups: ReturnType<typeof groupActions> }) {
 export default async function AgentsPage({ searchParams }: Props) {
   const q = await searchParams;
   const res = await loadAgentActions(await serverDeps());
+  const aiAllowed = (await getSession())?.aiAllowed === true;
   const draft = one(q.draft);
   const stepUp = asStepUp(one(q.stepup)) !== undefined && draft !== undefined && UUID.test(draft);
   const groups = res.ok ? groupActions(res.value, new Date()) : null;
@@ -164,6 +167,9 @@ export default async function AgentsPage({ searchParams }: Props) {
         Agents only draft. Nothing is sent, and nothing is handed over, until you approve it here.{' '}
         <Link href="/contacts">Manage your contacts</Link>
       </p>
+      {aiAllowed ? null : (
+        <TurnOnAi what="Agents cannot write new drafts while AI is off. Drafts that already exist can still be approved." />
+      )}
       <Banner q={q} />
       {stepUp ? (
         <StepUpPrompt

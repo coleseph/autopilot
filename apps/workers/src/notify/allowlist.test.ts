@@ -19,6 +19,7 @@ const msg = (to: string) => ({
   unsubscribeToken: 'A'.repeat(43),
 });
 const target: PushTarget = {
+  provider: 'webpush',
   endpoint: 'https://fcm.googleapis.com/x',
   p256dh: 'a',
   authSecret: 'b',

@@ -9,18 +9,14 @@ https://example.test/v1: {"allowed":false,"host":"example.test","reason":"not on
 no allowlist, aws: {"allowed":false,"host":"s3.amazonaws.com","reason":"not on the non-prod allowlist"}
 
 # redirect method rewrite (fetch spec), one hop to /done
-300 GET: status 200
+300 GET: status 300
     hop GET http://127.0.0.1:4000/start body=- redirect=manual
-    hop GET http://127.0.0.1:4000/done body=- redirect=manual
-300 HEAD: status 200
+300 HEAD: status 300
     hop HEAD http://127.0.0.1:4000/start body=- redirect=manual
-    hop HEAD http://127.0.0.1:4000/done body=- redirect=manual
-300 POST: status 200
+300 POST: status 300
     hop POST http://127.0.0.1:4000/start body=payload redirect=manual
-    hop POST http://127.0.0.1:4000/done body=payload redirect=manual
-300 PUT: status 200
+300 PUT: status 300
     hop PUT http://127.0.0.1:4000/start body=payload redirect=manual
-    hop PUT http://127.0.0.1:4000/done body=payload redirect=manual
 301 GET: status 200
     hop GET http://127.0.0.1:4000/start body=- redirect=manual
     hop GET http://127.0.0.1:4000/done body=- redirect=manual
@@ -98,16 +94,17 @@ status 200 with Location: status 200
     hop GET http://127.0.0.1:4000/start body=- redirect=manual
 status 299 with Location: status 299
     hop GET http://127.0.0.1:4000/start body=- redirect=manual
-status 304 with Location: status 200
+status 304 with Location: status 304
     hop GET http://127.0.0.1:4000/start body=- redirect=manual
-    hop GET http://127.0.0.1:4000/done body=- redirect=manual
-status 399 with Location: status 200
+status 399 with Location: status 399
     hop GET http://127.0.0.1:4000/start body=- redirect=manual
-    hop GET http://127.0.0.1:4000/done body=- redirect=manual
 status 400 with Location: status 400
     hop GET http://127.0.0.1:4000/start body=- redirect=manual
 302 without Location: status 302
     hop GET http://127.0.0.1:4000/start body=- redirect=manual
+302 with Location and no body: status 200
+    hop GET http://127.0.0.1:4000/start body=- redirect=manual
+    hop GET http://127.0.0.1:4000/done body=- redirect=manual
 
 # streamed body
 307 PUT stream: threw TypeError: cannot follow a redirect with a streamed body

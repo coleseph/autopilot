@@ -54,6 +54,7 @@ describe('ci-ok needs list', () => {
         'rls-drift',
         'authz-matrix',
         'slow',
+        'compat',
         'mutation',
         'infra',
         'mobile-changes',
@@ -261,6 +262,7 @@ function existsInfraWorkflow(): boolean {
 describe('scheduled workflows report failures', () => {
   for (const [file, job] of [
     ['.github/workflows/system.yml', 'system'],
+    ['.github/workflows/compat.yml', 'compat'],
     ['.github/workflows/nightly-load.yml', 'load'],
     ['.github/workflows/mutation.yml', 'mutation'],
   ] as const) {
