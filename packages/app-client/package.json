@@ -9,6 +9,7 @@
     "./applications": "./src/applications/index.ts",
     "./contacts": "./src/contacts/index.ts",
     "./insights": "./src/insights/index.ts",
+    "./interviews": "./src/interviews/index.ts",
     "./jobs": "./src/jobs/index.ts",
     "./nav": "./src/nav.ts",
     "./practice": "./src/practice/index.ts",
