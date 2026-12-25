@@ -7,17 +7,9 @@
  */
 import { useEffect, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import type { Text as NativeText } from 'react-native';
-import {
-  AccessibilityInfo,
-  Alert,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
+import { Alert, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useReducedMotion } from './accessibility';
+import { moveScreenReaderFocus, useReducedMotion } from './accessibility';
 import { Button } from './button';
 import { Text } from './text';
 import { useTheme } from './theme';
@@ -81,8 +73,7 @@ export function Sheet({
   const reduced = useReducedMotion();
   const heading = useRef<ComponentRef<typeof NativeText>>(null);
   useEffect(() => {
-    if (visible && heading.current !== null)
-      AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
+    if (visible && heading.current !== null) moveScreenReaderFocus(heading.current);
   }, [visible]);
   const ios = Platform.OS === 'ios';
   return (

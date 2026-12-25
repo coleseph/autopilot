@@ -31,8 +31,8 @@
     "@types/react": "React types",
     "jest": "test runner for apps/mobile only (MD-10)",
     "jest-expo": "the supported way to run React Native tests (MD-10)",
-    "react-dom": "web export for the screenshot layer (T-908); exactly the React version the app pins",
-    "react-native-web": "renders the app in Chromium for the screenshot layer (T-908); tests only, never shipped",
+    "react-dom": "web export for the screenshot layers (T-908, and T-907's component gallery); exactly the React version the app pins",
+    "react-native-web": "renders the app and the T-907 component gallery in Chromium for the screenshot layers; tests only, never shipped",
     "react-server-dom-webpack": "peer of jest-expo",
     "test-renderer": "peer of @testing-library/react-native"
   }
