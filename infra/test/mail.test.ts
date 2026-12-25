@@ -239,6 +239,7 @@ describe('workers grants', () => {
     const env = dev.mail.workerEnvironment();
     expect(env.SES_FROM_ADDRESS).toBe(`notify@${DOMAIN}`);
     expect(Object.keys(env).sort()).toEqual([
+      'NOTIFY_APNS_SECRET_ID',
       'NOTIFY_EVENTS_QUEUE_URL',
       'NOTIFY_VAPID_SECRET_ID',
       'SES_CONFIGURATION_SET',
@@ -258,9 +259,11 @@ describe('the VAPID secret', () => {
     const reads = policyStatements(dev).filter(({ statement }) =>
       actions(statement).includes('secretsmanager:GetSecretValue'),
     );
-    expect(reads.map((r) => r.statement.Sid)).toEqual(['NotifyVapidRead']);
-    expect(reads[0]?.role).toMatch(/Workers/);
-    expect(reads[0]?.role).not.toMatch(/PrivacyWorkers/);
+    expect(reads.map((r) => r.statement.Sid)).toEqual(['NotifyVapidRead', 'NotifyApnsRead']);
+    for (const r of reads) {
+      expect(r.role).toMatch(/Workers/);
+      expect(r.role).not.toMatch(/PrivacyWorkers/);
+    }
     for (const names of Object.values(SECRETS_BY_SERVICE)) {
       expect(names as readonly string[]).not.toContain('notify-vapid');
     }
@@ -271,6 +274,23 @@ describe('the VAPID secret', () => {
       ({ statement }) => statement.Sid === 'NotifyVapidKeyOpen',
     );
     expect(JSON.stringify(open?.statement.Condition)).toContain('secretsmanager.');
+  });
+});
+
+describe('the APNs secret (T-934)', () => {
+  it('is its own secret in the mail stack, named per environment, never injected', () => {
+    t.hasResourceProperties('AWS::SecretsManager::Secret', { Name: 'autopilot/dev/notify-apns' });
+    for (const names of Object.values(SECRETS_BY_SERVICE)) {
+      expect(names as readonly string[]).not.toContain('notify-apns');
+    }
+    expect(JSON.stringify(Template.fromStack(withMail.stacks.dev.platform).toJSON())).not.toContain(
+      'notify-apns',
+    );
+  });
+
+  it('is handed to the workers by id only', () => {
+    expect(dev.resolve(dev.mail.workerEnvironment().NOTIFY_APNS_SECRET_ID)).toBeDefined();
+    expect(dev.mail.apnsSecret.secretName).toBeDefined();
   });
 });
 
@@ -290,5 +310,46 @@ describe('vapid public key', () => {
     expect(cfg('B'.repeat(87))).toBe('B'.repeat(87));
     expect(() => cfg('B'.repeat(43))).toThrow(/87-character/);
     expect(() => cfg(`${'B'.repeat(86)}=`)).toThrow();
+  });
+});
+
+describe('Android push federation settings (T-934)', () => {
+  const GOOD = {
+    devFcmProjectId: 'autopilot-dev',
+    devFcmAudience:
+      '//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/autopilot-aws/providers/workers',
+    devFcmServiceAccount: 'fcm-sender@autopilot-dev.iam.gserviceaccount.com',
+  } as Record<string, string>;
+  const load = (v: Record<string, string>) => loadConfig('dev', (k) => v[k]).services.fcm;
+  it('is off when none is set and on when all three are', () => {
+    expect(load({})).toBeUndefined();
+    expect(load(GOOD)).toEqual({
+      projectId: 'autopilot-dev',
+      audience: GOOD.devFcmAudience,
+      serviceAccount: GOOD.devFcmServiceAccount,
+    });
+  });
+  it('refuses a partial or malformed group at synth', () => {
+    expect(() => load({ devFcmProjectId: 'autopilot-dev' })).toThrow(/set together/);
+    expect(() => load({ ...GOOD, devFcmAudience: '//iam.googleapis.com/x' })).toThrow(
+      /FcmAudience/,
+    );
+    expect(() => load({ ...GOOD, devFcmServiceAccount: 'someone@example.com' })).toThrow(
+      /service account/,
+    );
+    expect(() => load({ ...GOOD, devFcmProjectId: 'X' })).toThrow(/project id/);
+  });
+});
+
+describe('the APNs secret read alarm (T-934)', () => {
+  it('counts GetSecretValue on that secret by anyone but the workers role, and pages', () => {
+    t.hasResourceProperties('AWS::Logs::MetricFilter', {
+      MetricTransformations: [Match.objectLike({ MetricName: 'ApnsSecretReadByOther' })],
+    });
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      AlarmName: 'autopilot-dev-ApnsSecretReadByOther',
+      Threshold: 1,
+      TreatMissingData: 'notBreaching',
+    });
   });
 });

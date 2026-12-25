@@ -12,7 +12,14 @@ import { FCM_HOST } from './fcm.js';
  * to be named in the contract (and reviewed) first.
  */
 const dir = dirname(fileURLToPath(import.meta.url));
-const SOURCES = ['apns.ts', 'fcm.ts', 'native-transport.ts', 'native-boot.ts', 'native-payload.ts'];
+const SOURCES = [
+  'apns.ts',
+  'fcm.ts',
+  'native-transport.ts',
+  'native-boot.ts',
+  'native-payload.ts',
+  'google-federation.ts',
+];
 const HOSTNAME =
   /['"`](?:https?:\/\/)?((?:[a-z0-9-]+\.)+(?:com|net|org|io|dev|apple|google))[/'"`:]/gi;
 
@@ -23,7 +30,9 @@ describe('native push egress (T-934)', () => {
       const src = readFileSync(join(dir, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
       for (const line of src.split('\n')) {
         if (line.trim().startsWith('//') || line.trim().startsWith('*')) continue;
-        for (const m of line.matchAll(HOSTNAME))
+        // OAuth scope names look like URLs but are identifiers, never a request destination.
+        const code = line.replaceAll(/https:\/\/www\.googleapis\.com\/auth\/[a-z.-]+/g, '');
+        for (const m of code.matchAll(HOSTNAME))
           if (m[1] !== undefined) found.add(m[1].toLowerCase());
       }
     }
