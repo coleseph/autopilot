@@ -12,6 +12,7 @@
     "./nav": "./src/nav.ts",
     "./practice": "./src/practice/index.ts",
     "./privacy": "./src/privacy/index.ts",
+    "./security": "./src/security/index.ts",
     "./support": "./src/support/index.ts",
     "./testing": "./src/testing/index.ts"
   },
