@@ -43,6 +43,7 @@ function RootStack() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="applications/[applicationId]" />
         <Stack.Screen name="interviews/[itemId]/prep" />
+        <Stack.Screen name="review/[applicationId]" />
       </Stack.Protected>
     </Stack>
   );
