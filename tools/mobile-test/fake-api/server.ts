@@ -149,7 +149,31 @@ async function reportEgress(h: Harness, req: IncomingMessage, res: ServerRespons
 
 type Place = { method: string; path: string };
 
+const LOOPBACK_ORIGIN = /^http:\/\/(127\.\d+\.\d+\.\d+|localhost|\[::1\])(:\d+)?$/;
+
+/**
+ * The screenshot page is served from a loopback port of its own, so its calls to this server are
+ * cross-origin. A loopback page is allowed and nothing else; the answer to a preflight is not a
+ * call, so it is not recorded and is checked against nothing. Native apps never send an Origin.
+ */
+function cors(req: IncomingMessage, res: ServerResponse): boolean {
+  const origin = req.headers.origin;
+  const allowed = origin !== undefined && LOOPBACK_ORIGIN.test(origin);
+  if (allowed) {
+    // A literal value, set only for a loopback page; the app sends no cookies, so `*` is enough.
+    res.setHeader('access-control-allow-origin', '*');
+  }
+  if (req.method !== 'OPTIONS') return false;
+  res.setHeader('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE');
+  // A fixed list, like the real API's: what the app sends, and nothing a page asks for.
+  res.setHeader('access-control-allow-headers', 'authorization, content-type, traceparent');
+  res.statusCode = 204;
+  res.end();
+  return true;
+}
+
 async function handle(h: Harness, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if (cors(req, res)) return;
   const url = new URL(req.url ?? '/', 'http://127.0.0.1');
   const at = { method: req.method ?? 'GET', path: url.pathname };
   if (at.method === 'POST' && at.path === E2E_EGRESS_PATH) {

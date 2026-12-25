@@ -9,13 +9,14 @@ export function exportWeb(appDir: string, outDir: string, apiOrigin: string): Pr
   return new Promise((resolveExport, reject) => {
     const child = spawn(
       'pnpm',
-      ['exec', 'expo', 'export', '--platform', 'web', '--output-dir', outDir],
+      ['exec', 'expo', 'export', '--clear', '--platform', 'web', '--output-dir', outDir],
       {
         cwd: appDir,
         env: {
           ...process.env,
           APP_VARIANT: 'dev',
           API_ORIGIN: apiOrigin,
+          EXPO_PUBLIC_FAKE_API: '1',
           EXPO_OFFLINE: '1',
           EXPO_NO_TELEMETRY: '1',
           CI: '1',

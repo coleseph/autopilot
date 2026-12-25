@@ -11,13 +11,21 @@ mkdir -p "$OUT/videos" "$OUT/junit"
 
 adb install -r apk/*.apk
 
+# The scenario each flow runs under (insights.empty unless the flow needs another).
+scenario_for() {
+  case "$1" in
+    insights) echo "insights.dismiss" ;;
+    *) echo "${SCENARIO:-insights.empty}" ;;
+  esac
+}
+
 status=0
 for flow in "$FLOWS"/*.yaml; do
   name="$(basename "$flow" .yaml)"
   case "$name" in setup | teardown) continue ;; esac
   echo "== flow $name"
   if ! maestro test "$flow" \
-    -e CONTROL="$CONTROL" -e SCENARIO="${SCENARIO:-insights.empty}" -e FLOW="$name" \
+    -e CONTROL="$CONTROL" -e SCENARIO="$(scenario_for "$name")" -e FLOW="$name" \
     --format junit --output "$OUT/junit/$name.xml" \
     --test-output-dir "$OUT/videos/$name"; then
     status=1
@@ -32,4 +40,15 @@ if [ "$status" -ne 0 ]; then
 fi
 curl -fsS "$CONTROL/calls" > "$OUT/fake-api-calls.json"
 curl -fsS "$CONTROL/violations" > "$OUT/fake-api-violations.json"
+if [ "$status" -ne 0 ]; then
+  # What the fake API saw (method, contract, status only) and which test ids and texts were on screen at the end.
+  echo "== fake API calls"
+  cat "$OUT/fake-api-calls.json" || true
+  echo
+  echo "== fake API violations"
+  cat "$OUT/fake-api-violations.json" || true
+  echo
+  echo "== test ids and texts on screen"
+  adb exec-out uiautomator dump /dev/tty 2> /dev/null | grep -oE '(resource-id|text)="[^"]+"' | sort -u || echo "(none)"
+fi
 exit "$status"
