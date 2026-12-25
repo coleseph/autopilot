@@ -14,6 +14,11 @@ export default function Index() {
           Insights
         </Link>
       ) : null}
+      {isFakeApiBuild() ? (
+        <Link href="/more/experience" testID="home-experience-link">
+          Experience
+        </Link>
+      ) : null}
       {isSessionReady() ? (
         <Pressable accessibilityRole="button" style={styles.button}>
           <Text style={styles.buttonText}>Sign in</Text>
