@@ -5,7 +5,7 @@ import {
   isInProgress,
   progressSteps,
   resumeType,
-} from './resume-import-view.js';
+} from './import-view.js';
 
 describe('resume import view (T-721)', () => {
   it('marks the steps done, current and to do in order', () => {

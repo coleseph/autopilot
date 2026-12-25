@@ -71,6 +71,21 @@
     "reason": "T-930 is built in two parts after its design; the part that builds the screen names this criterion in a test title and removes this entry",
     "until": "2026-12-31"
   },
+  "T-922 AC 1": {
+    "kind": "later-part",
+    "reason": "T-922 lands in three parts (docs/design/T-922.md): part 1 moves the section into app-client; part 3 builds the import and names this criterion in a test title, then removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-922 AC 2": {
+    "kind": "later-part",
+    "reason": "T-922 lands in three parts (docs/design/T-922.md): part 1 moves the section into app-client; part 3 builds the import and names this criterion in a test title, then removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-922 AC 3": {
+    "kind": "later-part",
+    "reason": "T-922 lands in three parts (docs/design/T-922.md): part 1 moves the section into app-client; part 3 builds the import and names this criterion in a test title, then removes this entry",
+    "until": "2026-12-31"
+  },
   "T-921 AC 1": {
     "kind": "later-part",
     "reason": "T-921 is built in four parts after its design; the part that builds the form or guard this criterion is about names it in a test title and removes this entry",
