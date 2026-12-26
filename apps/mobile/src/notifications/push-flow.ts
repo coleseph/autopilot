@@ -132,10 +132,13 @@ export function createPushFlow(deps: PushFlowDeps): PushFlow {
     },
     async signOut() {
       lastSent = null;
-      if (!granted) return;
+      const wasGranted = granted;
       granted = false;
+      // Always asked, granted or not: a token registered earlier stays paired with the account
+      // when the person has since turned notifications off, and the next person on this phone
+      // must never receive it. The DELETE is idempotent.
       await deps.remove();
-      await port.setBadge(0);
+      if (wasGranted) await port.setBadge(0);
     },
     showSettings: () => port.openSettings(),
   };

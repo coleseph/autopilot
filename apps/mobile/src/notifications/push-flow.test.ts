@@ -16,6 +16,7 @@ interface Rig {
   readonly tap: (data: unknown) => void;
   readonly rotate: (t: DeviceToken) => void;
   readonly asked: () => AskState;
+  readonly setOs: (os: OsPermission) => void;
 }
 
 function rig(
@@ -94,6 +95,9 @@ function rig(
     tap: (d) => onTap?.(d),
     rotate: (t) => onToken?.(t),
     asked: () => asked,
+    setOs: (next) => {
+      os = next;
+    },
   };
 }
 
@@ -179,7 +183,20 @@ describe('the push flow (T-935 part 2)', () => {
     await off.flow.badge(5);
     await off.flow.signOut();
     expect(off.badges).toEqual([]);
-    expect(off.removed).toEqual([]);
+  });
+
+  it('T-935 part 2: sign-out still removes a token registered earlier after notifications were turned off', async () => {
+    const r = rig({ os: 'granted' });
+    await r.flow.sync(false);
+    expect(r.sent).toHaveLength(1);
+    r.setOs('denied');
+    await r.flow.sync(false);
+    await r.flow.signOut();
+    expect(r.removed).toEqual([1]);
+    // And before any sync has run at all.
+    const fresh = rig();
+    await fresh.flow.signOut();
+    expect(fresh.removed).toEqual([1]);
   });
 });
 
