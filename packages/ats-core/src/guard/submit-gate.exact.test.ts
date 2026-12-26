@@ -36,7 +36,11 @@ describe('SubmitGate exact switch answers (T-955 AC 1, CO-8)', () => {
     'auto.kill answering %s refuses as unreadable',
     async (_name, v) => {
       const out = await gate(() => Promise.resolve(v as boolean), COVERED).check(REQ);
-      expect(out).toMatchObject({ allowed: false, reason: 'kill_switch_unreadable' });
+      expect(out).toEqual({
+        allowed: false,
+        reason: 'kill_switch_unreadable',
+        detail: 'auto.kill answer is not a boolean',
+      });
     },
   );
 
@@ -52,6 +56,22 @@ describe('SubmitGate exact switch answers (T-955 AC 1, CO-8)', () => {
       expect(await gate(OFF, bare).check(REQ)).toMatchObject({ allowed: false });
     },
   );
+
+  it('passes on the approval reason only when it is a string', async () => {
+    const answer = (reason: unknown) => () =>
+      Promise.resolve({ covered: false, reason } as unknown as { covered: false; reason: string });
+    expect(await gate(OFF, answer('org_new')).check(REQ)).toEqual({
+      allowed: false,
+      reason: 'approval_not_covered',
+      detail: 'org_new',
+    });
+    for (const reason of [undefined, 5, { code: 'x' }])
+      expect(await gate(OFF, answer(reason)).check(REQ)).toEqual({
+        allowed: false,
+        reason: 'approval_not_covered',
+        detail: 'approval answer is not covered',
+      });
+  });
 
   it('still allows exact answers, and auto.kill true is still kill_switch_on', async () => {
     expect(await gate(OFF, COVERED).check(REQ)).toMatchObject({ allowed: true, mode: 'live' });
