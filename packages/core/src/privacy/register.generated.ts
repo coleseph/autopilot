@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '41085f02119a1c83cc0daf9c64eba5b04e0177031bff3b5b5a25862be176dc2e';
+export const REGISTER_HASH = '28a83d8067084b933f4381e4938a124ab7cc3c2fbbc1248a3f4e9831652d1b14';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1332,6 +1332,105 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'fact_ids',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'field_mapping_confirmations',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'intent_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'question_answers',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'family',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'value',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'company_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'reuse_everywhere',
         cls: 'S1',
         flags: '',
       },

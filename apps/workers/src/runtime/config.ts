@@ -252,6 +252,9 @@ export const ROLE_REQUIRED_OUTSIDE_DEV = {
     'KMS_CREDENTIALS_KEY_ID',
     ...WORKER_GROUPS.gmail,
   ],
+  // T-950: the board crawl's lane loops. The shared per-host budget is not optional (AB-04), and the
+  // crawler's honest user agent names our origin.
+  crawl: ['AWS_REGION', 'WEB_ORIGIN', ...WORKER_GROUPS.crawl],
 } as const satisfies Record<WorkerRole, readonly Key[]>;
 
 export function workerGroupEnabled(cfg: WorkerBootConfig, group: WorkerGroup): boolean {
@@ -264,6 +267,7 @@ export function workerGroupEnabled(cfg: WorkerBootConfig, group: WorkerGroup): b
  */
 function groupsFor(role: WorkerRole): Partial<Record<WorkerGroup, readonly string[]>> {
   if (role === 'gmail') return { gmail: WORKER_GROUPS.gmail };
+  if (role === 'crawl') return { crawl: WORKER_GROUPS.crawl };
   if (role === 'privacy')
     return { storage: WORKER_GROUPS.storage, breakglass: WORKER_GROUPS.breakglass };
   return Object.fromEntries(Object.entries(WORKER_GROUPS).filter(([group]) => group !== 'gmail'));

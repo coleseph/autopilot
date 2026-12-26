@@ -1,6 +1,7 @@
 /** Domain: answers (doc 04 section 3). Classes from docs/security/register/classification.py. */
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   doublePrecision,
   index,
@@ -8,6 +9,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -15,6 +17,7 @@ import { TZ, ciphertext, pk, timestamps } from './columns.js';
 import { questionIntents } from './catalog.js';
 import { applications } from './applying.js';
 import { users } from './identity.js';
+import { companies } from './discovery.js';
 
 /** answers (user, T-206). Retention: until the user deletes it or the account (crypto-shred, D-16). Viewing or changing an S3 answer writes an audit event (T-206). */
 export const answers = pgTable(
@@ -104,5 +107,74 @@ export const applicationAnswers = pgTable(
       'application_answers_composed_facts_ck',
       sql`${t.decision} <> 'compose_text' or ${t.status} <> 'ready' or coalesce(cardinality(${t.factIds}), 0) >= 1`,
     ),
+  ],
+);
+
+/**
+ * field_mapping_confirmations (user, T-956 section 5). Retention: with the account. The person
+ * confirmed which intent a question (by question key) asks; the matcher trusts it for this user.
+ */
+export const fieldMappingConfirmations = pgTable(
+  'field_mapping_confirmations',
+  {
+    id: pk(), // S1
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    questionKey: text('question_key').notNull(), // S0
+    intentKey: text('intent_key').notNull(), // S0
+    confirmedAt: timestamp('confirmed_at', TZ).notNull(), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    unique('field_mapping_confirmations_key').on(t.userId, t.questionKey),
+    check(
+      'field_mapping_confirmations_qkey_ck',
+      sql`${t.questionKey} ~ '^q1:[a-z_]+:' and length(${t.questionKey}) <= 300`,
+    ),
+    check('field_mapping_confirmations_intent_ck', sql`${t.intentKey} ~ '^[a-z][a-z0-9_]{0,63}$'`),
+  ],
+);
+
+/**
+ * question_answers (user, T-956 section 5). Retention: until the user deletes it or the account.
+ * The answer to a plain question, under its question key. `value` is S2: redacted in logs, never in
+ * an audit event. A risky or S3-looking question is never saved (intents questionAnswerVerdict). A
+ * long answer is used again only at `companyId` unless `reuseEverywhere` (build condition 7).
+ */
+export const questionAnswers = pgTable(
+  'question_answers',
+  {
+    id: pk(), // S1
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    questionKey: text('question_key').notNull(), // S0
+    family: text('family').notNull(), // S0
+    value: text('value').notNull(), // S2 F
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }), // S1
+    reuseEverywhere: boolean('reuse_everywhere').notNull().default(false), // S1
+    confirmedAt: timestamp('confirmed_at', TZ).notNull(), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    unique('question_answers_key').on(t.userId, t.questionKey, t.companyId),
+    index('question_answers_lookup_idx').on(t.userId, t.questionKey),
+    index('question_answers_company_idx').on(t.companyId),
+    check(
+      'question_answers_qkey_ck',
+      sql`${t.questionKey} ~ '^q1:[a-z_]+:' and length(${t.questionKey}) <= 300`,
+    ),
+    check(
+      'question_answers_family_ck',
+      sql`${t.family} in ('text', 'long_text', 'single', 'multi', 'boolean')`,
+    ),
+    check(
+      'question_answers_family_key_ck',
+      sql`split_part(${t.questionKey}, ':', 2) = ${t.family}`,
+    ),
+    check('question_answers_value_ck', sql`length(btrim(${t.value})) between 1 and 10000`),
   ],
 );

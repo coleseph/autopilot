@@ -106,6 +106,16 @@ export const METRIC_EVENTS = {
   crawlPaused: 'crawl.paused',
   /** T-950 §D5: a paused board answered cleanly at its review and resumed (`lane`). */
   crawlResumed: 'crawl.resumed',
+  /** T-950 §D6: boards due now in a lane (`lane`, `count`), sampled once a minute per crawl task. */
+  crawlLaneDueBacklog: 'crawl.lane.due_backlog',
+  /** T-950 §D6: seconds the oldest due board of a lane has waited (`lane`, `ageSeconds`); drives scaling. */
+  crawlLaneOldestDueAge: 'crawl.lane.oldest_due_age_s',
+  /** T-950 §D6: one finished refresh in a lane (`lane`, `outcome`, `durationMs`). */
+  crawlLaneRefreshes: 'crawl.lane.refreshes',
+  /** T-950 §D6: a refresh ended at its lane's deadline (`lane`). */
+  crawlLaneTimeouts: 'crawl.lane.timeouts',
+  /** T-950 §D6: a refresh found its lease taken over (`lane`); the page alarm in part 4 divides by refreshes. */
+  crawlLaneLeaseLost: 'crawl.lane.lease_lost',
   /** T-714 §6.4: a host's use of its hourly cap (`ratio`, 0..1) by `hostClass`, after each start. */
   crawlHostBudgetUsed: 'crawl.host.budget_used',
   /** T-713 section 6: open jobs waiting for the model, per pass; `level` is pending or basic. */
