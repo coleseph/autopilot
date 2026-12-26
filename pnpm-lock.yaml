@@ -88,6 +88,9 @@ importers:
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@autopilot/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@autopilot/db':
         specifier: workspace:*
         version: link:../../packages/db

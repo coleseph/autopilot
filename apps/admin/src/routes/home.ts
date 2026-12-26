@@ -14,6 +14,8 @@ async function getHome(env: AdminEnv, req: FastifyRequest, reply: FastifyReply) 
   const ctx = await context(req, 'full');
   if (ctx === null) return reply.redirect('/auth/login', 303);
   refresh(reply, ctx.session);
+  const terms =
+    ctx.staff.role === 'admin' || (await env.staffTx((tx) => tx.termsConfirmer(ctx.staff.staffId)));
   return send(
     reply,
     200,
@@ -26,6 +28,7 @@ async function getHome(env: AdminEnv, req: FastifyRequest, reply: FastifyReply) 
           <li><a href="/sessions">End a user's sessions</a></li>
           <li><a href="/billing">Allow a blocked card</a></li>
           ${deps.breakglass === undefined ? raw('') : html`<li><a href="/breakglass">Break-glass access</a></li>`}
+          ${terms ? html`<li><a href="/terms">What application sites' terms allow</a></li>` : raw('')}
           ${ctx.staff.role === 'admin' ? html`<li><a href="/staff">Staff</a></li>` : raw('')}
           ${ctx.staff.role === 'admin' ? html`<li><a href="/outbox">Dead background tasks</a></li>` : raw('')}
         </ul>
