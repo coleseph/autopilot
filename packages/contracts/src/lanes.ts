@@ -73,3 +73,98 @@ export const LanePolicyInputSchema = z.strictObject({
   }),
 });
 export type LanePolicyInput = z.infer<typeof LanePolicyInputSchema>;
+
+/**
+ * Why the setup approval does not cover a send (T-955 `coversSend`), plus `approval_unreadable`
+ * for a loader that failed. Lane policy v2 (T-956) maps each one to an outcome; it never decides
+ * coverage itself. Shared here so the policy input can validate it.
+ */
+export const COVER_REFUSALS = [
+  'no_approval',
+  'withdrawn',
+  'outdated_text',
+  'profile_not_covered',
+  'company_excluded',
+  'below_min_fit',
+  'daily_limit_reached',
+  'answer_group_not_covered',
+  'unconfirmed_risky_answer',
+  'certification_question',
+  'provenance_not_passed',
+  'scam_flag',
+  'duplicate',
+  'approval_unreadable',
+] as const;
+export type CoverRefusal = (typeof COVER_REFUSALS)[number];
+
+/** The terms register's verdict for this system and employer (T-953), already resolved. */
+export const TERMS_VERDICTS = ['auto_allowed', 'one_click', 'manual'] as const;
+export type TermsVerdict = (typeof TERMS_VERDICTS)[number];
+
+/** Who reserved the application: the automatic placer, the person, or nobody yet (a match). */
+export const RESERVERS = ['placer', 'user'] as const;
+export type Reserver = (typeof RESERVERS)[number];
+
+/**
+ * Lane policy v2 input (T-956, ADR-0033, docs/design/T-956.md section 8). Strict like v1: any
+ * value that does not validate makes the policy fail closed to Manual.
+ */
+export const LanePolicyInputV2Schema = z.strictObject({
+  stage: z.enum(LANE_STAGES),
+  ats: z.strictObject({
+    kind: z
+      .string()
+      .regex(/^[a-z][a-z0-9_]{0,39}$/)
+      .nullable(),
+    adapterReady: z.boolean(),
+  }),
+  accountRequired: z.boolean(),
+  assessmentRequired: z.boolean(),
+  form: z.strictObject({
+    known: z.boolean(),
+    unknownRequiredFields: Count,
+    untrustedRequiredFields: Count,
+    minRequiredConfidence: Unit.nullable(),
+  }),
+  riskyIntents: z
+    .array(
+      z.strictObject({
+        intent: z.string().regex(/^[a-z][a-z0-9_.]{0,79}$/),
+        confirmed: z.boolean(),
+      }),
+    )
+    .max(200),
+  knockoutUnknowns: Count,
+  /** The profile's autonomy: `one_tap` means the person chose to review; `auto` means nothing now. */
+  autonomy: LaneSchema,
+  /** Automatic sending is switched on for this deployment. */
+  autoAvailable: z.boolean(),
+  /** The hiring system's T-959 switch lets this person send automatically. False until T-959. */
+  systemOpen: z.boolean(),
+  terms: z.enum(TERMS_VERDICTS),
+  /** Days since the newest interactive check (T-954) on this board for this person; null if never. */
+  interactiveCheckDaysAgo: z.int().min(0).max(100_000).nullable(),
+  /** `coversSend` (T-955). At the match stage only its profile-level refusals can appear. */
+  cover: z.discriminatedUnion('covered', [
+    z.strictObject({ covered: z.literal(true) }),
+    z.strictObject({ covered: z.literal(false), reason: z.enum(COVER_REFUSALS) }),
+  ]),
+  /** A required field asks the person to certify this application (T-955 D11). */
+  certification: z.boolean(),
+  /** Null for a match not reserved yet. A weak fit skips only what the placer reserved. */
+  reservedBy: z.enum(RESERVERS).nullable(),
+  /** Sends left today under the profile and plan caps (the approval's own limit is in `cover`). */
+  dailyRemaining: Count,
+  jobOpen: z.boolean(),
+  /** The person already applied to this role through another posting (T-952). */
+  duplicateApplied: z.boolean(),
+  scam: z.boolean(),
+  /** The person excluded the job's company (profile exclusions). */
+  companyExcluded: z.boolean(),
+  fit: z.strictObject({
+    score: z.number().min(0).max(100).nullable(),
+    /** The higher of the profile's threshold and the approval's minimum fit. */
+    minimum: z.number().min(0).max(100),
+  }),
+});
+export type LanePolicyInputV2 = z.infer<typeof LanePolicyInputV2Schema>;
