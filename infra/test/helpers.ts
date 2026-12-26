@@ -9,6 +9,7 @@ export const TEST_IMAGES = {
   api: digest('a'),
   workers: digest('b'),
   web: digest('c'),
+  employer: digest('7'),
   admin: digest('d'),
   clamav: digest('e'),
   runner: digest('f'),
