@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-124 tables, 1334 columns: 5 S3, 84 S2, 739 S1, 506 S0.
+126 tables, 1351 columns: 5 S3, 84 S2, 740 S1, 522 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -139,6 +139,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_invitations`](#employer_invitations) | Employer | system | yes | S2 | T-965 | 7 days pending, then kept with the organisation |
 | [`employer_audit_events`](#employer_audit_events) | Employer | system | yes | S1 | T-965 | 3 years |
 | [`shared_test_copies`](#shared_test_copies) | Employer | system | yes | S1 | T-965 | none (no rows outside tests) |
+| [`job_roles`](#job_roles) | Discovery | global | no | S0 | T-961 | kept; a merged role stays and points at its survivor |
+| [`job_role_events`](#job_role_events) | Discovery | global | no | S1 | T-961 | kept as long as the role |
 | [`send_routes`](#send_routes) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_owner`](#send_pilot_owner) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_census`](#send_pilot_census) | Platform | system | yes | S1 | T-959 | kept |
@@ -765,6 +767,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `enrich_batch_id` | S0 |  |  |
 | `duplicate_of` | S0 |  | canonical job this posting repeats (T-307) |
 | `repost_count` | S0 |  |  |
+| `role_id` | S0 |  | the role (copy group) this posting belongs to (T-961) |
+| `source_tier` | S0 |  | employer_posted, employer_claimed, company_site or job_board; derived, never typed in (T-961) |
 | `ghost_reasons` | S0 |  | named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts |
 | `listing_hash` | S0 |  | hash of the list entry behind the stored detail (T-714) |
 | `scam_scored_hash` | S0 |  | content hash the scam score was last computed for (CO-16 part 2) |
@@ -2383,6 +2387,41 @@ Stand-in shared table (D9). No role holds a grant; read only through employer_re
 | `payload` | S1 | F | stand-in for a candidate-shared copy |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
+
+### Discovery
+
+#### job_roles
+
+Owner **global** · RLS **no** · item T-961 · retention: kept; a merged role stays and points at its survivor
+
+One row per copy group: a stable id that survives merges and a change of root (T-961).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `open` | S0 |  | open while a copy in the top tier is open |
+| `primary_job_id` | S0 |  | the copy search shows |
+| `merged_into` | S0 |  | the surviving role; never a chain |
+| `split_from` | S0 |  | the role a copy left |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### job_role_events
+
+Owner **global** · RLS **no** · item T-961 · retention: kept as long as the role
+
+History of merges, splits and primary changes (T-961). Append-only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `role_id` | S0 |  |  |
+| `kind` | S0 |  | created \| merged \| split \| primary_changed \| closed \| reopened |
+| `other_role_id` | S0 |  |  |
+| `other_job_id` | S0 |  |  |
+| `reason` | S0 |  | a closed code, never posting text |
+| `trace_id` | S1 |  |  |
+| `occurred_at` | S0 |  |  |
 
 ### Platform
 
