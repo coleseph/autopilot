@@ -5,6 +5,7 @@ import Profiles from '../app/(tabs)/more/profiles/index';
 import Jobs from '../app/(tabs)/jobs/index';
 import Today from '../app/(tabs)/today/index';
 import { AppData } from '../shell/app-data';
+import { show } from '../ui/test-support';
 
 const bytes = (n: number) => Uint8Array.from({ length: n }, (_, i) => i + 1);
 
@@ -24,8 +25,13 @@ describe('shell routes (T-912 part 1)', () => {
   });
 
   it('serves Today and a More section from their own folders', async () => {
-    await render(<Today />);
-    expect(screen.getByRole('header')).toHaveTextContent('Today');
+    // Today reads through the root's data layer too (T-920: the route is bare).
+    await show(
+      <AppData source={{ kind: 'none' }} screen="/today" openLink={jest.fn()} randomBytes={bytes}>
+        <Today />
+      </AppData>,
+    );
+    expect(screen.getByRole('header', { name: 'Today' })).toBeTruthy();
     // Profiles reads through the root's data layer (T-912 part 4); with no session it sends nothing.
     await render(
       <AppData

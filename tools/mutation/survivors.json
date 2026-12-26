@@ -264,6 +264,13 @@
       "original": "RANK[a] <= RANK[b]",
       "reason": "Equivalent: when RANK[a] equals RANK[b] then a and b are the same lane, so returning either is identical.",
       "replacement": "RANK[a] < RANK[b]"
+    },
+    {
+      "file": "packages/core/src/policy/placement.ts",
+      "mutator": "StringLiteral",
+      "original": "''",
+      "reason": "Equivalent: atsName maps a missing ATS to a string no ATS Set holds; any other string not in those Sets (the mutant's) gives the same lookups, and the name is shown only for kinds in MANUAL_ONLY_ATS, which are never null.",
+      "replacement": "\"Stryker was here!\""
     }
   ],
   "provenance": [
