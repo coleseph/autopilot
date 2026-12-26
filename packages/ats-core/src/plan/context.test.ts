@@ -222,3 +222,63 @@ describe('trustOf', () => {
     expect(trustOf(f(), null, m({}))).toBe('suggested');
   });
 });
+
+describe('T-410: an answer typed on the needs-you screen fills the form', () => {
+  // resolveNeedsYou stores it as decision stored, no ref, the text as value, source needs_you.
+  const typed = row({
+    fieldSignature: 'gh:source',
+    intentKey: null,
+    decision: 'stored',
+    source: 'needs_you',
+    value: 'A friend at the company',
+  });
+
+  it('becomes a typed value, not a missing reference', () => {
+    const ctx = fillContextFromAnswers(schema, [typed], {
+      mappings: new Map(),
+      refs: new Map(),
+      files: new Map(),
+    });
+    expect(ctx.answers.get('gh:source')?.prepared).toEqual({
+      kind: 'value',
+      value: 'A friend at the company',
+      source: 'user_answer',
+      factIds: [],
+    });
+    const plan = buildFillPlan(schema, ctx);
+    expect(plan.ops).toEqual([
+      expect.objectContaining({
+        signature: 'gh:source',
+        kind: 'type',
+        value: 'A friend at the company',
+        source: 'user_answer',
+        sensitivity: 'S2',
+      }),
+    ]);
+  });
+
+  it('never fills an S3 field from typed text', () => {
+    const ctx = fillContextFromAnswers(
+      schema,
+      [{ ...typed, fieldSignature: 'gh:eeo-1', intentKey: 'eeo_gender', value: 'Female' }],
+      { mappings: new Map(), refs: new Map(), files: new Map() },
+    );
+    const plan = buildFillPlan(schema, ctx);
+    expect(plan.ops).toEqual([]);
+    expect(plan.needsYou.find((n) => n.signature === 'gh:eeo-1')).toMatchObject({
+      reason: 's3_not_exact',
+    });
+  });
+
+  it('a stored row with neither a reference nor typed text still needs the person', () => {
+    const ctx = fillContextFromAnswers(schema, [{ ...typed, value: null }], {
+      mappings: new Map(),
+      refs: new Map(),
+      files: new Map(),
+    });
+    expect(ctx.answers.get('gh:source')?.prepared).toEqual({
+      kind: 'needs_you',
+      reason: 'ref_missing',
+    });
+  });
+});

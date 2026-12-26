@@ -4,5 +4,4 @@ export * from './ghost.js';
 export * from './pass.js';
 export * from './role-backfill.js';
 export * from './scam-pass.js';
-export * from './scam.js';
 export * from './simhash.js';

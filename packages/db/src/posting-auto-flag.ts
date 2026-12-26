@@ -8,7 +8,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 
-/** Mirrors the CHECK in migration 0082 and `SCAM_SIGNALS` in the workers' scam score. */
+/** Mirrors the CHECK in migration 0082 and `SCAM_SIGNALS` in the scam score (packages/core/src/jobs/scam.ts). */
 export const AUTO_FLAG_SIGNALS = [
   'payment_request',
   'off_platform_contact',
