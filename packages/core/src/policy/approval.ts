@@ -116,8 +116,8 @@ const RULES: readonly Rule[] = [
   [
     'org_new',
     (_s, f) =>
-      f.employerOrg !== null &&
-      (f.employerOrg.verifiedDaysAgo === null || f.employerOrg.verifiedDaysAgo < ORG_NEW_DAYS),
+      // No verification date counts as new (fail closed).
+      f.employerOrg !== null && !((f.employerOrg.verifiedDaysAgo ?? 0) >= ORG_NEW_DAYS),
   ],
   // The higher floor wins, and the lower limit wins (D5).
   ['below_min_fit', (s, f) => f.fit < Math.max(s.minFit, f.profileFitThreshold ?? 0)],

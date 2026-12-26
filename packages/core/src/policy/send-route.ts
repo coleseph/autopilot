@@ -35,21 +35,15 @@ export type SendRouteInput = z.infer<typeof SendRouteInput>;
 
 export type SendRouteChoice = 'in_app' | 'extension' | 'runner' | 'wait';
 
-/** Milliseconds since the installation was last seen; null when there is none. */
-const ageOf = (i: SendRouteInput): number | null =>
-  i.extension === null ? null : i.now.getTime() - i.extension.lastSeenAt.getTime();
-
-/** Seen in the last 10 minutes (not in the future) and not paused. */
-const extensionReady = (i: SendRouteInput, age: number | null): boolean =>
-  age !== null && age >= 0 && age <= EXTENSION_FRESH_MS && i.extension?.paused === false;
-
 export function chooseSendRoute(input: unknown): SendRouteChoice {
   const parsed = SendRouteInput.safeParse(input);
   if (!parsed.success) return 'wait';
   const i = parsed.data;
   if (i.formHost === 'autopilot') return 'in_app';
-  const age = ageOf(i);
-  if (extensionReady(i, age)) return 'extension';
-  if (i.runnerOpen && (age === null || age > RUNNER_QUIET_MS)) return 'runner';
-  return 'wait';
+  const e = i.extension;
+  if (e === null) return i.runnerOpen ? 'runner' : 'wait';
+  // Milliseconds since the installation was last seen: fresh is the last 10 minutes, not the future.
+  const age = i.now.getTime() - e.lastSeenAt.getTime();
+  if (age >= 0 && age <= EXTENSION_FRESH_MS && !e.paused) return 'extension';
+  return i.runnerOpen && age > RUNNER_QUIET_MS ? 'runner' : 'wait';
 }

@@ -158,6 +158,69 @@ describe('in-app gate (T-969 AC 5, gate half; D2)', () => {
     }
   });
 
+  it('names what went wrong in each refusal, and says "unknown error" for a throw that is not an Error', async () => {
+    const err = (m: string) => () => Promise.reject(new Error(m));
+    // Looks like an Error to the type checker, but is not one: its message must not be trusted.
+    const notAnError: Error = JSON.parse('{"message":"plain"}') as Error;
+    const cases: [Partial<InAppGateDeps>, string, string][] = [
+      [{ recipient: err('db down') }, 'recipient_unreadable', 'db down'],
+      [{ recipient: () => Promise.reject(notAnError) }, 'recipient_unreadable', 'unknown error'],
+      [{ recipient: () => Promise.resolve({} as never) }, 'recipient_unreadable', 'no test flag'],
+      [
+        { recipient: () => Promise.resolve({ isTest: true, senderIsOwner: false }) },
+        'test_org_needs_owner',
+        'a test organisation receives only from the owner',
+      ],
+      [{ autoKilled: () => Promise.resolve(true) }, 'kill_switch_on', 'auto.kill is on'],
+      [
+        { autoKilled: () => Promise.resolve(null as unknown as boolean) },
+        'kill_switch_unreadable',
+        'auto.kill answer is not a boolean',
+      ],
+      [{ autoKilled: err('kv down') }, 'kill_switch_unreadable', 'kv down'],
+      [
+        { routeOpen: () => Promise.resolve(false) },
+        'route_closed',
+        'the in-app send route is not open',
+      ],
+      [{ routeOpen: err('route down') }, 'route_unreadable', 'route down'],
+      [
+        { approvalCheck: () => Promise.resolve({ covered: false, reason: 'org_new' }) },
+        'approval_not_covered',
+        'org_new',
+      ],
+      [
+        { approvalCheck: () => Promise.resolve({ covered: false, reason: 7 } as never) },
+        'approval_not_covered',
+        'approval answer is not covered',
+      ],
+      [{ approvalCheck: err('approvals down') }, 'approval_unreadable', 'approvals down'],
+      [{ laneRecheck: err('lane down') }, 'lane_recheck_failed', 'lane down'],
+      [
+        { laneRecheck: () => Promise.resolve({ lane: 'one_tap', policyVersion: 'lane-v2' }) },
+        'lane_not_auto',
+        'lane is one_tap (lane-v2)',
+      ],
+    ];
+    for (const [over, reason, detail] of cases)
+      expect(await gate(deps(over)).checkInApp(REQ), detail).toEqual({
+        allowed: false,
+        reason,
+        detail,
+      });
+    const staging = { ...(NON_PROD['staging'] as Deployment), reasons: ['one', 'two'] };
+    expect(await gate(deps({ deployment: staging })).checkInApp(REQ)).toEqual({
+      allowed: false,
+      reason: 'org_not_test_outside_prod',
+      detail: 'not prod (one; two)',
+    });
+    expect(await gate(deps()).checkInApp({ ...REQ, orgId: 'x' })).toEqual({
+      allowed: false,
+      reason: 'invalid_target',
+      detail: 'in-app request does not parse',
+    });
+  });
+
   it('runs the checks in order: kill, route, approval, lane', async () => {
     const order: string[] = [];
     const d = deps({

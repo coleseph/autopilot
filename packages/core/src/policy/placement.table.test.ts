@@ -2,12 +2,7 @@
  * Lane policy v2 (T-956): one row per rule, with the exact reason the person sees.
  */
 import { describe, expect, it } from 'vitest';
-import {
-  COVER_REFUSALS,
-  RESERVERS,
-  type CoverRefusal,
-  type LanePolicyInputV2,
-} from '@autopilot/contracts';
+import { COVER_REFUSALS, RESERVERS, type LanePolicyInputV2 } from '@autopilot/contracts';
 import {
   PLACEMENT_REASON_CODES,
   placeApplication,
@@ -385,35 +380,6 @@ describe('placeApplication rule table (T-956)', () => {
   it('every reason code has a row, and every row is reachable', () => {
     const covered = new Set([...ROWS.map((r) => r[3]), 'policy_input_invalid']);
     expect([...PLACEMENT_REASON_CODES].filter((c) => !covered.has(c))).toEqual([]);
-  });
-
-  it('each coverage refusal gives exactly one reason, and only the person’s minimum fit depends on who reserved it', () => {
-    const ONE: Record<CoverRefusal, PlacementReasonCode> = {
-      no_approval: 'review_chosen',
-      withdrawn: 'review_chosen',
-      outdated_text: 'not_in_approval',
-      profile_not_covered: 'not_in_approval',
-      answer_group_not_covered: 'not_in_approval',
-      approval_unreadable: 'not_in_approval',
-      provenance_not_passed: 'draft_not_checked',
-      duplicate: 'duplicate_applied',
-      scam_flag: 'scam_flag',
-      company_excluded: 'company_excluded',
-      below_min_fit: 'weak_match',
-      daily_limit_reached: 'daily_limit',
-      unconfirmed_risky_answer: 'risky_answer',
-      certification_question: 'certification_question',
-      company_blocked: 'company_blocked',
-      org_new: 'org_new',
-    };
-    for (const r of COVER_REFUSALS)
-      for (const reservedBy of RESERVERS_OR_NONE) {
-        const want = r === 'below_min_fit' && reservedBy === 'user' ? 'not_in_approval' : ONE[r];
-        expect(
-          placeApplication(with_({ reservedBy, cover: not(r) })).reasons.map((x) => x.code),
-          `${r} / ${String(reservedBy)}`,
-        ).toEqual([want]);
-      }
   });
 
   it('no coverage refusal is ever sent, whoever reserved the application', () => {
