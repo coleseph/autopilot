@@ -1,23 +1,13 @@
+import { NOTIFICATION_KINDS, type NotificationKind } from '@autopilot/contracts';
 import { routeFor } from '../links';
 
 /**
  * What a push payload may carry (T-934 D2): a kind and a notification id, nothing else. The phone
- * builds everything it shows from this table, so no payload ever holds text.
+ * builds everything it shows from the table below, keyed by the contract's own kinds, so a kind
+ * the server gains is a type error here until it has text, a channel and a screen.
  */
-export const PUSH_KINDS = [
-  'needs_you',
-  'interview',
-  'status_change',
-  'digest',
-  'ready_on_computer',
-  'export_ready',
-  'billing_blocked',
-  'new_sign_in',
-] as const;
-export type PushKind = (typeof PUSH_KINDS)[number];
-
-export function isPushKind(v: unknown): v is PushKind {
-  return typeof v === 'string' && (PUSH_KINDS as readonly string[]).includes(v);
+export function isPushKind(v: unknown): v is NotificationKind {
+  return typeof v === 'string' && (NOTIFICATION_KINDS as readonly string[]).includes(v);
 }
 
 interface KindInfo {
@@ -31,7 +21,7 @@ interface KindInfo {
 }
 
 /** Lock-screen text never names a job, company or person. */
-export const KIND_INFO: Readonly<Record<PushKind, KindInfo>> = {
+export const KIND_INFO: Readonly<Record<NotificationKind, KindInfo>> = {
   needs_you: {
     title: 'Something needs you',
     body: 'Open Autopilot to review it.',

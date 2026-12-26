@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'fa5110d2c4b1bda8814ea88dacb28e05aa7b4b5b1bb193a9eee371ccb293b95f';
+export const REGISTER_HASH = '1a71b688df95f706c3bb844736c26b55d5eddf9b61348c9b42600c878129e583';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2923,6 +2923,125 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'client_key',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'approval_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_approvals',
+    owner: 'user',
+    retention: 'with the account; the history is send_approval.* rows in audit_events',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'approval_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'text_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'daily_limit',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'min_fit',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'excluded_company_ids',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'answer_groups',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'granted_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'changed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'withdrawn_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'granted_client',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_approval_profiles',
+    owner: 'user',
+    retention: 'with the approval',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'profile_id',
         cls: 'S1',
         flags: '',
       },
