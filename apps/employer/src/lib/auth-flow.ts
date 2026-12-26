@@ -11,6 +11,7 @@ import {
   WORKOS_AUTHORIZE_URL,
 } from '@autopilot/contracts/employer';
 import { cookieValue, CSRF_COOKIE, forwardedCookies, sameOrigin } from './api.js';
+import { assertionHeader } from './client-assertion.js';
 
 export interface AuthFlowDeps {
   readonly apiOrigin: string | undefined;
@@ -28,6 +29,17 @@ function redirect(to: string, request: Request, setCookies: readonly string[] = 
   for (const c of setCookies) res.headers.append('set-cookie', c);
   return res;
 }
+
+/** The visitor's signed address for one API call (T-802), so each visitor has their own bucket. */
+const signed = (request: Request, method: string, path: string): Record<string, string> =>
+  assertionHeader(
+    {
+      forwardedFor: request.headers.get('x-forwarded-for'),
+      userAgent: request.headers.get('user-agent') ?? '',
+    },
+    method,
+    path,
+  );
 
 const failed = (request: Request, reason: 'failed' | 'unavailable', cookies: string[] = []) =>
   redirect(`/sign-in?reason=${reason}`, request, cookies);
@@ -49,7 +61,10 @@ export async function startSignIn(request: Request, deps: AuthFlowDeps): Promise
   if (deps.apiOrigin === undefined) return failed(request, 'unavailable');
   try {
     const res = await (deps.fetch ?? fetch)(new URL(employerAuthSignIn.path, deps.apiOrigin), {
-      headers: { cookie: forwardedCookies(request.headers.get('cookie') ?? '') },
+      headers: {
+        cookie: forwardedCookies(request.headers.get('cookie') ?? ''),
+        ...signed(request, 'GET', employerAuthSignIn.path),
+      },
       redirect: 'manual',
     });
     if (!res.ok) return failed(request, 'unavailable');
@@ -80,7 +95,10 @@ export async function completeSignIn(request: Request, deps: AuthFlowDeps): Prom
     api.searchParams.set('code', query.data.code);
     api.searchParams.set('state', query.data.state);
     const res = await (deps.fetch ?? fetch)(api, {
-      headers: { cookie: forwardedCookies(request.headers.get('cookie') ?? '') },
+      headers: {
+        cookie: forwardedCookies(request.headers.get('cookie') ?? ''),
+        ...signed(request, 'GET', employerAuthCallback.path),
+      },
       redirect: 'manual',
     });
     const cookies = res.headers.getSetCookie();
@@ -101,7 +119,11 @@ export async function signOut(request: Request, deps: AuthFlowDeps): Promise<Res
   if (deps.apiOrigin === undefined || csrf === undefined) return out;
   const res = await (deps.fetch ?? fetch)(new URL(employerAuthSignOut.path, deps.apiOrigin), {
     method: 'POST',
-    headers: { cookie: forwardedCookies(header), 'x-csrf-token': decodeURIComponent(csrf) },
+    headers: {
+      cookie: forwardedCookies(header),
+      'x-csrf-token': decodeURIComponent(csrf),
+      ...signed(request, 'POST', employerAuthSignOut.path),
+    },
     redirect: 'manual',
   }).catch(() => null);
   for (const c of res?.headers.getSetCookie() ?? []) out.headers.append('set-cookie', c);

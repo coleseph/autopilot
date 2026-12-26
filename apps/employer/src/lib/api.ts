@@ -5,6 +5,7 @@
  * receives one, and the filter below drops any other name even if it did.
  */
 import type { ResponseOf, RouteContract } from '@autopilot/contracts/employer';
+import { assertionHeader, type Visitor } from './client-assertion.js';
 
 const EMPLOYER_COOKIE_PREFIX = '__Host-ape_';
 export const CSRF_COOKIE = '__Host-ape_csrf';
@@ -58,6 +59,8 @@ export interface CallDeps {
   readonly origin: string | undefined;
   /** The incoming request's Cookie header; it is filtered before it is sent. */
   readonly cookieHeader: string;
+  /** The visitor, for the signed address (T-802); without it the API sees only this task. */
+  readonly visitor?: Visitor;
   readonly fetch?: typeof fetch;
 }
 
@@ -91,9 +94,11 @@ export async function call<C extends RouteContract>(
   deps: CallDeps,
 ): Promise<CallResult<ResponseOf<C>>> {
   if (deps.origin === undefined) return { ok: false, status: 503 };
+  const path = pathOf(contract.path, input.params);
   const headers: Record<string, string> = {
     accept: 'application/json',
     cookie: forwardedCookies(deps.cookieHeader),
+    ...(deps.visitor === undefined ? {} : assertionHeader(deps.visitor, contract.method, path)),
   };
   if (!READS.has(contract.method)) {
     const csrf = cookieValue(deps.cookieHeader, CSRF_COOKIE);
@@ -101,16 +106,13 @@ export async function call<C extends RouteContract>(
   }
   if (input.body !== undefined) headers['content-type'] = 'application/json';
   try {
-    const res = await (deps.fetch ?? fetch)(
-      new URL(pathOf(contract.path, input.params), deps.origin),
-      {
-        method: contract.method,
-        headers,
-        ...(input.body === undefined ? {} : { body: JSON.stringify(input.body) }),
-        cache: 'no-store',
-        redirect: 'manual',
-      },
-    );
+    const res = await (deps.fetch ?? fetch)(new URL(path, deps.origin), {
+      method: contract.method,
+      headers,
+      ...(input.body === undefined ? {} : { body: JSON.stringify(input.body) }),
+      cache: 'no-store',
+      redirect: 'manual',
+    });
     if (!res.ok) return { ok: false, status: res.status, ...(await errorCode(res)) };
     const parsed = contract.response.safeParse(await res.json());
     return parsed.success
