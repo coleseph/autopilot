@@ -1,5 +1,5 @@
 {
-  "id": "b6f5d702-8859-4b90-b628-8a8eeb560a88",
+  "id": "54489660-7384-4fcd-9772-425424aca7cf",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -18108,6 +18108,13 @@
       "name": "candidate_visibility_blocks",
       "schema": "",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
         "user_id": {
           "name": "user_id",
           "type": "uuid",
@@ -18179,16 +18186,17 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "candidate_visibility_blocks_pk": {
-          "name": "candidate_visibility_blocks_pk",
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "candidate_visibility_blocks_user_company_key": {
+          "name": "candidate_visibility_blocks_user_company_key",
+          "nullsNotDistinct": false,
           "columns": [
             "user_id",
             "company_id"
           ]
         }
       },
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "candidate_visibility_blocks_source_ck": {

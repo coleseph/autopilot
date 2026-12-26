@@ -727,7 +727,7 @@ table("candidate_visibility", "Visibility", "user", "T-975", "until the user del
     ("card_id", "S1", "", "the shared card, none while held back"), ("reminders_sent", "S1")),
     analytics=False, note="Off by default. One row per candidate; the card it points to carries no user id. Analytics never reads who is visible.")
 table("candidate_visibility_blocks", "Visibility", "user", "T-975", "until the user deletes it or the account (crypto-shred, D-16)", [
-    ("user_id", "S1", "", "RLS key"), ("company_id", "S1"), ("source", "S1", "", "current_job | past_job | added"),
+    ("id", "S1"), ("user_id", "S1", "", "RLS key"), ("company_id", "S1"), ("source", "S1", "", "current_job | past_job | added"),
     ("created_at", "S1")], rls=True, analytics=False,
     note="Companies whose members never see the candidate. Lowers the risk; it cannot remove it.")
 table("shared_candidate_cards", "Visibility", "system", "T-975", "until withdrawal or expiry (60 days), then deleted", [

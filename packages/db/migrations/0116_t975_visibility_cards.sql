@@ -20,11 +20,12 @@ CREATE TABLE "candidate_visibility" (
 );
 --> statement-breakpoint
 CREATE TABLE "candidate_visibility_blocks" (
+	"id" uuid PRIMARY KEY DEFAULT uuid_generate_v7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"company_id" uuid NOT NULL,
 	"source" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "candidate_visibility_blocks_pk" PRIMARY KEY ("user_id", "company_id"),
+	CONSTRAINT "candidate_visibility_blocks_user_company_key" UNIQUE ("user_id", "company_id"),
 	CONSTRAINT "candidate_visibility_blocks_source_ck" CHECK ("source" in ('current_job', 'past_job', 'added'))
 );
 --> statement-breakpoint
@@ -79,6 +80,7 @@ CREATE POLICY "candidate_visibility_blocks_user_isolation" ON "candidate_visibil
 GRANT SELECT, INSERT, UPDATE ON "candidate_visibility" TO autopilot_app;--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "candidate_visibility_blocks" TO autopilot_app;--> statement-breakpoint
 GRANT SELECT ON "candidate_visibility" TO autopilot_worker;--> statement-breakpoint
+GRANT SELECT ON "candidate_visibility_blocks" TO autopilot_worker;--> statement-breakpoint
 -- The definers' owner reads the caller's own row and block list, and sets only the card link.
 CREATE POLICY "candidate_visibility_definers" ON "candidate_visibility" FOR ALL TO autopilot_migrator USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id());--> statement-breakpoint
 CREATE POLICY "candidate_visibility_blocks_definers" ON "candidate_visibility_blocks" FOR SELECT TO autopilot_migrator USING ("user_id" = app_current_user_id());--> statement-breakpoint
@@ -322,6 +324,7 @@ COMMENT ON COLUMN "candidate_visibility"."card_id" IS 'class=S1 flags=';--> stat
 COMMENT ON COLUMN "candidate_visibility"."reminders_sent" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "candidate_visibility"."created_at" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "candidate_visibility"."updated_at" IS 'class=S1 flags=';--> statement-breakpoint
+COMMENT ON COLUMN "candidate_visibility_blocks"."id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "candidate_visibility_blocks"."user_id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "candidate_visibility_blocks"."company_id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "candidate_visibility_blocks"."source" IS 'class=S1 flags=';--> statement-breakpoint

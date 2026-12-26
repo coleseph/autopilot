@@ -15,6 +15,7 @@ import {
   boolean,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -53,6 +54,7 @@ export const candidateVisibility = pgTable(
 export const candidateVisibilityBlocks = pgTable(
   'candidate_visibility_blocks',
   {
+    id: pk(), // S1
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
@@ -63,7 +65,7 @@ export const candidateVisibilityBlocks = pgTable(
     createdAt: timestamp('created_at', TZ).notNull().defaultNow(), // S1
   },
   (t) => [
-    primaryKey({ columns: [t.userId, t.companyId], name: 'candidate_visibility_blocks_pk' }),
+    unique('candidate_visibility_blocks_user_company_key').on(t.userId, t.companyId),
     index('candidate_visibility_blocks_company_idx').on(t.companyId),
     check(
       'candidate_visibility_blocks_source_ck',
