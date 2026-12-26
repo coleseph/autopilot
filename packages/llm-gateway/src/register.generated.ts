@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '9a8bd3f78ee52838b39ddafbb2687f1078bdb8647c467c845baac8079045a0a9';
+export const REGISTER_HASH = 'e6e2499c3e9e7ccd1359a972e7c05ca40b07ed83ee0bde3746789ecdfa3b48d5';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -622,6 +622,21 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'job_requirements.text': { cls: 'S0', flags: 'U' },
   'job_requirements.updated_at': { cls: 'S0', flags: '' },
   'job_requirements.years': { cls: 'S0', flags: '' },
+  'job_role_events.id': { cls: 'S0', flags: '' },
+  'job_role_events.kind': { cls: 'S0', flags: '' },
+  'job_role_events.occurred_at': { cls: 'S0', flags: '' },
+  'job_role_events.other_job_id': { cls: 'S0', flags: '' },
+  'job_role_events.other_role_id': { cls: 'S0', flags: '' },
+  'job_role_events.reason': { cls: 'S0', flags: '' },
+  'job_role_events.role_id': { cls: 'S0', flags: '' },
+  'job_role_events.trace_id': { cls: 'S1', flags: '' },
+  'job_roles.created_at': { cls: 'S0', flags: '' },
+  'job_roles.id': { cls: 'S0', flags: '' },
+  'job_roles.merged_into': { cls: 'S0', flags: '' },
+  'job_roles.open': { cls: 'S0', flags: '' },
+  'job_roles.primary_job_id': { cls: 'S0', flags: '' },
+  'job_roles.split_from': { cls: 'S0', flags: '' },
+  'job_roles.updated_at': { cls: 'S0', flags: '' },
   'job_runs.created_at': { cls: 'S0', flags: '' },
   'job_runs.due_at': { cls: 'S0', flags: '' },
   'job_runs.last_error_code': { cls: 'S0', flags: '' },
@@ -677,10 +692,12 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.posted_at': { cls: 'S0', flags: '' },
   'jobs.remote_type': { cls: 'S0', flags: '' },
   'jobs.repost_count': { cls: 'S0', flags: '' },
+  'jobs.role_id': { cls: 'S0', flags: '' },
   'jobs.scam_scored_hash': { cls: 'S0', flags: '' },
   'jobs.seniority': { cls: 'S0', flags: '' },
   'jobs.seniority_source': { cls: 'S0', flags: '' },
   'jobs.source_id': { cls: 'S0', flags: '' },
+  'jobs.source_tier': { cls: 'S0', flags: '' },
   'jobs.terms_flags': { cls: 'S0', flags: '' },
   'jobs.title': { cls: 'S0', flags: 'U' },
   'jobs.title_id': { cls: 'S0', flags: '' },
