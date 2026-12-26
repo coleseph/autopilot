@@ -57,6 +57,11 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
     reason: 'runs in the discovery.dedupe task, after the pass and under its per-root locks',
     owner: 'T-961',
   },
+  runVerifier: {
+    reason:
+      'the domain verifier: runs as the autopilot_verifier login in its own service, deployed with the infra part (no scheduled job on the shared roles)',
+    owner: 'T-966',
+  },
   runSwitchCommand: { reason: 'ops CLI (pnpm ops:switch), run by a person', owner: 'CO-8' },
   runRevokeCommand: { reason: 'ops CLI (pnpm ops:revoke), run by a person', owner: 'CO-8' },
   runSandboxRaw: { reason: 'resume sandbox child process, per import', owner: 'T-203' },

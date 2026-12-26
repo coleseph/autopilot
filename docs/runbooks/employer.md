@@ -51,3 +51,10 @@ Do these once per environment, staging first. Nothing is deployed until step 4.
 - **The employer web answers 500 on every page, including `/healthz`.** Its boot check failed. The usual cause is that `EMPLOYER_CLIENT_ASSERTION_KEYS` is missing or malformed. ECS replaces the tasks and the circuit breaker rolls the deploy back.
 - **The employer API exits 78.** A setting is missing or refused. The log line names the variables, never the values.
 - **To take the employer product down without touching candidates**, set the `employer-web` and `employer-api` desired counts to 0. To remove them, unset `<env>EmployerWorkosClientId` and deploy.
+
+## Domain verification worker (T-966 part 2)
+
+- **What it is.** `runVerifier` (apps/workers/src/verifier) checks every claim that has not been checked in 24 hours, as `autopilot_verifier_login`. It holds no employer or candidate grant. Scheduling and the login's service are deployed with the worker (infra); until then nothing runs it.
+- **Who did it.** A verifier audit row has no employer user. Its `trace_id` is the worker's trace id for that pass: find the pass in the logs and traces with that id. Actions: `verification.verified`, `.review`, `.disputed`, `.rechecked`, `.recheck_failed`, `.lapsed`, `.restored`, `.expired`.
+- **Lapse.** Three failed checks at least 24 hours apart lapse a claim; a changed RDAP registrant or creation date lapses it at once. A timeout or resolver error counts as nothing. When an organisation's last verified claim lapses its status becomes `lapsed` in the same transaction. A pass on the same token restores a lapsed claim, except after a registrant change, which needs a person.
+- **RDAP.** Only the hosts in `apps/workers/src/verifier/rdap-bootstrap.ts` (a checked-in seed of the IANA file; refresh it in a reviewed change, and add any new host to `WORKER_EGRESS_HOSTS` through `RDAP_HOSTS`). A suffix with no entry has no RDAP and the claim gets the `new_domain` flag.

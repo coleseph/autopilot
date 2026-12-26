@@ -134,6 +134,7 @@ export {
   type EmployerSignInInput,
 } from './tx.js';
 export * from './employer.js';
+export * from './employer-verifier.js';
 export {
   applyTransition,
   ApplicationNotFoundError,

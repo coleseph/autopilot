@@ -9,3 +9,4 @@ export {
   type ClaimOutcome,
   type LookAlikeOptions,
 } from './verification.js';
+export { controlValue, emailOnDomain, toAscii, tokenFromLine } from './control.js';

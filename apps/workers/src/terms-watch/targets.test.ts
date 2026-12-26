@@ -40,6 +40,9 @@ describe('terms watcher targets (T-953)', () => {
       'api.stripe.com',
       'api.workos.com',
       '*.amazonaws.com',
+      // T-966: the RDAP services of the checked-in bootstrap, by name.
+      'rdap.verisign.com',
+      'rdap.publicinterestregistry.org',
     ]);
   });
 
