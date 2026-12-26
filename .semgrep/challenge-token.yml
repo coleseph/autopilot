@@ -17,6 +17,7 @@ rules:
         - packages/ats-core/src/run/submit.passive.test.ts
         - packages/ats-adapters/src/passive-checks.e2e.test.ts
         - fixtures/ats/src/vendors/**
+        - tools/ci/challenge-rules.test.ts
     pattern-either:
       # The response field, by any of its names (a selector, a FormData key, an attribute).
       - pattern-regex: (?i)\b(?:g-recaptcha|h-captcha|cf-turnstile)-response\b
