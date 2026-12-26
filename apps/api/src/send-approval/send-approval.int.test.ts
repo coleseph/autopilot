@@ -325,13 +325,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-955 send approval API (real Postg
   });
 
   it('withdraws without step-up, from the web or the extension, and reports no one already sending (T-955 AC 3)', async () => {
+    // The extension is named from its auth audience: a query that claims another client changes nothing.
     const res = await call(A, 'DELETE', '/v1/send-approval?client=android', undefined, 'extension');
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toMatchObject({ alreadySending: 0 });
     expect(await meOf(A)).toEqual({ ask: false, status: 'withdrawn' });
     expect((await audit()).at(-1)).toMatchObject({
       action: 'send_approval.withdraw',
-      reason: 'client_android',
+      reason: 'client_extension',
       target_id: `v${String(SEND_APPROVAL_VERSION)}`,
     });
     // Nothing active to withdraw or narrow any more.
