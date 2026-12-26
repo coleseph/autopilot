@@ -1,0 +1,5 @@
+{
+  "feature": "Billing",
+  "screen": "apps/mobile/src/app/(tabs)/more/settings/billing.tsx",
+  "test": "apps/mobile/src/billing/billing.test.tsx"
+}

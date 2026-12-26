@@ -250,6 +250,7 @@ export * from './interview-items.js';
 export * from './prep-packs.js';
 export * from './story-bank.js';
 export * from './queue.js';
+export * from './role.js';
 export * from './billing.js';
 export * from './email-fingerprints.js';
 export * from './account-flags.js';

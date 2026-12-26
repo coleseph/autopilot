@@ -34,6 +34,16 @@ const chrome: Chrome = {
   captchaChallenge: () =>
     '<div class="grecaptcha-badge"></div><div style="position:absolute;top:0;left:0"><iframe title="recaptcha challenge expires in two minutes" src="about:blank" width="400" height="580"></iframe></div>' +
     '<p role="alert">Please complete the reCAPTCHA challenge to submit.</p>',
+  passiveCheck: () =>
+    '<div class="grecaptcha-badge" data-style="bottomright" style="position:fixed;right:0;bottom:0;width:256px;height:60px">' +
+    '<div class="grecaptcha-logo"><iframe title="reCAPTCHA" src="about:blank" width="256" height="60"></iframe></div>' +
+    '<div class="grecaptcha-error"></div>' +
+    '<textarea id="g-recaptcha-response" name="g-recaptcha-response" class="g-recaptcha-response" style="display:none"></textarea></div>' +
+    '<div style="visibility:hidden;position:absolute;top:-10000px"><iframe title="recaptcha challenge expires in two minutes" src="about:blank"></iframe></div>',
+  visibleCheck: () =>
+    '<div class="g-recaptcha" data-sitekey="fixture-sitekey"><div style="width:304px;height:78px">' +
+    '<iframe title="reCAPTCHA" src="about:blank" width="304" height="78"></iframe></div>' +
+    '<textarea id="g-recaptcha-response" name="g-recaptcha-response" class="g-recaptcha-response" style="display:none"></textarea></div>',
   emailCodeStep: () =>
     '<form id="email_verification" data-fixture-form-verify><h1>Verify your email address</h1><p>Enter the 8-character security code sent to your email address.</p>' +
     '<label for="security-code">Security code</label><input id="security-code" name="security_code" type="text" maxlength="8" autocomplete="one-time-code"><button type="button">Verify</button></form>',
