@@ -7574,6 +7574,8 @@
                                 "(tabs)/more/agents/index",
                                 "(tabs)/more/agents/contacts",
                                 "(tabs)/more/answers/index",
+                                "(tabs)/more/answers/selfid",
+                                "(tabs)/more/answers/voice",
                                 "(tabs)/more/experience/index",
                                 "(tabs)/more/inbox/index",
                                 "(tabs)/more/insights/index",
@@ -7585,6 +7587,7 @@
                                 "(tabs)/more/settings/security",
                                 "(tabs)/more/settings/support",
                                 "(tabs)/more/settings/data",
+                                "(tabs)/more/settings/billing",
                                 "review/[applicationId]"
                               ]
                             },
@@ -7647,6 +7650,8 @@
                                 "(tabs)/more/agents/index",
                                 "(tabs)/more/agents/contacts",
                                 "(tabs)/more/answers/index",
+                                "(tabs)/more/answers/selfid",
+                                "(tabs)/more/answers/voice",
                                 "(tabs)/more/experience/index",
                                 "(tabs)/more/inbox/index",
                                 "(tabs)/more/insights/index",
@@ -7658,6 +7663,7 @@
                                 "(tabs)/more/settings/security",
                                 "(tabs)/more/settings/support",
                                 "(tabs)/more/settings/data",
+                                "(tabs)/more/settings/billing",
                                 "review/[applicationId]"
                               ]
                             },

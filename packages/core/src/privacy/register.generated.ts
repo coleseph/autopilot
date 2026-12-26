@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'aaa7fefb211543384e0168c60c22cf3c2d430dac8c3cbdb7d4bf9f3157b330af';
+export const REGISTER_HASH = 'd4f60b09e75ef3b5615b54225cf193adbe99f697d7f3845610e203fa68fdc759';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -6692,6 +6692,268 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'updated_at',
         cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_users',
+    owner: 'system',
+    retention: 'until the organisation or the employer user is removed',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'provider_sub',
+        cls: 'S2',
+        flags: 'N',
+      },
+      {
+        name: 'email',
+        cls: 'S2',
+        flags: 'N',
+      },
+      {
+        name: 'display_name',
+        cls: 'S2',
+        flags: 'N',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_orgs',
+    owner: 'system',
+    retention: 'until the organisation or the employer user is removed',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'name',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'verification_status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_memberships',
+    owner: 'system',
+    retention: 'until the organisation or the employer user is removed',
+    columns: [
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'employer_user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'role',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_invitations',
+    owner: 'system',
+    retention: '7 days pending, then kept with the organisation',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'email',
+        cls: 'S2',
+        flags: 'N',
+      },
+      {
+        name: 'role',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'token_hash',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'accepted_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'accepted_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'revoked_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'invited_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_audit_events',
+    owner: 'system',
+    retention: '3 years',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'employer_user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'action',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'subject_kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'subject_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'shared_test_copies',
+    owner: 'system',
+    retention: 'none (no rows outside tests)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'share_state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'payload',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
         flags: '',
       },
     ],

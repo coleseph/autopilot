@@ -3,7 +3,7 @@ import { SETTINGS_PAGES } from '@autopilot/app-client/nav';
 import { Card, Page, PageHeader, Stack, Text } from '../ui';
 
 /** The settings pages this app has so far; the rest arrive with their own items (T-932 and on). */
-export const MOBILE_SETTINGS_PAGES = ['security', 'data', 'support'] as const;
+export const MOBILE_SETTINGS_PAGES = ['security', 'data', 'support', 'billing'] as const;
 
 export const hubPages = () =>
   SETTINGS_PAGES.filter((p) =>

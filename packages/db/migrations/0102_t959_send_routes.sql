@@ -189,6 +189,7 @@ CREATE FUNCTION send_route_record_complete(p_ats text, p_route text, p_passive b
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = ''
 AS $$
 DECLARE
   v_owner uuid := (SELECT "pilot_user_id" FROM "send_pilot_owner");
@@ -240,6 +241,7 @@ CREATE FUNCTION app_set_send_route(p_ats text, p_route text, p_audience text, p_
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = ''
 AS $$
 DECLARE
   v_old "send_routes"%ROWTYPE;
@@ -287,6 +289,7 @@ CREATE FUNCTION app_close_send_route(p_ats text, p_route text, p_reason text, p_
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = ''
 AS $$
 BEGIN
   PERFORM app_send_check_ats_route(p_ats, p_route);
@@ -319,6 +322,7 @@ CREATE FUNCTION app_set_send_pilot_owner(p_user uuid, p_staff uuid, p_trace text
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = ''
 AS $$
 DECLARE
   v_old uuid := (SELECT "pilot_user_id" FROM "send_pilot_owner" FOR UPDATE);
@@ -355,6 +359,7 @@ CREATE FUNCTION app_record_pilot_census(p_ats text, p_sha text, p_sample integer
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = ''
 AS $$
 BEGIN
   PERFORM app_send_check_ops(p_staff, p_trace);
@@ -383,6 +388,7 @@ CREATE FUNCTION app_record_pilot_run(p_attempt uuid, p_verdict text, p_check_cla
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = ''
 AS $$
 DECLARE
   v_owner uuid := (SELECT "pilot_user_id" FROM "send_pilot_owner");
@@ -454,6 +460,7 @@ CREATE FUNCTION app_pilot_flag_attempt(p_attempt uuid, p_verdict text, p_trace t
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = ''
 AS $$
 DECLARE
   v_user uuid := app_current_user_id();
@@ -494,6 +501,7 @@ CREATE FUNCTION app_record_pilot_review(p_ats text, p_route text, p_commit text,
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = ''
 AS $$
 BEGIN
   PERFORM app_send_check_ops(p_staff, p_trace);
@@ -518,6 +526,7 @@ CREATE FUNCTION app_set_deployed_commit(p_commit text) RETURNS void
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = ''
 AS $$
 BEGIN
   -- A deploy that does not say what it runs leaves no commit: no review matches, nothing widens.
@@ -542,6 +551,7 @@ CREATE FUNCTION app_send_route_allows(p_ats text, p_route text)
   SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = ''
 AS $$
 DECLARE
   v_user uuid := app_current_user_id();

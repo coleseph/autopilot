@@ -85,6 +85,8 @@ async function loadApplication(
 ): Promise<Loaded> {
   const row = await loadAutoApplication(tx, userId, applicationId);
   if (row === null || row.url === null) throw new AppError('not_found', 'Not found');
+  // T-952: another copy of this role already went out; no form is served for this one.
+  if (row.roleSent) throw new Refused(['unavailable'], 'Application cannot run');
   let url: URL;
   try {
     url = new URL(row.url);
