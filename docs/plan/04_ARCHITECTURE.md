@@ -33,7 +33,7 @@ Every app and package, with what it may import. The table is generated from `too
 
 | Unit | Purpose | May import (workspace packages) |
 |---|---|---|
-| `apps/admin` | Support console: audited, ticketed staff actions with no standing data access (T-512) | `ats-core`, `config`, `contracts`, `db`, `observability` |
+| `apps/admin` | Support console: audited, ticketed staff actions with no standing data access (T-512) | `ats-core`, `config`, `contracts`, `core`, `db`, `observability` |
 | `apps/api` | Fastify API: routes, services, repositories; the only writer of user data | `agents`, `ats-adapters`, `ats-core`, `billing`, `config`, `contracts`, `core`, `crypto`, `db`, `documents`, `files`, `inbox`, `intents`, `kv`, `observability` |
 | `apps/employer` | Next.js employer app on its own origin: renders and forwards to the employer API; no candidate code (T-965 D1, D11) | `contracts`, `core`, `ui` |
 | `apps/extension` | MV3 browser extension: content scripts per ATS and the review panel; never submits | `ats-adapters`, `ats-core`, `contracts` |
