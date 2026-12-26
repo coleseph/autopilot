@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  commitOverride,
   deploy,
   DeployError,
   ImagesSchema,
@@ -112,6 +113,18 @@ function input(f: ReturnType<typeof fake>, extra: Partial<DeployInput> = {}): De
 const idx = (calls: string[], needle: string): number => calls.findIndex((c) => c.includes(needle));
 
 describe('deploy', () => {
+  it('T-959: passes the full commit to the migrate task, and nothing for a short one', async () => {
+    const f = fake({ lastGood: OLD });
+    await deploy(input(f));
+    const run = f.calls.find((c) => c.includes('ecs run-task')) ?? '';
+    expect(run).toContain(
+      '"name":"DEPLOY_COMMIT_SHA","value":"0123456789abcdef0123456789abcdef01234567"',
+    );
+    expect(run).toContain('"containerOverrides":[{"name":"migrate"');
+    expect(commitOverride('0123456')).toEqual([]);
+    expect(commitOverride('0123456789ABCDEF0123456789abcdef01234567')).toEqual([]);
+  });
+
   it('runs platform, migrate, services, smoke, then records the last good release in that order', async () => {
     const f = fake({ lastGood: OLD });
     await deploy(input(f));

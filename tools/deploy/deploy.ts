@@ -148,6 +148,45 @@ const DescribeTasks = z.object({
 });
 const LogEvents = z.object({ events: z.array(z.object({ message: z.string() })) });
 
+const FULL_COMMIT = /^[0-9a-f]{40}$/u;
+
+/**
+ * T-959: the migrate task records the commit this deploy runs, so a pilot review counts only for
+ * the build it read. The commit is public, not a secret, so a RunTask override is fine. A short
+ * commit is not passed: the task then clears the record and no route can widen (fails closed).
+ */
+export function commitOverride(commit: string): string[] {
+  if (!FULL_COMMIT.test(commit)) return [];
+  const environment = [{ name: 'DEPLOY_COMMIT_SHA', value: commit }];
+  return [
+    '--overrides',
+    JSON.stringify({ containerOverrides: [{ name: 'migrate', environment }] }),
+  ];
+}
+
+/** The RunTask call for the migrate task, with the deployed commit passed in (T-959). */
+function runTaskArgs(input: DeployInput, cluster: string, subnets: string, sg: string): string[] {
+  return [
+    'ecs',
+    'run-task',
+    '--cluster',
+    cluster,
+    '--task-definition',
+    migrateFamily(input.env),
+    '--launch-type',
+    'FARGATE',
+    '--count',
+    '1',
+    '--started-by',
+    `deploy-${input.commit.slice(0, 7)}`,
+    '--network-configuration',
+    `awsvpcConfiguration={subnets=[${subnets}],securityGroups=[${sg}],assignPublicIp=DISABLED}`,
+    ...commitOverride(input.commit),
+    '--output',
+    'json',
+  ];
+}
+
 /** Runs the migrate task once and requires exit code 0 (AC 3). Returns the log lines it printed. */
 export async function runMigrate(input: DeployInput): Promise<string[]> {
   const outputs = await platformOutputs(input);
@@ -161,24 +200,7 @@ export async function runMigrate(input: DeployInput): Promise<string[]> {
   const cluster = clusterName(input.env);
   const started = RunTask.parse(
     JSON.parse(
-      await must(input, 'migrate: run task', 'aws', [
-        'ecs',
-        'run-task',
-        '--cluster',
-        cluster,
-        '--task-definition',
-        migrateFamily(input.env),
-        '--launch-type',
-        'FARGATE',
-        '--count',
-        '1',
-        '--started-by',
-        `deploy-${input.commit.slice(0, 7)}`,
-        '--network-configuration',
-        `awsvpcConfiguration={subnets=[${subnets}],securityGroups=[${sg}],assignPublicIp=DISABLED}`,
-        '--output',
-        'json',
-      ]),
+      await must(input, 'migrate: run task', 'aws', runTaskArgs(input, cluster, subnets, sg)),
     ),
   );
   const taskArn = started.tasks[0]?.taskArn;
