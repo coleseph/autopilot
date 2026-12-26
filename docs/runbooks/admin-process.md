@@ -30,3 +30,13 @@ Before it listens, the process installs the egress guard. Allowed hosts: `api.wo
 
 - `GET /readyz` runs `select 1` against the database. It answers 503 while draining or when the database is unreachable.
 - On SIGTERM or SIGINT the server stops taking requests, drains for up to 25 s, closes the pool and exits. An uncaught error drains the same way, then exits non-zero.
+
+## Terms register (`/terms`, T-953)
+
+`/terms` lists what each application site's terms allow, who confirmed it, and the weekly watcher's open tasks. It is open to an `admin` and to staff holding the `terms_confirmer` grant; anyone else gets a 403.
+
+- **Confirm an entry.** An `auto_allowed` entry sends without a click only while a person has confirmed its exact hash (cole or a lawyer, never a build session). The button asks for a key touch tied to that one entry, hash and capacity. The hash is computed on the server from the deployed register; the page's copy is only checked against it, and a mismatch refuses. Changing an entry changes its hash, so the site is one click again until it is confirmed again.
+- **Who confirms.** Only an `admin` gives or takes `terms_confirmer`, with a key touch tied to that person and direction. A confirmation counts only while its confirmer is active and still holds the grant.
+- **Withdraw** a confirmation from the page, and **close a task** with a written note (10 to 500 characters). Both are audited (`terms.withdraw`, `terms.close`); closing a task changes nothing in the register or the confirmations.
+- **The actor is the signed-in staff member.** No request field names who acts: an `actorId` in a body is ignored.
+- **A changed page** (`changed`), a page that stopped answering (`unreachable`) and a re-read date near (`reread_due`) each show as a task. Nothing moves until a person reads the page and, if the entry must change, a reviewed PR edits the register.

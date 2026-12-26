@@ -134,4 +134,45 @@
       }
     });
   });
+  // The terms register (T-953): confirming an entry and giving or taking the confirmer grant each need
+  // a fresh key touch. The server names the acting person from the session; the body names only the action.
+  const stepUp = async (prefix, body) => {
+    say('Touch your security key when it lights up.');
+    const { options } = await post(prefix + '/options', body);
+    options.challenge = b64uToBytes(options.challenge);
+    (options.allowCredentials ?? []).forEach((c) => {
+      c.id = b64uToBytes(c.id);
+    });
+    const got = await navigator.credentials.get({ publicKey: options });
+    await post(prefix + '/verify', { ...body, response: cred(got) });
+    go('/terms');
+  };
+  document.querySelectorAll('.terms-confirm').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const box = btn.closest('.terms-form');
+      try {
+        await stepUp('/terms/confirm', {
+          system: box.dataset.system,
+          employer: box.dataset.employer || null,
+          entryHash: box.dataset.hash,
+          capacity: box.querySelector('.terms-capacity').value,
+          evidence: box.querySelector('.terms-evidence').value,
+        });
+      } catch (e) {
+        say(
+          'The confirmation was refused. The register may have changed, or this entry is already confirmed.',
+          true,
+        );
+      }
+    });
+  });
+  document.querySelectorAll('.terms-grant').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await stepUp('/terms/grant', { target: btn.dataset.target, on: btn.dataset.on === 'true' });
+      } catch (e) {
+        say('That change was refused.', true);
+      }
+    });
+  });
 })();

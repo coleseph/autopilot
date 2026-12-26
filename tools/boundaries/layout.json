@@ -1,7 +1,7 @@
 {
   "apps/admin": {
     "purpose": "Support console: audited, ticketed staff actions with no standing data access (T-512)",
-    "mayImport": ["ats-core", "config", "contracts", "db", "observability"]
+    "mayImport": ["ats-core", "config", "contracts", "core", "db", "observability"]
   },
   "apps/api": {
     "purpose": "Fastify API: routes, services, repositories; the only writer of user data",
