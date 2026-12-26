@@ -91,6 +91,31 @@
     "reason": "T-932 lands in parts (part 1 is deletion and the export request); the export download needs a design that writes nothing to the app's container (T-911 R1), and the part that proves this criterion names it in a test title and replaces this entry",
     "until": "2026-12-31"
   },
+  "T-955 AC 1": {
+    "kind": "later-part",
+    "reason": "T-955 builds in parts after its design (S1); the part that proves it names it in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-955 AC 2": {
+    "kind": "later-part",
+    "reason": "T-955 builds in parts after its design (S1); the part that proves it names it in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-955 AC 3": {
+    "kind": "later-part",
+    "reason": "T-955 builds in parts after its design (S1); the part that proves it names it in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-955 AC 4": {
+    "kind": "later-part",
+    "reason": "T-955 builds in parts after its design (S1); the part that proves it names it in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-955 AC 5": {
+    "kind": "later-part",
+    "reason": "T-955 builds in parts after its design (S1); the part that proves it names it in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
   "T-965 AC 1": {
     "kind": "later-part",
     "reason": "T-965 lands in parts after this design (#741); part 1 (#752) names this criterion in a test title and replaces this entry",
