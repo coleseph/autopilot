@@ -11,6 +11,8 @@ import {
   readForm,
   runCensus,
   sampleSpread,
+  systemPolicy,
+  type CensusPolicy,
   type CensusSystem,
   type ReadOnlyPage,
 } from './census.js';
@@ -121,6 +123,9 @@ describe('T-958 the sample', () => {
   });
 });
 
+/** The unit pages are on made-up hosts, so these tests let every host through; systemPolicy has its own tests. */
+const anyHost: CensusPolicy = { allows: () => true };
+
 function rig(pages: Record<string, DomSnapshot | null>, robotsTxt = '') {
   const opened: string[] = [];
   const page: ReadOnlyPage = {
@@ -150,13 +155,14 @@ function rig(pages: Record<string, DomSnapshot | null>, robotsTxt = '') {
   };
   const limiter = new HostLimiter({ maxConcurrent: 1, minIntervalMs: 5000 }, clock);
   const timed: ReadOnlyPage = {
-    open: (url) => {
+    open: (url, system) => {
       starts.push(now);
-      return page.open(url);
+      return page.open(url, system);
     },
   };
   const deps = {
     page: timed,
+    policy: anyHost,
     robots: new RobotsCache(fetcher, 'AutopilotBot', clock),
     limiter,
     today: '2026-12-26',
@@ -249,6 +255,51 @@ describe('T-958 the census', () => {
       r.deps,
     );
     expect(r.starts.slice(1).map((t, i) => t - (r.starts[i] ?? 0))).toEqual([5000, 5000]);
+  });
+});
+
+describe('T-958 AC 1: only the system own pages (policy)', () => {
+  const ok = (system: CensusSystem, url: string) => systemPolicy.allows(system, new URL(url));
+
+  it('allows https pages under the system own domains, and nothing else', () => {
+    expect(ok('greenhouse', 'https://boards.greenhouse.io/acme/jobs/1')).toBe(true);
+    expect(ok('greenhouse', 'https://job-boards.greenhouse.io/acme/jobs/1')).toBe(true);
+    expect(ok('lever', 'https://jobs.lever.co/acme/1/apply')).toBe(true);
+    expect(ok('ashby', 'https://jobs.ashbyhq.com/acme/1/application')).toBe(true);
+    // Another system's domain, a lookalike, a different scheme and a bare host are all refused.
+    expect(ok('lever', 'https://boards.greenhouse.io/acme/jobs/1')).toBe(false);
+    expect(ok('greenhouse', 'https://evilgreenhouse.io/x')).toBe(false);
+    expect(ok('greenhouse', 'https://greenhouse.io.evil.test/x')).toBe(false);
+    expect(ok('greenhouse', 'http://boards.greenhouse.io/acme/jobs/1')).toBe(false);
+    expect(ok('greenhouse', 'https://example.com/x')).toBe(false);
+  });
+
+  it('never allows LinkedIn, Indeed or Glassdoor, under any system', () => {
+    for (const system of SYSTEMS) {
+      for (const url of [
+        'https://www.linkedin.com/jobs/view/1',
+        'https://www.indeed.com/viewjob?jk=1',
+        'https://www.glassdoor.com/job-listing/1',
+        'https://de.glassdoor.co.uk/x',
+      ]) {
+        expect(ok(system, url), `${system} ${url}`).toBe(false);
+      }
+    }
+  });
+
+  it('a refused URL is counted and never contacted: no robots.txt fetch, no page', async () => {
+    const r = rig({});
+    const report = await runCensus(
+      { ...none, greenhouse: ['https://www.linkedin.com/jobs/view/1', 'https://example.com/x'] },
+      { ...r.deps, policy: systemPolicy },
+    );
+    expect(report.systems.greenhouse).toMatchObject({
+      sampled: 2,
+      refusedHost: 2,
+      forms: 0,
+      failed: 0,
+    });
+    expect(r.opened).toEqual([]);
   });
 });
 

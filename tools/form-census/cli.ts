@@ -24,6 +24,7 @@ import {
   DEFAULT_PER_SYSTEM,
   SYSTEMS,
   runCensus,
+  systemPolicy,
   sampleSpread,
   type CensusSystem,
 } from './census.js';
@@ -76,7 +77,8 @@ export async function main(args: readonly string[]): Promise<number> {
   const browser = await chromium.launch();
   try {
     const report = await runCensus(sample, {
-      page: createReadOnlyPage(browser, { userAgent }),
+      page: createReadOnlyPage(browser, { userAgent, policy: systemPolicy }),
+      policy: systemPolicy,
       robots,
       limiter,
       today: new Date().toISOString().slice(0, 10),

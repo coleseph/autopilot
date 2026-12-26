@@ -18,6 +18,11 @@ import {
   type ChallengeKind,
   type DomSnapshot,
 } from '../../packages/ats-core/src/index.js';
+import {
+  TERMS_HOSTS,
+  hostIsUnder,
+  isBannedTermsHost,
+} from '../../packages/contracts/src/submission-terms.js';
 import { TAXONOMY, createLexicon, normalizeQuestion } from '../../packages/intents/src/index.js';
 
 export const SYSTEMS = ['greenhouse', 'lever', 'ashby'] as const;
@@ -27,10 +32,34 @@ export const DEFAULT_PER_SYSTEM = 200;
 /** One request at a time per host, at least this far apart (the crawl budget's own order of size). */
 export const DEFAULT_MIN_INTERVAL_MS = 5000;
 
+/**
+ * Which pages a system's census may open (CLAUDE.md: never LinkedIn, Indeed or Glassdoor, and a
+ * count for one system must come from that system's own pages). Asked for the first page and again
+ * for every navigation of the page itself, redirects included.
+ */
+export interface CensusPolicy {
+  allows(system: CensusSystem, url: URL): boolean;
+}
+
+/** The real rule: https, never a banned site, and a host under that system's own domains. */
+export const systemPolicy: CensusPolicy = {
+  allows: (system, url) => {
+    const host = url.hostname.toLowerCase();
+    return (
+      url.protocol === 'https:' &&
+      !isBannedTermsHost(host) &&
+      TERMS_HOSTS[system].some((d) => hostIsUnder(host, d))
+    );
+  },
+};
+
 /** What the census may do to a page. There is deliberately nothing else: no type, upload or click. */
 export interface ReadOnlyPage {
-  /** Loads the page with GET only and returns its snapshot, or null when it did not load. */
-  open(url: string): Promise<DomSnapshot | null>;
+  /**
+   * Loads the page with GET only and returns its snapshot, or null when it did not load. The page
+   * may not leave the system's own domains (the policy is applied to every redirect hop).
+   */
+  open(url: string, system: CensusSystem): Promise<DomSnapshot | null>;
 }
 
 export interface CensusRobots {
@@ -92,6 +121,8 @@ export const SystemReport = z
   .object({
     /** Postings picked for this system. */
     sampled: Count,
+    /** The URL was not on this system's own domains (or not https, or a banned site): never opened. */
+    refusedHost: Count,
     /** robots.txt did not allow the page, so it was never opened. */
     skippedRobots: Count,
     /** The page did not load or timed out. */
@@ -129,6 +160,7 @@ export type CensusReport = z.infer<typeof CensusReport>;
 
 interface Tally {
   sampled: number;
+  refusedHost: number;
   skippedRobots: number;
   failed: number;
   noForm: number;
@@ -143,6 +175,7 @@ interface Tally {
 
 const emptyTally = (): Tally => ({
   sampled: 0,
+  refusedHost: 0,
   skippedRobots: 0,
   failed: 0,
   noForm: 0,
@@ -176,6 +209,7 @@ function toReport(t: Tally): SystemReport {
   const forms = t.none + t.passive + t.interactive;
   return {
     sampled: t.sampled,
+    refusedHost: t.refusedHost,
     skippedRobots: t.skippedRobots,
     failed: t.failed,
     noForm: t.noForm,
@@ -261,6 +295,8 @@ export function sampleSpread(urls: readonly string[], n: number, seed: number): 
 
 export interface CensusDeps {
   readonly page: ReadOnlyPage;
+  /** Required, so a caller has to choose; production uses `systemPolicy`. */
+  readonly policy: CensusPolicy;
   readonly robots: CensusRobots;
   readonly limiter: CensusLimiter;
   /** YYYY-MM-DD. */
@@ -269,7 +305,12 @@ export interface CensusDeps {
   readonly progress?: (system: CensusSystem, outcome: string) => void;
 }
 
-async function readOne(raw: string, t: Tally, deps: CensusDeps): Promise<string> {
+async function readOne(
+  system: CensusSystem,
+  raw: string,
+  t: Tally,
+  deps: CensusDeps,
+): Promise<string> {
   let url: URL;
   try {
     url = new URL(raw);
@@ -277,15 +318,18 @@ async function readOne(raw: string, t: Tally, deps: CensusDeps): Promise<string>
     t.failed += 1;
     return 'failed';
   }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    t.failed += 1;
-    return 'failed';
+  // Before robots.txt, before any request: a URL off the system's own domains is never contacted.
+  if (!deps.policy.allows(system, url)) {
+    t.refusedHost += 1;
+    return 'refused_host';
   }
   if (!(await deps.robots.isAllowed(url))) {
     t.skippedRobots += 1;
     return 'skipped_robots';
   }
-  const snap = await deps.limiter.run(url.host, () => deps.page.open(url.href).catch(() => null));
+  const snap = await deps.limiter.run(url.host, () =>
+    deps.page.open(url.href, system).catch(() => null),
+  );
   if (snap === null) {
     t.failed += 1;
     return 'failed';
@@ -310,7 +354,7 @@ export async function runCensus(
     for (const raw of postings[system]) {
       t.sampled += 1;
       // The read must not depend on whether anyone listens: `?.(…)` skips its arguments when absent.
-      const outcome = await readOne(raw, t, deps);
+      const outcome = await readOne(system, raw, t, deps);
       deps.progress?.(system, outcome);
     }
     systems[system] = toReport(t);

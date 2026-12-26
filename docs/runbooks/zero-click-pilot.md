@@ -12,6 +12,11 @@ Ashby), reads one value-free snapshot of each, classifies it with the runner's o
 
 - It never types, uploads, clicks or submits. The page it is given (`ReadOnlyPage`) has one call,
   `open`. A test scans the source for any call that could change a page.
+- It opens a URL only if it is `https`, is not LinkedIn, Indeed or Glassdoor, and sits under that system's
+  own domains (`TERMS_HOSTS` of the terms register, T-953): a URL listed under the wrong system is counted
+  as `refusedHost` and never contacted, not even for robots.txt. The browser also aborts any navigation
+  of the page itself (every redirect hop) that leaves those domains, so a redirect cannot take it to
+  another site. Scripts and frames the page loads, such as a vendor's check, still come from anywhere.
 - It opens every page in a fresh, empty browser profile: no cookies, no storage, no sign-in. A page that
   asks for a sign-in counts as an interactive check (a login wall) and is closed.
 - The browser aborts every request that is not a GET, so a script on a page cannot post anything,
@@ -41,7 +46,7 @@ Ashby), reads one value-free snapshot of each, classifies it with the runner's o
 
 ## What the report says
 
-Per system: `sampled`, `skippedRobots`, `failed`, `noForm`, `forms` (the base for every share), `none`,
+Per system: `sampled`, `refusedHost`, `skippedRobots`, `failed`, `noForm`, `forms` (the base for every share), `none`,
 `passive`, `interactive` with their shares, `kinds` (per vendor, passive and interactive), and the
 certification counts T-955 asked for: `accuracyCertification` (a field certifying the application is true
 and complete), `aiUseCertification` and `anyCertification`. The certification fields come from the same
