@@ -295,7 +295,8 @@ table("applications", "Applying", "user", "T-107", KEEP, U(
     ("state", "S1", "", "written only by core/state-machine (DB trigger)"), ("state_changed_at", "S1"),
     ("lane", "S1"), ("ats", "S0"), ("external_application_id", "S1"), ("submitted_at", "S1"),
     ("idempotency_key", "S1"),
-    ("approval_inputs", "S1", "H", "SHA-256 over the ids and update times of the rows an approval covers (T-708)")))
+    ("approval_inputs", "S1", "H", "SHA-256 over the ids and update times of the rows an approval covers (T-708)"),
+    ("send_after", "S1", "", "earliest time an Auto application may be sent after a daily-limit deferral; set only by the state machine, never earlier (T-956)")))
 table("application_events", "Applying", "user", "T-107", KEEP, U(
     ("application_id", "S1"), ("from_state", "S1"), ("to_state", "S1"), ("event", "S1"),
     ("actor", "S1", "", "user | system | worker:<name> | agent:<name>"), ("reason", "S1", "F"), ("trace_id", "S1"),
