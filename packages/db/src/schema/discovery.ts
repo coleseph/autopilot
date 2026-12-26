@@ -88,6 +88,13 @@ export const companyBoards = pgTable(
     lastModified: text('last_modified'), // S0
     detailRefreshedAt: timestamp('detail_refreshed_at', TZ), // S0
     detailSweepSeq: integer('detail_sweep_seq').default(0).notNull(), // S0
+    // T-950 §D1, D3, D4: the lane and host a board is crawled from (set by a trigger from `ats`,
+    // `slug` and `url`), and the numbered lease a worker holds while it refreshes the board.
+    crawlLane: text('crawl_lane'), // S0
+    hostKey: text('host_key'), // S0
+    leaseSeq: bigint('lease_seq', { mode: 'number' }).default(0).notNull(), // S0
+    leasedBy: text('leased_by'), // S0
+    leaseUntil: timestamp('lease_until', TZ), // S0
     ...timestamps(),
   },
   (t) => [
@@ -95,6 +102,14 @@ export const companyBoards = pgTable(
       'company_boards_refresh_interval_range',
       sql`${t.refreshIntervalS} BETWEEN 3600 AND 86400`,
     ),
+    check(
+      'company_boards_crawl_lane_known',
+      sql`${t.crawlLane} IN ('ats_feed', 'company_site', 'job_board', 'source_finding')`,
+    ),
+    index('company_boards_lane_due_idx')
+      .on(t.crawlLane, sql`(coalesce(${t.dueAt}, ${t.lastCheckedAt}))`, t.id)
+      .where(sql`${t.retiredAt} IS NULL`),
+    index('company_boards_host_key_idx').on(t.hostKey),
     uniqueIndex('company_boards_ats_slug_key').on(t.ats, t.slug),
     index('company_boards_company_idx').on(t.companyId),
   ],

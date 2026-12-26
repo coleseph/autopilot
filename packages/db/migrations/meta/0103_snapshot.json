@@ -1,5 +1,5 @@
 {
-  "id": "692fe9b7-2758-4563-96eb-0bf8f162783d",
+  "id": "2670df0d-8643-4f1d-a2da-299a8e3ecef0",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4172,6 +4172,37 @@
           "notNull": true,
           "default": 0
         },
+        "crawl_lane": {
+          "name": "crawl_lane",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "host_key": {
+          "name": "host_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_seq": {
+          "name": "lease_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "leased_by": {
+          "name": "leased_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4188,6 +4219,49 @@
         }
       },
       "indexes": {
+        "company_boards_lane_due_idx": {
+          "name": "company_boards_lane_due_idx",
+          "columns": [
+            {
+              "expression": "crawl_lane",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "(coalesce(\"due_at\", \"last_checked_at\"))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"company_boards\".\"retired_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "company_boards_host_key_idx": {
+          "name": "company_boards_host_key_idx",
+          "columns": [
+            {
+              "expression": "host_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "company_boards_ats_slug_key": {
           "name": "company_boards_ats_slug_key",
           "columns": [
@@ -4247,6 +4321,10 @@
         "company_boards_refresh_interval_range": {
           "name": "company_boards_refresh_interval_range",
           "value": "\"company_boards\".\"refresh_interval_s\" BETWEEN 3600 AND 86400"
+        },
+        "company_boards_crawl_lane_known": {
+          "name": "company_boards_crawl_lane_known",
+          "value": "\"company_boards\".\"crawl_lane\" IN ('ats_feed', 'company_site', 'job_board', 'source_finding')"
         }
       },
       "isRLSEnabled": false

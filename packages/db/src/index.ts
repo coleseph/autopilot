@@ -185,6 +185,18 @@ export {
   type JobSourceDef,
   type SeenPosting,
 } from './discovery.js';
+export {
+  claimLeasedBoards,
+  fenceBoard,
+  LeaseLost,
+  recordLeasedBoardCheck,
+  releaseBoardLease,
+  renewBoardLease,
+  withBoardLease,
+  type BoardLease,
+  type LeasedBoard,
+  type LeasedClaim,
+} from './crawl-lease.js';
 export * from './retention.js';
 export {
   boardHealthCounts,

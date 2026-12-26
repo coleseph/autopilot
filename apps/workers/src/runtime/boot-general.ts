@@ -44,6 +44,7 @@ import type { QuestionMatcher } from '../apply/fields.js';
 import { billingSignalHooks } from '../billing/signals.js';
 import { registerBillingSync } from '../billing/sync.js';
 import { createWorkerDiscoveryRuntime, deferredCrawlStore } from '../discovery/index.js';
+import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 import { fixtureResolver, fixtureTransport } from '../discovery/fixture-transport.js';
 import { registerPrepPack } from '../coach/workflow.js';
 import { registerMatchProfile } from '../match/workflow.js';
@@ -274,6 +275,9 @@ function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
         resolve: fixtureResolver,
         log: ctx.log,
       }),
+      onLeaseLost: () => {
+        ctx.log.warn('crawl lease lost', { event: METRIC_EVENTS.crawlLeaseLost });
+      },
     };
   }
   // The crawler names an https contact page on our domain (T-301 honest user agent); a plain-http
@@ -291,6 +295,9 @@ function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
       budgetStore: crawl.store,
       log: ctx.log,
     }),
+    onLeaseLost: () => {
+      ctx.log.warn('crawl lease lost', { event: METRIC_EVENTS.crawlLeaseLost });
+    },
   };
 }
 
