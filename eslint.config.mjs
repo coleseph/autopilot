@@ -68,6 +68,7 @@ export default defineConfig(
       '**/cdk.out/**',
       '**/.next/**',
       'apps/web/next-env.d.ts',
+      'apps/employer/next-env.d.ts',
       'apps/admin/public/**',
     ],
   },
@@ -172,7 +173,7 @@ export default defineConfig(
   {
     // T-719 section 2: no inline styles anywhere in the UI. The CSP keeps `style-src 'self'` with
     // no 'unsafe-inline', so a `style` prop would be blocked anyway; fail early instead.
-    files: ['packages/ui/src/**/*.tsx', 'apps/web/src/**/*.tsx'],
+    files: ['packages/ui/src/**/*.tsx', 'apps/web/src/**/*.tsx', 'apps/employer/src/**/*.tsx'],
     rules: {
       'no-restricted-syntax': [
         'error',
