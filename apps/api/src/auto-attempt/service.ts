@@ -38,6 +38,7 @@ import {
   loadSubmitFacts,
   parseAttemptToken,
   attemptStartedAt,
+  flagPilotAttempt,
   recordRunnerTrace,
   peekAttempt,
   settleWithToken,
@@ -128,6 +129,45 @@ class Refused extends AppError {
   }
 }
 
+/**
+ * May this user's application be sent automatically? A live target reads the T-959 switch for its
+ * system in `tx` (a throw counts as closed). A loopback fixture target, accepted only where
+ * `allowFixtureHosts` is set, reads the `auto_runner` flag as before.
+ */
+async function routeOpen(
+  opts: AutoAttemptOptions,
+  tx: object,
+  app: Pick<Loaded, 'ats' | 'applyUrl'>,
+  userId: string,
+): Promise<boolean> {
+  try {
+    if (isFixtureHost(new URL(app.applyUrl))) return await opts.autoAvailable(userId);
+    return (await opts.sendRouteAllows(tx, app.ats)).allowed;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * T-959: a pilot run that went wrong resets the system's watched count. The definer does nothing
+ * for anyone but the pilot owner. After the click, anything but a confirmed submit or a stopped
+ * challenge is unclear.
+ */
+async function flagPilotRun(
+  tx: Tx,
+  settled: { readonly attemptId: string; readonly hadIntent: boolean },
+  outcome: string,
+  anomaly: boolean,
+): Promise<void> {
+  const verdict = anomaly
+    ? ('wrong_submit' as const)
+    : settled.hadIntent && outcome !== 'submitted' && outcome !== 'challenge'
+      ? ('unclear' as const)
+      : null;
+  if (verdict !== null)
+    await flagPilotAttempt(tx, settled.attemptId, verdict, currentOrigin().traceId);
+}
+
 async function killed(opts: AutoAttemptOptions, tx: object): Promise<boolean> {
   try {
     return await opts.autoKilled(tx);
@@ -173,9 +213,6 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
   ): Promise<AutoBundle> {
     const { userId, applicationId, attemptId, targetHost } = claimed;
 
-    if (!(await opts.autoAvailable(userId))) {
-      throw new Refused(['auto_off'], 'Auto is not available');
-    }
     const key = await opts.keys.get(userId);
     const built = await opts.db.withUserTx(userId, async (t) => {
       const tx = db(t);
@@ -183,6 +220,9 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
         throw new Refused(['kill_switch'], 'Auto is not available');
       }
       const app = await loadApplication(tx, userId, applicationId, opts);
+      if (!(await routeOpen(opts, tx, app, userId))) {
+        throw new Refused(['auto_off'], 'Auto is not available');
+      }
       if (app.state !== 'auto_ready' || app.lane !== 'auto') {
         throw new Refused(['not_ready'], 'Application is not ready');
       }
@@ -242,9 +282,10 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       const facts = await loadSubmitFacts(tx, userId, applicationId); // locks the application
       if (facts === null || facts.state !== 'auto_ready') return refusal('not_ready');
       if (await killed(opts, tx)) return refusal('kill_switch');
-      const available = await opts.autoAvailable(userId);
 
       const app = await loadApplication(tx, userId, applicationId, opts);
+      // T-959: the per-system switch is read again here, at the click.
+      const available = await routeOpen(opts, tx, app, userId);
       const { plan, ctx } = await planWithContext(tx, userId, applicationId, app.schema, key);
       const pre = autoPreflight(app.schema, ctx, plan, AUTO_SETTINGS);
       if (!pre.ok || facts.profileId === null || facts.jobId === null)
@@ -333,6 +374,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
           action: 'application.submit.anomaly',
           target: { type: 'application', id: settled.applicationId },
         });
+      await flagPilotRun(tx, settled, stored.outcome, anomaly);
       if (stored.outcome !== 'submitted') return;
       // The gate opened after the pre-check above (a concurrent click): no key was fetched, so
       // the snapshot cannot be written. Roll back and let the runner report again.

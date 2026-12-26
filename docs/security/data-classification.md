@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-107 tables, 1187 columns: 5 S3, 79 S2, 673 S1, 430 S0.
+113 tables, 1231 columns: 5 S3, 79 S2, 685 S1, 462 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -128,6 +128,12 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`audit_export_cursor`](#audit_export_cursor) | Platform | system | no | S0 | T-112 | kept |
 | [`audit_export_days`](#audit_export_days) | Platform | system | no | S0 | T-112 | kept |
 | [`support_access_grants`](#support_access_grants) | Platform | user | yes | S1 | T-512 | 3 years |
+| [`send_routes`](#send_routes) | Platform | system | yes | S1 | T-959 | kept |
+| [`send_pilot_owner`](#send_pilot_owner) | Platform | system | yes | S1 | T-959 | kept |
+| [`send_pilot_census`](#send_pilot_census) | Platform | system | yes | S1 | T-959 | kept |
+| [`send_pilot_runs`](#send_pilot_runs) | Platform | system | yes | S1 | T-959 | kept |
+| [`send_pilot_reviews`](#send_pilot_reviews) | Platform | system | yes | S1 | T-959 | kept |
+| [`deploy_state`](#deploy_state) | Platform | system | yes | S0 | T-959 | kept |
 
 ## 3. Columns by table
 
@@ -2164,4 +2170,102 @@ Owner **user** · RLS **yes** · item T-512 · retention: 3 years
 | `revoked_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+#### send_routes
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+Who may send automatically per hiring system and route (T-959). Only definer functions read or write it.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `ats` | S0 |  |  |
+| `route` | S0 |  |  |
+| `audience` | S0 |  | nobody \| owner \| everyone |
+| `passive_checks` | S0 |  |  |
+| `closed_reason` | S0 |  |  |
+| `closed_at` | S0 |  | runs and reviews before it do not count toward re-opening |
+| `changed_at` | S0 |  |  |
+| `changed_by` | S1 |  | support:<staff uuid> or system:send_pilot |
+| `trace_id` | S1 |  |  |
+
+#### send_pilot_owner
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+The pilot owner (T-959). Changing it closes every route open to the owner.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `singleton` | S0 |  |  |
+| `pilot_user_id` | S1 |  | the one account a pilot runs on |
+| `set_at` | S0 |  |  |
+| `set_by` | S1 |  |  |
+
+#### send_pilot_census
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+Census evidence (T-959). Append-only; written only by app_record_pilot_census.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `ats` | S0 |  |  |
+| `report_sha256` | S0 |  | hash of the T-958 report file |
+| `sample` | S0 |  |  |
+| `measured_on` | S0 |  |  |
+| `recorded_by` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `recorded_at` | S0 |  |  |
+
+#### send_pilot_runs
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+Watched pilot runs (T-959): ids and verdicts only, no answers. Append-only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `ats` | S0 |  |  |
+| `route` | S0 |  |  |
+| `attempt_id` | S1 |  |  |
+| `pilot_user_id` | S1 |  |  |
+| `verdict` | S0 |  | ok is computed by the definer, never asserted |
+| `check_class` | S0 |  |  |
+| `confirmed_on_page` | S0 |  |  |
+| `confirmed_by_email` | S0 |  |  |
+| `recorded_by` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `recorded_at` | S0 |  |  |
+
+#### send_pilot_reviews
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+Watchdog reviews of a route on a commit (T-959). Append-only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `ats` | S0 |  |  |
+| `route` | S0 |  |  |
+| `commit_sha` | S0 |  |  |
+| `reviewed_on` | S0 |  |  |
+| `recorded_by` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `recorded_at` | S0 |  |  |
+
+#### deploy_state
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+Written only by the migrate task through app_set_deployed_commit.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `singleton` | S0 |  |  |
+| `commit_sha` | S0 |  | the commit the running services were built from |
+| `set_at` | S0 |  |  |
 

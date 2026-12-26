@@ -1,0 +1,92 @@
+/**
+ * T-959 review condition (watchdog, #757): nobody but a staff session writes pilot evidence or
+ * opens a route. No migration, seed, fixture, demo or other code may call the writers. Only the
+ * files listed here may name them; a new caller (the admin console) joins the list in review.
+ * Migration 0102 may define the writers. Outside the function bodies it only seeds the six routes
+ * at `nobody`.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = join(import.meta.dirname, '..', '..', '..');
+const MIGRATION = 'packages/db/migrations/0102_t959_send_routes.sql';
+
+/** The writers, by their SQL and TypeScript names. */
+const WRITERS =
+  /\b(app_set_send_route|app_close_send_route|app_set_send_pilot_owner|app_record_pilot_(census|run|review)|app_set_deployed_commit|setSendRoute|closeSendRoute|setSendPilotOwner|recordPilot(Census|Run|Review)|setDeployedCommit)\b|\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(send_routes|send_pilot_owner|send_pilot_census|send_pilot_runs|send_pilot_reviews|deploy_state)\b/i;
+
+/** Files that may name a writer: the definitions, the wrappers, the migrate step, their tests. */
+const ALLOWED = new Set([
+  MIGRATION,
+  'packages/db/src/send-routes.ts',
+  'packages/db/src/send-routes.int.test.ts',
+  'packages/db/src/send-routes.test.ts',
+  'packages/db/src/migrate.ts',
+  'packages/db/src/send-pilot-runs.int.test.ts',
+  'packages/db/src/__tests__/send-pilot-world.ts',
+  // The privacy register's notes name the writers; it is data for the generator, not code.
+  'docs/security/register/classification.py',
+]);
+
+const SKIP_DIRS = new Set([
+  'node_modules',
+  'dist',
+  '.next',
+  '.next-e2e-shared',
+  'coverage',
+  '.git',
+  '.turbo',
+  'build',
+  'android',
+  'ios',
+]);
+const CODE = /\.(ts|tsx|js|mjs|cjs|sql|py|sh|json|ya?ml)$/;
+
+function files(dir: string, out: string[] = []): string[] {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    // The drizzle snapshot test writes a throwaway copy of the migrations while tests run.
+    if (SKIP_DIRS.has(e.name) || e.name.startsWith('.drizzle-probe-')) continue;
+    const full = join(dir, e.name);
+    if (e.isDirectory()) files(full, out);
+    else if (CODE.test(e.name)) out.push(relative(ROOT, full));
+  }
+  return out;
+}
+
+/** The migration's statements outside CREATE FUNCTION bodies (`AS $$ ... $$;`). */
+function outsideBodies(text: string): string {
+  return text
+    .replace(/AS \$\$[\s\S]*?\$\$;/g, 'AS <body>;')
+    .replace(/DO \$\$[\s\S]*?\$\$;/g, 'DO <block>;')
+    .replace(/^CREATE TRIGGER .*$/gm, '')
+    .replace(/^\s*--.*$/gm, '');
+}
+
+describe('T-959: only a staff session writes the pilot (review condition 2)', () => {
+  it('no file outside the allowed list names a writer', () => {
+    const offenders = files(ROOT).filter(
+      (f) => !ALLOWED.has(f) && WRITERS.test(readFileSync(join(ROOT, f), 'utf8')),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('the migration seeds the routes at nobody and records nothing', () => {
+    const top = outsideBodies(readFileSync(join(ROOT, MIGRATION), 'utf8'));
+    const dml = top.match(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?\w+"?[^;]*;/gi) ?? [];
+    expect(dml).toHaveLength(1);
+    expect(dml[0]).toMatch(/^INSERT INTO "send_routes" \("ats", "route"\)/);
+    expect(dml[0]).not.toMatch(/owner|everyone|audience|passive/);
+    expect(top).not.toMatch(/SELECT\s+app_(set_send|close_send|record_pilot|set_deployed)/i);
+  });
+
+  it('the pattern catches a planted seed', () => {
+    for (const planted of [
+      "SELECT app_set_send_route('greenhouse', 'runner', 'everyone', true, gen_random_uuid(), 't');",
+      "INSERT INTO send_pilot_runs (verdict) VALUES ('ok');",
+      'await setSendPilotOwner(tx, { userId, actor, traceId });',
+      'UPDATE "send_routes" SET audience = \'everyone\';',
+    ])
+      expect(WRITERS.test(planted), planted).toBe(true);
+  });
+});

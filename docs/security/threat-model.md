@@ -109,7 +109,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TB1 | Internet -> edge (CloudFront/ALB/WAF) | 2 |
 | TB2 | User's browser or extension -> API (all input untrusted) | 16 |
 | TB3 | Extension content script <-> third-party ATS page DOM | 5 |
-| TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 16 |
+| TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 17 |
 | TB5 | Workers -> third-party websites and APIs (untrusted HTML/JSON in) | 11 |
 | TB6 | Gateway -> Anthropic / Voyage / speech-to-text (data leaves us; injection comes back) | 10 |
 | TB7 | Inbox worker <-> Gmail API and Google Pub/Sub | 5 |
@@ -210,6 +210,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-RUN-02 | TB5 | E | Hostile page exploits the browser to escape the runner and reach other users' data. | One container per attempt, no AWS credentials, a scoped one-time token, read-only FS, its own VPC with a DNS firewall on the shared ATS domain list and a per-vendor SNI pin (CO-17): each vendor's runner subnet passes TLS only to that vendor's exact hosts plus the shared asset domains, the orchestrator and launcher refuse a target host on no vendor list (audited auto.launch_refused), and the browser narrows to the same hosts; no host network. The runner image (deploy/images/runner.Dockerfile, CO-17) ships the Chromium Playwright pins (a bump is the patch path), Trivy-gated at PR time and ECR-scan-gated at deploy, with no shell or package tools. Chromium runs without its own sandbox because Fargate has no unprivileged user namespaces, so the container is the boundary (read-only root, all capabilities dropped, uid 65532). The pin is per vendor, not per tenant (SNI cannot tell tenants apart on a shared ATS host). | T-409, T-006 | Medium |
 | TM-RUN-03 | TB5 | T | Runner interacts with a CAPTCHA, bot challenge, email code or login wall. | Challenge detectors abort to needs-you; no solvers, stealth plugins or fingerprint spoofing; real User-Agent. | T-405, T-409 | Low |
 | TM-RUN-04 | TB5 | I | Traces and screenshots capture self-ID answers in clear. | Playwright mask for S3 fields; 30-day lifecycle on the traces bucket. The runner writes no traces or screenshots today, so the DEK-encrypted trace store is not exercised yet. | T-405, T-109 | Low |
+| TM-RUN-05 | TB4 | T,E | A forged pilot record, a seed or a stale deploy opens automatic sending on a hiring system to everyone. | T-959: send_routes and the pilot evidence tables have no grant to any app, worker or ops role; only migrator-owned definers write them, behind a staff session with ops_switch and a trace id, each pinning the app.send_pilot gate; widening to everyone needs the computed record (census, 20 ok runs of the current owner since the last close with the email confirmation, a review of the deployed commit); a deploy with no DEPLOY_COMMIT_SHA clears the commit; an owner change closes owner routes; a grep test and a fresh-migrate test keep seeds at nobody. | T-959 | Low |
 
 ### INB: Inbox worker (Gmail OAuth, push, classifier)
 
@@ -347,7 +348,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | DSC | · | 1 | 1 | 1 | 1 | 1 |
 | LLM | · | 2 | · | 3 | 1 | 1 |
 | TLR | · | 3 | · | · | · | · |
-| RUN | · | 2 | 1 | 1 | · | 1 |
+| RUN | · | 3 | 1 | 1 | · | 2 |
 | INB | 1 | 2 | · | 2 | · | 1 |
 | FIL | · | 2 | · | 1 | · | 1 |
 | KEY | · | · | · | 2 | · | 1 |
