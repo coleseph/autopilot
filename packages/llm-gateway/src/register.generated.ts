@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '972fcd8abe138334dec7282ff6c05eedc6becc07d9a1c3dcb157528bc8be621f';
+export const REGISTER_HASH = 'c4afb99e11120050c52981b906f880d062a33b2300ca5b2a6599db2d35a7feb7';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -205,6 +205,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'companies.updated_at': { cls: 'S0', flags: '' },
   'company_boards.ats': { cls: 'S0', flags: '' },
   'company_boards.company_id': { cls: 'S0', flags: '' },
+  'company_boards.crawl_lane': { cls: 'S0', flags: '' },
   'company_boards.created_at': { cls: 'S0', flags: '' },
   'company_boards.detail_refreshed_at': { cls: 'S0', flags: '' },
   'company_boards.detail_sweep_seq': { cls: 'S0', flags: '' },
@@ -213,10 +214,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.etag': { cls: 'S0', flags: '' },
   'company_boards.failure_count': { cls: 'S0', flags: '' },
   'company_boards.health': { cls: 'S0', flags: '' },
+  'company_boards.host_key': { cls: 'S0', flags: '' },
   'company_boards.id': { cls: 'S0', flags: '' },
   'company_boards.last_changed_at': { cls: 'S0', flags: '' },
   'company_boards.last_checked_at': { cls: 'S0', flags: '' },
   'company_boards.last_modified': { cls: 'S0', flags: '' },
+  'company_boards.lease_seq': { cls: 'S0', flags: '' },
+  'company_boards.lease_until': { cls: 'S0', flags: '' },
+  'company_boards.leased_by': { cls: 'S0', flags: '' },
   'company_boards.listing_hash': { cls: 'S0', flags: '' },
   'company_boards.listing_held_at': { cls: 'S0', flags: '' },
   'company_boards.refresh_interval_s': { cls: 'S0', flags: '' },
