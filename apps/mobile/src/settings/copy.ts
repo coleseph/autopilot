@@ -41,3 +41,12 @@ export const DATA_COPY = {
   cancelLabel: 'Cancel deletion',
   loadFailed: 'Could not load your data settings',
 } as const;
+
+/** Settings > Billing (T-933). Shared plan and limit wording comes from app-client. */
+export const BILLING_COPY = {
+  title: 'Billing',
+  intro: 'Your plan and what it includes.',
+  upgradeLabel: 'Upgrade to Pro',
+  manageLabel: 'Manage payment and plan',
+  paymentFailed: 'Your last payment did not go through. Open Manage payment to update your card.',
+} as const;

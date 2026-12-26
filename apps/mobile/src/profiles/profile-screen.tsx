@@ -5,14 +5,26 @@ import { keyOf, useQuery } from '../data';
 import { OldDataBanner } from '../shell/notes';
 import { ScreenHeader } from '../shell/screen-header';
 import { StateView, stateKindFor } from '../shell/state-view';
-import { Badge, space, useTheme } from '../ui';
+import { Badge, Button, space, useTheme } from '../ui';
 import { SettingsFormView } from './settings-form';
 import { TitlesPanel } from './titles-panel';
 
 /** One profile: its settings and target titles, as on web (T-921 D4 to D7). */
-export function ProfileScreen({ profileId }: { readonly profileId: string }) {
+export type ProfileSection = 'preferences' | 'answers';
+
+export function ProfileScreen({
+  profileId,
+  onOpenSection,
+}: {
+  readonly profileId: string;
+  readonly onOpenSection?: (section: ProfileSection) => void;
+}) {
   // A link that is not a profile id never reaches the API.
-  return isId(profileId) ? <ProfileLoader profileId={profileId} /> : <NotFound />;
+  return isId(profileId) ? (
+    <ProfileLoader profileId={profileId} onOpenSection={onOpenSection} />
+  ) : (
+    <NotFound />
+  );
 }
 
 function NotFound() {
@@ -29,7 +41,13 @@ function NotFound() {
   );
 }
 
-function ProfileLoader({ profileId }: { readonly profileId: string }) {
+function ProfileLoader({
+  profileId,
+  onOpenSection,
+}: {
+  readonly profileId: string;
+  readonly onOpenSection: ((section: ProfileSection) => void) | undefined;
+}) {
   const { colors } = useTheme();
   const query = useQuery(keyOf('profiles.get', { profileId }), (call) =>
     loadProfile(call, profileId),
@@ -53,6 +71,7 @@ function ProfileLoader({ profileId }: { readonly profileId: string }) {
             profile={state.data}
             old={state.old ? state.fetchedAt : null}
             reload={query.refresh}
+            onOpenSection={onOpenSection}
           />
         ) : null}
       </ScrollView>
@@ -64,7 +83,9 @@ function Loaded({
   profile,
   old,
   reload,
+  onOpenSection,
 }: {
+  readonly onOpenSection: ((section: ProfileSection) => void) | undefined;
   readonly profile: Profile;
   readonly old: number | null;
   readonly reload: () => void;
@@ -77,6 +98,16 @@ function Loaded({
         {profile.archivedAt === null ? null : <Badge tone="attention">Archived</Badge>}
       </View>
       <SettingsFormView profile={profile} reload={reload} />
+      {onOpenSection === undefined ? null : (
+        <Button
+          variant="secondary"
+          onPress={() => {
+            onOpenSection('preferences');
+          }}
+        >
+          Job preferences
+        </Button>
+      )}
       <TitlesPanel profile={profile} reload={reload} />
     </>
   );
