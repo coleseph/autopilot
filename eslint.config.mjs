@@ -157,7 +157,8 @@ export default defineConfig(
   {
     // T-108: routes are registered only through defineRoute (default-deny authz declaration).
     files: ['apps/api/src/**/*.ts'],
-    ignores: ['apps/api/src/routing/defineRoute.ts'],
+    // The two registration functions themselves: the candidate one, and the employer one (T-965).
+    ignores: ['apps/api/src/routing/defineRoute.ts', 'apps/api/src/employer/routing.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',
