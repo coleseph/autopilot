@@ -1,5 +1,5 @@
 {
-  "id": "86d284e2-bb64-4802-9f79-073ecf1ebdd6",
+  "id": "d786d100-2f80-4f18-a0e8-64ec0a83e03f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4176,13 +4176,13 @@
           "name": "crawl_lane",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "host_key": {
           "name": "host_key",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "lease_seq": {
           "name": "lease_seq",

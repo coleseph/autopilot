@@ -80,10 +80,8 @@ ALTER TABLE "company_boards" ADD CONSTRAINT "company_boards_crawl_lane_known"
 --> statement-breakpoint
 ALTER TABLE "company_boards" VALIDATE CONSTRAINT "company_boards_crawl_lane_known";
 --> statement-breakpoint
-ALTER TABLE "company_boards" ALTER COLUMN "crawl_lane" SET NOT NULL;
---> statement-breakpoint
-ALTER TABLE "company_boards" ALTER COLUMN "host_key" SET NOT NULL;
---> statement-breakpoint
+-- crawl_lane and host_key stay nullable here (expand): the previous release inserts boards without
+-- them, which the BEFORE INSERT trigger fills. SET NOT NULL is the contract step of a later release.
 CREATE INDEX "company_boards_lane_due_idx" ON "company_boards" USING btree
   ("crawl_lane", (coalesce("due_at", "last_checked_at")), "id") WHERE "retired_at" IS NULL;
 --> statement-breakpoint
