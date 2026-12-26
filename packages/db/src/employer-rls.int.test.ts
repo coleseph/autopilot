@@ -212,4 +212,89 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer isolation', () => {
     );
     expect(owners.rows).toEqual([{ u: ids.a2 }]);
   });
+
+  it('T-965 D7: a direct delete of the last owner is refused, also for the superuser', async () => {
+    const err = await admin
+      .query('DELETE FROM employer_memberships WHERE org_id = $1 AND employer_user_id = $2', [
+        ids.orgA,
+        ids.a1,
+      ])
+      .then(
+        () => null,
+        (e: unknown) => (e as { code?: string }).code ?? 'unknown',
+      );
+    expect(err).toBe('23514');
+  });
+
+  describe('owner-only writes (#752 condition)', () => {
+    const invitation = randomUUID();
+    beforeEach(async () => {
+      await admin.query(
+        `INSERT INTO employer_invitations (id, org_id, email, role, token_hash, expires_at, invited_by)
+         VALUES ($1, $2, 'pending@a.test', 'viewer', $3, now() + interval '1 day', $4)`,
+        [invitation, ids.orgA, hash(randomBytes(32)), ids.a1],
+      );
+    });
+
+    it.each(['recruiter', 'viewer'])(
+      'T-965 D7: a %s reads the organisation but cannot change members, the name or invitations',
+      async (role) => {
+        await admin.query(`UPDATE employer_memberships SET role = $1 WHERE employer_user_id = $2`, [
+          role,
+          ids.a2,
+        ]);
+        await withEmployerTx(db, { employerUserId: ids.a2, orgId: ids.orgA }, async (tx, r) => {
+          expect(r).toBe(role);
+          expect(
+            await rows(tx, sql`SELECT employer_user_id FROM employer_memberships`),
+          ).toHaveLength(2);
+          const changed = [
+            await tx.execute(
+              sql`UPDATE employer_memberships SET role = 'owner' WHERE employer_user_id = ${ids.a2}`,
+            ),
+            await tx.execute(
+              sql`DELETE FROM employer_memberships WHERE employer_user_id = ${ids.a1}`,
+            ),
+            await tx.execute(sql`UPDATE employer_orgs SET name = 'taken' WHERE id = ${ids.orgA}`),
+            await tx.execute(
+              sql`UPDATE employer_invitations SET revoked_at = now() WHERE id = ${invitation}`,
+            ),
+          ];
+          expect(changed.map((c) => c.rowCount)).toEqual([0, 0, 0, 0]);
+          expect(
+            await stateOf(
+              tx,
+              sql`INSERT INTO employer_invitations (org_id, email, role, token_hash, expires_at, invited_by)
+                  VALUES (${ids.orgA}, 'x@x.test', 'viewer', ${hash(randomBytes(32))}, now() + interval '1 day', ${ids.a2})`,
+            ),
+          ).toBe(DENIED);
+        });
+      },
+    );
+
+    it('T-965 D7: an owner changes members, the name and invitations', async () => {
+      await withEmployerTx(db, { employerUserId: ids.a1, orgId: ids.orgA }, async (tx) => {
+        const changed = [
+          await tx.execute(sql`UPDATE employer_orgs SET name = 'Org A2' WHERE id = ${ids.orgA}`),
+          await tx.execute(
+            sql`UPDATE employer_invitations SET revoked_at = now() WHERE id = ${invitation}`,
+          ),
+          await tx.execute(
+            sql`UPDATE employer_memberships SET role = 'viewer' WHERE employer_user_id = ${ids.a2}`,
+          ),
+          await tx.execute(
+            sql`DELETE FROM employer_memberships WHERE employer_user_id = ${ids.a2}`,
+          ),
+        ];
+        expect(changed.map((c) => c.rowCount)).toEqual([1, 1, 1, 1]);
+        expect(
+          await stateOf(
+            tx,
+            sql`INSERT INTO employer_invitations (org_id, email, role, token_hash, expires_at, invited_by)
+                VALUES (${ids.orgA}, 'x@x.test', 'viewer', ${hash(randomBytes(32))}, now() + interval '1 day', ${ids.a1})`,
+          ),
+        ).toBeNull();
+      });
+    });
+  });
 });
