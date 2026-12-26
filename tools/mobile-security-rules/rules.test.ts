@@ -37,6 +37,7 @@ const GUARDED = [
   "import * as S from 'expo-secure-store';",
   "import * as C from 'expo-clipboard';",
   "import { File } from 'expo-file-system';",
+  "import * as D from 'expo-document-picker';",
   "import * as Q from 'expo-sqlite';",
   "import A from '@react-native-async-storage/async-storage';",
   "import { MMKV } from 'react-native-mmkv';",
@@ -64,6 +65,7 @@ describe('T-911 section 5: phone storage and clipboard lint rule', () => {
     "export const c = import('expo-clipboard');",
     "export const a = import('@react-native-async-storage/async-storage');",
     "export const f = require('expo-file-system');",
+    "export const d = import('expo-document-picker');",
     "export const k = require('../../modules/device-key');",
     "export const n = require('expo-file-system/next');",
   ])('refuses the dynamic form %s in a screen', async (code) => {
