@@ -280,6 +280,8 @@ export const AUDIT_REASONS = [
   'client_web',
   'client_ios',
   'client_android',
+  /** T-955: a send approval stopped or narrowed from the browser extension (named from the auth audience). */
+  'client_extension',
   /** T-934: the push provider of a native token. */
   'push_apns',
   'push_fcm',
