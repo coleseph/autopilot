@@ -47,6 +47,14 @@ function laneLogger(ctx: WorkerCtx): (event: LaneEvent) => void {
           lane: e.backlog.lane,
           ageSeconds: e.backlog.oldestDueAgeS,
         });
+        return;
+      case 'paused_host':
+        // The most paused boards on one host (0 with none): the ticket alarm reads the maximum.
+        ctx.log.info('crawl paused boards per host', {
+          event: METRIC_EVENTS.crawlPausedPerHost,
+          count: e.host?.paused ?? 0,
+          ...(e.host === null ? {} : { host: e.host.hostKey }),
+        });
     }
   };
 }

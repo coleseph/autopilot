@@ -11,10 +11,12 @@
  */
 import {
   laneBacklog,
+  mostPausedHost,
   nextDueAt,
   type BoardLease,
   type DataAccess,
   type LaneBacklog,
+  type PausedHost,
 } from '@autopilot/db';
 import { currentOrigin, withSystemTrace } from '@autopilot/observability';
 import {
@@ -71,7 +73,8 @@ export type LaneEvent =
       readonly ms: number;
     }
   | { readonly kind: 'timeout' | 'lease_lost'; readonly lane: CrawlLane }
-  | { readonly kind: 'backlog'; readonly backlog: LaneBacklog };
+  | { readonly kind: 'backlog'; readonly backlog: LaneBacklog }
+  | { readonly kind: 'paused_host'; readonly host: PausedHost | null };
 
 export interface LaneRunOptions extends Pick<BoardStoreOptions, 'onLeaseLost' | 'onPauseEvent'> {
   readonly data: DataAccess;
@@ -237,6 +240,11 @@ async function gaugeLoop(opts: LaneRunOptions, clock: LaneClock): Promise<void> 
       (tx) => laneBacklog(tx, now),
     );
     for (const backlog of rows) opts.onEvent?.({ kind: 'backlog', backlog });
+    const host = await opts.data.withSystemTx(
+      { scope: 'discovery', reason: 'paused hosts', trace: currentOrigin() },
+      (tx) => mostPausedHost(tx, now),
+    );
+    opts.onEvent?.({ kind: 'paused_host', host });
     await clock.sleep(every, opts.signal);
   }
 }

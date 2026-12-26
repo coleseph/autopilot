@@ -116,6 +116,8 @@ export const METRIC_EVENTS = {
   crawlLaneTimeouts: 'crawl.lane.timeouts',
   /** T-950 §D6: a refresh found its lease taken over (`lane`); the page alarm in part 4 divides by refreshes. */
   crawlLaneLeaseLost: 'crawl.lane.lease_lost',
+  /** T-950 part 4: the most boards paused on one host (`count`, `host`); more than 50 is a ticket. */
+  crawlPausedPerHost: 'crawl.paused_per_host',
   /** T-714 §6.4: a host's use of its hourly cap (`ratio`, 0..1) by `hostClass`, after each start. */
   crawlHostBudgetUsed: 'crawl.host.budget_used',
   /** T-713 section 6: open jobs waiting for the model, per pass; `level` is pending or basic. */
