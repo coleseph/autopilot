@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '45fea8938f1d94e06ba0bdc48ca3501cdc26deaa28199ca03aac690032dafe82';
+export const REGISTER_HASH = '78cf545154c58143ff507ab4ef7649436bdce9077f8f91f2e217cef2ae7c622f';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -7853,135 +7853,123 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
-    name: 'employer_domain_claims',
+    name: 'send_route_health',
     owner: 'system',
-    retention: 'until the organisation is removed',
+    retention: 'kept',
     columns: [
       {
         name: 'id',
-        cls: 'S1',
+        cls: 'S0',
         flags: '',
       },
       {
-        name: 'org_id',
-        cls: 'S1',
+        name: 'ats',
+        cls: 'S0',
         flags: '',
       },
       {
-        name: 'domain',
-        cls: 'S1',
+        name: 'route',
+        cls: 'S0',
         flags: '',
       },
       {
-        name: 'method',
-        cls: 'S1',
+        name: 'ran_on',
+        cls: 'S0',
         flags: '',
       },
       {
-        name: 'token_hash',
-        cls: 'S2',
+        name: 'window_start',
+        cls: 'S0',
         flags: '',
       },
       {
-        name: 'status',
-        cls: 'S1',
+        name: 'window_end',
+        cls: 'S0',
         flags: '',
       },
       {
-        name: 'flags',
-        cls: 'S1',
+        name: 'n_auto',
+        cls: 'S0',
         flags: '',
       },
       {
-        name: 'evidence',
-        cls: 'S1',
+        name: 'confirmed_auto',
+        cls: 'S0',
         flags: '',
       },
       {
-        name: 'fail_count',
-        cls: 'S1',
+        name: 'n_hand',
+        cls: 'S0',
         flags: '',
       },
       {
-        name: 'last_checked_at',
-        cls: 'S1',
+        name: 'confirmed_hand',
+        cls: 'S0',
         flags: '',
       },
       {
-        name: 'verified_at',
-        cls: 'S1',
+        name: 'incident',
+        cls: 'S0',
         flags: '',
       },
       {
-        name: 'expires_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'created_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'updated_at',
-        cls: 'S1',
-        flags: '',
-      },
-    ],
-  },
-  {
-    name: 'employer_verification_disputes',
-    owner: 'system',
-    retention: 'until the organisation is removed',
-    columns: [
-      {
-        name: 'id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'domain',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'holder_org_id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'claimant_org_id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'status',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'resolved_by',
-        cls: 'S1',
+        name: 'decision',
+        cls: 'S0',
         flags: '',
       },
       {
         name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'upper_bound',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_auto_p25',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_auto_p50',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_auto_p75',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_hand_p25',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_hand_p50',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_hand_p75',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'recorded_by',
         cls: 'S1',
         flags: '',
       },
       {
-        name: 'resolved_at',
+        name: 'trace_id',
         cls: 'S1',
         flags: '',
       },
       {
-        name: 'created_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'updated_at',
-        cls: 'S1',
+        name: 'recorded_at',
+        cls: 'S0',
         flags: '',
       },
     ],
