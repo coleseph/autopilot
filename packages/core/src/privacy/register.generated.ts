@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'bb083a3063e649b738ec2dcaa68c7c7fa276aef4f4b57424b586a51e3dc2d917';
+export const REGISTER_HASH = '3ece31ca20882f5c5f10bb07b393a98404d9c4affc63773191cda877b7b3938b';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1857,12 +1857,111 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'paused_until',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'paused_reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pause_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S0',
         flags: '',
       },
       {
         name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'crawl_host_holds',
+    owner: 'global',
+    retention: 'overwritten; an expired row is ignored',
+    columns: [
+      {
+        name: 'host_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'until',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'set_by',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'set_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'crawl_board_events',
+    owner: 'global',
+    retention: '1 year',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pause_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'paused_until',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_seq',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
         cls: 'S0',
         flags: '',
       },
@@ -2893,6 +2992,11 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'approval_inputs',
         cls: 'S1',
         flags: 'H',
+      },
+      {
+        name: 'send_after',
+        cls: 'S1',
+        flags: '',
       },
       {
         name: 'created_at',
