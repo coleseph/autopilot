@@ -16,8 +16,11 @@
 --   holds a grant on them. The employer reads
 --   only employer_self_id_counts: one breakdown per question, never crossed; cells below 10 are
 --   hidden, and when any cell is hidden at least two are, holding at least 10 answers together
---   (complementary suppression); no per-question total. The counts come from a snapshot taken at
---   most once a week, and only after at least 10 new answers.
+--   (complementary suppression); a cell that moved by 1 to 9 since it was last shown is hidden the
+--   same way; a question with fewer than 10 answers outside its largest cell, overall or among
+--   the answers since the last snapshot, is hidden whole (homogeneity); no per-question total.
+--   The counts come from a snapshot taken at most once a week, and only after at least 10 new
+--   answers.
 -- - autopilot_listing (the T-968 listing worker, D11) reads checking and listed jobs and their live
 --   versions, column by column, and holds no write grant. Its writes come with part 4, through
 --   definer functions only.
@@ -425,7 +428,8 @@ COMMENT ON COLUMN "employer_self_id_snapshots"."taken_at" IS 'class=S1 flags=';
 -- to `checking`, with one audit row, in one statement. Refuses (SQLSTATE in brackets):
 -- - no live membership in the current organisation, or a viewer [42501];
 -- - an organisation that is not verified [42501, `org_not_verified`];
--- - a job not in the organisation [P0002]; a closed job [55000, `job_closed`];
+-- - a job not in the organisation [P0002]; a closed job [55000, `job_closed`]; a job held for
+--   staff review [55000, `job_held`];
 -- - no pay range [23514, employer_jobs_pay_listed_ck];
 -- - the 21st new version for the organisation within 24 hours [54000, `publish_cap`].
 -- Publishing the form that is already live on a checking or listed job writes nothing and returns
@@ -486,6 +490,11 @@ BEGIN
   END IF;
   IF v_job.status = 'closed' THEN
     RAISE EXCEPTION 'job_closed' USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  -- A held job waits for staff (section 5); only their decision moves it. Publishing again must
+  -- not send it back to the automated checks.
+  IF v_job.status = 'held' THEN
+    RAISE EXCEPTION 'job_held' USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
   IF v_job.live_form_version_id IS NOT NULL AND v_job.status IN ('checking', 'listed') THEN
     SELECT * INTO v_live FROM employer_form_versions v WHERE v.id = v_job.live_form_version_id;
@@ -561,9 +570,16 @@ DECLARE
   c record;
   v_codes text[];
   v_counts integer[];
+  v_deltas integer[];
   v_hidden boolean[];
   v_hidden_n integer;
   v_hidden_sum integer;
+  v_hidden_dsum integer;
+  v_prev integer;
+  v_total integer;
+  v_max integer;
+  v_dsum integer;
+  v_dmax integer;
   i integer;
 BEGIN
   IF v_org IS NULL THEN
@@ -584,22 +600,38 @@ BEGIN
     IF v_now - coalesce(v_last.answers_counted, 0) >= k THEN
       FOR q IN SELECT DISTINCT a.block_version AS b, a.question AS qn FROM employer_self_id_tallies a
                 WHERE a.job_id = p_job ORDER BY 1, 2 LOOP
-        v_codes := '{}'; v_counts := '{}'; v_hidden := '{}';
+        v_codes := '{}'; v_counts := '{}'; v_deltas := '{}'; v_hidden := '{}';
         FOR c IN SELECT a.answer_code AS code, a.answers AS n FROM employer_self_id_tallies a
                   WHERE a.job_id = p_job AND a.block_version = q.b AND a.question = q.qn AND a.answers > 0
                   ORDER BY 2, 1 LOOP
-          v_codes := v_codes || c.code; v_counts := v_counts || c.n; v_hidden := v_hidden || (c.n < k);
+          -- The value the employer last saw for this cell (0 if never shown): what it can subtract.
+          SELECT (e ->> 'n')::integer INTO v_prev
+            FROM employer_self_id_snapshots s, jsonb_array_elements(s.cells) AS e
+           WHERE s.job_id = p_job AND e ->> 'b' = q.b AND e ->> 'q' = q.qn AND e ->> 'a' = c.code
+           ORDER BY s.taken_at DESC, s.id DESC LIMIT 1;
+          v_codes := v_codes || c.code; v_counts := v_counts || c.n;
+          v_deltas := v_deltas || abs(c.n - coalesce(v_prev, 0));
+          -- A cell is hidden below k, and when it moved by 1 to k - 1 since the employer last saw it.
+          v_hidden := v_hidden || (c.n < k OR abs(c.n - coalesce(v_prev, 0)) BETWEEN 1 AND k - 1);
         END LOOP;
-        -- Complementary suppression: once any cell is hidden, hide the smallest visible ones until
-        -- at least two are hidden and the hidden cells hold at least k answers together, so no
-        -- hidden cell can be worked out from the visible ones and a known number of applications.
-        SELECT count(*) FILTER (WHERE h), coalesce(sum(n) FILTER (WHERE h), 0)
-          INTO v_hidden_n, v_hidden_sum FROM unnest(v_hidden, v_counts) AS u(h, n);
+        SELECT coalesce(sum(n), 0), coalesce(max(n), 0), coalesce(sum(d), 0), coalesce(max(d), 0)
+          INTO v_total, v_max, v_dsum, v_dmax FROM unnest(v_counts, v_deltas) AS u(n, d);
+        -- Homogeneity: when fewer than k answers fall outside the largest cell, that cell would say
+        -- what (nearly) everyone answered, so the whole question is hidden. The same for the
+        -- answers that arrived since the employer last looked.
+        CONTINUE WHEN v_total - v_max < k OR (v_dsum > 0 AND v_dsum - v_dmax < k);
+        -- Complementary suppression, on the counts and on the changes: once any cell is hidden,
+        -- hide the smallest visible ones until at least two are hidden, holding at least k answers
+        -- together and a change of 0 or at least k together, so no hidden cell or change can be
+        -- worked out from the visible ones and a known number of applications.
+        SELECT count(*) FILTER (WHERE h), coalesce(sum(n) FILTER (WHERE h), 0), coalesce(sum(d) FILTER (WHERE h), 0)
+          INTO v_hidden_n, v_hidden_sum, v_hidden_dsum FROM unnest(v_hidden, v_counts, v_deltas) AS u(h, n, d);
         IF v_hidden_n > 0 THEN
           FOR i IN 1 .. coalesce(array_length(v_codes, 1), 0) LOOP
-            EXIT WHEN v_hidden_n >= 2 AND v_hidden_sum >= k;
+            EXIT WHEN v_hidden_n >= 2 AND v_hidden_sum >= k AND (v_hidden_dsum = 0 OR v_hidden_dsum >= k);
             IF NOT v_hidden[i] THEN
-              v_hidden[i] := true; v_hidden_n := v_hidden_n + 1; v_hidden_sum := v_hidden_sum + v_counts[i];
+              v_hidden[i] := true; v_hidden_n := v_hidden_n + 1;
+              v_hidden_sum := v_hidden_sum + v_counts[i]; v_hidden_dsum := v_hidden_dsum + v_deltas[i];
             END IF;
           END LOOP;
         END IF;

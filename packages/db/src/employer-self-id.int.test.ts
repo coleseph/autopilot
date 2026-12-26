@@ -1,7 +1,8 @@
 /**
  * T-968 self-ID counts (D7 and the review conditions on #779), real Postgres, connected as the
  * deployed employer login shape (__tests__/employer-jobs-world.ts): cells below 10 are hidden, with
- * complementary suppression; one breakdown per question and no total; a snapshot at most weekly and
+ * complementary suppression, also on the changes between snapshots; a question that is (nearly)
+ * all one answer is hidden whole; one breakdown per question and no total; a snapshot at most weekly and
  * only after 10 new answers; every read audited.
  */
 import { sql } from 'drizzle-orm';
@@ -96,7 +97,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-968 self-ID counts', () => {
         const total = Object.values(cells).reduce((s, n) => s + n, 0);
         const shown = await counts();
         const present = Object.entries(cells).filter(([, n]) => n > 0);
-        if (Math.max(...present.map(([, n]) => n), 0) < 10) {
+        // Homogeneity: fewer than 10 answers outside the largest cell hides the whole question.
+        if (total - Math.max(...present.map(([, n]) => n), 0) < 10) {
           expect(shown, JSON.stringify(cells)).toEqual([]);
           continue;
         }
@@ -129,10 +131,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-968 self-ID counts', () => {
       await tally(jobA, 'gender', { woman: 39 });
       await backdate(8);
       expect(await counts()).toEqual(first);
-      // A week on with 10 new answers: a new snapshot.
-      await tally(jobA, 'gender', { woman: 40 });
+      // A week on with 20 new answers, 10 in each cell: a new snapshot.
+      await tally(jobA, 'gender', { woman: 40, man: 35 });
       expect(await counts()).toEqual([
-        { block_version: Q, question: 'gender', answer_code: 'man', answers: 25 },
+        { block_version: Q, question: 'gender', answer_code: 'man', answers: 35 },
         { block_version: Q, question: 'gender', answer_code: 'woman', answers: 40 },
       ]);
       const snaps = await admin.query<{ n: number }>(
@@ -140,6 +142,37 @@ describe.skipIf(DATABASE_URL === undefined)('T-968 self-ID counts', () => {
         [jobA],
       );
       expect(snaps.rows[0]?.n).toBe(2);
+    });
+
+    it('T-968 self-ID: a question whose answers are (nearly) all one answer is hidden whole', async () => {
+      await tally(jobA, 'gender', { woman: 14 });
+      await tally(jobA, 'race', { white: 40, asian: 3, black: 2 });
+      await tally(jobA, 'veteran', { not_veteran: 40, decline: 10 });
+      // 14 of 14 and 40 of 45 say what everyone answered; 10 outside the largest cell do not.
+      expect((await counts()).map((r) => `${r.question}:${r.answer_code}`)).toEqual([
+        'veteran:decline',
+        'veteran:not_veteran',
+      ]);
+    });
+
+    it('T-968 self-ID: comparing two snapshots gives nothing away (the changes are suppressed too)', async () => {
+      await tally(jobA, 'gender', { woman: 15, man: 30 });
+      await tally(jobA, 'race', { a: 30, b: 30, c: 30 });
+      await tally(jobA, 'veteran', { yes: 30, no: 30, decline: 30 });
+      expect((await counts()).length).toBe(8);
+      // Between the snapshots: gender's 10 new answers are all woman (15 -> 25), which the
+      // employer could tie to the 10 applications it received; race moves by 9, 6 and 5; veteran
+      // moves by 12, 12 and 1.
+      await tally(jobA, 'gender', { woman: 25 });
+      await tally(jobA, 'race', { a: 39, b: 36, c: 35 });
+      await tally(jobA, 'veteran', { yes: 42, no: 42, decline: 31 });
+      await backdate(8);
+      const second = await counts();
+      // gender is hidden whole (all new answers in one cell); race hides every cell (each moved
+      // by under 10); veteran hides the cell that moved by 1 and, with it, the next smallest.
+      expect(second.map((r) => `${r.question}:${r.answer_code}:${String(r.answers)}`)).toEqual([
+        'veteran:yes:42',
+      ]);
     });
 
     it('T-968 self-ID: every read is audited, a viewer may read, and another organisation’s job is refused', async () => {

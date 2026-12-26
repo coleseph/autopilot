@@ -177,6 +177,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-968 employer jobs and forms', () 
       });
     });
 
+    it('T-968 publish: a job held for staff review cannot be republished, and keeps its hold', async () => {
+      await asA1(async (tx) => publish(tx, jobA, 'v1'));
+      await admin.query(
+        `UPDATE employer_jobs SET status = 'held', hold_codes = '{scam_score}' WHERE id = $1`,
+        [jobA],
+      );
+      await asA1(async (tx) => {
+        expect(
+          await stateOf(
+            tx,
+            sql`SELECT * FROM employer_publish_job(${jobA}::uuid, ${JSON.stringify(form('v2'))}::jsonb, ${hashOf(form('v2'))}, NULL, false, ${TRACE})`,
+          ),
+        ).toBe('55000');
+        // An edit keeps it held too.
+        await tx.execute(sql`UPDATE employer_jobs SET title = 'Reworded' WHERE id = ${jobA}`);
+      });
+      const job = await admin.query<{ status: string; codes: string[]; n: number }>(
+        `SELECT status, hold_codes AS codes,
+                (SELECT count(*)::int FROM employer_form_versions v WHERE v.job_id = j.id) AS n
+           FROM employer_jobs j WHERE id = $1`,
+        [jobA],
+      );
+      expect(job.rows[0]).toEqual({ status: 'held', codes: ['scam_score'], n: 1 });
+    });
+
     it('T-968 publish: the 21st new version for an organisation within 24 hours is refused, counted in the database', async () => {
       await withEmployerTx(db, { employerUserId: ids.a2, orgId: ids.orgA }, async (tx, role) => {
         expect(role).toBe('recruiter');
