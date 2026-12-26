@@ -79,6 +79,14 @@ describe('SensitiveValue (T-911 R5, R6, R7)', () => {
     expect(screen.queryByText(SSN)).toBeNull();
   });
 
+  it('T-920 AC 2: starts shown when the screen asked for it, with the same capture block and re-mask', async () => {
+    await render(<SensitiveValue label="SSN" value={SSN} level="S3" startRevealed />);
+    expect(screen.getByText(SSN)).toBeTruthy();
+    expect(mockCapture.prevented.size).toBe(1);
+    await act(() => mockCapture.screenshot?.());
+    expect(screen.queryByText(SSN)).toBeNull();
+  });
+
   it('masks again on a screenshot and says why', async () => {
     await render(<SensitiveValue label="SSN" value={SSN} level="S3" />);
     await fireEvent.press(screen.getByRole('button', { name: 'Reveal' }));
@@ -101,6 +109,35 @@ describe('SensitiveValue (T-911 R5, R6, R7)', () => {
     await view.unmount();
     await render(<SensitiveValue label="Answer" value="x" level="S2" />);
     expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+  });
+});
+
+describe('SensitiveValue for a value just asked for (T-923)', () => {
+  it('can start revealed, and tells the screen each time it hides again (T-923)', async () => {
+    jest.useFakeTimers();
+    const onHide = jest.fn();
+    await render(
+      <SensitiveValue label="SSN" value={SSN} level="S3" startRevealed onHide={onHide} />,
+    );
+    expect(screen.getByText(SSN)).toBeTruthy();
+    expect(onHide).not.toHaveBeenCalled();
+    await act(() => {
+      jest.advanceTimersByTime(REMASK_MS);
+    });
+    expect(screen.queryByText(SSN)).toBeNull();
+    expect(onHide).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a hide on background and on a tap of Hide (T-923)', async () => {
+    const onHide = jest.fn();
+    await render(
+      <SensitiveValue label="SSN" value={SSN} level="S3" startRevealed onHide={onHide} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Hide' }));
+    expect(onHide).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Reveal' }));
+    await appGoes('background');
+    expect(onHide).toHaveBeenCalledTimes(2);
   });
 });
 

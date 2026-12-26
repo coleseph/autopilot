@@ -153,6 +153,19 @@ Pairing codes, lockout counters, device deny lists and every rate limit live in 
 - **Status: PROPOSED 2026-12-19 — proceeding on the recommendation; cole can change it before T-726 merges.**
 Tokens are kept only in `chrome.storage.session`, so closing the browser unpairs the extension and the user must pair again with step-up each time. Options: (a) **keep session-only tokens and make re-pairing one click from the side panel** (recommended: a stolen profile directory never yields a refresh token; the cost is one extra click and a passkey touch per browser start); (b) persist the refresh token in `storage.local`, wrapped by a non-extractable WebCrypto key, with the absolute lifetime cut from 30 days to 7 (smoother, but the wrapped token and its key sit in the same profile, so the protection is against casual copying only). Blocks the pairing half of T-726.
 
+### D-25 — When an application needs a click
+- **Status: ACCEPTED 2026-12-25 by cole — zero clicks wherever terms allow; one click only for legal and compliance reasons.** Recorded in ADR-0033, which amends D-02 and D-03.
+
+### D-26 — Forms with only an invisible bot check
+- **Status: ACCEPTED 2026-12-25 by cole — "Yes, openly, after a pilot".** Submit without disguise, stop at any visible check, pilot on cole's own account first. Recorded in ADR-0034.
+
+### D-27 — How employers get jobs into the app
+- **Status: ACCEPTED 2026-12-25 by cole — employers link existing postings or let us read them, and can create an application from scratch in the app.** Recorded in ADR-0035.
+
+### D-28 — Whether employers can find a candidate
+- **Status: PROPOSED 2026-12-25 — proceeding on the recommendation under D-22; cole can change it before T-975 merges.**
+Options: (a) **off by default, anonymous until the candidate accepts, renewed every 60 days** (recommended: a visible job search can cost someone their job); (b) on by default with an opt-out (larger pool at once, and the design that made Triplebyte withdraw its public profiles in 2020). Blocks T-975, T-976 and T-977.
+
 ## D. Setup questions for cole (not design, but blocking)
 
 ### D-17 — Local storage

@@ -1,5 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 import { buildIdFromEnv, releaseFromEnv } from './src/config/release.ts';
+import { appLinkFilters } from './src/config/app-links.ts';
 import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
 
 /**
@@ -14,6 +15,9 @@ const IOS_DEPLOYMENT_TARGET = '17.4';
 const ANDROID_MIN_SDK = 29;
 // The sign-in return link `${webOrigin}/m/callback`, claimed for this variant only (T-910).
 const claims = returnLinkClaims(v.webOrigin);
+// The one host an export download may come from (T-932); staging and prod refuse every link
+// without it (src/config/runtime.ts exportDownloadAllowed).
+const exportsHost: unknown = process.env['EXPORTS_DOWNLOAD_HOST'];
 // Version and build number come from the release tag (T-939 D3); a dev build has none.
 const release = releaseFromEnv(v.variant, process.env);
 
@@ -38,11 +42,13 @@ const config: ExpoConfig = {
     versionCode: release.buildNumber,
     // No backup or device transfer of app data (T-911 R8); the plugin below also fixes it.
     allowBackup: false,
-    intentFilters: claims.intentFilters.map((f) => ({
-      ...f,
-      data: [...f.data],
-      category: [...f.category],
-    })),
+    intentFilters: [...claims.intentFilters, ...appLinkFilters(v.webOrigin, v.variant)].map(
+      (f) => ({
+        ...f,
+        data: [...f.data],
+        category: [...f.category],
+      }),
+    ),
   },
   plugins: [
     'expo-router',
@@ -64,6 +70,9 @@ const config: ExpoConfig = {
     apiOrigin: v.apiOrigin,
     webOrigin: v.webOrigin,
     buildId: buildIdFromEnv(process.env),
+    ...(typeof exportsHost === 'string' && exportsHost !== ''
+      ? { exportsDownloadHost: exportsHost }
+      : {}),
   },
 };
 

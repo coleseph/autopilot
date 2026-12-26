@@ -10,3 +10,13 @@ import cs from 'capsolver-npm';
 import { chromium as pw } from 'playwright';
 // ruleid: autopilot.banned-packages
 export * from 'puppeteer-extra-plugin-stealth';
+// ruleid: autopilot.banned-packages
+import { createCursor } from 'ghost-cursor';
+// ruleid: autopilot.banned-packages
+import { FingerprintInjector } from 'fingerprint-injector';
+// ruleid: autopilot.banned-packages
+import { chromium as patched } from 'patchright';
+// ruleid: autopilot.banned-packages
+import recaptcha from '@extra/recaptcha';
+// ruleid: autopilot.banned-packages
+const pe = require('puppeteer-extra');

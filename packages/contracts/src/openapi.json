@@ -7574,15 +7574,23 @@
                                 "(tabs)/more/agents/index",
                                 "(tabs)/more/agents/contacts",
                                 "(tabs)/more/answers/index",
+                                "(tabs)/more/answers/selfid",
+                                "(tabs)/more/answers/voice",
                                 "(tabs)/more/experience/index",
                                 "(tabs)/more/inbox/index",
                                 "(tabs)/more/insights/index",
                                 "(tabs)/more/profiles/index",
+                                "(tabs)/more/profiles/[profileId]/index",
+                                "(tabs)/more/profiles/[profileId]/preferences",
+                                "(tabs)/more/profiles/[profileId]/answers",
                                 "(tabs)/more/settings/index",
                                 "applications/[applicationId]",
+                                "applications/[applicationId]/copy",
+                                "applications/[applicationId]/copy/[fieldId]",
                                 "(tabs)/more/settings/security",
                                 "(tabs)/more/settings/support",
                                 "(tabs)/more/settings/data",
+                                "(tabs)/more/settings/billing",
                                 "review/[applicationId]"
                               ]
                             },
@@ -7645,15 +7653,23 @@
                                 "(tabs)/more/agents/index",
                                 "(tabs)/more/agents/contacts",
                                 "(tabs)/more/answers/index",
+                                "(tabs)/more/answers/selfid",
+                                "(tabs)/more/answers/voice",
                                 "(tabs)/more/experience/index",
                                 "(tabs)/more/inbox/index",
                                 "(tabs)/more/insights/index",
                                 "(tabs)/more/profiles/index",
+                                "(tabs)/more/profiles/[profileId]/index",
+                                "(tabs)/more/profiles/[profileId]/preferences",
+                                "(tabs)/more/profiles/[profileId]/answers",
                                 "(tabs)/more/settings/index",
                                 "applications/[applicationId]",
+                                "applications/[applicationId]/copy",
+                                "applications/[applicationId]/copy/[fieldId]",
                                 "(tabs)/more/settings/security",
                                 "(tabs)/more/settings/support",
                                 "(tabs)/more/settings/data",
+                                "(tabs)/more/settings/billing",
                                 "review/[applicationId]"
                               ]
                             },
@@ -8158,9 +8174,24 @@
                         },
                         { "type": "null" }
                       ]
+                    },
+                    "purchaseLinks": {
+                      "type": "object",
+                      "properties": {
+                        "ios": { "type": "boolean" },
+                        "android": { "type": "boolean" }
+                      },
+                      "required": ["ios", "android"],
+                      "additionalProperties": false
                     }
                   },
-                  "required": ["plan", "catalogVersion", "entitlements", "subscription"],
+                  "required": [
+                    "plan",
+                    "catalogVersion",
+                    "entitlements",
+                    "subscription",
+                    "purchaseLinks"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -8214,7 +8245,17 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": { "product": { "type": "string", "enum": ["pro_monthly"] } },
+                "properties": {
+                  "product": { "type": "string", "enum": ["pro_monthly"] },
+                  "client": { "type": "string", "enum": ["ios", "android"] },
+                  "storefront": { "type": "string", "const": "USA" },
+                  "playToken": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^[\\x21-\\x7e]+$"
+                  }
+                },
                 "required": ["product"],
                 "additionalProperties": false
               }
@@ -8242,13 +8283,21 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/billing/portal": {
       "post": {
         "operationId": "billing.portal",
+        "parameters": [
+          {
+            "name": "client",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["ios", "android"] }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -8270,8 +8319,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile"] }
       }
     },
     "/v1/notifications/push": {
