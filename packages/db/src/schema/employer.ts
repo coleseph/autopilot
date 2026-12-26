@@ -203,7 +203,7 @@ export const employerVerificationDisputes = pgTable(
     index('employer_verification_disputes_holder_idx').on(t.holderOrgId),
     index('employer_verification_disputes_claimant_idx').on(t.claimantOrgId),
     uniqueIndex('employer_verification_disputes_open_key')
-      .on(t.domain, t.claimantOrgId)
+      .on(t.domain)
       .where(sql`status = 'open'`),
   ],
 );

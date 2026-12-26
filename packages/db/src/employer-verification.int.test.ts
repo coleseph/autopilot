@@ -82,7 +82,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 claims and disputes (database
     expect(await state(claim(orgB, 'acme.com', 'verified'))).toBeNull();
   });
 
-  it('T-966 AC 3: a dispute is opened once per domain and claimant, between two different organisations', async () => {
+  it('T-966 AC 3: at most one dispute is open per domain, between two different organisations', async () => {
     const open = (holder: string, claimant: string) =>
       admin.query(
         `INSERT INTO employer_verification_disputes (domain, holder_org_id, claimant_org_id) VALUES ('acme.com', $1, $2)`,
@@ -90,6 +90,22 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 claims and disputes (database
       );
     expect(await state(open(orgA, orgB))).toBeNull();
     expect(await state(open(orgA, orgB))).toBe(UNIQUE);
+    // A second claimant cannot open another one on the same domain (condition 7 on #744), and a
+    // different domain is a different dispute.
+    const orgC = randomUUID();
+    await admin.query(
+      "INSERT INTO employer_orgs (id, name, created_by) VALUES ($1, 'Acme Three', $2)",
+      [orgC, u1],
+    );
+    expect(await state(open(orgA, orgC))).toBe(UNIQUE);
+    expect(
+      await state(
+        admin.query(
+          "INSERT INTO employer_verification_disputes (domain, holder_org_id, claimant_org_id) VALUES ('other.com', $1, $2)",
+          [orgA, orgC],
+        ),
+      ),
+    ).toBeNull();
     expect(await state(open(orgA, orgA))).toBe(CHECK);
     // Resolving needs who, when and why together.
     expect(

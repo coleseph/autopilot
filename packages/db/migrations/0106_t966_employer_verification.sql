@@ -109,7 +109,9 @@ CREATE INDEX "employer_verification_disputes_holder_idx" ON "employer_verificati
 --> statement-breakpoint
 CREATE INDEX "employer_verification_disputes_claimant_idx" ON "employer_verification_disputes" USING btree ("claimant_org_id");
 --> statement-breakpoint
-CREATE UNIQUE INDEX "employer_verification_disputes_open_key" ON "employer_verification_disputes" USING btree ("domain", "claimant_org_id") WHERE status = 'open';
+-- One open dispute per domain (build condition 7 on #744): later claimants are listed against it by
+-- domain, so dispute spam cannot flood the holder's notices or the staff queue.
+CREATE UNIQUE INDEX "employer_verification_disputes_open_key" ON "employer_verification_disputes" USING btree ("domain") WHERE status = 'open';
 --> statement-breakpoint
 CREATE TRIGGER "employer_domain_claims_set_updated_at" BEFORE UPDATE ON "employer_domain_claims" FOR EACH ROW EXECUTE FUNCTION app_set_updated_at();
 --> statement-breakpoint

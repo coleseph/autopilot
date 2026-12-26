@@ -1,5 +1,5 @@
 {
-  "id": "d4ee22d9-ac57-4bbd-a39b-9ce5d5a6ca32",
+  "id": "fae48fd8-c773-4e4b-857c-6ef13eff3418",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -16813,12 +16813,6 @@
           "columns": [
             {
               "expression": "domain",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "claimant_org_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
