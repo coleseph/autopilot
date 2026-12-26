@@ -89,6 +89,7 @@ export default defineConfig({
             'apps/extension/e2e/**/*.e2e.test.ts',
             'apps/runner/src/**/*.e2e.test.ts',
             'tools/mobile/**/*.e2e.test.ts',
+            'tools/form-census/**/*.e2e.test.ts',
             'tools/mobile-test/**/*.e2e.test.ts',
           ],
           exclude,

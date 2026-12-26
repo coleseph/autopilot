@@ -59,7 +59,7 @@ import {
   type DataExportInput,
   type ExportDownloadCleanupInput,
 } from '../privacy/index.js';
-import { runClosedJobSweep, runDiscovery } from '../discovery/index.js';
+import { runClosedJobSweep, runDiscovery, type BoardStoreOptions } from '../discovery/index.js';
 import { runIntentSeed } from '../intents/seed.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
@@ -176,6 +176,8 @@ export interface WorkerWiring {
     readonly runtime: DiscoveryRuntime & {
       readonly shared: NonNullable<DiscoveryRuntime['shared']>;
     };
+    /** T-950 §D3: called when a refresh found its lease taken over and wrote nothing. */
+    readonly onLeaseLost?: BoardStoreOptions['onLeaseLost'];
   };
   /** Job enrichment through the gateway (T-306). */
   readonly enrich?: EnrichDeps;
@@ -398,7 +400,11 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
       ? {
           'discovery.crawl': {
             run: async () => {
-              await runDiscovery(w.data, discovery.registry, discovery.runtime);
+              await runDiscovery(w.data, discovery.registry, discovery.runtime, undefined, {
+                ...(discovery.onLeaseLost === undefined
+                  ? {}
+                  : { onLeaseLost: discovery.onLeaseLost }),
+              });
             },
           },
           'discovery.registry_health': {
