@@ -28,6 +28,12 @@ export const DATA_COPY = {
     'Get a copy of what we hold about you. The archive is ready within a day and is deleted after a few days.',
   exportLabel: 'Request an export',
   downloadLater: 'To download a ready export, open Settings, Your data on the website for now.',
+  saveLabel: 'Save the export',
+  saveNote:
+    'You pick where it goes. Once saved, that copy is yours to keep or delete; the app keeps none.',
+  saved: 'Your export was saved where you picked.',
+  saveCancelled: 'Nothing was saved.',
+  saveFailed: 'The export could not be saved. Nothing was left on this phone. Try again.',
   deleteHeading: 'Delete your account',
   deleteIntro:
     'Deleting your account removes your profile, answers, resumes and applications after a 7-day grace period. You can cancel any time before it ends.',
