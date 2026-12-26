@@ -38,8 +38,14 @@ export const KV_ACCESS_STRING = accessString('ap:*');
  */
 export const KV_WORKERS_ACCESS_STRING = accessString('crawl:*');
 
+/**
+ * The employer API's access string (T-965 part 5): only `emp:` keys, its own rate limits. It can
+ * never read or spend the candidate API's `ap:` auth state, and neither can reach its keys.
+ */
+export const KV_EMPLOYER_ACCESS_STRING = accessString('emp:*');
+
 /** The roles that connect, each as its own IAM-authenticated cache user. */
-export type CacheRole = 'api' | 'workers';
+export type CacheRole = 'api' | 'workers' | 'employer';
 
 export interface CacheProps {
   readonly config: EnvConfig;
@@ -64,6 +70,8 @@ export class Cache extends Construct {
   public readonly userId: string;
   /** The workers' IAM-enabled user (T-714), limited to `crawl:` keys. */
   public readonly workersUserId: string;
+  /** The employer API's user (T-965), limited to `emp:` keys; only where employer is configured. */
+  public readonly employerUserId: string | undefined;
   private readonly maxDataGiB: number;
 
   constructor(scope: Construct, id: string, props: CacheProps) {
@@ -72,6 +80,8 @@ export class Cache extends Construct {
     this.cacheName = `autopilot-${config.name}-kv`;
     this.userId = `autopilot-${config.name}-api`;
     this.workersUserId = `autopilot-${config.name}-workers`;
+    this.employerUserId =
+      config.services.employer === undefined ? undefined : `autopilot-${config.name}-employer`;
 
     this.securityGroup = new ec2.SecurityGroup(this, 'Sg', {
       vpc,
@@ -101,11 +111,22 @@ export class Cache extends Construct {
       accessString: KV_WORKERS_ACCESS_STRING,
       authenticationMode: { Type: 'iam' },
     });
+    const employer =
+      this.employerUserId === undefined
+        ? undefined
+        : new elasticache.CfnUser(this, 'EmployerUser', {
+            engine: 'valkey',
+            userId: this.employerUserId,
+            userName: this.employerUserId,
+            accessString: KV_EMPLOYER_ACCESS_STRING,
+            authenticationMode: { Type: 'iam' },
+          });
     const group = new elasticache.CfnUserGroup(this, 'Users', {
       engine: 'valkey',
       userGroupId: `autopilot-${config.name}-kv-users`,
-      userIds: [off.userId, api.userId, workers.userId],
+      userIds: [off.userId, api.userId, workers.userId, ...(employer ? [employer.userId] : [])],
     });
+    if (employer !== undefined) group.node.addDependency(employer);
     group.node.addDependency(off);
     group.node.addDependency(api);
     group.node.addDependency(workers);
@@ -140,7 +161,10 @@ export class Cache extends Construct {
   /** `elasticache:Connect` on this cache, as that role's own cache user only. */
   public grantConnect(role: iam.IRole, as: CacheRole): void {
     const { region, account } = Stack.of(this);
-    const user = as === 'api' ? this.userId : this.workersUserId;
+    const user = { api: this.userId, workers: this.workersUserId, employer: this.employerUserId }[
+      as
+    ];
+    if (user === undefined) throw new Error(`no ${as} cache user in this environment`);
     role.addToPrincipalPolicy(
       new iam.PolicyStatement({
         sid: 'KvConnect',

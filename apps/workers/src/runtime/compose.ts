@@ -4,6 +4,7 @@
  * topic is either handled here or listed in `UNCONSUMED_TOPICS` with the item that will consume
  * it, and a test pins that, so a new topic cannot silently stay pending in production.
  */
+import { sendApprovalWithdrawnHandler } from '../send-approval/withdrawn.js';
 import { SCHEDULED_JOBS, type OutboxTopic, type ScheduledJobName } from '@autopilot/contracts';
 import { filesScanHandler, type FilesScanInput } from '../files/workflow.js';
 import type { z } from 'zod';
@@ -242,6 +243,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
           })),
         }
       : {}),
+    'send_approval.withdrawn': sendApprovalWithdrawnHandler(w.data),
     ...(wf.billingSync ? { 'billing.sync': billingSyncHandler(wf.billingSync) } : {}),
     ...(wf.dataExport && wf.exportDownloadCleanup
       ? privacyExportHandlers({
@@ -290,6 +292,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'gmail.disconnect': 'alarm_only',
     'gmail.undo': 'alarm_only',
     'billing.sync': 'alarm_only',
+    'send_approval.withdrawn': 'alarm_only',
   });
 
 /** The dead hooks for the topics whose policy is `raise_needs_you` and whose handler is wired. */
