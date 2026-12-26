@@ -51,7 +51,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`seniority_levels`](#seniority_levels) | Catalog | global | no | S0 | T-201 | versioned |
 | [`companies`](#companies) | Discovery | global | no | S1 | T-304 | kept; retired flag |
 | [`company_boards`](#company_boards) | Discovery | global | no | S0 | T-304 | kept; retired flag |
-| [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | with the account |
+| [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
 | [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
 | [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
@@ -743,7 +743,7 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 
 #### company_page_requests
 
-Owner **user** · RLS **yes** · item T-951 · retention: with the account
+Owner **user** · RLS **yes** · item T-951 · retention: 30 days after it was checked; with the account
 
 T-951: the board it created is a global company_boards row and stays; a worker writes state, reason and decided_at only.
 
