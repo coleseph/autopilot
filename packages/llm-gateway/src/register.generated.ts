@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'fab4f8fd6bb4cf5c57e1b7cd9532a2cdceb2e85aa6622459842a9c94ddc50f15';
+export const REGISTER_HASH = 'c648ed888e20b98e2219b6a37a3b6611c3ecb48fb9e4fe0fe197b8295c7d922a';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -81,6 +81,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'application_drafts.version': { cls: 'S1', flags: '' },
   'application_events.actor': { cls: 'S1', flags: '' },
   'application_events.application_id': { cls: 'S1', flags: '' },
+  'application_events.approval_id': { cls: 'S1', flags: '' },
   'application_events.client_key': { cls: 'S1', flags: '' },
   'application_events.created_at': { cls: 'S1', flags: '' },
   'application_events.event': { cls: 'S1', flags: '' },
@@ -1037,6 +1038,26 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'saved_links.updated_at': { cls: 'S1', flags: '' },
   'saved_links.url': { cls: 'S1', flags: 'UF' },
   'saved_links.user_id': { cls: 'S1', flags: '' },
+  'send_approval_profiles.created_at': { cls: 'S1', flags: '' },
+  'send_approval_profiles.id': { cls: 'S0', flags: '' },
+  'send_approval_profiles.profile_id': { cls: 'S1', flags: '' },
+  'send_approval_profiles.updated_at': { cls: 'S1', flags: '' },
+  'send_approval_profiles.user_id': { cls: 'S1', flags: '' },
+  'send_approvals.answer_groups': { cls: 'S1', flags: '' },
+  'send_approvals.approval_id': { cls: 'S1', flags: '' },
+  'send_approvals.changed_at': { cls: 'S1', flags: '' },
+  'send_approvals.created_at': { cls: 'S1', flags: '' },
+  'send_approvals.daily_limit': { cls: 'S1', flags: '' },
+  'send_approvals.excluded_company_ids': { cls: 'S1', flags: '' },
+  'send_approvals.granted_at': { cls: 'S1', flags: '' },
+  'send_approvals.granted_client': { cls: 'S0', flags: '' },
+  'send_approvals.id': { cls: 'S0', flags: '' },
+  'send_approvals.min_fit': { cls: 'S1', flags: '' },
+  'send_approvals.status': { cls: 'S1', flags: '' },
+  'send_approvals.text_version': { cls: 'S0', flags: '' },
+  'send_approvals.updated_at': { cls: 'S1', flags: '' },
+  'send_approvals.user_id': { cls: 'S1', flags: '' },
+  'send_approvals.withdrawn_at': { cls: 'S1', flags: '' },
   'seniority_levels.created_at': { cls: 'S0', flags: '' },
   'seniority_levels.id': { cls: 'S0', flags: '' },
   'seniority_levels.key': { cls: 'S0', flags: '' },

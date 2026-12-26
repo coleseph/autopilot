@@ -165,6 +165,8 @@ export const TABLE_OWNERS: Readonly<
   recommendations: { side: 'candidate', why: 'Insights: the candidate’s own rows (T-507)' },
   resume_imports: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-203)' },
   saved_links: { side: 'candidate', why: 'Discovery: the candidate’s own rows (T-408)' },
+  send_approval_profiles: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-955)' },
+  send_approvals: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-955)' },
   seniority_levels: {
     side: 'candidate',
     why: 'Catalog: reference data the candidate product reads (T-201)',
