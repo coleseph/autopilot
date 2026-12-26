@@ -209,6 +209,25 @@ export function createFillController(deps: FillDeps) {
   const writeTab = (tabId: number, frameId: number, state: TabState) =>
     deps.session.set({ [tabKey(tabId, frameId)]: TabState.parse(state) });
 
+  /**
+   * One tab record changes one message at a time. Each handler reads the record and writes it
+   * back, so two at once would lose one write: a submit seen while the fill result was on its way
+   * (T-814, system journey step 6). A failed step does not hold up the next.
+   */
+  const queues = new Map<string, Promise<unknown>>();
+  const serial = <T>(key: string, step: () => Promise<T>): Promise<T> => {
+    const run = (queues.get(key) ?? Promise.resolve()).then(step, step);
+    const tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    queues.set(key, tail);
+    void tail.then(() => {
+      if (queues.get(key) === tail) queues.delete(key);
+    });
+    return run;
+  };
+
   const readFrame = async (tabId: number, frameId: number): Promise<FrameRecord | null> => {
     const k = frameKey(tabId, frameId);
     const parsed = FrameRecord.safeParse((await deps.session.get(k))[k]);
@@ -512,6 +531,31 @@ export function createFillController(deps: FillDeps) {
     }
   };
 
+  /** The messages that read and write the tab record; `onContent` runs them one at a time. */
+  const onRecord = async (
+    msg: Exclude<ContentInput['msg'], { type: 'file.request' }>,
+    tabId: number,
+    frameId: number,
+    url: string,
+  ): Promise<unknown> => {
+    switch (msg.type) {
+      case 'page.ready': {
+        const t = await readTab(tabId, frameId);
+        await writeTab(tabId, frameId, { ...t, url });
+        // An embedded form always waits for the user's own "Fill this page" (T-726 §2.3.5).
+        return { fill: frameId === 0 && (await prefs()).autoFillOnOpen };
+      }
+      case 'plan.request':
+        return plan(tabId, frameId, url);
+      case 'fill.result':
+        return recordFill(tabId, frameId, msg.summary);
+      case 'submit.observed':
+        return submitSeen(tabId, frameId);
+      case 'outcome.detected':
+        return outcome(tabId, frameId, url, msg.outcome);
+    }
+  };
+
   return {
     /** Content-script messages, already accepted by `acceptMessage`. */
     async onContent({
@@ -525,24 +569,8 @@ export function createFillController(deps: FillDeps) {
         const refused = await gateFrame(msg, tabId, frameId, documentId);
         if (refused !== null) return refused;
       }
-      switch (msg.type) {
-        case 'page.ready': {
-          const t = await readTab(tabId, frameId);
-          await writeTab(tabId, frameId, { ...t, url });
-          // An embedded form always waits for the user's own "Fill this page" (T-726 §2.3.5).
-          return { fill: frameId === 0 && (await prefs()).autoFillOnOpen };
-        }
-        case 'plan.request':
-          return plan(tabId, frameId, url);
-        case 'fill.result':
-          return recordFill(tabId, frameId, msg.summary);
-        case 'submit.observed':
-          return submitSeen(tabId, frameId);
-        case 'outcome.detected':
-          return outcome(tabId, frameId, url, msg.outcome);
-        case 'file.request':
-          return file(tabId, frameId, url, msg.fileId);
-      }
+      if (msg.type === 'file.request') return file(tabId, frameId, url, msg.fileId);
+      return serial(tabKey(tabId, frameId), () => onRecord(msg, tabId, frameId, url));
     },
 
     /**
