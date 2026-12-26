@@ -63,6 +63,7 @@ export const STAFF_AUDIT_ACTIONS = [
   'terms.confirm',
   'terms.withdraw',
   'terms.grant',
+  'terms.close',
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 
