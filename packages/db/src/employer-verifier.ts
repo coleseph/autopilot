@@ -311,19 +311,29 @@ export type RestoreResult = 'restored' | 'domain_taken' | 'not_restorable';
  * A lapsed claim passes domain control again. It comes back only from `lapsed` and only for the
  * same token (the hash the file or record held equals the stored one), so a new owner of the
  * domain cannot revive it with a token of their own. If another organisation verified the domain
- * in the meantime the unique index refuses and the claim stays lapsed.
+ * in the meantime the unique index refuses and the claim stays lapsed. A claim that lapsed because
+ * the registration changed (`evidence.lapse` is set) is never restored here, however old the token
+ * and its DNS record: a sold domain keeps both, so the organisation must make a new claim. A restore
+ * after ordinary failed checks takes the current registration fingerprint, so the next daily check
+ * compares against today's registration, not a stale one.
  */
 export async function verifierRestoreClaim(
   tx: Tx,
-  i: RecheckInput & { tokenHashHex: string },
+  i: RecheckInput & { tokenHashHex: string; rdapFingerprint?: string | null },
 ): Promise<RestoreResult> {
+  const refreshed = JSON.stringify(
+    i.rdapFingerprint === undefined || i.rdapFingerprint === null
+      ? {}
+      : { rdapFingerprint: i.rdapFingerprint },
+  );
   let orgId: string | undefined;
   try {
     orgId = await tx.transaction(async (sp) => {
       const res = await sp.execute<{ org_id: string }>(sql`
         UPDATE employer_domain_claims
-           SET status = 'verified', fail_count = 0, last_checked_at = ${ts(i.now)}
-         WHERE id = ${i.claimId}::uuid AND status = 'lapsed'
+           SET status = 'verified', fail_count = 0, last_checked_at = ${ts(i.now)},
+               evidence = evidence || ${refreshed}::jsonb
+         WHERE id = ${i.claimId}::uuid AND status = 'lapsed' AND NOT (evidence ? 'lapse')
            AND token_hash = decode(${i.tokenHashHex}, 'hex') RETURNING org_id`);
       const org = res.rows[0]?.org_id;
       if (org !== undefined) await syncOrgStatus(sp, org);

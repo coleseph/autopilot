@@ -172,7 +172,7 @@ async function recheckVerified(ports: VerifierPorts, claim: DueClaim, c: Counter
   else if (result === 'counted') c.failed += 1;
 }
 
-/** A lapsed claim: it comes back only when the same token is found again (D5). */
+/** A lapsed claim: it comes back only when the same token is found again, and never after a registration change. */
 async function recheckLapsed(ports: VerifierPorts, claim: DueClaim, c: Counter): Promise<void> {
   const now = ports.now();
   const traceId = ports.traceId();
@@ -181,8 +181,15 @@ async function recheckLapsed(ports: VerifierPorts, claim: DueClaim, c: Counter):
     await ports.withTx((tx) => verifierTouchLapsed(tx, { claimId: claim.id, now, traceId }));
     return;
   }
+  const rdap = await ports.rdap(claim.domain);
   const result = await ports.withTx((tx) =>
-    verifierRestoreClaim(tx, { claimId: claim.id, now, traceId, tokenHashHex: claim.tokenHashHex }),
+    verifierRestoreClaim(tx, {
+      claimId: claim.id,
+      now,
+      traceId,
+      tokenHashHex: claim.tokenHashHex,
+      rdapFingerprint: rdap?.fingerprint ?? null,
+    }),
   );
   if (result === 'restored') c.restored += 1;
 }

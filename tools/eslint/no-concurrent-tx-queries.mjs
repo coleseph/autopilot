@@ -25,6 +25,7 @@ export const TX_ENTRIES = new Set([
   'withSupportTx',
   'withSystemTx',
   'withUserTx',
+  'withVerifierTx',
 ]);
 
 function calleeName(callee) {

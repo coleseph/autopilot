@@ -268,7 +268,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verifier tick', () => {
     expect(await orgStatus(orgA)).toBe('lapsed');
   });
 
-  it('T-966 AC 4: a changed registration lapses at once, and the claim returns only on the same token', async () => {
+  it('T-966 AC 4: a changed registration lapses at once and is never restored by the old token, so it cannot oscillate', async () => {
     rdap['zenith-labs.io'] = OLD;
     await board('zenith-labs.io');
     publish('zenith-labs.io');
@@ -279,20 +279,46 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verifier tick', () => {
     expect(await tick()).toMatchObject({ lapsed: 1 });
     expect(await row(id)).toMatchObject({ status: 'lapsed', evidence: { lapse: 'rdap_changed' } });
     expect(await orgStatus(orgA)).toBe('lapsed');
-    // The new owner publishes a token of their own: no restore.
+    // The sold domain still serves the old org's token: still no restore, day after day.
+    for (const n of [2, 3, 4]) {
+      day(n);
+      expect(await tick()).toMatchObject({ restored: 0, lapsed: 0 });
+      expect((await row(id))?.status).toBe('lapsed');
+      expect(await orgStatus(orgA)).toBe('lapsed');
+    }
+    // The new owner's own token does not restore it either.
     publish('zenith-labs.io', OTHER_TOKEN);
-    day(2);
+    day(5);
     expect(await tick()).toMatchObject({ restored: 0 });
     expect((await row(id))?.status).toBe('lapsed');
-    // The original token comes back.
-    publish('zenith-labs.io');
-    day(3);
-    expect(await tick()).toMatchObject({ restored: 1 });
-    expect((await row(id))?.status).toBe('verified');
-    expect(await orgStatus(orgA)).toBe('verified');
   });
 
-  it('T-966 part 2: a lapse reaches requireVerifiedOrg on the next request, and a restore reopens it', async () => {
+  it('T-966 AC 4: a claim lapsed by failed checks returns on the same token and takes the current registration', async () => {
+    rdap['zenith-labs.io'] = OLD;
+    await board('zenith-labs.io');
+    publish('zenith-labs.io');
+    const id = await claim(orgA, 'zenith-labs.io');
+    await tick();
+    publish('zenith-labs.io', OTHER_TOKEN);
+    for (const n of [1, 2, 3]) {
+      day(n);
+      await tick();
+    }
+    expect((await row(id))?.status).toBe('lapsed');
+    expect((await row(id))?.evidence).not.toHaveProperty('lapse');
+    rdap['zenith-labs.io'] = { ...OLD, fingerprint: 'fp-after-renewal' };
+    publish('zenith-labs.io');
+    day(4);
+    expect(await tick()).toMatchObject({ restored: 1 });
+    expect(await row(id)).toMatchObject({
+      status: 'verified',
+      evidence: { rdapFingerprint: 'fp-after-renewal' },
+    });
+    day(5);
+    expect(await tick()).toMatchObject({ lapsed: 0, passed: 1 });
+  });
+
+  it('T-966 part 2: a lapse reaches requireVerifiedOrg on the next request and stays shut after a registration change', async () => {
     const gate = () =>
       withEmployerTx(employerDb, { employerUserId: user, orgId: orgA }, (tx) =>
         requireVerifiedOrg(tx),
@@ -309,10 +335,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verifier tick', () => {
     await tick();
     await expect(gate()).rejects.toBeInstanceOf(OrgUnverifiedError);
     await expect(gate()).rejects.toMatchObject({ status: 'lapsed' });
+    await expect(gate()).rejects.toMatchObject({ status: 'lapsed' });
+    // A restore is refused after a registration change, however the token looks.
     rdap['zenith-labs.io'] = OLD;
     day(2);
     await tick();
-    await expect(gate()).resolves.toBeUndefined();
+    await expect(gate()).rejects.toMatchObject({ status: 'lapsed' });
   });
 
   it('audits each step with the worker’s trace id and no employer user, and stores no address or DNS answer', async () => {
