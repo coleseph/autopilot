@@ -49,7 +49,28 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
     UPDATE: ['revoked_at'],
   },
   employer_audit_events: { SELECT: 'table' },
+  // T-966: the non-secret columns of its own organisation's claims; never token_hash.
+  employer_domain_claims: {
+    SELECT: [
+      'created_at',
+      'domain',
+      'evidence',
+      'expires_at',
+      'fail_count',
+      'flags',
+      'id',
+      'last_checked_at',
+      'method',
+      'org_id',
+      'status',
+      'updated_at',
+      'verified_at',
+    ],
+  },
 };
+
+/** Employer-side tables the employer role holds no grant on at all (staff-only, T-966 D4). */
+const NO_EMPLOYER_GRANT = ['employer_verification_disputes'];
 
 const FUNCTION_ALLOWLIST = [
   'app_current_employer_org()',
@@ -90,7 +111,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer role catalogue', () 
     expect(tables.filter((t) => sideOf(t) === undefined)).toEqual([]);
     expect(Object.keys(TABLE_OWNERS).filter((t) => !tables.includes(t))).toEqual([]);
     expect(tables.filter((t) => sideOf(t) === 'employer').sort()).toEqual(
-      Object.keys(TABLE_ALLOWLIST).sort(),
+      [...Object.keys(TABLE_ALLOWLIST), ...NO_EMPLOYER_GRANT].sort(),
     );
     for (const [t, owner] of Object.entries(TABLE_OWNERS)) expect(owner.why, t).not.toBe('');
   });

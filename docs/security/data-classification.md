@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-135 tables, 1443 columns: 5 S3, 85 S2, 782 S1, 571 S0.
+133 tables, 1433 columns: 5 S3, 86 S2, 778 S1, 564 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -143,10 +143,6 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_invitations`](#employer_invitations) | Employer | system | yes | S2 | T-965 | 7 days pending, then kept with the organisation |
 | [`employer_audit_events`](#employer_audit_events) | Employer | system | yes | S1 | T-965 | 3 years |
 | [`shared_test_copies`](#shared_test_copies) | Employer | system | yes | S1 | T-965 | none (no rows outside tests) |
-| [`candidate_visibility`](#candidate_visibility) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
-| [`candidate_visibility_blocks`](#candidate_visibility_blocks) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
-| [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
-| [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 | [`job_roles`](#job_roles) | Discovery | global | no | S0 | T-961 | kept; a merged role stays and points at its survivor |
 | [`job_role_events`](#job_role_events) | Discovery | global | no | S1 | T-961 | kept as long as the role |
 | [`send_routes`](#send_routes) | Platform | system | yes | S1 | T-959 | kept |
@@ -156,6 +152,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`send_pilot_reviews`](#send_pilot_reviews) | Platform | system | yes | S1 | T-959 | kept |
 | [`deploy_state`](#deploy_state) | Platform | system | yes | S0 | T-959 | kept |
 | [`send_route_health`](#send_route_health) | Platform | system | yes | S1 | T-959 | kept |
+| [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
+| [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
 
 ## 3. Columns by table
 
@@ -2464,78 +2462,6 @@ Stand-in shared table (D9). No role holds a grant; read only through employer_re
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
-### Visibility
-
-#### candidate_visibility
-
-Owner **user** · RLS **yes** · item T-975 · retention: until the user deletes it or the account (crypto-shred, D-16)
-
-Off by default. One row per candidate; the card it points to carries no user id. Analytics never reads who is visible.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S1 |  | uuid v7 |
-| `user_id` | S1 |  | RLS key |
-| `status` | S1 |  | active \| expired \| withdrawn |
-| `chosen_facts` | S1 |  | which facts the candidate shares |
-| `opted_in_at` | S1 |  |  |
-| `expires_at` | S1 |  | 60 days after opt-in or renewal |
-| `withdrawn_at` | S1 |  |  |
-| `card_id` | S1 |  | the shared card, none while held back |
-| `reminders_sent` | S1 |  |  |
-| `created_at` | S1 |  |  |
-| `updated_at` | S1 |  |  |
-
-#### candidate_visibility_blocks
-
-Owner **user** · RLS **yes** · item T-975 · retention: until the user deletes it or the account (crypto-shred, D-16)
-
-Companies whose members never see the candidate. Lowers the risk; it cannot remove it.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S1 |  |  |
-| `user_id` | S1 |  | RLS key |
-| `company_id` | S1 |  |  |
-| `source` | S1 |  | current_job \| past_job \| added |
-| `created_at` | S1 |  |  |
-
-#### shared_candidate_cards
-
-Owner **system** · RLS **yes** · item T-975 · retention: until withdrawal or expiry (60 days), then deleted
-
-No user id. No role holds a grant; written only by app_visibility_write_card, read only by definer functions.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `card_id` | S1 |  | random; employers see a per-organisation HMAC of it |
-| `role_family_id` | S0 |  |  |
-| `level_band` | S0 |  |  |
-| `skill_keys` | S1 | F | at most 5, each held by at least k cards |
-| `region_code` | S1 |  | metro, state or country |
-| `work_modes` | S1 |  |  |
-| `relocation_ok` | S1 |  |  |
-| `active_this_month` | S1 |  |  |
-| `visible` | S1 |  | false while the group is under k; counted, never returned |
-| `expires_at` | S1 |  |  |
-| `blocked_company_ids` | S1 |  |  |
-| `blocked_domains` | S1 |  |  |
-| `built_at` | S1 |  |  |
-
-#### shared_candidate_card_stats
-
-Owner **system** · RLS **yes** · item T-975 · retention: overwritten every 15 minutes
-
-Counts only; holds no card and no user id.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `role_family_id` | S0 |  |  |
-| `level_band` | S0 |  |  |
-| `region_code` | S0 |  |  |
-| `card_count` | S0 |  |  |
-| `refreshed_at` | S0 |  |  |
-
 ### Discovery
 
 #### job_roles
@@ -2702,4 +2628,48 @@ Daily send health per system and route (T-959 part 2): aggregate counts only. Ap
 | `recorded_by` | S1 |  |  |
 | `trace_id` | S1 |  |  |
 | `recorded_at` | S0 |  |  |
+
+### Employer
+
+#### employer_domain_claims
+
+Owner **system** · RLS **yes** · item T-966 · retention: until the organisation is removed
+
+One organisation's claim on one domain. A partial unique index allows one verified claim per domain. Written by the verifier role (D7).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `domain` | S1 |  | registrable domain, lower case, A-labels; a company's own domain, not personal data |
+| `method` | S1 |  | dns \| file |
+| `token_hash` | S2 |  | SHA-256 of a 32-byte random claim token shown once; never readable by the employer role |
+| `status` | S1 |  | pending \| review \| verified \| rejected \| disputed \| lapsed \| expired |
+| `flags` | S1 |  | free_mail, look_alike, new_domain, no_business_record, already_claimed |
+| `evidence` | S1 |  | booleans and outcome codes only; no e-mail address and no DNS response |
+| `fail_count` | S1 |  |  |
+| `last_checked_at` | S1 |  |  |
+| `verified_at` | S1 |  |  |
+| `expires_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_verification_disputes
+
+Owner **system** · RLS **yes** · item T-966 · retention: until the organisation is removed
+
+Staff-only. The employer role holds no privilege on it; opened when a second organisation claims a verified domain.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `domain` | S1 |  |  |
+| `holder_org_id` | S1 |  |  |
+| `claimant_org_id` | S1 |  |  |
+| `status` | S1 |  | open \| resolved |
+| `resolved_by` | S1 |  | a staff user id; no foreign key, staff is the system side |
+| `reason` | S1 |  | a code from a closed list |
+| `resolved_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
