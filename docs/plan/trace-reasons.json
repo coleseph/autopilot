@@ -130,5 +130,20 @@
     "kind": "later-part",
     "reason": "Part 3 adds question_answers and the ask-once key; this PR only places new or unconfirmed questions as ask",
     "until": "2027-01-01"
+  },
+  "T-950 AC 1": {
+    "kind": "later-part",
+    "reason": "T-950 lands in four parts (part 1 is the lease and fencing, AC 2); the part that proves this criterion names it in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-950 AC 3": {
+    "kind": "later-part",
+    "reason": "T-950 lands in four parts (part 1 is the lease and fencing, AC 2); the part that proves this criterion names it in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-950 AC 4": {
+    "kind": "later-part",
+    "reason": "T-950 lands in four parts (part 1 is the lease and fencing, AC 2); the part that proves this criterion names it in a test title and removes this entry",
+    "until": "2026-12-31"
   }
 }

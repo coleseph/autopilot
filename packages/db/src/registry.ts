@@ -134,7 +134,8 @@ type HealthProbeBoard = {
  * due time belongs to discovery, whose own listing records its health, so the pass never takes
  * it: claiming it would clear the due time and push its next listing (and any "check now" or
  * pending closure, T-706) back by a refresh interval. Stamping last_checked_at is the claim, as
- * in claimDueBoards, so concurrent passes skip the board.
+ * in claimDueBoards, so concurrent passes skip the board. A board whose lease is running belongs
+ * to a crawl worker (T-950) and is skipped too.
  */
 export async function claimBoardsForHealthProbe(
   tx: Tx,
@@ -145,6 +146,7 @@ export async function claimBoardsForHealthProbe(
     WHERE id IN (
       SELECT id FROM company_boards
       WHERE retired_at IS NULL AND due_at IS NULL
+        AND (lease_until IS NULL OR lease_until <= now())
         AND (last_checked_at IS NULL OR last_checked_at <= now() - make_interval(secs =>
                least(${BOARD_REFRESH_SECONDS} * power(2, least(failure_count, 16)),
                      ${BOARD_BACKOFF_MAX_SECONDS})))
