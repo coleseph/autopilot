@@ -242,6 +242,28 @@ describe('background fill controller (T-408 part 3b)', () => {
     ).toEqual({ posted: false });
   });
 
+  it('keeps both a fill result and a submit that arrive together (T-814: journey step 6 flake)', async () => {
+    const t = setup({}, fillSession);
+    await t.fill.onContent(content({ type: 'plan.request' }));
+    // The user may press Submit while the fill result is still on its way: neither may be lost.
+    await Promise.all([
+      t.fill.onContent(
+        content({
+          type: 'fill.result',
+          summary: { filled: 3, needsYou: 1, skipped: 0, issues: 0, challenge: false },
+        }),
+      ),
+      t.fill.onContent(content({ type: 'submit.observed' })),
+    ]);
+    expect(
+      await t.fill.onContent(content({ type: 'outcome.detected', outcome: 'confirmation' })),
+    ).toEqual({ posted: true });
+    expect(t.calls.at(-1)?.args).toEqual({
+      params: { applicationId: APP },
+      body: { outcome: 'submitted', filled: 3, needsYou: 1, issues: 0 },
+    });
+  });
+
   it('a submit seen more than 10 minutes ago reports nothing', async () => {
     const t = setup({}, fillSession);
     await t.fill.onContent(content({ type: 'plan.request' }));

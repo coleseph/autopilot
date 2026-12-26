@@ -195,6 +195,15 @@ export const SYSTEM_SCOPES = {
     description: 'Version the question intent catalog and review exemplar candidates',
   },
   /**
+   * The weekly terms watcher (T-953 part 2b): calls only terms_watch_last, terms_watch_record and
+   * terms_watch_open_task (SECURITY DEFINER). It reads no row of its own and can reach no register
+   * entry, confirmation or grant.
+   */
+  terms_watch: {
+    subject: 'none',
+    description: 'Record the weekly fetch of each terms page and open review tasks',
+  },
+  /**
    * Public recipient opt-out (T-604). Calls only app_contact_suppress() (a SECURITY DEFINER
    * function); the scope reads and writes no table rows and records no address.
    */
