@@ -22,7 +22,7 @@ const ok = z.object({ ok: z.literal(true) });
  * The WorkOS SDK builds it from its default host; apps/api/test/auth/asvs-auth.test.ts pins that the
  * real provider still produces it. A custom AuthKit domain is a reviewed change here, never config.
  */
-export const WORKOS_AUTHORIZE_URL = 'https://api.workos.com/user_management/authorize';
+export { WORKOS_AUTHORIZE_URL } from '../workos';
 
 export const authSignIn = defineContract({
   id: 'auth.sign_in',

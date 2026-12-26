@@ -617,7 +617,8 @@ table("email_soft_bounces", "Platform", "system", "T-717", "7 days (pruned on wr
     ("key_version", "S0")), rls=True)
 table("staff_users", "Platform", "system", "T-512", "employment + 1 year", G(
     ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0"),
-    ("session_epoch", "S0", "", "raised to end every session of the member")))
+    ("session_epoch", "S0", "", "raised to end every session of the member"),
+    ("terms_confirmer", "S0", "", "T-953: may confirm what a site's terms allow; only an admin sets it")))
 table("staff_security_keys", "Platform", "system", "T-512", "employment + 1 year", G(
     ("staff_user_id", "S0"), ("credential_id", "S2"), ("public_key", "S2"), ("aaguid", "S0"),
     ("sign_count", "S0"), ("transports", "S0"), ("revoked_at", "S0")))
@@ -627,6 +628,22 @@ table("staff_enrolments", "Platform", "system", "T-512", "30 days after expiry",
 table("staff_audit_events", "Platform", "system", "T-512", "3 years", G(
     ("staff_user_id", "S0"), ("action", "S0"), ("detail", "S1", "", "closed-list reasons and hashed identifiers only"),
     ("trace_id", "S0")))
+table("submission_terms_confirmations", "Platform", "system", "T-953", "kept (proof of what allowed a send)", G(
+    ("system", "S0", "", "hiring system, closed list"), ("employer", "S0", "", "board token or null"),
+    ("entry_hash", "S0", "", "sha256 of the register entry that was confirmed"), ("register_version", "S0"),
+    ("capacity", "S0", "", "owner | counsel"), ("confirmed_by", "S0", "", "staff id taken from the staff session, never from a request body"),
+    ("evidence", "S1", "", "a sentence or a counsel memo reference, at most 500 characters; no personal data"),
+    ("withdrawn_at", "S0"), ("withdrawn_by", "S0")),
+    note="T-953 D4. Written only by staff_terms_confirm for a staff member who holds terms_confirmer; no migration, seed or fixture inserts a row. Read by the API and workers only through terms_active_confirmations().")
+table("terms_page_snapshots", "Platform", "system", "T-953", "newest 12 per page", G(
+    ("url", "S0", "", "a register terms URL"), ("http_status", "S0"), ("text_hash", "S0", "", "sha256 of the normalised page text"),
+    ("normalised_text", "S0", "", "public terms text, capped at 256 KB"), ("fetched_at", "S0")),
+    note="T-953 D5. The weekly watcher's fetches of public terms pages. No personal data.")
+table("terms_review_tasks", "Platform", "system", "T-953", "kept", G(
+    ("url", "S0"), ("kind", "S0", "", "changed | unreachable | reread_due"), ("entries", "S0", "", "register entries the page belongs to"),
+    ("old_hash", "S0"), ("new_hash", "S0"), ("opened_at", "S0"), ("closed_at", "S0"), ("closed_by", "S0", "", "staff id"),
+    ("note", "S1", "", "why the task was closed, at most 500 characters")),
+    note="T-953 D5. A reason for a person to re-read a terms page. Only staff close one; the watcher never changes an entry or a confirmation.")
 table("user_audit_salts", "Platform", "system", "T-112", "deleted with the user (cascade)", G(
     ("user_id", "S1", "", "FK users, ON DELETE CASCADE; no end-user policy: only the export definer functions read this table"),
     ("salt", "S2", "N", "random 32 bytes; keys the audit-export pseudonym; no role but the export definer functions can read it")),

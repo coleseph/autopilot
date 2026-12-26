@@ -144,6 +144,10 @@ SEC = {
     "Raising mobile.min_version refuses older builds with a 426, and a call with no version is refused once a minimum is set [TM-APP-14, TM-MRL-02]"],
 "T-915": [
     "A table test shows no link can trigger a write; ids are validated as UUIDs before navigation [TM-APP-06]"],
+"T-953": [
+    "The authorization matrix: confirming without terms_confirmer, or without a security key, is refused; granting takes an admin; the app and worker roles cannot write a confirmation or read the tables [TM-POL-01]",
+    "A confirmation binds one entry hash, so editing an entry or withdrawing the confirmation falls back to one click; no migration, seed or fixture writes a confirmation (grep test) [TM-POL-01]",
+    "The watcher test: a changed page, an unreachable page and a due re-read each open one task, and no entry or confirmation moves [TM-POL-02]"],
 "T-934": [
     "Payload tests: only a loc-key, the kind and the notification id leave us; device tokens are sealed and looked up by keyed hash [TM-PSH-01, TM-PSH-02]",
     "Every revoke path deletes the push row in the same transaction; the claim function is executable only by the register route's role [TM-PSH-03]"],
