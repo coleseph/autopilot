@@ -3,6 +3,7 @@
  * runner's `submit-intent` step reads the person's approval under its row lock in the transaction that records
  * the intent. Own file and database, so the lane policy's daily count is not shared with the T-409 tests.
  */
+/* eslint-disable max-lines -- one Postgres fixture and one setup shared by every click-gate case; a split would copy it */
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { greenhouse } from '@autopilot/ats-adapters';
