@@ -32,6 +32,10 @@
     {
       "path": "packages/db/src/security.int.test.ts",
       "reason": "Asserts that every column carries a classification comment from that release's register; new columns have none for it."
+    },
+    {
+      "path": "packages/db/src/staff.int.test.ts",
+      "reason": "Asserts the staff audit CHECK lists exactly the actions of that release's contract list; a newer migration that widens it (T-953 adds terms.confirm, terms.withdraw and terms.grant) is meant to differ. The new release's own copy of the test still runs in CI."
     }
   ]
 }
