@@ -96,16 +96,6 @@
     "reason": "Part 3 adds question_answers and the ask-once key; this PR only places new or unconfirmed questions as ask",
     "until": "2027-01-01"
   },
-  "T-950 AC 1": {
-    "kind": "later-part",
-    "reason": "T-950 lands in four parts (part 1 is the lease, part 2 the pauses, AC 4); part 3 proves this criterion, names it in a test title and removes this entry",
-    "until": "2027-01-02"
-  },
-  "T-950 AC 3": {
-    "kind": "later-part",
-    "reason": "T-950 lands in four parts (part 1 is the lease, part 2 the pauses, AC 4); part 3 proves this criterion, names it in a test title and removes this entry",
-    "until": "2027-01-02"
-  },
   "T-959 AC 3": {
     "kind": "later-part",
     "reason": "T-959 lands in parts (part 1 is the switch, the pilot record and the route reader); a seeded drop in confirmations turning the system off is the health monitor in part 2, whose test names this criterion and replaces this entry",
@@ -134,6 +124,21 @@
   "T-968 AC 5": {
     "kind": "later-part",
     "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); part 4 (the listing worker runs the scam score, which part 1 moved to packages/core) names it in a test title and replaces this entry",
+    "until": "2027-01-02"
+  },
+  "T-969 AC 1": {
+    "kind": "later-part",
+    "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 3 (the delivery worker's kill-and-rerun integration test, on the part 2 unique copy and receipt) names it in a test title and replaces this entry",
+    "until": "2027-01-02"
+  },
+  "T-969 AC 3": {
+    "kind": "later-part",
+    "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 2 (the delivery definer refuses a call that does not follow start_submit, and the employer role has no grant on applications) names it in a test title and replaces this entry",
+    "until": "2027-01-02"
+  },
+  "T-969 AC 4": {
+    "kind": "later-part",
+    "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 2 (the withdraw and read definers refuse a withdrawn copy) names it in a test title and replaces this entry",
     "until": "2027-01-02"
   },
   "T-975 AC 2": {

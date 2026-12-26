@@ -297,13 +297,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-703 scheduler leases', () => {
       owner: 'general:s:2:abcd',
       log,
       role: 'general',
-      disabled: ['discovery.crawl'],
+      disabled: ['discovery.registry_health'],
     });
     const out = await general.checkStale();
-    expect(out.disabled).toEqual(['discovery.crawl']);
+    expect(out.disabled).toEqual(['discovery.registry_health']);
     expect(out.stale).not.toContain(JOB);
     expect(out.stale).toContain('discovery.enrich');
-    expect(out.stale).not.toContain('discovery.crawl');
+    expect(out.stale).not.toContain('discovery.registry_health');
     expect(
       lines.find(
         (l) =>

@@ -113,7 +113,6 @@ const GENERAL_JOBS = [
   'intents.seed_catalog',
   'terms.watch',
   'visibility.card_stats',
-  'discovery.crawl',
   'discovery.registry_health',
   'discovery.enrich',
   'discovery.enrich_batch',

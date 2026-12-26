@@ -106,6 +106,11 @@ export interface RunningWorker {
    * every task of the service, leased through `job_runs`.
    */
   runJobs(signal: AbortSignal, log: SchedulerLog): Promise<void>;
+  /**
+   * Runs the crawl's lane loops until `signal` aborts (T-950); resolves at once in every other role.
+   * Rejects when a loop fails, which stops the process like a failed drain loop.
+   */
+  runCrawl(signal: AbortSignal): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -244,6 +249,7 @@ export async function startWorker(opts: StartWorkerOptions): Promise<RunningWork
           ? {}
           : { cadence: scaledCadence(wiring.scheduleScale), tickMs: 1000 }),
       }).run(signal),
+    runCrawl: (signal) => wiring.crawl?.run(signal) ?? Promise.resolve(),
     // Running handlers finish (and settle) before the engine stops.
     stop: async () => {
       await sweeper?.stop();

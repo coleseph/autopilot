@@ -1,5 +1,6 @@
 export * from './guard/index.js';
 export * from './form/schema.js';
+export * from './form/host.js';
 export * from './form/signature.js';
 export * from './dom/snapshot.js';
 export * from './dom/challenges.js';

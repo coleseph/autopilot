@@ -1,5 +1,5 @@
 /**
- * Candidate visibility (T-975, docs/design/T-975.md, migration 0115). Off by default. A candidate who
+ * Candidate visibility (T-975, docs/design/T-975.md, migration 0116). Off by default. A candidate who
  * opts in shares a coarse card that carries no user id. The candidate-side tables are owned by the
  * candidate (RLS on user_id); the card tables hold no user id and no role has a grant on them, so a card is
  * written and read only by SECURITY DEFINER functions (see table-owners.ts).

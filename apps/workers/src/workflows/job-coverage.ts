@@ -19,7 +19,6 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runIntentSeed: 'intents.seed_catalog',
   runTermsWatch: 'terms.watch',
   runCardStats: 'visibility.card_stats',
-  runDiscovery: 'discovery.crawl',
   runHealthPass: 'discovery.registry_health',
   runEnrichPass: 'discovery.enrich',
   runEnrichBatch: 'discovery.enrich_batch',
@@ -42,6 +41,16 @@ export interface Unscheduled {
 
 /** Function name → why no schedule runs it. */
 export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Object.freeze({
+  runDiscovery: {
+    reason:
+      'one claim-refresh-write tick, kept for tests and one-off backfills; the crawl role runs lanes',
+    owner: 'T-950',
+  },
+  runLanes: {
+    reason:
+      "the crawl role's lane loops, started by the process (no schedule, one leased board at a time)",
+    owner: 'T-950',
+  },
   runDrainLoop: { reason: 'the outbox drain loop itself, started by startWorker', owner: 'T-711' },
   runWorkerProcess: { reason: 'the process entry point', owner: 'T-701' },
   runSwitchCommand: { reason: 'ops CLI (pnpm ops:switch), run by a person', owner: 'CO-8' },

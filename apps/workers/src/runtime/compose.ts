@@ -60,7 +60,7 @@ import {
   type DataExportInput,
   type ExportDownloadCleanupInput,
 } from '../privacy/index.js';
-import { runClosedJobSweep, runDiscovery, type BoardStoreOptions } from '../discovery/index.js';
+import { runClosedJobSweep } from '../discovery/index.js';
 import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
@@ -194,19 +194,20 @@ export interface WorkerWiring {
   /** Mailbox sync handlers and the poll (`inbox.gmail_poll`). Only the gmail role sets it (CO-18). */
   readonly gmail?: GmailWorker;
   /**
-   * Board discovery (T-301, T-714): the crawl tick and the board health pass. The runtime must carry
-   * the shared per-host budget (built in discovery/runtime.ts), so N tasks stay within one budget.
+   * Board discovery (T-301, T-714): the board health pass (general role). The runtime must carry the
+   * shared per-host budget (built in discovery/runtime.ts), so N tasks stay within one budget.
    */
   readonly discovery?: {
     readonly registry: ConnectorRegistry;
     readonly runtime: DiscoveryRuntime & {
       readonly shared: NonNullable<DiscoveryRuntime['shared']>;
     };
-    /** T-950 §D3: called when a refresh found its lease taken over and wrote nothing. */
-    readonly onLeaseLost?: BoardStoreOptions['onLeaseLost'];
-    /** T-950 §D5: called after a board was paused, or resumed by a clean review. */
-    readonly onPauseEvent?: BoardStoreOptions['onPauseEvent'];
   };
+  /**
+   * T-950 §D2: the crawl's lane loops (crawl role only). Runs until the signal aborts and rejects
+   * when a loop fails, so the process stops instead of idling half alive.
+   */
+  readonly crawl?: { readonly run: (signal: AbortSignal) => Promise<void> };
   /** Job enrichment through the gateway (T-306). */
   readonly enrich?: EnrichDeps;
   /** Backlog enrichment through the Message Batches API (T-713 part 3b); absent unless ENRICH_BATCH is on. */
@@ -438,18 +439,6 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
   return {
     ...(discovery
       ? {
-          'discovery.crawl': {
-            run: async () => {
-              await runDiscovery(w.data, discovery.registry, discovery.runtime, undefined, {
-                ...(discovery.onLeaseLost === undefined
-                  ? {}
-                  : { onLeaseLost: discovery.onLeaseLost }),
-                ...(discovery.onPauseEvent === undefined
-                  ? {}
-                  : { onPauseEvent: discovery.onPauseEvent }),
-              });
-            },
-          },
           'discovery.registry_health': {
             run: async (signal) => {
               await runHealthPass(w.data, discovery.runtime.fetcher, 200, signal);
