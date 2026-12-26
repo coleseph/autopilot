@@ -57,3 +57,9 @@ $$;
 --> statement-breakpoint
 CREATE OR REPLACE TRIGGER "company_boards_crawl_keys" BEFORE INSERT OR UPDATE OF "ats", "slug", "url" ON "company_boards"
   FOR EACH ROW EXECUTE FUNCTION app_company_boards_crawl_keys();
+
+-- The crawl keys trigger now also fires on a change of ats, slug or url, and the append-only guard
+-- of crawl_board_events is split by statement; the previous release neither updates a board's
+-- address nor an event, so it runs as before.
+-- @contract trigger company_boards.company_boards_crawl_keys released-in cde7042d718d7476a43779f564cc7ee1255d8493
+-- @contract trigger crawl_board_events.crawl_board_events_no_update released-in cde7042d718d7476a43779f564cc7ee1255d8493

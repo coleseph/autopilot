@@ -148,3 +148,7 @@ END $$;--> statement-breakpoint
 ALTER FUNCTION support_crawl_paused(integer) OWNER TO autopilot_migrator;--> statement-breakpoint
 REVOKE ALL ON FUNCTION support_crawl_paused(integer) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION support_crawl_paused(integer) TO autopilot_support;
+
+-- The audit insert policy gains one more action (crawl.pause_cleared) behind the same gate; every
+-- row the previous release writes passes it as before.
+-- @contract policy audit_events.audit_events_support_posting_insert released-in cde7042d718d7476a43779f564cc7ee1255d8493
