@@ -19,10 +19,11 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
+import { keyOf } from '@autopilot/intents';
 import type { Gateway } from '@autopilot/llm-gateway';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { QuestionMatcher } from '../apply/fields.js';
-import { prepareApplicationAnswers } from './flow.js';
+import { askedFieldOf, prepareApplicationAnswers } from './flow.js';
 
 const A = randomUUID();
 const B = randomUUID();
@@ -283,5 +284,76 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 answer preparation (real Post
     expect(await ask(B, id)).toBe('not_found');
     const auto = await newApp(A, 'auto');
     expect(await ask(A, auto)).toBe('not_ready');
+  });
+
+  it('T-956 AC 4: a question answered once is filled from the saved answer, at another employer too', async () => {
+    const other = (
+      await q<{ id: string }>(
+        "INSERT INTO companies (name, normalized_name) VALUES ('Globex', 'globex') RETURNING id",
+      )
+    )[0]?.id;
+    const colour = SCHEMA.fields.find((f) => f.signature === 'p:custom-10');
+    const race = SCHEMA.fields.find((f) => f.signature === 'p:custom-9');
+    if (colour === undefined || race === undefined) throw new Error('fixture');
+    // B answered the same short question for another employer, and said the race question is eeo_race.
+    await q(
+      `INSERT INTO question_answers (user_id, question_key, family, value, company_id, confirmed_at)
+       VALUES ($1, $2, 'text', 'Green', $3, now())`,
+      [B, keyOf(askedFieldOf(SCHEMA, colour)), other],
+    );
+    await q(
+      `INSERT INTO field_mapping_confirmations (user_id, question_key, intent_key, confirmed_at)
+       VALUES ($1, $2, 'eeo_race', now())`,
+      [B, keyOf(askedFieldOf(SCHEMA, race))],
+    );
+    const id = await newApp(B, 'one_tap');
+    await prepareApplicationAnswers(
+      { data, gateway, matcher },
+      { userId: B, applicationId: id, trace: testTraceOrigin() },
+    );
+    const rows = await q<{
+      field_signature: string;
+      status: string;
+      decision: string;
+      value: string | null;
+      source: string | null;
+    }>(
+      `SELECT field_signature, status, decision, value, validator_report->>'source' AS source
+         FROM application_answers WHERE application_id = $1`,
+      [id],
+    );
+    const by = new Map(rows.map((r) => [r.field_signature, r]));
+    expect(by.get('p:custom-10')).toMatchObject({
+      status: 'ready',
+      decision: 'stored',
+      value: 'Green',
+      source: 'question_answer',
+    });
+    // A confirmed mapping is trusted, never exact: it never unlocks an S3 answer.
+    expect(by.get('p:custom-9')).toMatchObject({ status: 'needs_you', value: null });
+    const items = await q<{ field_signature: string }>(
+      "SELECT field_signature FROM needs_you_items WHERE application_id = $1 AND kind = 'field' AND resolved_at IS NULL",
+      [id],
+    );
+    // The saved question is not asked again; B has no gender, resume or race answer, so those are.
+    expect(items.map((i) => i.field_signature).sort()).toEqual([
+      'p:custom-9',
+      'p:eeo-1',
+      'p:resume',
+    ]);
+    // A's application at the same job is untouched by B's answers (RLS).
+    const mine = await newApp(A, 'one_tap');
+    await prepareApplicationAnswers(
+      { data, gateway, matcher },
+      { userId: A, applicationId: mine, trace: testTraceOrigin() },
+    );
+    expect(
+      (
+        await q<{ status: string }>(
+          "SELECT status FROM application_answers WHERE application_id = $1 AND field_signature = 'p:custom-10'",
+          [mine],
+        )
+      )[0]?.status,
+    ).toBe('needs_you');
   });
 });

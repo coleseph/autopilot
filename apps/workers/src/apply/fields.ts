@@ -23,7 +23,9 @@ import {
   type NewFieldMapping,
 } from '@autopilot/db';
 
-export type FieldIntentMethod = 'vendor' | 'cache' | 'lexicon' | 'embedding' | 'model' | 'none';
+/** `confirmed`: the person said which intent this question asks (T-956 field_mapping_confirmations). */
+export type FieldIntentMethod =
+  'vendor' | 'cache' | 'lexicon' | 'embedding' | 'model' | 'confirmed' | 'none';
 
 export interface FieldIntent {
   readonly signature: string;
