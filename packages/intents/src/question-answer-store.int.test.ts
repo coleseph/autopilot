@@ -152,6 +152,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 AC 4: ask once', () => {
     expect((await rawRows()).length).toBe(before);
   });
 
+  it('a certification checkbox no attestation phrase matches is never saved or filled again', async () => {
+    const f: AskedField = {
+      family: 'boolean',
+      label: 'I confirm everything above is accurate',
+      options: [],
+    };
+    expect(await save(a, f, 'true', acme)).toEqual({ kind: 'refuse', reason: 'risky_question' });
+    await tdb.pool.query(
+      `INSERT INTO question_answers (user_id, question_key, family, value, company_id, confirmed_at)
+       VALUES ($1, $2, 'boolean', 'true', $3, now())`,
+      [a, keyOf(f), acme],
+    );
+    expect(await worker.withUserTx(a, (tx) => savedAnswerFor(tx, f, acme))).toBeNull();
+    expect(await worker.withUserTx(a, (tx) => savedAnswerFor(tx, f, globex))).toBeNull();
+    await tdb.pool.query('DELETE FROM question_answers WHERE question_key = $1', [keyOf(f)]);
+  });
+
   it('a row saved before a rule tightened is never used for a risky question', async () => {
     const f: AskedField = { family: 'text', label: 'What is your date of birth?', options: [] };
     await tdb.pool.query(

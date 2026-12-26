@@ -30,11 +30,13 @@ export const SHORT_TEXT_MAX = 200;
 export const QUESTION_ANSWER_MAX = 10_000;
 
 /**
- * Words an S2 or S3 question uses. A backstop for labels no intent phrase catches: a hit makes the
- * field risky. Matched on whole words of the normalised label.
+ * Words an S2 or S3 question uses, and words of a certification or consent (cole's rule: certifying
+ * always takes the person's own click, so such an answer is never saved or reused). A backstop for
+ * labels no intent phrase catches: a hit makes the field risky. Matched on whole words of the
+ * normalised label; a false refusal only means the person is asked again.
  */
 const SENSITIVE_WORDS =
-  /\b(gender|sex|sexual|orientation|pronouns?|race|racial|ethnic\w*|hispanic|latin[oax]|disab\w*|veterans?|military|criminal|convict\w*|felon\w*|arrest\w*|misdemeanou?r\w*|birth|born|age|dob|social security|ssn|passport|national id\w*|drivers? licen[cs]e|visa|sponsor\w*|citizen\w*|immigration|authori[sz]\w* to work|salary|compensation|pay|wage|pregnan\w*|religio\w*|marital|married|medical|health|union)\b/;
+  /\b(gender|sex|sexual|orientation|pronouns?|race|racial|ethnic\w*|hispanic|latin[oax]|disab\w*|veterans?|military|criminal|convict\w*|felon\w*|arrest\w*|misdemeanou?r\w*|birth|born|age|dob|social security|ssn|passport|national id\w*|drivers? licen[cs]e|visa|sponsor\w*|citizen\w*|immigration|authori[sz]\w* to work|salary|compensation|pay|wage|pregnan\w*|religio\w*|marital|married|medical|health|union|certif\w*|attest\w*|acknowledg\w*|agree\w*|consent\w*|affirm\w*|declar\w*|confirm\w*|accurate|truthful|signature|sign|e ?sign\w*|terms|privacy policy|background check)\b/;
 
 function sensitive(def: IntentDef): boolean {
   return def.risk !== 'standard' || def.sensitivity === 'S2' || def.sensitivity === 'S3';

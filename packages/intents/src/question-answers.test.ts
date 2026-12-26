@@ -43,6 +43,22 @@ describe('T-956 AC 4: what is saved under a question key', () => {
     expect(plain(label)).toEqual({ kind: 'refuse', reason: 'risky_question' });
   });
 
+  it.each([
+    'I confirm everything above is accurate',
+    'I acknowledge receipt of this notice',
+    'I agree to be bound by the policy above',
+    'Certification of my submission',
+    'By checking this box I attest to the statements above',
+    'I have read the terms',
+    'Signature',
+    'Please e-sign below',
+    'I consent to being contacted',
+    'I affirm this is truthful',
+  ])('never saves a certification or consent, which always takes a click: %s', (label) => {
+    expect(sensitiveIntentsFor(label)).toEqual([]);
+    expect(plain(label, 'boolean', 'true')).toEqual({ kind: 'refuse', reason: 'risky_question' });
+  });
+
   it('counts a sensitive intent phrase even when its own veto would clear it', () => {
     const veto = TAXONOMY.find((d) => d.risk !== 'standard' && (d.lexicon.unless ?? []).length > 0);
     if (veto === undefined) throw new Error('no risky intent with a veto');
