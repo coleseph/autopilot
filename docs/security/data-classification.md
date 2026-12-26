@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-130 tables, 1393 columns: 5 S3, 86 S2, 775 S1, 527 S0.
+130 tables, 1386 columns: 5 S3, 85 S2, 753 S1, 543 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -143,14 +143,14 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_invitations`](#employer_invitations) | Employer | system | yes | S2 | T-965 | 7 days pending, then kept with the organisation |
 | [`employer_audit_events`](#employer_audit_events) | Employer | system | yes | S1 | T-965 | 3 years |
 | [`shared_test_copies`](#shared_test_copies) | Employer | system | yes | S1 | T-965 | none (no rows outside tests) |
+| [`job_roles`](#job_roles) | Discovery | global | no | S0 | T-961 | kept; a merged role stays and points at its survivor |
+| [`job_role_events`](#job_role_events) | Discovery | global | no | S1 | T-961 | kept as long as the role |
 | [`send_routes`](#send_routes) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_owner`](#send_pilot_owner) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_census`](#send_pilot_census) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_runs`](#send_pilot_runs) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_reviews`](#send_pilot_reviews) | Platform | system | yes | S1 | T-959 | kept |
 | [`deploy_state`](#deploy_state) | Platform | system | yes | S0 | T-959 | kept |
-| [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
-| [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
 
 ## 3. Columns by table
 
@@ -837,6 +837,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `enrich_batch_id` | S0 |  |  |
 | `duplicate_of` | S0 |  | canonical job this posting repeats (T-307) |
 | `repost_count` | S0 |  |  |
+| `role_id` | S0 |  | the role (copy group) this posting belongs to (T-961) |
+| `source_tier` | S0 |  | employer_posted, employer_claimed, company_site or job_board; derived, never typed in (T-961) |
 | `ghost_reasons` | S0 |  | named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts |
 | `listing_hash` | S0 |  | hash of the list entry behind the stored detail (T-714) |
 | `scam_scored_hash` | S0 |  | content hash the scam score was last computed for (CO-16 part 2) |
@@ -2457,6 +2459,41 @@ Stand-in shared table (D9). No role holds a grant; read only through employer_re
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
+### Discovery
+
+#### job_roles
+
+Owner **global** · RLS **no** · item T-961 · retention: kept; a merged role stays and points at its survivor
+
+One row per copy group: a stable id that survives merges and a change of root (T-961).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `open` | S0 |  | open while a copy in the top tier is open |
+| `primary_job_id` | S0 |  | the copy search shows |
+| `merged_into` | S0 |  | the surviving role; never a chain |
+| `split_from` | S0 |  | the role a copy left |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### job_role_events
+
+Owner **global** · RLS **no** · item T-961 · retention: kept as long as the role
+
+History of merges, splits and primary changes (T-961). Append-only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `role_id` | S0 |  |  |
+| `kind` | S0 |  | created \| merged \| split \| primary_changed \| closed \| reopened |
+| `other_role_id` | S0 |  |  |
+| `other_job_id` | S0 |  |  |
+| `reason` | S0 |  | a closed code, never posting text |
+| `trace_id` | S1 |  |  |
+| `occurred_at` | S0 |  |  |
+
 ### Platform
 
 #### send_routes
@@ -2556,48 +2593,4 @@ Written only by the migrate task through app_set_deployed_commit.
 | `singleton` | S0 |  |  |
 | `commit_sha` | S0 |  | the commit the running services were built from |
 | `set_at` | S0 |  |  |
-
-### Employer
-
-#### employer_domain_claims
-
-Owner **system** · RLS **yes** · item T-966 · retention: until the organisation is removed
-
-One organisation's claim on one domain. A partial unique index allows one verified claim per domain. Written by the verifier role (D7).
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S1 |  |  |
-| `org_id` | S1 |  |  |
-| `domain` | S1 |  | registrable domain, lower case, A-labels; a company's own domain, not personal data |
-| `method` | S1 |  | dns \| file |
-| `token_hash` | S2 |  | SHA-256 of a 32-byte random claim token shown once; never readable by the employer role |
-| `status` | S1 |  | pending \| review \| verified \| rejected \| disputed \| lapsed \| expired |
-| `flags` | S1 |  | free_mail, look_alike, new_domain, no_business_record, already_claimed |
-| `evidence` | S1 |  | booleans and outcome codes only; no e-mail address and no DNS response |
-| `fail_count` | S1 |  |  |
-| `last_checked_at` | S1 |  |  |
-| `verified_at` | S1 |  |  |
-| `expires_at` | S1 |  |  |
-| `created_at` | S1 |  |  |
-| `updated_at` | S1 |  |  |
-
-#### employer_verification_disputes
-
-Owner **system** · RLS **yes** · item T-966 · retention: until the organisation is removed
-
-Staff-only. The employer role holds no privilege on it; opened when a second organisation claims a verified domain.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S1 |  |  |
-| `domain` | S1 |  |  |
-| `holder_org_id` | S1 |  |  |
-| `claimant_org_id` | S1 |  |  |
-| `status` | S1 |  | open \| resolved |
-| `resolved_by` | S1 |  | a staff user id; no foreign key, staff is the system side |
-| `reason` | S1 |  | a code from a closed list |
-| `resolved_at` | S1 |  |  |
-| `created_at` | S1 |  |  |
-| `updated_at` | S1 |  |  |
 
