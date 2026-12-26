@@ -2,7 +2,7 @@
 
 | File | What it is |
 |---|---|
-| [threat-model.md](threat-model.md) | Assets, data flows, 16 trust boundaries (web, extension and the mobile app), external services, STRIDE threats per component with controls and owning items, OWASP LLM Top 10 mapping, business limits, residual risks |
+| [threat-model.md](threat-model.md) | Assets, data flows, 17 trust boundaries (web, extension, the mobile app and the employer surface), external services, STRIDE threats per component with controls and owning items, OWASP LLM Top 10 mapping, business limits, residual risks |
 | [data-classification.md](data-classification.md) | Every planned table and column with its class (S0–S3), handling flags, owner, RLS and retention |
 | [asvs-map.md](asvs-map.md) | All 253 OWASP ASVS 5.0.0 Level 1 + 2 requirements, each mapped to roadmap items or N/A with a reason |
 | [masvs-map.md](masvs-map.md) | All 24 OWASP MASVS 2.1.0 controls for the mobile app, each mapped to roadmap items or N/A with a reason (T-940) |

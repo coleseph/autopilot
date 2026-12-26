@@ -24,6 +24,8 @@ Ways the product itself could be misused, by users or through users, with the co
 | [AB-18](#ab-18) | Using a lost or borrowed phone | T-911, T-913, T-931 |
 | [AB-19](#ab-19) | A malicious app on the same phone | T-911, T-902, T-910 |
 | [AB-20](#ab-20) | Shipping a bad update through our store accounts | T-939, T-943 |
+| [AB-21](#ab-21) | Fake employers harvesting candidates | T-965, T-966, T-969 |
+| [AB-22](#ab-22) | An employer looking for its own staff | T-965, T-975, T-977 |
 
 ## AB-01
 
@@ -224,3 +226,23 @@ Ways the product itself could be misused, by users or through users, with the co
 - **Controls:** TM-MRL-01 to TM-MRL-03: secret-free builds, signing that runs no project code, protected tags, two approvals, scoped store credentials and hardware-key accounts; the minimum-version switch stops a bad build.
 - **Owner items:** T-939, T-943
 - **Detection signal:** A store submission or version with no matching mobile-v* tag and approval in the release audit.
+
+## AB-21
+
+**Fake employers harvesting candidates**
+
+- **Actor and goal:** Someone poses as an employer to collect resumes, contact details or self-ID answers.
+- **How:** Creates many organisations, invites helpers, then tries to read shared copies or search candidates.
+- **Controls:** TM-EMP-01: no grant on candidate data; shared reads only through audited definers that refuse unverified organisations; employer verification before anything reaches a candidate (T-966); rate limits on organisation creation and invitations that fail closed.
+- **Owner items:** T-965, T-966, T-969
+- **Detection signal:** Organisations created per employer user; invitation daily cap hits; refused shared reads from unverified organisations.
+
+## AB-22
+
+**An employer looking for its own staff**
+
+- **Actor and goal:** A current employer wants to see which of its employees are job hunting.
+- **How:** Signs up as an employer and searches or browses candidates from its own domain.
+- **Controls:** T-965 gives employers no candidate search or browse at all; candidate visibility is off by default and anonymous until the candidate accepts (D-28), and T-975 blocks the candidate's current employer domain.
+- **Owner items:** T-965, T-975, T-977
+- **Detection signal:** Introduction requests to candidates whose current employer domain matches the organisation's.
