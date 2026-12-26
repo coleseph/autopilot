@@ -1,0 +1,173 @@
+/**
+ * Employer API contracts (T-965 part 2, docs/design/T-965.md D2). Served only by the employer API
+ * process (apps/api server-employer), never by the candidate one: every route here is an
+ * `employer_authenticated` or `org_member` route, or a public employer auth path. The candidate
+ * route table (`routes`) holds none of them, and no route here names a candidate audience.
+ *
+ * Organisation routes carry the organisation in the `orgId` path parameter; the employer router
+ * checks the caller's live membership for it in the same transaction (withEmployerTx), and answers
+ * 404 for an organisation that is missing or someone else's.
+ */
+import { z } from 'zod';
+import { Id, strict } from './common';
+import { defineContract, ORG_ROLES, type AuthPolicy, type OrgRole } from './route';
+
+/** Paths of the employer process reachable without a session (sign-in and its callback). */
+export const EMPLOYER_PUBLIC_PATHS = ['/v1/employer/auth/*', '/healthz', '/readyz'] as const;
+
+export const OrgRoleSchema = z.enum(ORG_ROLES);
+export const VerificationStatus = z.enum(['unverified', 'pending', 'verified', 'rejected']);
+const OrgName = z.string().trim().min(1).max(200);
+const Email = z.email().max(320);
+/** 32 random bytes, base64url: the invitation token shown once to the owner (D8). */
+export const InvitationToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+const SIGNED_IN: AuthPolicy = { kind: 'employer_authenticated', audiences: ['employer'] };
+const member = (...roles: OrgRole[]): AuthPolicy => ({
+  kind: 'org_member',
+  audiences: ['employer'],
+  roles,
+});
+const ANY_MEMBER = member('owner', 'recruiter', 'viewer');
+const OWNER = member('owner');
+const Ok = z.object({ ok: z.literal(true) });
+
+const OrgParams = strict({ orgId: Id });
+const MemberParams = strict({ orgId: Id, memberId: Id });
+const InvitationParams = strict({ orgId: Id, invitationId: Id });
+
+export const EmployerMe = z.object({
+  id: Id,
+  email: z.string(),
+  displayName: z.string().nullable(),
+});
+
+export const EmployerOrg = z.object({
+  id: Id,
+  name: z.string(),
+  role: OrgRoleSchema,
+  verificationStatus: VerificationStatus,
+});
+
+export const EmployerMember = z.object({
+  employerUserId: Id,
+  email: z.string(),
+  displayName: z.string().nullable(),
+  role: OrgRoleSchema,
+});
+
+export const EmployerInvitation = z.object({
+  id: Id,
+  email: z.string(),
+  role: OrgRoleSchema,
+  expiresAt: z.iso.datetime(),
+  invitedBy: Id,
+});
+
+export const employerMe = defineContract({
+  id: 'employer.me',
+  method: 'GET',
+  path: '/v1/employer/me',
+  response: EmployerMe,
+  auth: SIGNED_IN,
+});
+
+export const employerOrgsList = defineContract({
+  id: 'employer.orgs.list',
+  method: 'GET',
+  path: '/v1/employer/orgs',
+  response: z.object({ items: z.array(EmployerOrg) }),
+  auth: SIGNED_IN,
+});
+
+export const employerOrgsCreate = defineContract({
+  id: 'employer.orgs.create',
+  method: 'POST',
+  path: '/v1/employer/orgs',
+  body: strict({ name: OrgName }),
+  response: z.object({ id: Id }),
+  auth: SIGNED_IN,
+  rateLimit: 'employer_org',
+});
+
+export const employerMembersList = defineContract({
+  id: 'employer.members.list',
+  method: 'GET',
+  path: '/v1/employer/orgs/:orgId/members',
+  params: OrgParams,
+  response: z.object({ items: z.array(EmployerMember) }),
+  auth: ANY_MEMBER,
+});
+
+export const employerMembersUpdate = defineContract({
+  id: 'employer.members.update',
+  method: 'PATCH',
+  path: '/v1/employer/orgs/:orgId/members/:memberId',
+  params: MemberParams,
+  body: strict({ role: OrgRoleSchema }),
+  response: Ok,
+  auth: OWNER,
+});
+
+export const employerMembersRemove = defineContract({
+  id: 'employer.members.remove',
+  method: 'DELETE',
+  path: '/v1/employer/orgs/:orgId/members/:memberId',
+  params: MemberParams,
+  response: Ok,
+  auth: OWNER,
+});
+
+export const employerInvitationsList = defineContract({
+  id: 'employer.invitations.list',
+  method: 'GET',
+  path: '/v1/employer/orgs/:orgId/invitations',
+  params: OrgParams,
+  response: z.object({ items: z.array(EmployerInvitation) }),
+  auth: OWNER,
+});
+
+export const employerInvitationsCreate = defineContract({
+  id: 'employer.invitations.create',
+  method: 'POST',
+  path: '/v1/employer/orgs/:orgId/invitations',
+  params: OrgParams,
+  body: strict({ email: Email, role: OrgRoleSchema }),
+  /** The token is returned this once and never stored (only its SHA-256 is). */
+  response: z.object({ id: Id, token: InvitationToken, expiresAt: z.iso.datetime() }),
+  auth: OWNER,
+  rateLimit: 'employer_invite',
+});
+
+export const employerInvitationsRevoke = defineContract({
+  id: 'employer.invitations.revoke',
+  method: 'DELETE',
+  path: '/v1/employer/orgs/:orgId/invitations/:invitationId',
+  params: InvitationParams,
+  response: Ok,
+  auth: OWNER,
+});
+
+export const employerInvitationsAccept = defineContract({
+  id: 'employer.invitations.accept',
+  method: 'POST',
+  path: '/v1/employer/invitations/accept',
+  body: strict({ token: InvitationToken }),
+  response: z.object({ orgId: Id }),
+  auth: SIGNED_IN,
+  rateLimit: 'employer_auth',
+});
+
+/** The employer route table: the only routes the employer process registers. */
+export const employerRoutes = {
+  employerMe,
+  employerOrgsList,
+  employerOrgsCreate,
+  employerMembersList,
+  employerMembersUpdate,
+  employerMembersRemove,
+  employerInvitationsList,
+  employerInvitationsCreate,
+  employerInvitationsRevoke,
+  employerInvitationsAccept,
+} as const;

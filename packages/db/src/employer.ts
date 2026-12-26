@@ -1,0 +1,202 @@
+/**
+ * Employer data access (T-965 part 2). Every function takes the transaction withEmployerTx opened,
+ * so it runs as `autopilot_employer` under RLS by organisation: a function never names the
+ * organisation or the caller itself, the settings do. Writes the policies refuse change no row and
+ * answer false, which the API turns into 404. Every change is audited through
+ * employer_record_audit in the same transaction (D10).
+ */
+import { sql } from 'drizzle-orm';
+import type { OrgRole } from '@autopilot/contracts';
+import type { Tx } from './tx.js';
+
+export interface EmployerMeRow {
+  readonly id: string;
+  readonly email: string;
+  readonly displayName: string | null;
+}
+
+export interface EmployerOrgRow {
+  readonly id: string;
+  readonly name: string;
+  readonly role: OrgRole;
+  readonly verificationStatus: 'unverified' | 'pending' | 'verified' | 'rejected';
+}
+
+export interface EmployerMemberRow {
+  readonly employerUserId: string;
+  readonly email: string;
+  readonly displayName: string | null;
+  readonly role: OrgRole;
+}
+
+export interface EmployerInvitationRow {
+  readonly id: string;
+  readonly email: string;
+  readonly role: OrgRole;
+  readonly expiresAt: Date;
+  readonly invitedBy: string;
+}
+
+async function rowsOf<T>(tx: Tx, query: ReturnType<typeof sql>): Promise<T[]> {
+  return (await tx.execute(query)).rows as T[];
+}
+
+async function audit(
+  tx: Tx,
+  action: string,
+  subject: { kind: string; id: string } | null,
+  trace: string,
+): Promise<void> {
+  await tx.execute(
+    sql`SELECT employer_record_audit(${action}, ${subject?.kind ?? null}, ${subject?.id ?? null}, ${trace})`,
+  );
+}
+
+/** The caller's own row, or null when the account is disabled or gone. */
+export async function employerMe(tx: Tx): Promise<EmployerMeRow | null> {
+  const rows = await rowsOf<EmployerMeRow>(
+    tx,
+    sql`SELECT id, email, display_name AS "displayName" FROM employer_users
+         WHERE id = app_current_employer_user() AND status = 'active'`,
+  );
+  return rows[0] ?? null;
+}
+
+/** The organisation picker: the caller's own memberships (employer_orgs_of). */
+export async function employerOrgsOf(tx: Tx): Promise<EmployerOrgRow[]> {
+  return rowsOf<EmployerOrgRow>(
+    tx,
+    sql`SELECT org_id AS id, name, role, verification_status AS "verificationStatus" FROM employer_orgs_of()`,
+  );
+}
+
+/** Creates an organisation with the caller as its only owner (audited by the definer). */
+export async function employerCreateOrg(tx: Tx, name: string, trace: string): Promise<string> {
+  const rows = await rowsOf<{ id: string }>(
+    tx,
+    sql`SELECT employer_create_org(${name}, ${trace}) AS id`,
+  );
+  const id = rows[0]?.id;
+  if (id === undefined) throw new Error('employer_create_org returned no id');
+  return id;
+}
+
+/** The members of the current organisation. */
+export async function employerMemberList(tx: Tx): Promise<EmployerMemberRow[]> {
+  return rowsOf<EmployerMemberRow>(
+    tx,
+    sql`SELECT m.employer_user_id AS "employerUserId", u.email, u.display_name AS "displayName", m.role
+          FROM employer_memberships m JOIN employer_users u ON u.id = m.employer_user_id
+         ORDER BY u.email, m.employer_user_id`,
+  );
+}
+
+/** Changes a member's role. False when there is no such member here (or the caller is no owner). */
+export async function employerSetMemberRole(
+  tx: Tx,
+  memberId: string,
+  role: OrgRole,
+  trace: string,
+): Promise<boolean> {
+  const res = await tx.execute(
+    sql`UPDATE employer_memberships SET role = ${role} WHERE employer_user_id = ${memberId}`,
+  );
+  if ((res.rowCount ?? 0) === 0) return false;
+  await audit(tx, `member.role_${role}`, { kind: 'member', id: memberId }, trace);
+  return true;
+}
+
+/** Removes a member. False when there is no such member here (or the caller is no owner). */
+export async function employerRemoveMember(
+  tx: Tx,
+  memberId: string,
+  trace: string,
+): Promise<boolean> {
+  const res = await tx.execute(
+    sql`DELETE FROM employer_memberships WHERE employer_user_id = ${memberId}`,
+  );
+  if ((res.rowCount ?? 0) === 0) return false;
+  await audit(tx, 'member.remove', { kind: 'member', id: memberId }, trace);
+  return true;
+}
+
+/** Pending invitations of the current organisation (never the token hash). */
+export async function employerPendingInvitations(tx: Tx): Promise<EmployerInvitationRow[]> {
+  const rows = await rowsOf<
+    Omit<EmployerInvitationRow, 'expiresAt'> & { expiresAt: string | Date }
+  >(
+    tx,
+    sql`SELECT id, email, role, expires_at AS "expiresAt", invited_by AS "invitedBy"
+          FROM employer_invitations
+         WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()
+         ORDER BY created_at, id`,
+  );
+  // Raw queries return timestamps as text under the Drizzle driver.
+  return rows.map((r) => ({ ...r, expiresAt: new Date(r.expiresAt) }));
+}
+
+export type CreateInvitationResult =
+  | { readonly kind: 'created'; readonly id: string; readonly expiresAt: Date }
+  | { readonly kind: 'pending_exists' };
+
+/**
+ * Invites an email into the current organisation. An expired pending invitation for the same
+ * email is revoked first, so the one-pending rule does not block a fresh one.
+ */
+export async function employerCreateInvitation(
+  tx: Tx,
+  input: {
+    readonly orgId: string;
+    readonly invitedBy: string;
+    readonly email: string;
+    readonly role: OrgRole;
+    readonly tokenHash: Uint8Array;
+  },
+  trace: string,
+): Promise<CreateInvitationResult> {
+  const email = input.email.toLowerCase();
+  await tx.execute(
+    sql`UPDATE employer_invitations SET revoked_at = now()
+         WHERE email = ${email} AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at <= now()`,
+  );
+  const rows = await rowsOf<{ id: string; expiresAt: string | Date }>(
+    tx,
+    sql`INSERT INTO employer_invitations (org_id, email, role, token_hash, expires_at, invited_by)
+        VALUES (${input.orgId}, ${email}, ${input.role}, ${Buffer.from(input.tokenHash)},
+                now() + interval '7 days', ${input.invitedBy})
+        ON CONFLICT DO NOTHING
+        RETURNING id, expires_at AS "expiresAt"`,
+  );
+  const row = rows[0];
+  if (row === undefined) return { kind: 'pending_exists' };
+  await audit(tx, 'invitation.create', { kind: 'invitation', id: row.id }, trace);
+  return { kind: 'created', id: row.id, expiresAt: new Date(row.expiresAt) };
+}
+
+/** Revokes a pending invitation. False when there is none with that id here. */
+export async function employerRevokeInvitation(
+  tx: Tx,
+  invitationId: string,
+  trace: string,
+): Promise<boolean> {
+  const res = await tx.execute(
+    sql`UPDATE employer_invitations SET revoked_at = now()
+         WHERE id = ${invitationId} AND accepted_at IS NULL AND revoked_at IS NULL`,
+  );
+  if ((res.rowCount ?? 0) === 0) return false;
+  await audit(tx, 'invitation.revoke', { kind: 'invitation', id: invitationId }, trace);
+  return true;
+}
+
+/** Accepts an invitation for the caller; null for every kind of failure (D8). */
+export async function employerAcceptInvitation(
+  tx: Tx,
+  tokenHash: Uint8Array,
+  trace: string,
+): Promise<string | null> {
+  const rows = await rowsOf<{ org: string | null }>(
+    tx,
+    sql`SELECT employer_accept_invitation(${Buffer.from(tokenHash)}, ${trace}) AS org`,
+  );
+  return rows[0]?.org ?? null;
+}

@@ -125,7 +125,11 @@ export {
   type OpsTxRequest,
   type SystemTxRequest,
   type Tx,
+  withEmployerTx,
+  NotOrgMemberError,
+  type EmployerScope,
 } from './tx.js';
+export * from './employer.js';
 export {
   applyTransition,
   ApplicationNotFoundError,
