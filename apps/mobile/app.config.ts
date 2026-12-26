@@ -1,5 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 import { buildIdFromEnv, releaseFromEnv } from './src/config/release.ts';
+import { appLinkFilters } from './src/config/app-links.ts';
 import { resolveVariant, returnLinkClaims } from './src/config/variants.ts';
 
 /**
@@ -38,11 +39,13 @@ const config: ExpoConfig = {
     versionCode: release.buildNumber,
     // No backup or device transfer of app data (T-911 R8); the plugin below also fixes it.
     allowBackup: false,
-    intentFilters: claims.intentFilters.map((f) => ({
-      ...f,
-      data: [...f.data],
-      category: [...f.category],
-    })),
+    intentFilters: [...claims.intentFilters, ...appLinkFilters(v.webOrigin, v.variant)].map(
+      (f) => ({
+        ...f,
+        data: [...f.data],
+        category: [...f.category],
+      }),
+    ),
   },
   plugins: [
     'expo-router',

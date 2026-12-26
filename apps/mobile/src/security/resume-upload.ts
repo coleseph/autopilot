@@ -52,6 +52,8 @@ export interface ResumeUploadDeps {
   readonly pick: () => Promise<RawPick | null>;
   /** Copies the picked file into the transient file. */
   readonly copy: (fromUri: string, toUri: string) => Promise<void>;
+  /** The real size of the copy on disk, in bytes (a provider can report one size and stream another). */
+  readonly sizeOf: (uri: string) => number;
   readonly createTask: (
     target: UploadTarget,
     fileUri: string,
@@ -99,12 +101,20 @@ export function resumePut(
   deps: ResumeUploadDeps,
   onProgress: (sent: number, total: number) => void,
 ): (target: UploadTarget) => Promise<boolean> {
+  let refused = false;
   const attempt = (target: UploadTarget): Promise<boolean> =>
     withTransientFile(
       'import',
       file.ext,
       async (handle) => {
         await deps.copy(file.uri, handle.uri);
+        // The copy must be the size the picker promised and within the limit: a refused copy is
+        // deleted with the rest of the file and is never sent or retried.
+        const real = deps.sizeOf(handle.uri);
+        if (real !== file.meta.sizeBytes || real > RESUME_MAX_BYTES) {
+          refused = true;
+          return false;
+        }
         await handle.protectForUpload();
         const task = deps.createTask(target, handle.uri, onProgress);
         handle.onCancel(() => task.cancelAsync());
@@ -119,7 +129,7 @@ export function resumePut(
     } catch {
       // Falls through to the one retry.
     }
-    return attempt(target);
+    return refused ? false : attempt(target);
   };
 }
 

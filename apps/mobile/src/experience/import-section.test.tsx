@@ -98,6 +98,7 @@ function deps(opts: { pick?: RawPick | null; statuses?: number[] } = {}) {
       files.add(to.slice(to.lastIndexOf('/') + 1));
       return Promise.resolve();
     },
+    sizeOf: () => PICK.size ?? 0,
     createTask: (target, _u, onProgress) => ({
       uploadAsync: () => {
         uploads.push(target.uploadUrl);

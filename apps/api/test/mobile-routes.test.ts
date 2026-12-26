@@ -35,8 +35,6 @@ const DEFERRED: Readonly<Record<string, { item: string; why: string }>> = {
     item: 'T-926',
     why: 'the web routes stay web-only; the phone connects through the three *_mobile routes',
   },
-  'billing.checkout': { item: 'T-933', why: 'the storefront switch (purchase_links_off) gates it' },
-  'billing.portal': { item: 'T-933', why: 'the storefront switch (purchase_links_off) gates it' },
 };
 
 /** Routes only the app calls, so web pages never use them and parity cannot list them. */
