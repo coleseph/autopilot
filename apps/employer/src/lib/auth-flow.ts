@@ -10,7 +10,13 @@ import {
   employerAuthSignOut,
   WORKOS_AUTHORIZE_URL,
 } from '@autopilot/contracts/employer';
-import { cookieValue, CSRF_COOKIE, forwardedCookies, sameOrigin } from './api.js';
+import {
+  cookieValue,
+  CSRF_COOKIE,
+  employerSetCookies,
+  forwardedCookies,
+  sameOrigin,
+} from './api.js';
 
 export interface AuthFlowDeps {
   readonly apiOrigin: string | undefined;
@@ -61,7 +67,7 @@ export async function startSignIn(request: Request, deps: AuthFlowDeps): Promise
       status: 303,
       headers: { location: target.href, 'cache-control': 'no-store' },
     });
-    for (const c of res.headers.getSetCookie()) out.headers.append('set-cookie', c);
+    for (const c of employerSetCookies(res.headers)) out.headers.append('set-cookie', c);
     return out;
   } catch {
     return failed(request, 'unavailable');
@@ -83,7 +89,7 @@ export async function completeSignIn(request: Request, deps: AuthFlowDeps): Prom
       headers: { cookie: forwardedCookies(request.headers.get('cookie') ?? '') },
       redirect: 'manual',
     });
-    const cookies = res.headers.getSetCookie();
+    const cookies = employerSetCookies(res.headers);
     if (!res.ok) return failed(request, 'failed', cookies);
     const parsed = employerAuthCallback.response.safeParse(await res.json());
     return parsed.success ? redirect('/', request, cookies) : failed(request, 'failed', cookies);
@@ -104,6 +110,7 @@ export async function signOut(request: Request, deps: AuthFlowDeps): Promise<Res
     headers: { cookie: forwardedCookies(header), 'x-csrf-token': decodeURIComponent(csrf) },
     redirect: 'manual',
   }).catch(() => null);
-  for (const c of res?.headers.getSetCookie() ?? []) out.headers.append('set-cookie', c);
+  for (const c of res === null ? [] : employerSetCookies(res.headers))
+    out.headers.append('set-cookie', c);
   return out;
 }

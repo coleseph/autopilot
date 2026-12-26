@@ -42,6 +42,11 @@ export function forwardedCookies(header: string): string {
     .join('; ');
 }
 
+/** Of the API's `Set-Cookie` headers, only the employer ones reach the browser. */
+export function employerSetCookies(headers: Headers): string[] {
+  return headers.getSetCookie().filter((c) => c.trimStart().startsWith(EMPLOYER_COOKIE_PREFIX));
+}
+
 /** The browser-facing origin check for state-changing route handlers. */
 export function sameOrigin(request: Request): boolean {
   const origin = request.headers.get('origin');

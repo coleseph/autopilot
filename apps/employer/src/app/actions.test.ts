@@ -103,4 +103,77 @@ describe('employer actions (T-965 part 3)', () => {
       `/orgs/${ORG}/members`,
     );
   });
+
+  it('removes a member, and reports a refusal as a status only', async () => {
+    expect(await redirectOf(actions.removeMemberAction(form({ orgId: ORG, memberId: ORG })))).toBe(
+      `/orgs/${ORG}/members`,
+    );
+    expect(state.calls[0]).toEqual({
+      id: 'employer.members.remove',
+      input: { params: { orgId: ORG, memberId: ORG } },
+    });
+    state.answer = { ok: false, status: 409 };
+    expect(await redirectOf(actions.removeMemberAction(form({ orgId: ORG, memberId: ORG })))).toBe(
+      `/orgs/${ORG}/members?refused=409`,
+    );
+  });
+
+  it('revokes an invitation, and refuses a bad id before any call', async () => {
+    expect(
+      await redirectOf(actions.revokeInvitationAction(form({ orgId: ORG, invitationId: 'x' }))),
+    ).toBe('/');
+    expect(state.calls).toEqual([]);
+    expect(
+      await redirectOf(actions.revokeInvitationAction(form({ orgId: ORG, invitationId: ORG }))),
+    ).toBe(`/orgs/${ORG}/invitations`);
+    state.answer = { ok: false, status: 404 };
+    expect(
+      await redirectOf(actions.revokeInvitationAction(form({ orgId: ORG, invitationId: ORG }))),
+    ).toBe(`/orgs/${ORG}/invitations?refused=404`);
+  });
+
+  it('explains a refused invitation in plain words and shows no code', async () => {
+    expect(
+      await actions.createInvitationAction(
+        { ok: true },
+        form({ orgId: 'nope', email: 'sam@acme.example', role: 'viewer' }),
+      ),
+    ).toMatchObject({ ok: false });
+    expect(state.calls).toEqual([]);
+    state.answer = { ok: false, status: 429 };
+    const res = await actions.createInvitationAction(
+      { ok: true },
+      form({ orgId: ORG, email: 'sam@acme.example', role: 'viewer' }),
+    );
+    expect(res.ok).toBe(false);
+    expect(res.token).toBeUndefined();
+    expect(res.message).toBeTruthy();
+  });
+
+  it('opens the organisation after accepting, and names a non-code refusal', async () => {
+    state.answer = { ok: true, value: { orgId: ORG } };
+    expect(
+      await redirectOf(
+        actions.acceptInvitationAction({ ok: true }, form({ token: 'C'.repeat(43) })),
+      ),
+    ).toBe(`/orgs/${ORG}/members`);
+    state.answer = { ok: false, status: 429 };
+    const res = await actions.acceptInvitationAction({ ok: true }, form({ token: 'C'.repeat(43) }));
+    expect(res.ok).toBe(false);
+    expect(res.message).not.toBe('That invitation code is not valid.');
+  });
+
+  it('explains a refused organisation in plain words', async () => {
+    state.answer = { ok: false, status: 429 };
+    const res = await actions.createOrgAction({ ok: true }, form({ name: 'Acme' }));
+    expect(res.ok).toBe(false);
+    expect(res.message).toBeTruthy();
+  });
+
+  it('refuses a bad role change before any call', async () => {
+    expect(
+      await redirectOf(actions.updateRoleAction(form({ orgId: ORG, memberId: ORG, role: 'boss' }))),
+    ).toBe('/');
+    expect(state.calls).toEqual([]);
+  });
 });

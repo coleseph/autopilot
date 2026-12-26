@@ -183,6 +183,44 @@ describe('employer sign-in flow', () => {
     expect(f).not.toHaveBeenCalled();
   });
 
+  it('completes sign-in and passes on only the employer cookies', async () => {
+    const headers = new Headers({ 'content-type': 'application/json' });
+    headers.append('set-cookie', '__Host-ape_session=s; Path=/; Secure; HttpOnly');
+    headers.append('set-cookie', 'ap_session=leak; Path=/');
+    const f = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify({ status: 'signed_in' }), { headers })),
+    );
+    const res = await completeSignIn(
+      new Request('https://employers.example.com/auth/callback?code=c&state=s', {
+        headers: { cookie: '__Host-ape_state=t; ap_session=x' },
+      }),
+      { apiOrigin: ORIGIN, fetch: f },
+    );
+    expect(res.headers.get('location')).toBe('https://employers.example.com/');
+    expect(res.headers.getSetCookie()).toEqual(['__Host-ape_session=s; Path=/; Secure; HttpOnly']);
+    const [url, init] = f.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(url.searchParams.get('code')).toBe('c');
+    expect((init.headers as Record<string, string>).cookie).toBe('__Host-ape_state=t');
+  });
+
+  it('turns a refused or failed callback into a plain reason', async () => {
+    const req = () => new Request('https://employers.example.com/auth/callback?code=c&state=s');
+    const refused = await completeSignIn(req(), {
+      apiOrigin: ORIGIN,
+      fetch: () => Promise.resolve(new Response('{}', { status: 401 })),
+    });
+    expect(refused.headers.get('location')).toBe(
+      'https://employers.example.com/sign-in?reason=failed',
+    );
+    const down = await completeSignIn(req(), {
+      apiOrigin: ORIGIN,
+      fetch: () => Promise.reject(new Error('down')),
+    });
+    expect(down.headers.get('location')).toBe(
+      'https://employers.example.com/sign-in?reason=unavailable',
+    );
+  });
+
   it('signs out only from this origin', async () => {
     const f = vi.fn(() =>
       Promise.resolve(
