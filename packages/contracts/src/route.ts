@@ -1,7 +1,17 @@
 import type { z } from 'zod';
 
 /** `mobile` is the native app (T-901, ADR-0029): its own token audience, never a web session. */
-export type Audience = 'web' | 'extension' | 'mobile';
+export type CandidateAudience = 'web' | 'extension' | 'mobile';
+/**
+ * `employer` is the employer app (T-965, ADR-0035): its own origin, identity, database role and API
+ * process. A route serves either candidate audiences or `employer`, never both (defineContract).
+ */
+export type EmployerAudience = 'employer';
+export type Audience = CandidateAudience | EmployerAudience;
+export const EMPLOYER_AUDIENCE = 'employer' satisfies EmployerAudience;
+/** Employer organisation roles (T-965 D7), most to least privileged. */
+export const ORG_ROLES = ['owner', 'recruiter', 'viewer'] as const;
+export type OrgRole = (typeof ORG_ROLES)[number];
 export type ResourceKind = string;
 export type RateClass =
   | 'default'
@@ -20,9 +30,57 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 /** Every route declares one; there is no default (T-108 section 2). */
 export type AuthPolicy =
   | { kind: 'public' }
-  | { kind: 'authenticated'; audiences: Audience[] }
-  | { kind: 'owner'; audiences: Audience[]; resource: ResourceKind; idParam: string }
-  | { kind: 'system'; reason: string };
+  | { kind: 'authenticated'; audiences: CandidateAudience[] }
+  | { kind: 'owner'; audiences: CandidateAudience[]; resource: ResourceKind; idParam: string }
+  | { kind: 'system'; reason: string }
+  // T-965 D2: employer routes. `employer_authenticated` is for the few routes with no organisation
+  // yet (sign-in, create an organisation, accept an invitation); every other employer route names
+  // the organisation roles it admits.
+  | { kind: 'employer_authenticated'; audiences: [EmployerAudience] }
+  | { kind: 'org_member'; audiences: [EmployerAudience]; roles: OrgRole[] };
+
+const CANDIDATE_AUDIENCES: readonly string[] = ['web', 'extension', 'mobile'];
+const CANDIDATE_KINDS: readonly string[] = ['authenticated', 'owner'];
+const EMPLOYER_KINDS: readonly string[] = ['employer_authenticated', 'org_member'];
+
+/** Which side of the wall a policy is on: `null` for public and system routes, which have no audience. */
+export function policySide(policy: AuthPolicy): 'candidate' | 'employer' | null {
+  if (CANDIDATE_KINDS.includes(policy.kind)) return 'candidate';
+  if (EMPLOYER_KINDS.includes(policy.kind)) return 'employer';
+  return null;
+}
+
+/**
+ * Refuses a policy that mixes the two sides (T-965 D2, AC 2). The types already forbid it; this
+ * also catches a cast or a policy built at run time. A candidate kind lists only candidate
+ * audiences, an employer kind lists exactly `employer`, and an org_member policy names at least one
+ * known role.
+ */
+export function assertSingleAudience(id: string, policy: AuthPolicy): void {
+  const audiences = (policy as { audiences?: unknown }).audiences;
+  const side = policySide(policy);
+  if (side === null) {
+    if (audiences !== undefined)
+      throw new Error(`${id}: a ${policy.kind} route takes no audiences`);
+    return;
+  }
+  if (!Array.isArray(audiences) || audiences.length === 0)
+    throw new Error(`${id}: a signed-in route lists its audiences`);
+  const list = audiences as unknown[];
+  if (side === 'candidate' && !list.every((a) => CANDIDATE_AUDIENCES.includes(a as string)))
+    throw new Error(`${id}: a candidate route may list only candidate audiences`);
+  if (side === 'employer' && !(list.length === 1 && list[0] === EMPLOYER_AUDIENCE))
+    throw new Error(`${id}: an employer route lists the employer audience and nothing else`);
+  if (policy.kind === 'org_member') {
+    const roles = (policy as { roles?: unknown }).roles;
+    if (
+      !Array.isArray(roles) ||
+      roles.length === 0 ||
+      !roles.every((r) => (ORG_ROLES as readonly unknown[]).includes(r))
+    )
+      throw new Error(`${id}: an org_member route names at least one organisation role`);
+  }
+}
 
 /**
  * Opens one route to the phone app (T-906): the route's own web policy plus `mobile`. Used route by
@@ -57,8 +115,9 @@ export interface RouteContract {
   externalIo?: boolean;
 }
 
-/** Identity helper that keeps the literal types of a contract. */
+/** Keeps the literal types of a contract, and refuses one whose policy mixes audiences (T-965). */
 export function defineContract<const C extends RouteContract>(contract: C): C {
+  assertSingleAudience(contract.id, contract.auth);
   return contract;
 }
 

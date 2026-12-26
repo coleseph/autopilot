@@ -140,7 +140,10 @@ export function check(incoming: Incoming): Checked {
   const { contract, params } = matched;
   const auth = contract.auth;
   // A web-only or system route is a screen depending on something T-906 has not opened.
-  if (auth.kind === 'system' || (auth.kind !== 'public' && !auth.audiences.includes('mobile'))) {
+  if (
+    auth.kind === 'system' ||
+    (auth.kind !== 'public' && !(auth.audiences as readonly string[]).includes('mobile'))
+  ) {
     return stop(contract.id, null, 403, 'forbidden', 'route is not open to the mobile audience', {
       kind: 'audience',
       issues: [],

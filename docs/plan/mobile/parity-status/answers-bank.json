@@ -1,0 +1,5 @@
+{
+  "feature": "Answers bank",
+  "screen": "apps/mobile/src/answers/AnswersScreen.tsx",
+  "test": "apps/mobile/src/answers/answers-bank.test.tsx"
+}
