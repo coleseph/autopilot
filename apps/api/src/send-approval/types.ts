@@ -8,7 +8,7 @@ import type {
 type UserTx = object;
 
 /** What `/v1/auth/me` reports about the send approval (T-955 D4). */
-export interface SendApprovalStatus {
+interface SendApprovalStatus {
   readonly ask: boolean;
   readonly status: 'none' | 'active' | 'withdrawn' | 'outdated';
 }
