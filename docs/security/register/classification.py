@@ -174,6 +174,19 @@ table("answers", "Answers", "user", "T-206", KEEP, U(
     ("source", "S1", "", "user | pack | composed; risky intents must be user"),
     ("fact_ids", "S1"), ("confirmed_at", "S1")),
     note="Viewing or changing an S3 answer writes an audit event (T-206).")
+table("field_mapping_confirmations", "Answers", "user", "T-956", KEEP, U(
+    ("question_key", "S0", "", "ats-core questionKey: the question on every ATS"),
+    ("intent_key", "S0", "", "the intent the person confirmed this question asks"),
+    ("confirmed_at", "S1")),
+    analytics=False)
+table("question_answers", "Answers", "user", "T-956", KEEP, U(
+    ("question_key", "S0", "", "ats-core questionKey: the question on every ATS"),
+    ("family", "S0", "", "text | long_text | single | multi | boolean"),
+    ("value", "S2", "F", "the answer to a plain question; never a risky or S3-looking one; never in audit"),
+    ("company_id", "S1", "", "employer it was given for; a long answer is used again only there"),
+    ("reuse_everywhere", "S1", "", "the person chose to use a long answer for every employer"),
+    ("confirmed_at", "S1")),
+    analytics=False)
 table("application_answers", "Answers", "user", "T-404", KEEP, U(
     ("application_id", "S1"), ("field_signature", "S0", "", "hash of the form field; unique per application"),
     ("intent_key", "S0", "", "null for unknown questions"),

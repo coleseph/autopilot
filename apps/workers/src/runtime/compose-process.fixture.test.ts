@@ -33,8 +33,8 @@ describe('fixture network composition (T-728)', () => {
     try {
       const wiring = composed.build('general');
       const jobs = Object.keys(roleJobs('general', workerScheduledJobs(wiring)));
-      expect(jobs).toContain('discovery.crawl');
-      expect(composed.disabled).not.toContain('discovery.crawl');
+      expect(jobs).toContain('discovery.registry_health');
+      expect(composed.disabled).not.toContain('discovery.registry_health');
       expect(composed.disabled).not.toContain('workflow.resume_import');
       expect(composed.disabled).not.toContain('files.scan');
       expect(composed.fallbacks).toEqual(
