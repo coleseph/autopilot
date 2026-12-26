@@ -62,6 +62,7 @@ describe('settings billing (T-723)', () => {
                   cancelAtPeriodEnd: false,
                 }
               : null,
+          purchaseLinks: { ios: true, android: true },
         });
       } else if (url === '/v1/billing/checkout' && req.method === 'POST') {
         send(200, { url: 'https://checkout.stripe.com/c/pay/cs_test_1' });

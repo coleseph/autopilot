@@ -41,4 +41,15 @@ describe('system links (T-915)', () => {
       expect(redirectSystemPath({ path, initial: true })).toBe('/today');
     }
   });
+
+  it('T-915 AC 3: the sign-in and Gmail return links are read by the auth session, not the router', () => {
+    const origin = 'https://app.example.com';
+    // The router is sent to Today, which is harmless: the return URL itself is handed to the auth
+    // session by expo-web-browser and by the session's own link listener (T-910, T-926).
+    for (const p of ['/m/callback', '/m/gmail-return']) {
+      expect(redirectSystemPath({ path: `${origin}${p}?code=x&state=y`, initial: true })).toBe(
+        '/today',
+      );
+    }
+  });
 });

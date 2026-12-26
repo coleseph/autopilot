@@ -171,4 +171,20 @@ describe('route table (T-912 D12)', () => {
     }
     expect(HOME).toBe('/today');
   });
+
+  it('T-919 AC 1: opens an application screen only with a well-formed id and a built screen', () => {
+    const id = '50000000-0000-4000-8000-000000000001';
+    expect(safeRoute(`/applications/${id}`)).toBe(`/applications/${id}`);
+    expect(safeRoute(`/review/${id}`)).toBe(`/review/${id}`);
+    for (const bad of [
+      '/applications/not-an-id',
+      `/applications/${id}/../secret`,
+      `/review/${id}/extra`,
+      `/applications/${id}/copy`, // the copy sheet is not built on the phone yet
+      `//applications/${id}`,
+      `applications/${id}`,
+    ]) {
+      expect(safeRoute(bad)).toBe(HOME);
+    }
+  });
 });

@@ -3,7 +3,7 @@
  * shared rules in `@autopilot/app-client/experience`. Reads go through the cache (`useQuery`) and
  * every change is one write that runs once per tap (`useWrite`), then re-reads the bank.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import {
   experienceGet,
@@ -40,7 +40,9 @@ import {
   Text,
   useTheme,
 } from '../ui';
+import { sweepResumeCopies, type ResumeUploadDeps } from '../security/resume-upload';
 import { FactRow, FactSheet, type FactActions } from './facts';
+import { ImportSection } from './import-section';
 import { ItemSheet } from './item-sheet';
 import { SourceSheet } from './source-sheet';
 
@@ -283,7 +285,15 @@ function Bank({
   );
 }
 
-export function ExperienceScreen() {
+/** Leftover import copies are deleted whenever this screen opens (T-911 R1a, condition e). */
+function useSweepOnOpen(deps: ResumeUploadDeps | undefined) {
+  useEffect(() => {
+    if (deps !== undefined) void sweepResumeCopies(deps).catch(() => undefined);
+  }, [deps]);
+}
+
+export function ExperienceScreen({ importDeps }: { readonly importDeps?: ResumeUploadDeps }) {
+  useSweepOnOpen(importDeps);
   const { colors } = useTheme();
   const query = useQuery(BANK_KEY, loadBank);
   const changes = useChanges(query.refresh);
@@ -327,6 +337,13 @@ export function ExperienceScreen() {
               description="Add a role and the facts about it. Autopilot only uses facts you verify."
             />
           ) : null}
+          {importDeps === undefined ? null : (
+            <ImportSection
+              deps={importDeps}
+              latestImportId={bank.latestImportId}
+              onFinished={query.refresh}
+            />
+          )}
           <Bank bank={bank} apply={changes.apply} onEditing={setEditing} />
         </Page>
       </ScrollView>
