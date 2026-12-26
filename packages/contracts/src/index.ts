@@ -39,6 +39,7 @@ export * from './routes/review';
 export * from './routes/preferences';
 export * from './routes/ai-consent';
 export * from './ai-consent';
+export * from './send-approval';
 export * from './routes/inbox';
 export * from './routes/notify';
 export * from './routes/insights';
