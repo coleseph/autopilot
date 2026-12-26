@@ -100,7 +100,7 @@ export async function insertCompanyPage(
 }
 
 /** A claim not finished within this long is taken again (a task that died mid-check). */
-export const COMPANY_PAGE_CLAIM_MINUTES = 10;
+const COMPANY_PAGE_CLAIM_MINUTES = 10;
 
 /**
  * Takes the oldest pending requests across users for one worker: FOR UPDATE SKIP LOCKED plus a
