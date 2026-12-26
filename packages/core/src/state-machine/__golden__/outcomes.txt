@@ -138,6 +138,7 @@ match from discovered by user:
     submit_interrupted -> matched reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> matched reason=draft_failed []
+    send_approval_withdrawn -> matched reason=send_approval_withdrawn []
 match from discovered by worker:drafts:
     none -> matched reason=null []
     user_action -> matched reason=user_action []
@@ -157,8 +158,9 @@ match from discovered by worker:drafts:
     submit_interrupted -> matched reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> matched reason=draft_failed []
+    send_approval_withdrawn -> matched reason=send_approval_withdrawn []
 match from discovered by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 match from discovered by agent:outreach:
     none -> matched reason=null []
@@ -179,6 +181,7 @@ match from discovered by agent:outreach:
     submit_interrupted -> matched reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> matched reason=draft_failed []
+    send_approval_withdrawn -> matched reason=send_approval_withdrawn []
 match from discovered by system:
     none -> matched reason=null []
     user_action -> matched reason=user_action []
@@ -198,6 +201,7 @@ match from discovered by system:
     submit_interrupted -> matched reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> matched reason=draft_failed []
+    send_approval_withdrawn -> matched reason=send_approval_withdrawn []
 skip from discovered by user:
     none -> skipped reason=null []
     user_action -> skipped reason=user_action []
@@ -223,6 +227,7 @@ skip from discovered by user:
     skip_other -> skipped reason=skip_other []
     draft_edited answers_changed x reason_not_allowed
     draft_failed -> skipped reason=draft_failed []
+    send_approval_withdrawn -> skipped reason=send_approval_withdrawn []
 skip from discovered by worker:drafts:
     none -> skipped reason=null []
     user_action -> skipped reason=user_action []
@@ -243,8 +248,9 @@ skip from discovered by worker:drafts:
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other x actor_not_allowed
     draft_edited answers_changed x reason_not_allowed
     draft_failed -> skipped reason=draft_failed []
+    send_approval_withdrawn -> skipped reason=send_approval_withdrawn []
 skip from discovered by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed send_approval_withdrawn x actor_not_allowed
     draft_edited answers_changed x reason_not_allowed
 skip from discovered by agent:outreach:
     none -> skipped reason=null []
@@ -266,6 +272,7 @@ skip from discovered by agent:outreach:
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other x actor_not_allowed
     draft_edited answers_changed x reason_not_allowed
     draft_failed -> skipped reason=draft_failed []
+    send_approval_withdrawn -> skipped reason=send_approval_withdrawn []
 skip from discovered by system:
     none -> skipped reason=null []
     user_action -> skipped reason=user_action []
@@ -286,6 +293,7 @@ skip from discovered by system:
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other x actor_not_allowed
     draft_edited answers_changed x reason_not_allowed
     draft_failed -> skipped reason=draft_failed []
+    send_approval_withdrawn -> skipped reason=send_approval_withdrawn []
 queue from discovered by user:
     none -> queued reason=null [workflow.draft]
     user_action -> queued reason=user_action [workflow.draft]
@@ -305,6 +313,7 @@ queue from discovered by user:
     submit_interrupted -> queued reason=submit_interrupted [workflow.draft]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> queued reason=draft_failed [workflow.draft]
+    send_approval_withdrawn -> queued reason=send_approval_withdrawn [workflow.draft]
 queue from discovered by worker:drafts:
     none -> queued reason=null [workflow.draft]
     user_action -> queued reason=user_action [workflow.draft]
@@ -324,8 +333,9 @@ queue from discovered by worker:drafts:
     submit_interrupted -> queued reason=submit_interrupted [workflow.draft]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> queued reason=draft_failed [workflow.draft]
+    send_approval_withdrawn -> queued reason=send_approval_withdrawn [workflow.draft]
 queue from discovered by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 queue from discovered by agent:outreach:
     none -> queued reason=null [workflow.draft]
@@ -346,6 +356,7 @@ queue from discovered by agent:outreach:
     submit_interrupted -> queued reason=submit_interrupted [workflow.draft]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> queued reason=draft_failed [workflow.draft]
+    send_approval_withdrawn -> queued reason=send_approval_withdrawn [workflow.draft]
 queue from discovered by system:
     none -> queued reason=null [workflow.draft]
     user_action -> queued reason=user_action [workflow.draft]
@@ -365,6 +376,7 @@ queue from discovered by system:
     submit_interrupted -> queued reason=submit_interrupted [workflow.draft]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> queued reason=draft_failed [workflow.draft]
+    send_approval_withdrawn -> queued reason=send_approval_withdrawn [workflow.draft]
 start_draft from queued by user:
     none -> drafting reason=null []
     user_action -> drafting reason=user_action []
@@ -384,6 +396,7 @@ start_draft from queued by user:
     submit_interrupted -> drafting reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> drafting reason=draft_failed []
+    send_approval_withdrawn -> drafting reason=send_approval_withdrawn []
 start_draft from queued by worker:drafts:
     none -> drafting reason=null []
     user_action -> drafting reason=user_action []
@@ -403,8 +416,9 @@ start_draft from queued by worker:drafts:
     submit_interrupted -> drafting reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> drafting reason=draft_failed []
+    send_approval_withdrawn -> drafting reason=send_approval_withdrawn []
 start_draft from queued by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 start_draft from queued by agent:outreach:
     none -> drafting reason=null []
@@ -425,6 +439,7 @@ start_draft from queued by agent:outreach:
     submit_interrupted -> drafting reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> drafting reason=draft_failed []
+    send_approval_withdrawn -> drafting reason=send_approval_withdrawn []
 start_draft from queued by system:
     none -> drafting reason=null []
     user_action -> drafting reason=user_action []
@@ -444,6 +459,7 @@ start_draft from queued by system:
     submit_interrupted -> drafting reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> drafting reason=draft_failed []
+    send_approval_withdrawn -> drafting reason=send_approval_withdrawn []
 draft_ready from drafting by user:
     none -> drafted reason=null []
     user_action -> drafted reason=user_action []
@@ -463,6 +479,7 @@ draft_ready from drafting by user:
     submit_interrupted -> drafted reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> drafted reason=draft_failed []
+    send_approval_withdrawn -> drafted reason=send_approval_withdrawn []
 draft_ready from drafting by worker:drafts:
     none -> drafted reason=null []
     user_action -> drafted reason=user_action []
@@ -482,8 +499,9 @@ draft_ready from drafting by worker:drafts:
     submit_interrupted -> drafted reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> drafted reason=draft_failed []
+    send_approval_withdrawn -> drafted reason=send_approval_withdrawn []
 draft_ready from drafting by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 draft_ready from drafting by agent:outreach:
     none -> drafted reason=null []
@@ -504,6 +522,7 @@ draft_ready from drafting by agent:outreach:
     submit_interrupted -> drafted reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> drafted reason=draft_failed []
+    send_approval_withdrawn -> drafted reason=send_approval_withdrawn []
 draft_ready from drafting by system:
     none -> drafted reason=null []
     user_action -> drafted reason=user_action []
@@ -523,6 +542,7 @@ draft_ready from drafting by system:
     submit_interrupted -> drafted reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> drafted reason=draft_failed []
+    send_approval_withdrawn -> drafted reason=send_approval_withdrawn []
 route_to_lane from drafted by user:
     none -> awaiting_review reason=null [workflow.prepare_answers]
     user_action -> awaiting_review reason=user_action [workflow.prepare_answers]
@@ -542,6 +562,7 @@ route_to_lane from drafted by user:
     submit_interrupted -> awaiting_review reason=submit_interrupted [workflow.prepare_answers]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> awaiting_review reason=draft_failed [workflow.prepare_answers]
+    send_approval_withdrawn -> awaiting_review reason=send_approval_withdrawn [workflow.prepare_answers]
 route_to_lane from drafted by worker:drafts:
     none -> awaiting_review reason=null [workflow.prepare_answers]
     user_action -> awaiting_review reason=user_action [workflow.prepare_answers]
@@ -561,8 +582,9 @@ route_to_lane from drafted by worker:drafts:
     submit_interrupted -> awaiting_review reason=submit_interrupted [workflow.prepare_answers]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> awaiting_review reason=draft_failed [workflow.prepare_answers]
+    send_approval_withdrawn -> awaiting_review reason=send_approval_withdrawn [workflow.prepare_answers]
 route_to_lane from drafted by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 route_to_lane from drafted by agent:outreach:
     none -> awaiting_review reason=null [workflow.prepare_answers]
@@ -583,6 +605,7 @@ route_to_lane from drafted by agent:outreach:
     submit_interrupted -> awaiting_review reason=submit_interrupted [workflow.prepare_answers]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> awaiting_review reason=draft_failed [workflow.prepare_answers]
+    send_approval_withdrawn -> awaiting_review reason=send_approval_withdrawn [workflow.prepare_answers]
 route_to_lane from drafted by system:
     none -> awaiting_review reason=null [workflow.prepare_answers]
     user_action -> awaiting_review reason=user_action [workflow.prepare_answers]
@@ -602,35 +625,36 @@ route_to_lane from drafted by system:
     submit_interrupted -> awaiting_review reason=submit_interrupted [workflow.prepare_answers]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> awaiting_review reason=draft_failed [workflow.prepare_answers]
+    send_approval_withdrawn -> awaiting_review reason=send_approval_withdrawn [workflow.prepare_answers]
 approve from awaiting_review by user:
     none -> approved reason=null [application.approved]
-    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x reason_not_allowed
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x reason_not_allowed
 approve from awaiting_review by worker:drafts:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x actor_not_allowed
 approve from awaiting_review by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x actor_not_allowed
 approve from awaiting_review by agent:outreach:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x actor_not_allowed
 approve from awaiting_review by system:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x actor_not_allowed
 revise from approved by user:
     none x reason_required
-    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed x reason_not_allowed
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed send_approval_withdrawn x reason_not_allowed
     draft_edited -> awaiting_review reason=draft_edited []
     answers_changed -> awaiting_review reason=answers_changed []
 revise from approved by worker:drafts:
     none x reason_required
-    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed x reason_not_allowed
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed send_approval_withdrawn x reason_not_allowed
     draft_edited -> awaiting_review reason=draft_edited []
     answers_changed -> awaiting_review reason=answers_changed []
 revise from approved by worker:email_outcome:
     none x reason_required
-    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed x reason_not_allowed
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed send_approval_withdrawn x reason_not_allowed
     draft_edited answers_changed x actor_not_allowed
 revise from approved by agent:outreach:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x actor_not_allowed
 revise from approved by system:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x actor_not_allowed
 start_submit from approved by user:
     none -> submitting reason=null []
     user_action -> submitting reason=user_action []
@@ -650,6 +674,7 @@ start_submit from approved by user:
     submit_interrupted -> submitting reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitting reason=draft_failed []
+    send_approval_withdrawn -> submitting reason=send_approval_withdrawn []
 start_submit from approved by worker:drafts:
     none -> submitting reason=null []
     user_action -> submitting reason=user_action []
@@ -669,8 +694,9 @@ start_submit from approved by worker:drafts:
     submit_interrupted -> submitting reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitting reason=draft_failed []
+    send_approval_withdrawn -> submitting reason=send_approval_withdrawn []
 start_submit from approved by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 start_submit from approved by agent:outreach:
     none -> submitting reason=null []
@@ -691,6 +717,7 @@ start_submit from approved by agent:outreach:
     submit_interrupted -> submitting reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitting reason=draft_failed []
+    send_approval_withdrawn -> submitting reason=send_approval_withdrawn []
 start_submit from approved by system:
     none -> submitting reason=null []
     user_action -> submitting reason=user_action []
@@ -710,6 +737,7 @@ start_submit from approved by system:
     submit_interrupted -> submitting reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitting reason=draft_failed []
+    send_approval_withdrawn -> submitting reason=send_approval_withdrawn []
 submit_succeeded from submitting by user:
     none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
@@ -729,6 +757,7 @@ submit_succeeded from submitting by user:
     submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    send_approval_withdrawn -> submitted reason=send_approval_withdrawn [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
 submit_succeeded from submitting by worker:drafts:
     none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
@@ -748,8 +777,9 @@ submit_succeeded from submitting by worker:drafts:
     submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    send_approval_withdrawn -> submitted reason=send_approval_withdrawn [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
 submit_succeeded from submitting by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 submit_succeeded from submitting by agent:outreach:
     none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
@@ -770,6 +800,7 @@ submit_succeeded from submitting by agent:outreach:
     submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    send_approval_withdrawn -> submitted reason=send_approval_withdrawn [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
 submit_succeeded from submitting by system:
     none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
@@ -789,6 +820,7 @@ submit_succeeded from submitting by system:
     submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    send_approval_withdrawn -> submitted reason=send_approval_withdrawn [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
 submit_failed_retryable from submitting by user:
     none -> failed_retryable reason=null []
     user_action -> failed_retryable reason=user_action []
@@ -808,6 +840,7 @@ submit_failed_retryable from submitting by user:
     submit_interrupted -> failed_retryable reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> failed_retryable reason=draft_failed []
+    send_approval_withdrawn -> failed_retryable reason=send_approval_withdrawn []
 submit_failed_retryable from submitting by worker:drafts:
     none -> failed_retryable reason=null []
     user_action -> failed_retryable reason=user_action []
@@ -827,8 +860,9 @@ submit_failed_retryable from submitting by worker:drafts:
     submit_interrupted -> failed_retryable reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> failed_retryable reason=draft_failed []
+    send_approval_withdrawn -> failed_retryable reason=send_approval_withdrawn []
 submit_failed_retryable from submitting by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 submit_failed_retryable from submitting by agent:outreach:
     none -> failed_retryable reason=null []
@@ -849,6 +883,7 @@ submit_failed_retryable from submitting by agent:outreach:
     submit_interrupted -> failed_retryable reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> failed_retryable reason=draft_failed []
+    send_approval_withdrawn -> failed_retryable reason=send_approval_withdrawn []
 submit_failed_retryable from submitting by system:
     none -> failed_retryable reason=null []
     user_action -> failed_retryable reason=user_action []
@@ -868,6 +903,7 @@ submit_failed_retryable from submitting by system:
     submit_interrupted -> failed_retryable reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> failed_retryable reason=draft_failed []
+    send_approval_withdrawn -> failed_retryable reason=send_approval_withdrawn []
 submit_failed_final from submitting by user:
     none -> failed_final reason=null []
     user_action -> failed_final reason=user_action []
@@ -887,6 +923,7 @@ submit_failed_final from submitting by user:
     submit_interrupted -> failed_final reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> failed_final reason=draft_failed []
+    send_approval_withdrawn -> failed_final reason=send_approval_withdrawn []
 submit_failed_final from submitting by worker:drafts:
     none -> failed_final reason=null []
     user_action -> failed_final reason=user_action []
@@ -906,8 +943,9 @@ submit_failed_final from submitting by worker:drafts:
     submit_interrupted -> failed_final reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> failed_final reason=draft_failed []
+    send_approval_withdrawn -> failed_final reason=send_approval_withdrawn []
 submit_failed_final from submitting by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 submit_failed_final from submitting by agent:outreach:
     none -> failed_final reason=null []
@@ -928,6 +966,7 @@ submit_failed_final from submitting by agent:outreach:
     submit_interrupted -> failed_final reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> failed_final reason=draft_failed []
+    send_approval_withdrawn -> failed_final reason=send_approval_withdrawn []
 submit_failed_final from submitting by system:
     none -> failed_final reason=null []
     user_action -> failed_final reason=user_action []
@@ -947,6 +986,7 @@ submit_failed_final from submitting by system:
     submit_interrupted -> failed_final reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> failed_final reason=draft_failed []
+    send_approval_withdrawn -> failed_final reason=send_approval_withdrawn []
 retry_submit from failed_retryable by user:
     none -> submitting reason=null []
     user_action -> submitting reason=user_action []
@@ -966,6 +1006,7 @@ retry_submit from failed_retryable by user:
     submit_interrupted -> submitting reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitting reason=draft_failed []
+    send_approval_withdrawn -> submitting reason=send_approval_withdrawn []
 retry_submit from failed_retryable by worker:drafts:
     none -> submitting reason=null []
     user_action -> submitting reason=user_action []
@@ -985,8 +1026,9 @@ retry_submit from failed_retryable by worker:drafts:
     submit_interrupted -> submitting reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitting reason=draft_failed []
+    send_approval_withdrawn -> submitting reason=send_approval_withdrawn []
 retry_submit from failed_retryable by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 retry_submit from failed_retryable by agent:outreach:
     none -> submitting reason=null []
@@ -1007,6 +1049,7 @@ retry_submit from failed_retryable by agent:outreach:
     submit_interrupted -> submitting reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitting reason=draft_failed []
+    send_approval_withdrawn -> submitting reason=send_approval_withdrawn []
 retry_submit from failed_retryable by system:
     none -> submitting reason=null []
     user_action -> submitting reason=user_action []
@@ -1026,6 +1069,7 @@ retry_submit from failed_retryable by system:
     submit_interrupted -> submitting reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitting reason=draft_failed []
+    send_approval_withdrawn -> submitting reason=send_approval_withdrawn []
 give_up from failed_retryable by user:
     none -> failed_final reason=null []
     user_action -> failed_final reason=user_action []
@@ -1045,6 +1089,7 @@ give_up from failed_retryable by user:
     submit_interrupted -> failed_final reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> failed_final reason=draft_failed []
+    send_approval_withdrawn -> failed_final reason=send_approval_withdrawn []
 give_up from failed_retryable by worker:drafts:
     none -> failed_final reason=null []
     user_action -> failed_final reason=user_action []
@@ -1064,8 +1109,9 @@ give_up from failed_retryable by worker:drafts:
     submit_interrupted -> failed_final reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> failed_final reason=draft_failed []
+    send_approval_withdrawn -> failed_final reason=send_approval_withdrawn []
 give_up from failed_retryable by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 give_up from failed_retryable by agent:outreach:
     none -> failed_final reason=null []
@@ -1086,6 +1132,7 @@ give_up from failed_retryable by agent:outreach:
     submit_interrupted -> failed_final reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> failed_final reason=draft_failed []
+    send_approval_withdrawn -> failed_final reason=send_approval_withdrawn []
 give_up from failed_retryable by system:
     none -> failed_final reason=null []
     user_action -> failed_final reason=user_action []
@@ -1105,6 +1152,7 @@ give_up from failed_retryable by system:
     submit_interrupted -> failed_final reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> failed_final reason=draft_failed []
+    send_approval_withdrawn -> failed_final reason=send_approval_withdrawn []
 mark_submitted_manually from awaiting_review by user:
     none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
@@ -1124,6 +1172,7 @@ mark_submitted_manually from awaiting_review by user:
     submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    send_approval_withdrawn -> submitted reason=send_approval_withdrawn [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
 mark_submitted_manually from awaiting_review by worker:drafts:
     none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
@@ -1143,8 +1192,9 @@ mark_submitted_manually from awaiting_review by worker:drafts:
     submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    send_approval_withdrawn -> submitted reason=send_approval_withdrawn [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
 mark_submitted_manually from awaiting_review by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 mark_submitted_manually from awaiting_review by agent:outreach:
     none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
@@ -1165,6 +1215,7 @@ mark_submitted_manually from awaiting_review by agent:outreach:
     submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    send_approval_withdrawn -> submitted reason=send_approval_withdrawn [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
 mark_submitted_manually from awaiting_review by system:
     none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
@@ -1184,6 +1235,7 @@ mark_submitted_manually from awaiting_review by system:
     submit_interrupted -> submitted reason=submit_interrupted [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> submitted reason=draft_failed [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
+    send_approval_withdrawn -> submitted reason=send_approval_withdrawn [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
 undo_observed_submit from submitted by user:
     none -> awaiting_review reason=null []
     user_action -> awaiting_review reason=user_action []
@@ -1203,14 +1255,15 @@ undo_observed_submit from submitted by user:
     submit_interrupted -> awaiting_review reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> awaiting_review reason=draft_failed []
+    send_approval_withdrawn -> awaiting_review reason=send_approval_withdrawn []
 undo_observed_submit from submitted by worker:drafts:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x undo_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x undo_not_allowed
 undo_observed_submit from submitted by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x undo_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x undo_not_allowed
 undo_observed_submit from submitted by agent:outreach:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x undo_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x undo_not_allowed
 undo_observed_submit from submitted by system:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x undo_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x undo_not_allowed
 undo_email_outcome from acknowledged by user:
     none -> acknowledged reason=null []
     user_action -> acknowledged reason=user_action []
@@ -1230,14 +1283,15 @@ undo_email_outcome from acknowledged by user:
     submit_interrupted -> acknowledged reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> acknowledged reason=draft_failed []
+    send_approval_withdrawn -> acknowledged reason=send_approval_withdrawn []
 undo_email_outcome from acknowledged by worker:drafts:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x revert_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x revert_not_allowed
 undo_email_outcome from acknowledged by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x revert_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x revert_not_allowed
 undo_email_outcome from acknowledged by agent:outreach:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x revert_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x revert_not_allowed
 undo_email_outcome from acknowledged by system:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed x revert_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn x revert_not_allowed
 raise_needs_you from discovered by user:
     none x reason_required
     user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
@@ -1257,6 +1311,7 @@ raise_needs_you from discovered by user:
     submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+    send_approval_withdrawn -> needs_you reason=send_approval_withdrawn [notify.needs_you(reason=send_approval_withdrawn)]
 raise_needs_you from discovered by worker:drafts:
     none x reason_required
     user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
@@ -1276,9 +1331,10 @@ raise_needs_you from discovered by worker:drafts:
     submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+    send_approval_withdrawn -> needs_you reason=send_approval_withdrawn [notify.needs_you(reason=send_approval_withdrawn)]
 raise_needs_you from discovered by worker:email_outcome:
     none x reason_required
-    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 raise_needs_you from discovered by agent:outreach:
     none x reason_required
@@ -1299,6 +1355,7 @@ raise_needs_you from discovered by agent:outreach:
     submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+    send_approval_withdrawn -> needs_you reason=send_approval_withdrawn [notify.needs_you(reason=send_approval_withdrawn)]
 raise_needs_you from discovered by system:
     none x reason_required
     user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
@@ -1318,6 +1375,7 @@ raise_needs_you from discovered by system:
     submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+    send_approval_withdrawn -> needs_you reason=send_approval_withdrawn [notify.needs_you(reason=send_approval_withdrawn)]
 demote_lane from auto_ready by user:
     none x reason_required
     user_action -> awaiting_review reason=user_action []
@@ -1337,6 +1395,7 @@ demote_lane from auto_ready by user:
     submit_interrupted -> awaiting_review reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> awaiting_review reason=draft_failed []
+    send_approval_withdrawn -> awaiting_review reason=send_approval_withdrawn []
 demote_lane from auto_ready by worker:drafts:
     none x reason_required
     user_action -> awaiting_review reason=user_action []
@@ -1356,9 +1415,10 @@ demote_lane from auto_ready by worker:drafts:
     submit_interrupted -> awaiting_review reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> awaiting_review reason=draft_failed []
+    send_approval_withdrawn -> awaiting_review reason=send_approval_withdrawn []
 demote_lane from auto_ready by worker:email_outcome:
     none x reason_required
-    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 demote_lane from auto_ready by agent:outreach:
     none x reason_required
@@ -1379,6 +1439,7 @@ demote_lane from auto_ready by agent:outreach:
     submit_interrupted -> awaiting_review reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> awaiting_review reason=draft_failed []
+    send_approval_withdrawn -> awaiting_review reason=send_approval_withdrawn []
 demote_lane from auto_ready by system:
     none x reason_required
     user_action -> awaiting_review reason=user_action []
@@ -1398,6 +1459,7 @@ demote_lane from auto_ready by system:
     submit_interrupted -> awaiting_review reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> awaiting_review reason=draft_failed []
+    send_approval_withdrawn -> awaiting_review reason=send_approval_withdrawn []
 submit_interrupted from submitting by user:
     none x reason_required
     user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
@@ -1417,6 +1479,7 @@ submit_interrupted from submitting by user:
     submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+    send_approval_withdrawn -> needs_you reason=send_approval_withdrawn [notify.needs_you(reason=send_approval_withdrawn)]
 submit_interrupted from submitting by worker:drafts:
     none x reason_required
     user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
@@ -1436,9 +1499,10 @@ submit_interrupted from submitting by worker:drafts:
     submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+    send_approval_withdrawn -> needs_you reason=send_approval_withdrawn [notify.needs_you(reason=send_approval_withdrawn)]
 submit_interrupted from submitting by worker:email_outcome:
     none x reason_required
-    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 submit_interrupted from submitting by agent:outreach:
     none x reason_required
@@ -1459,6 +1523,7 @@ submit_interrupted from submitting by agent:outreach:
     submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+    send_approval_withdrawn -> needs_you reason=send_approval_withdrawn [notify.needs_you(reason=send_approval_withdrawn)]
 submit_interrupted from submitting by system:
     none x reason_required
     user_action -> needs_you reason=user_action [notify.needs_you(reason=user_action)]
@@ -1478,6 +1543,7 @@ submit_interrupted from submitting by system:
     submit_interrupted -> needs_you reason=submit_interrupted [notify.needs_you(reason=submit_interrupted)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> needs_you reason=draft_failed [notify.needs_you(reason=draft_failed)]
+    send_approval_withdrawn -> needs_you reason=send_approval_withdrawn [notify.needs_you(reason=send_approval_withdrawn)]
 resolve_needs_you from needs_you by user:
     none -> drafting reason=null [workflow.draft]
     user_action -> drafting reason=user_action [workflow.draft]
@@ -1497,6 +1563,7 @@ resolve_needs_you from needs_you by user:
     submit_interrupted -> drafting reason=submit_interrupted [workflow.draft]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> drafting reason=draft_failed [workflow.draft]
+    send_approval_withdrawn -> drafting reason=send_approval_withdrawn [workflow.draft]
 resolve_needs_you from needs_you by worker:drafts:
     none -> drafting reason=null [workflow.draft]
     user_action -> drafting reason=user_action [workflow.draft]
@@ -1516,8 +1583,9 @@ resolve_needs_you from needs_you by worker:drafts:
     submit_interrupted -> drafting reason=submit_interrupted [workflow.draft]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> drafting reason=draft_failed [workflow.draft]
+    send_approval_withdrawn -> drafting reason=send_approval_withdrawn [workflow.draft]
 resolve_needs_you from needs_you by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 resolve_needs_you from needs_you by agent:outreach:
     none -> drafting reason=null [workflow.draft]
@@ -1538,6 +1606,7 @@ resolve_needs_you from needs_you by agent:outreach:
     submit_interrupted -> drafting reason=submit_interrupted [workflow.draft]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> drafting reason=draft_failed [workflow.draft]
+    send_approval_withdrawn -> drafting reason=send_approval_withdrawn [workflow.draft]
 resolve_needs_you from needs_you by system:
     none -> drafting reason=null [workflow.draft]
     user_action -> drafting reason=user_action [workflow.draft]
@@ -1557,6 +1626,7 @@ resolve_needs_you from needs_you by system:
     submit_interrupted -> drafting reason=submit_interrupted [workflow.draft]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> drafting reason=draft_failed [workflow.draft]
+    send_approval_withdrawn -> drafting reason=send_approval_withdrawn [workflow.draft]
 withdraw from discovered by user:
     none -> withdrawn reason=null []
     user_action -> withdrawn reason=user_action []
@@ -1576,6 +1646,7 @@ withdraw from discovered by user:
     submit_interrupted -> withdrawn reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> withdrawn reason=draft_failed []
+    send_approval_withdrawn -> withdrawn reason=send_approval_withdrawn []
 withdraw from discovered by worker:drafts:
     none -> withdrawn reason=null []
     user_action -> withdrawn reason=user_action []
@@ -1595,8 +1666,9 @@ withdraw from discovered by worker:drafts:
     submit_interrupted -> withdrawn reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> withdrawn reason=draft_failed []
+    send_approval_withdrawn -> withdrawn reason=send_approval_withdrawn []
 withdraw from discovered by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 withdraw from discovered by agent:outreach:
     none -> withdrawn reason=null []
@@ -1617,6 +1689,7 @@ withdraw from discovered by agent:outreach:
     submit_interrupted -> withdrawn reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> withdrawn reason=draft_failed []
+    send_approval_withdrawn -> withdrawn reason=send_approval_withdrawn []
 withdraw from discovered by system:
     none -> withdrawn reason=null []
     user_action -> withdrawn reason=user_action []
@@ -1636,6 +1709,7 @@ withdraw from discovered by system:
     submit_interrupted -> withdrawn reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> withdrawn reason=draft_failed []
+    send_approval_withdrawn -> withdrawn reason=send_approval_withdrawn []
 acknowledge from submitted by user:
     none -> acknowledged reason=null []
     user_action -> acknowledged reason=user_action []
@@ -1655,6 +1729,7 @@ acknowledge from submitted by user:
     submit_interrupted -> acknowledged reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> acknowledged reason=draft_failed []
+    send_approval_withdrawn -> acknowledged reason=send_approval_withdrawn []
 acknowledge from submitted by worker:drafts:
     none -> acknowledged reason=null []
     user_action -> acknowledged reason=user_action []
@@ -1674,8 +1749,9 @@ acknowledge from submitted by worker:drafts:
     submit_interrupted -> acknowledged reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> acknowledged reason=draft_failed []
+    send_approval_withdrawn -> acknowledged reason=send_approval_withdrawn []
 acknowledge from submitted by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x reason_required
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x reason_required
     email_signal -> acknowledged reason=email_signal [notify.status_change(emailEventId=0190a0b0-0000-7000-8000-000000000003,toState=acknowledged)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 acknowledge from submitted by agent:outreach:
@@ -1697,6 +1773,7 @@ acknowledge from submitted by agent:outreach:
     submit_interrupted -> acknowledged reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> acknowledged reason=draft_failed []
+    send_approval_withdrawn -> acknowledged reason=send_approval_withdrawn []
 acknowledge from submitted by system:
     none -> acknowledged reason=null []
     user_action -> acknowledged reason=user_action []
@@ -1716,6 +1793,7 @@ acknowledge from submitted by system:
     submit_interrupted -> acknowledged reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> acknowledged reason=draft_failed []
+    send_approval_withdrawn -> acknowledged reason=send_approval_withdrawn []
 assessment_received from submitted by user:
     none -> assessment reason=null []
     user_action -> assessment reason=user_action []
@@ -1735,6 +1813,7 @@ assessment_received from submitted by user:
     submit_interrupted -> assessment reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> assessment reason=draft_failed []
+    send_approval_withdrawn -> assessment reason=send_approval_withdrawn []
 assessment_received from submitted by worker:drafts:
     none -> assessment reason=null []
     user_action -> assessment reason=user_action []
@@ -1754,8 +1833,9 @@ assessment_received from submitted by worker:drafts:
     submit_interrupted -> assessment reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> assessment reason=draft_failed []
+    send_approval_withdrawn -> assessment reason=send_approval_withdrawn []
 assessment_received from submitted by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x reason_required
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x reason_required
     email_signal -> assessment reason=email_signal [notify.status_change(emailEventId=0190a0b0-0000-7000-8000-000000000003,toState=assessment)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 assessment_received from submitted by agent:outreach:
@@ -1777,6 +1857,7 @@ assessment_received from submitted by agent:outreach:
     submit_interrupted -> assessment reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> assessment reason=draft_failed []
+    send_approval_withdrawn -> assessment reason=send_approval_withdrawn []
 assessment_received from submitted by system:
     none -> assessment reason=null []
     user_action -> assessment reason=user_action []
@@ -1796,6 +1877,7 @@ assessment_received from submitted by system:
     submit_interrupted -> assessment reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> assessment reason=draft_failed []
+    send_approval_withdrawn -> assessment reason=send_approval_withdrawn []
 interview_requested from submitted by user:
     none -> interview_requested reason=null [notify.status_change(toState=interview_requested)]
     user_action -> interview_requested reason=user_action [notify.status_change(toState=interview_requested)]
@@ -1815,6 +1897,7 @@ interview_requested from submitted by user:
     submit_interrupted -> interview_requested reason=submit_interrupted [notify.status_change(toState=interview_requested)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> interview_requested reason=draft_failed [notify.status_change(toState=interview_requested)]
+    send_approval_withdrawn -> interview_requested reason=send_approval_withdrawn [notify.status_change(toState=interview_requested)]
 interview_requested from submitted by worker:drafts:
     none -> interview_requested reason=null [notify.status_change(toState=interview_requested)]
     user_action -> interview_requested reason=user_action [notify.status_change(toState=interview_requested)]
@@ -1834,8 +1917,9 @@ interview_requested from submitted by worker:drafts:
     submit_interrupted -> interview_requested reason=submit_interrupted [notify.status_change(toState=interview_requested)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> interview_requested reason=draft_failed [notify.status_change(toState=interview_requested)]
+    send_approval_withdrawn -> interview_requested reason=send_approval_withdrawn [notify.status_change(toState=interview_requested)]
 interview_requested from submitted by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x reason_required
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x reason_required
     email_signal -> interview_requested reason=email_signal [notify.status_change(emailEventId=0190a0b0-0000-7000-8000-000000000003,toState=interview_requested)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 interview_requested from submitted by agent:outreach:
@@ -1857,6 +1941,7 @@ interview_requested from submitted by agent:outreach:
     submit_interrupted -> interview_requested reason=submit_interrupted [notify.status_change(toState=interview_requested)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> interview_requested reason=draft_failed [notify.status_change(toState=interview_requested)]
+    send_approval_withdrawn -> interview_requested reason=send_approval_withdrawn [notify.status_change(toState=interview_requested)]
 interview_requested from submitted by system:
     none -> interview_requested reason=null [notify.status_change(toState=interview_requested)]
     user_action -> interview_requested reason=user_action [notify.status_change(toState=interview_requested)]
@@ -1876,6 +1961,7 @@ interview_requested from submitted by system:
     submit_interrupted -> interview_requested reason=submit_interrupted [notify.status_change(toState=interview_requested)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> interview_requested reason=draft_failed [notify.status_change(toState=interview_requested)]
+    send_approval_withdrawn -> interview_requested reason=send_approval_withdrawn [notify.status_change(toState=interview_requested)]
 interview_scheduled from interview_requested by user:
     none -> interviewing reason=null []
     user_action -> interviewing reason=user_action []
@@ -1895,6 +1981,7 @@ interview_scheduled from interview_requested by user:
     submit_interrupted -> interviewing reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> interviewing reason=draft_failed []
+    send_approval_withdrawn -> interviewing reason=send_approval_withdrawn []
 interview_scheduled from interview_requested by worker:drafts:
     none -> interviewing reason=null []
     user_action -> interviewing reason=user_action []
@@ -1914,8 +2001,9 @@ interview_scheduled from interview_requested by worker:drafts:
     submit_interrupted -> interviewing reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> interviewing reason=draft_failed []
+    send_approval_withdrawn -> interviewing reason=send_approval_withdrawn []
 interview_scheduled from interview_requested by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 interview_scheduled from interview_requested by agent:outreach:
     none -> interviewing reason=null []
@@ -1936,6 +2024,7 @@ interview_scheduled from interview_requested by agent:outreach:
     submit_interrupted -> interviewing reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> interviewing reason=draft_failed []
+    send_approval_withdrawn -> interviewing reason=send_approval_withdrawn []
 interview_scheduled from interview_requested by system:
     none -> interviewing reason=null []
     user_action -> interviewing reason=user_action []
@@ -1955,6 +2044,7 @@ interview_scheduled from interview_requested by system:
     submit_interrupted -> interviewing reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> interviewing reason=draft_failed []
+    send_approval_withdrawn -> interviewing reason=send_approval_withdrawn []
 rejected from submitted by user:
     none -> rejected reason=null [notify.status_change(toState=rejected)]
     user_action -> rejected reason=user_action [notify.status_change(toState=rejected)]
@@ -1974,6 +2064,7 @@ rejected from submitted by user:
     submit_interrupted -> rejected reason=submit_interrupted [notify.status_change(toState=rejected)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> rejected reason=draft_failed [notify.status_change(toState=rejected)]
+    send_approval_withdrawn -> rejected reason=send_approval_withdrawn [notify.status_change(toState=rejected)]
 rejected from submitted by worker:drafts:
     none -> rejected reason=null [notify.status_change(toState=rejected)]
     user_action -> rejected reason=user_action [notify.status_change(toState=rejected)]
@@ -1993,8 +2084,9 @@ rejected from submitted by worker:drafts:
     submit_interrupted -> rejected reason=submit_interrupted [notify.status_change(toState=rejected)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> rejected reason=draft_failed [notify.status_change(toState=rejected)]
+    send_approval_withdrawn -> rejected reason=send_approval_withdrawn [notify.status_change(toState=rejected)]
 rejected from submitted by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x reason_required
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x reason_required
     email_signal -> rejected reason=email_signal [notify.status_change(emailEventId=0190a0b0-0000-7000-8000-000000000003,toState=rejected)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 rejected from submitted by agent:outreach:
@@ -2016,6 +2108,7 @@ rejected from submitted by agent:outreach:
     submit_interrupted -> rejected reason=submit_interrupted [notify.status_change(toState=rejected)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> rejected reason=draft_failed [notify.status_change(toState=rejected)]
+    send_approval_withdrawn -> rejected reason=send_approval_withdrawn [notify.status_change(toState=rejected)]
 rejected from submitted by system:
     none -> rejected reason=null [notify.status_change(toState=rejected)]
     user_action -> rejected reason=user_action [notify.status_change(toState=rejected)]
@@ -2035,6 +2128,7 @@ rejected from submitted by system:
     submit_interrupted -> rejected reason=submit_interrupted [notify.status_change(toState=rejected)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> rejected reason=draft_failed [notify.status_change(toState=rejected)]
+    send_approval_withdrawn -> rejected reason=send_approval_withdrawn [notify.status_change(toState=rejected)]
 offer_received from submitted by user:
     none -> offer reason=null [notify.status_change(toState=offer)]
     user_action -> offer reason=user_action [notify.status_change(toState=offer)]
@@ -2054,6 +2148,7 @@ offer_received from submitted by user:
     submit_interrupted -> offer reason=submit_interrupted [notify.status_change(toState=offer)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> offer reason=draft_failed [notify.status_change(toState=offer)]
+    send_approval_withdrawn -> offer reason=send_approval_withdrawn [notify.status_change(toState=offer)]
 offer_received from submitted by worker:drafts:
     none -> offer reason=null [notify.status_change(toState=offer)]
     user_action -> offer reason=user_action [notify.status_change(toState=offer)]
@@ -2073,8 +2168,9 @@ offer_received from submitted by worker:drafts:
     submit_interrupted -> offer reason=submit_interrupted [notify.status_change(toState=offer)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> offer reason=draft_failed [notify.status_change(toState=offer)]
+    send_approval_withdrawn -> offer reason=send_approval_withdrawn [notify.status_change(toState=offer)]
 offer_received from submitted by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 offer_received from submitted by agent:outreach:
     none -> offer reason=null [notify.status_change(toState=offer)]
@@ -2095,6 +2191,7 @@ offer_received from submitted by agent:outreach:
     submit_interrupted -> offer reason=submit_interrupted [notify.status_change(toState=offer)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> offer reason=draft_failed [notify.status_change(toState=offer)]
+    send_approval_withdrawn -> offer reason=send_approval_withdrawn [notify.status_change(toState=offer)]
 offer_received from submitted by system:
     none -> offer reason=null [notify.status_change(toState=offer)]
     user_action -> offer reason=user_action [notify.status_change(toState=offer)]
@@ -2114,6 +2211,7 @@ offer_received from submitted by system:
     submit_interrupted -> offer reason=submit_interrupted [notify.status_change(toState=offer)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> offer reason=draft_failed [notify.status_change(toState=offer)]
+    send_approval_withdrawn -> offer reason=send_approval_withdrawn [notify.status_change(toState=offer)]
 ghost_timeout from submitted by user:
     none -> ghosted reason=null []
     user_action -> ghosted reason=user_action []
@@ -2133,6 +2231,7 @@ ghost_timeout from submitted by user:
     submit_interrupted -> ghosted reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> ghosted reason=draft_failed []
+    send_approval_withdrawn -> ghosted reason=send_approval_withdrawn []
 ghost_timeout from submitted by worker:drafts:
     none -> ghosted reason=null []
     user_action -> ghosted reason=user_action []
@@ -2152,8 +2251,9 @@ ghost_timeout from submitted by worker:drafts:
     submit_interrupted -> ghosted reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> ghosted reason=draft_failed []
+    send_approval_withdrawn -> ghosted reason=send_approval_withdrawn []
 ghost_timeout from submitted by worker:email_outcome:
-    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed x actor_not_allowed
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
 ghost_timeout from submitted by agent:outreach:
     none -> ghosted reason=null []
@@ -2174,6 +2274,7 @@ ghost_timeout from submitted by agent:outreach:
     submit_interrupted -> ghosted reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> ghosted reason=draft_failed []
+    send_approval_withdrawn -> ghosted reason=send_approval_withdrawn []
 ghost_timeout from submitted by system:
     none -> ghosted reason=null []
     user_action -> ghosted reason=user_action []
@@ -2193,6 +2294,7 @@ ghost_timeout from submitted by system:
     submit_interrupted -> ghosted reason=submit_interrupted []
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed x reason_not_allowed
     draft_failed -> ghosted reason=draft_failed []
+    send_approval_withdrawn -> ghosted reason=send_approval_withdrawn []
 
 # email event id without the email actor, and the email actor without one
 acknowledge user+emailEventId x actor_not_allowed
