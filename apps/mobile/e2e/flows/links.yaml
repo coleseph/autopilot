@@ -1,0 +1,15 @@
+# A web link opens the matching screen from a cold start (T-915 part 2, layer L4). The e2e build
+# claims the fake host over plain http (variants.ts appLinkFilters); run-android.sh marks it as
+# chosen for this app so the system does not ask which app to use. Scenario `experience.basic`.
+appId: com.autopilotjobs.app.e2e
+---
+- runFlow: setup.yaml
+- assertVisible:
+    id: home-title
+- stopApp
+- openLink: http://10.0.2.2:4310/experience
+- extendedWaitUntil:
+    visible:
+      id: experience-ready
+    timeout: 15000
+- runFlow: teardown.yaml

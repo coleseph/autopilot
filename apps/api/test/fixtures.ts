@@ -142,8 +142,13 @@ export const fixtures: Record<string, RouteFixture> = {
   'profiles.get': { params: P },
   'billing.get': {},
   'billing.stripe_webhook': { passStatus: 400 },
-  'billing.checkout': { body: { product: 'pro_monthly' } },
-  'billing.portal': {},
+  // The app must also say which store it is (`client`), so its caller gets the handler's 400 here:
+  // authz let it in. app-checkout.int.test.ts covers the app's real calls.
+  'billing.checkout': {
+    body: { product: 'pro_monthly' },
+    passStatusFor: { mobile: 400, mobile_other: 400 },
+  },
+  'billing.portal': { passStatusFor: { mobile: 400, mobile_other: 400 } },
   'queue.list': { params: P },
   'queue.accept': { params: { matchId: R1 } },
   'queue.skip': { params: { matchId: R1 }, body: { reason: 'not_interested' } },
