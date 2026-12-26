@@ -82,6 +82,9 @@ export const PanelMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('panel.ready') }),
   /** Opens one ready job; the background looks up and checks its URL itself. */
   z.strictObject({ type: z.literal('panel.openReady'), applicationId: z.uuid() }),
+  /** The send approval's status line and the one stop button (T-955 part 3): read and stop only, never turn on. */
+  z.strictObject({ type: z.literal('panel.sending') }),
+  z.strictObject({ type: z.literal('panel.stopSending') }),
   /** Opens the web review page for the tab's refused plan (T-708 §11); the id stays in the background. */
   z.strictObject({ type: z.literal('panel.openReview'), tabId }),
 ]);
