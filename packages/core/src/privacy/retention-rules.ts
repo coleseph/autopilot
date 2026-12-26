@@ -642,4 +642,50 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     register: '3 years',
     rule: { kind: 'age', column: 'created_at', duration: { amount: 3, unit: 'years' } },
   },
+  {
+    table: 'employer_users',
+    register: 'until the organisation or the employer user is removed',
+    rule: {
+      kind: 'keep',
+      reason: 'removed with the organisation or employer user, by hand',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_orgs',
+    register: 'until the organisation or the employer user is removed',
+    rule: {
+      kind: 'keep',
+      reason: 'removed with the organisation or employer user, by hand',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_memberships',
+    register: 'until the organisation or the employer user is removed',
+    rule: {
+      kind: 'keep',
+      reason: 'removed with the organisation or employer user, by hand',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_invitations',
+    register: '7 days pending, then kept with the organisation',
+    rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
+  },
+  {
+    table: 'employer_audit_events',
+    register: '3 years',
+    rule: {
+      kind: 'keep',
+      reason: '3 years; the purge needs the employer worker role, added with T-965 part 2',
+      manual: true,
+    },
+  },
+  {
+    table: 'shared_test_copies',
+    register: 'none (no rows outside tests)',
+    rule: { kind: 'keep', reason: 'test stand-in; no rows outside tests (T-969 replaces it)' },
+  },
 ];
