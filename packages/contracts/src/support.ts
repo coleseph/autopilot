@@ -59,6 +59,10 @@ export const STAFF_AUDIT_ACTIONS = [
   'breakglass.request',
   'breakglass.approve',
   'breakglass.issue',
+  // T-953: what each application site's terms allow. Granting the right, confirming an entry, withdrawing.
+  'terms.confirm',
+  'terms.withdraw',
+  'terms.grant',
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 

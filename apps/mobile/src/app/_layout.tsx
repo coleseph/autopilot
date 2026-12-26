@@ -8,6 +8,7 @@ import { apnsEnvFor } from '../notifications/apns-env';
 import { expoPushPort } from '../notifications/expo-port';
 import { PushRoot } from '../notifications/PushRoot';
 import { PrivacyCover } from '../security/privacy-cover';
+import { sweepPracticeRecordings } from '../security/recording';
 import { AppData, useSignedIn } from '../shell/app-data';
 import { appSource } from '../shell/app-source';
 import { appTelemetry, globalErrorUtils, setCurrentScreen } from '../telemetry';
@@ -16,6 +17,8 @@ installE2eIfBuilt();
 // Before any screen renders, so a crash on the first one is kept for the next launch (T-936 D5).
 const errorUtils = globalErrorUtils();
 if (errorUtils !== undefined) appTelemetry.installCrashes(errorUtils);
+// A crash or a kill mid-recording leaves a file; none survives a launch (T-928 D6, I10).
+sweepPracticeRecordings('launch');
 
 /** Tells the crash handler which screen is showing, and marks the first render (app.start). */
 function TelemetryTracker() {
