@@ -220,6 +220,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-975 part 1: cards', () => {
       expect(
         await sqlState(c, 'SELECT app_visibility_write_card($1::jsonb, true)', [card]),
       ).toBeNull();
+      const fine = JSON.stringify({
+        roleFamilyId: otherFamily,
+        levelBand: 'senior',
+        regionCode: 'US/TX',
+        skillKeys: [],
+      });
+      expect(await sqlState(c, 'SELECT app_visibility_write_card($1::jsonb, true)', [fine])).toBe(
+        '22023',
+      );
       const email = JSON.stringify({
         roleFamilyId: otherFamily,
         levelBand: 'senior',

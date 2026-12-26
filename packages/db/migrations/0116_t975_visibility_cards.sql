@@ -225,7 +225,7 @@ BEGIN
   IF v_visible AND app_visibility_match_count(v_family, v_band, v_region, v_skills, v_modes, v_vis.card_id) + 1 < 10 THEN
     RAISE EXCEPTION 'group too small' USING ERRCODE = 'check_violation';
   END IF;
-  IF NOT v_visible AND (cardinality(v_skills) > 0 OR cardinality(v_modes) > 0) THEN
+  IF NOT v_visible AND (cardinality(v_skills) > 0 OR cardinality(v_modes) > 0 OR position('/' IN coalesce(v_region, '')) > 0) THEN
     RAISE EXCEPTION 'a held card is the coarsest one' USING ERRCODE = 'invalid_parameter_value';
   END IF;
   SELECT coalesce(array_agg(b.company_id), '{}'), coalesce(array_agg(DISTINCT lower(co.domain)) FILTER (WHERE co.domain IS NOT NULL AND co.domain <> ''), '{}')
