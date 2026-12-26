@@ -44,7 +44,7 @@ import {
   type EnrichDeps,
 } from '../enrich/index.js';
 import { gmailHandlers, pollGmail } from '../gmail/index.js';
-import { runHealthPass } from '../registry/index.js';
+import { runCompanyPages, runHealthPass } from '../registry/index.js';
 import { matchProfileHandler, type MatchProfileInput } from '../match/index.js';
 import {
   notifyHandlers,
@@ -428,6 +428,12 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
       ? {
           'discovery.crawl': {
             run: async () => {
+              // T-951: users' careers pages are checked beside the tick; a failure there does not
+              // stop the crawl, and is raised after it so the run still reports it.
+              const pages = runCompanyPages(w.data, discovery.registry, discovery.runtime).then(
+                () => undefined,
+                (err: unknown) => ({ err }),
+              );
               await runDiscovery(w.data, discovery.registry, discovery.runtime, undefined, {
                 ...(discovery.onLeaseLost === undefined
                   ? {}
@@ -436,6 +442,8 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
                   ? {}
                   : { onPauseEvent: discovery.onPauseEvent }),
               });
+              const failed = await pages;
+              if (failed !== undefined) throw failed.err;
             },
           },
           'discovery.registry_health': {

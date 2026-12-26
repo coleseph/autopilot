@@ -133,6 +133,12 @@ export function createClient(opts: ClientOptions) {
       events: (...a: ArgsTuple<R['client.events']>) =>
         callRoute(routes['client.events'], a[0], opts),
     },
+    companyPages: {
+      create: (...a: ArgsTuple<R['companyPages.create']>) =>
+        callRoute(routes['companyPages.create'], a[0], opts),
+      list: (...a: ArgsTuple<R['companyPages.list']>) =>
+        callRoute(routes['companyPages.list'], a[0], opts),
+    },
     contacts: {
       add: (...a: ArgsTuple<R['contacts.add']>) => callRoute(routes['contacts.add'], a[0], opts),
       list: (...a: ArgsTuple<R['contacts.list']>) => callRoute(routes['contacts.list'], a[0], opts),

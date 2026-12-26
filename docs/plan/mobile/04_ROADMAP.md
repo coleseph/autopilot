@@ -698,7 +698,7 @@ Drafts with their sources: approve (behind step-up), reject, get the message, hi
 
 Web sessions and paired devices (this phone marked), revoke one or all others, app lock setting, and support access: grant, scope, duration, revoke and activity log.
 
-**Parity rows:** Settings hub; Security: sessions and devices; Support access.
+**Parity rows:** Settings hub; Security: sessions and devices; Support access; Send approval: status and stop.
 
 **Acceptance**
 

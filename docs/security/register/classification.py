@@ -222,6 +222,13 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("paused_until", "S0", "", "a bot check or robots.txt refusal pauses the board until this time (T-950)"),
     ("paused_reason", "S0", "", "robots_disallowed, bot_check or terms_withdrawn"),
     ("pause_count", "S0", "", "consecutive pauses; doubles the next pause, zero after a clean review")))
+table("company_page_requests", "Discovery", "user", "T-951", "with the account", U(
+    ("company", "S1", "", "company name the user typed"),
+    ("url", "S1", "", "careers page address the user typed; fetched only by a worker, never by the API"),
+    ("state", "S1", "", "pending | added | exists | rejected"),
+    ("reason", "S1", "", "closed list: limit, invalid_url, aggregator, not_a_board, robots, unreachable, no_jobs"),
+    ("decided_at", "S1")),
+    analytics=False, note="T-951: the board it created is a global company_boards row and stays; a worker writes state, reason and decided_at only.")
 table("crawl_host_holds", "Discovery", "global", "T-950", "overwritten; an expired row is ignored", [
     ("host_key", "S0", "", "the host claims must skip"), ("until", "S0"),
     ("reason", "S0", "", "budget_paused, hourly_cap, robots_disallowed or bot_check"),

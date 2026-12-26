@@ -187,6 +187,14 @@ export {
   type SeenPosting,
 } from './discovery.js';
 export {
+  countPendingCompanyPages,
+  decideCompanyPage,
+  insertCompanyPage,
+  listCompanyPages,
+  pendingCompanyPages,
+  type CompanyPageRow,
+} from './company-pages.js';
+export {
   claimLeasedBoards,
   fenceBoard,
   LeaseLost,

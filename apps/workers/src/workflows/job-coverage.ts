@@ -44,6 +44,10 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
   runDrainLoop: { reason: 'the outbox drain loop itself, started by startWorker', owner: 'T-711' },
   runWorkerProcess: { reason: 'the process entry point', owner: 'T-701' },
   runSwitchCommand: { reason: 'ops CLI (pnpm ops:switch), run by a person', owner: 'CO-8' },
+  runCompanyPages: {
+    reason: 'called by the discovery.crawl job body beside runDiscovery, not a job of its own',
+    owner: 'T-951',
+  },
   runDirectorySeed: {
     reason:
       'ops CLI (pnpm ops:seed-directory <file>), run by a person; the import is a one-time file',

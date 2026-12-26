@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'b814302666f68eb50f554a68bb5bd6ef6e113ec066b6d9a89c2763f9af093372';
+export const REGISTER_HASH = 'de8482e7da8658e65cb2986bffb9970fb486f5019096e5f4e9e7ad548d05c8c1';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -232,6 +232,15 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.slug': { cls: 'S0', flags: '' },
   'company_boards.updated_at': { cls: 'S0', flags: '' },
   'company_boards.url': { cls: 'S0', flags: '' },
+  'company_page_requests.company': { cls: 'S1', flags: '' },
+  'company_page_requests.created_at': { cls: 'S1', flags: '' },
+  'company_page_requests.decided_at': { cls: 'S1', flags: '' },
+  'company_page_requests.id': { cls: 'S1', flags: '' },
+  'company_page_requests.reason': { cls: 'S1', flags: '' },
+  'company_page_requests.state': { cls: 'S1', flags: '' },
+  'company_page_requests.updated_at': { cls: 'S1', flags: '' },
+  'company_page_requests.url': { cls: 'S1', flags: '' },
+  'company_page_requests.user_id': { cls: 'S1', flags: '' },
   'consents.created_at': { cls: 'S1', flags: '' },
   'consents.granted': { cls: 'S1', flags: '' },
   'consents.granted_at': { cls: 'S1', flags: '' },

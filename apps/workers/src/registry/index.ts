@@ -124,3 +124,5 @@ export async function runDirectorySeed(
   const summary = await seedFromDirectory(dbRegistryStore(data), text);
   return { ...summary, attribution: DIRECTORY_ATTRIBUTION };
 }
+
+export * from './company-pages.js';
