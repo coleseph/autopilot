@@ -517,6 +517,9 @@ importers:
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+      parse5:
+        specifier: ^8.1.1
+        version: 8.1.1
       pdfjs-dist:
         specifier: 6.5.438
         version: 6.5.438
