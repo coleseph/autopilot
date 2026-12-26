@@ -6,12 +6,13 @@
  * planted files to prove each one fires.
  */
 const STORAGE_MESSAGE =
-  'Only apps/mobile/src/security/ may use storage, clipboard, screen-capture, biometric or device-key modules (T-911 R2, R7). Use its typed wrappers.';
+  'Only apps/mobile/src/security/ may use storage, file picker, clipboard, screen-capture, biometric or device-key modules (T-911 R2, R7). Use its typed wrappers.';
 
 export const MOBILE_GUARDED_MODULES = [
   'expo-secure-store',
   'expo-clipboard',
   'expo-file-system',
+  'expo-document-picker',
   'expo-sqlite',
   '@react-native-async-storage/*',
   'react-native-mmkv',
@@ -44,7 +45,7 @@ export function mobileImportPatterns() {
 // The same modules as a regex over a specifier, for the import() and require() forms that
 // no-restricted-imports does not see.
 const GUARDED_SOURCE =
-  '/^(?:expo-secure-store|expo-clipboard|expo-file-system|expo-sqlite|@react-native-async-storage\\u002F.+|react-native-mmkv|expo-screen-capture|expo-local-authentication|device-key)(?:\\u002F.*)?$|(?:^|\\u002F)modules\\u002Fdevice-key(?:\\u002F.*)?$/u';
+  '/^(?:expo-secure-store|expo-clipboard|expo-file-system|expo-document-picker|expo-sqlite|@react-native-async-storage\\u002F.+|react-native-mmkv|expo-screen-capture|expo-local-authentication|device-key)(?:\\u002F.*)?$|(?:^|\\u002F)modules\\u002Fdevice-key(?:\\u002F.*)?$/u';
 
 /** no-restricted-syntax entries for the web view ban; they hold in security/ too. */
 export const MOBILE_NO_WEBVIEW_SYNTAX = [
@@ -82,6 +83,9 @@ export const MOBILE_GUARDED_SYNTAX = [
 export const MOBILE_SENSITIVE_SCREENS = [
   'apps/mobile/src/app/(app)/self-id/**',
   'apps/mobile/src/app/(app)/answers/**',
+  // Where the screens and their routes are (T-923).
+  'apps/mobile/src/answers/**',
+  'apps/mobile/src/app/(tabs)/more/answers/**',
 ];
 
 export const MOBILE_TEXT_INPUT_PATH = {

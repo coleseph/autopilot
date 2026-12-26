@@ -2,8 +2,18 @@
  * verify and submit (T-405). Submitting always goes through the SubmitGate (T-008): it re-checks
  * the environment, the target and the lane at submit time, and refuses when a challenge is on
  * the page. In One-tap the lane is never `auto`, so the extension never clicks submit.
+ *
+ * Passive checks (T-954, ADR-0034): only when the caller says the system's switch is open AND the
+ * gate agrees does the run go on past a passive check, without touching it. An interactive check
+ * stops the attempt in needs_you at every point: before the gate, just before the click and after
+ * it. Nothing is clicked twice.
  */
-import { detectChallenges, type Challenge } from '../dom/challenges.js';
+import {
+  challengeClassOf,
+  detectChallenges,
+  stoppingChallenges,
+  type Challenge,
+} from '../dom/challenges.js';
 import type { DomSnapshot } from '../dom/snapshot.js';
 import type { BrowserDriver } from '../driver/types.js';
 import type { RefusalReason, SubmitGate } from '../guard/submit-gate.js';
@@ -25,8 +35,9 @@ export interface SubmitSpec extends PageSpec {
   isConfirmation(snap: DomSnapshot): boolean;
 }
 
-export function issuesOf(snap: DomSnapshot, spec: PageSpec): Issue[] {
-  const issues: Issue[] = detectChallenges(snap).map((c) => ({
+export function issuesOf(snap: DomSnapshot, spec: PageSpec, passiveChecksOpen = false): Issue[] {
+  const stopping = stoppingChallenges(detectChallenges(snap), passiveChecksOpen);
+  const issues: Issue[] = stopping.map((c) => ({
     kind: 'challenge' as const,
     detail: c.kind,
   }));
@@ -45,13 +56,22 @@ export function issuesOf(snap: DomSnapshot, spec: PageSpec): Issue[] {
   return issues;
 }
 
-export async function verifyPage(driver: BrowserDriver, spec: PageSpec): Promise<Issue[]> {
-  return issuesOf(await driver.snapshot(), spec);
+export async function verifyPage(
+  driver: BrowserDriver,
+  spec: PageSpec,
+  passiveChecksOpen = false,
+): Promise<Issue[]> {
+  return issuesOf(await driver.snapshot(), spec, passiveChecksOpen);
 }
 
 export interface SubmitRequestInput {
   readonly applicationId: string;
   readonly traceId: string;
+  /**
+   * The run may go on past a passive check (T-959 sets it from the system's switch). The gate
+   * still decides on its own; both must say yes. Absent or false: every check stops the run.
+   */
+  readonly passiveChecksOpen?: boolean;
 }
 
 export type SubmitResult =
@@ -76,27 +96,39 @@ export async function submitForm(
   spec: SubmitSpec,
   req: SubmitRequestInput,
 ): Promise<SubmitResult> {
-  const snap = await advanceToLastStep(driver, spec);
+  const asked = req.passiveChecksOpen === true;
+  const snap = await advanceToLastStep(driver, spec, 10, asked);
   const challenges = detectChallenges(snap);
+  const cls = challengeClassOf(challenges);
   // The gate sees every attempt, including ones with a challenge, so the refusal is logged.
   const decision = await gate.check({
     applicationId: req.applicationId,
     traceId: req.traceId,
     targetUrl: snap.url,
     challengePresent: challenges.length > 0,
+    ...(cls === null ? {} : { challengeClass: cls }),
   });
-  if (challenges.length > 0)
-    return { status: 'needs_you', reason: 'challenge', challenges, afterSubmit: false };
+  // Passive checks are left alone only when the caller asked and the gate let this one through.
+  const open = asked && decision.allowed;
+  const stopping = stoppingChallenges(challenges, open);
+  if (stopping.length > 0)
+    return { status: 'needs_you', reason: 'challenge', challenges: stopping, afterSubmit: false };
   if (!decision.allowed)
     return { status: 'refused', reason: decision.reason, detail: decision.detail };
-  const blocking = issuesOf(snap, spec).filter((i) => i.kind !== 'page_error');
+  const blocking = issuesOf(snap, spec, open).filter((i) => i.kind !== 'page_error');
   if (blocking.length) return { status: 'not_ready', issues: blocking };
   const button = spec.submitButton(snap);
   if (button === null)
     return { status: 'not_ready', issues: [{ kind: 'page_error', detail: 'no submit button' }] };
+  if (cls !== null) {
+    // A passive check can turn into a widget while the gate decided: look once more, act on nothing.
+    const turned = stoppingChallenges(detectChallenges(await driver.snapshot()), open);
+    if (turned.length > 0)
+      return { status: 'needs_you', reason: 'challenge', challenges: turned, afterSubmit: false };
+  }
   await driver.click(button);
   const after = await driver.snapshot();
-  const afterChallenges = detectChallenges(after);
+  const afterChallenges = stoppingChallenges(detectChallenges(after), open);
   if (afterChallenges.length)
     return {
       status: 'needs_you',
@@ -106,5 +138,5 @@ export async function submitForm(
     };
   if (spec.isConfirmation(after))
     return { status: 'submitted', mode: decision.mode, policyVersion: decision.policyVersion };
-  return { status: 'rejected', issues: issuesOf(after, spec) };
+  return { status: 'rejected', issues: issuesOf(after, spec, open) };
 }

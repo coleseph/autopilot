@@ -161,6 +161,13 @@ afterEach(() => {
 
 const treeJson = () => textOf(screen.root as unknown as HostNode);
 
+async function revealed() {
+  revealNeedsStepUp();
+  await openReveal();
+  await userEvent.press(await screen.findByText('Show Veteran status'));
+  await screen.findByText(S3_VALUE);
+}
+
 describe('T-920 AC 1: no S3 value until Show is tapped', () => {
   it('T-920 AC 1: the sheet response has no hidden value, and the screen holds none and reads none', async () => {
     // The raw response the API sends for a hidden row is a label and an intent key, nothing else.
@@ -209,13 +216,6 @@ describe('T-920 AC 1: no S3 value until Show is tapped', () => {
 });
 
 describe('T-920 AC 2: copy, clear and capture rules apply to every S3 field', () => {
-  async function revealed() {
-    revealNeedsStepUp();
-    await openReveal();
-    await userEvent.press(await screen.findByText('Show Veteran status'));
-    await screen.findByText(S3_VALUE);
-  }
-
   it('T-920 AC 2: the shown value blocks capture, copies only through the one clipboard and re-masks on a screenshot', async () => {
     expect(mockCapture.prevented.size).toBe(0);
     await revealed();
@@ -223,8 +223,9 @@ describe('T-920 AC 2: copy, clear and capture rules apply to every S3 field', ()
     await userEvent.press(screen.getByRole('button', { name: 'Copy' }));
     expect(mockCopy).toHaveBeenCalledWith(S3_VALUE);
     await act(() => mockCapture.screenshot?.());
+    // The value is gone from the screen too (not only masked): the Show button is back.
     expect(screen.queryByText(S3_VALUE)).toBeNull();
-    expect(screen.getByText('Screenshot taken. The value was hidden again.')).toBeTruthy();
+    expect(screen.getByText('Show Veteran status')).toBeTruthy();
   });
 
   it('T-920 AC 2: the value is dropped after two minutes and when the app leaves the foreground', async () => {
@@ -262,6 +263,22 @@ describe('T-920 AC 2: copy, clear and capture rules apply to every S3 field', ()
     await openSheet();
     await userEvent.press(await screen.findByText('Copy Full name'));
     expect(await screen.findByText('Could not copy.')).toBeTruthy();
+  });
+});
+
+describe('T-920 AC 2: a hidden value is gone', () => {
+  it('T-920 AC 2: hiding the value, or a screenshot, drops it, and showing it again asks for a new step-up', async () => {
+    await revealed();
+    expect(mockApi.reveal).toHaveBeenCalledTimes(2);
+    await userEvent.press(screen.getByRole('button', { name: 'Hide' }));
+    expect(treeJson()).not.toContain(S3_VALUE);
+    expect(screen.getByText('Show Veteran status')).toBeTruthy();
+    await userEvent.press(screen.getByText('Show Veteran status'));
+    expect(await screen.findByText(S3_VALUE)).toBeTruthy();
+    expect(mockApi.reveal).toHaveBeenCalledTimes(4);
+    await act(() => mockCapture.screenshot?.());
+    expect(treeJson()).not.toContain(S3_VALUE);
+    expect(screen.getByText('Show Veteran status')).toBeTruthy();
   });
 });
 

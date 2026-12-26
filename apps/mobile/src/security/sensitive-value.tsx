@@ -6,8 +6,9 @@
  * re-masks it. An S3 value can be copied only while revealed.
  */
 import { usePreventScreenCapture, useScreenshotListener } from 'expo-screen-capture';
-import { useEffect, useId, useState } from 'react';
-import { AppState, Pressable, Text, View } from 'react-native';
+import { useEffect, useId, useRef, useState } from 'react';
+import { AppState, Pressable, View } from 'react-native';
+import { Text } from '../ui/text';
 import { sensitiveClipboard } from './clipboard';
 
 export const REMASK_MS = 120_000;
@@ -20,16 +21,24 @@ export interface SensitiveValueProps {
   readonly level: 'S2' | 'S3';
   /** Shows a Copy button: always for S2, only while revealed for S3. */
   readonly copyable?: boolean;
-  /**
-   * Starts revealed, for a value the person has just asked for and passed a step-up to see (T-920).
-   * Every later rule is the same: it masks after REMASK_MS, when the app leaves the foreground and
-   * on a screenshot.
-   */
+  /** Starts revealed, for a value the person has just asked for (after a step-up). */
   readonly startRevealed?: boolean;
+  /** Called every time the value goes back to hidden, so the screen can drop its copy of it. */
+  readonly onHide?: () => void;
 }
 
-function useRevealed(initial: boolean): readonly [boolean, (on: boolean) => void] {
+function useRevealed(
+  initial: boolean,
+  onHide: (() => void) | undefined,
+): readonly [boolean, (on: boolean) => void] {
   const [revealed, setRevealed] = useState(initial);
+  const was = useRef(initial);
+  const hide = useRef(onHide);
+  hide.current = onHide;
+  useEffect(() => {
+    if (was.current && !revealed) hide.current?.();
+    was.current = revealed;
+  }, [revealed]);
   useEffect(() => {
     if (!revealed) return;
     const timer = setTimeout(() => {
@@ -56,8 +65,9 @@ export function SensitiveValue({
   level,
   copyable = false,
   startRevealed = false,
+  onHide,
 }: SensitiveValueProps) {
-  const [revealed, setRevealed] = useRevealed(startRevealed);
+  const [revealed, setRevealed] = useRevealed(startRevealed, onHide);
   const [notice, setNotice] = useState<string | null>(null);
   // A key per instance, so one value leaving the screen never lifts another's block.
   usePreventScreenCapture(`sensitive-value-${useId()}`);
@@ -80,7 +90,7 @@ export function SensitiveValue({
 
   return (
     <View>
-      <Text>{label}</Text>
+      <Text bold>{label}</Text>
       <Text accessibilityLabel={revealed ? undefined : `${label}, hidden`}>
         {revealed ? value : MASK}
       </Text>
@@ -90,11 +100,15 @@ export function SensitiveValue({
           setRevealed(!revealed);
         }}
       >
-        <Text>{revealed ? 'Hide' : 'Reveal'}</Text>
+        <Text color="primary" bold>
+          {revealed ? 'Hide' : 'Reveal'}
+        </Text>
       </Pressable>
       {canCopy ? (
         <Pressable accessibilityRole="button" onPress={copy}>
-          <Text>Copy</Text>
+          <Text color="primary" bold>
+            Copy
+          </Text>
         </Pressable>
       ) : null}
       {notice !== null ? <Text accessibilityLiveRegion="polite">{notice}</Text> : null}

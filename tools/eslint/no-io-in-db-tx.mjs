@@ -7,7 +7,7 @@
  * Lexical only: callees in other functions are covered at runtime by
  * assertNotInDbTx() in I/O helpers, and by review.
  */
-const TX_FUNCTIONS = new Set(['withUserTx', 'withSystemTx']);
+const TX_FUNCTIONS = new Set(['withUserTx', 'withSystemTx', 'withEmployerTx']);
 const IO_CALLS = new Set(['fetch']);
 const IO_MEMBERS = new Map([
   ['http', new Set(['request', 'get'])],

@@ -130,9 +130,12 @@ export async function loadQueueCandidates(
       FROM matches m
       JOIN jobs j ON j.id = m.job_id
       WHERE m.user_id = ${userId} AND m.profile_id = ${profileId} AND m.status = 'scored'
-        AND m.score IS NOT NULL AND j.closed_at IS NULL ${afterClause}
+        AND m.score IS NOT NULL AND j.closed_at IS NULL AND j.duplicate_of IS NULL ${afterClause}
+        -- T-952: an application on any copy of the role hides the role.
         AND NOT EXISTS (SELECT 1 FROM applications a2
-                        WHERE a2.user_id = ${userId} AND a2.job_id = m.job_id)
+                        WHERE a2.user_id = ${userId}
+                          AND (a2.job_id = m.job_id
+                               OR a2.job_id IN (SELECT d.id FROM jobs d WHERE d.duplicate_of = m.job_id)))
         AND NOT EXISTS (SELECT 1 FROM posting_reports r
                         WHERE r.user_id = ${userId} AND r.job_id = m.job_id)
         AND ${notAutoFlagged('j')}
@@ -274,7 +277,10 @@ export async function applicationForMatch(
     : { id: r.id, lane: r.lane === null ? null : LaneSchema.parse(r.lane) };
 }
 
-/** True when the user already has an application for this job from any profile (one per posting). */
+/**
+ * True when the user already has an application for this job from any profile (one per posting).
+ * The accept route uses `hasApplicationForRole` (T-952), which also counts the job's other copies.
+ */
 export async function hasApplicationForJob(
   tx: Tx,
   userId: string,

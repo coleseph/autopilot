@@ -4,7 +4,7 @@
  * step-up. The value lives in this screen's state alone: not in the query cache, a route, storage
  * or a log. It is shown through SensitiveValue (T-911 R5 to R7), so screenshots are blocked while
  * it is on screen and Copy goes to the one clipboard that clears itself, and the screen drops it
- * after two minutes and whenever the app leaves the foreground.
+ * after two minutes, whenever the app leaves the foreground and whenever the person hides it.
  */
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
@@ -71,6 +71,7 @@ function useRevealed(
   readonly value: string | null;
   readonly problem: string | null;
   readonly show: () => void;
+  readonly drop: () => void;
   readonly write: Write<undefined, { readonly value: string } | typeof NOT_MANUAL>;
 } {
   const stepUp = useStepUp();
@@ -118,7 +119,10 @@ function useRevealed(
       else setValue(out.value.value);
     });
   };
-  return { value, problem, show, write };
+  const drop = () => {
+    setValue(null);
+  };
+  return { value, problem, show, drop, write };
 }
 
 function Loaded({
@@ -128,7 +132,7 @@ function Loaded({
   onBack,
 }: RevealProps & { readonly applicationId: string; readonly fieldId: string }) {
   const q = useQuery(sheetKey(applicationId), (call) => loadCopySheet(call, applicationId));
-  const { value, problem, show, write } = useRevealed(applicationId, fieldId, path);
+  const { value, problem, show, drop, write } = useRevealed(applicationId, fieldId, path);
   const s = q.state;
   const back = { onBack, backLabel: c.backToSheet };
   if (s.status === 'loading') return <StateView kind="loading" />;
@@ -162,7 +166,14 @@ function Loaded({
             {showLabel(row.label)}
           </Button>
         ) : (
-          <SensitiveValue label={row.label} value={value} level="S3" copyable startRevealed />
+          <SensitiveValue
+            label={row.label}
+            value={value}
+            level="S3"
+            copyable
+            startRevealed
+            onHide={drop}
+          />
         )}
         {problem === null ? null : <Text accessibilityRole="alert">{problem}</Text>}
         <WriteNote state={write.state} />

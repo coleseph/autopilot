@@ -18,15 +18,16 @@ const TARGET = {
   uploadHeaders: { 'content-type': 'application/pdf' },
 };
 
+const PROMISED = 120_000;
 const GOOD: RawPick = {
   uri: 'content://picker/doc/1',
   name: 'My Resume (final).PDF',
-  size: 120_000,
+  size: PROMISED,
   mimeType: 'application/pdf',
 };
 
 /** A flat in-memory transient directory and a scripted upload task. */
-function rig(statuses: readonly (number | 'throw')[] = [200]) {
+function rig(statuses: readonly (number | 'throw')[] = [200], realSize: number = GOOD.size ?? 0) {
   const files = new Set<string>();
   const copies: string[] = [];
   const sent: { url: string; headers: Record<string, string> }[] = [];
@@ -40,6 +41,7 @@ function rig(statuses: readonly (number | 'throw')[] = [200]) {
       copies.push(name);
       return Promise.resolve();
     },
+    sizeOf: () => realSize,
     createTask: (target, _uri, onProgress) => {
       const step = statuses[Math.min(attempt, statuses.length - 1)];
       attempt += 1;
@@ -158,5 +160,15 @@ describe('resume import: the picked file (T-922)', () => {
     expect(r.sent).toHaveLength(2);
     expect(seen).toEqual([50, 50]);
     expect([...r.files]).toEqual([]);
+  });
+
+  it('T-922 AC 1: a copy whose real size differs from the promised one is deleted and never sent', async () => {
+    for (const real of [PROMISED + 1, PROMISED - 1, RESUME_MAX_BYTES + 1, 0]) {
+      const r = rig([200], real);
+      await expect(resumePut(picked(), r.deps, () => undefined)(TARGET)).resolves.toBe(false);
+      expect(r.sent).toEqual([]);
+      expect(r.copies).toHaveLength(1);
+      expect([...r.files]).toEqual([]);
+    }
   });
 });

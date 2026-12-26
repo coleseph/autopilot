@@ -33,7 +33,26 @@ export const DEFINER_GATES = [
   'app.account_flags',
   'app.posting_clear',
   'app.push_token_claim',
+  // T-965: the employer identity. Every candidate definer pins both, so none of them can see an
+  // employer row through the migrator policies of migration 0101.
+  'app.employer_user_id',
+  'app.employer_org_id',
 ] as const;
+
+/**
+ * T-965: the candidate identity and scope settings. Every employer definer pins these (and every
+ * gate above except its own two), so an employer function never acts on a candidate's behalf.
+ */
+export const CANDIDATE_GUCS = [
+  'app.user_id',
+  'app.system_scope',
+  'app.staff_id',
+  'app.state_transition',
+  'app.trace_id',
+] as const;
+
+const EMPLOYER_GUCS: readonly string[] = ['app.employer_user_id', 'app.employer_org_id'];
+const isEmployerFunction = (fn: string) => /^(employer_|app_current_employer_org\()/.test(fn);
 
 /**
  * Functions that own a gate set it on purpose and so cannot pin it: the support functions (T-512)
@@ -45,6 +64,7 @@ const SUPPORT_GATES: readonly string[] = [
   'app.support_check',
 ];
 export function gatesOwnedBy(fn: string): readonly string[] {
+  if (isEmployerFunction(fn)) return EMPLOYER_GUCS;
   return /^(support_|app_support_authorize\()/.test(fn) ? SUPPORT_GATES : [];
 }
 
@@ -88,6 +108,30 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       ).map((g) => `${r.fn}: ${g}`),
     );
     expect(missing).toEqual([]);
+  });
+
+  it('T-965: every employer definer pins every candidate setting, and only employer functions read the employer ones', async () => {
+    const res = await pool.query<{ fn: string; config: string[] | null }>(
+      `SELECT p.oid::regprocedure::text AS fn, p.proconfig AS config
+         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.prosecdef`,
+    );
+    const employer = res.rows.filter((r) => isEmployerFunction(r.fn));
+    expect(employer.map((r) => r.fn).sort()).toEqual([
+      'app_current_employer_org()',
+      'employer_accept_invitation(bytea,text)',
+      'employer_create_org(text,text)',
+      'employer_membership_role(uuid)',
+      'employer_orgs_of()',
+      'employer_read_shared(text,uuid,text)',
+      'employer_record_audit(text,text,text,text)',
+    ]);
+    const missing = employer.flatMap((r) =>
+      CANDIDATE_GUCS.filter((g) => !(r.config ?? []).includes(`${g}=`)).map((g) => `${r.fn}: ${g}`),
+    );
+    expect(missing).toEqual([]);
+    for (const r of employer)
+      expect(r.config ?? [], r.fn).toContain('search_path=pg_catalog, public');
   });
 
   it('functions that open a gate are VOLATILE', async () => {
