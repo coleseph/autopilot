@@ -104,6 +104,35 @@ describe('SensitiveValue (T-911 R5, R6, R7)', () => {
   });
 });
 
+describe('SensitiveValue for a value just asked for (T-923)', () => {
+  it('can start revealed, and tells the screen each time it hides again (T-923)', async () => {
+    jest.useFakeTimers();
+    const onHide = jest.fn();
+    await render(
+      <SensitiveValue label="SSN" value={SSN} level="S3" startRevealed onHide={onHide} />,
+    );
+    expect(screen.getByText(SSN)).toBeTruthy();
+    expect(onHide).not.toHaveBeenCalled();
+    await act(() => {
+      jest.advanceTimersByTime(REMASK_MS);
+    });
+    expect(screen.queryByText(SSN)).toBeNull();
+    expect(onHide).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a hide on background and on a tap of Hide (T-923)', async () => {
+    const onHide = jest.fn();
+    await render(
+      <SensitiveValue label="SSN" value={SSN} level="S3" startRevealed onHide={onHide} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Hide' }));
+    expect(onHide).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Reveal' }));
+    await appGoes('background');
+    expect(onHide).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('SensitiveInput (T-911 R11)', () => {
   it('keeps keyboard learning and autofill off, even against a cast prop', async () => {
     const sneaky = { autoCorrect: true, autoComplete: 'name' } as object;

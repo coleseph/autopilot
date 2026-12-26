@@ -31,6 +31,8 @@ async function lint(code: string, filePath: string): Promise<string[]> {
 const SCREEN = 'apps/mobile/src/app/planted.tsx';
 const SELF_ID = 'apps/mobile/src/app/(app)/self-id/planted.tsx';
 const ANSWERS = 'apps/mobile/src/app/(app)/answers/planted.tsx';
+const ANSWERS_SCREENS = 'apps/mobile/src/answers/planted.tsx';
+const ANSWERS_ROUTE = 'apps/mobile/src/app/(tabs)/more/answers/planted.tsx';
 const SECURITY = 'apps/mobile/src/security/planted.ts';
 
 const GUARDED = [
@@ -88,7 +90,7 @@ describe('T-911 section 5: phone storage and clipboard lint rule', () => {
 
   it('refuses a bare TextInput on the self-ID and answers screens only', async () => {
     const code = "import { TextInput } from 'react-native';\nexport const used = [TextInput];\n";
-    for (const file of [SELF_ID, ANSWERS]) {
+    for (const file of [SELF_ID, ANSWERS, ANSWERS_SCREENS, ANSWERS_ROUTE]) {
       expect((await lint(code, file)).some((m) => m.startsWith('no-restricted-imports'))).toBe(
         true,
       );

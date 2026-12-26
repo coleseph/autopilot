@@ -1,0 +1,5 @@
+{
+  "feature": "Profile targets and preferences",
+  "screen": "apps/mobile/src/profiles/preferences-screen.tsx",
+  "test": "apps/mobile/src/profiles/preferences.test.tsx"
+}
