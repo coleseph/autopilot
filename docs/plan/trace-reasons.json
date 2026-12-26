@@ -120,5 +120,25 @@
     "kind": "later-part",
     "reason": "T-959 lands in parts (part 1 is the switch, the pilot record and the route reader); the minimum-sample rule is the health monitor in part 2, whose test names this criterion and replaces this entry",
     "until": "2027-01-02"
+  },
+  "T-961 AC 2": {
+    "kind": "later-part",
+    "reason": "T-961 builds in four parts after its design; part 4 (counts and the benchmark) names this criterion in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-961 AC 3": {
+    "kind": "later-part",
+    "reason": "T-961 builds in four parts after its design; part 2 (search rows and closure refresh) names this criterion in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-961 AC 4": {
+    "kind": "later-part",
+    "reason": "T-961 builds in four parts after its design; part 3 (query and API, stable paging) names this criterion in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-961 AC 5": {
+    "kind": "later-part",
+    "reason": "T-961 builds in four parts after its design; part 4 (the escaping table across the consumers) names this criterion in a test title and removes this entry",
+    "until": "2026-12-31"
   }
 }

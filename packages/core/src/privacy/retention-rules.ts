@@ -169,6 +169,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'closed_at', duration: { amount: 2, unit: 'years' } },
   },
   {
+    table: 'job_roles',
+    register: 'kept; a merged role stays and points at its survivor',
+    rule: { kind: 'keep', reason: 'global reference data; a merged role keeps old links working' },
+  },
+  {
+    table: 'job_role_events',
+    register: 'kept as long as the role',
+    rule: { kind: 'keep', reason: 'append-only role history, no user data' },
+  },
+  {
     table: 'job_locations',
     register: 'with the job',
     rule: { kind: 'with_parent', parent: 'jobs' },

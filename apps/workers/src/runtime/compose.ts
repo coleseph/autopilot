@@ -32,7 +32,7 @@ import {
   type ReviewBroker,
   type ScheduleSummary,
 } from '../breakglass/index.js';
-import { runDedupePass, runScamPass } from '../dedupe/index.js';
+import { runDedupePass, runRoleBackfill, runScamPass } from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
 import { runAuditExport, runAuditExportReconcile, type AuditExportDeps } from '../audit/export.js';
 import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
@@ -449,6 +449,8 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'discovery.dedupe': {
             run: async () => {
               await runDedupePass(w.data);
+              // T-961: roles for every job that has none, after the pass and under its locks.
+              await runRoleBackfill(w.data);
             },
           },
           'discovery.scam_score': {

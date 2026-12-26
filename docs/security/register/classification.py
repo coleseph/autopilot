@@ -236,6 +236,8 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("description_hash", "S0"), ("enrich_status", "S0"), ("enrich_attempts", "S0"),
     ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0"), ("enrich_level", "S0"), ("enrich_batch_id", "S0"),
     ("duplicate_of", "S0", "", "canonical job this posting repeats (T-307)"), ("repost_count", "S0"),
+    ("role_id", "S0", "", "the role (copy group) this posting belongs to (T-961)"),
+    ("source_tier", "S0", "", "employer_posted, employer_claimed, company_site or job_board; derived, never typed in (T-961)"),
     ("ghost_reasons", "S0", "", "named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts"),
     ("listing_hash", "S0", "", "hash of the list entry behind the stored detail (T-714)"),
     ("scam_scored_hash", "S0", "", "content hash the scam score was last computed for (CO-16 part 2)")))
@@ -694,6 +696,16 @@ table("shared_test_copies", "Employer", "system", "T-965", "none (no rows outsid
     ("id", "S0"), ("org_id", "S1"), ("share_state", "S1", "", "shared | revoked"),
     ("payload", "S1", "F", "stand-in for a candidate-shared copy"), ("created_at", "S0"), ("updated_at", "S0")],
     rls=True, note="Stand-in shared table (D9). No role holds a grant; read only through employer_read_shared. T-969 replaces it.")
+table("job_roles", "Discovery", "global", "T-961", "kept; a merged role stays and points at its survivor", G(
+    ("open", "S0", "", "open while a copy in the top tier is open"), ("primary_job_id", "S0", "", "the copy search shows"),
+    ("merged_into", "S0", "", "the surviving role; never a chain"), ("split_from", "S0", "", "the role a copy left")),
+    note="One row per copy group: a stable id that survives merges and a change of root (T-961).")
+table("job_role_events", "Discovery", "global", "T-961", "kept as long as the role", [
+    ("id", "S0", "", "uuid v7"), ("role_id", "S0"),
+    ("kind", "S0", "", "created | merged | split | primary_changed | closed | reopened"),
+    ("other_role_id", "S0"), ("other_job_id", "S0"), ("reason", "S0", "", "a closed code, never posting text"),
+    ("trace_id", "S1"), ("occurred_at", "S0")],
+    note="History of merges, splits and primary changes (T-961). Append-only.")
 table("send_routes", "Platform", "system", "T-959", "kept", [
     ("ats", "S0"), ("route", "S0"), ("audience", "S0", "", "nobody | owner | everyone"), ("passive_checks", "S0"),
     ("closed_reason", "S0"), ("closed_at", "S0", "", "runs and reviews before it do not count toward re-opening"),
