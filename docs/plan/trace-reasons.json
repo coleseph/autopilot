@@ -66,11 +66,6 @@
     "reason": "T-910 lands in parts (part 1 is #612, the lost refresh response); the part that proves this criterion names it in a test title and replaces this entry",
     "until": "2026-12-31"
   },
-  "T-921 AC 1": {
-    "kind": "later-part",
-    "reason": "T-921 is built in four parts after its design; the part that builds the form or guard this criterion is about names it in a test title and removes this entry",
-    "until": "2026-12-31"
-  },
   "T-935 AC 1": {
     "kind": "later-part",
     "reason": "T-935 lands in parts (part 1 is the pure logic: kinds, permission plan, badge); the part that proves this criterion names it in a test title and replaces this entry",
@@ -125,5 +120,15 @@
     "kind": "later-part",
     "reason": "T-955 builds in parts after its design (S1); the part that proves it names it in a test title and removes this entry",
     "until": "2026-12-31"
+  },
+  "T-956 AC 3": {
+    "kind": "later-part",
+    "reason": "Part 2 adds the wait edge and the daily re-placement job; this PR is the pure policy only",
+    "until": "2027-01-01"
+  },
+  "T-956 AC 4": {
+    "kind": "later-part",
+    "reason": "Part 3 adds question_answers and the ask-once key; this PR only places new or unconfirmed questions as ask",
+    "until": "2027-01-01"
   }
 }
