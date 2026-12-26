@@ -110,6 +110,8 @@ const hits: Hit[] = [];
 /** The fake API's send approval (T-955 part 3): the extension may read it and stop it. */
 let sendingOn = true;
 let filesOrigin = '';
+/** Holds the resume download, so a test can act while the fill is still running. */
+let fileDelayMs = 0;
 let embedder: Server;
 let embedOrigin = '';
 let embedRaw = '';
@@ -139,11 +141,13 @@ beforeAll(async () => {
   const f = await listen((req, _body, res) => {
     hits.push({ method: req.method ?? '', path: req.url ?? '', auth: undefined, body: null });
     if (req.url?.startsWith(`/resume/${FILE_ID}`) === true) {
-      res.writeHead(200, {
-        'content-type': 'application/pdf',
-        'content-length': String(RESUME.length),
-      });
-      res.end(Buffer.from(RESUME));
+      setTimeout(() => {
+        res.writeHead(200, {
+          'content-type': 'application/pdf',
+          'content-length': String(RESUME.length),
+        });
+        res.end(Buffer.from(RESUME));
+      }, fileDelayMs);
       return;
     }
     res.writeHead(404).end();
@@ -329,6 +333,7 @@ afterEach(async () => {
 
 beforeEach(() => {
   hits.length = 0;
+  fileDelayMs = 0;
   fixtures.store.clear();
 });
 
@@ -412,6 +417,8 @@ describe('unpacked extension on the fixtures (T-408)', () => {
       return f === undefined ? null : { name: f.name, size: f.size, type: f.type };
     });
     expect(attached).toEqual({ name: 'resume.pdf', size: RESUME.length, type: 'application/pdf' });
+    // The fill is done once its overlay is drawn (the system journey's step 6 waits for this).
+    await page.locator('#autopilot-fill-overlay').waitFor({ state: 'attached' });
 
     // AC 1: the extension filled and stopped. Nothing reached the fixture, no outcome was sent.
     await page.waitForTimeout(1000);
@@ -430,6 +437,33 @@ describe('unpacked extension on the fixtures (T-408)', () => {
     expect(sub?.outcome).toBe('accepted');
     expect(sub?.values.first_name).toBe('Ada');
     expect(sub?.files.resume?.size).toBe(RESUME.length);
+    await page.close();
+  });
+});
+
+describe('a submit while the fill is still running (T-814: system journey step 6 flake)', () => {
+  it('reports the user’s submit made before the fill finished', async () => {
+    await setAutoFill(true);
+    // The resume download is held, so the text fields are filled while the fill is still running.
+    fileDelayMs = 3000;
+    const page = await ctx.newPage();
+    await page.goto(fixtures.applyUrl('greenhouse', 'minimal'));
+    await page.waitForFunction(
+      () => document.querySelector<HTMLInputElement>('input[name="email"]')?.value,
+    );
+    expect(hitsOf(/outcome/)).toEqual([]);
+    // The overlay comes only when the whole plan has run: the system journey waits for it.
+    expect(await page.locator('#autopilot-fill-overlay').count()).toBe(0);
+    // The user attaches a resume of their own and submits before the extension's download is in.
+    await page.locator('input[type="file"][name="resume"]').setInputFiles({
+      name: 'mine.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(RESUME),
+    });
+    await page.locator('form button[type="submit"], form input[type="submit"]').first().click();
+    await waitFor(() => hitsOf(/outcome/).length > 0, 'outcome');
+    expect(hitsOf(/outcome/)[0]?.body).toMatchObject({ outcome: 'submitted' });
+    expect(fixtures.store.list({ variantId: 'minimal' })[0]?.outcome).toBe('accepted');
     await page.close();
   });
 });
