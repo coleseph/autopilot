@@ -47,7 +47,8 @@ export async function laneBacklog(tx: Tx, now?: Date | null): Promise<LaneBacklo
     WITH t AS (
       SELECT crawl_lane AS lane,
         CASE WHEN due_at IS NOT NULL THEN due_at
-             ELSE coalesce(last_checked_at, '-infinity'::timestamptz) + make_interval(secs =>
+             WHEN last_checked_at IS NULL THEN least(created_at, ${at})
+             ELSE last_checked_at + make_interval(secs =>
                     least(${BOARD_REFRESH_SECONDS} * power(2, least(failure_count, 16)),
                           ${BOARD_BACKOFF_MAX_SECONDS})) END AS due
       FROM company_boards

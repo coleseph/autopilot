@@ -19,7 +19,7 @@ import {
   type CrawlLane,
   type SourceConnector,
 } from '@autopilot/sources';
-import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it as vitestIt, vi } from 'vitest';
 import { currentOrigin } from '@autopilot/observability';
 import { originIt } from '@autopilot/observability/testing';
 import { runLanes, type LaneEvent } from './lane-loop.js';
@@ -76,6 +76,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane loops (real Postgres)', 
     budgetDown?: boolean;
     lanes?: readonly CrawlLane[];
     deadlineSeconds?: number;
+    /** Leave the clock out, so the loops run on the real one (the default in production). */
+    systemClock?: boolean;
+    /** Run the backlog gauge loop (off by default: its minute timer would only add noise). */
+    gauge?: boolean;
   }
   function start(sim: SimClock, opts: Opts = {}) {
     const events: LaneEvent[] = [];
@@ -115,9 +119,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane loops (real Postgres)', 
       registry: new ConnectorRegistry([connector]),
       runtimeFor: () => runtime,
       worker: 'lane-test',
-      clock: sim.lane,
+      ...(opts.systemClock === true ? {} : { clock: sim.lane }),
       signal: abort.signal,
-      gaugeEveryMs: 0,
+      ...(opts.gauge === true ? {} : { gaugeEveryMs: 0 }),
       ...(opts.lanes === undefined ? {} : { lanes: opts.lanes }),
       ...(opts.deadlineSeconds === undefined
         ? {}
@@ -146,7 +150,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane loops (real Postgres)', 
       },
       stop: async () => {
         abort.abort();
-        await sim.run(() => finished, 3_600_000);
+        if (opts.systemClock !== true) await sim.run(() => finished, 3_600_000);
         await run;
       },
     };
@@ -186,6 +190,29 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane loops (real Postgres)', 
     await new Promise((r) => setTimeout(r, 200));
     expect(got.length).toBeGreaterThanOrEqual(2);
     await listener?.close();
+  });
+
+  it('T-950 runs on the system clock when none is given: a due board is refreshed and abort stops the loops', async () => {
+    await tdb.pool.query(
+      "INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 'real-time')",
+    );
+    const lane = start(new SimClock(T0), {
+      lanes: ['ats_feed'],
+      systemClock: true,
+      gauge: true,
+    });
+    await vi.waitFor(
+      () => {
+        expect(lane.events.some((e) => e.kind === 'refresh')).toBe(true);
+      },
+      { timeout: 20_000 },
+    );
+    await lane.stop();
+    expect(await board()).toMatchObject({ leased_by: null, health: 'ok' });
+    // The gauge loop sampled the lane's backlog once at the start, while the board was still due.
+    expect(lane.events.find((e) => e.kind === 'backlog')).toMatchObject({
+      backlog: { lane: 'ats_feed' },
+    });
   });
 
   it('T-950 ends a refresh at its lane deadline with a failed outcome and the usual backoff', async () => {
