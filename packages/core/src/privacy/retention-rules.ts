@@ -494,6 +494,25 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'per-day exported counts for the reconciliation; no user data' },
   },
   {
+    table: 'submission_terms_confirmations',
+    register: 'kept (proof of what allowed a send)',
+    rule: { kind: 'keep', reason: 'proof of which confirmation allowed a send; no user data' },
+  },
+  {
+    table: 'terms_page_snapshots',
+    register: 'newest 12 per page',
+    rule: {
+      kind: 'keep',
+      reason:
+        'the weekly watcher keeps the newest 12 fetches of each terms page; public text, no user data',
+    },
+  },
+  {
+    table: 'terms_review_tasks',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'a record of each re-read; no user data' },
+  },
+  {
     table: 'llm_batches',
     register: '30 days',
     rule: { kind: 'age', column: 'created_at', duration: { amount: 30, unit: 'days' } },

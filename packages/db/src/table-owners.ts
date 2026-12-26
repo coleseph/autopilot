@@ -180,12 +180,15 @@ export const TABLE_OWNERS: Readonly<
   staff_users: { side: 'system', why: 'Platform: platform-internal (T-512)' },
   story_bank: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-601)' },
   stripe_webhook_events: { side: 'system', why: 'Platform: platform-internal (T-508)' },
+  submission_terms_confirmations: { side: 'system', why: 'Platform: platform-internal (T-953)' },
   subscriptions: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-508)' },
   support_access_grants: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-512)' },
   system_checks: {
     side: 'candidate',
     why: 'Platform: reference data the candidate product reads (T-602)',
   },
+  terms_page_snapshots: { side: 'system', why: 'Platform: platform-internal (T-953)' },
+  terms_review_tasks: { side: 'system', why: 'Platform: platform-internal (T-953)' },
   title_catalog: {
     side: 'candidate',
     why: 'Catalog: reference data the candidate product reads (T-201)',

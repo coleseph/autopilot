@@ -110,12 +110,12 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TB2 | User's browser or extension -> API (all input untrusted) | 16 |
 | TB3 | Extension content script <-> third-party ATS page DOM | 5 |
 | TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 17 |
-| TB5 | Workers -> third-party websites and APIs (untrusted HTML/JSON in) | 11 |
+| TB5 | Workers -> third-party websites and APIs (untrusted HTML/JSON in) | 12 |
 | TB6 | Gateway -> Anthropic / Voyage / speech-to-text (data leaves us; injection comes back) | 10 |
 | TB7 | Inbox worker <-> Gmail API and Google Pub/Sub | 5 |
 | TB8 | Webhooks in: Stripe, auth provider, Google Pub/Sub -> API | 3 |
 | TB9 | GitHub Actions -> AWS (OIDC deploy role) | 4 |
-| TB10 | Staff -> support console -> user data | 1 |
+| TB10 | Staff -> support console -> user data | 2 |
 | TB11 | Public visitors -> generated portfolio sites | 2 |
 | TB12 | Phone app -> API (mobile-audience bearer token and device-bound refresh over TLS) | 6 |
 | TB13 | Other apps, the OS and people near the phone <-> our app (links, clipboard, keyboard, capture, app switcher, backups) | 8 |
@@ -336,6 +336,13 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-MRL-02 | TB16 | T | A malicious or mistaken build is promoted to the stores. | Protected mobile-v* tags (D1); a green-main check that fetches origin/main itself (D2); two separate human approvals; promote by reference with a hash check (D10); the minimum-version switch as recall (T-914). | T-939, T-914 | Low |
 | TM-MRL-03 | TB16 | S,E | A store account or store API key is taken over and used to ship a malicious update or pull the app. | Company store accounts (MD-03) with hardware security keys on every member, a cole-only step listed by the mobile launch gate; the Apple API key holds App Manager at most; the Play principal is Workload Identity scoped to the two release environments on refs/tags/mobile-v*, with no stored key (T-939). Medium until the accounts exist and the 2FA step is recorded. | T-939, T-943 | Medium |
 
+### POL: Lane policy and the terms register: what each application site's terms allow, and who confirmed it
+
+| Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
+|---|---|---|---|---|---|---|
+| TM-POL-01 | TB10 | S,E,T | A build session, or a staff member without the right, marks a site's terms as allowing automatic sending. | The register is code, but an entry resolves to automatic sending only while a person who holds terms_confirmer has confirmed its exact content hash; a confirmation is written only by the admin console after a security-key step-up, and the person's id comes from the staff session. Any edit to an entry changes its hash and voids the confirmation. The API and workers read confirmations through one function that drops a row whose confirmer is disabled or has lost the grant. Granting needs an admin and is audited (terms.grant, terms.confirm, terms.withdraw). | T-953 | Low |
+| TM-POL-02 | TB5 | T,R | A site's terms change and we keep sending automatically. | A weekly watcher hashes each register terms page and opens a task when it changes, is unreachable for three runs, or its re-read date is 30 days away; the 180-day re-read limit expires an entry on its own and an expired entry is one click. The watcher never edits an entry or a confirmation. Residual: up to a week between a change and its task, and the time until a person acts on it. | T-953 | Medium |
+
 ### EMP: Employer surface: the employer web app (apps/employer), the employer API process and the autopilot_employer database role
 
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
@@ -376,6 +383,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | APP | 4 | 2 | · | 9 | · | 6 |
 | PSH | 2 | 1 | · | 2 | · | 1 |
 | MRL | 1 | 1 | · | 1 | · | 2 |
+| POL | 1 | 2 | 1 | · | · | 1 |
 | EMP | 3 | 1 | · | 4 | · | 6 |
 <!-- END GENERATED: threats -->
 

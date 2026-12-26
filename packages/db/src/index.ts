@@ -246,6 +246,7 @@ export * from './role.js';
 export * from './billing.js';
 export * from './email-fingerprints.js';
 export * from './account-flags.js';
+export * from './terms-confirmations.js';
 export * from './ai-consent.js';
 export * from './audio-sweep.js';
 export * from './files-sweep.js';

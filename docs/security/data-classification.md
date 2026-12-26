@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-113 tables, 1231 columns: 5 S3, 84 S2, 708 S1, 434 S0.
+116 tables, 1264 columns: 5 S3, 84 S2, 710 S1, 465 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -124,6 +124,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`staff_security_keys`](#staff_security_keys) | Platform | system | no | S2 | T-512 | employment + 1 year |
 | [`staff_enrolments`](#staff_enrolments) | Platform | system | no | S2 | T-512 | 30 days after expiry |
 | [`staff_audit_events`](#staff_audit_events) | Platform | system | no | S1 | T-512 | 3 years |
+| [`submission_terms_confirmations`](#submission_terms_confirmations) | Platform | system | no | S1 | T-953 | kept (proof of what allowed a send) |
+| [`terms_page_snapshots`](#terms_page_snapshots) | Platform | system | no | S0 | T-953 | newest 12 per page |
+| [`terms_review_tasks`](#terms_review_tasks) | Platform | system | no | S1 | T-953 | kept |
 | [`user_audit_salts`](#user_audit_salts) | Platform | system | no | S2 | T-112 | deleted with the user (cascade) |
 | [`audit_export_cursor`](#audit_export_cursor) | Platform | system | no | S0 | T-112 | kept |
 | [`audit_export_days`](#audit_export_days) | Platform | system | no | S0 | T-112 | kept |
@@ -2058,6 +2061,7 @@ Owner **system** · RLS **no** · item T-512 · retention: employment + 1 year
 | `role` | S0 |  |  |
 | `disabled_at` | S0 |  |  |
 | `session_epoch` | S0 |  | raised to end every session of the member |
+| `terms_confirmer` | S0 |  | T-953: may confirm what a site's terms allow; only an admin sets it |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -2104,6 +2108,65 @@ Owner **system** · RLS **no** · item T-512 · retention: 3 years
 | `action` | S0 |  |  |
 | `detail` | S1 |  | closed-list reasons and hashed identifiers only |
 | `trace_id` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### submission_terms_confirmations
+
+Owner **system** · RLS **no** · item T-953 · retention: kept (proof of what allowed a send)
+
+T-953 D4. Written only by staff_terms_confirm for a staff member who holds terms_confirmer; no migration, seed or fixture inserts a row. Read by the API and workers only through terms_active_confirmations().
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `system` | S0 |  | hiring system, closed list |
+| `employer` | S0 |  | board token or null |
+| `entry_hash` | S0 |  | sha256 of the register entry that was confirmed |
+| `register_version` | S0 |  |  |
+| `capacity` | S0 |  | owner \| counsel |
+| `confirmed_by` | S0 |  | staff id taken from the staff session, never from a request body |
+| `evidence` | S1 |  | a sentence or a counsel memo reference, at most 500 characters; no personal data |
+| `withdrawn_at` | S0 |  |  |
+| `withdrawn_by` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### terms_page_snapshots
+
+Owner **system** · RLS **no** · item T-953 · retention: newest 12 per page
+
+T-953 D5. The weekly watcher's fetches of public terms pages. No personal data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `url` | S0 |  | a register terms URL |
+| `http_status` | S0 |  |  |
+| `text_hash` | S0 |  | sha256 of the normalised page text |
+| `normalised_text` | S0 |  | public terms text, capped at 256 KB |
+| `fetched_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### terms_review_tasks
+
+Owner **system** · RLS **no** · item T-953 · retention: kept
+
+T-953 D5. A reason for a person to re-read a terms page. Only staff close one; the watcher never changes an entry or a confirmation.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `url` | S0 |  |  |
+| `kind` | S0 |  | changed \| unreachable \| reread_due |
+| `entries` | S0 |  | register entries the page belongs to |
+| `old_hash` | S0 |  |  |
+| `new_hash` | S0 |  |  |
+| `opened_at` | S0 |  |  |
+| `closed_at` | S0 |  |  |
+| `closed_by` | S0 |  | staff id |
+| `note` | S1 |  | why the task was closed, at most 500 characters |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
