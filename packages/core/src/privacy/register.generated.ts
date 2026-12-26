@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'ac147142a1ba1f0dd2fd30ce5e5a8f44a6b0fbe1ef047c17701d0fe62c0b23ac';
+export const REGISTER_HASH = '15051ea42131152a0ec726f58f8a9f9e7ac0d77fd42c39b20723dd7824e4f6b7';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2382,6 +2382,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'repost_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'source_tier',
         cls: 'S0',
         flags: '',
       },
@@ -7543,6 +7553,95 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'job_roles',
+    owner: 'global',
+    retention: 'kept; a merged role stays and points at its survivor',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'open',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'primary_job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'merged_into',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'split_from',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'job_role_events',
+    owner: 'global',
+    retention: 'kept as long as the role',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'other_role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'other_job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'occurred_at',
         cls: 'S0',
         flags: '',
       },
