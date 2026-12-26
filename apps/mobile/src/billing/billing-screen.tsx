@@ -51,21 +51,27 @@ import {
 } from './store-links';
 
 /** The store's answer, read when the screen opens and again each time the app returns to the front. */
-export function useStorefront(links: StoreLinks): Storefront {
+export function useStorefront(links: StoreLinks): {
+  storefront: Storefront;
+  /** Asks the store again right now (before a link-out) and shows what it says. */
+  reread: () => Promise<Storefront>;
+} {
   const [storefront, setStorefront] = useState<Storefront>('unknown');
-  const read = useCallback(() => {
-    void withTimeout(links.storefront(), STORE_TIMEOUT_MS, 'unknown').then(setStorefront);
+  const reread = useCallback(async () => {
+    const now = await withTimeout(links.storefront(), STORE_TIMEOUT_MS, 'unknown');
+    setStorefront(now);
+    return now;
   }, [links]);
   useEffect(() => {
-    read();
+    void reread();
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') read();
+      if (s === 'active') void reread();
     });
     return () => {
       sub.remove();
     };
-  }, [read]);
-  return storefront;
+  }, [reread]);
+  return { storefront, reread };
 }
 
 function PlanCard({
@@ -132,7 +138,11 @@ function LinkOutSheet({ onContinue, onCancel }: { onContinue: () => void; onCanc
 }
 
 /** Upgrade and Manage payment: the store is asked again, the URL is checked, and only then it opens. */
-function useLinkOut(links: StoreLinks, poll: { linkedOut: () => void }) {
+function useLinkOut(
+  links: StoreLinks,
+  poll: { linkedOut: () => void },
+  reread: () => Promise<Storefront>,
+) {
   const stepUp = useStepUp();
   const [launch, setLaunch] = useState<LaunchResult | null>(null);
   const send = async (call: Call, action: Action): Promise<Outcome<string>> => {
@@ -144,10 +154,6 @@ function useLinkOut(links: StoreLinks, poll: { linkedOut: () => void }) {
     return startAppCheckout(call, { client: 'android', playToken });
   };
   const write = useWrite<Action, string>(async (call, action, ctx) => {
-    // The store is asked again just before the link-out (section 2): a changed answer wins.
-    if ((await withTimeout(links.storefront(), STORE_TIMEOUT_MS, 'unknown')) !== 'US') {
-      return { ok: false, reason: 'not_found' };
-    }
     // Manage payment changes payment details, so it asks for a step-up first.
     const out =
       action.kind === 'portal'
@@ -168,7 +174,12 @@ function useLinkOut(links: StoreLinks, poll: { linkedOut: () => void }) {
   });
   const go = (action: Action) => {
     setLaunch(null);
-    void write.run(action);
+    void (async () => {
+      // The store is asked again just before the link-out (section 2). A changed answer wins and the
+      // links simply go away: there is nothing to say about where to buy.
+      if ((await reread()) !== 'US') return;
+      await write.run(action);
+    })();
   };
   return { write, launch, go };
 }
@@ -176,15 +187,15 @@ function useLinkOut(links: StoreLinks, poll: { linkedOut: () => void }) {
 export function BillingScreen() {
   const links = useStoreLinks();
   const query = useQuery<BillingView>(keyOf('billing.get'), loadBilling);
-  const storefront = useStorefront(links);
+  const { storefront, reread } = useStorefront(links);
   const [sheet, setSheet] = useState(false);
   const s = query.state;
   const view = s.status === 'ready' ? s.data : undefined;
   const poll = useReturnPoll(view?.plan, query.refresh);
-  const { write, launch, go } = useLinkOut(links, poll);
+  const { write, launch, go } = useLinkOut(links, poll, reread);
   const decision = linkDecision({
     storefront,
-    switchOff: view === undefined || !view.purchaseLinks[links.platform],
+    linksOff: view === undefined || !view.purchaseLinks[links.platform],
     platform: links.platform,
   });
   const upgrade =

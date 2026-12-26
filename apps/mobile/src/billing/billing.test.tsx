@@ -232,6 +232,10 @@ describe('T-933 Billing on the phone', () => {
     await act(async () => {});
     expect(r.state.posts).toEqual([]);
     expect(r.opened).toEqual([]);
+    // The links just go away: no failure text, and nothing about where to buy.
+    expect(screen.queryByText('Upgrade to Pro')).toBeNull();
+    expect(screen.queryByText(/no subscription|not found/iu)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('Manage payment goes through the step-up and sends its platform', async () => {

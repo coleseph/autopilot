@@ -7,17 +7,15 @@ describe('linkDecision (T-933 section 2)', () => {
 
   it.each(
     storefronts.flatMap((storefront) =>
-      [false, true].flatMap((switchOff) =>
-        platforms.map((platform) => ({ storefront, switchOff, platform })),
+      [false, true].flatMap((linksOff) =>
+        platforms.map((platform) => ({ storefront, linksOff, platform })),
       ),
     ),
-  )('storefront $storefront, switch off $switchOff, $platform', (input) => {
+  )('storefront $storefront, switch off $linksOff, $platform', (input) => {
     const d = linkDecision(input);
     // Links show only on a US storefront while the switch is not on.
-    expect(d.allowed).toBe(input.storefront === 'US' && !input.switchOff);
-    expect(d.why).toBe(
-      input.switchOff ? 'switch' : input.storefront === 'US' ? 'ok' : 'storefront',
-    );
+    expect(d.allowed).toBe(input.storefront === 'US' && !input.linksOff);
+    expect(d.why).toBe(input.linksOff ? 'switch' : input.storefront === 'US' ? 'ok' : 'storefront');
   });
 
   it('polls at 2, 4, 8, 16 and 30 s, then every 30 s until 2 minutes', () => {

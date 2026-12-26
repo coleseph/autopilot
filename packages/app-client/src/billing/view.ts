@@ -88,17 +88,17 @@ export interface LinkDecision {
 
 /**
  * T-933 section 2: purchase links show only on a US storefront while the platform's switch is not
- * on. `switchOff` is true when `billing.get` reports `purchaseLinks[platform]` false, and also when
+ * on. `linksOff` is true when `billing.get` reports `purchaseLinks[platform]` false (the operator switch is on), and also when
  * the plan could not be read at all. Anything but a US storefront (other, unknown, an error or a
  * timeout) hides them, and so does a switch that is on, so the screen then shows plan and usage
  * and nothing about where to buy (Apple's anti-steering rule outside the US).
  */
 export function linkDecision(input: {
   readonly storefront: Storefront;
-  readonly switchOff: boolean;
+  readonly linksOff: boolean;
   readonly platform: AppClient;
 }): LinkDecision {
-  if (input.switchOff) return { allowed: false, why: 'switch' };
+  if (input.linksOff) return { allowed: false, why: 'switch' };
   if (input.storefront !== 'US') return { allowed: false, why: 'storefront' };
   return { allowed: true, why: 'ok' };
 }
