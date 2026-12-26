@@ -295,8 +295,27 @@ table("applications", "Applying", "user", "T-107", KEEP, U(
 table("application_events", "Applying", "user", "T-107", KEEP, U(
     ("application_id", "S1"), ("from_state", "S1"), ("to_state", "S1"), ("event", "S1"),
     ("actor", "S1", "", "user | system | worker:<name> | agent:<name>"), ("reason", "S1", "F"), ("trace_id", "S1"),
-    ("client_key", "S1", "", "random UUID the browser sends with approve, skip and revise (T-708); unique per application")),
+    ("client_key", "S1", "", "random UUID the browser sends with approve, skip and revise (T-708); unique per application"),
+    ("approval_id", "S1", "", "the send approval that covered this send; set only on start_submit for a covered send (T-955)")),
     note="Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by account deletion.")
+table("send_approvals", "Applying", "user", "T-955", "with the account; the history is send_approval.* rows in audit_events", [
+    ("user_id", "S1", "", "RLS key and primary key: one current approval per user"),
+    ("approval_id", "S1", "", "new on each grant and widening; stored on the send it authorises"),
+    ("status", "S1", "", "active | withdrawn"),
+    ("text_version", "S0", "", "version of the approval text the person accepted (packages/contracts send-approval.generated.ts)"),
+    ("daily_limit", "S1", "", "1..20 applications a day across all profiles"),
+    ("min_fit", "S1", "", "0..100 minimum fit"),
+    ("excluded_company_ids", "S1", "", "company ids never to send to; each checked to exist by the route"),
+    ("answer_groups", "S1", "", "closed enum: contact, history, eligibility, self_id, consents"),
+    ("granted_at", "S1"), ("changed_at", "S1"), ("withdrawn_at", "S1"),
+    ("granted_client", "S0", "", "web | ios | android"),
+    ("created_at", "S1"), ("updated_at", "S1")],
+    analytics=False, note="T-955: no delete grant, withdrawal is an update. Never holds answers or text; audit carries names and counts only.")
+table("send_approval_profiles", "Applying", "user", "T-955", "with the approval", [
+    ("user_id", "S1", "", "RLS key; FK to send_approvals and, with profile_id, to profiles(id, user_id)"),
+    ("profile_id", "S1", "", "a profile the approval covers"),
+    ("created_at", "S1"), ("updated_at", "S1")],
+    analytics=False)
 table("artifacts", "Applying", "user", "T-411", KEEP, U(
     ("application_id", "S1"), ("kind", "S1", "", "resume | cover_letter"),
     ("file_id", "S2", "P"), ("content_sha256", "S1"), ("fact_ids", "S1"), ("prompt_version", "S1"),

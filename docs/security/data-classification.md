@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-107 tables, 1187 columns: 5 S3, 79 S2, 673 S1, 430 S0.
+109 tables, 1206 columns: 5 S3, 79 S2, 690 S1, 432 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -64,6 +64,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`posting_report_flags`](#posting_report_flags) | Matching | global | no | S1 | T-301 | with the job |
 | [`applications`](#applications) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_events`](#application_events) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`send_approvals`](#send_approvals) | Applying | user | yes | S1 | T-955 | with the account; the history is send_approval.* rows in audit_events |
+| [`send_approval_profiles`](#send_approval_profiles) | Applying | user | yes | S1 | T-955 | with the approval |
 | [`artifacts`](#artifacts) | Applying | user | yes | S2 | T-411 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_drafts`](#application_drafts) | Applying | user | yes | S2 | T-412 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_snapshots`](#application_snapshots) | Applying | user | yes | S3 | T-411 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -990,6 +992,41 @@ Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by acco
 | `reason` | S1 | F |  |
 | `trace_id` | S1 |  |  |
 | `client_key` | S1 |  | random UUID the browser sends with approve, skip and revise (T-708); unique per application |
+| `approval_id` | S1 |  | the send approval that covered this send; set only on start_submit for a covered send (T-955) |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### send_approvals
+
+Owner **user** · RLS **yes** · item T-955 · retention: with the account; the history is send_approval.* rows in audit_events
+
+T-955: no delete grant, withdrawal is an update. Never holds answers or text; audit carries names and counts only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `user_id` | S1 |  | RLS key and primary key: one current approval per user |
+| `approval_id` | S1 |  | new on each grant and widening; stored on the send it authorises |
+| `status` | S1 |  | active \| withdrawn |
+| `text_version` | S0 |  | version of the approval text the person accepted (packages/contracts send-approval.generated.ts) |
+| `daily_limit` | S1 |  | 1..20 applications a day across all profiles |
+| `min_fit` | S1 |  | 0..100 minimum fit |
+| `excluded_company_ids` | S1 |  | company ids never to send to; each checked to exist by the route |
+| `answer_groups` | S1 |  | closed enum: contact, history, eligibility, self_id, consents |
+| `granted_at` | S1 |  |  |
+| `changed_at` | S1 |  |  |
+| `withdrawn_at` | S1 |  |  |
+| `granted_client` | S0 |  | web \| ios \| android |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### send_approval_profiles
+
+Owner **user** · RLS **yes** · item T-955 · retention: with the approval
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `user_id` | S1 |  | RLS key; FK to send_approvals and, with profile_id, to profiles(id, user_id) |
+| `profile_id` | S1 |  | a profile the approval covers |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
