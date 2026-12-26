@@ -43,6 +43,8 @@ export const TABLE_OWNERS: Readonly<
   consents: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-210)' },
   contact_suppressions: { side: 'system', why: 'Coach/agents: platform-internal (T-604)' },
   contacts: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-604)' },
+  crawl_board_events: { side: 'system', why: 'Discovery: platform-internal crawl log (T-950)' },
+  crawl_host_holds: { side: 'system', why: 'Discovery: platform-internal crawl state (T-950)' },
   deletion_requests: { side: 'system', why: 'Platform: platform-internal (T-210)' },
   deploy_state: { side: 'system', why: 'Platform: the deployed commit, platform-internal (T-959)' },
   email_events: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-504)' },
