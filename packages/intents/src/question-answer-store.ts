@@ -6,7 +6,15 @@
  * questionAnswerVerdict allows it; a lookup applies condition 7 (mayReuseAt). Values are S2: never
  * logged, never in an audit event, never in an error message.
  */
-import { questionKey, type FieldFamily } from '@autopilot/ats-core';
+import {
+  FIELD_FAMILIES,
+  FORM_HOSTS,
+  questionKey,
+  type FieldFamily,
+  type FormHost,
+  type FormSchema,
+} from '@autopilot/ats-core';
+import { z } from 'zod';
 import {
   mappingConfirmationRows,
   questionAnswerRows,
@@ -27,8 +35,29 @@ export interface AskedField {
   readonly label: string;
   readonly options: readonly string[];
   readonly systemName?: string;
-  readonly ats?: 'greenhouse' | 'lever' | 'ashby';
+  readonly ats?: FormHost;
 }
+
+/** The one builder of an AskedField from a form field: the reader and every writer use it. */
+export function askedFieldOf(schema: FormSchema, field: FormSchema['fields'][number]): AskedField {
+  return {
+    ats: schema.ats,
+    family: field.family,
+    label: field.label,
+    options: field.options.map((o) => o.label),
+  };
+}
+
+/** An AskedField read back from storage (a needs-you item's context). */
+export const AskedFieldSchema = z
+  .object({
+    ats: z.enum(FORM_HOSTS).optional(),
+    family: z.enum(FIELD_FAMILIES),
+    label: z.string().max(2000),
+    options: z.array(z.string().max(500)).max(200),
+  })
+  .strict()
+  .transform(({ ats, ...rest }): AskedField => (ats === undefined ? rest : { ...rest, ats }));
 
 export function keyOf(field: AskedField): string {
   return questionKey(field);

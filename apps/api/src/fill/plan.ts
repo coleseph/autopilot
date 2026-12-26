@@ -27,6 +27,7 @@ import {
   type RefRow,
   type Tx,
 } from '@autopilot/db';
+import { intentByKey } from '@autopilot/intents';
 import { writeAudit } from '@autopilot/observability';
 
 function mappingMap(rows: Awaited<ReturnType<typeof lookupFieldMappings>>) {
@@ -39,6 +40,12 @@ function mappingMap(rows: Awaited<ReturnType<typeof lookupFieldMappings>>) {
   return out;
 }
 
+/** S3 by the taxonomy; a key it does not know counts as S3. */
+function isS3Intent(key: string): boolean {
+  const def = intentByKey(key);
+  return def === undefined || def.sensitivity === 'S3';
+}
+
 /** Refs of answers whose field mapping is exact: the only refs an S3 value may come from. */
 function exactRefs(
   schema: FormSchema,
@@ -49,6 +56,7 @@ function exactRefs(
     mappings,
     refs: new Map(),
     files: new Map(),
+    isS3Intent,
   });
   const out = new Set<string>();
   for (const a of ctx.answers.values()) {
@@ -139,6 +147,6 @@ export async function planWithContext(
           : [[f.ref, override]],
     ),
   );
-  const ctx = fillContextFromAnswers(formSchema, answers, { mappings, refs, files });
+  const ctx = fillContextFromAnswers(formSchema, answers, { mappings, refs, files, isS3Intent });
   return { plan: buildFillPlan(formSchema, ctx), ctx };
 }

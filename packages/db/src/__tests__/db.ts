@@ -13,8 +13,9 @@ export const DATABASE_URL = process.env['DATABASE_URL'];
  * autopilot_gmail_login (all members of autopilot_worker; CO-18 added the gmail one), `ops` is autopilot_ops_login and `support` is autopilot_support_login. CI's DATABASE_URL is a superuser, which may SET ROLE to anything and bypasses
  * RLS, so a suite that only uses it cannot see a role or policy bug that RDS would hit (T-702).
  */
-/** `employer` is autopilot_employer_login (T-965), a member of autopilot_employer only. */
-export type LoginKind = 'app' | 'worker' | 'privacy' | 'gmail' | 'ops' | 'support' | 'employer';
+/** `employer` is autopilot_employer_login (T-965), a member of autopilot_employer only; `verifier` is autopilot_verifier_login (T-966), a member of autopilot_verifier only. */
+export type LoginKind =
+  'app' | 'worker' | 'privacy' | 'gmail' | 'ops' | 'support' | 'employer' | 'verifier';
 
 const LOGIN_GROUP: Record<
   LoginKind,
@@ -23,6 +24,7 @@ const LOGIN_GROUP: Record<
   | 'autopilot_ops'
   | 'autopilot_support'
   | 'autopilot_employer'
+  | 'autopilot_verifier'
 > = {
   app: 'autopilot_app',
   worker: 'autopilot_worker',
@@ -31,6 +33,7 @@ const LOGIN_GROUP: Record<
   ops: 'autopilot_ops',
   support: 'autopilot_support',
   employer: 'autopilot_employer',
+  verifier: 'autopilot_verifier',
 };
 
 export interface TestDatabase {
@@ -59,8 +62,8 @@ export async function loginDataAccess(
   kind: LoginKind,
   options: Omit<PoolOptions, 'connectionString'> = {},
 ): Promise<DataAccessHandle> {
-  if (kind === 'employer')
-    throw new Error('the employer login has no data facade; use loginDatabase');
+  if (kind === 'employer' || kind === 'verifier')
+    throw new Error(`the ${kind} login has no data facade; use loginDatabase`);
   return createDataAccess({
     ...options,
     connectionString: await tdb.loginUrl(kind),

@@ -36,6 +36,10 @@
     {
       "path": "packages/db/src/staff.int.test.ts",
       "reason": "Asserts the staff audit CHECK lists exactly the actions of that release's contract list; a newer migration that widens it (T-953 adds terms.confirm, terms.withdraw and terms.grant) is meant to differ. The new release's own copy of the test still runs in CI."
+    },
+    {
+      "path": "packages/db/src/route-health.int.test.ts",
+      "reason": "Records health days with a fixed upper bound of -0.1 rather than the window's real one. T-959 part 2b makes the health record definer recompute the bound and refuse a mismatch, so that release's fixture is meant to be refused. The new release's own copy of the test still runs in CI."
     }
   ]
 }

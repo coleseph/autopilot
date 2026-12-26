@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '1523b1c4fcd76ee96b08f7c31ee235c5ce1d9b36aeb19c0f5d8c9c06e4821748';
+export const REGISTER_HASH = '189d108bbdf339294bd26c1802d467e75c8a00a00875b83e24ce190b7d95a142';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -351,6 +351,20 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_audit_events.subject_id': { cls: 'S1', flags: '' },
   'employer_audit_events.subject_kind': { cls: 'S1', flags: '' },
   'employer_audit_events.trace_id': { cls: 'S0', flags: '' },
+  'employer_domain_claims.created_at': { cls: 'S1', flags: '' },
+  'employer_domain_claims.domain': { cls: 'S1', flags: '' },
+  'employer_domain_claims.evidence': { cls: 'S1', flags: '' },
+  'employer_domain_claims.expires_at': { cls: 'S1', flags: '' },
+  'employer_domain_claims.fail_count': { cls: 'S1', flags: '' },
+  'employer_domain_claims.flags': { cls: 'S1', flags: '' },
+  'employer_domain_claims.id': { cls: 'S1', flags: '' },
+  'employer_domain_claims.last_checked_at': { cls: 'S1', flags: '' },
+  'employer_domain_claims.method': { cls: 'S1', flags: '' },
+  'employer_domain_claims.org_id': { cls: 'S1', flags: '' },
+  'employer_domain_claims.status': { cls: 'S1', flags: '' },
+  'employer_domain_claims.token_hash': { cls: 'S2', flags: '' },
+  'employer_domain_claims.updated_at': { cls: 'S1', flags: '' },
+  'employer_domain_claims.verified_at': { cls: 'S1', flags: '' },
   'employer_form_drafts.created_at': { cls: 'S1', flags: '' },
   'employer_form_drafts.draft': { cls: 'S1', flags: 'U' },
   'employer_form_drafts.job_id': { cls: 'S1', flags: '' },
@@ -433,6 +447,16 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_users.provider_sub': { cls: 'S2', flags: 'N' },
   'employer_users.status': { cls: 'S1', flags: '' },
   'employer_users.updated_at': { cls: 'S1', flags: '' },
+  'employer_verification_disputes.claimant_org_id': { cls: 'S1', flags: '' },
+  'employer_verification_disputes.created_at': { cls: 'S1', flags: '' },
+  'employer_verification_disputes.domain': { cls: 'S1', flags: '' },
+  'employer_verification_disputes.holder_org_id': { cls: 'S1', flags: '' },
+  'employer_verification_disputes.id': { cls: 'S1', flags: '' },
+  'employer_verification_disputes.reason': { cls: 'S1', flags: '' },
+  'employer_verification_disputes.resolved_at': { cls: 'S1', flags: '' },
+  'employer_verification_disputes.resolved_by': { cls: 'S1', flags: '' },
+  'employer_verification_disputes.status': { cls: 'S1', flags: '' },
+  'employer_verification_disputes.updated_at': { cls: 'S1', flags: '' },
   'entitlements.agent_drafts_week': { cls: 'S1', flags: '' },
   'entitlements.catalog_version': { cls: 'S1', flags: '' },
   'entitlements.computed_at': { cls: 'S1', flags: '' },
