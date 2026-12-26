@@ -76,15 +76,16 @@ export function createCompanyPagesService(): CompanyPagesService {
       // the table with refused addresses; the route's rate class and its audit row bound the rest.
       if ('reason' in checked) {
         const now = new Date();
+        const id = randomUUID();
         await writeAudit(db(tx), {
           userId,
           actor: `user:${userId}`,
           action: 'company_page.request',
-          target: { type: 'company_page', id: randomUUID() },
+          target: { type: 'company_page', id },
           reason: 'policy',
         });
         return {
-          id: randomUUID(),
+          id,
           company: input.company,
           url: '',
           state: 'rejected',

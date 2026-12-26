@@ -1,5 +1,5 @@
 {
-  "id": "a930aa1c-db62-48af-813b-6e4f8648b6d5",
+  "id": "f8104a2f-f81a-45e1-9081-a53c94180875",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6474,6 +6474,12 @@
         },
         "decided_at": {
           "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "claimed_at": {
+          "name": "claimed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
