@@ -14,6 +14,7 @@ import {
   newAttemptToken,
   recordFormSchema,
   saveApplicationAnswer,
+  writeGrant,
   type DataAccess,
   type DataAccessHandle,
 } from '@autopilot/db';
@@ -30,6 +31,7 @@ import { testDeps } from '../../test/helpers';
 import { buildApp } from '../app';
 import type { Database } from '../deps';
 import { createAutoAttemptService } from './service';
+import { SEND_APPROVAL_VERSION, type SendScope } from '@autopilot/contracts';
 
 const A = randomUUID();
 const B = randomUUID();
@@ -75,11 +77,21 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
 
   /** An application walked to auto_ready through the state machine, plus an issued attempt. */
   const setup = async (user = A) => {
+    // One job per application: an earlier send to the same job would make this one a duplicate (D12).
+    const ownJob =
+      (
+        await q<{ id: string }>(
+          `INSERT INTO jobs (title, company_id, board_id, external_id, canonical_url, terms_flags, form_schema_id)
+           SELECT title, company_id, board_id, $1, canonical_url, terms_flags, form_schema_id FROM jobs WHERE id = $2
+           RETURNING id`,
+          [`ext-${randomUUID()}`, jobId],
+        )
+      )[0]?.id ?? '';
     const appId =
       (
         await q<{ id: string }>(
           "INSERT INTO applications (user_id, state, lane, ats, job_id, profile_id, match_id) VALUES ($1, 'queued', 'auto', 'greenhouse', $2, $3, $4) RETURNING id",
-          [user, jobId, profileId, matchId],
+          [user, ownJob, profileId, matchId],
         )
       )[0]?.id ?? '';
     await data.withUserTx(user, async (tx) => {
@@ -106,6 +118,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
         promptVersion: null,
       });
     });
+    // The draft passed the provenance validator: it cites a fact that has not changed since (T-955 D12).
+    const fact = (
+      await q<{ id: string }>(
+        "INSERT INTO experience_facts (user_id, text) VALUES ($1, 'Built things') RETURNING id",
+        [user],
+      )
+    )[0]?.id;
+    await q(
+      "INSERT INTO application_drafts (user_id, application_id, resume, cited_fact_ids) VALUES ($1, $2, '{}'::jsonb, ARRAY[$3]::uuid[])",
+      [user, appId, fact],
+    );
     const token = newAttemptToken(user);
     await worker.withSystemTx(
       { scope: 'workflow_step', userId: user, reason: 'test', trace: testTraceOrigin() },
@@ -113,6 +136,26 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
     );
     return { appId, token: token.token, attemptId: token.attemptId };
   };
+
+  /** The person's one approval (T-955): the profile, five a day, fit 50 or more, contact answers only. */
+  const scope = (over: Partial<SendScope> = {}): SendScope => ({
+    profileIds: [profileId],
+    dailyLimit: 5,
+    minFit: 50,
+    excludedCompanyIds: [],
+    answerGroups: ['contact'],
+    ...over,
+  });
+  const grant = (over: Partial<SendScope> = {}, version = SEND_APPROVAL_VERSION) =>
+    data.withUserTx(A, (tx) =>
+      writeGrant(tx, A, {
+        approvalId: randomUUID(),
+        textVersion: version,
+        scope: scope(over),
+        client: 'web',
+        at: new Date(),
+      }),
+    );
 
   const post = (path: string, token: string | null, body: object = {}) =>
     app.inject({
@@ -197,6 +240,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
         )
       )[0]?.id ?? '';
 
+    await grant();
     const db: Database = {
       withUserTx: (u, fn) => data.withUserTx(u, (tx) => fn(tx)),
       ping: () => Promise.resolve(),

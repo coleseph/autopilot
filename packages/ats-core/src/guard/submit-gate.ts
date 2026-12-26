@@ -52,6 +52,16 @@ export type LaneRecheck = (applicationId: string) => Promise<LaneRecheckResult>;
  */
 export type AutoKillCheck = () => Promise<boolean>;
 
+/**
+ * What the person's send approval says about this send (T-955). `covered` false carries a closed reason
+ * code from the server, never a value. A throw counts as not covered (`approval_unreadable`).
+ */
+export type ApprovalVerdict =
+  { readonly covered: true } | { readonly covered: false; readonly reason: string };
+
+/** Asks whether one approval covers this application's send. Required, like `autoKilled`. */
+export type ApprovalCheck = (applicationId: string) => Promise<ApprovalVerdict>;
+
 export interface SubmitRequest {
   readonly applicationId: string;
   readonly traceId: string;
@@ -74,6 +84,8 @@ export type RefusalReason =
   | 'challenge_present'
   | 'kill_switch_on'
   | 'kill_switch_unreadable'
+  | 'approval_not_covered'
+  | 'approval_unreadable'
   | 'lane_recheck_failed'
   | 'lane_not_auto';
 
@@ -91,6 +103,8 @@ export interface SubmitGateDeps {
   readonly autoKilled: AutoKillCheck;
   /** Per-system passive-check switch (T-959). Defaults to closed for every system. */
   readonly passiveChecksOpen?: PassiveCheckSwitch;
+  /** Required (T-955), so no gate can be built that skips the send approval. Runs after `auto.kill` and before the lane re-check. */
+  readonly approvalCheck: ApprovalCheck;
   /** Defaults to the current process; tests pass an explicit deployment. */
   readonly deployment?: Deployment;
   readonly logger?: GuardLogger;
@@ -162,6 +176,7 @@ async function decide(
   laneRecheck: LaneRecheck,
   autoKilled: AutoKillCheck,
   passiveChecksOpen: PassiveCheckSwitch,
+  approvalCheck: ApprovalCheck,
   request: SubmitRequest,
 ) {
   const early = checkTarget(deployment, request);
@@ -175,6 +190,12 @@ async function decide(
     if (await autoKilled()) return refuse('kill_switch_on', 'auto.kill is on');
   } catch (err) {
     return refuse('kill_switch_unreadable', err instanceof Error ? err.message : 'unknown error');
+  }
+  try {
+    const verdict = await approvalCheck(request.applicationId);
+    if (!verdict.covered) return refuse('approval_not_covered', verdict.reason);
+  } catch (err) {
+    return refuse('approval_unreadable', err instanceof Error ? err.message : 'unknown error');
   }
   let lane: LaneRecheckResult;
   try {
@@ -191,7 +212,7 @@ async function decide(
 export function createSubmitGate(deps: SubmitGateDeps): SubmitGate {
   const deployment = Object.freeze({ ...(deps.deployment ?? currentDeployment()) });
   const logger = deps.logger ?? consoleGuardLogger;
-  const { laneRecheck, autoKilled } = deps;
+  const { laneRecheck, autoKilled, approvalCheck } = deps;
   const passiveChecksOpen = deps.passiveChecksOpen ?? PASSIVE_CHECKS_CLOSED;
   return Object.freeze({
     async check(request: SubmitRequest): Promise<SubmitDecision> {
@@ -200,6 +221,7 @@ export function createSubmitGate(deps: SubmitGateDeps): SubmitGate {
         laneRecheck,
         autoKilled,
         passiveChecksOpen,
+        approvalCheck,
         request,
       );
       const fields = {

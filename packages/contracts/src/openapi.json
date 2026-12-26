@@ -4556,7 +4556,13 @@
                         "allowed": { "type": "boolean", "const": false },
                         "reason": {
                           "type": "string",
-                          "enum": ["kill_switch", "lane_not_auto", "not_ready", "unavailable"]
+                          "enum": [
+                            "kill_switch",
+                            "lane_not_auto",
+                            "approval_not_covered",
+                            "not_ready",
+                            "unavailable"
+                          ]
                         }
                       },
                       "required": ["allowed", "reason"],
