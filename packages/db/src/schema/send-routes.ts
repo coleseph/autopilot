@@ -1,6 +1,6 @@
 /**
  * Domain: platform, automatic-send pilot (T-959, docs/design/T-959.md). Classes from
- * docs/security/register/classification.py. Created in migration 0102; no role reads or writes
+ * docs/security/register/classification.py. Created in migrations 0107 and 0109; no role reads or writes
  * these tables directly. The definer functions there are the only way in, so this file exists for
  * the register check and for types, not for queries.
  */
@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   date,
+  doublePrecision,
   integer,
   pgTable,
   primaryKey,
@@ -93,4 +94,36 @@ export const deployState = pgTable('deploy_state', {
   singleton: boolean('singleton').default(true).primaryKey(), // S0
   commitSha: text('commit_sha').notNull(), // S0
   setAt: timestamp('set_at', TZ).defaultNow().notNull(), // S0
+});
+
+/**
+ * send_route_health (system, T-959 part 2, D7). Retention: kept. One row per system, route and day:
+ * the counts the window read itself, the decision and the fit spread of both arms. No user ids.
+ */
+export const sendRouteHealth = pgTable('send_route_health', {
+  id: pk(), // S0
+  ats: text('ats').notNull(), // S0
+  route: text('route').notNull(), // S0
+  ranOn: date('ran_on').notNull(), // S0
+  windowStart: timestamp('window_start', TZ).notNull(), // S0
+  windowEnd: timestamp('window_end', TZ).notNull(), // S0
+  nAuto: integer('n_auto').notNull(), // S0
+  confirmedAuto: integer('confirmed_auto').notNull(), // S0
+  nHand: integer('n_hand').notNull(), // S0
+  confirmedHand: integer('confirmed_hand').notNull(), // S0
+  incident: text('incident'), // S0
+  decision: text('decision').notNull(), // S0
+  reason: text('reason'), // S0
+  upperBound: doublePrecision('upper_bound'), // S0
+  fitAutoP25: doublePrecision('fit_auto_p25'), // S0
+  fitAutoP50: doublePrecision('fit_auto_p50'), // S0
+  fitAutoP75: doublePrecision('fit_auto_p75'), // S0
+  fitHandP25: doublePrecision('fit_hand_p25'), // S0
+  fitHandP50: doublePrecision('fit_hand_p50'), // S0
+  fitHandP75: doublePrecision('fit_hand_p75'), // S0
+  recordedBy: text('recorded_by').notNull(), // S1
+  traceId: text('trace_id').notNull(), // S1
+  recordedAt: timestamp('recorded_at', TZ)
+    .default(sql`clock_timestamp()`)
+    .notNull(), // S0
 });
