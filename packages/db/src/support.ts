@@ -451,5 +451,5 @@ export function connectSupport(
 }
 
 export { poolAuthFromEnv } from './pool-auth.js';
-export type { TermsConfirmInput, TermsConfirmationRow } from './support-terms.js';
+export type { TermsConfirmInput, TermsConfirmationRow, TermsTaskRow } from './support-terms.js';
 export type { Database as SupportDatabase };
