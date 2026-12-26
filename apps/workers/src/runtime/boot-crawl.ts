@@ -48,6 +48,10 @@ function laneLogger(ctx: WorkerCtx): (event: LaneEvent) => void {
           ageSeconds: e.backlog.oldestDueAgeS,
         });
         return;
+      case 'gauge_error':
+        // Never the error text (it may carry SQL); the next sample retries.
+        ctx.log.warn('crawl lane gauge failed', { event: METRIC_EVENTS.crawlLaneGaugeFailed });
+        return;
       case 'paused_host':
         // The most paused boards on one host (0 with none): the ticket alarm reads the maximum.
         ctx.log.info('crawl paused boards per host', {
