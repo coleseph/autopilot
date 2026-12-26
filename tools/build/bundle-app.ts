@@ -24,7 +24,12 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const APPS = {
   api: {
     // `migrate.js` is the one-off migrations task (T-702 section 7); it ships in the api image.
-    entries: { main: 'apps/api/src/main.ts', migrate: 'apps/api/src/migrate-main.ts' },
+    // `employer.js` is the employer API process (T-965 D6), run from the same image as its own service.
+    entries: {
+      main: 'apps/api/src/main.ts',
+      migrate: 'apps/api/src/migrate-main.ts',
+      employer: 'apps/api/src/server-employer.ts',
+    },
     assets: [
       { pkg: 'packages/db', dir: 'migrations' },
       { pkg: 'packages/intents', dir: 'interview-packs' },

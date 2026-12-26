@@ -94,11 +94,11 @@ async function registerAccess(app: FastifyInstance, deps: EmployerDeps): Promise
     credentials: true,
     hook: 'onRequest',
   });
-  // The caller's address and agent through the trusted-proxy path (T-802). The employer web app
-  // signs no client assertion yet, so a present one is refused and logged, never trusted.
+  // The caller's address and agent (T-802): the employer web app's signed assertion, verified with
+  // the employer keys only; without a valid one, the trusted-proxy path. A bad one is logged.
   app.decorateRequest('client', null as unknown as ClientInfo);
   app.addHook('onRequest', (req, _reply, done) => {
-    req.client = resolveClient(req, [], deps.now(), (reason) => {
+    req.client = resolveClient(req, deps.clientAssertionKeys, deps.now(), (reason) => {
       deps.logger.warn({ event: 'client_assertion_rejected', reason, traceId: req.id }, 'refused');
     });
     done();
