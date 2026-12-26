@@ -120,15 +120,17 @@ const REVERT_TARGETS: ReadonlySet<ApplicationState> = new Set([
   'interviewing',
   'ghosted',
 ]);
-const SKIP_REASON_SET: ReadonlySet<TransitionReason> = new Set(SKIP_REASONS);
-const SYSTEM_SKIP_SET: ReadonlySet<TransitionReason> = new Set(SYSTEM_SKIP_REASONS);
+// Typed to accept null and undefined, so a missing reason is simply not a member (no separate guard).
+type ReasonSet = ReadonlySet<TransitionReason | null | undefined>;
+const SKIP_REASON_SET: ReasonSet = new Set(SKIP_REASONS);
+const SYSTEM_SKIP_SET: ReasonSet = new Set(SYSTEM_SKIP_REASONS);
 /** System skip reasons that belong to `skip` alone (`job_closed` also raises needs-you, T-706). */
-const SKIP_ONLY_SYSTEM_REASONS: ReadonlySet<TransitionReason> = new Set(
+const SKIP_ONLY_SYSTEM_REASONS: ReasonSet = new Set(
   SYSTEM_SKIP_REASONS.filter((r) => r !== 'job_closed'),
 );
 const SYSTEM_SKIP_FROM: ReadonlySet<ApplicationState> = new Set(SYSTEM_SKIP_STATES);
-const UNDOABLE_SKIPS: ReadonlySet<TransitionReason> = new Set(UNDOABLE_SYSTEM_SKIP_REASONS);
-const REVISE_REASONS: ReadonlySet<TransitionReason> = new Set(['draft_edited', 'answers_changed']);
+const UNDOABLE_SKIPS: ReasonSet = new Set(UNDOABLE_SYSTEM_SKIP_REASONS);
+const REVISE_REASONS: ReasonSet = new Set(['draft_edited', 'answers_changed']);
 const NOTIFY_ON: ReadonlySet<ApplicationState> = new Set([
   'submitted',
   'interview_requested',
@@ -179,11 +181,7 @@ function resolveTarget(app: ApplicationRef, input: TransitionInput): Application
   if (edge.to === 'stay') return app.state;
   if (input.event === 'undo_system_skip') {
     // Only the user takes back a skip, and only one the system made for an undoable reason.
-    if (
-      !input.actor.startsWith('user:') ||
-      input.systemSkipReason === undefined ||
-      !UNDOABLE_SKIPS.has(input.systemSkipReason)
-    ) {
+    if (!input.actor.startsWith('user:') || !UNDOABLE_SKIPS.has(input.systemSkipReason)) {
       throw new InvalidTransitionError('undo_not_allowed', app.state, input.event);
     }
   }
@@ -276,16 +274,14 @@ function checkReviewEvent(
   }
   if (event === 'skip') {
     checkSystemSkip(from, input, reason);
-    if (isUser && REVIEW.has(from) && (reason === null || !SKIP_REASON_SET.has(reason)))
+    if (isUser && REVIEW.has(from) && !SKIP_REASON_SET.has(reason))
       throw new InvalidTransitionError('reason_required', from, event);
-    if (reason !== null && SKIP_REASON_SET.has(reason) && !isUser)
+    if (SKIP_REASON_SET.has(reason) && !isUser)
       throw new InvalidTransitionError('actor_not_allowed', from, event);
-  } else if (reason !== null && SKIP_REASON_SET.has(reason)) {
-    throw new InvalidTransitionError('reason_not_allowed', from, event);
-  } else if (reason !== null && SKIP_ONLY_SYSTEM_REASONS.has(reason)) {
+  } else if (SKIP_REASON_SET.has(reason) || SKIP_ONLY_SYSTEM_REASONS.has(reason)) {
     throw new InvalidTransitionError('reason_not_allowed', from, event);
   }
-  if (event !== 'revise' && reason !== null && REVISE_REASONS.has(reason))
+  if (event !== 'revise' && REVISE_REASONS.has(reason))
     throw new InvalidTransitionError('reason_not_allowed', from, event);
 }
 
@@ -299,12 +295,12 @@ function checkSystemSkip(
   input: TransitionInput,
   reason: TransitionReason | null,
 ): void {
-  const system = reason !== null && SYSTEM_SKIP_SET.has(reason);
   if (SYSTEM_SKIP_FROM.has(from)) {
-    if (!system) throw new InvalidTransitionError('reason_required', from, input.event);
+    if (!SYSTEM_SKIP_SET.has(reason))
+      throw new InvalidTransitionError('reason_required', from, input.event);
     if (!isSystemActor(input.actor))
       throw new InvalidTransitionError('actor_not_allowed', from, input.event);
-  } else if (reason !== null && SKIP_ONLY_SYSTEM_REASONS.has(reason)) {
+  } else if (SKIP_ONLY_SYSTEM_REASONS.has(reason)) {
     // The new reasons are for drafted and Auto applications only; `job_closed` keeps its T-706 use.
     throw new InvalidTransitionError('reason_not_allowed', from, input.event);
   }
