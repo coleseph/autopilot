@@ -7,8 +7,14 @@ import { afterAll, beforeAll, beforeEach } from 'vitest';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { type Database } from '../client.js';
 import { readRouteWindow, recordRouteHealth, type RouteHealthDecision } from '../route-health.js';
-import { setSendPilotOwner, setSendRoute, type SendAts, type SendRoute } from '../send-routes.js';
-import { withOpsTx, withSystemTx } from '../tx.js';
+import {
+  sendRouteAllows,
+  setSendPilotOwner,
+  setSendRoute,
+  type SendAts,
+  type SendRoute,
+} from '../send-routes.js';
+import { withOpsTx, withSystemTx, withUserTx } from '../tx.js';
 import { createTestDatabase, loginDatabase, TEST_TERMS_FLAGS, type TestDatabase } from './db.js';
 
 /** Registers the hooks; call it once at the top of a describe block. */
@@ -161,7 +167,17 @@ export function routeHealthWorld() {
       "UPDATE send_routes SET audience = 'nobody', passive_checks = false, closed_reason = NULL, closed_at = NULL",
     );
   });
+  /** The send path's answer for one user on greenhouse's runner route, through the app login. */
+  const allows = (userId: string) =>
+    withUserTx(app, userId, (tx) => sendRouteAllows(tx, 'greenhouse', 'runner'));
+  /** The window read under another system scope (it must refuse). */
+  const windowUnderScope = (scope: 'ops_metrics') =>
+    withSystemTx(worker, { scope, reason: 't', trace: testTraceOrigin() }, (tx) =>
+      readRouteWindow(tx, 'greenhouse', 'runner', new Date()),
+    );
   return {
+    allows,
+    windowUnderScope,
     q,
     code,
     sends,

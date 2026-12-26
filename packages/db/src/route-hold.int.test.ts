@@ -5,8 +5,6 @@
 import { describe, expect, it } from 'vitest';
 import { upperBoundOfDrop } from '@autopilot/core';
 import { routeHealthWorld } from './__tests__/route-health-world.js';
-import { sendRouteAllows } from './send-routes.js';
-import { withUserTx } from './tx.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 
@@ -60,8 +58,7 @@ describe.skipIf(DATABASE_URL === undefined)('send route hold (T-959 part 2b)', (
   });
 
   describe('an open route with no health row for 48 hours is held (T-959 part 2b)', () => {
-    const allows = (userId: string) =>
-      withUserTx(world.app, userId, (tx) => sendRouteAllows(tx, 'greenhouse', 'runner'));
+    const { allows } = world;
     const ageRoute = (hours: number) =>
       q(
         "UPDATE send_routes SET changed_at = now() - make_interval(hours => $1::int) WHERE ats = 'greenhouse' AND route = 'runner'",

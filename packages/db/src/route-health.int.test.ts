@@ -7,10 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { routeHealthWorld } from './__tests__/route-health-world.js';
-import { readRouteWindow } from './route-health.js';
-import { withSystemTx } from './tx.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 
@@ -180,15 +177,7 @@ describe.skipIf(DATABASE_URL === undefined)('send route health (T-959 part 2)', 
   });
 
   it('answers only the worker under scope send_health with no user, as of about now', async () => {
-    expect(
-      await code(
-        withSystemTx(
-          world.worker,
-          { scope: 'ops_metrics', reason: 't', trace: testTraceOrigin() },
-          (tx) => readRouteWindow(tx, 'greenhouse', 'runner', new Date()),
-        ),
-      ),
-    ).toBe('42501');
+    expect(await code(world.windowUnderScope('ops_metrics'))).toBe('42501');
     expect(
       await code(
         world.app.execute(sql`SELECT * FROM app_send_route_window('greenhouse', 'runner', now())`),
