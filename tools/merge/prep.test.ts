@@ -160,7 +160,9 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     expect(ran).toContain('python3 -B docs/security/tools/gen.py');
     expect(ran).toContain('python3 -B packages/llm-gateway/scripts/gen_register.py');
     expect(ran).toContain('python3 -B tools/privacy/gen-register.py');
-    expect(ran).toContain('pnpm exec prettier --write packages/core/src/privacy/register.generated.ts');
+    expect(ran).toContain(
+      'pnpm exec prettier --write packages/core/src/privacy/register.generated.ts',
+    );
     // Its script is not in this tree, so the observability generator is not run.
     expect(ran).not.toContain('gen-classification.mjs');
     expect(sh('status', '--porcelain')).toBe('');
