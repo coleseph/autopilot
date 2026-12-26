@@ -1,0 +1,5 @@
+{
+  "feature": "Inbox status, mode, activity, undo, disconnect",
+  "screen": "apps/mobile/src/inbox/InboxScreen.tsx",
+  "test": "apps/mobile/src/inbox/InboxScreen.test.tsx"
+}

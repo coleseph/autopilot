@@ -1,7 +1,9 @@
 """Parity gate (T-909): every web page, server action and API route has a row in docs/plan/mobile/tools/parity.py.
 
-A row is `planned` (built by a T-9xx item), `done` (listed in docs/plan/mobile/parity-status.json with a screen file
-and a test file that exist) or `web-only` (item "web-only" with a reason in `how`).
+A row is `planned` (built by a T-9xx item), `done` (one file docs/plan/mobile/parity-status/<slug>.json with the
+feature name, a screen file and a test file that exist) or `web-only` (item "web-only" with a reason in `how`).
+One file per row keeps two PRs from conflicting on a shared list. The old single file parity-status.json is still read
+(expand/contract); a feature in both places fails the gate, and the old file goes once open PRs have moved over.
 
 usage: python3 tools/plan/parity.py        prints totals and the open rows, exits 1 on any violation
 """
@@ -81,6 +83,31 @@ def problems(surface, rows, web_only_routes, done, item_ids, root: Path = ROOT) 
     return out
 
 
+def slug(feature: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", feature.lower()).strip("-")
+
+
+def load_done(root: Path = ROOT) -> tuple[dict, list[str]]:
+    """The done rows from the old single file and the per-row directory, and what is wrong with how they are filed."""
+    mobile = root / "docs/plan/mobile"
+    old = mobile / "parity-status.json"
+    done = json.loads(old.read_text()) if old.exists() else {}
+    errors: list[str] = []
+    folder_ = mobile / "parity-status"
+    for f in sorted(folder_.glob("*.json")) if folder_.is_dir() else []:
+        entry = json.loads(f.read_text())
+        name = entry.pop("feature", None)
+        if not name:
+            errors.append(f"parity-status/{f.name} has no feature name")
+        elif slug(name) != f.stem:
+            errors.append(f"parity-status/{f.name} should be named {slug(name)}.json for feature {name}")
+        elif name in done:
+            errors.append(f"done row is in both parity-status.json and parity-status/: {name}")
+        else:
+            done[name] = entry
+    return done, errors
+
+
 def load(root: Path = ROOT):
     ns = runpy.run_path(str(root / "docs/plan/mobile/tools/parity.py"))
     sys.path.insert(0, str(root / "docs/plan/mobile/tools"))
@@ -88,15 +115,14 @@ def load(root: Path = ROOT):
         from items_mobile import I  # noqa: E402
     finally:
         sys.path.pop(0)
-    sf = root / "docs/plan/mobile/parity-status.json"
-    done = json.loads(sf.read_text()) if sf.exists() else {}
+    done, _ = load_done(root)
     return ns["P"], ns["WEB_ONLY_ROUTES"], done, {i["id"] for i in I}
 
 
 def main() -> int:
     rows, web_only_routes, done, item_ids = load()
     surface = web_surface()
-    bad = problems(surface, rows, web_only_routes, done, item_ids)
+    bad = load_done()[1] + problems(surface, rows, web_only_routes, done, item_ids)
     states = [status_of(r, done) for r in rows]
     n_done, n_planned = states.count("done"), states.count("planned")
     mobile = n_done + n_planned
