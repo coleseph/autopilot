@@ -55,7 +55,7 @@ Every app and package, with what it may import. The table is generated from `too
 | `packages/evals` | Offline evaluation harness and golden sets for the model routes | `agents`, `core`, `llm-gateway`, `observability` |
 | `packages/files` | Upload handling: type sniffing, scanning and bounded text extraction | `ats-core` |
 | `packages/inbox` | Email triage: classifier, rules, linking to applications and undo | `contracts`, `crypto`, `db`, `llm-gateway`, `observability` |
-| `packages/intents` | Question Intent Library: taxonomy, lexicon and matcher | `contracts`, `core`, `db`, `llm-gateway`, `observability` |
+| `packages/intents` | Question Intent Library: taxonomy, lexicon and matcher | `ats-core`, `contracts`, `core`, `db`, `llm-gateway`, `observability` |
 | `packages/kv` | Shared key-value store (Valkey) for auth state and rate limits, fail-closed | `contracts` |
 | `packages/llm-gateway` | The only path to any model: routing, prompts, caching, budgets, ledger, replay | `db`, `observability` |
 | `packages/observability` | OpenTelemetry setup, the redacting logger and the audit writer | `contracts`, `core`, `db` |

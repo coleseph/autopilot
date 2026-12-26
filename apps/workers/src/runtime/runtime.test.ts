@@ -60,6 +60,10 @@ const full: WorkerWiring = {
   retentionPurge: true,
   closedJobSweep: true,
   intentSeed: true,
+  termsWatch: {
+    fetcher: () => Promise.reject(new Error('unused')),
+    log: { info: vi.fn(), warn: vi.fn() },
+  },
   practiceAudio: {
     store: {
       deleteEverywhere: () => Promise.resolve(),
@@ -106,6 +110,7 @@ const GENERAL_JOBS = [
   'discovery.closed_job_sweep',
   'notify.ses_events',
   'intents.seed_catalog',
+  'terms.watch',
   'discovery.crawl',
   'discovery.registry_health',
   'discovery.enrich',

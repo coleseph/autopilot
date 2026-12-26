@@ -7,7 +7,7 @@
  */
 import { applyAutoFlag, listScamCandidates, markScamScored, type DataAccess } from '@autopilot/db';
 import { defineCounter } from '@autopilot/observability';
-import { scamScore } from './scam.js';
+import { scamScore } from '@autopilot/core';
 
 import { currentOrigin } from '@autopilot/observability';
 export const postingAutoFlags = defineCounter({

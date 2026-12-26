@@ -118,6 +118,10 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
               regexp_matches(p.prosrc, $2, 'gi') AS m
         WHERE ns.nspname = 'public'
           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+       UNION
+       SELECT m[1]
+         FROM pg_views v, regexp_matches(v.definition, $1, 'gi') AS m
+        WHERE v.schemaname = 'public'
        ORDER BY 1`,
       [
         String.raw`current_setting\(\s*'${name}'`,
@@ -148,6 +152,57 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       expect(used).toContain('app.unlisted_gate');
       expect(used.filter((n) => !KNOWN.includes(n))).toEqual(['app.unlisted_gate']);
       expect(KNOWN).not.toContain('app.unlisted_gate');
+    } finally {
+      await c.query('ROLLBACK');
+      c.release();
+    }
+  });
+
+  it('no function body names a setting the drift check cannot read: a built name or a SET statement', async () => {
+    // The scan above reads literal names only. A name built at run time (`'app.' || x`, or a
+    // variable as the first argument) or a plpgsql `SET [LOCAL] app.x` would open a gate it never sees.
+    const res = await pool.query<{ fn: string }>(
+      `SELECT p.oid::regprocedure::text AS fn
+         FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace
+        WHERE ns.nspname = 'public'
+          AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+          AND (p.prosrc ~* $1 OR p.prosrc ~* $2)
+        ORDER BY 1`,
+      [
+        String.raw`(current_setting|set_config)\(\s*([^'\s]|'app\.'\s*\|\|)`,
+        String.raw`(^|[;\s])set\s+(local\s+|session\s+)?"?app\.`,
+      ],
+    );
+    expect(res.rows.map((r) => r.fn)).toEqual([]);
+  });
+
+  it('the built-name check sees each form it refuses', async () => {
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query(`CREATE FUNCTION gate_probe_built(x text) RETURNS text LANGUAGE sql
+                       AS $$ SELECT current_setting('app.' || x, true) $$`);
+      await c.query(`CREATE FUNCTION gate_probe_var(x text) RETURNS text LANGUAGE sql
+                       AS $$ SELECT set_config(x, 'on', true) $$`);
+      await c.query(`CREATE FUNCTION gate_probe_set() RETURNS void LANGUAGE plpgsql
+                       AS $$ BEGIN SET LOCAL app.unlisted_gate = 'on'; END $$`);
+      await c.query(`CREATE VIEW gate_probe_view AS
+                       SELECT current_setting('app.unlisted_view_gate', true) AS g`);
+      const hits = await c.query<{ fn: string }>(
+        `SELECT p.proname AS fn FROM pg_proc p
+          WHERE p.proname LIKE 'gate_probe_%' AND (p.prosrc ~* $1 OR p.prosrc ~* $2)
+          ORDER BY 1`,
+        [
+          String.raw`(current_setting|set_config)\(\s*([^'\s]|'app\.'\s*\|\|)`,
+          String.raw`(^|[;\s])set\s+(local\s+|session\s+)?"?app\.`,
+        ],
+      );
+      expect(hits.rows.map((r) => r.fn)).toEqual([
+        'gate_probe_built',
+        'gate_probe_set',
+        'gate_probe_var',
+      ]);
+      expect(await settingsInUse(c)).toContain('app.unlisted_view_gate');
     } finally {
       await c.query('ROLLBACK');
       c.release();
