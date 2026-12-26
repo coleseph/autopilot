@@ -128,7 +128,7 @@
   },
   "T-966 AC 4": {
     "kind": "later-part",
-    "reason": "T-966 is built in four parts. Part 2 names this criterion for the lapse and the restore (the state, the audit and the organisation's status); part 3 adds the refusal on the apply route and the notice to candidates with an open application, and removes this entry",
+    "reason": "T-966 is built in four parts. Part 2 names this criterion for the lapse, the restore and the live refusal at requireVerifiedOrg; part 3 adds the refusal on the apply route, the notice to candidates with an open application (the outbox definer and its FUNCTION_ALLOWLIST change, which need the candidate-to-job link), and removes this entry",
     "until": "2026-12-31"
   }
 }

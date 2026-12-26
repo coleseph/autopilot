@@ -6,7 +6,12 @@
  * changes, and comes back only on the same token.
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { withVerifierTx } from '@autopilot/db';
+import {
+  OrgUnverifiedError,
+  requireVerifiedOrg,
+  withEmployerTx,
+  withVerifierTx,
+} from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -28,6 +33,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verifier tick', () => {
   let tdb: TestDatabase;
   let admin: TestDatabase['pool'];
   let db: Awaited<ReturnType<typeof loginDatabase>>;
+  let employerDb: Awaited<ReturnType<typeof loginDatabase>>;
   let user = randomUUID();
   let orgA = randomUUID();
   let orgB = randomUUID();
@@ -40,6 +46,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verifier tick', () => {
     tdb = await createTestDatabase();
     admin = tdb.pool;
     db = await loginDatabase(tdb, 'verifier');
+    employerDb = await loginDatabase(tdb, 'employer');
   });
   afterAll(async () => {
     await tdb.drop();
@@ -64,6 +71,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verifier tick', () => {
     await admin.query(
       `INSERT INTO employer_orgs (id, name, created_by, verification_status) VALUES ($1, 'A', $3, 'pending'), ($2, 'B', $3, 'pending')`,
       [orgA, orgB, user],
+    );
+    await admin.query(
+      `INSERT INTO employer_memberships (org_id, employer_user_id, role) VALUES ($1, $2, 'owner')`,
+      [orgA, user],
     );
   });
 
@@ -279,6 +290,29 @@ describe.skipIf(DATABASE_URL === undefined)('T-966 verifier tick', () => {
     expect(await tick()).toMatchObject({ restored: 1 });
     expect((await row(id))?.status).toBe('verified');
     expect(await orgStatus(orgA)).toBe('verified');
+  });
+
+  it('T-966 part 2: a lapse reaches requireVerifiedOrg on the next request, and a restore reopens it', async () => {
+    const gate = () =>
+      withEmployerTx(employerDb, { employerUserId: user, orgId: orgA }, (tx) =>
+        requireVerifiedOrg(tx),
+      );
+    await expect(gate()).rejects.toMatchObject({ code: 'org_unverified', status: 'pending' });
+    rdap['zenith-labs.io'] = OLD;
+    await board('zenith-labs.io');
+    publish('zenith-labs.io');
+    await claim(orgA, 'zenith-labs.io');
+    await tick();
+    await expect(gate()).resolves.toBeUndefined();
+    rdap['zenith-labs.io'] = { ...OLD, fingerprint: 'fp-new-owner' };
+    day(1);
+    await tick();
+    await expect(gate()).rejects.toBeInstanceOf(OrgUnverifiedError);
+    await expect(gate()).rejects.toMatchObject({ status: 'lapsed' });
+    rdap['zenith-labs.io'] = OLD;
+    day(2);
+    await tick();
+    await expect(gate()).resolves.toBeUndefined();
   });
 
   it('audits each step with the worker’s trace id and no employer user, and stores no address or DNS answer', async () => {

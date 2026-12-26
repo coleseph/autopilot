@@ -115,6 +115,19 @@ describe('T-966 AC 4: file control (E2) through the narrowed fetcher', () => {
     });
     expect(off.transport.requests).toHaveLength(1);
   });
+  it('refuses a redirect to http, to another port, and never follows https to http', async () => {
+    for (const location of [
+      'http://www.acme.com/.well-known/autopilot-verify.txt',
+      'https://www.acme.com:8443/.well-known/autopilot-verify.txt',
+    ]) {
+      const hop = fetcherFor(() => ({ status: 301, headers: { location } }));
+      expect(await checkFileControl('acme.com', HASH, hop.fetcherFor)).toEqual({
+        passed: false,
+        code: 'refused',
+      });
+      expect(hop.transport.requests).toHaveLength(1);
+    }
+  });
   it('allows two redirects and refuses a third', async () => {
     let hop = 0;
     const loop = fetcherFor(() => {
