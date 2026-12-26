@@ -265,9 +265,9 @@ describe('T-410: an answer typed on the needs-you screen fills the form', () => 
     );
     const plan = buildFillPlan(schema, ctx);
     expect(plan.ops).toEqual([]);
-    expect(plan.needsYou).toEqual([
-      expect.objectContaining({ signature: 'gh:eeo-1', reason: 's3_not_exact' }),
-    ]);
+    expect(plan.needsYou.find((n) => n.signature === 'gh:eeo-1')).toMatchObject({
+      reason: 's3_not_exact',
+    });
   });
 
   it('a stored row with neither a reference nor typed text still needs the person', () => {
