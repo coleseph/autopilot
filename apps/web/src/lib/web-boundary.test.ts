@@ -55,6 +55,8 @@ export const ALLOWED_CORE_NAMES: Readonly<Record<string, string>> = {
   STEP_SPECS: 'step labels for the onboarding view',
   DECLINE: 'the decline option label',
   bucketOf: 'groups queue items for display',
+  compareScope:
+    'picks grant or narrow for a send approval edit; the API repeats the comparison and refuses a mismatch (T-955)',
   reminderFor: 'display text for an interview reminder',
   validateTailoredResume:
     'form pre-check in the review edit view; the API re-runs provenance validation (ADR-0029, T-708)',

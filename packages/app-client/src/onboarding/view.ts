@@ -69,6 +69,11 @@ export const STEP_COPY: Record<OnboardingStepId, StepCopy> = {
     href: '/profiles',
     linkLabel: 'Choose your pace',
   },
+  send_approval: {
+    what: 'Choose whether we may send applications for you, within limits you set, or show you each one first. Both are equal choices, and you can stop automatic sending at any time.',
+    href: '/settings',
+    linkLabel: 'Review sending options',
+  },
   inbox: {
     what: 'Connect Gmail so we can label and archive job emails. We never delete email, never store its text, and you can undo anything.',
     href: '/inbox',

@@ -35,6 +35,7 @@ function gate(deployment: Deployment, sw: Switch, killed = false) {
   const g = createSubmitGate({
     deployment,
     autoKilled: () => Promise.resolve(killed),
+    approvalCheck: () => Promise.resolve({ covered: true }),
     laneRecheck: () => Promise.resolve({ lane: 'auto', policyVersion: 'p1' }),
     ...(sw === 'default' ? {} : { passiveChecksOpen: SWITCHES[sw] }),
     logger: {
@@ -131,6 +132,7 @@ describe('SubmitGate passive checks (T-954 truth table)', () => {
     const g = createSubmitGate({
       deployment: PROD,
       autoKilled: () => Promise.resolve(false),
+      approvalCheck: () => Promise.resolve({ covered: true }),
       laneRecheck: () => Promise.resolve({ lane: 'auto', policyVersion: 'p1' }),
       passiveChecksOpen: (system, applicationId) => {
         asked.push([system, applicationId]);

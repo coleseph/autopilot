@@ -19,6 +19,7 @@ import { resolveClient, type ClientInfo } from '../routing/client';
 import { kvRateLimitStore } from '../routing/rate-limit-store';
 import { assertEmployerContract } from './routing';
 import { registerEmployerRoutes } from './routes';
+import { defineEmployerProbe } from './routing';
 import type { EmployerDeps } from './types';
 
 export interface EmployerBuildOptions {
@@ -94,11 +95,11 @@ async function registerAccess(app: FastifyInstance, deps: EmployerDeps): Promise
     credentials: true,
     hook: 'onRequest',
   });
-  // The caller's address and agent through the trusted-proxy path (T-802). The employer web app
-  // signs no client assertion yet, so a present one is refused and logged, never trusted.
+  // The caller's address and agent (T-802): the employer web app's signed assertion, verified with
+  // the employer keys only; without a valid one, the trusted-proxy path. A bad one is logged.
   app.decorateRequest('client', null as unknown as ClientInfo);
   app.addHook('onRequest', (req, _reply, done) => {
-    req.client = resolveClient(req, [], deps.now(), (reason) => {
+    req.client = resolveClient(req, deps.clientAssertionKeys, deps.now(), (reason) => {
       deps.logger.warn({ event: 'client_assertion_rejected', reason, traceId: req.id }, 'refused');
     });
     done();
@@ -157,5 +158,20 @@ export async function buildEmployerApp(
   registerErrors(app, deps);
   await registerAccess(app, deps);
   registerEmployerRoutes(app, deps, routes);
+  registerHealth(app, deps);
   return app;
+}
+
+/**
+ * The container and load balancer probes (part 5, EMPLOYER_PUBLIC_PATHS): `/healthz` answers without
+ * calling anything; `/readyz` is 503 while the database is unreachable. Neither says why.
+ */
+function registerHealth(app: FastifyInstance, deps: EmployerDeps): void {
+  defineEmployerProbe(app, '/healthz', () => Promise.resolve(true));
+  defineEmployerProbe(app, '/readyz', () =>
+    deps.data.ping().then(
+      () => true,
+      () => false,
+    ),
+  );
 }

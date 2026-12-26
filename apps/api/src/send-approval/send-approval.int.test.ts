@@ -35,7 +35,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-955 send approval API (real Postg
   let c1: string;
   let c2: string;
 
-  type Mode = 'web' | 'no-step-up' | 'extension';
+  type Mode = 'web' | 'no-step-up' | 'extension' | 'mobile';
   const call = (user: string, method: string, url: string, body?: object, mode: Mode = 'web') =>
     app.inject({
       method: method as 'GET',
@@ -112,6 +112,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-955 send approval API (real Postg
                 audience: 'extension',
                 pairingId: randomUUID(),
               });
+            if (h['x-test-mode'] === 'mobile')
+              return Promise.resolve({
+                userId: user,
+                audience: 'mobile',
+                pairingId: randomUUID(),
+                authTime: now(),
+                stepUp: { at: now(), method: 'passkey' as const },
+              });
             return Promise.resolve({
               userId: user,
               audience: 'web',
@@ -161,9 +169,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-955 send approval API (real Postg
     expect(res.json<{ error: { code: string } }>().error.code).toBe('step_up_required');
     expect((await grant(scope(), 'extension')).statusCode).toBe(403);
     expect((await narrow(scope(), 'extension')).statusCode).toBe(403);
-    expect((await call(A, 'GET', '/v1/send-approval', undefined, 'extension')).statusCode).toBe(
-      403,
-    );
+    // The phone and the extension side panel may read the status, but nothing but the web turns
+    // sending on or changes the scope, even from a phone that has just passed a step-up.
+    expect((await grant(scope(), 'mobile')).statusCode).toBe(403);
+    expect((await narrow(scope(), 'mobile')).statusCode).toBe(403);
+    for (const mode of ['extension', 'mobile'] as const) {
+      const read = await call(A, 'GET', '/v1/send-approval', undefined, mode);
+      expect(read.statusCode, mode).toBe(200);
+      expect(read.json()).toMatchObject({ approval: null, ask: true });
+    }
     expect(await meOf(A)).toEqual({ ask: true, status: 'none' });
     expect(await audit()).toEqual([]);
   });
@@ -331,6 +345,20 @@ describe.skipIf(DATABASE_URL === undefined)('T-955 send approval API (real Postg
     expect(res.statusCode, res.body).toBe(200);
     expect(await meOf(A)).toEqual({ ask: false, status: 'active' });
     expect((await audit()).at(-1)?.action).toBe('send_approval.grant');
+  });
+
+  it('stops from the phone without step-up, records the phone as the client, and the web can turn it on again (T-955)', async () => {
+    const res = await call(A, 'DELETE', '/v1/send-approval?client=ios', undefined, 'mobile');
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await meOf(A)).toEqual({ ask: false, status: 'withdrawn' });
+    expect((await audit()).at(-1)).toMatchObject({
+      action: 'send_approval.withdraw',
+      reason: 'client_ios',
+    });
+    expect((await call(A, 'DELETE', '/v1/send-approval', undefined, 'mobile')).statusCode).toBe(
+      404,
+    );
+    expect((await grant(scope())).statusCode).toBe(200);
   });
 
   it('never writes the text, a company name or an answer to audit (condition 6)', async () => {

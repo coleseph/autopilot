@@ -87,6 +87,11 @@ export function removeRecording(
   trigger: DeleteTrigger,
   deps: RecordingDeps,
 ): boolean {
+  // Only a name this module made is removed by name; the sweep deletes anything it lists.
+  if (!isRecordingName(name)) {
+    deps.onDeleteFailed?.(trigger);
+    return false;
+  }
   try {
     deps.store.remove(name);
     return true;
@@ -104,7 +109,12 @@ export function sweepRecordings(trigger: DeleteTrigger, deps: RecordingDeps): nu
   deps.store.ensureDir();
   let deleted = 0;
   for (const name of deps.store.list()) {
-    if (removeRecording(name, trigger, deps)) deleted += 1;
+    try {
+      deps.store.remove(name);
+      deleted += 1;
+    } catch {
+      deps.onDeleteFailed?.(trigger);
+    }
   }
   return deleted;
 }

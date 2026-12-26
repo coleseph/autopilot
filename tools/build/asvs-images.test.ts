@@ -38,8 +38,8 @@ function runtimeStage(file: string): string[] {
 const ALLOWED_COPY_SOURCES = [
   /^\/src\/apps\/[a-z]+\/dist\/$/u,
   /^\/src\/apps\/[a-z]+\/public\/$/u,
-  /^\/src\/apps\/web\/\.next\/standalone\/$/u,
-  /^\/src\/apps\/web\/\.next\/static$/u,
+  /^\/src\/apps\/(web|employer)\/\.next\/standalone\/$/u,
+  /^\/src\/apps\/(web|employer)\/\.next\/static$/u,
   /^deploy\/certs\/rds-global-bundle\.pem$/u,
   /^tools\/build\/healthcheck\.mjs$/u,
   // The runner (CO-17): the node binary of the pinned build image, and the bundle plus Playwright.

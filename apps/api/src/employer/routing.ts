@@ -163,6 +163,30 @@ function register(
   });
 }
 
+/**
+ * The two probes (part 5), the only routes outside a contract: fixed paths, GET, no body, no
+ * principal and no rate limit (the load balancer and ECS call them every few seconds). They answer
+ * `{ ok }` and never say why.
+ */
+export function defineEmployerProbe(
+  app: FastifyInstance,
+  path: '/healthz' | '/readyz',
+  ready: () => Promise<boolean>,
+): void {
+  app.route({
+    method: 'GET',
+    url: path,
+    config: { rateLimit: false },
+    handler: async (_req, reply) => {
+      const ok = await ready();
+      return reply
+        .code(ok ? 200 : 503)
+        .header('cache-control', 'no-store')
+        .send({ ok });
+    },
+  });
+}
+
 /** Sign-in, callback and sign-out (part 2b): validated and authenticated, but no transaction. */
 export function defineEmployerAuthRoute<const C extends RouteContract>(
   app: FastifyInstance,

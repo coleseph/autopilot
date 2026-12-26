@@ -23,6 +23,13 @@ function closure(file: string, seen = new Set<string>()): Set<string> {
 describe('the employer contracts entry (T-965 D11)', () => {
   it('reaches no candidate contract module', () => {
     const files = [...closure(join(SRC, 'employer.ts'))].map((f) => relative(SRC, f)).sort();
-    expect(files).toEqual(['common.ts', 'employer.ts', 'route.ts', 'workos.ts']);
+    expect(files).toEqual([
+      'client-address.ts',
+      'client-assertion.ts',
+      'common.ts',
+      'employer.ts',
+      'route.ts',
+      'workos.ts',
+    ]);
   });
 });
