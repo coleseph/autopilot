@@ -22,6 +22,10 @@
  *   `app.employer_user_id` set, and `app.employer_org_id` only after the database confirmed a live
  *   membership. The only code that sets the employer settings (lint).
  *
+ * - `withVerifierTx(db, fn)`: one transaction as `autopilot_verifier` (T-966), the employer
+ *   verification worker. It has no employer or candidate grants and no scope settings; its
+ *   connection's login must be a member of the role (`autopilot_verifier_login`).
+ *
  * Rules: no third-party I/O inside either callback (lint rule
  * `autopilot/no-io-in-db-tx`, plus `assertNotInDbTx()` for I/O helpers), no
  * nesting, and `app.user_id` / `app.system_scope` are set nowhere else (lint).
@@ -46,7 +50,8 @@ export type DbScope =
   | { readonly kind: 'system'; readonly scope: SystemScope; readonly userId: string | null }
   | { readonly kind: 'global_read' }
   | { readonly kind: 'ops' }
-  | { readonly kind: 'employer'; readonly employerUserId: string; readonly orgId: string | null };
+  | { readonly kind: 'employer'; readonly employerUserId: string; readonly orgId: string | null }
+  | { readonly kind: 'verifier' };
 
 export type SystemTxRequest =
   | {
@@ -357,6 +362,23 @@ export async function withOpsTx<T>(
       db.transaction(async (tx) => {
         await tx.execute(sql`SET LOCAL ROLE autopilot_ops`);
         await tx.execute(sql`SELECT set_config('app.system_scope', 'ops_switch', true)`);
+        return fn(tx);
+      }),
+    ),
+  );
+}
+
+/**
+ * Verifier transaction (T-966 D7): role `autopilot_verifier`. The role reads every domain claim
+ * and writes only the outcome columns, reads `companies` and `company_boards` by column, and
+ * inserts `verification.*` audit rows with no employer user. Nothing else is granted.
+ */
+export async function withVerifierTx<T>(db: Database, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  assertNotNested();
+  return committed(() =>
+    storage.run({ kind: 'verifier' }, () =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL ROLE autopilot_verifier`);
         return fn(tx);
       }),
     ),

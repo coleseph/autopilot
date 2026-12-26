@@ -7,6 +7,7 @@ export * from './host-budget.js';
 export * from './lanes.js';
 export * from './net-policy.js';
 export * from './politeness.js';
+export * from './registrable.js';
 export * from './resolver.js';
 export * from './robots.js';
 export * from './runtime.js';
