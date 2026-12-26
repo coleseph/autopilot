@@ -76,6 +76,38 @@ describe.skipIf(DATABASE_URL === undefined)('T-959 watched runs and the pilot ow
       ).not.toBe('ok');
     });
 
+    it('counts only a click made after the last close and after the owner was set', async () => {
+      // Clicked before the close: the attempt ran on the code that caused it, so it is never ok.
+      const beforeClose = await settledAttempt(cole);
+      await ops((tx) =>
+        closeSendRoute(tx, {
+          ats: 'greenhouse',
+          route: 'runner',
+          reason: 'operator',
+          actor: staff,
+          traceId: trace(),
+        }),
+      );
+      expect(await code(watched(beforeClose))).toBe('23514');
+      // Clicked before this user became the owner.
+      const beforeOwner = await settledAttempt(other);
+      await setOwner(other);
+      expect(await code(watched(beforeOwner))).toBe('23514');
+      expect(await code(watched(await settledAttempt(other)))).toBe('ok');
+      // A bad verdict on an old attempt is still recorded: it can only take a count away.
+      expect(
+        await ops((tx) =>
+          recordPilotRun(tx, {
+            attemptId: beforeOwner,
+            verdict: 'unclear',
+            checkClass: 'none',
+            actor: staff,
+            traceId: trace(),
+          }),
+        ),
+      ).toBe('unclear');
+    });
+
     it.each(['wrong_submit', 'unclear', 'check_mishandled'] as const)(
       'a %s run after 19 ok brings the count to 0',
       async (verdict) => {

@@ -391,6 +391,7 @@ DECLARE
   v_on_page boolean;
   v_by_email boolean;
   v_verdict text;
+  v_since timestamptz;
 BEGIN
   PERFORM app_send_check_ops(p_staff, p_trace);
   IF p_verdict IS NOT NULL AND p_verdict NOT IN ('wrong_submit', 'unclear', 'check_mishandled') THEN
@@ -403,7 +404,7 @@ BEGIN
     RAISE EXCEPTION 'no pilot owner is set' USING ERRCODE = 'check_violation';
   END IF;
   PERFORM set_config('app.send_pilot', 'on', true);
-  SELECT "id", "user_id", "application_id", "target_host", "state", "result", "settled_at"
+  SELECT "id", "user_id", "application_id", "target_host", "state", "result", "settled_at", "submit_intent_at"
     INTO v_att FROM "auto_attempts" WHERE "id" = p_attempt AND "user_id" = v_owner;
   IF NOT FOUND THEN
     PERFORM set_config('app.send_pilot', '', true);
@@ -423,6 +424,14 @@ BEGIN
   v_verdict := coalesce(p_verdict, 'ok');
   IF v_verdict = 'ok' AND NOT (v_on_page AND v_by_email) THEN
     RAISE EXCEPTION 'not confirmed by the page and an employer email' USING ERRCODE = 'check_violation';
+  END IF;
+  -- An ok run counts only for a click made after the route's last close and after this user became
+  -- the owner: an attempt that ran on the code that caused a close never helps re-open it.
+  v_since := greatest(
+    (SELECT "closed_at" FROM "send_routes" WHERE "ats" = v_ats AND "route" = 'runner'),
+    (SELECT "set_at" FROM "send_pilot_owner"));
+  IF v_verdict = 'ok' AND (v_att."submit_intent_at" IS NULL OR v_att."submit_intent_at" <= v_since) THEN
+    RAISE EXCEPTION 'the attempt ran before the last close or before this owner was set' USING ERRCODE = 'check_violation';
   END IF;
   INSERT INTO "send_pilot_runs" ("ats", "route", "attempt_id", "pilot_user_id", "verdict", "check_class",
                                  "confirmed_on_page", "confirmed_by_email", "recorded_by", "trace_id")
