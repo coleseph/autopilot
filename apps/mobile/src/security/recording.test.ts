@@ -12,7 +12,7 @@ import {
 
 jest.mock('expo-file-system', () => ({ Directory: jest.fn(), File: jest.fn(), Paths: {} }));
 
-/** A flat in-memory directory, standing in for `<cache>/practice/`. */
+/** A flat in-memory directory, standing in for `the recorder directory`. */
 function rig(opts: { failDelete?: boolean } = {}) {
   const state = { failDelete: opts.failDelete === true, free: 500_000_000 };
   const files = new Map<string, number>();
@@ -22,10 +22,10 @@ function rig(opts: { failDelete?: boolean } = {}) {
     store: {
       ensureDir: () => undefined,
       list: () => [...files.keys()],
-      uriOf: (name) => `file:///cache/practice/${name}`,
+      uriOf: (name) => `file:///cache/ExpoAudio/${name}`,
       sizeOf: (name) => files.get(name) ?? null,
       remove: (name) => {
-        if (state.failDelete) throw new Error('EBUSY /cache/practice/secret');
+        if (state.failDelete) throw new Error('EBUSY /cache/ExpoAudio/secret');
         files.delete(name);
       },
       freeBytes: () => state.free,
@@ -56,7 +56,7 @@ describe('T-928 recording files: names and sizes', () => {
     const a = newRecordingTarget(r.deps);
     const b = newRecordingTarget(r.deps);
     expect(a.name).not.toBe(b.name);
-    expect(a.uri).toBe(`file:///cache/practice/${a.name}`);
+    expect(a.uri).toBe(`file:///cache/ExpoAudio/${a.name}`);
   });
 
   it('reports a file size, null once it is gone, and the free space', () => {
@@ -113,7 +113,7 @@ describe('T-928 AC 3: every ending leaves no audio file', () => {
     expect(removeRecording(t.name, 'discarded', r.deps)).toBe(false);
     expect(sweepRecordings('sign_out', r.deps)).toBe(0);
     expect(r.failed).toEqual(['discarded', 'sign_out']);
-    expect(JSON.stringify(r.failed)).not.toContain('practice');
+    expect(JSON.stringify(r.failed)).not.toContain('ExpoAudio');
     expect(r.files.size).toBe(1);
   });
 

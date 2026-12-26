@@ -1,14 +1,21 @@
 /**
  * Practice audio on the phone (T-928 design D6, T-911 R1a). This is the only code that touches an
- * audio file. Every take lives in one directory, `<cache>/practice/`, under a random name with the
+ * audio file. Every take lives in one directory (the recorder's cache directory below), under a random name with the
  * one extension `m4a`, and the directory is emptied by every trigger below. Nothing here logs a
  * path or a name (T-911 R12), and nothing reads what is in a file: the recorder writes it and the
  * upload reads it by URI.
  */
 import { getRandomBytes } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
 
-export const RECORDING_DIR = 'practice';
+/**
+ * expo-audio decides where a take is written: `<cache>/ExpoAudio/` on iOS and `<cache>/Audio/` on
+ * Android, under the `fileName` we give it. The app records nothing else, so that directory is the
+ * practice directory (D6 as built: the name is the library's, the ownership and the sweeps ours).
+ */
+export const RECORDING_DIR_IOS = 'ExpoAudio';
+export const RECORDING_DIR_ANDROID = 'Audio';
 export const RECORDING_EXTENSION = 'm4a';
 const NAME = /^[0-9a-f]{32}\.m4a$/u;
 
@@ -102,9 +109,9 @@ export function sweepRecordings(trigger: DeleteTrigger, deps: RecordingDeps): nu
   return deleted;
 }
 
-/** The real store: `<cache>/practice/` through expo-file-system. Used only by this module. */
-export function expoRecordingStore(): RecordingStore {
-  const dir = new Directory(Paths.cache, RECORDING_DIR);
+/** The real store: the recorder's cache directory through expo-file-system. Used only by this module. */
+export function expoRecordingStore(os: 'ios' | 'android'): RecordingStore {
+  const dir = new Directory(Paths.cache, os === 'ios' ? RECORDING_DIR_IOS : RECORDING_DIR_ANDROID);
   return {
     ensureDir() {
       if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
@@ -137,7 +144,10 @@ export function expoRecordingStore(): RecordingStore {
 
 /** The app's one set of deps: the real directory and the platform random source. */
 export function appRecordingDeps(): RecordingDeps {
-  return { store: expoRecordingStore(), randomBytes: getRandomBytes };
+  return {
+    store: expoRecordingStore(Platform.OS === 'ios' ? 'ios' : 'android'),
+    randomBytes: getRandomBytes,
+  };
 }
 
 /**

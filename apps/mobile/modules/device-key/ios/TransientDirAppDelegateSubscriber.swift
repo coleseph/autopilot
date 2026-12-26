@@ -16,9 +16,9 @@ public class TransientDirAppDelegateSubscriber: ExpoAppDelegateSubscriber {
       var values = URLResourceValues()
       values.isExcludedFromBackup = true
       try? dir.setResourceValues(values)
-      // T-928 D6: practice audio lives in Library/Caches/practice, unreadable while the phone is
+      // T-928 D6: practice audio lives in Library/Caches/ExpoAudio (where expo-audio writes), unreadable while the phone is
       // locked and excluded from backup. Created here so it is protected before any recording.
-      var practice = caches.appendingPathComponent("practice", isDirectory: true)
+      var practice = caches.appendingPathComponent("ExpoAudio", isDirectory: true)
       try? files.createDirectory(
         at: practice,
         withIntermediateDirectories: true,
