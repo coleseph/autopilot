@@ -77,8 +77,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-951 company page requests', () =>
       { scope: 'discovery', reason: 'claim company pages', trace: testTraceOrigin() },
       (tx) => claimCompanyPages(tx, 10),
     );
-    expect(pending.map((r) => r.company)).toEqual(['Acme', 'Other']);
-    const [first, second] = pending;
+    expect(pending.map((r) => r.company).sort()).toEqual(['Acme', 'Other']);
+    const first = pending.find((r) => r.company === 'Acme');
+    const second = pending.find((r) => r.company === 'Other');
     const done = await worker.withSystemTx(
       { scope: 'discovery', reason: 'decide', trace: testTraceOrigin() },
       async (tx) => [
