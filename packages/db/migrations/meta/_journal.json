@@ -733,8 +733,15 @@
     {
       "idx": 104,
       "version": "7",
-      "when": 1798268818707,
-      "tag": "0108_t955_onboarding_step",
+      "when": 1798270000000,
+      "tag": "0108_t953_terms_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798282860014,
+      "tag": "0109_t955_onboarding_step",
       "breakpoints": true
     }
   ]

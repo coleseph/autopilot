@@ -110,12 +110,12 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TB2 | User's browser or extension -> API (all input untrusted) | 16 |
 | TB3 | Extension content script <-> third-party ATS page DOM | 5 |
 | TB4 | API and workers -> Postgres (RLS-scoped transaction per request) | 18 |
-| TB5 | Workers -> third-party websites and APIs (untrusted HTML/JSON in) | 11 |
+| TB5 | Workers -> third-party websites and APIs (untrusted HTML/JSON in) | 12 |
 | TB6 | Gateway -> Anthropic / Voyage / speech-to-text (data leaves us; injection comes back) | 10 |
 | TB7 | Inbox worker <-> Gmail API and Google Pub/Sub | 5 |
 | TB8 | Webhooks in: Stripe, auth provider, Google Pub/Sub -> API | 3 |
 | TB9 | GitHub Actions -> AWS (OIDC deploy role) | 4 |
-| TB10 | Staff -> support console -> user data | 1 |
+| TB10 | Staff -> support console -> user data | 2 |
 | TB11 | Public visitors -> generated portfolio sites | 2 |
 | TB12 | Phone app -> API (mobile-audience bearer token and device-bound refresh over TLS) | 6 |
 | TB13 | Other apps, the OS and people near the phone <-> our app (links, clipboard, keyboard, capture, app switcher, backups) | 8 |
@@ -337,18 +337,25 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | TM-MRL-02 | TB16 | T | A malicious or mistaken build is promoted to the stores. | Protected mobile-v* tags (D1); a green-main check that fetches origin/main itself (D2); two separate human approvals; promote by reference with a hash check (D10); the minimum-version switch as recall (T-914). | T-939, T-914 | Low |
 | TM-MRL-03 | TB16 | S,E | A store account or store API key is taken over and used to ship a malicious update or pull the app. | Company store accounts (MD-03) with hardware security keys on every member, a cole-only step listed by the mobile launch gate; the Apple API key holds App Manager at most; the Play principal is Workload Identity scoped to the two release environments on refs/tags/mobile-v*, with no stored key (T-939). Medium until the accounts exist and the 2FA step is recorded. | T-939, T-943 | Medium |
 
+### POL: Lane policy and the terms register: what each application site's terms allow, and who confirmed it
+
+| Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
+|---|---|---|---|---|---|---|
+| TM-POL-01 | TB10 | S,E,T | A build session, or a staff member without the right, marks a site's terms as allowing automatic sending. | The register is code, but an entry resolves to automatic sending only while a person who holds terms_confirmer has confirmed its exact content hash; a confirmation is written only by the admin console after a security-key step-up, and the person's id comes from the staff session. Any edit to an entry changes its hash and voids the confirmation. The API and workers read confirmations through one function that drops a row whose confirmer is disabled or has lost the grant. Granting needs an admin and is audited (terms.grant, terms.confirm, terms.withdraw). | T-953 | Low |
+| TM-POL-02 | TB5 | T,R | A site's terms change and we keep sending automatically. | A weekly watcher hashes each register terms page and opens a task when it changes, is unreachable for three runs, or its re-read date is 30 days away; the 180-day re-read limit expires an entry on its own and an expired entry is one click. The watcher never edits an entry or a confirmation. Residual: up to a week between a change and its task, and the time until a person acts on it. | T-953 | Medium |
+
 ### EMP: Employer surface: the employer web app (apps/employer), the employer API process and the autopilot_employer database role
 
 | Id | Boundary | STRIDE | Threat | Control | Owner items | Residual |
 |---|---|---|---|---|---|---|
-| TM-EMP-01 | TB4 | I,E | A fake or curious employer reads candidate data: resumes, applications, inbox mail, fit scores or self-ID. | The employer role holds no grant on any candidate table, sequence or definer (T-965 D4, AC 1 catalogue test); candidate-shared copies are read only through audited SECURITY DEFINER functions that refuse an unverified organisation (D9, D12); organisation creation and invitations are rate limited and fail closed when the shared store is down. Medium until T-965 part 2 (#766) lands. | T-965, T-966, T-969 | Medium |
-| TM-EMP-02 | TB17 | I,E | One organisation reads or changes another organisation's members, invitations or audit trail. | RLS by app_current_employer_org(), which returns the organisation only while a live membership exists; membership checked in the same transaction on every request; RESTRICTIVE owner-only policies for member, role, rename and invitation writes; a missing and a foreign row both answer 404 (T-965 D5, part 2). Medium until T-965 part 2 (#766) lands. | T-965 | Medium |
-| TM-EMP-03 | TB17 | S,E | An employer session is used on a candidate route, or a candidate session on an employer route. | Single-audience route table checked by defineContract and at boot; a separate API process that registers only employer routes and connects as autopilot_employer_login; separate origin and __Host-ape_* cookies with their own derived keys; the employer web app forwards only employer cookies (T-965 D1, D2, D6). Medium until T-965 part 2 (#766) lands. | T-965 | Medium |
-| TM-EMP-04 | TB17 | S,I | A person who is both a candidate and a recruiter is linked across the two sides, or signed in to one through the other. | A separate WorkOS client and employer_users row with no key to any candidate table; sign-in upserts on the provider subject, never on email; employer responses never carry a candidate id (T-965 D3). Medium until T-965 part 2 (#766) lands. | T-965 | Medium |
-| TM-EMP-05 | TB17 | S,E | An invitation is forwarded, replayed or guessed to join an organisation. | 32 random bytes shown once to the owner, stored as SHA-256, single use, 7-day expiry, accepted only by a signed-in employer whose verified email matches; one answer for unknown, expired and used codes; the code is pasted into a form, never put in a URL (T-965 D8, part 3). Medium until T-965 parts 2 (#766) and 3 (apps/employer) land. | T-965 | Medium |
-| TM-EMP-06 | TB17 | E | A removed or disabled employer keeps access through an open session. | Membership and account status re-checked on every request; a disabled account signs in to nothing; idle and absolute session limits (T-965 part 2). Medium until T-965 part 2 (#766) lands. | T-965 | Medium |
-| TM-EMP-07 | TB17 | T,I | XSS or CSRF in the employer web app, for example through an organisation or member name. | React escaping and the eslint ban on dangerouslySetInnerHTML (render tests escape names); nonce CSP with connect-src 'self', frame-ancestors 'none', no-referrer and no-store; CSRF token bound to the session on every write, POST-only same-origin sign-out (T-965 parts 2 and 3). Medium until T-965 parts 2 (#766) and 3 (apps/employer) land. | T-965 | Medium |
-| TM-EMP-08 | TB17 | E | Employer code imports candidate code, so a later change in a shared module leaks candidate data to the employer side. | Boundary rules: apps/employer imports only the employer contracts entry, and employer API handlers import no candidate module, each with a self-test; a closure test pins what the employer contracts reach (T-965 D11, part 3). Medium until T-965 parts 2 (#766) and 3 (apps/employer) land. | T-965 | Medium |
+| TM-EMP-01 | TB4 | I,E | A fake or curious employer reads candidate data: resumes, applications, inbox mail, fit scores or self-ID. | The employer role holds no grant on any candidate table, sequence or definer (T-965 D4, AC 1 catalogue test); candidate-shared copies are read only through audited SECURITY DEFINER functions that refuse an unverified organisation (D9, D12); organisation creation and invitations are rate limited and fail closed when the shared store is down. | T-965, T-966, T-969 | Low |
+| TM-EMP-02 | TB17 | I,E | One organisation reads or changes another organisation's members, invitations or audit trail. | RLS by app_current_employer_org(), which returns the organisation only while a live membership exists; membership checked in the same transaction on every request; RESTRICTIVE owner-only policies for member, role, rename and invitation writes; a missing and a foreign row both answer 404 (T-965 D5, part 2). | T-965 | Low |
+| TM-EMP-03 | TB17 | S,E | An employer session is used on a candidate route, or a candidate session on an employer route. | Single-audience route table checked by defineContract and at boot; a separate API process that registers only employer routes and connects as autopilot_employer_login; separate origin and __Host-ape_* cookies with their own derived keys; the employer web app forwards only employer cookies (T-965 D1, D2, D6). | T-965 | Low |
+| TM-EMP-04 | TB17 | S,I | A person who is both a candidate and a recruiter is linked across the two sides, or signed in to one through the other. | A separate WorkOS client and employer_users row with no key to any candidate table; sign-in upserts on the provider subject, never on email; employer responses never carry a candidate id (T-965 D3). | T-965 | Low |
+| TM-EMP-05 | TB17 | S,E | An invitation is forwarded, replayed or guessed to join an organisation. | 32 random bytes shown once to the owner, stored as SHA-256, single use, 7-day expiry, accepted only by a signed-in employer whose verified email matches; one answer for unknown, expired and used codes; the code is pasted into a form, never put in a URL (T-965 D8, part 3). | T-965 | Low |
+| TM-EMP-06 | TB17 | E | A removed or disabled employer keeps access through an open session. | Membership and account status re-checked on every request; a disabled account signs in to nothing; idle and absolute session limits (T-965 part 2). | T-965 | Low |
+| TM-EMP-07 | TB17 | T,I | XSS or CSRF in the employer web app, for example through an organisation or member name. | React escaping and the eslint ban on dangerouslySetInnerHTML (render tests escape names); nonce CSP with connect-src 'self', frame-ancestors 'none', no-referrer and no-store; CSRF token bound to the session on every write, POST-only same-origin sign-out (T-965 parts 2 and 3). | T-965 | Low |
+| TM-EMP-08 | TB17 | E | Employer code imports candidate code, so a later change in a shared module leaks candidate data to the employer side. | Boundary rules: apps/employer imports only the employer contracts entry, and employer API handlers import no candidate module, each with a self-test; a closure test pins what the employer contracts reach (T-965 D11, part 3). | T-965 | Low |
 
 ### STRIDE coverage
 
@@ -377,6 +384,7 @@ ASVS V13.1.1. Each entry becomes an egress allowlist rule in T-006.
 | APP | 4 | 2 | · | 9 | · | 6 |
 | PSH | 2 | 1 | · | 2 | · | 1 |
 | MRL | 1 | 1 | · | 1 | · | 2 |
+| POL | 1 | 2 | 1 | · | · | 1 |
 | EMP | 3 | 1 | · | 4 | · | 6 |
 <!-- END GENERATED: threats -->
 
