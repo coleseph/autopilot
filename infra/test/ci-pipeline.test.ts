@@ -55,11 +55,11 @@ describe.each(['dev', 'prod'] as const)('%s deploy role', { timeout: 60_000 }, (
     ]);
   });
 
-  it('pushes only to the six autopilot repositories of its own account', () => {
+  it('pushes only to the seven autopilot repositories of its own account', () => {
     const repos = resources(bySid(env, 'EcrPushImages'));
-    expect(repos).toHaveLength(6);
+    expect(repos).toHaveLength(7);
     for (const r of repos)
-      expect(r).toMatch(/:repository\/autopilot\/(api|workers|web|admin|clamav|runner)/);
+      expect(r).toMatch(/:repository\/autopilot\/(api|workers|web|employer|admin|clamav|runner)/);
   });
 
   it('runs only its own migrate task definition, on its own cluster, and passes only the migrate roles to ECS', () => {

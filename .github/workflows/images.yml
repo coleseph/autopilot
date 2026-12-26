@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [api, workers, web, admin, runner]
+        app: [api, workers, web, employer, admin, runner]
     steps:
       # Audit, not block: the build pulls from Docker Hub, gcr.io and their CDNs, whose host lists
       # change. Tighten to an allow-list once the first runs show the endpoints.

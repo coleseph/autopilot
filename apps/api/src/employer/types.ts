@@ -51,6 +51,8 @@ export interface EmployerDeps {
   readonly webOrigin: string;
   readonly trustProxyHops: number;
   readonly hsts: boolean;
+  /** Verifies the employer web app's signed visitor address (T-802); empty means none is trusted. */
+  readonly clientAssertionKeys: readonly { readonly version: number; readonly key: Uint8Array }[];
   /** 32 random bytes per call (invitation tokens). Injected so tests are deterministic. */
   readonly randomBytes: (n: number) => Uint8Array;
   /** The shared store for rate limits (T-709), as the candidate process uses. */
