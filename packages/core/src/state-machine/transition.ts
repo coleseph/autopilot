@@ -7,6 +7,8 @@
 import {
   GHOST_AFTER_DAYS,
   SKIP_REASONS,
+  SYSTEM_SKIP_REASONS,
+  UNDOABLE_SYSTEM_SKIP_REASONS,
   type Actor,
   type ApplicationEvent,
   type ApplicationState,
@@ -15,7 +17,13 @@ import {
   type OutboxTopic,
   type TransitionReason,
 } from '@autopilot/contracts';
-import { LANE_TARGET, PRE_SUBMIT_STATES, REVIEW_STATES, TRANSITIONS } from './table.js';
+import {
+  LANE_TARGET,
+  PRE_SUBMIT_STATES,
+  REVIEW_STATES,
+  SYSTEM_SKIP_STATES,
+  TRANSITIONS,
+} from './table.js';
 
 export interface ApplicationRef {
   readonly id: string;
@@ -36,6 +44,11 @@ export interface TransitionInput {
   readonly revertTo?: ApplicationState;
   /** T-728: the employer email behind an EMAIL_OUTCOME_ACTOR move; required for that actor only. */
   readonly emailEventId?: string;
+  /**
+   * For undo_system_skip: the reason of the system skip being taken back, read by the database half
+   * from the latest application_events row. Absent when that row is not a system skip.
+   */
+  readonly systemSkipReason?: TransitionReason;
 }
 
 /**
@@ -75,6 +88,11 @@ export type InvalidTransitionCode =
   | 'undo_not_allowed'
   | 'revert_not_allowed';
 
+/** T-956: the actors that may make system moves (skips, deferrals): never a user or an agent. */
+export function isSystemActor(actor: Actor): boolean {
+  return actor === 'system' || actor.startsWith('worker:');
+}
+
 export class InvalidTransitionError extends Error {
   constructor(
     readonly code: InvalidTransitionCode,
@@ -103,6 +121,13 @@ const REVERT_TARGETS: ReadonlySet<ApplicationState> = new Set([
   'ghosted',
 ]);
 const SKIP_REASON_SET: ReadonlySet<TransitionReason> = new Set(SKIP_REASONS);
+const SYSTEM_SKIP_SET: ReadonlySet<TransitionReason> = new Set(SYSTEM_SKIP_REASONS);
+/** System skip reasons that belong to `skip` alone (`job_closed` also raises needs-you, T-706). */
+const SKIP_ONLY_SYSTEM_REASONS: ReadonlySet<TransitionReason> = new Set(
+  SYSTEM_SKIP_REASONS.filter((r) => r !== 'job_closed'),
+);
+const SYSTEM_SKIP_FROM: ReadonlySet<ApplicationState> = new Set(SYSTEM_SKIP_STATES);
+const UNDOABLE_SKIPS: ReadonlySet<TransitionReason> = new Set(UNDOABLE_SYSTEM_SKIP_REASONS);
 const REVISE_REASONS: ReadonlySet<TransitionReason> = new Set(['draft_edited', 'answers_changed']);
 const NOTIFY_ON: ReadonlySet<ApplicationState> = new Set([
   'submitted',
@@ -151,6 +176,17 @@ function resolveTarget(app: ApplicationRef, input: TransitionInput): Application
     }
     return input.revertTo;
   }
+  if (edge.to === 'stay') return app.state;
+  if (input.event === 'undo_system_skip') {
+    // Only the user takes back a skip, and only one the system made for an undoable reason.
+    if (
+      !input.actor.startsWith('user:') ||
+      input.systemSkipReason === undefined ||
+      !UNDOABLE_SKIPS.has(input.systemSkipReason)
+    ) {
+      throw new InvalidTransitionError('undo_not_allowed', app.state, input.event);
+    }
+  }
   return edge.to;
 }
 
@@ -190,10 +226,12 @@ function effectsFor(
   const effects: Effect[] = [];
   if (startsDraft(event, to)) effects.push({ topic: 'workflow.draft', payload: ids });
   if (event === 'approve') effects.push({ topic: 'application.approved', payload: ids });
-  // Only on entering the lane: a resume after needs-you or an undo keeps the user's answers.
-  if (event === 'route_to_lane' && PREPARE_ON.has(to))
+  // Only on entering the lane: a resume after needs-you or an undo keeps the user's answers. A
+  // taken-back system skip (T-956) enters review for the first time, so its answers are prepared.
+  if ((event === 'route_to_lane' && PREPARE_ON.has(to)) || event === 'undo_system_skip')
     effects.push({ topic: 'workflow.prepare_answers', payload: ids });
-  if (to === 'auto_ready')
+  // A deferral (T-956) stays in auto_ready: it starts no submit; the later-day sweeper does.
+  if (to === 'auto_ready' && event !== 'defer_send')
     effects.push({ topic: 'workflow.submit', payload: { ...ids, lane: 'auto' } });
   if (to === 'needs_you' && reason !== null) {
     effects.push({ topic: 'notify.needs_you', payload: { ...ids, reason } });
@@ -237,15 +275,60 @@ function checkReviewEvent(
       throw new InvalidTransitionError('reason_not_allowed', from, event);
   }
   if (event === 'skip') {
+    checkSystemSkip(from, input, reason);
     if (isUser && REVIEW.has(from) && (reason === null || !SKIP_REASON_SET.has(reason)))
       throw new InvalidTransitionError('reason_required', from, event);
     if (reason !== null && SKIP_REASON_SET.has(reason) && !isUser)
       throw new InvalidTransitionError('actor_not_allowed', from, event);
   } else if (reason !== null && SKIP_REASON_SET.has(reason)) {
     throw new InvalidTransitionError('reason_not_allowed', from, event);
+  } else if (reason !== null && SKIP_ONLY_SYSTEM_REASONS.has(reason)) {
+    throw new InvalidTransitionError('reason_not_allowed', from, event);
   }
   if (event !== 'revise' && reason !== null && REVISE_REASONS.has(reason))
     throw new InvalidTransitionError('reason_not_allowed', from, event);
+}
+
+/**
+ * T-956 system skips (design section 6). From drafted or auto_ready only a system actor skips, and
+ * only with a system skip reason. Anywhere else the four new reasons are refused, so a review the
+ * person holds is never skipped for them.
+ */
+function checkSystemSkip(
+  from: ApplicationState,
+  input: TransitionInput,
+  reason: TransitionReason | null,
+): void {
+  const system = reason !== null && SYSTEM_SKIP_SET.has(reason);
+  if (SYSTEM_SKIP_FROM.has(from)) {
+    if (!system) throw new InvalidTransitionError('reason_required', from, input.event);
+    if (!isSystemActor(input.actor))
+      throw new InvalidTransitionError('actor_not_allowed', from, input.event);
+  } else if (reason !== null && SKIP_ONLY_SYSTEM_REASONS.has(reason)) {
+    // The new reasons are for drafted and Auto applications only; `job_closed` keeps its T-706 use.
+    throw new InvalidTransitionError('reason_not_allowed', from, input.event);
+  }
+}
+
+/**
+ * T-956 deferral: system actors only, always for `daily_limit`, and `daily_limit` belongs to it
+ * alone. A taken-back skip carries no reason.
+ */
+function checkDeferAndUndo(
+  from: ApplicationState,
+  input: TransitionInput,
+  reason: TransitionReason | null,
+): void {
+  if (input.event === 'defer_send') {
+    if (reason !== 'daily_limit')
+      throw new InvalidTransitionError('reason_required', from, input.event);
+    if (!isSystemActor(input.actor))
+      throw new InvalidTransitionError('actor_not_allowed', from, input.event);
+  } else if (reason === 'daily_limit') {
+    throw new InvalidTransitionError('reason_not_allowed', from, input.event);
+  }
+  if (input.event === 'undo_system_skip' && reason !== null)
+    throw new InvalidTransitionError('reason_not_allowed', from, input.event);
 }
 
 /** Validate one state change and list its side effects. Throws InvalidTransitionError. */
@@ -261,6 +344,7 @@ export function transition(app: ApplicationRef, input: TransitionInput): Transit
     throw new InvalidTransitionError('reason_required', app.state, input.event);
   }
   checkReviewEvent(app.state, input, reason);
+  checkDeferAndUndo(app.state, input, reason);
   // T-728 email outcomes: the email actor fires only its four events, always as `email_signal`.
   if (input.actor === EMAIL_OUTCOME_ACTOR) {
     if (!EMAIL_OUTCOME_EVENTS.has(input.event))

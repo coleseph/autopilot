@@ -10,6 +10,7 @@ import {
   ActorSchema,
   ApplicationEventSchema,
   LaneSchema,
+  TransitionReasonSchema,
   type Actor,
   type ApplicationEvent,
   type ApplicationState,
@@ -18,6 +19,7 @@ import {
 import {
   DRAFT_START,
   EMAIL_OUTCOME_ACTOR,
+  isSystemActor,
   transition,
   type TransitionResult,
 } from '@autopilot/core';
@@ -181,6 +183,35 @@ async function undoStateOf(
 }
 
 /**
+ * T-956 build condition 3: the reason of the system skip a person may take back. Only when the latest
+ * event of the application is that skip, made by the system or a worker (never by the person, an
+ * agent or an email); core's transition() then allows only the undoable reasons. Any later event
+ * closes the window.
+ */
+async function systemSkipReasonOf(
+  tx: Tx,
+  applicationId: string,
+): Promise<TransitionReason | undefined> {
+  const [last] = await tx
+    .select({
+      event: applicationEvents.event,
+      reason: applicationEvents.reason,
+      actor: applicationEvents.actor,
+      toState: applicationEvents.toState,
+    })
+    .from(applicationEvents)
+    .where(eq(applicationEvents.applicationId, applicationId))
+    .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id))
+    .limit(1);
+  if (last?.event !== 'skip' || last.toState !== 'skipped' || last.reason === null)
+    return undefined;
+  const actor = ActorSchema.safeParse(last.actor);
+  if (!actor.success || !isSystemActor(actor.data)) return undefined;
+  const reason = TransitionReasonSchema.safeParse(last.reason);
+  return reason.success ? reason.data : undefined;
+}
+
+/**
  * Validate and apply one transition inside `tx` (withUserTx, or withSystemTx
  * with a user-subject scope). Throws InvalidTransitionError for an illegal edge
  * and ApplicationNotFoundError when the row is missing or not visible.
@@ -217,6 +248,8 @@ export async function applyTransition(
   const undoTo =
     event === 'undo_observed_submit' ? await undoStateOf(tx, row.id, actor) : undefined;
   const revertTo = event === 'undo_email_outcome' ? await revertStateOf(tx, row.id) : undefined;
+  const systemSkipReason =
+    event === 'undo_system_skip' ? await systemSkipReasonOf(tx, row.id) : undefined;
   const result = transition(
     {
       id: row.id,
@@ -231,6 +264,7 @@ export async function applyTransition(
       ...(resumeTo ? { resumeTo } : {}),
       ...(undoTo ? { undoTo } : {}),
       ...(revertTo ? { revertTo } : {}),
+      ...(systemSkipReason ? { systemSkipReason } : {}),
       ...(input.emailEventId ? { emailEventId: input.emailEventId } : {}),
     },
   );
@@ -242,10 +276,22 @@ export async function applyTransition(
   await tx.execute(sql`SELECT set_config('app.state_transition', ${row.id}, true)`);
   // A demoted Auto application is One-tap from now on (T-409): the lane moves with the state, so
   // entering auto_ready again can never start another runner attempt.
+  // A taken-back system skip (T-956) is the person's own One-tap review, never automatic again.
+  const oneTap = event === 'demote_lane' || event === 'undo_system_skip';
   await tx
     .update(applications)
-    .set({ state: result.to, ...(event === 'demote_lane' ? { lane: 'one_tap' } : {}) })
+    .set({ state: result.to, ...(oneTap ? { lane: 'one_tap' } : {}) })
     .where(eq(applications.id, row.id));
+  // T-956 deferral: wait until the next UTC midnight, never earlier than an existing wait (the
+  // guard trigger refuses that too).
+  if (event === 'defer_send') {
+    await tx.execute(sql`
+      UPDATE applications a
+         SET send_after = GREATEST(
+               coalesce(a.send_after, '-infinity'::timestamptz),
+               (date_trunc('day', now() AT TIME ZONE 'UTC') + interval '1 day') AT TIME ZONE 'UTC')
+       WHERE a.id = ${row.id}`);
+  }
   await tx.execute(sql`SELECT set_config('app.state_transition', '', true)`);
   // T-708: an approval stores the fingerprint of everything the fill reads, so approvalIsCurrent
   // can tell when an input was changed or deleted afterwards.
@@ -262,7 +308,9 @@ export async function applyTransition(
     input.trace.traceId,
     input.clientKey ?? null,
   );
-  if (result.to === 'awaiting_review' || result.to === 'auto_ready')
+  // Only a first arrival is a ready latency: a deferral stays put, and an undone skip is days later.
+  const arrived = event !== 'defer_send' && event !== 'undo_system_skip';
+  if (arrived && (result.to === 'awaiting_review' || result.to === 'auto_ready'))
     await observeReadyLatency(tx, row.id, result.to === 'auto_ready' ? 'auto' : 'review');
   for (const effect of result.effects) {
     await enqueueOutbox(tx, {

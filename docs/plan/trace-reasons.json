@@ -118,7 +118,7 @@
   },
   "T-956 AC 3": {
     "kind": "later-part",
-    "reason": "Part 2 adds the wait edge and the daily re-placement job; this PR is the pure policy only",
+    "reason": "Part 2 adds the defer_send edge and applications.send_after (next UTC midnight, never earlier); part 4 adds the later-day sender that checks everything again, and its test names this criterion",
     "until": "2027-01-01"
   },
   "T-956 AC 4": {
