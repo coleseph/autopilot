@@ -87,7 +87,11 @@ async function decide(
   if (isProd && r.isTest && r.senderIsOwner !== true)
     return refuse('test_org_needs_owner', 'a test organisation receives only from the owner');
   try {
-    if (await deps.autoKilled()) return refuse('kill_switch_on', 'auto.kill is on');
+    // Only an exact `false` means not killed: `true` is on, anything else is unreadable.
+    const killed: unknown = await deps.autoKilled();
+    if (killed === true) return refuse('kill_switch_on', 'auto.kill is on');
+    if (killed !== false)
+      return refuse('kill_switch_unreadable', 'auto.kill answer is not a boolean');
   } catch (err) {
     return refuse('kill_switch_unreadable', message(err));
   }
@@ -98,8 +102,14 @@ async function decide(
     return refuse('route_unreadable', message(err));
   }
   try {
-    const verdict = await deps.approvalCheck(request.applicationId);
-    if (!verdict.covered) return refuse('approval_not_covered', verdict.reason);
+    // Only an exact `covered: true` covers the send.
+    const verdict: unknown = await deps.approvalCheck(request.applicationId);
+    const v = (verdict ?? {}) as { covered?: unknown; reason?: unknown };
+    if (v.covered !== true)
+      return refuse(
+        'approval_not_covered',
+        typeof v.reason === 'string' ? v.reason : 'approval answer is not covered',
+      );
   } catch (err) {
     return refuse('approval_unreadable', message(err));
   }

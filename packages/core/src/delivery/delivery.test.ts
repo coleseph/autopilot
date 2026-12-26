@@ -18,7 +18,9 @@ import { EMPLOYER_TERMS_AUTO_SEND_VERSION, inAppTermsMode, ORG_NEW_DAYS } from '
 
 const FORM = {
   id: '6b0e8c0a-3b8f-4f0e-9d0e-2c1f0b7f5a11',
-  fieldKeys: ['lib_work_authorization', 'custom_why', 'lib_skills', 'selfid_gender'],
+  fieldKeys: ['lib_work_authorization', 'custom_why', 'lib_skills', 'selfid_gender', 'custom_g'],
+  // `custom_g` stands for a self-ID field named without the prefix: the set, not the name, decides.
+  selfIdKeys: ['selfid_gender', 'custom_g'],
 };
 const DRAFT: SharedPayloadDraft = {
   displayName: 'Ada L',
@@ -29,12 +31,11 @@ const DRAFT: SharedPayloadDraft = {
 };
 
 describe('buildSharedPayload (T-969 AC 2, D6)', () => {
-  it('copies only the named fields, in form order, and drops self-ID answers', () => {
+  it('copies only the named fields, in form order', () => {
     const r = buildSharedPayload(
       DRAFT,
       [
         { key: 'lib_skills', value: ['ts', 'sql'] },
-        { key: 'selfid_gender', value: 'decline' },
         { key: 'lib_work_authorization', value: true },
       ],
       FORM,
@@ -58,6 +59,20 @@ describe('buildSharedPayload (T-969 AC 2, D6)', () => {
       },
     });
     if (r.ok) expect(SharedApplicationPayload.parse(r.payload)).toEqual(r.payload);
+  });
+
+  it('refuses the whole copy when any answer targets a self-ID field, whatever its key is called (D12)', () => {
+    for (const key of ['selfid_gender', 'custom_g'])
+      expect(
+        buildSharedPayload(
+          DRAFT,
+          [
+            { key: 'custom_why', value: 'ok' },
+            { key, value: 'x' },
+          ],
+          FORM,
+        ),
+      ).toEqual({ ok: false, reason: 'self_id_answer' });
   });
 
   it('refuses an answer to a field the live form version does not have (condition 7)', () => {

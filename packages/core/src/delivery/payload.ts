@@ -6,7 +6,8 @@
  * - Answers must belong to the exact live form version (review condition 7). An answer to a field key
  *   that version doesn't have refuses the whole copy, so a stale draft can't carry an answer to a
  *   question the candidate never saw.
- * - Self-ID answers are never copied (D12): they go to the T-968 store on their own path.
+ * - Self-ID answers are never copied (D12): they go to the T-968 store on their own path. An answer to
+ *   any of the form's self-ID keys (the set the compiler gives, never a key prefix) refuses the copy.
  * - The result is parsed with the strict `SharedApplicationPayload`, so an out-of-range value refuses.
  *
  * Pure and deterministic: answers come out in the form version's field order.
@@ -32,17 +33,20 @@ export interface SharedPayloadAnswer {
   readonly value: SharedAnswerValue;
 }
 
-/** The job's live form version: its id and its field keys, in form order. */
+/** The job's live form version: its id, its field keys in form order, and its self-ID field keys. */
 export interface LiveFormVersion {
   readonly id: string;
   readonly fieldKeys: readonly string[];
+  /** From the compiled form (`compileNativeForm().selfIdKeys`), never derived from a key's name. */
+  readonly selfIdKeys: readonly string[];
 }
 
 export type SharedPayloadResult =
   | { readonly ok: true; readonly payload: SharedApplicationPayload }
-  | { readonly ok: false; readonly reason: 'unknown_field' | 'duplicate_answer' | 'invalid' };
-
-const SELF_ID_PREFIX = 'selfid_';
+  | {
+      readonly ok: false;
+      readonly reason: 'self_id_answer' | 'unknown_field' | 'duplicate_answer' | 'invalid';
+    };
 
 export function buildSharedPayload(
   draft: SharedPayloadDraft,
@@ -50,8 +54,10 @@ export function buildSharedPayload(
   formVersion: LiveFormVersion,
 ): SharedPayloadResult {
   const known = new Set(formVersion.fieldKeys);
+  const selfId = new Set(formVersion.selfIdKeys);
   const byKey = new Map<string, SharedAnswerValue>();
   for (const a of answers) {
+    if (selfId.has(a.key)) return { ok: false, reason: 'self_id_answer' };
     if (!known.has(a.key)) return { ok: false, reason: 'unknown_field' };
     if (byKey.has(a.key)) return { ok: false, reason: 'duplicate_answer' };
     byKey.set(a.key, a.value);
@@ -59,7 +65,7 @@ export function buildSharedPayload(
   const shared: { key: string; value: SharedAnswerValue }[] = [];
   for (const key of formVersion.fieldKeys) {
     const value = byKey.get(key);
-    if (value === undefined || key.startsWith(SELF_ID_PREFIX)) continue;
+    if (value === undefined) continue;
     shared.push({ key, value: Array.isArray(value) ? [...value] : value });
   }
   const resume = draft.resume;

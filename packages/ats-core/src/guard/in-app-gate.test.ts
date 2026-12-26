@@ -141,6 +141,23 @@ describe('in-app gate (T-969 AC 5, gate half; D2)', () => {
     expect(await reasonOf(deps(over))).toBe(want);
   });
 
+  it('refuses unless auto.kill answers exactly false and the approval exactly covered: true', async () => {
+    for (const bad of [undefined, null, 'yes', 1, 0, '']) {
+      const killed = await reasonOf(
+        deps({ autoKilled: () => Promise.resolve(bad as unknown as boolean) }),
+      );
+      expect(killed, `autoKilled ${String(bad)}`).toBe('kill_switch_unreadable');
+      const approval = () => Promise.resolve({ covered: bad } as unknown as { covered: true });
+      expect(await reasonOf(deps({ approvalCheck: approval })), `covered ${String(bad)}`).toBe(
+        'approval_not_covered',
+      );
+      expect(
+        await reasonOf(deps({ approvalCheck: () => Promise.resolve(bad as never) })),
+        `verdict ${String(bad)}`,
+      ).toBe('approval_not_covered');
+    }
+  });
+
   it('runs the checks in order: kill, route, approval, lane', async () => {
     const order: string[] = [];
     const d = deps({
