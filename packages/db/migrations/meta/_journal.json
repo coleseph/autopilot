@@ -764,6 +764,20 @@
       "when": 1798288326930,
       "tag": "0112_t950_crawl_pauses",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1798288338930,
+      "tag": "0113_t950_crawl_login",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1798288350930,
+      "tag": "0114_t950_crawl_retention",
+      "breakpoints": true
     }
   ]
 }
