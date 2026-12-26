@@ -67,6 +67,18 @@ export const APPLICATION_EVENTS = [
   /** The Auto runner clicked submit and then met a challenge (T-409 section 12): hand to the user. */
   'submit_interrupted',
   'resolve_needs_you',
+  /**
+   * T-956: today's sending limit is reached, so an Auto application waits for a later day. The
+   * state stays as it is (`drafted` or `auto_ready`); `applications.send_after` moves to the next
+   * UTC midnight and never earlier. System actors only, reason `daily_limit`.
+   */
+  'defer_send',
+  /**
+   * T-956 condition 3: the person takes back an application the system skipped (weak match,
+   * excluded company, duplicate role, scam flag). It goes to their own review as One-tap, never back
+   * into automatic placement. The database half allows it only when the latest event is that skip.
+   */
+  'undo_system_skip',
   'withdraw',
   'acknowledge',
   'assessment_received',
@@ -158,6 +170,13 @@ export const TRANSITION_REASONS = [
   'draft_failed',
   /** T-955 D9: the person withdrew their send approval, so a queued send went back to review. */
   'send_approval_withdrawn',
+  /** T-956: why the system skipped a drafted or Auto application (with `job_closed`). */
+  'weak_match',
+  'company_excluded',
+  'duplicate_applied',
+  'scam_flag',
+  /** T-956: today's sending limit is reached (`defer_send`). */
+  'daily_limit',
 ] as const;
 /** Reasons a user may give when skipping from review (T-708). */
 export const SKIP_REASONS = [
@@ -169,6 +188,22 @@ export const SKIP_REASONS = [
   'skip_other',
 ] as const satisfies readonly (typeof TRANSITION_REASONS)[number][];
 export type SkipReason = (typeof SKIP_REASONS)[number];
+/**
+ * T-956: the only reasons the system may skip a drafted or Auto application for (design section 6).
+ * A user skip keeps the T-708 reasons; these never come from a user.
+ */
+export const SYSTEM_SKIP_REASONS = [
+  'weak_match',
+  'company_excluded',
+  'duplicate_applied',
+  'scam_flag',
+  'job_closed',
+] as const satisfies readonly (typeof TRANSITION_REASONS)[number][];
+export type SystemSkipReason = (typeof SYSTEM_SKIP_REASONS)[number];
+/** System skips a person may take back with `undo_system_skip`: a closed job has nothing to apply to. */
+export const UNDOABLE_SYSTEM_SKIP_REASONS = SYSTEM_SKIP_REASONS.filter(
+  (r): r is Exclude<SystemSkipReason, 'job_closed'> => r !== 'job_closed',
+);
 export const SkipReasonSchema = z.enum(SKIP_REASONS);
 export type TransitionReason = (typeof TRANSITION_REASONS)[number];
 export const TransitionReasonSchema = z.enum(TRANSITION_REASONS);
