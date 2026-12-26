@@ -87,10 +87,8 @@ export function coversSend(
     if (!Number.isInteger(approval.textVersion) || approval.textVersion < currentVersion) {
       return no('outdated_text');
     }
-    const parsed = SendFacts.safeParse(facts);
-    const scope = SendScope.safeParse(approval.scope);
-    if (!parsed.success || !scope.success) return no('answer_group_not_covered');
-    return coverScope(approval.approvalId, scope.data, parsed.data);
+    // Unreadable facts or scope throw here, and the catch fails closed.
+    return coverScope(approval.approvalId, SendScope.parse(approval.scope), SendFacts.parse(facts));
   } catch {
     return no('answer_group_not_covered');
   }
@@ -112,7 +110,7 @@ const RULES: readonly Rule[] = [
   ['certification_question', (_s, f) => f.fields.some((x) => x.certifies || x.group === 'never')],
   [
     'answer_group_not_covered',
-    (s, f) => f.fields.some((x) => x.group === null || !s.answerGroups.some((g) => g === x.group)),
+    (s, f) => f.fields.some((x) => !s.answerGroups.some((g) => g === x.group)),
   ],
   ['unconfirmed_risky_answer', (_s, f) => f.fields.some((x) => x.risky && !x.confirmed)],
   ['provenance_not_passed', (_s, f) => !f.provenancePassed],
@@ -155,20 +153,18 @@ export function compareScope(stored: SendScope, next: SendScope): ScopeCompariso
     field: ScopeField,
     a: readonly string[],
     b: readonly string[],
-    covers: 'more_is_wider' | 'more_is_narrower',
+    moreIsWider: boolean,
   ): void => {
     if (subset(a, b) && subset(b, a)) return;
-    const narrowing = covers === 'more_is_wider' ? subset(b, a) : subset(a, b);
+    const narrowing = moreIsWider ? subset(b, a) : subset(a, b);
     (narrowing ? narrowed : widened).push(field);
   };
-  set('profileIds', stored.profileIds, next.profileIds, 'more_is_wider');
-  set('answerGroups', stored.answerGroups, next.answerGroups, 'more_is_wider');
-  set('excludedCompanyIds', stored.excludedCompanyIds, next.excludedCompanyIds, 'more_is_narrower');
-  if (next.dailyLimit !== stored.dailyLimit) {
-    (next.dailyLimit < stored.dailyLimit ? narrowed : widened).push('dailyLimit');
-  }
-  if (next.minFit !== stored.minFit) {
-    (next.minFit > stored.minFit ? narrowed : widened).push('minFit');
-  }
+  set('profileIds', stored.profileIds, next.profileIds, true);
+  set('answerGroups', stored.answerGroups, next.answerGroups, true);
+  set('excludedCompanyIds', stored.excludedCompanyIds, next.excludedCompanyIds, false);
+  if (next.dailyLimit < stored.dailyLimit) narrowed.push('dailyLimit');
+  if (next.dailyLimit > stored.dailyLimit) widened.push('dailyLimit');
+  if (next.minFit > stored.minFit) narrowed.push('minFit');
+  if (next.minFit < stored.minFit) widened.push('minFit');
   return { widened, narrowed };
 }

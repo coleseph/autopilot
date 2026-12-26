@@ -128,6 +128,43 @@ describe('coversSend (T-955 AC 1)', () => {
   });
 });
 
+describe('coversSend edges the mutation run checks (T-955 AC 1)', () => {
+  it('covers a fit exactly at the floor, from the approval or from the profile', () => {
+    expect(coversSend(approval, { ...facts, fit: 70 }, V).covered).toBe(true);
+    expect(coversSend(approval, { ...facts, fit: 75, profileFitThreshold: 75 }, V).covered).toBe(
+      true,
+    );
+  });
+
+  it('refuses when any one field is bad, not only when all are', () => {
+    const ok = field({});
+    const out = (bad: Partial<SendFacts['fields'][number]>) =>
+      coversSend(approval, { ...facts, fields: [ok, field(bad), ok] }, V);
+    expect(out({ certifies: true })).toEqual({ covered: false, reason: 'certification_question' });
+    expect(out({ group: 'never' })).toEqual({ covered: false, reason: 'certification_question' });
+    expect(out({ group: 'self_id' })).toEqual({
+      covered: false,
+      reason: 'answer_group_not_covered',
+    });
+    expect(out({ risky: true })).toEqual({ covered: false, reason: 'unconfirmed_risky_answer' });
+  });
+
+  it('is not covered, and does not throw, when reading the approval itself throws', () => {
+    const hostile = {
+      approvalId: 'a-1',
+      status: 'active',
+      textVersion: V,
+      get scope(): never {
+        throw new Error('unreadable');
+      },
+    } as unknown as ApprovalRow;
+    expect(coversSend(hostile, facts, V)).toEqual({
+      covered: false,
+      reason: 'answer_group_not_covered',
+    });
+  });
+});
+
 describe('certifications are never covered (T-955 AC 4)', () => {
   it('refuses with every answer group ticked and every limit wide open', () => {
     const wide: ApprovalRow = {
