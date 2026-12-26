@@ -1,7 +1,8 @@
 import { View } from 'react-native';
 import { RESOLUTION_TEXT, intentLabel } from '@autopilot/app-client/profiles';
 import { WriteNote } from '../shell/notes';
-import { Badge, Button, Card, Field, Text, Textarea, space } from '../ui';
+import { AnswerInput } from '../answers/answer-input';
+import { Badge, Button, Card, Field, Text, space } from '../ui';
 import { OVERRIDE_MAX } from './override-input';
 import { useOverride } from './use-override';
 
@@ -38,7 +39,7 @@ export function OverrideRow({
         <WriteNote state={o.save.state} />
         <WriteNote state={o.clear.state} />
         <Field label={`Answer for ${label}`} error={o.error}>
-          <Textarea value={text} onChangeText={onText} maxLength={OVERRIDE_MAX} />
+          <AnswerInput value={text} onChangeText={onText} multiline maxLength={OVERRIDE_MAX} />
         </Field>
         <View style={{ flexDirection: 'row', gap: space.space2 }}>
           <Button

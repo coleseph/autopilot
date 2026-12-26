@@ -6,8 +6,12 @@
   ],
   "exclude": [
     {
+      "path": "packages/db/src/definer-gates.int.test.ts",
+      "reason": "Lists, by name, which definer functions may read each gate (gatesOwnedBy, the employer function list); a newer migration that adds a gate's owner, such as T-965's app_current_employer_role, is meant to differ. The new release's own copy of the test still runs in CI."
+    },
+    {
       "path": "packages/db/src/employer-role.int.test.ts",
-      "reason": "Asserts that the T-965 table map of that release names every table in public; a newer migration adds tables that map cannot know."
+      "reason": "Asserts the exact list of definer functions the employer role may execute; a newer migration that adds an employer function is meant to differ. The new release's own copy of the test still runs in CI."
     },
     {
       "path": "packages/db/src/fk-indexes.int.test.ts",
