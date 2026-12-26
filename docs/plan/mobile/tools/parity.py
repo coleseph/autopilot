@@ -85,7 +85,8 @@ row("Billing", ["settings/billing"], a("settings/billing", "checkoutAction reque
     "billing.get billing.checkout billing.portal", "T-933", "Stripe pages open in the system browser, US storefronts only")
 row("Notification preferences", ["settings/notifications"], a("settings/notifications", "savePrefsAction"),
     "notifications.getPrefs notifications.setPrefs", "T-935")
-row("Push on this device", [], a("settings/notifications", "subscribePushAction unsubscribePushAction"), "", "T-935",
+row("Push on this device", [], a("settings/notifications", "subscribePushAction unsubscribePushAction"),
+    "notifications.registerNativePush notifications.removeNativePush", "T-935",
     "APNs and FCM through new routes in T-934 instead of Web Push")
 row("Pair the browser extension", ["extension/pair"], a("extension/pair", "requestPairCodeAction approvePairAction declinePairAction"), "",
     "web-only", "Opened by the desktop extension in its own browser; phones have no extension. The phone lists and revokes paired browsers (T-931)")
