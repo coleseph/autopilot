@@ -20,12 +20,13 @@ import {
   type FormSchema,
 } from '@autopilot/ats-core';
 import { z } from 'zod';
+import { CERTIFICATION_WORDS } from '../certification-words.js';
 import { createLexicon } from '../lexicon.js';
 import { normalizeQuestion } from '../normalize.js';
 import { intentByKey, TAXONOMY } from '../taxonomy/index.js';
 import type { AnswerType } from '../types.js';
 import { EMPLOYER_LIBRARY_VERSION, libraryEntry, type LibraryEntry } from './library.js';
-import { evaluateQuestion, type QuestionVerdict } from './question-rules.js';
+import { evaluateQuestion, QUESTION_RULES, type QuestionVerdict } from './question-rules.js';
 import { CURRENT_SELF_ID_BLOCK, SELF_ID_BLOCKS, type SelfIdQuestion } from './self-id.js';
 
 /** Caps per form (T-968 D4). The self-ID block counts toward the field cap. */
@@ -237,6 +238,18 @@ function lexiconIntent(q: CustomQuestion): string | null {
   return hit.kind === 'hit' ? hit.intent : null;
 }
 
+/** Intents the register names a rule for: their consent wording is the register's to judge. */
+const REGISTER_INTENTS: ReadonlySet<string> = new Set(QUESTION_RULES.flatMap((r) => r.intents));
+
+/** The library entry that certifies an in-app form (T-968 condition 3). */
+const ATTESTATION = 'accuracy_attestation';
+
+/** Blocks with `use_library_attestation`, keeping any codes the register already gave. */
+function attestationBlock(result: QuestionVerdict): QuestionVerdict {
+  const codes = result.verdict === 'allow' ? [] : result.codes;
+  return { verdict: 'block', codes: [...codes, 'use_library_attestation'] };
+}
+
 export interface QuestionFinding {
   readonly id: string;
   readonly result: QuestionVerdict;
@@ -257,7 +270,23 @@ export function checkNativeForm(
   for (const q of draft.questions) {
     if (q.kind === 'library') continue;
     const intent = lexiconIntent(q);
-    const result = evaluateQuestion({ text: questionText(q), intent, places });
+    const text = questionText(q);
+    // cole's rule: only the library attestation certifies an in-app form. A custom question that
+    // certifies is blocked and pointed at the library: by its intent, or by the shared certification
+    // words, whatever intent the lexicon guessed. Only a question the lexicon maps to an intent the
+    // register itself rules on (a background-check consent) is left to the register's place rules.
+    if (
+      certifying(intent) ||
+      (!REGISTER_INTENTS.has(intent ?? '') && CERTIFICATION_WORDS.test(normalizeQuestion(text)))
+    ) {
+      out.push({
+        id: q.id,
+        result: attestationBlock(evaluateQuestion({ text, intent, places })),
+        useLibrary: ATTESTATION,
+      });
+      continue;
+    }
+    const result = evaluateQuestion({ text, intent, places });
     const useLibrary =
       result.verdict === 'allow' && intent !== null && libraryEntry(intent) !== undefined
         ? intent
