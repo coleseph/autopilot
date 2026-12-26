@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'e6e2499c3e9e7ccd1359a972e7c05ca40b07ed83ee0bde3746789ecdfa3b48d5';
+export const REGISTER_HASH = '3644978ee0bdc19e1e4fc885114ec527702ac2be116b95ab0979d1885ed82521';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1150,6 +1150,29 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'send_pilot_runs.route': { cls: 'S0', flags: '' },
   'send_pilot_runs.trace_id': { cls: 'S1', flags: '' },
   'send_pilot_runs.verdict': { cls: 'S0', flags: '' },
+  'send_route_health.ats': { cls: 'S0', flags: '' },
+  'send_route_health.confirmed_auto': { cls: 'S0', flags: '' },
+  'send_route_health.confirmed_hand': { cls: 'S0', flags: '' },
+  'send_route_health.decision': { cls: 'S0', flags: '' },
+  'send_route_health.fit_auto_p25': { cls: 'S0', flags: '' },
+  'send_route_health.fit_auto_p50': { cls: 'S0', flags: '' },
+  'send_route_health.fit_auto_p75': { cls: 'S0', flags: '' },
+  'send_route_health.fit_hand_p25': { cls: 'S0', flags: '' },
+  'send_route_health.fit_hand_p50': { cls: 'S0', flags: '' },
+  'send_route_health.fit_hand_p75': { cls: 'S0', flags: '' },
+  'send_route_health.id': { cls: 'S0', flags: '' },
+  'send_route_health.incident': { cls: 'S0', flags: '' },
+  'send_route_health.n_auto': { cls: 'S0', flags: '' },
+  'send_route_health.n_hand': { cls: 'S0', flags: '' },
+  'send_route_health.ran_on': { cls: 'S0', flags: '' },
+  'send_route_health.reason': { cls: 'S0', flags: '' },
+  'send_route_health.recorded_at': { cls: 'S0', flags: '' },
+  'send_route_health.recorded_by': { cls: 'S1', flags: '' },
+  'send_route_health.route': { cls: 'S0', flags: '' },
+  'send_route_health.trace_id': { cls: 'S1', flags: '' },
+  'send_route_health.upper_bound': { cls: 'S0', flags: '' },
+  'send_route_health.window_end': { cls: 'S0', flags: '' },
+  'send_route_health.window_start': { cls: 'S0', flags: '' },
   'send_routes.ats': { cls: 'S0', flags: '' },
   'send_routes.audience': { cls: 'S0', flags: '' },
   'send_routes.changed_at': { cls: 'S0', flags: '' },
