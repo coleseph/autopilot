@@ -371,6 +371,69 @@ describe.skipIf(DATABASE_URL === undefined)(
         expect(await stateOf(appId)).toBe('auto_ready');
       });
 
+      it('T-955 AC 4: a form field with no saved answer row is never covered, so a certification with no row cannot slip through', async () => {
+        await grant({ answerGroups: ['contact', 'history', 'eligibility', 'self_id', 'consents'] });
+        const { appId, token } = await setup();
+        await post('bundle', token);
+        const job =
+          (await q<{ job_id: string }>('SELECT job_id FROM applications WHERE id = $1', [appId]))[0]
+            ?.job_id ?? '';
+        const extra: FormSchema = {
+          ...SCHEMA,
+          fields: [
+            ...SCHEMA.fields,
+            {
+              key: 'certify',
+              signature: 'gh:certify',
+              label: 'I certify this application is true',
+              family: 'boolean',
+              answerType: 'yes_no',
+              options: [],
+              required: true,
+              section: 'standard',
+              sensitivity: 'S1',
+            },
+          ],
+        };
+        await worker.withSystemTx(
+          { scope: 'application_runner', userId: A, reason: 'test', trace: testTraceOrigin() },
+          (tx) =>
+            recordFormSchema(tx, {
+              jobId: job,
+              ats: 'greenhouse',
+              signature: 'form:with-certify',
+              source: 'api',
+              schema: extra,
+            }),
+        );
+        expect((await post('submit-intent', token)).json()).toEqual({
+          allowed: false,
+          reason: 'approval_not_covered',
+        });
+        expect(await stateOf(appId)).toBe('auto_ready');
+      });
+
+      it('T-955 AC 4: a form whose fields cannot be read is not covered', async () => {
+        await grant();
+        const { appId, token } = await setup();
+        await post('bundle', token);
+        const job =
+          (await q<{ job_id: string }>('SELECT job_id FROM applications WHERE id = $1', [appId]))[0]
+            ?.job_id ?? '';
+        // A form whose field list cannot be read, on a schema row of its own (the others are shared).
+        const bad = (
+          await q<{ id: string }>(
+            `INSERT INTO form_schemas (ats, signature, schema, source, version)
+             VALUES ('greenhouse', 'form:unreadable', '{"fields": "nope"}'::jsonb, 'api', 1) RETURNING id`,
+          )
+        )[0]?.id;
+        await q('UPDATE jobs SET form_schema_id = $1 WHERE id = $2', [bad, job]);
+        expect((await post('submit-intent', token)).json()).toEqual({
+          allowed: false,
+          reason: 'approval_not_covered',
+        });
+      });
+
       it('T-955 AC 2: a withdrawal reports the send already past its click and queues the step for the rest (D9, D10, condition 7)', async () => {
         await grant();
         const past = await click();

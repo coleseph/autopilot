@@ -1,7 +1,9 @@
 /**
  * What the send approval check reads (T-955 D8 and sections 6 and 12). Everything comes from the caller's
  * transaction at send time, with no cache. It carries only what `coversSend` needs: for each form field,
- * its intent key and whether a saved, confirmed answer exists, never the answer (condition 6). It logs nothing.
+ * its intent key and whether a saved, confirmed answer exists, never the answer (condition 6). A field of the stored
+ * form with no live answer row, or a form that cannot be read, adds one unmapped field, which is never covered.
+ * It logs nothing.
  *
  * `coveredToday` is counted here, so the caller must hold the approval row lock (lockSendApproval) when it
  * calls this: the count and the `submit_intent` write are then one atomic step (condition 2).
@@ -88,6 +90,27 @@ export async function loadSendFacts(
       FROM application_answers aa
       LEFT JOIN question_intents qi ON qi.key = aa.intent_key
      WHERE aa.application_id = ${applicationId} AND aa.user_id = ${userId}`);
+  // A field of the stored form with no live answer row is never checked by the rows above, so a
+  // certification with no row would slip through (review of #781). Count them here: any such field, or
+  // a form that is missing, empty or unreadable, becomes one unmapped field that `coversSend` refuses.
+  const form = await tx.execute<{ total: string; unanswered: string }>(sql`
+    SELECT count(*) AS total,
+           count(*) FILTER (WHERE s.sig IS NULL OR NOT EXISTS (
+             SELECT 1 FROM application_answers aa
+              WHERE aa.application_id = ${applicationId} AND aa.user_id = ${userId}
+                AND aa.field_signature = s.sig AND aa.status <> 'superseded')) AS unanswered
+      FROM (SELECT DISTINCT f.value ->> 'signature' AS sig
+              FROM applications a
+              JOIN jobs j ON j.id = a.job_id
+              JOIN form_schemas fs ON fs.id = j.form_schema_id
+             CROSS JOIN LATERAL jsonb_array_elements(
+                   CASE WHEN jsonb_typeof(fs.schema -> 'fields') = 'array'
+                        THEN fs.schema -> 'fields' ELSE '[]'::jsonb END) AS f
+             WHERE a.id = ${applicationId} AND a.user_id = ${userId}) s`);
+  const total = Number(form.rows[0]?.total ?? 0);
+  const unanswered = Number(form.rows[0]?.unanswered ?? 0);
+  const unmapped: readonly SendFactRow[] =
+    total === 0 || unanswered > 0 ? [{ intent: null, risky: true, confirmed: false }] : [];
   const today = await tx.execute<{ n: string }>(sql`
     SELECT count(*) AS n FROM application_events
      WHERE user_id = ${userId} AND event = 'start_submit' AND approval_id IS NOT NULL
@@ -99,7 +122,7 @@ export async function loadSendFacts(
     profileDailyCap: h.daily_cap,
     profileFitThreshold: h.fit_threshold,
     coveredToday: Number(today.rows[0]?.n ?? 0),
-    fields: answers.rows,
+    fields: [...answers.rows, ...unmapped],
     provenancePassed: h.provenance,
     scamFlag: h.scam,
     duplicate: h.duplicate,
