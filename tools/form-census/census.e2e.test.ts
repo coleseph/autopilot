@@ -20,6 +20,8 @@ let browser: Browser;
 let site: Server;
 let siteOrigin = '';
 const hosts: string[] = [];
+const agents: string[] = [];
+const cookies: string[] = [];
 const sitePort = (): number => (site.address() as AddressInfo).port;
 
 // A page of its own with the two certifications T-955 asks about; the fixture sites have none.
@@ -34,6 +36,8 @@ beforeAll(async () => {
   browser = await chromium.launch();
   site = createServer((req, res) => {
     hosts.push(req.headers.host ?? '');
+    agents.push(req.headers['user-agent'] ?? '');
+    cookies.push(req.headers.cookie ?? '');
     if (req.url === '/redirect') {
       // Same server, other host name: to the policy this is another site.
       res.writeHead(302, { location: `http://localhost:${String(sitePort())}/landing` });
@@ -137,6 +141,8 @@ describe('T-958 form census on the fixtures', () => {
 
   it('T-958 AC 1: a redirect off the system own domains is aborted and counted as failed', async () => {
     hosts.length = 0;
+    agents.length = 0;
+    cookies.length = 0;
     const log = { nonGet: 0, offSystem: 0 };
     const page = createReadOnlyPage(
       browser,
@@ -152,6 +158,9 @@ describe('T-958 form census on the fixtures', () => {
     // The first hop was made; the hop to the other host never was.
     expect(hosts).toHaveLength(1);
     expect(hosts[0]).toMatch(/^127\.0\.0\.1:/u);
+    // The hop read by the route keeps the census's User-Agent and the fresh profile's empty cookie jar.
+    expect(agents).toEqual(['AutopilotBot/1.0']);
+    expect(cookies).toEqual(['']);
   });
 
   it('T-958 AC 4: a live run refuses to start without its flags', async () => {
