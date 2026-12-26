@@ -1,5 +1,5 @@
 /**
- * Employer accounts (T-965, ADR-0035), migration 0101. Kept apart from candidate data: no table here
+ * Employer accounts (T-965, ADR-0035), migrations 0102 and 0103. Kept apart from candidate data: no table here
  * has a user_id or any key to a candidate table, and only the employer role holds a grant on them
  * (scoped by organisation with RLS; see table-owners.ts). Classes are in the T-005 register.
  */
