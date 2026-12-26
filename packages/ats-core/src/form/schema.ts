@@ -109,7 +109,17 @@ export const FormSchemaSchema = z
     source: z.enum(FORM_SOURCES),
     fields: z.array(FormFieldSchema).max(500),
   })
-  .strict();
+  .strict()
+  // A native schema is an in-app job and nothing else (T-968 D1): an adapter-read or cached schema can
+  // never claim `autopilot`, and a compiled native form can never claim an outside host.
+  .superRefine((s, ctx) => {
+    if ((s.source === 'native') !== (s.ats === 'autopilot'))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['source'],
+        message: "source 'native' goes with ats 'autopilot', and only with it",
+      });
+  });
 export type FormSchema = z.infer<typeof FormSchemaSchema>;
 
 /** A posting an adapter recognised from its URL. */
