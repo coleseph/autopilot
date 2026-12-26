@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-132 tables, 1403 columns: 5 S3, 85 S2, 779 S1, 534 S0.
+130 tables, 1386 columns: 5 S3, 85 S2, 753 S1, 543 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -143,10 +143,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_invitations`](#employer_invitations) | Employer | system | yes | S2 | T-965 | 7 days pending, then kept with the organisation |
 | [`employer_audit_events`](#employer_audit_events) | Employer | system | yes | S1 | T-965 | 3 years |
 | [`shared_test_copies`](#shared_test_copies) | Employer | system | yes | S1 | T-965 | none (no rows outside tests) |
-| [`candidate_visibility`](#candidate_visibility) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
-| [`candidate_visibility_blocks`](#candidate_visibility_blocks) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
-| [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
-| [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
+| [`job_roles`](#job_roles) | Discovery | global | no | S0 | T-961 | kept; a merged role stays and points at its survivor |
+| [`job_role_events`](#job_role_events) | Discovery | global | no | S1 | T-961 | kept as long as the role |
 | [`send_routes`](#send_routes) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_owner`](#send_pilot_owner) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_census`](#send_pilot_census) | Platform | system | yes | S1 | T-959 | kept |
@@ -839,6 +837,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `enrich_batch_id` | S0 |  |  |
 | `duplicate_of` | S0 |  | canonical job this posting repeats (T-307) |
 | `repost_count` | S0 |  |  |
+| `role_id` | S0 |  | the role (copy group) this posting belongs to (T-961) |
+| `source_tier` | S0 |  | employer_posted, employer_claimed, company_site or job_board; derived, never typed in (T-961) |
 | `ghost_reasons` | S0 |  | named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts |
 | `listing_hash` | S0 |  | hash of the list entry behind the stored detail (T-714) |
 | `scam_scored_hash` | S0 |  | content hash the scam score was last computed for (CO-16 part 2) |
@@ -2459,77 +2459,40 @@ Stand-in shared table (D9). No role holds a grant; read only through employer_re
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
-### Visibility
+### Discovery
 
-#### candidate_visibility
+#### job_roles
 
-Owner **user** · RLS **yes** · item T-975 · retention: until the user deletes it or the account (crypto-shred, D-16)
+Owner **global** · RLS **no** · item T-961 · retention: kept; a merged role stays and points at its survivor
 
-Off by default. One row per candidate; the card it points to carries no user id. Analytics never reads who is visible.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S1 |  | uuid v7 |
-| `user_id` | S1 |  | RLS key |
-| `status` | S1 |  | active \| expired \| withdrawn |
-| `chosen_facts` | S1 |  | which facts the candidate shares |
-| `opted_in_at` | S1 |  |  |
-| `expires_at` | S1 |  | 60 days after opt-in or renewal |
-| `withdrawn_at` | S1 |  |  |
-| `card_id` | S1 |  | the shared card, none while held back |
-| `reminders_sent` | S1 |  |  |
-| `created_at` | S1 |  |  |
-| `updated_at` | S1 |  |  |
-
-#### candidate_visibility_blocks
-
-Owner **user** · RLS **yes** · item T-975 · retention: until the user deletes it or the account (crypto-shred, D-16)
-
-Companies whose members never see the candidate. Lowers the risk; it cannot remove it.
+One row per copy group: a stable id that survives merges and a change of root (T-961).
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
-| `id` | S1 |  |  |
-| `user_id` | S1 |  | RLS key |
-| `company_id` | S1 |  |  |
-| `source` | S1 |  | current_job \| past_job \| added |
-| `created_at` | S1 |  |  |
+| `id` | S0 |  | uuid v7 |
+| `open` | S0 |  | open while a copy in the top tier is open |
+| `primary_job_id` | S0 |  | the copy search shows |
+| `merged_into` | S0 |  | the surviving role; never a chain |
+| `split_from` | S0 |  | the role a copy left |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
 
-#### shared_candidate_cards
+#### job_role_events
 
-Owner **system** · RLS **yes** · item T-975 · retention: until withdrawal or expiry (60 days), then deleted
+Owner **global** · RLS **no** · item T-961 · retention: kept as long as the role
 
-No user id. No role holds a grant; written only by app_visibility_write_card, read only by definer functions.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `card_id` | S1 |  | random; employers see a per-organisation HMAC of it |
-| `role_family_id` | S0 |  |  |
-| `level_band` | S0 |  |  |
-| `skill_keys` | S1 | F | at most 5, each held by at least k cards |
-| `region_code` | S1 |  | metro, state or country |
-| `work_modes` | S1 |  |  |
-| `relocation_ok` | S1 |  |  |
-| `active_this_month` | S1 |  |  |
-| `visible` | S1 |  | false while the group is under k; counted, never returned |
-| `expires_at` | S1 |  |  |
-| `blocked_company_ids` | S1 |  |  |
-| `blocked_domains` | S1 |  |  |
-| `built_at` | S1 |  |  |
-
-#### shared_candidate_card_stats
-
-Owner **system** · RLS **yes** · item T-975 · retention: overwritten every 15 minutes
-
-Counts only; holds no card and no user id.
+History of merges, splits and primary changes (T-961). Append-only.
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
-| `role_family_id` | S0 |  |  |
-| `level_band` | S0 |  |  |
-| `region_code` | S0 |  |  |
-| `card_count` | S0 |  |  |
-| `refreshed_at` | S0 |  |  |
+| `id` | S0 |  | uuid v7 |
+| `role_id` | S0 |  |  |
+| `kind` | S0 |  | created \| merged \| split \| primary_changed \| closed \| reopened |
+| `other_role_id` | S0 |  |  |
+| `other_job_id` | S0 |  |  |
+| `reason` | S0 |  | a closed code, never posting text |
+| `trace_id` | S1 |  |  |
+| `occurred_at` | S0 |  |  |
 
 ### Platform
 
