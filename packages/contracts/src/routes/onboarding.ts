@@ -15,6 +15,7 @@ export const OnboardingStepId = z.enum([
   'title_pack',
   'targets',
   'autonomy',
+  'send_approval',
   'inbox',
   'extension',
   'first_results',

@@ -31,6 +31,13 @@ export const APP_SECRET_NAMES = [
   'api-auth-keys',
   // T-604: JSON `{CONTACT_KEYS}`, the platform contact keys (`1:<base64>,2:<base64>`).
   'contact-keys',
+  // T-965 part 5: JSON `{EMPLOYER_WORKOS_API_KEY, EMPLOYER_AUTH_KEY, EMPLOYER_WORKOS_COOKIE_PASSWORD,
+  // KV_KEY_SECRET}` for the employer API only. Every value but the WorkOS API key is its own, never a
+  // copy of an api-auth-keys or kv-key-secret one.
+  'employer-auth-keys',
+  // T-965 part 5: JSON `{EMPLOYER_CLIENT_ASSERTION_KEYS}`, shared by the employer web and API only;
+  // never the candidate web's client-assertion-key (neither web may speak for the other's visitors).
+  'employer-client-assertion-key',
 ] as const;
 export type AppSecretName = (typeof APP_SECRET_NAMES)[number];
 

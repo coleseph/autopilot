@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { strict } from '../common';
-import { defineContract, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type AuthPolicy } from '../route';
 import {
   SendApprovalClient,
   SendApprovalRecord,
@@ -9,14 +9,13 @@ import {
 } from '../send-approval';
 
 /**
- * The send approval (T-955, docs/design/T-955.md section 5). The web audience reads and manages it; the phone joins in part 3 with its parity row (docs/plan/mobile/tools/parity.py).
- * The extension audience may only withdraw: nothing in the extension can ever turn sending on.
+ * The send approval (T-955, docs/design/T-955.md section 5). The web audience reads and manages it.
+ * The phone and the extension side panel show the status and the stop button, so they may read and
+ * withdraw; nothing but the web ever grants, widens or narrows. The extension can never turn sending
+ * on. The phone gets the full page later (docs/plan/mobile/tools/parity.py).
  */
 const AUTH_MANAGE: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
-const AUTH_WITHDRAW: AuthPolicy = {
-  kind: 'authenticated',
-  audiences: ['web', 'extension'],
-};
+const AUTH_STATUS: AuthPolicy = { kind: 'authenticated', audiences: ['web', 'extension'] };
 
 export const SendApprovalView = z.object({
   /** The current text version. */
@@ -34,7 +33,7 @@ export const sendApprovalGet = defineContract({
   method: 'GET',
   path: '/v1/send-approval',
   response: SendApprovalView,
-  auth: AUTH_MANAGE,
+  auth: withMobile(AUTH_STATUS),
 });
 
 /**
@@ -80,5 +79,5 @@ export const sendApprovalWithdraw = defineContract({
   path: '/v1/send-approval',
   query: strict({ client: SendApprovalClient.optional() }),
   response: SendApprovalWithdrawn,
-  auth: AUTH_WITHDRAW,
+  auth: withMobile(AUTH_STATUS),
 });
