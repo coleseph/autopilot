@@ -98,6 +98,7 @@ const REASON_PHRASE: Record<TransitionReason, string> = {
   draft_edited: 'changed after you approved it and needs your approval again',
   answers_changed: 'changed after you approved it and needs your approval again',
   draft_failed: 'could not be drafted without your help',
+  send_approval_withdrawn: 'needs your review before it goes out',
 };
 
 export interface NotificationContent {

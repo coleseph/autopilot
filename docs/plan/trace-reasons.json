@@ -91,31 +91,6 @@
     "reason": "T-928 is built in three parts (part 1 is the pure recorder machine); the part that builds the typed fallback on the practice screen names this criterion in a test title and removes this entry",
     "until": "2026-12-31"
   },
-  "T-955 AC 1": {
-    "kind": "later-part",
-    "reason": "T-955 builds in parts after its design (S1); the part that proves it names it in a test title and removes this entry",
-    "until": "2026-12-31"
-  },
-  "T-955 AC 2": {
-    "kind": "later-part",
-    "reason": "T-955 builds in parts after its design (S1); the part that proves it names it in a test title and removes this entry",
-    "until": "2026-12-31"
-  },
-  "T-955 AC 3": {
-    "kind": "later-part",
-    "reason": "T-955 builds in parts after its design (S1); the part that proves it names it in a test title and removes this entry",
-    "until": "2026-12-31"
-  },
-  "T-955 AC 4": {
-    "kind": "later-part",
-    "reason": "T-955 builds in parts after its design (S1); the part that proves it names it in a test title and removes this entry",
-    "until": "2026-12-31"
-  },
-  "T-955 AC 5": {
-    "kind": "later-part",
-    "reason": "T-955 builds in parts after its design (S1); the part that proves it names it in a test title and removes this entry",
-    "until": "2026-12-31"
-  },
   "T-956 AC 3": {
     "kind": "later-part",
     "reason": "Part 2 adds the wait edge and the daily re-placement job; this PR is the pure policy only",

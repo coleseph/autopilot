@@ -7,7 +7,10 @@ type UserTx = object;
 
 export type IntentDecision =
   | { readonly allowed: true; readonly policyVersion: string }
-  | { readonly allowed: false; readonly reason: 'kill_switch' | 'lane_not_auto' | 'not_ready' };
+  | {
+      readonly allowed: false;
+      readonly reason: 'kill_switch' | 'lane_not_auto' | 'approval_not_covered' | 'not_ready';
+    };
 
 /**
  * The Auto runner's API seam (T-409). Every method takes the raw `Authorization` header: the

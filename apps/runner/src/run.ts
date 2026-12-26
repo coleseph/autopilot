@@ -148,11 +148,22 @@ async function attempt(
   if (!plan.complete || filled.status !== 'filled')
     return done('aborted', { ...counts, endHost: end() });
 
+  // One call to the server's click gate answers the approval and the lane together (T-955): it holds the
+  // approval row lock in the transaction that records `submit_intent`, so a withdrawal cannot slip between.
+  // The answer is read once; the gate's approval step and lane step both use it.
+  let intent: ReturnType<typeof deps.api.submitIntent> | undefined;
+  const clickGate = () => (intent ??= deps.api.submitIntent());
   const gate = createSubmitGate({
     // The server re-reads the switch inside the click gate and refuses; nothing here can skip it.
     autoKilled: () => Promise.resolve(false),
+    approvalCheck: async () => {
+      const decision = await clickGate();
+      return decision.allowed || decision.reason !== 'approval_not_covered'
+        ? { covered: true }
+        : { covered: false, reason: decision.reason };
+    },
     laneRecheck: async () => {
-      const decision = await deps.api.submitIntent();
+      const decision = await clickGate();
       return decision.allowed
         ? { lane: 'auto', policyVersion: decision.policyVersion }
         : { lane: 'one_tap', policyVersion: decision.reason };
