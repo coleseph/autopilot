@@ -1,16 +1,21 @@
 import type { OnboardingView } from '@autopilot/contracts';
-import { ActionForm, Badge, Card, ErrorState, PageHeader } from '@autopilot/ui';
+import { ActionForm, Badge, Button, Card, ErrorState, PageHeader } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import { ConsentNotice } from '../../../components/consent-notice.js';
+import { SendApprovalPanel } from '../../../components/send-approval-panel.js';
 import { ConsentChoice, Disclosure } from '../../../components/ai-consent.js';
 import { loadAiConsent } from '../../../lib/ai-consent-api.js';
 import { loadOnboarding } from '../../../lib/onboarding-api.js';
+import { loadProfiles } from '../../../lib/profiles-api.js';
+import { loadSendApproval } from '../../../lib/send-approval-api.js';
+import { SEND_FAILURE_TEXT, sendNotice } from '../../../lib/send-approval-view.js';
 import {
   FAILURE_TEXT,
   STATUS_LABEL,
   STEP_COPY,
   progressText,
 } from '../../../lib/onboarding-view.js';
+import { reviewFirstAction } from '../settings/sending/actions.js';
 import { recordStepAction } from './actions.js';
 import { serverDeps } from '../../../lib/server-api.js';
 
@@ -56,7 +61,32 @@ async function ConsentStep() {
   );
 }
 
-function StepCard({ s }: { s: Step }) {
+/**
+ * The sending step (T-955 D14): "Send for me, within my limits" opens the scope form and, after a
+ * step-up, grants; "Show me each one first" is simply no approval. Two equal choices, neither chosen.
+ */
+async function SendingStep({ q }: { q: Record<string, string | string[] | undefined> }) {
+  const deps = await serverDeps();
+  const [view, profiles] = await Promise.all([loadSendApproval(deps), loadProfiles(deps, false)]);
+  if (!view.ok) return <p role="alert">{SEND_FAILURE_TEXT[view.reason]}</p>;
+  if (!profiles.ok) return <p role="alert">{SEND_FAILURE_TEXT[profiles.reason]}</p>;
+  const carrying = q.stepup === 'grant';
+  return (
+    <>
+      <p>{STEP_COPY.send_approval.what}</p>
+      <SendApprovalPanel view={view.value} profiles={profiles.value} q={q} back="/onboarding" />
+      {carrying ? null : (
+        <form action={reviewFirstAction}>
+          <Button type="submit" variant="secondary">
+            Show me each one first
+          </Button>
+        </form>
+      )}
+    </>
+  );
+}
+
+function StepCard({ s, q }: { s: Step; q: Record<string, string | string[] | undefined> }) {
   const copy = STEP_COPY[s.id];
   const current = s.status === 'current';
   return (
@@ -67,6 +97,8 @@ function StepCard({ s }: { s: Step }) {
         </h2>
         {current && s.id === 'ai_consent' ? (
           <ConsentStep />
+        ) : current && s.id === 'send_approval' ? (
+          <SendingStep q={q} />
         ) : current ? (
           <>
             <p>{copy.what}</p>
@@ -114,10 +146,14 @@ export default async function OnboardingPage({ searchParams }: Props) {
       {/* The step that was just recorded stops being current and its form goes away, so the
           result is announced here, where the page re-renders in place. */}
       <ConsentNotice code={q.consent} />
+      {sendNotice(q.sending) === undefined ? null : <p role="status">{sendNotice(q.sending)}</p>}
+      {typeof q.error === 'string' && Object.hasOwn(SEND_FAILURE_TEXT, q.error) ? (
+        <p role="alert">{SEND_FAILURE_TEXT[q.error as keyof typeof SEND_FAILURE_TEXT]}</p>
+      ) : null}
       <p role="status">{progressText(res.value)}.</p>
       <ol aria-label="Steps">
         {res.value.steps.map((s) => (
-          <StepCard key={s.id} s={s} />
+          <StepCard key={s.id} s={s} q={q} />
         ))}
       </ol>
     </>

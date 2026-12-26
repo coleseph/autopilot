@@ -70,6 +70,14 @@ export interface GmailInputs {
   readonly pushSubscription: string;
 }
 
+/**
+ * The employer product (T-965 part 5): its own WorkOS client (D3), served at `employers.<domain>`.
+ * Unset means the employer services are not built here; the client id is not a secret.
+ */
+interface EmployerInputs {
+  readonly workosClientId: string;
+}
+
 export interface ServicesInputs {
   /** Product domain; `app.<domain>`, `api.<domain>` and `admin.<domain>` are the service hosts. */
   readonly domain: string | undefined;
@@ -110,6 +118,8 @@ export interface ServicesInputs {
   readonly notifyAllowEmails: string;
   /** Outside prod, push goes only to subscriptions owned by these user ids, comma list. */
   readonly notifyAllowUserIds: string;
+  /** The employer web and API services (T-965 part 5); unset means not built. */
+  readonly employer: EmployerInputs | undefined;
 }
 
 export const GITHUB_REPO = 'coleseph/autopilot';
@@ -170,6 +180,10 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       fcm: fcmOf(lookup, name),
       notifyAllowEmails: lookup(`${name}NotifyAllowEmails`) ?? '',
       notifyAllowUserIds: lookup(`${name}NotifyAllowUserIds`) ?? '',
+      employer: employerOf(
+        lookup(`${name}EmployerWorkosClientId`),
+        lookup(`${name}WorkosClientId`),
+      ),
     },
   };
   if (name === 'prod') {
@@ -241,6 +255,19 @@ function mailDomainOf(value: string | undefined): string | undefined {
     throw new Error(`MailDomain "${value}" must be a lowercase subdomain such as mail.example.com`);
   }
   return value;
+}
+
+/** T-965 D3: the employer WorkOS client is its own, never the candidate one; a typo fails synth. */
+function employerOf(
+  clientId: string | undefined,
+  candidateClientId: string | undefined,
+): EmployerInputs | undefined {
+  if (clientId === undefined || clientId === '') return undefined;
+  if (!/^client_[A-Za-z0-9]{8,64}$/u.test(clientId))
+    throw new Error('EmployerWorkosClientId must look like client_<id>');
+  if (clientId === candidateClientId)
+    throw new Error('EmployerWorkosClientId must be its own WorkOS client, not WorkosClientId');
+  return { workosClientId: clientId };
 }
 
 /** All four Gmail settings or none; each is shaped like the boot schemas require, so a typo fails synth. */

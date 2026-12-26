@@ -113,6 +113,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer API', () => {
       webOrigin: 'http://localhost:3100',
       trustProxyHops: 0,
       hsts: false,
+      clientAssertionKeys: [],
       randomBytes: (n) => randomBytes(n),
       kv: new MemoryKv(),
       now: () => Date.now(),

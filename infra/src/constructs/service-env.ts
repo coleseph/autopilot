@@ -3,22 +3,37 @@ import { DB_LOGIN_BY_SERVICE, SERVICE_NAMESPACE } from './compute.js';
 import type { AppSecretName } from './secrets.js';
 
 /** The long-running application services (the scanner has no application configuration). */
-export type AppService = 'api' | 'workers' | 'privacyWorkers' | 'gmailWorkers' | 'web' | 'admin';
+export type AppService =
+  | 'api'
+  | 'workers'
+  | 'privacyWorkers'
+  | 'gmailWorkers'
+  | 'web'
+  | 'admin'
+  | 'employerApi'
+  | 'employerWeb';
 
 export const API_PORT = 8080;
 export const WEB_PORT = 3000;
 export const ADMIN_PORT = 8090;
 export const WORKERS_HEALTH_PORT = 8081;
 export const CLAMD_PORT = 3310;
+/** T-965 part 5: the employer API (inside the cluster only) and the employer web. */
+export const EMPLOYER_API_PORT = 8090;
+export const EMPLOYER_WEB_PORT = 3100;
 
 /** The names clients use inside the cluster (Service Connect aliases). */
 export const API_INTERNAL_HOST = `api.${SERVICE_NAMESPACE}`;
 export const SCANNER_INTERNAL_HOST = `scanner.${SERVICE_NAMESPACE}`;
+/** Reachable only from the employer web (platform-stack); never a public host. */
+export const EMPLOYER_API_INTERNAL_HOST = `employer-api.${SERVICE_NAMESPACE}`;
 
 export interface ServiceHosts {
   readonly app: string;
   readonly api: string;
   readonly admin: string;
+  /** T-965 D1 and O1: the employer web's own origin. */
+  readonly employer: string;
 }
 
 export function serviceHosts(domain: string): ServiceHosts {
@@ -26,6 +41,7 @@ export function serviceHosts(domain: string): ServiceHosts {
     app: `app.${domain}`,
     api: `api.${domain}`,
     admin: `admin.${domain}`,
+    employer: `employers.${domain}`,
   };
 }
 
@@ -68,6 +84,8 @@ export interface EnvInputs {
     readonly cacheName: string;
     readonly apiUser: string;
     readonly workersUser: string;
+    /** The employer API's cache user (`emp:` keys); set only where employer is configured. */
+    readonly employerUser?: string;
   };
   /**
    * Notification email and push (T-717 part 5c): `NotifyMail.workerEnvironment()`, present only when
@@ -255,6 +273,36 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         // T-902: the phone hand-off pages and the app-link association files.
         ...mobileEnv(services),
       };
+    case 'employerApi': {
+      // T-965 part 5: deployed only with services.employer (services-stack), so these are set.
+      const employer = services.employer;
+      const kvUser = i.kv.employerUser;
+      if (employer === undefined || kvUser === undefined)
+        throw new Error('the employer API needs the employer settings');
+      return {
+        ...common,
+        ...dbCommon(DB_LOGIN_BY_SERVICE.employerApi),
+        HOST: '0.0.0.0',
+        PORT: String(EMPLOYER_API_PORT),
+        // Its only caller is the employer web task, which signs the visitor (T-802); no proxy hop.
+        TRUST_PROXY_HOPS: '0',
+        EMPLOYER_WEB_ORIGIN: `https://${i.hosts.employer}`,
+        EMPLOYER_AUTH_PROVIDER: 'workos',
+        EMPLOYER_WORKOS_CLIENT_ID: employer.workosClientId,
+        KV_URL: `rediss://${i.kv.endpoint}`,
+        KV_USER: kvUser,
+        KV_CACHE_NAME: i.kv.cacheName,
+      };
+    }
+    case 'employerWeb':
+      return {
+        NODE_ENV: 'production',
+        // Boot refuses a deployed process without its assertion key (client-assertion-keys.ts).
+        EMPLOYER_DEPLOYED: '1',
+        EMPLOYER_API_INTERNAL_ORIGIN: `http://${EMPLOYER_API_INTERNAL_HOST}:${String(EMPLOYER_API_PORT)}`,
+        // T-802: the entry the load balancer appended to X-Forwarded-For is the visitor.
+        EMPLOYER_TRUST_PROXY_HOPS: '1',
+      };
   }
 }
 
@@ -336,6 +384,16 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('admin-session-secret', 'SESSION_SECRET'),
   ],
   web: [field('client-assertion-key', 'CLIENT_ASSERTION_KEYS')],
+  // T-965 part 5: the employer's own keys only. Each field is the variable it provides, so the
+  // WorkOS API key the employer client uses is its own field (docs/runbooks/employer.md).
+  employerApi: [
+    field('employer-auth-keys', 'EMPLOYER_WORKOS_API_KEY'),
+    field('employer-auth-keys', 'EMPLOYER_AUTH_KEY'),
+    field('employer-auth-keys', 'EMPLOYER_WORKOS_COOKIE_PASSWORD'),
+    field('employer-auth-keys', 'KV_KEY_SECRET'),
+    field('employer-client-assertion-key', 'EMPLOYER_CLIENT_ASSERTION_KEYS'),
+  ],
+  employerWeb: [field('employer-client-assertion-key', 'EMPLOYER_CLIENT_ASSERTION_KEYS')],
 };
 
 /**

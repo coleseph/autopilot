@@ -6,7 +6,8 @@
  * in this process. `tsx apps/api/src/server-employer.ts`.
  *
  * Order, as main.ts: validate the environment (exit 78 naming only the bad variables), compose,
- * then listen. Dev and test only until part 5 (see employer/config.ts).
+ * wait for the shared KV store, then listen. Staging and prod run only as deployed (part 5, see
+ * employer/config.ts): IAM database auth, the shared store under `emp:`, HSTS.
  */
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -14,23 +15,29 @@ import { ConfigError, EXIT_CONFIG, formatConfigError } from '@autopilot/config';
 import { employerRoutes } from '@autopilot/contracts/employer';
 import {
   createEmployerDataAccess,
+  poolAuthFromEnv,
   type EmployerDataAccess,
   type EmployerSignInInput,
 } from '@autopilot/db';
-import { MemoryKv } from '@autopilot/kv';
 import { createLogger } from '@autopilot/observability';
 import type { FastifyInstance } from 'fastify';
 import { FakeProvider } from './auth/fake-provider.js';
 import type { AuthProvider } from './auth/types.js';
 import { WorkOsProvider } from './auth/workos.js';
 import { buildEmployerApp } from './employer/app.js';
-import { loadEmployerBootConfig, type EmployerBootConfig } from './employer/config.js';
+import { isDeployed, loadEmployerBootConfig, type EmployerBootConfig } from './employer/config.js';
+import {
+  connectEmployerKv,
+  type EmployerKvConnectors,
+  type WiredEmployerKv,
+} from './employer/kv.js';
 import { deriveEmployerSecrets, employerPrincipals } from './employer/session.js';
 import type { EmployerDeps, EmployerLogger } from './employer/types.js';
 
 export interface ComposedEmployer {
   readonly deps: EmployerDeps;
   readonly data: EmployerDataAccess;
+  readonly kv: WiredEmployerKv;
 }
 
 function employerProvider(cfg: EmployerBootConfig): AuthProvider {
@@ -47,17 +54,26 @@ function employerProvider(cfg: EmployerBootConfig): AuthProvider {
   });
 }
 
-export function composeEmployer(cfg: EmployerBootConfig): ComposedEmployer {
+export function composeEmployer(
+  cfg: EmployerBootConfig,
+  kvConnectors?: EmployerKvConnectors,
+): ComposedEmployer {
   const logger = employerLogger(cfg);
+  const now = () => Date.now();
   const data = createEmployerDataAccess({
     connectionString: cfg.DATABASE_URL,
     max: cfg.DB_POOL_MAX,
     applicationName: 'autopilot-api-employer',
+    auth: poolAuthFromEnv({
+      DB_IAM_AUTH: cfg.DB_IAM_AUTH,
+      DB_SSL_CA_FILE: cfg.DB_SSL_CA_FILE,
+      AWS_REGION: cfg.AWS_REGION,
+    }),
     onIdleError: (code) => {
       logger.warn({ code: code ?? 'unknown' }, 'db idle client error');
     },
   });
-  const now = () => Date.now();
+  const kv = connectEmployerKv(cfg, now, kvConnectors);
   const auth = {
     provider: employerProvider(cfg),
     secrets: deriveEmployerSecrets(cfg.EMPLOYER_AUTH_KEY),
@@ -72,13 +88,13 @@ export function composeEmployer(cfg: EmployerBootConfig): ComposedEmployer {
     logger,
     webOrigin: cfg.EMPLOYER_WEB_ORIGIN,
     trustProxyHops: cfg.TRUST_PROXY_HOPS,
-    hsts: false,
+    hsts: isDeployed(cfg.ENV),
+    clientAssertionKeys: cfg.EMPLOYER_CLIENT_ASSERTION_KEYS ?? [],
     randomBytes: (n) => randomBytes(n),
-    // Dev and test only (config): one process, so a per-process store is the shared one.
-    kv: new MemoryKv(now),
+    kv: kv.kv,
     now,
   };
-  return { deps, data };
+  return { deps, data, kv };
 }
 
 export async function mainEmployer(
@@ -93,9 +109,14 @@ export async function mainEmployer(
     process.exitCode = EXIT_CONFIG;
     return null;
   }
-  const { deps, data } = composeEmployer(cfg);
+  const { deps, data, kv } = composeEmployer(cfg);
+  // A deploy that cannot reach the shared store fails its boot instead of answering 503s.
+  await kv.ready;
   const app = await buildEmployerApp(deps, { routes: employerRoutes });
-  app.addHook('onClose', () => data.close());
+  app.addHook('onClose', async () => {
+    await kv.close();
+    await data.close();
+  });
   await app.listen({ host: cfg.HOST, port: cfg.PORT });
   const onSignal = () => {
     app.close().then(
@@ -114,7 +135,7 @@ function employerLogger(cfg: EmployerBootConfig): EmployerLogger {
     // One log service for the API code; the employer process is told apart by its own log group (part 5).
     service: 'api',
     env: cfg.ENV,
-    version: 'dev',
+    version: cfg.SERVICE_VERSION,
     level: cfg.LOG_LEVEL,
   }) as unknown as Record<'warn' | 'error', (msg: string, fields: object) => void>;
   return {

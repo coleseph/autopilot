@@ -1,6 +1,6 @@
 /**
  * T-965 D3, D4, D6: the employer process refuses a configuration borrowed from the candidate one,
- * and refuses staging and prod until part 5 deploys it. Errors name variables, never values.
+ * and in staging and prod runs only as deployed (part 5). Errors name variables, never values.
  */
 import { ConfigError } from '@autopilot/config';
 import { describe, expect, it } from 'vitest';
@@ -28,9 +28,53 @@ describe('T-965 employer boot config', () => {
     expect(issues(base)).toEqual([]);
   });
 
-  it('refuses staging and prod until part 5', () => {
-    for (const ENV of ['staging', 'prod'])
-      expect(issues({ ...base, ENV }).some((i) => i.startsWith('ENV:'))).toBe(true);
+  const key = (n: string) => `1:${Buffer.alloc(32, n).toString('base64')}`;
+  const deployed = {
+    ...base,
+    ENV: 'prod',
+    HOST: '0.0.0.0',
+    DB_IAM_AUTH: '1',
+    AWS_REGION: 'us-east-1',
+    EMPLOYER_WEB_ORIGIN: 'https://employers.autopilot.test',
+    EMPLOYER_AUTH_PROVIDER: 'workos',
+    EMPLOYER_WORKOS_API_KEY: 'sk_test_'.padEnd(24, 'a'),
+    EMPLOYER_WORKOS_CLIENT_ID: 'client_'.padEnd(20, 'e'),
+    EMPLOYER_WORKOS_COOKIE_PASSWORD: 'e'.repeat(40),
+    KV_URL: 'rediss://cache.autopilot.test:6379',
+    KV_KEY_SECRET: 's'.repeat(32),
+    KV_USER: 'autopilot-prod-employer',
+    KV_CACHE_NAME: 'autopilot-prod',
+    EMPLOYER_CLIENT_ASSERTION_KEYS: key('e'),
+  };
+
+  it('part 5: accepts staging and prod only as deployed', () => {
+    expect(issues(deployed)).toEqual([]);
+    expect(issues({ ...deployed, ENV: 'staging' })).toEqual([]);
+  });
+
+  it('part 5: staging and prod refuse every local stand-in', () => {
+    const got = issues({
+      ...base,
+      ENV: 'staging',
+      KV_URL: 'redis://127.0.0.1:6379',
+      EMPLOYER_WEB_ORIGIN: 'http://employers.autopilot.test',
+    });
+    expect(got).toEqual([
+      'KV_URL: must be rediss:// (IAM over TLS) outside dev and test',
+      'KV_KEY_SECRET: is required outside dev and test',
+      'KV_USER: is required outside dev and test',
+      'KV_CACHE_NAME: is required outside dev and test',
+      'AWS_REGION: is required outside dev and test',
+      'DB_IAM_AUTH: must be 1 outside dev and test',
+      'EMPLOYER_AUTH_PROVIDER: must be workos outside dev and test',
+      'EMPLOYER_CLIENT_ASSERTION_KEYS: is required outside dev and test',
+      'EMPLOYER_WEB_ORIGIN: must be https outside dev and test',
+    ]);
+  });
+
+  it('T-965 D3: refuses the candidate web assertion key', () => {
+    const got = issues({ ...deployed, CLIENT_ASSERTION_KEYS: key('e') });
+    expect(got).toEqual(['EMPLOYER_CLIENT_ASSERTION_KEYS: must not equal CLIENT_ASSERTION_KEYS']);
   });
 
   it('T-965 D4: refuses a database login other than autopilot_employer_login', () => {
