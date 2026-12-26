@@ -708,6 +708,21 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'test stand-in; no rows outside tests (T-969 replaces it)' },
   },
   {
+    table: 'crawl_host_holds',
+    register: 'overwritten; an expired row is ignored',
+    rule: { kind: 'keep', reason: 'one row per host, overwritten; holds no user data' },
+  },
+  {
+    table: 'crawl_board_events',
+    register: '1 year',
+    rule: {
+      kind: 'keep',
+      reason:
+        'append-only, no user data; the 1-year purge needs a retention exception on the append-only trigger (T-950 part 4)',
+      manual: true,
+    },
+  },
+  {
     table: 'send_routes',
     register: 'kept',
     rule: { kind: 'keep', reason: 'one row per hiring system and route; no user data' },

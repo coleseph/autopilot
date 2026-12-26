@@ -201,6 +201,8 @@ export interface WorkerWiring {
     };
     /** T-950 §D3: called when a refresh found its lease taken over and wrote nothing. */
     readonly onLeaseLost?: BoardStoreOptions['onLeaseLost'];
+    /** T-950 §D5: called after a board was paused, or resumed by a clean review. */
+    readonly onPauseEvent?: BoardStoreOptions['onPauseEvent'];
   };
   /** Job enrichment through the gateway (T-306). */
   readonly enrich?: EnrichDeps;
@@ -430,6 +432,9 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
                 ...(discovery.onLeaseLost === undefined
                   ? {}
                   : { onLeaseLost: discovery.onLeaseLost }),
+                ...(discovery.onPauseEvent === undefined
+                  ? {}
+                  : { onPauseEvent: discovery.onPauseEvent }),
               });
             },
           },

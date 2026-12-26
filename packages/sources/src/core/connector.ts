@@ -9,6 +9,7 @@ import { TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
 import { z } from 'zod';
 import type { FormSchema } from '../ats/form-schema.js';
 import type { Fetcher, FetchRequest, FetchResult } from './fetcher.js';
+import { CrawlChallengeError, crawlChallengeOf } from './challenge.js';
 import { FetchPolicyError } from './net-policy.js';
 import type { RobotsCache } from './robots.js';
 
@@ -42,6 +43,8 @@ export interface BoardRef {
    * check runs.
    */
   readonly closurePending?: boolean;
+  /** T-950 §D5: the board was paused and this claim is its review (a clean answer resumes it). */
+  readonly reviewing?: boolean;
 }
 
 export interface RawPosting {
@@ -180,7 +183,16 @@ export class ConnectorRegistry {
   }
 }
 
-/** The client a connector gets: polite fetcher, plus robots.txt when it crawls. */
+/** robots.txt disallows a path (T-950 §D5): the pause is host-wide when the path is the site root. */
+export class RobotsDisallowed extends FetchPolicyError {
+  constructor(readonly path: string) {
+    super('robots_disallowed', 'robots.txt disallows the request');
+    this.name = 'RobotsDisallowed';
+  }
+}
+
+/**
+ * The client a connector gets: polite fetcher, plus robots.txt when it crawls. */
 export function discoveryClient(
   fetcher: Fetcher,
   mode: SourceConnector['mode'],
@@ -189,9 +201,13 @@ export function discoveryClient(
   return {
     async fetch(req, signal) {
       if (mode === 'crawl' && !(await robots.isAllowed(new URL(req.url)))) {
-        throw new FetchPolicyError('robots_disallowed', `robots.txt disallows ${req.url}`);
+        throw new RobotsDisallowed(new URL(req.url).pathname);
       }
-      return fetcher(req, signal);
+      const res = await fetcher(req, signal);
+      // T-950 §D5: a bot check is never retried, argued with or worked around: the board pauses.
+      const challenge = crawlChallengeOf(res);
+      if (challenge !== null) throw new CrawlChallengeError(challenge.vendor);
+      return res;
     },
   };
 }
