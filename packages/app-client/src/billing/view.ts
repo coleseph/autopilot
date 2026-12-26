@@ -3,6 +3,7 @@
  */
 import type { BillingView } from '@autopilot/contracts';
 import type { FailureReason } from '../outcome.js';
+import type { AppClient } from './api.js';
 
 export const BILLING_FAILURE_TEXT: Readonly<Record<FailureReason, string>> = {
   signed_out: 'You have been signed out. Sign in again to continue.',
@@ -75,3 +76,44 @@ export function isStripeUrl(raw: string): boolean {
 export const BILLING_STEP_UP_ACTIONS = ['portal'] as const;
 export const asBillingStepUp = (v: string | undefined): 'portal' | undefined =>
   BILLING_STEP_UP_ACTIONS.find((a) => a === v);
+
+/** What the store says about the user's country. Never worked out from the locale, SIM or IP. */
+export type Storefront = 'US' | 'other' | 'unknown';
+
+export interface LinkDecision {
+  /** Whether Upgrade and Manage payment may show at all. */
+  readonly allowed: boolean;
+  readonly why: 'ok' | 'storefront' | 'switch';
+}
+
+/**
+ * T-933 section 2: purchase links show only on a US storefront while the platform's switch is not
+ * on. `switchOff` is true when `billing.get` reports `purchaseLinks[platform]` false, and also when
+ * the plan could not be read at all. Anything but a US storefront (other, unknown, an error or a
+ * timeout) hides them, and so does a switch that is on, so the screen then shows plan and usage
+ * and nothing about where to buy (Apple's anti-steering rule outside the US).
+ */
+export function linkDecision(input: {
+  readonly storefront: Storefront;
+  readonly switchOff: boolean;
+  readonly platform: AppClient;
+}): LinkDecision {
+  if (input.switchOff) return { allowed: false, why: 'switch' };
+  if (input.storefront !== 'US') return { allowed: false, why: 'storefront' };
+  return { allowed: true, why: 'ok' };
+}
+
+/** What the Billing screen says before it leaves for Stripe. Google requires the app to say it. */
+export const LINK_OUT_SHEET = {
+  title: 'Continue on the website',
+  body: "You'll pay on Autopilot's website through Stripe. Your plan updates here when you're done.",
+  continueLabel: 'Continue',
+  cancelLabel: 'Cancel',
+} as const;
+
+export const LINK_OUT_FAILED = "Couldn't open the payment page.";
+
+/** Foreground polling after a link-out: seconds after the return, then every 30 s up to 2 minutes. */
+export const RETURN_POLL_SECONDS = [2, 4, 8, 16, 30, 60, 90, 120] as const;
+/** The app refetches on a return to the foreground only this long after a link-out. */
+export const RETURN_WINDOW_MS = 30 * 60 * 1000;
