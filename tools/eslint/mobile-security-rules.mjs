@@ -49,6 +49,9 @@ export const MOBILE_SENSITIVE_SCREENS = [
   // Where the screens and their routes are (T-923).
   'apps/mobile/src/answers/**',
   'apps/mobile/src/app/(tabs)/more/answers/**',
+  // The per-profile answer overrides can hold a risky answer, such as a salary (T-921).
+  'apps/mobile/src/profiles/override-row.tsx',
+  'apps/mobile/src/app/(tabs)/more/profiles/[[]profileId]/answers.tsx',
 ];
 
 export const MOBILE_TEXT_INPUT_PATH = {
