@@ -43,7 +43,8 @@ export function createSendingController(deps: { readonly api: AuthedApi }): Send
     },
     async stop() {
       try {
-        const r = await deps.api.call(sendApprovalWithdraw, { query: { client: 'web' } });
+        // No `client`: the route's client is for web, ios and android only; the extension names none.
+        const r = await deps.api.call(sendApprovalWithdraw, { query: {} });
         return { stopped: true, alreadySending: Math.min(r.alreadySending, 1000) };
       } catch (err) {
         // Nothing active to stop is 404: sending is already off, which is what the person wanted.

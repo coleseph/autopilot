@@ -66,7 +66,8 @@ describe('side panel send approval line and stop (T-955 part 3)', () => {
     expect(
       calls.every((c) => c.id === 'sendApproval.get' || c.id === 'sendApproval.withdraw'),
     ).toBe(true);
-    expect(calls[1]?.args).toEqual({ query: { client: 'web' } });
+    // The stop names no client: the audit must not say "web" for a request the web did not send.
+    expect(calls[1]?.args).toEqual({ query: {} });
   });
 
   it('maps failures to fixed codes: not paired, outdated, failed, and nothing active', async () => {
