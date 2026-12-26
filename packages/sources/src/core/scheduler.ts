@@ -346,6 +346,33 @@ const EMPTY_SUMMARY: TickSummary = {
   budgetUnavailable: false,
 };
 
+/**
+ * Refreshes one claimed board and settles it with the store: a commit (or a record), or, for a
+ * deferral, a release that gives the lease back. The tick runs it for every board it claimed, and a
+ * lane slot (T-950 §D2) runs it for the one board it claimed.
+ */
+export async function settleBoard(deps: TickDeps, board: BoardRef): Promise<BoardOutcome> {
+  const outcome = await refreshBoard(deps, board);
+  if (outcome.status === 'deferred') {
+    const { retryAtMs, reason } = outcome;
+    await deps.store.release?.(
+      board,
+      retryAtMs === undefined || reason === 'budget_unavailable'
+        ? undefined
+        : { retryAtMs, reason },
+    );
+  } else if (deps.store.commit !== undefined) {
+    await deps.store.commit(
+      board,
+      outcome,
+      outcome.status === 'ok' ? (outcome.write ?? null) : null,
+    );
+  } else {
+    await deps.store.record(board, outcome);
+  }
+  return outcome;
+}
+
 /** Runs one scheduler tick. Boards are refreshed concurrently; the host limiter paces them. */
 export async function runDiscoveryTick(deps: TickDeps, limit = 50): Promise<TickSummary> {
   if (deps.shared) {
@@ -357,29 +384,7 @@ export async function runDiscoveryTick(deps: TickDeps, limit = 50): Promise<Tick
     }
   }
   const boards = await deps.store.claimDue(limit);
-  const outcomes = await Promise.all(
-    boards.map(async (board) => {
-      const outcome = await refreshBoard(deps, board);
-      if (outcome.status === 'deferred') {
-        const { retryAtMs, reason } = outcome;
-        await deps.store.release?.(
-          board,
-          retryAtMs === undefined || reason === 'budget_unavailable'
-            ? undefined
-            : { retryAtMs, reason },
-        );
-      } else if (deps.store.commit !== undefined) {
-        await deps.store.commit(
-          board,
-          outcome,
-          outcome.status === 'ok' ? (outcome.write ?? null) : null,
-        );
-      } else {
-        await deps.store.record(board, outcome);
-      }
-      return outcome;
-    }),
-  );
+  const outcomes = await Promise.all(boards.map((board) => settleBoard(deps, board)));
   const count = (s: BoardOutcome['status']) => outcomes.filter((o) => o.status === s).length;
   return {
     boards: boards.length,

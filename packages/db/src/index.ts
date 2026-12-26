@@ -167,17 +167,21 @@ export {
   type OutboxLease,
   type OutboxMessage,
 } from './outbox.js';
-export { OUTBOX_CHANNEL, type ListenOptions, type OutboxListener } from './outbox-listen.js';
+export {
+  CRAWL_CHANNEL,
+  OUTBOX_CHANNEL,
+  type ListenOptions,
+  type OutboxListener,
+} from './outbox-listen.js';
+export { laneBacklog, nextDueAt, notifyCrawlDue, type LaneBacklog } from './crawl-lanes.js';
 export {
   BOARD_BACKOFF_MAX_SECONDS,
   BOARD_REFRESH_SECONDS,
-  claimDueBoards,
   DETAIL_SWEEP_BUCKETS,
   ensureJobSources,
   holdHost,
   loadListingHashes,
   markPostingsSeen,
-  recordBoardCheck,
   upsertDiscoveredJobs,
   type BoardCadence,
   type BoardCheck,
@@ -273,6 +277,7 @@ export * from './terms-confirmations.js';
 export * from './terms-watch.js';
 export * from './ai-consent.js';
 export * from './send-approval.js';
+export * from './question-answers.js';
 export * from './send-facts.js';
 export * from './audio-sweep.js';
 export * from './files-sweep.js';

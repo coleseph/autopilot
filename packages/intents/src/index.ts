@@ -60,4 +60,27 @@ export {
   type PackQuestion,
 } from './packs.js';
 export { interviewPacksFor, InterviewPackSchema, loadInterviewPacks } from './interview-packs.js';
+export {
+  answerReach,
+  isQuestionAnswerFamily,
+  mayReuseAt,
+  QUESTION_ANSWER_FAMILIES,
+  QUESTION_ANSWER_MAX,
+  questionAnswerVerdict,
+  sensitiveIntentsFor,
+  SHORT_TEXT_MAX,
+  type QuestionAnswerCandidate,
+  type QuestionAnswerFamily,
+  type QuestionAnswerVerdict,
+  type SavedQuestionAnswer,
+} from './question-answers.js';
+export {
+  confirmedMappings,
+  confirmMapping,
+  keyOf,
+  savedAnswerFor,
+  saveQuestionAnswer,
+  type AskedField,
+  type SaveAnswerInput,
+} from './question-answer-store.js';
 export * from './employer/index.js';

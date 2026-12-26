@@ -57,3 +57,26 @@ export function hostKeyOf(board: BoardKeyInput): string {
   const m = /^https?:\/\/([^/:?#@]+)/.exec(board.url ?? '');
   return m?.[1]?.toLowerCase() ?? 'unknown';
 }
+
+export interface LaneSettings {
+  /** Boards one worker refreshes at once in this lane. */
+  readonly slots: number;
+  /** How long a claim lasts unless renewed (a renewal runs at a third of it). */
+  readonly leaseSeconds: number;
+  /** A board still being refreshed after this long is aborted and fails with the usual backoff. */
+  readonly deadlineSeconds: number;
+  /** One request's timeout in this lane. */
+  readonly requestTimeoutSeconds: number;
+}
+
+/**
+ * T-950 §D1: per-lane settings. They are starting values chosen to fit the per-host caps (T-714)
+ * with three workers; the capacity table in docs/policies/crawler-policy.md shows the headroom and
+ * lanes.test.ts keeps every deadline under its lease.
+ */
+export const CRAWL_LANES: Readonly<Record<CrawlLane, LaneSettings>> = Object.freeze({
+  ats_feed: { slots: 16, leaseSeconds: 120, deadlineSeconds: 90, requestTimeoutSeconds: 15 },
+  company_site: { slots: 8, leaseSeconds: 300, deadlineSeconds: 240, requestTimeoutSeconds: 20 },
+  job_board: { slots: 2, leaseSeconds: 600, deadlineSeconds: 480, requestTimeoutSeconds: 30 },
+  source_finding: { slots: 2, leaseSeconds: 600, deadlineSeconds: 480, requestTimeoutSeconds: 30 },
+});
