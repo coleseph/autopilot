@@ -16,6 +16,8 @@ export interface FingerprintCandidate {
   canonicalUrl: string | null;
   postedAt: Date | null;
   firstSeenAt: Date | null;
+  /** What `duplicate_of` is before this pass runs (T-961: tells a split from a first placement). */
+  duplicateOf: string | null;
   locations: Array<{
     city: string | null;
     region: string | null;
@@ -40,6 +42,7 @@ export async function listFingerprintCandidates(
       canonicalUrl: jobs.canonicalUrl,
       postedAt: jobs.postedAt,
       firstSeenAt: jobs.firstSeenAt,
+      duplicateOf: jobs.duplicateOf,
     })
     .from(jobs)
     .leftJoin(companies, eq(companies.id, jobs.companyId))
@@ -73,6 +76,7 @@ export async function listFingerprintCandidates(
       canonicalUrl: r.canonicalUrl,
       postedAt: r.postedAt,
       firstSeenAt: r.firstSeenAt,
+      duplicateOf: r.duplicateOf,
       locations,
     });
   }
