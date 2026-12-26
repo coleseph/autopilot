@@ -207,6 +207,7 @@ export {
   RETIRE_AFTER_ERRORS,
   RETIRE_AFTER_GONE,
   upsertBoards,
+  ensureFeedBoards,
   type BoardUpsert,
   type ProbeOutcome,
 } from './registry.js';

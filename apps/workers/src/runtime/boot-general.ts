@@ -22,7 +22,12 @@ import {
   MemoryKv,
 } from '@autopilot/kv';
 import { DEFAULT_LIMITS, type Gateway } from '@autopilot/llm-gateway';
-import { boardConnectors, crawlerUserAgent } from '@autopilot/sources';
+import {
+  aggregatorHostPolicies,
+  boardConnectors,
+  crawlerUserAgent,
+  discoveryConnectors,
+} from '@autopilot/sources';
 import { createTermsFetcher } from '../terms-watch/fetcher.js';
 import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createAwsTranscribeAdapter } from '@autopilot/speech';
@@ -285,6 +290,7 @@ function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
     // crawl store configured, the shared budget below is used as everywhere else.
     localOnly(ctx, 'discovery on the fixture network', 'fixture-discovery');
     return {
+      // The fixture network serves only the ATS fixtures: no aggregator reader runs there.
       registry: boardConnectors(),
       runtime: createWorkerDiscoveryRuntime({
         userAgent: crawlerUserAgent(`https://${new URL(cfg.WEB_ORIGIN).host}`),
@@ -314,9 +320,10 @@ function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
   const crawl = deferredCrawlStore(connectCrawlStore(ctx));
   ctx.closers.push(() => crawl.close());
   return {
-    registry: boardConnectors(),
+    registry: discoveryConnectors(),
     runtime: createWorkerDiscoveryRuntime({
       userAgent: crawlerUserAgent(cfg.WEB_ORIGIN),
+      hostOverrides: aggregatorHostPolicies(),
       budgetStore: crawl.store,
       log: ctx.log,
     }),

@@ -1,5 +1,6 @@
 /** Aggregator registry, flags, call limits and attribution rendering (T-305). */
-import type { JobRecord, SourceConnector } from '../core/connector.js';
+import { BOARD_CONNECTORS } from '../ats/index.js';
+import { ConnectorRegistry, type JobRecord, type SourceConnector } from '../core/connector.js';
 import type { HostPolicy } from '../core/politeness.js';
 import { arbeitnowConnector, ARBEITNOW_SOURCE_KEY } from './arbeitnow.js';
 import {
@@ -112,4 +113,32 @@ export function renderAttribution(
   if (!job.termsFlags.attributionRequired) return null;
   const m = AGGREGATOR_META.find((x) => x.key === job.sourceKey);
   return m === undefined ? null : { ...m.attribution };
+}
+
+/** A feed has no company: one board row per reader, whose slug the reader interprets (HN thread, Muse category). */
+export interface FeedBoard {
+  readonly ats: string;
+  readonly slug: string;
+}
+
+const FEED_SLUGS: Readonly<Record<string, string>> = {
+  [hnConnector.ats]: 'latest',
+  [museConnector.ats]: 'all',
+  [arbeitnowConnector.ats]: 'all',
+};
+
+/**
+ * Every ATS connector plus the aggregator readers that are on (T-951): the registry the discovery
+ * tick runs with. A reader whose flag is off is absent, so a board row left for it is skipped as
+ * unsupported rather than fetched.
+ */
+export function discoveryConnectors(options: AggregatorOptions = {}): ConnectorRegistry {
+  return new ConnectorRegistry([...BOARD_CONNECTORS, ...aggregatorConnectors(options)]);
+}
+
+/** The board rows the readers in a registry need, so the tick claims and runs them like any board. */
+export function feedBoardsIn(registry: ConnectorRegistry): FeedBoard[] {
+  return Object.entries(FEED_SLUGS).flatMap(([ats, slug]) =>
+    registry.forAts(ats) === undefined ? [] : [{ ats, slug }],
+  );
 }

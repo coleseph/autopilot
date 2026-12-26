@@ -4,11 +4,10 @@
  * column names (JSON array or CSV) but strict about values: unknown ATS kinds and malformed
  * slugs are rejected and counted, never stored.
  */
-import { ATS_KINDS, type AtsKind } from '@autopilot/contracts';
+import { ATS_KINDS, DIRECTORY_ATTRIBUTION, type AtsKind } from '@autopilot/contracts';
 import { SLUG, type BoardInput, type RegistryStore, type UpsertResult } from './types.js';
 
-export const DIRECTORY_ATTRIBUTION =
-  'ATS company directory by LastRound AI, licensed CC BY 4.0 (https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data/ats-directory)';
+export { DIRECTORY_ATTRIBUTION };
 
 export const MAX_DIRECTORY_BYTES = 20 * 1024 * 1024;
 const NAME_KEYS = ['company', 'company_name', 'name'];

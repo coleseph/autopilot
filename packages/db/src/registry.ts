@@ -85,6 +85,23 @@ export async function upsertBoards(
   return { created, existing: inputs.length - created };
 }
 
+/**
+ * Board rows for source feeds (T-951): a reader of an aggregator has no company, so the row has
+ * none. Existing (ats, slug) pairs are left untouched, so calling this every tick adds nothing.
+ */
+export async function ensureFeedBoards(
+  tx: Tx,
+  feeds: readonly { readonly ats: string; readonly slug: string }[],
+): Promise<number> {
+  if (feeds.length === 0) return 0;
+  const r = await tx.execute(sql`
+    INSERT INTO company_boards (ats, slug, health, discovered_via)
+    SELECT t.ats, t.slug, 'unknown', 'feed'
+    FROM jsonb_to_recordset(${JSON.stringify(feeds)}::jsonb) AS t(ats text, slug text)
+    ON CONFLICT (ats, slug) DO NOTHING`);
+  return r.rowCount ?? 0;
+}
+
 /** Companies a user added (their quota counts these). */
 export async function countCompaniesAddedBy(tx: Tx, userId: string): Promise<number> {
   const r = await tx.execute<{ n: string }>(
@@ -171,6 +188,7 @@ export async function claimBoardsForHealthProbe(
     WHERE id IN (
       SELECT id FROM company_boards
       WHERE retired_at IS NULL AND due_at IS NULL
+        AND discovered_via IS DISTINCT FROM 'feed'
         AND (lease_until IS NULL OR lease_until <= now())
         AND (paused_until IS NULL OR paused_until <= now())
         AND (last_checked_at IS NULL OR last_checked_at <= now() - make_interval(secs =>
