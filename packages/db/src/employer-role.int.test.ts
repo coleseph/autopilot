@@ -53,6 +53,7 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
 
 const FUNCTION_ALLOWLIST = [
   'app_current_employer_org()',
+  'app_current_employer_role()',
   'app_current_employer_user()',
   'employer_accept_invitation(bytea,text)',
   'employer_create_org(text,text)',
@@ -60,6 +61,7 @@ const FUNCTION_ALLOWLIST = [
   'employer_orgs_of()',
   'employer_read_shared(text,uuid,text)',
   'employer_record_audit(text,text,text,text)',
+  'employer_sign_in(text,text,text,text)',
 ];
 
 describe.skipIf(DATABASE_URL === undefined)('T-965 employer role catalogue', () => {

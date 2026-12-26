@@ -2,6 +2,8 @@
 export * from './auth-repo.js';
 export {
   createDataAccess,
+  createEmployerDataAccess,
+  type EmployerDataAccess,
   type DataAccessOptions,
   createOpsDataAccess,
   type DataAccess,
@@ -125,7 +127,13 @@ export {
   type OpsTxRequest,
   type SystemTxRequest,
   type Tx,
+  withEmployerTx,
+  NotOrgMemberError,
+  type EmployerScope,
+  employerSignIn,
+  type EmployerSignInInput,
 } from './tx.js';
+export * from './employer.js';
 export {
   applyTransition,
   ApplicationNotFoundError,
