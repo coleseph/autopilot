@@ -95,6 +95,10 @@ export const companyBoards = pgTable(
     leaseSeq: bigint('lease_seq', { mode: 'number' }).default(0).notNull(), // S0
     leasedBy: text('leased_by'), // S0
     leaseUntil: timestamp('lease_until', TZ), // S0
+    // T-950 §D5: a bot check or a robots.txt refusal pauses the board until reviewed.
+    pausedUntil: timestamp('paused_until', TZ), // S0
+    pausedReason: text('paused_reason'), // S0
+    pauseCount: integer('pause_count').default(0).notNull(), // S0
     ...timestamps(),
   },
   (t) => [
@@ -110,6 +114,17 @@ export const companyBoards = pgTable(
       .on(t.crawlLane, sql`(coalesce(${t.dueAt}, ${t.lastCheckedAt}))`, t.id)
       .where(sql`${t.retiredAt} IS NULL`),
     index('company_boards_host_key_idx').on(t.hostKey),
+    check(
+      'company_boards_paused_reason_known',
+      sql`${t.pausedReason} IS NULL OR ${t.pausedReason} IN ('robots_disallowed', 'bot_check', 'terms_withdrawn')`,
+    ),
+    check(
+      'company_boards_pause_shape',
+      sql`(${t.pausedUntil} IS NULL) = (${t.pausedReason} IS NULL)`,
+    ),
+    index('company_boards_paused_idx')
+      .on(t.pausedUntil)
+      .where(sql`${t.pausedUntil} IS NOT NULL`),
     uniqueIndex('company_boards_ats_slug_key').on(t.ats, t.slug),
     index('company_boards_company_idx').on(t.companyId),
   ],
