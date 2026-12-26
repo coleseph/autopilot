@@ -22,6 +22,7 @@ import {
 import { StyleSheet, View } from 'react-native';
 import type { Transport } from '@autopilot/app-client';
 import { DataProvider, QueryClient } from '../data';
+import { sweepPracticeRecordings } from '../security/recording';
 import type { Session } from '../session/session';
 import type { StepUp, StepUpView } from '../session/step-up/controller';
 import { StepUpContext, StepUpProvider } from '../session/step-up/prompt';
@@ -185,6 +186,8 @@ function SessionData({
     () => () => {
       client.clear();
       stepUp.dismiss();
+      // Practice audio never outlives the session (T-928 D6, I14).
+      sweepPracticeRecordings('sign_out');
     },
     [client, stepUp],
   );
