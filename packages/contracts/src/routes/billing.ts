@@ -26,6 +26,11 @@ export const BillingView = z.object({
       cancelAtPeriodEnd: z.boolean(),
     })
     .nullable(),
+  /**
+   * T-933: whether this deployment lets each app show its purchase links. False while that platform's
+   * kill switch is on or unreadable. Web ignores it; the app still needs the store's own answer too.
+   */
+  purchaseLinks: z.object({ ios: z.boolean(), android: z.boolean() }),
 });
 export type BillingView = z.infer<typeof BillingView>;
 
@@ -66,6 +71,37 @@ export const BillingRedirect = z.object({
 });
 
 /**
+ * The checkout body (T-933 section 5). Web sends `{ product }` alone. The app adds who it is: iOS
+ * claims the US storefront, Android sends the one-use Play token for this link-out. Which of these
+ * a caller may send follows from its audience, which the handler checks (a web session that sends
+ * `client`, or an app token that omits it, gets a 400). The storefront claim is not a security
+ * boundary; it is checked and audited so an app bug shows up.
+ */
+const PlayToken = z
+  .string()
+  .min(1)
+  .max(512)
+  .regex(/^[\x21-\x7e]+$/);
+export const CheckoutBody = z
+  .object({
+    product: BillingProductSchema,
+    client: z.enum(['ios', 'android']).optional(),
+    storefront: z.literal('USA').optional(),
+    playToken: PlayToken.optional(),
+  })
+  .strict()
+  .refine(
+    (b) =>
+      b.client === undefined
+        ? b.storefront === undefined && b.playToken === undefined
+        : b.client === 'ios'
+          ? b.storefront === 'USA' && b.playToken === undefined
+          : b.playToken !== undefined && b.storefront === undefined,
+    { error: 'client, storefront and playToken do not fit together' },
+  );
+export type CheckoutInput = z.infer<typeof CheckoutBody>;
+
+/**
  * Start a subscription with Stripe Checkout (sign-in guarantees a verified email). 409 `conflict` when the
  * account already has a paid plan; 503 `unavailable` when Stripe cannot be reached. Calls Stripe,
  * so the handler runs outside any database transaction.
@@ -74,10 +110,9 @@ export const billingCheckout = defineContract({
   id: 'billing.checkout',
   method: 'POST',
   path: '/v1/billing/checkout',
-  body: z.object({ product: BillingProductSchema }).strict(),
+  body: CheckoutBody,
   response: BillingRedirect,
-  // Web only until T-933's storefront switch (purchase_links_off) gates the app.
-  auth: { kind: 'authenticated', audiences: ['web'] },
+  auth: withMobile({ kind: 'authenticated', audiences: ['web'] }),
   externalIo: true,
 });
 
@@ -89,9 +124,11 @@ export const billingPortal = defineContract({
   id: 'billing.portal',
   method: 'POST',
   path: '/v1/billing/portal',
+  // T-933: the app says which store it is, so the platform's purchase link switch applies here too
+  // (Manage payment is a link). Web sends nothing; the handler refuses a mismatch.
+  query: z.object({ client: z.enum(['ios', 'android']).optional() }).strict(),
   response: BillingRedirect,
-  // Web only until T-933's storefront switch (purchase_links_off) gates the app.
-  auth: { kind: 'authenticated', audiences: ['web'] },
+  auth: withMobile({ kind: 'authenticated', audiences: ['web'] }),
   stepUp: true,
   externalIo: true,
 });
