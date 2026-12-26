@@ -1,5 +1,5 @@
 {
-  "id": "03049320-ba4b-4b25-948f-a1132e14185e",
+  "id": "3c76c4cb-bb3b-4453-96bc-8353b1cf1358",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -7295,6 +7295,12 @@
         "approval_inputs": {
           "name": "approval_inputs",
           "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "send_after": {
+          "name": "send_after",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

@@ -5,7 +5,6 @@ import {
   currentSendApprovalText,
   sendApprovalState,
   type FieldIssue,
-  type SendApprovalClient,
   type SendApprovalRecord,
   type SendApprovalView,
   type SendScope,
@@ -26,7 +25,7 @@ import {
 } from '@autopilot/db';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
 import type { UserTx } from '../deps';
-import type { SendApprovalService } from './types';
+import type { SendApprovalService, SendAuditClient } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
 
@@ -34,7 +33,8 @@ const CLIENT_REASON = {
   web: 'client_web',
   ios: 'client_ios',
   android: 'client_android',
-} as const satisfies Record<SendApprovalClient, string>;
+  extension: 'client_extension',
+} as const satisfies Record<SendAuditClient, string>;
 
 type Action =
   'send_approval.grant' | 'send_approval.widen' | 'send_approval.narrow' | 'send_approval.withdraw';
@@ -91,13 +91,7 @@ async function checkIds(
 const isCurrent = (s: SendApprovalStored | null): s is SendApprovalStored =>
   s !== null && s.status === 'active' && s.textVersion >= SEND_APPROVAL_VERSION;
 
-const audit = (
-  tx: UserTx,
-  userId: string,
-  action: Action,
-  client: SendApprovalClient,
-  detail = '',
-) =>
+const audit = (tx: UserTx, userId: string, action: Action, client: SendAuditClient, detail = '') =>
   writeAudit(db(tx), {
     userId,
     actor: `user:${userId}`,
