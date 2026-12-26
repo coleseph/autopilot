@@ -60,7 +60,8 @@ describe('send approval form and address (T-955)', () => {
   });
 
   it('carries a scope through the step-up address and reads the same scope back', () => {
-    const parsed = parseSendForm(form(GOOD))!;
+    const parsed = parseSendForm(form(GOOD));
+    if (parsed === undefined) throw new Error('the form should parse');
     const address = stepUpAddress(parsed.back, parsed.version, parsed.scope, 'ch-1');
     const url = new URL(address, 'https://app.test');
     expect(url.pathname).toBe('/onboarding');
@@ -69,7 +70,7 @@ describe('send approval form and address (T-955)', () => {
     const q: Record<string, string | string[]> = {};
     for (const k of new Set(url.searchParams.keys())) {
       const all = url.searchParams.getAll(k);
-      q[k] = all.length === 1 ? all[0]! : all;
+      q[k] = all.length === 1 ? (all[0] ?? '') : all;
     }
     expect(scopeFromQuery(q)).toEqual({ version: 1, scope: parsed.scope });
   });

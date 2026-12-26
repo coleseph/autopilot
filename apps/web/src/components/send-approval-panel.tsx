@@ -19,7 +19,7 @@ const first = (v: string | string[] | undefined): string | undefined =>
   Array.isArray(v) ? v[0] : v;
 
 /** The fixed approval text, exactly as the API serves it. Nothing here restates or shortens it. */
-export function SendText({ view }: { view: SendApprovalView }) {
+function SendText({ view }: { view: SendApprovalView }) {
   const t = view.text;
   return (
     <div>
@@ -60,8 +60,74 @@ function HiddenScope({
   );
 }
 
+function ProfilePicker({
+  label,
+  profiles,
+  chosen,
+}: {
+  label: string | undefined;
+  profiles: readonly Profile[];
+  chosen: ReadonlySet<string>;
+}) {
+  return (
+    <fieldset>
+      <legend>{label}</legend>
+      {profiles.map((p) => (
+        <label key={p.id}>
+          <input type="checkbox" name="profileId" value={p.id} defaultChecked={chosen.has(p.id)} />{' '}
+          {p.name}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function NumberField(p: {
+  label: string | undefined;
+  name: string;
+  min: number;
+  max: number;
+  value: number;
+}) {
+  return (
+    <p>
+      <label>
+        {p.label}{' '}
+        <input
+          name={p.name}
+          type="number"
+          inputMode="numeric"
+          min={p.min}
+          max={p.max}
+          required
+          defaultValue={p.value}
+        />
+      </label>
+    </p>
+  );
+}
+
+function GroupPicker({ view, chosen }: { view: SendApprovalView; chosen: ReadonlySet<string> }) {
+  return (
+    <fieldset>
+      <legend>{view.text.labels['answers']}</legend>
+      {view.text.answerGroups.map((g) => (
+        <label key={g.key}>
+          <input
+            type="checkbox"
+            name="answerGroup"
+            value={g.key}
+            defaultChecked={chosen.has(g.key)}
+          />{' '}
+          {g.label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 /** The scope form: what the person agrees to, as a closed list. Nothing is ticked on a first grant except the text's defaults. */
-export function ScopeForm({
+function ScopeForm({
   view,
   profiles,
   back,
@@ -77,7 +143,6 @@ export function ScopeForm({
 }) {
   const stored = view.approval?.scope;
   const labels = view.text.labels;
-  const chosen = new Set(stored?.profileIds ?? []);
   const groups = new Set(
     stored?.answerGroups ?? view.text.answerGroups.filter((g) => g.default).map((g) => g.key),
   );
@@ -88,62 +153,26 @@ export function ScopeForm({
       {(stored?.excludedCompanyIds ?? []).map((id) => (
         <input key={id} type="hidden" name="excludedCompanyId" value={id} />
       ))}
-      <fieldset>
-        <legend>{labels['profiles']}</legend>
-        {profiles.map((p) => (
-          <label key={p.id}>
-            <input
-              type="checkbox"
-              name="profileId"
-              value={p.id}
-              defaultChecked={chosen.has(p.id)}
-            />{' '}
-            {p.name}
-          </label>
-        ))}
-      </fieldset>
-      <p>
-        <label>
-          {labels['daily_limit']}{' '}
-          <input
-            name="dailyLimit"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={20}
-            required
-            defaultValue={stored?.dailyLimit ?? 5}
-          />
-        </label>
-      </p>
-      <p>
-        <label>
-          {labels['min_fit']}{' '}
-          <input
-            name="minFit"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={100}
-            required
-            defaultValue={stored?.minFit ?? 0}
-          />
-        </label>
-      </p>
-      <fieldset>
-        <legend>{labels['answers']}</legend>
-        {view.text.answerGroups.map((g) => (
-          <label key={g.key}>
-            <input
-              type="checkbox"
-              name="answerGroup"
-              value={g.key}
-              defaultChecked={groups.has(g.key)}
-            />{' '}
-            {g.label}
-          </label>
-        ))}
-      </fieldset>
+      <ProfilePicker
+        label={labels['profiles']}
+        profiles={profiles}
+        chosen={new Set(stored?.profileIds ?? [])}
+      />
+      <NumberField
+        label={labels['daily_limit']}
+        name="dailyLimit"
+        min={1}
+        max={20}
+        value={stored?.dailyLimit ?? 5}
+      />
+      <NumberField
+        label={labels['min_fit']}
+        name="minFit"
+        min={0}
+        max={100}
+        value={stored?.minFit ?? 0}
+      />
+      <GroupPicker view={view} chosen={groups} />
       <Button type="submit" {...(equalWeight ? { variant: 'secondary' as const } : {})}>
         {submitLabel}
       </Button>
@@ -152,7 +181,7 @@ export function ScopeForm({
 }
 
 /** The one stop button (D7). It needs no step-up and no confirmation: stopping is never harder than starting. */
-export function StopButton() {
+function StopButton() {
   return (
     <form action={stopSendingAction}>
       <Button type="submit" variant="danger">
@@ -160,6 +189,47 @@ export function StopButton() {
       </Button>
     </form>
   );
+}
+
+function AgreedLine({ approval }: { approval: NonNullable<SendApprovalView['approval']> }) {
+  return (
+    <p>
+      Agreed <time dateTime={approval.grantedAt}>{new Date(approval.grantedAt).toUTCString()}</time>{' '}
+      to version {String(approval.textVersion)} of this wording. Last changed{' '}
+      <time dateTime={approval.changedAt}>{new Date(approval.changedAt).toUTCString()}</time>.
+    </p>
+  );
+}
+
+function StepUpBox({
+  carried,
+  q,
+  back,
+}: {
+  carried: NonNullable<ReturnType<typeof scopeFromQuery>>;
+  q: Query;
+  back: SendReturn;
+}) {
+  const hidden = <HiddenScope version={carried.version} back={back} scope={carried.scope} />;
+  return (
+    <StepUpPrompt
+      title="Confirm it is you"
+      intro="Turning on or widening automatic sending needs a fresh check. Nothing is saved until you enter the code."
+      action="grant"
+      challenge={first(q.challenge)}
+      requestCode={sendCodeAction}
+      resume={saveSendApprovalAction}
+      confirmLabel="Confirm and save"
+      requestFields={hidden}
+    >
+      {hidden}
+    </StepUpPrompt>
+  );
+}
+
+function submitLabelOf(on: boolean, back: SendReturn): string {
+  if (on) return 'Save changes';
+  return back === '/onboarding' ? 'Send for me, within my limits' : 'Turn on automatic sending';
 }
 
 /**
@@ -178,27 +248,8 @@ export function SendApprovalPanel({
   back: SendReturn;
 }) {
   const on = isSendingOn(view);
-  if (first(q.stepup) === 'grant') {
-    const carried = scopeFromQuery(q);
-    if (carried !== undefined) {
-      return (
-        <StepUpPrompt
-          title="Confirm it is you"
-          intro="Turning on or widening automatic sending needs a fresh check. Nothing is saved until you enter the code."
-          action="grant"
-          challenge={first(q.challenge)}
-          requestCode={sendCodeAction}
-          resume={saveSendApprovalAction}
-          confirmLabel="Confirm and save"
-          requestFields={
-            <HiddenScope version={carried.version} back={back} scope={carried.scope} />
-          }
-        >
-          <HiddenScope version={carried.version} back={back} scope={carried.scope} />
-        </StepUpPrompt>
-      );
-    }
-  }
+  const carried = first(q.stepup) === 'grant' ? scopeFromQuery(q) : undefined;
+  if (carried !== undefined) return <StepUpBox carried={carried} q={q} back={back} />;
   return (
     <Card>
       <h2>
@@ -212,31 +263,13 @@ export function SendApprovalPanel({
           sending back on.
         </p>
       ) : null}
-      {view.approval !== null && on ? (
-        <p>
-          Agreed{' '}
-          <time dateTime={view.approval.grantedAt}>
-            {new Date(view.approval.grantedAt).toUTCString()}
-          </time>{' '}
-          to version {String(view.approval.textVersion)} of this wording. Last changed{' '}
-          <time dateTime={view.approval.changedAt}>
-            {new Date(view.approval.changedAt).toUTCString()}
-          </time>
-          .
-        </p>
-      ) : null}
+      {view.approval !== null && on ? <AgreedLine approval={view.approval} /> : null}
       <SendText view={view} />
       <ScopeForm
         view={view}
         profiles={profiles}
         back={back}
-        submitLabel={
-          on
-            ? 'Save changes'
-            : back === '/onboarding'
-              ? 'Send for me, within my limits'
-              : 'Turn on automatic sending'
-        }
+        submitLabel={submitLabelOf(on, back)}
         equalWeight={back === '/onboarding'}
       />
       {on ? <StopButton /> : null}

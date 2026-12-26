@@ -6,8 +6,6 @@ import * as api from '@autopilot/app-client/send-approval';
 import type { SendScope } from '@autopilot/contracts';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
 
-export type { SendApprovalView, SendApprovalWithdrawn } from '@autopilot/app-client/send-approval';
-
 export function loadSendApproval(deps: SupportApiDeps): Promise<Outcome<api.SendApprovalView>> {
   return api.loadSendApproval((fn) => call(deps, fn));
 }

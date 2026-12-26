@@ -3,12 +3,7 @@
  * approval text itself comes from the API (`view.text`); this file never restates it. What lives
  * here: failure wording, reading a scope form, and which call an edit needs. The API still decides.
  */
-import {
-  SEND_DAILY_DEFAULT,
-  SendScope,
-  type SendApprovalView,
-  type SendApprovalText,
-} from '@autopilot/contracts';
+import { SendScope, type SendApprovalView } from '@autopilot/contracts';
 import { compareScope } from '@autopilot/core';
 import type { FailureReason } from '../outcome.js';
 
@@ -42,11 +37,6 @@ export function statusLine(view: SendApprovalView): string {
   return 'Automatic sending is off. You review every application.';
 }
 
-/** The answer groups ticked by default in the text, for a first grant. */
-export function defaultAnswerGroups(text: SendApprovalText): SendScope['answerGroups'] {
-  return text.answerGroups.filter((g) => g.default).map((g) => g.key);
-}
-
 export interface ScopeFields {
   readonly profileIds: readonly string[];
   readonly dailyLimit: string;
@@ -70,7 +60,7 @@ export function parseScope(f: ScopeFields): SendScope | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
-export type EditKind = 'grant' | 'narrow' | 'unchanged';
+type EditKind = 'grant' | 'narrow' | 'unchanged';
 
 /**
  * Which call a scope edit needs. Turning sending on, or any widening, is a grant (with step-up); a
@@ -84,16 +74,7 @@ export function editKind(view: SendApprovalView, next: SendScope): EditKind {
   return narrowed.length > 0 ? 'narrow' : 'unchanged';
 }
 
-/** What a first grant starts from: the default daily limit, no minimum fit, the default answer groups. */
-export function firstScopeDefaults(text: SendApprovalText): {
-  dailyLimit: number;
-  minFit: number;
-  answerGroups: SendScope['answerGroups'];
-} {
-  return { dailyLimit: SEND_DAILY_DEFAULT, minFit: 0, answerGroups: defaultAnswerGroups(text) };
-}
-
-export const SEND_NOTICE_TEXT = {
+const SEND_NOTICE_TEXT = {
   granted: 'Automatic sending is on, within the limits you set.',
   narrowed: 'Your limits are tighter now. They apply to the next application.',
   unchanged: 'Nothing changed.',
@@ -101,7 +82,7 @@ export const SEND_NOTICE_TEXT = {
     'Automatic sending is off. Applications waiting to be sent are back in your review list.',
   review_first: 'Got it. You will see each application before it goes.',
 } as const;
-export type SendNotice = keyof typeof SEND_NOTICE_TEXT;
+type SendNotice = keyof typeof SEND_NOTICE_TEXT;
 
 export function sendNotice(code: unknown): string | undefined {
   return typeof code === 'string' && Object.hasOwn(SEND_NOTICE_TEXT, code)

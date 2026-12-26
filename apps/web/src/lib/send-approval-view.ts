@@ -9,7 +9,7 @@ import type { SendScope } from '@autopilot/contracts';
 export * from '@autopilot/app-client/send-approval';
 
 /** Where a send approval action may return to; anything else goes to the settings page. */
-export const SEND_RETURN_PATHS = ['/settings/sending', '/onboarding'] as const;
+const SEND_RETURN_PATHS = ['/settings/sending', '/onboarding'] as const;
 export type SendReturn = (typeof SEND_RETURN_PATHS)[number];
 
 export function safeSendReturn(value: unknown): SendReturn {
@@ -50,11 +50,11 @@ export function stepUpAddress(
   challenge?: string,
 ): string {
   const q = new URLSearchParams({ stepup: 'grant', v: String(version) });
-  scope.profileIds.forEach((id) => q.append('p', id));
+  for (const id of scope.profileIds) q.append('p', id);
   q.set('limit', String(scope.dailyLimit));
   q.set('fit', String(scope.minFit));
-  scope.answerGroups.forEach((g) => q.append('g', g));
-  scope.excludedCompanyIds.forEach((id) => q.append('x', id));
+  for (const g of scope.answerGroups) q.append('g', g);
+  for (const id of scope.excludedCompanyIds) q.append('x', id);
   if (challenge !== undefined) q.set('challenge', challenge);
   return `${back}?${q.toString()}`;
 }

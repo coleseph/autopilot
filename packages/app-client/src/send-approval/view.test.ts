@@ -1,7 +1,6 @@
 import { SEND_APPROVAL_TEXT, type SendApprovalView } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import {
-  defaultAnswerGroups,
   editKind,
   isSendingOn,
   isTextOutdated,
@@ -60,10 +59,6 @@ describe('send approval view rules (T-955)', () => {
     expect(statusLine(view(null))).toMatch(/review every application/);
   });
 
-  it('ticks the default answer groups only', () => {
-    expect(defaultAnswerGroups(TEXT)).toEqual(['contact', 'history']);
-  });
-
   it('reads a scope from form text and refuses anything that is not plain digits or a valid scope', () => {
     expect(parseScope(fields({ profileIds: [P1, P1] }))).toMatchObject({ profileIds: [P1] });
     expect(parseScope(fields({ dailyLimit: '21' }))).toBeUndefined();
@@ -78,7 +73,8 @@ describe('send approval view rules (T-955)', () => {
   });
 
   it('needs a grant to turn on or widen, a narrow for a tighter scope, and nothing for the same scope', () => {
-    const base = parseScope(fields())!;
+    const base = parseScope(fields());
+    if (base === undefined) throw new Error('the scope should parse');
     expect(editKind(view(null), base)).toBe('grant');
     expect(editKind(view({ status: 'withdrawn' }), base)).toBe('grant');
     expect(editKind(view({ textVersion: 1 }), base)).toBe('grant');

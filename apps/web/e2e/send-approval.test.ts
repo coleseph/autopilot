@@ -54,6 +54,7 @@ describe('Send approval (T-955)', () => {
   let calls: string[] = [];
   let bodies: unknown[] = [];
 
+  const stored = (): SendApprovalView['approval'] => approval;
   const view = (): SendApprovalView => ({
     version,
     text: currentSendApprovalText(),
@@ -241,7 +242,7 @@ describe('Send approval (T-955)', () => {
     expect(await axe(page)).toEqual([]);
     await review.click();
     await page.getByText('You will see each application before it goes').waitFor();
-    expect(approval).toBeNull();
+    expect(stored()).toBeNull();
     expect(calls).toContain('POST /v1/onboarding/steps/send_approval');
     expect(calls.some((c) => c.startsWith('PUT '))).toBe(false);
     await context.close();
@@ -258,7 +259,7 @@ describe('Send approval (T-955)', () => {
     await confirmIt(page);
     await page.getByText('Automatic sending is on, within the limits you set.').waitFor();
     expect(stepped).toBe(true);
-    expect(approval?.scope).toMatchObject({
+    expect(stored()?.scope).toMatchObject({
       profileIds: [P1],
       dailyLimit: 7,
       minFit: 65,
@@ -280,7 +281,7 @@ describe('Send approval (T-955)', () => {
     await page.getByLabel(/Up to this many applications a day/).fill('3');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await page.getByText('Your limits are tighter now').waitFor();
-    expect(approval?.scope.dailyLimit).toBe(3);
+    expect(stored()?.scope.dailyLimit).toBe(3);
     expect(stepped).toBe(false);
     expect(calls).toContain('PATCH /v1/send-approval');
 
@@ -288,12 +289,12 @@ describe('Send approval (T-955)', () => {
     await page.getByRole('button', { name: 'Save changes' }).click();
     await confirmIt(page);
     await page.getByText('Automatic sending is on, within the limits you set.').waitFor();
-    expect(approval?.scope.profileIds).toEqual([P1, P2]);
+    expect(stored()?.scope.profileIds).toEqual([P1, P2]);
     expect(stepped).toBe(true);
 
     await page.getByRole('button', { name: 'Stop automatic sending' }).click();
     await page.getByText('Automatic sending is off.').first().waitFor();
-    expect(approval?.status).toBe('withdrawn');
+    expect(stored()?.status).toBe('withdrawn');
     expect(await page.getByRole('button', { name: 'Stop automatic sending' }).count()).toBe(0);
     await context.close();
   });
@@ -314,7 +315,7 @@ describe('Send approval (T-955)', () => {
     await page.getByRole('button', { name: 'Turn on automatic sending' }).click();
     await confirmIt(page);
     await page.getByText('The wording changed while this page was open').waitFor();
-    expect(approval?.textVersion).toBe(SEND_APPROVAL_VERSION);
+    expect(stored()?.textVersion).toBe(SEND_APPROVAL_VERSION);
     await context.close();
   });
 
