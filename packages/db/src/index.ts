@@ -2,6 +2,8 @@
 export * from './auth-repo.js';
 export {
   createDataAccess,
+  createEmployerDataAccess,
+  type EmployerDataAccess,
   type DataAccessOptions,
   createOpsDataAccess,
   type DataAccess,
@@ -125,7 +127,13 @@ export {
   type OpsTxRequest,
   type SystemTxRequest,
   type Tx,
+  withEmployerTx,
+  NotOrgMemberError,
+  type EmployerScope,
+  employerSignIn,
+  type EmployerSignInInput,
 } from './tx.js';
+export * from './employer.js';
 export {
   applyTransition,
   ApplicationNotFoundError,
@@ -177,6 +185,18 @@ export {
   type JobSourceDef,
   type SeenPosting,
 } from './discovery.js';
+export {
+  claimLeasedBoards,
+  fenceBoard,
+  LeaseLost,
+  recordLeasedBoardCheck,
+  releaseBoardLease,
+  renewBoardLease,
+  withBoardLease,
+  type BoardLease,
+  type LeasedBoard,
+  type LeasedClaim,
+} from './crawl-lease.js';
 export * from './retention.js';
 export {
   boardHealthCounts,
@@ -247,6 +267,7 @@ export * from './billing.js';
 export * from './email-fingerprints.js';
 export * from './account-flags.js';
 export * from './ai-consent.js';
+export * from './send-approval.js';
 export * from './audio-sweep.js';
 export * from './files-sweep.js';
 export * from './system-checks.js';

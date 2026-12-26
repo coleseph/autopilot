@@ -16,7 +16,12 @@ import {
   type SystemTxRole,
   type Tx,
   type UserTxRole,
+  employerSignIn,
+  withEmployerTx,
+  type EmployerScope,
+  type EmployerSignInInput,
 } from './tx.js';
+import type { OrgRole } from '@autopilot/contracts';
 
 export interface DataAccess {
   withUserTx<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T>;
@@ -85,6 +90,33 @@ export function createDataAccess(options: DataAccessOptions): DataAccessHandle {
       withSystemTxIfAny(db, request, fn, count, systemRole),
     withGlobalReadTx: (fn) => withGlobalReadTx(db, fn, userRole),
     listenOutbox: (options) => listenOutboxOn(pool, options),
+    close: () => pool.end(),
+    ping: async () => {
+      await pool.query('select 1');
+    },
+  };
+}
+
+/**
+ * The employer API process's facade (T-965 D6): connect as `autopilot_employer_login`, which can
+ * only become `autopilot_employer`. Employer transactions and sign-in only; no candidate one.
+ */
+export interface EmployerDataAccess {
+  withEmployerTx<T>(
+    scope: EmployerScope,
+    fn: (tx: Tx, role: OrgRole | null) => Promise<T>,
+  ): Promise<T>;
+  signIn(input: EmployerSignInInput): Promise<string | null>;
+  ping(): Promise<void>;
+  close(): Promise<void>;
+}
+
+export function createEmployerDataAccess(options: PoolOptions): EmployerDataAccess {
+  const pool = createPool(options);
+  const db = createDatabase(pool);
+  return {
+    withEmployerTx: (scope, fn) => withEmployerTx(db, scope, fn),
+    signIn: (input) => employerSignIn(db, input),
     close: () => pool.end(),
     ping: async () => {
       await pool.query('select 1');

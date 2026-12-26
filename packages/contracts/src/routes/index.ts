@@ -151,6 +151,12 @@ import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { preferencesGet, preferencesPut } from './preferences';
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import {
+  sendApprovalGet,
+  sendApprovalGrant,
+  sendApprovalNarrow,
+  sendApprovalWithdraw,
+} from './send-approval';
+import {
   notificationsGetPrefs,
   notificationsSetPrefs,
   notificationsSubscribePush,
@@ -267,6 +273,10 @@ export const routes = {
   'aiConsent.get': aiConsentGet,
   'aiConsent.put': aiConsentPut,
   'aiConsent.withdraw': aiConsentWithdraw,
+  'sendApproval.get': sendApprovalGet,
+  'sendApproval.grant': sendApprovalGrant,
+  'sendApproval.narrow': sendApprovalNarrow,
+  'sendApproval.withdraw': sendApprovalWithdraw,
   'preferences.get': preferencesGet,
   'preferences.put': preferencesPut,
   'privacy.requestDeletion': privacyDeletionRequest,

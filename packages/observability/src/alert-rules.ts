@@ -100,6 +100,8 @@ export const METRIC_EVENTS = {
   emailReuse: 'email.reuse',
   /** T-714: the shared crawl budget did not answer; discovery fetches nothing (fail closed). */
   crawlBudgetUnavailable: 'crawl.budget_unavailable',
+  /** T-950 §D3: a refresh found its board's lease taken over and wrote nothing (alarm in part 4). */
+  crawlLeaseLost: 'crawl.lease_lost',
   /** T-714 §6.4: a host's use of its hourly cap (`ratio`, 0..1) by `hostClass`, after each start. */
   crawlHostBudgetUsed: 'crawl.host.budget_used',
   /** T-713 section 6: open jobs waiting for the model, per pass; `level` is pending or basic. */

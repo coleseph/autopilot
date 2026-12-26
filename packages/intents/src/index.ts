@@ -43,6 +43,12 @@ export {
   type SimilarityThresholds,
 } from './similarity.js';
 export { intentByKey, isRisky, TAXONOMY, TAXONOMY_VERSION } from './taxonomy/index.js';
+export {
+  certifiesApplication,
+  sendGroupOf,
+  type SendAnswerGroup,
+  type SendGroupOrNever,
+} from './answer-groups.js';
 export { taxonomyExemplars } from './exemplars.js';
 export type * from './types.js';
 export {
