@@ -93,6 +93,10 @@ row("Pair the browser extension", ["extension/pair"], a("extension/pair", "reque
 row("Email unsubscribe", ["u/[token]"], a("u/[token]", "unsubscribeAction") + a("u/[token]/one-click", "POST GET"), "",
     "web-only", "Must work without signing in, from any mail app")
 row("Outreach opt-out", ["optout"], a("optout", "optOutAction"), "", "web-only", "For recipients who have no account")
+row("Send approval: status and stop", ["settings/sending"],
+    a("settings/sending", "sendCodeAction saveSendApprovalAction stopSendingAction reviewFirstAction"),
+    "sendApproval.get sendApproval.withdraw", "T-931",
+    "The phone shows whether automatic sending is on and one Stop button. Turning it on, widening and narrowing stay on the web until the full page lands, which needs step-up in the app")
 row("AI consent", ["settings/privacy"], [], "", "T-924",
     "Same; its routes open to the phone with T-925, see the web-only route list")
 row("Phone pairing and step-up pages", ["m/callback", "m/pair", "m/step-up"],
@@ -122,10 +126,8 @@ WEB_ONLY_ROUTES = {
     "aiConsent.get": "mobile audience joins with T-925 (ai-consent.ts); move it to the AI consent row then",
     "aiConsent.put": "mobile audience joins with T-925; move it to the AI consent row then",
     "aiConsent.withdraw": "mobile audience joins with T-925; move it to the AI consent row then",
-    "sendApproval.get": "mobile audience joins with T-955 part 3 (send-approval.ts); move it to the send approval row then",
-    "sendApproval.grant": "mobile audience joins with T-955 part 3; move it to the send approval row then",
-    "sendApproval.narrow": "mobile audience joins with T-955 part 3; move it to the send approval row then",
-    "sendApproval.withdraw": "mobile audience joins with T-955 part 3; the extension may also withdraw",
+    "sendApproval.grant": "the phone shows status and the stop button only; granting and widening wait for its full page (T-955)",
+    "sendApproval.narrow": "the phone shows status and the stop button only; the full page comes later (T-955)",
     "auth.mobile_pair_start": "web page where the signed-in person approves a phone; the phone side is T-901's routes",
     "auth.mobile_step_up_complete": "web page where the signed-in person completes a phone's step-up check",
 }

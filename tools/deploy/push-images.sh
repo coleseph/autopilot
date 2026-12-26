@@ -26,7 +26,7 @@ push() { # repository local-image
 }
 
 declare -A DIGESTS
-for app in api workers web admin runner; do
+for app in api workers web employer admin runner; do
   if [ -z "$(digest_of "$app" "$GIT_SHA")" ]; then
     docker build --build-arg "GIT_SHA=$GIT_SHA" -f "deploy/images/$app.Dockerfile" -t "autopilot-$app:deploy" . >&2
     tools/build/image-check.sh "autopilot-$app:deploy" "$app" >&2
@@ -41,6 +41,6 @@ if [ -z "$(digest_of clamav "$GIT_SHA")" ]; then
 fi
 DIGESTS[clamav]=$(push clamav "$ref")
 
-jq -n --arg api "${DIGESTS[api]}" --arg workers "${DIGESTS[workers]}" --arg web "${DIGESTS[web]}" \
+jq -n --arg api "${DIGESTS[api]}" --arg workers "${DIGESTS[workers]}" --arg web "${DIGESTS[web]}" --arg employer "${DIGESTS[employer]}" \
   --arg admin "${DIGESTS[admin]}" --arg clamav "${DIGESTS[clamav]}" --arg runner "${DIGESTS[runner]}" \
-  '{api:$api, workers:$workers, web:$web, admin:$admin, clamav:$clamav, runner:$runner}'
+  '{api:$api, workers:$workers, web:$web, employer:$employer, admin:$admin, clamav:$clamav, runner:$runner}'

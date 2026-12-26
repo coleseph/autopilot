@@ -69,6 +69,16 @@ describe('T-928 recording files: names and sizes', () => {
   });
 });
 
+describe('T-928 recording files: names from outside are refused', () => {
+  it('removeRecording will not delete by a name this module did not make', () => {
+    const r = rig();
+    r.record();
+    expect(removeRecording('../../secret.m4a', 'discarded', r.deps)).toBe(false);
+    expect(r.files.size).toBe(1);
+    expect(r.failed).toEqual(['discarded']);
+  });
+});
+
 describe('T-928 AC 3: every ending leaves no audio file', () => {
   const single: DeleteTrigger[] = [
     'upload_done',
