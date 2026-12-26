@@ -120,7 +120,7 @@ describe('T-956 condition 7: where a saved answer is used again', () => {
 
 describe('T-956 AC 4: one writer for saved answers', () => {
   it('only the intents store calls the raw question_answers and confirmation writers', async () => {
-    const { readdirSync, readFileSync, statSync } = await import('node:fs');
+    const { readdirSync, readFileSync } = await import('node:fs');
     const { join, relative } = await import('node:path');
     const root = join(import.meta.dirname, '../../..');
     const allowed = new Set([
@@ -129,11 +129,12 @@ describe('T-956 AC 4: one writer for saved answers', () => {
     ]);
     const callers: string[] = [];
     const walk = (dir: string): void => {
-      for (const name of readdirSync(dir)) {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const name = entry.name;
         if (name === 'node_modules' || name === 'dist' || name.startsWith('.')) continue;
         const p = join(dir, name);
-        if (statSync(p).isDirectory()) walk(p);
-        else if (/\.(ts|tsx|mts)$/.test(name)) {
+        if (entry.isDirectory()) walk(p);
+        else if (entry.isFile() && /\.(ts|tsx|mts)$/.test(name)) {
           const rel = relative(root, p);
           const text = readFileSync(p, 'utf8');
           if (
