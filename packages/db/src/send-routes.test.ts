@@ -10,7 +10,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
-const MIGRATION = 'packages/db/migrations/0106_t959_send_routes.sql';
+const MIGRATION = 'packages/db/migrations/0107_t959_send_routes.sql';
 
 /** The writers, by their SQL and TypeScript names. */
 const WRITERS =
