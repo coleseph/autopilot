@@ -707,4 +707,44 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     register: 'none (no rows outside tests)',
     rule: { kind: 'keep', reason: 'test stand-in; no rows outside tests (T-969 replaces it)' },
   },
+  {
+    table: 'send_routes',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'one row per hiring system and route; no user data' },
+  },
+  {
+    table: 'send_pilot_owner',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'one row naming the pilot account an operator chose' },
+  },
+  {
+    table: 'send_pilot_census',
+    register: 'kept',
+    rule: {
+      kind: 'keep',
+      reason: 'append-only operator evidence for opening a route (T-959); no user data',
+    },
+  },
+  {
+    table: 'send_pilot_runs',
+    register: 'kept',
+    rule: {
+      kind: 'keep',
+      reason:
+        'append-only operator evidence for opening a route (T-959): attempt ids and verdicts, no answers',
+    },
+  },
+  {
+    table: 'send_pilot_reviews',
+    register: 'kept',
+    rule: {
+      kind: 'keep',
+      reason: 'append-only operator evidence for opening a route (T-959); no user data',
+    },
+  },
+  {
+    table: 'deploy_state',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'one row naming the deployed commit' },
+  },
 ];

@@ -23,7 +23,7 @@ const WRITES = [
 
 /** The function bodies, and the tests that prove them. */
 const ALLOWED = new Set([
-  'packages/db/migrations/0107_t953_terms_storage.sql',
+  'packages/db/migrations/0108_t953_terms_storage.sql',
   'packages/db/src/terms-confirmations.int.test.ts',
   'tools/ci/terms-grants.test.ts',
 ]);
@@ -45,7 +45,7 @@ describe('T-953 only the admin console confirms or grants', () => {
 
   it('T-953 AC 2: the migration writes only inside staff_terms_confirm, staff_terms_withdraw and staff_terms_grant', () => {
     const sql = readFileSync(
-      new URL('packages/db/migrations/0107_t953_terms_storage.sql', root),
+      new URL('packages/db/migrations/0108_t953_terms_storage.sql', root),
       'utf8',
     );
     const bodies = sql.split(/CREATE FUNCTION /u).slice(1);

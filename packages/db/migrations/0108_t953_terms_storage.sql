@@ -198,6 +198,7 @@ CREATE FUNCTION staff_terms_confirmer(p_staff uuid) RETURNS boolean
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_sign_in = ''
+  SET app.send_pilot = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -237,6 +238,7 @@ CREATE FUNCTION staff_terms_grant(p_actor uuid, p_target uuid, p_on boolean) RET
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_sign_in = ''
+  SET app.send_pilot = ''
 AS $$
 BEGIN
   IF p_on IS NULL OR NOT EXISTS (SELECT 1 FROM "staff_users" s WHERE s."id" = p_actor AND s."disabled_at" IS NULL AND s."role" = 'admin') THEN
@@ -281,6 +283,7 @@ CREATE FUNCTION staff_terms_confirm(p_actor uuid, p_system text, p_employer text
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_sign_in = ''
+  SET app.send_pilot = ''
 AS $$
 DECLARE v_id uuid;
 BEGIN
@@ -332,6 +335,7 @@ CREATE FUNCTION staff_terms_withdraw(p_actor uuid, p_id uuid) RETURNS void
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_sign_in = ''
+  SET app.send_pilot = ''
 AS $$
 BEGIN
   IF NOT EXISTS (SELECT s."id" FROM "staff_users" s
@@ -378,6 +382,7 @@ CREATE FUNCTION staff_terms_confirmations(p_actor uuid) RETURNS TABLE (id uuid, 
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_sign_in = ''
+  SET app.send_pilot = ''
 AS $$
 #variable_conflict use_column
 BEGIN
@@ -424,6 +429,7 @@ CREATE FUNCTION terms_active_confirmations() RETURNS TABLE (system text, employe
   SET app.employer_user_id = ''
   SET app.employer_org_id = ''
   SET app.employer_sign_in = ''
+  SET app.send_pilot = ''
 AS $$
 #variable_conflict use_column
 BEGIN

@@ -7,6 +7,7 @@
 import { pathToFileURL } from 'node:url';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import {
+  COMMIT_SHA,
   DEFAULT_RDS_CA_FILE,
   MigrationSkippedError,
   iamConnectionString,
@@ -61,7 +62,11 @@ export const EXIT_MIGRATION_CONFIG = 78;
 export async function runMigrate(
   env: Readonly<Record<string, string | undefined>>,
   write: (line: string) => void,
-  migrate: (url: string, auth?: PoolAuth) => Promise<string[]> = migrateAndReport,
+  migrate: (
+    url: string,
+    auth?: PoolAuth,
+    deployedCommit?: string | null,
+  ) => Promise<string[]> = migrateAndReport,
   dbos: (url: string, caFile: string, auth?: PoolAuth) => Promise<void> = migrateDbosSchema,
 ): Promise<number> {
   const url = env['DATABASE_URL'];
@@ -69,9 +74,16 @@ export async function runMigrate(
     write('autopilot-migrate: DATABASE_URL is required');
     return EXIT_MIGRATION_CONFIG;
   }
+  // T-959: the commit this deploy runs, recorded for the pilot review check. Unset clears the
+  // record (fails closed: no review matches until a deploy names its commit); malformed stops.
+  const commit = env['DEPLOY_COMMIT_SHA'];
+  if (commit !== undefined && commit !== '' && !COMMIT_SHA.test(commit)) {
+    write('autopilot-migrate: DEPLOY_COMMIT_SHA must be 40 lowercase hex characters');
+    return EXIT_MIGRATION_CONFIG;
+  }
   try {
     const auth = poolAuthFromEnv(env);
-    const applied = await migrate(url, auth);
+    const applied = await migrate(url, auth, commit === undefined || commit === '' ? null : commit);
     await dbos(url, env['DB_SSL_CA_FILE'] ?? DEFAULT_RDS_CA_FILE, auth);
     for (const tag of applied) write(`applied ${tag}`);
     write(`autopilot-migrate: ok (${String(applied.length)} applied)`);
