@@ -29,6 +29,7 @@ COMPONENTS = {
     "APP": "Mobile app (React Native, Expo) on the user's phone: session, secure store, device key, screens",
     "PSH": "Native push: device tokens and the APNs and FCM senders",
     "MRL": "Mobile build, signing and store release (GitHub Actions, App Store Connect, Google Play)",
+    "POL": "Lane policy and the terms register: what each application site's terms allow, and who confirmed it",
     "EMP": "Employer surface: the employer web app (apps/employer), the employer API process and the autopilot_employer database role",
 }
 
@@ -188,6 +189,11 @@ THREATS = [
 # --- Admin
 ("TM-ADM-01", "ADM", "TB10", "E,I", "Insider or compromised staff account reads user data.",
  "No standing access; user-granted time-boxed scopes; S3 never viewable; every view audited and visible to the user; staff MFA (hardware keys).", ["T-512"], "Medium"),
+# --- Lane policy and the terms register (T-953)
+("TM-POL-01", "POL", "TB10", "S,E,T", "A build session, or a staff member without the right, marks a site's terms as allowing automatic sending.",
+ "The register is code, but an entry resolves to automatic sending only while a person who holds terms_confirmer has confirmed its exact content hash; a confirmation is written only by the admin console after a security-key step-up, and the person's id comes from the staff session. Any edit to an entry changes its hash and voids the confirmation. The API and workers read confirmations through one function that drops a row whose confirmer is disabled or has lost the grant. Granting needs an admin and is audited (terms.grant, terms.confirm, terms.withdraw).", ["T-953"], "Low"),
+("TM-POL-02", "POL", "TB5", "T,R", "A site's terms change and we keep sending automatically.",
+ "A weekly watcher hashes each register terms page and opens a task when it changes, is unreachable for three runs, or its re-read date is 30 days away; the 180-day re-read limit expires an entry on its own and an expired entry is one click. The watcher never edits an entry or a confirmation. Residual: up to a week between a change and its task, and the time until a person acts on it.", ["T-953"], "Medium"),
 # --- Observability
 ("TM-OBS-01", "OBS", "TB4", "I", "PII or secrets written to logs, traces or error reports.",
  "Classification-driven redaction in the logger; test that S3 values never appear in log output. Sentry is not integrated yet.", ["T-105", "T-112"], "Low"),
