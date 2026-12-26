@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-128 tables, 1369 columns: 5 S3, 85 S2, 752 S1, 527 S0.
+132 tables, 1402 columns: 5 S3, 85 S2, 778 S1, 534 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -143,6 +143,10 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_invitations`](#employer_invitations) | Employer | system | yes | S2 | T-965 | 7 days pending, then kept with the organisation |
 | [`employer_audit_events`](#employer_audit_events) | Employer | system | yes | S1 | T-965 | 3 years |
 | [`shared_test_copies`](#shared_test_copies) | Employer | system | yes | S1 | T-965 | none (no rows outside tests) |
+| [`candidate_visibility`](#candidate_visibility) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`candidate_visibility_blocks`](#candidate_visibility_blocks) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
+| [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 | [`send_routes`](#send_routes) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_owner`](#send_pilot_owner) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_census`](#send_pilot_census) | Platform | system | yes | S1 | T-959 | kept |
@@ -2454,6 +2458,77 @@ Stand-in shared table (D9). No role holds a grant; read only through employer_re
 | `payload` | S1 | F | stand-in for a candidate-shared copy |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
+
+### Visibility
+
+#### candidate_visibility
+
+Owner **user** · RLS **yes** · item T-975 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Off by default. One row per candidate; the card it points to carries no user id. Analytics never reads who is visible.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `status` | S1 |  | active \| expired \| withdrawn |
+| `chosen_facts` | S1 |  | which facts the candidate shares |
+| `opted_in_at` | S1 |  |  |
+| `expires_at` | S1 |  | 60 days after opt-in or renewal |
+| `withdrawn_at` | S1 |  |  |
+| `card_id` | S1 |  | the shared card, none while held back |
+| `reminders_sent` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### candidate_visibility_blocks
+
+Owner **user** · RLS **yes** · item T-975 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Companies whose members never see the candidate. Lowers the risk; it cannot remove it.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `user_id` | S1 |  | RLS key |
+| `company_id` | S1 |  |  |
+| `source` | S1 |  | current_job \| past_job \| added |
+| `created_at` | S1 |  |  |
+
+#### shared_candidate_cards
+
+Owner **system** · RLS **yes** · item T-975 · retention: until withdrawal or expiry (60 days), then deleted
+
+No user id. No role holds a grant; written only by app_visibility_write_card, read only by definer functions.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `card_id` | S1 |  | random; employers see a per-organisation HMAC of it |
+| `role_family_id` | S0 |  |  |
+| `level_band` | S0 |  |  |
+| `skill_keys` | S1 | F | at most 5, each held by at least k cards |
+| `region_code` | S1 |  | metro, state or country |
+| `work_modes` | S1 |  |  |
+| `relocation_ok` | S1 |  |  |
+| `active_this_month` | S1 |  |  |
+| `visible` | S1 |  | false while the group is under k; counted, never returned |
+| `expires_at` | S1 |  |  |
+| `blocked_company_ids` | S1 |  |  |
+| `blocked_domains` | S1 |  |  |
+| `built_at` | S1 |  |  |
+
+#### shared_candidate_card_stats
+
+Owner **system** · RLS **yes** · item T-975 · retention: overwritten every 15 minutes
+
+Counts only; holds no card and no user id.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role_family_id` | S0 |  |  |
+| `level_band` | S0 |  |  |
+| `region_code` | S0 |  |  |
+| `card_count` | S0 |  |  |
+| `refreshed_at` | S0 |  |  |
 
 ### Platform
 
