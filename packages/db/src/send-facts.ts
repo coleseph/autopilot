@@ -30,6 +30,13 @@ export interface RawSendFacts {
   readonly provenancePassed: boolean;
   readonly scamFlag: boolean;
   readonly duplicate: boolean;
+  /** The T-975 block list is not built yet, so no company is blocked; T-975 wires it here (T-969 D11). */
+  readonly companyBlocked: boolean;
+  /**
+   * Set for an in-app job (form host `autopilot`, T-969). Until T-969 part 2 reads the organisation's
+   * verification date, every in-app organisation counts as new: one-click sends only (condition 2).
+   */
+  readonly employerOrg: { readonly verifiedDaysAgo: number | null } | null;
 }
 
 interface Head extends Record<string, unknown> {
@@ -43,6 +50,7 @@ interface Head extends Record<string, unknown> {
   scam: boolean;
   duplicate: boolean;
   provenance: boolean;
+  native: boolean;
 }
 
 /**
@@ -108,12 +116,12 @@ export async function loadSendFacts(
                       AND NOT EXISTS (
                         SELECT 1 FROM unnest(d.cited_fact_ids) AS cf(id)
                          LEFT JOIN experience_facts x ON x.id = cf.id AND x.user_id = a.user_id
-                         WHERE x.id IS NULL OR x.never_use OR x.updated_at > d.updated_at)) AS provenance
+                         WHERE x.id IS NULL OR x.never_use OR x.updated_at > d.updated_at)) AS provenance,
+           coalesce(fs.schema ->> 'ats' = 'autopilot', false) AS native
       FROM applications a
       JOIN jobs j ON j.id = a.job_id
-      LEFT JOIN jobs dj ON dj.id = j.duplicate_of
-      LEFT JOIN matches m ON m.id = a.match_id
-      LEFT JOIN profiles p ON p.id = a.profile_id
+      LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id LEFT JOIN jobs dj ON dj.id = j.duplicate_of
+      LEFT JOIN matches m ON m.id = a.match_id LEFT JOIN profiles p ON p.id = a.profile_id
      WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
   const h = head.rows[0];
   if (h === undefined || h.profile_id === null) return null;
@@ -140,6 +148,8 @@ export async function loadSendFacts(
     provenancePassed: h.provenance,
     scamFlag: h.scam,
     duplicate: h.duplicate,
+    companyBlocked: false,
+    employerOrg: h.native ? { verifiedDaysAgo: null } : null,
   };
 }
 
