@@ -3,5 +3,4 @@ export * from './fingerprint.js';
 export * from './ghost.js';
 export * from './pass.js';
 export * from './scam-pass.js';
-export * from './scam.js';
 export * from './simhash.js';

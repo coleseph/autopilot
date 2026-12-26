@@ -10,6 +10,7 @@
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
+const WEEK_MS = 7 * DAY_MS;
 
 export type ScheduledJobRole = 'general' | 'privacy' | 'gmail';
 
@@ -104,6 +105,17 @@ export const SCHEDULED_JOBS = Object.freeze({
   },
   // T-950 part 3: the crawl is no longer a scheduled job. The `crawl` worker role runs one loop per
   // lane (apps/workers/src/discovery/lane-loop.ts); the health pass below leases boards the same way.
+  /**
+   * T-953: fetches each terms page the register names, stores a hash of its text, and opens a review
+   * task when a page changed, stays unreachable, or an entry's re-read date is near. It never changes
+   * an entry or a confirmation. Runs weekly; the first run after a deploy takes the baseline.
+   */
+  'terms.watch': {
+    role: 'general',
+    everyMs: WEEK_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    item: 'T-953',
+  },
   /** T-304: board health pass (dead or moved boards), using the crawl runtime's fetcher. */
   'discovery.registry_health': {
     role: 'general',

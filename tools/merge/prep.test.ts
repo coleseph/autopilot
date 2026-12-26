@@ -141,6 +141,8 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     const out = 'packages/llm-gateway/src/register.generated.ts';
     put('docs/security/tools/gen.py', '# generator\n');
     put('packages/llm-gateway/scripts/gen_register.py', '# generator\n');
+    put('tools/privacy/gen-register.py', '# generator\n');
+    put('packages/core/src/privacy/register.generated.ts', 'export const R = 1;\n');
     put(out, "export const REGISTER_HASH = 'base';\n");
     save();
     sh('checkout', '-q', 'main');
@@ -157,6 +159,10 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     const ran = readFileSync(join(root, 'ran'), 'utf8');
     expect(ran).toContain('python3 -B docs/security/tools/gen.py');
     expect(ran).toContain('python3 -B packages/llm-gateway/scripts/gen_register.py');
+    expect(ran).toContain('python3 -B tools/privacy/gen-register.py');
+    expect(ran).toContain(
+      'pnpm exec prettier --write packages/core/src/privacy/register.generated.ts',
+    );
     // Its script is not in this tree, so the observability generator is not run.
     expect(ran).not.toContain('gen-classification.mjs');
     expect(sh('status', '--porcelain')).toBe('');
