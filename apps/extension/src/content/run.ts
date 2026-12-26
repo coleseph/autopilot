@@ -205,6 +205,9 @@ export function startContent(spec: ContentSpec, env: ContentEnv) {
     try {
       const reply = PlanReply.safeParse(await send({ type: 'plan.request' }));
       if (!reply.success) return null;
+      // The background now knows the application, so a submit the user makes while the fill is
+      // still running is reported too, not only one made after it (T-814, journey step 6).
+      watchSubmit();
       const plan = toFillPlan(reply.data.plan);
       const driver = (env.driver ?? createDomDriver)(doc);
       const result = await executeFillPlan(driver, plan, spec, {
