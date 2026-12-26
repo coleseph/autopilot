@@ -37,6 +37,8 @@ const facts: SendFacts = {
   provenancePassed: true,
   scamFlag: false,
   duplicate: false,
+  companyBlocked: false,
+  employerOrg: null,
 };
 const field = (f: Partial<SendFacts['fields'][number]>): SendFacts['fields'][number] => ({
   group: 'contact',
@@ -58,6 +60,10 @@ describe('coversSend (T-955 AC 1)', () => {
     ['profile_not_covered', approval, { profileId: P2 }],
     ['company_excluded', approval, { companyIds: [C1] }],
     ['company_excluded', approval, { companyIds: [C2, C1] }],
+    ['company_blocked', approval, { companyBlocked: true }],
+    ['org_new', approval, { employerOrg: { verifiedDaysAgo: 29 } }],
+    ['org_new', approval, { employerOrg: { verifiedDaysAgo: 0 } }],
+    ['org_new', approval, { employerOrg: { verifiedDaysAgo: null } }],
     ['below_min_fit', approval, { fit: 69 }],
     ['below_min_fit', approval, { fit: 75, profileFitThreshold: 76 }],
     ['daily_limit_reached', approval, { coveredToday: 5 }],

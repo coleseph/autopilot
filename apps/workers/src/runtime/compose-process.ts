@@ -12,6 +12,7 @@ import {
   type WorkerClients,
   type WorkerCtx,
 } from './boot-context.js';
+import { buildCrawlRole } from './boot-crawl.js';
 import { buildGeneral } from './boot-general.js';
 import { buildGmailRole } from './boot-gmail.js';
 import { buildPrivacy } from './boot-privacy.js';
@@ -42,7 +43,9 @@ export function composeWorker(cfg: WorkerBootConfig, clients: WorkerClients = {}
           ? buildPrivacy(ctx)
           : role === 'gmail'
             ? buildGmailRole(ctx)
-            : buildGeneral(ctx);
+            : role === 'crawl'
+              ? buildCrawlRole(ctx)
+              : buildGeneral(ctx);
       for (const what of ctx.disabled)
         ctx.log.warn('worker integration not configured', { component: what, outcome: 'off' });
       const scale = cfg.SCHEDULE_SCALE;

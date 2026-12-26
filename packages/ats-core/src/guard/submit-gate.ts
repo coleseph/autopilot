@@ -87,7 +87,13 @@ export type RefusalReason =
   | 'approval_not_covered'
   | 'approval_unreadable'
   | 'lane_recheck_failed'
-  | 'lane_not_auto';
+  | 'lane_not_auto'
+  // In-app targets only (T-969 D2, in-app-gate.ts).
+  | 'recipient_unreadable'
+  | 'org_not_test_outside_prod'
+  | 'test_org_needs_owner'
+  | 'route_closed'
+  | 'route_unreadable';
 
 export type SubmitDecision =
   | { readonly allowed: true; readonly mode: 'live' | 'fixture'; readonly policyVersion: string }

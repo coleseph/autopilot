@@ -71,17 +71,24 @@ configured` with what stays off):
   Slot 0 uses the role-wide executor id `autopilot-workers-<role>`; the others add `-<n>`. To look at
   the leases use the migration's functions under scope `worker_slots` (the table has no grants); to
   free a stuck slot by hand wait 70 s after its holder died, or delete the row as the migrator.
-- Crawl store (general, T-703 part 2b): `CRAWL_KV_URL`, `CRAWL_KV_KEY_SECRET`
+- Crawl store (crawl and general, T-703 part 2b, T-950): `CRAWL_KV_URL`, `CRAWL_KV_KEY_SECRET`
   (`crawl-key-secret`, never the API's `kv-key-secret`). With `rediss://` also
   `CRAWL_KV_USER` (output `KvWorkersUser`), `CRAWL_KV_CACHE_NAME` and `AWS_REGION`:
   the worker signs in with an IAM token. A plain `redis://` store is for dev and test
-  only. Board crawling (`discovery.crawl`, `discovery.registry_health`) runs only
-  with this store and an https `WEB_ORIGIN` (the crawler's contact page). Without it
-  the boot warns `discovery.crawl` and the scheduler logs `scheduler.disabled`
-  (alarmed), because it never crawls on a per-process budget. If
-  `crawl.budget_unavailable` persists (alarm `crawl-budget-unavailable`), restart
-  the general workers service: a task whose first connection to the store failed
-  stays fail-closed until it restarts.
+  only. The board crawl runs in the `crawl` role (`WORKER_ROLE=crawl`), one loop per lane
+  (`ats_feed`, `company_site`, `job_board`; `source_finding` is reserved for T-971) with the
+  slots, leases and deadlines of `CRAWL_LANES` (`packages/sources/src/core/lanes.ts`). It
+  claims no outbox topic and runs no scheduled job; `discovery.crawl` no longer exists. The
+  general role runs `discovery.registry_health`. Both run only with this store and an https
+  `WEB_ORIGIN` (the crawler's contact page): the crawl role refuses to boot without them
+  outside dev and test, and the general role warns `discovery.registry_health` and the
+  scheduler logs `scheduler.disabled` (alarmed), because nothing crawls on a per-process
+  budget. An idle lane sleeps until its next board is due (at most 30 s) and wakes early on
+  `NOTIFY crawl_due`. Per-lane logs: `crawl.lane.refreshes`, `crawl.lane.timeouts`,
+  `crawl.lane.lease_lost`, `crawl.lane.due_backlog` and `crawl.lane.oldest_due_age_s`
+  (the alarms and autoscaling are T-950 part 4). If `crawl.budget_unavailable` persists
+  (alarm `crawl-budget-unavailable`), restart the crawl service: a task whose first
+  connection to the store failed stays fail-closed until it restarts.
 - Terms watcher (general, T-953): the weekly `terms.watch` job fetches each terms page the register
   names, through a fetcher that may reach only those pages' hosts (`TERMS_WATCH_HOSTS`, derived from
   the register and added to `WORKER_EGRESS_HOSTS`), keeps the newest 12 fetches per page, and opens a

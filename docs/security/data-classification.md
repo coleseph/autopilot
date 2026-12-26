@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-131 tables, 1404 columns: 5 S3, 84 S2, 770 S1, 545 S0.
+133 tables, 1421 columns: 5 S3, 85 S2, 782 S1, 549 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -41,6 +41,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`question_intents`](#question_intents) | Answers | global | no | S0 | T-205 | versioned; never deleted |
 | [`intent_lexicon`](#intent_lexicon) | Answers | global | no | S0 | T-205 | versioned |
 | [`answers`](#answers) | Answers | user | yes | S3 | T-206 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`field_mapping_confirmations`](#field_mapping_confirmations) | Answers | user | yes | S1 | T-956 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`question_answers`](#question_answers) | Answers | user | yes | S2 | T-956 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_answers`](#application_answers) | Answers | user | yes | S2 | T-404 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`question_observations`](#question_observations) | Answers | user | yes | S1 | T-205 | 18 months, then aggregated |
 | [`title_catalog`](#title_catalog) | Catalog | global | no | S0 | T-201 | versioned |
@@ -549,6 +551,37 @@ Viewing or changing an S3 answer writes an audit event (T-206).
 | `enc_value` | S3 | EN | S3 intents: EEO, veteran, disability, criminal history, DOB, government ID |
 | `source` | S1 |  | user \| pack \| composed; risky intents must be user |
 | `fact_ids` | S1 |  |  |
+| `confirmed_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### field_mapping_confirmations
+
+Owner **user** · RLS **yes** · item T-956 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `question_key` | S0 |  | ats-core questionKey: the question on every ATS |
+| `intent_key` | S0 |  | the intent the person confirmed this question asks |
+| `confirmed_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### question_answers
+
+Owner **user** · RLS **yes** · item T-956 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `question_key` | S0 |  | ats-core questionKey: the question on every ATS |
+| `family` | S0 |  | text \| long_text \| single \| multi \| boolean |
+| `value` | S2 | F | the answer to a plain question; never a risky or S3-looking one; never in audit |
+| `company_id` | S1 |  | employer it was given for; a long answer is used again only there |
+| `reuse_everywhere` | S1 |  | the person chose to use a long answer for every employer |
 | `confirmed_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
