@@ -502,15 +502,8 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
         newSignInContent(p.browser, p.os, p.others),
       );
     },
-    'notify.send_route_paused': (message: OutboxMessage<'notify.send_route_paused'>) => {
-      const p: OutboxPayload<'notify.send_route_paused'> = message.payload;
-      return deliverNotification(
-        deps,
-        p.userId,
-        message.idempotencyKey,
-        sendRoutePausedContent(p.ats, p.count),
-      );
-    },
+    'notify.send_route_paused': ({ payload: p, idempotencyKey }) =>
+      deliverNotification(deps, p.userId, idempotencyKey, sendRoutePausedContent(p.ats, p.count)),
     'notify.new_phone': (message: OutboxMessage<'notify.new_phone'>) =>
       deliverNotification(deps, message.payload.userId, message.idempotencyKey, newPhoneContent()),
     'notify.new_sign_in_summary': async (message: OutboxMessage<'notify.new_sign_in_summary'>) => {
