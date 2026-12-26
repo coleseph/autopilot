@@ -168,6 +168,8 @@ export const TRANSITION_REASONS = [
   'answers_changed',
   /** T-704: the draft workflow could not write a validated draft; the needs-you item names why. */
   'draft_failed',
+  /** T-955 D9: the person withdrew their send approval, so a queued send went back to review. */
+  'send_approval_withdrawn',
   /** T-956: why the system skipped a drafted or Auto application (with `job_closed`). */
   'weak_match',
   'company_excluded',
@@ -447,6 +449,13 @@ export const OUTBOX_PAYLOADS = {
       emailEventId: UUID.optional(),
       trace: TraceCarrierPayloadSchema.optional(),
     })
+    .strict(),
+  /**
+   * T-955 D9: the person withdrew their send approval. The worker moves every `auto_ready` application of
+   * this user back to review with `demote_lane` through `transition()`. Ids only.
+   */
+  'send_approval.withdrawn': z
+    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
   /** A Gmail push or poll found new history for one connected mailbox (T-504). Ids only. */
   'gmail.sync': z

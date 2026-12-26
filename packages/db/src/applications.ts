@@ -48,6 +48,8 @@ export interface ApplyTransitionInput {
   readonly clientKey?: string;
   /** T-728: the employer email behind an email-outcome move (core requires it for that actor). */
   readonly emailEventId?: string;
+  /** T-955 D2: the send approval that covered this `start_submit`; stored on the event so a send traces to its approval. */
+  readonly approvalId?: string;
 }
 
 export interface AppliedTransition extends TransitionResult {
@@ -307,6 +309,7 @@ export async function applyTransition(
     result,
     input.trace.traceId,
     input.clientKey ?? null,
+    input.approvalId ?? null,
   );
   // Only a first arrival is a ready latency: a deferral stays put, and an undone skip is days later.
   const arrived = event !== 'defer_send' && event !== 'undo_system_skip';
@@ -384,6 +387,7 @@ async function insertEvent(
   result: TransitionResult,
   traceId: string | null,
   clientKey: string | null,
+  approvalId: string | null = null,
 ): Promise<string> {
   const [inserted] = await tx
     .insert(applicationEvents)
@@ -397,6 +401,7 @@ async function insertEvent(
       reason: result.reason,
       traceId,
       clientKey,
+      approvalId,
     })
     .returning({ id: applicationEvents.id });
   if (inserted === undefined) throw new Error('application_events insert returned no row');

@@ -61,6 +61,7 @@ const quiet: GuardLogger = { info: () => undefined, warn: () => undefined };
 const gateWith = (open: boolean | undefined) =>
   createSubmitGate({
     autoKilled: () => Promise.resolve(false),
+    approvalCheck: () => Promise.resolve({ covered: true }),
     laneRecheck: () => Promise.resolve({ lane: 'auto', policyVersion: 'e2e' }),
     deployment: { env: 'test', isProd: false, reasons: ['e2e'] },
     ...(open === undefined ? {} : { passiveChecksOpen: () => Promise.resolve(open) }),
