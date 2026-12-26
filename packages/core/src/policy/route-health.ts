@@ -46,7 +46,7 @@ export type FitSpread = z.infer<typeof FitSpread>;
 const Arm = z
   .object({ sends: Count, confirmed: Count, fit: FitSpread })
   .strict()
-  .refine((a) => a.confirmed <= a.sends, 'confirmed sends cannot exceed sends');
+  .refine((a) => a.confirmed <= a.sends);
 
 export const RouteWindow = z
   .object({
@@ -80,19 +80,22 @@ export function upperBoundOfDrop(
   return pa - ph + ROUTE_HEALTH_Z * se;
 }
 
+/** True when the upper bound shows the automatic arm confidently more than the margin worse. */
+export function isConfidentDrop(upperBound: number): boolean {
+  return upperBound < -ROUTE_HEALTH_MARGIN;
+}
+
 export function decideRouteHealth(input: unknown): RouteHealth {
   const parsed = RouteWindow.safeParse(input);
   if (!parsed.success) return { decision: 'invalid_window', upperBound: null };
   const w = parsed.data;
   const upper = upperBoundOfDrop(w.auto, w.hand);
   if (w.incident !== null) return { decision: 'close', reason: w.incident, upperBound: upper };
-  if (
-    upper === null ||
-    w.auto.sends < ROUTE_HEALTH_MIN_SAMPLE ||
-    w.hand.sends < ROUTE_HEALTH_MIN_SAMPLE
-  )
+  if (w.auto.sends < ROUTE_HEALTH_MIN_SAMPLE || w.hand.sends < ROUTE_HEALTH_MIN_SAMPLE)
     return { decision: 'insufficient_sample', upperBound: null };
-  if (upper < -ROUTE_HEALTH_MARGIN)
-    return { decision: 'close', reason: 'confirmations_dropped', upperBound: upper };
-  return { decision: 'no_change', upperBound: upper };
+  // Both arms have at least 100 sends here, so the bound exists.
+  const bound = upper ?? 0;
+  if (isConfidentDrop(bound))
+    return { decision: 'close', reason: 'confirmations_dropped', upperBound: bound };
+  return { decision: 'no_change', upperBound: bound };
 }

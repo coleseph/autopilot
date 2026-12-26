@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   decideRouteHealth,
+  isConfidentDrop,
+  ROUTE_HEALTH_MARGIN,
   ROUTE_HEALTH_MIN_SAMPLE,
   upperBoundOfDrop,
   type RouteWindow,
@@ -59,6 +61,32 @@ describe('decideRouteHealth (T-959 D7, D8)', () => {
       -0.03885,
       4,
     );
+  });
+
+  it('closes only strictly below the margin, and has no bound for an empty arm', () => {
+    expect(isConfidentDrop(-ROUTE_HEALTH_MARGIN)).toBe(false);
+    expect(isConfidentDrop(-ROUTE_HEALTH_MARGIN - 1e-9)).toBe(true);
+    expect(upperBoundOfDrop({ sends: 0, confirmed: 0 }, { sends: 10, confirmed: 5 })).toBeNull();
+    expect(upperBoundOfDrop({ sends: 10, confirmed: 5 }, { sends: 0, confirmed: 0 })).toBeNull();
+  });
+
+  it('accepts fit spreads from 0 to 100 and refuses any outside', () => {
+    const n = ROUTE_HEALTH_MIN_SAMPLE;
+    const withFit = (fit: { p25: number; p50: number; p75: number }): unknown => ({
+      auto: { ...arm(n, 0.6), fit },
+      hand: { ...arm(n, 0.6), fit },
+      incident: null,
+    });
+    expect(decideRouteHealth(withFit({ p25: 0, p50: 50, p75: 100 })).decision).toBe('no_change');
+    for (const fit of [
+      { p25: -1, p50: 50, p75: 60 },
+      { p25: 101, p50: 50, p75: 60 },
+      { p25: 10, p50: -1, p75: 60 },
+      { p25: 10, p50: 101, p75: 60 },
+      { p25: 10, p50: 50, p75: -1 },
+      { p25: 10, p50: 50, p75: 101 },
+    ])
+      expect(decideRouteHealth(withFit(fit)).decision).toBe('invalid_window');
   });
 
   it('an incident closes at once, whatever the sample', () => {
