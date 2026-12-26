@@ -218,7 +218,20 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("crawl_lane", "S0", "", "ats_feed, company_site, job_board or source_finding (T-950)"),
     ("host_key", "S0", "", "the host the board is fetched from, for the shared budget (T-950)"),
     ("lease_seq", "S0", "", "numbered lease: a write with an older number is refused (T-950)"),
-    ("leased_by", "S0", "", "worker id holding the lease"), ("lease_until", "S0")))
+    ("leased_by", "S0", "", "worker id holding the lease"), ("lease_until", "S0"),
+    ("paused_until", "S0", "", "a bot check or robots.txt refusal pauses the board until this time (T-950)"),
+    ("paused_reason", "S0", "", "robots_disallowed, bot_check or terms_withdrawn"),
+    ("pause_count", "S0", "", "consecutive pauses; doubles the next pause, zero after a clean review")))
+table("crawl_host_holds", "Discovery", "global", "T-950", "overwritten; an expired row is ignored", [
+    ("host_key", "S0", "", "the host claims must skip"), ("until", "S0"),
+    ("reason", "S0", "", "budget_paused, hourly_cap, robots_disallowed or bot_check"),
+    ("set_by", "S0", "", "worker id"), ("set_at", "S0")],
+    note="Steers claims only; the shared host budget in Valkey stays the authority for rates.")
+table("crawl_board_events", "Discovery", "global", "T-950", "1 year", [
+    ("id", "S0", "", "uuid v7"), ("board_id", "S0"), ("kind", "S0", "", "paused or resumed"),
+    ("reason", "S0"), ("pause_count", "S0"), ("paused_until", "S0"), ("lease_seq", "S0"),
+    ("trace_id", "S0"), ("created_at", "S0")],
+    note="Append-only (no UPDATE, DELETE or TRUNCATE). Holds no user data.")
 table("job_sources", "Discovery", "global", "T-301", "kept", G(
     ("key", "S0"), ("name", "S0"), ("terms_flags", "S0", "", "attribution, call limits, commercial use"),
     ("licence_note", "S0"), ("enabled", "S0")))
@@ -295,7 +308,8 @@ table("applications", "Applying", "user", "T-107", KEEP, U(
     ("state", "S1", "", "written only by core/state-machine (DB trigger)"), ("state_changed_at", "S1"),
     ("lane", "S1"), ("ats", "S0"), ("external_application_id", "S1"), ("submitted_at", "S1"),
     ("idempotency_key", "S1"),
-    ("approval_inputs", "S1", "H", "SHA-256 over the ids and update times of the rows an approval covers (T-708)")))
+    ("approval_inputs", "S1", "H", "SHA-256 over the ids and update times of the rows an approval covers (T-708)"),
+    ("send_after", "S1", "", "earliest time an Auto application may be sent after a daily-limit deferral; set only by the state machine, never earlier (T-956)")))
 table("application_events", "Applying", "user", "T-107", KEEP, U(
     ("application_id", "S1"), ("from_state", "S1"), ("to_state", "S1"), ("event", "S1"),
     ("actor", "S1", "", "user | system | worker:<name> | agent:<name>"), ("reason", "S1", "F"), ("trace_id", "S1"),

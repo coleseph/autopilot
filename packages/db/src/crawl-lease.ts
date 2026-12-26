@@ -87,8 +87,9 @@ export async function recordLeasedBoardCheck(
   lease: BoardLease,
   check: BoardCheck,
   now?: Date | null,
+  trace?: string | null,
 ): Promise<void> {
-  await applyBoardCheck(tx, lease.boardId, check, lease, now);
+  await applyBoardCheck(tx, lease.boardId, check, lease, now, trace);
 }
 
 /**
@@ -110,11 +111,19 @@ export async function renewBoardLease(
 
 /**
  * Gives a board back unchanged (the shared host budget deferred it): the lease is freed and
- * nothing else moves, so the board comes due after one interval as before. False when the lease
- * was already lost, which needs no action.
+ * nothing else moves, so the board comes due after one interval as before, or at `dueAt` when the
+ * budget said when the host is open again (T-950 §D4). False when the lease was already lost,
+ * which needs no action.
  */
-export async function releaseBoardLease(tx: Tx, lease: BoardLease): Promise<boolean> {
-  const r = await tx.execute(sql`UPDATE company_boards SET leased_by = NULL, lease_until = NULL
+export async function releaseBoardLease(
+  tx: Tx,
+  lease: BoardLease,
+  dueAt?: Date | null,
+): Promise<boolean> {
+  const due =
+    dueAt === undefined || dueAt === null ? sql`` : sql`, due_at = ${dueAt.toISOString()}`;
+  const r =
+    await tx.execute(sql`UPDATE company_boards SET leased_by = NULL, lease_until = NULL${due}
     WHERE id = ${lease.boardId} AND lease_seq = ${lease.seq} AND leased_by = ${lease.worker}`);
   return (r.rowCount ?? 0) > 0;
 }
