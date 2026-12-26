@@ -4556,7 +4556,13 @@
                         "allowed": { "type": "boolean", "const": false },
                         "reason": {
                           "type": "string",
-                          "enum": ["kill_switch", "lane_not_auto", "not_ready", "unavailable"]
+                          "enum": [
+                            "kill_switch",
+                            "lane_not_auto",
+                            "approval_not_covered",
+                            "not_ready",
+                            "unavailable"
+                          ]
                         }
                       },
                       "required": ["allowed", "reason"],
@@ -9673,8 +9679,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }, { "extensionBearer": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile", "extension"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "extension"] }
       }
     },
     "/v1/profiles/{profileId}/preferences": {

@@ -23,6 +23,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 auto.kill at SubmitGate', () 
   const fixture = 'http://127.0.0.1:4100/greenhouse/acme/jobs/1';
   const check = (autoKilled = createDbAutoKill(data, user)) =>
     createSubmitGate({
+      approvalCheck: () => Promise.resolve({ covered: true }),
       autoKilled,
       laneRecheck: () => Promise.resolve({ lane: 'auto', policyVersion: 'p1' }),
       deployment: { env: 'test', isProd: false, reasons: ['test'] },

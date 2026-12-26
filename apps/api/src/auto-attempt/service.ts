@@ -47,6 +47,7 @@ import {
 import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { planWithContext } from '../fill/plan';
 import { snapshotSubmittedApplication } from '../fill/snapshot';
+import { checkSendCover } from '../send-approval/cover';
 import type { AutoAttemptOptions, AutoAttemptService, IntentDecision } from './types';
 
 const db = (tx: object): Tx => tx as Tx;
@@ -125,6 +126,45 @@ class Refused extends AppError {
       message,
       reasons.map((code) => ({ path: 'auto', code })),
     );
+  }
+}
+
+/**
+ * T-955: after the kill switch and before the lane re-check, the person's one approval must cover this send.
+ * The check holds the approval row lock until the caller's transaction ends, so a withdrawal cannot slip
+ * between it and the `submit_intent` write (conditions 1, 2 and 7). Returns the approval id, or null when not
+ * covered; an unreadable approval is not covered.
+ */
+async function coverSend(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+  at: Date,
+): Promise<string | null> {
+  try {
+    const cover = await checkSendCover(tx, userId, applicationId, at);
+    return cover.covered ? cover.approvalId : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Applies `start_submit` through the state machine, stamping the approval that covered the send (D2). */
+async function startSubmit(tx: Tx, applicationId: string, approvalId: string): Promise<void> {
+  try {
+    await applyTransition(tx, {
+      applicationId,
+      event: 'start_submit',
+      actor: 'worker:auto_runner',
+      reason: 'lane_policy',
+      trace: currentOrigin(),
+      approvalId,
+    });
+  } catch (err) {
+    // The row is locked and `auto_ready` was checked above, so this is a race with a user
+    // action on another connection: refuse, and let the transaction roll back the intent.
+    if (err instanceof InvalidTransitionError) throw new AppError('conflict', 'Not ready');
+    throw err;
   }
 }
 
@@ -238,12 +278,12 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       const attempt = await peekAttempt(tx, token, 'bundle_served');
       if (attempt === null) throw unauthorized();
       const { userId, applicationId } = attempt;
-
       const facts = await loadSubmitFacts(tx, userId, applicationId); // locks the application
       if (facts === null || facts.state !== 'auto_ready') return refusal('not_ready');
       if (await killed(opts, tx)) return refusal('kill_switch');
+      const cover = await coverSend(tx, userId, applicationId, now());
+      if (cover === null) return refusal('approval_not_covered');
       const available = await opts.autoAvailable(userId);
-
       const app = await loadApplication(tx, userId, applicationId, opts);
       const { plan, ctx } = await planWithContext(tx, userId, applicationId, app.schema, key);
       const pre = autoPreflight(app.schema, ctx, plan, AUTO_SETTINGS);
@@ -273,20 +313,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       if (decision.lane !== 'auto') return refusal('lane_not_auto');
 
       if ((await beginSubmitIntent(tx, token)) === null) throw unauthorized();
-      try {
-        await applyTransition(tx, {
-          applicationId,
-          event: 'start_submit',
-          actor: 'worker:auto_runner',
-          reason: 'lane_policy',
-          trace: currentOrigin(),
-        });
-      } catch (err) {
-        // The row is locked and `auto_ready` was checked above, so this is a race with a user
-        // action on another connection: refuse, and let the transaction roll back the intent.
-        if (err instanceof InvalidTransitionError) throw new AppError('conflict', 'Not ready');
-        throw err;
-      }
+      await startSubmit(tx, applicationId, cover);
       return { allowed: true as const, policyVersion: decision.policyVersion };
     });
   }
@@ -363,6 +390,8 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
   return { bundle, submitIntent, result };
 }
 
-function refusal(reason: 'kill_switch' | 'lane_not_auto' | 'not_ready'): IntentDecision {
+function refusal(
+  reason: 'kill_switch' | 'lane_not_auto' | 'approval_not_covered' | 'not_ready',
+): IntentDecision {
   return { allowed: false, reason };
 }
