@@ -664,4 +664,49 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     register: 'kept',
     rule: { kind: 'keep', reason: 'one row naming the deployed commit' },
   },
+  {
+    table: 'employer_users',
+    register: 'until the organisation or the employer user is removed',
+    rule: {
+      kind: 'keep',
+      reason:
+        'employer accounts are removed by hand until the employer deletion flow exists (T-965 part 4)',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_orgs',
+    register: 'until the organisation or the employer user is removed',
+    rule: {
+      kind: 'keep',
+      reason:
+        'employer organisations are removed by hand until the employer deletion flow exists (T-965 part 4)',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_memberships',
+    register: 'until the organisation or the employer user is removed',
+    rule: { kind: 'with_parent', parent: 'employer_orgs' },
+  },
+  {
+    table: 'employer_invitations',
+    register: '7 days pending, then kept with the organisation',
+    rule: { kind: 'with_parent', parent: 'employer_orgs' },
+  },
+  {
+    table: 'employer_audit_events',
+    register: '3 years',
+    rule: {
+      kind: 'keep',
+      reason:
+        'append-only employer audit trail, reviewed by hand after 3 years (the worker role has no grant on it)',
+      manual: true,
+    },
+  },
+  {
+    table: 'shared_test_copies',
+    register: 'none (no rows outside tests)',
+    rule: { kind: 'keep', reason: 'test stand-in with no grants; T-969 replaces it' },
+  },
 ];
