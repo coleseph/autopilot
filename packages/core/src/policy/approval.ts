@@ -13,6 +13,7 @@ import {
   type SendApprovalStatus,
 } from '@autopilot/contracts';
 import { z } from 'zod';
+import { ORG_NEW_DAYS } from '../delivery/rules.js';
 
 export type SendRefusal =
   | 'no_approval'
@@ -20,6 +21,8 @@ export type SendRefusal =
   | 'outdated_text'
   | 'profile_not_covered'
   | 'company_excluded'
+  | 'company_blocked'
+  | 'org_new'
   | 'below_min_fit'
   | 'daily_limit_reached'
   | 'answer_group_not_covered'
@@ -63,6 +66,13 @@ export const SendFacts = z.strictObject({
   provenancePassed: z.boolean(),
   scamFlag: z.boolean(),
   duplicate: z.boolean(),
+  /** The job's company is on the person's T-975 block list (T-969 D11). */
+  companyBlocked: z.boolean(),
+  /**
+   * The receiving organisation, for a job an employer wrote in the app (T-969); null for a job on an
+   * outside hiring system. `verifiedDaysAgo` null means not verified, which counts as new.
+   */
+  employerOrg: z.strictObject({ verifiedDaysAgo: z.number().int().min(0).nullable() }).nullable(),
 });
 export type SendFacts = z.infer<typeof SendFacts>;
 
@@ -100,6 +110,15 @@ type Rule = readonly [SendRefusal, (scope: SendScope, f: SendFacts) => boolean];
 const RULES: readonly Rule[] = [
   ['profile_not_covered', (s, f) => !s.profileIds.includes(f.profileId)],
   ['company_excluded', (s, f) => f.companyIds.some((id) => s.excludedCompanyIds.includes(id))],
+  // T-969 D11: never sent automatically to a company the person hides their profile from.
+  ['company_blocked', (_s, f) => f.companyBlocked],
+  // T-969 condition 2: a new or unverified organisation gets one-click sends only.
+  [
+    'org_new',
+    (_s, f) =>
+      f.employerOrg !== null &&
+      (f.employerOrg.verifiedDaysAgo === null || f.employerOrg.verifiedDaysAgo < ORG_NEW_DAYS),
+  ],
   // The higher floor wins, and the lower limit wins (D5).
   ['below_min_fit', (s, f) => f.fit < Math.max(s.minFit, f.profileFitThreshold ?? 0)],
   [

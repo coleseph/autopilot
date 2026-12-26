@@ -279,6 +279,22 @@ describe('placeApplication rule table (T-956)', () => {
       'One click: the form asks you to certify this application.',
     ],
     [
+      'company the person hides from (T-969 D11)',
+      { cover: not('company_blocked') },
+      'click',
+      'company_blocked',
+      'user_choice',
+      'One click: you hide your profile from this company. Send this one yourself if you want to.',
+    ],
+    [
+      'new employer in the app (T-969 condition 2)',
+      { cover: not('org_new') },
+      'click',
+      'org_new',
+      'user_choice',
+      'One click: this employer joined recently, so you send to it yourself for now.',
+    ],
+    [
       'profile reviews',
       { autonomy: 'one_tap' },
       'click',
@@ -387,6 +403,8 @@ describe('placeApplication rule table (T-956)', () => {
       daily_limit_reached: 'daily_limit',
       unconfirmed_risky_answer: 'risky_answer',
       certification_question: 'certification_question',
+      company_blocked: 'company_blocked',
+      org_new: 'org_new',
     };
     for (const r of COVER_REFUSALS)
       for (const reservedBy of RESERVERS_OR_NONE) {
