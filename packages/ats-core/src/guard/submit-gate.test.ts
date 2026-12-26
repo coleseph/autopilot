@@ -203,7 +203,9 @@ describe('SubmitGate truth table', () => {
         reason: 'approval_unreadable',
         detail: 'db down',
       });
-      const odd = approvalGate(() => Promise.reject('boom' as unknown as Error));
+      // A non-Error rejection is the case under test.
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+      const odd = approvalGate(() => Promise.reject('boom'));
       expect(await odd.gate.check(req(TARGETS.greenhouse))).toMatchObject({
         reason: 'approval_unreadable',
         detail: 'unknown error',

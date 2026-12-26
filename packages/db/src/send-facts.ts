@@ -45,6 +45,44 @@ interface Head extends Record<string, unknown> {
   provenance: boolean;
 }
 
+/**
+ * A field of the stored form with no live answer row is never checked by the answer rows, so a
+ * certification with no row would slip through (review of #781). Any such field, or a form that is
+ * missing, empty or unreadable, becomes one unmapped field that `coversSend` refuses.
+ */
+async function unmappedFields(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+): Promise<readonly SendFactRow[]> {
+  const form = await tx.execute<{ total: string; unanswered: string }>(sql`
+    SELECT count(*) AS total,
+           count(*) FILTER (WHERE s.sig IS NULL OR NOT EXISTS (
+             SELECT 1 FROM application_answers aa
+              WHERE aa.application_id = ${applicationId} AND aa.user_id = ${userId}
+                AND aa.field_signature = s.sig AND aa.status <> 'superseded')) AS unanswered
+      FROM (SELECT DISTINCT f.value ->> 'signature' AS sig
+              FROM applications a
+              JOIN jobs j ON j.id = a.job_id
+              JOIN form_schemas fs ON fs.id = j.form_schema_id
+             CROSS JOIN LATERAL jsonb_array_elements(
+                   CASE WHEN jsonb_typeof(fs.schema -> 'fields') = 'array'
+                        THEN fs.schema -> 'fields' ELSE '[]'::jsonb END) AS f
+             WHERE a.id = ${applicationId} AND a.user_id = ${userId}) s`);
+  const total = Number(form.rows[0]?.total ?? 0);
+  const unanswered = Number(form.rows[0]?.unanswered ?? 0);
+  return total === 0 || unanswered > 0 ? [{ intent: null, risky: true, confirmed: false }] : [];
+}
+
+/** Sends already past their click today under any approval, counted under the approval row lock. */
+async function coveredToday(tx: Tx, userId: string, utcDayStart: Date): Promise<number> {
+  const today = await tx.execute<{ n: string }>(sql`
+    SELECT count(*) AS n FROM application_events
+     WHERE user_id = ${userId} AND event = 'start_submit' AND approval_id IS NOT NULL
+       AND created_at >= ${utcDayStart.toISOString()}`);
+  return Number(today.rows[0]?.n ?? 0);
+}
+
 /** null when the application has no profile or job (nothing to cover). `utcDayStart` is the start of today in UTC. */
 export async function loadSendFacts(
   tx: Tx,
@@ -90,38 +128,14 @@ export async function loadSendFacts(
       FROM application_answers aa
       LEFT JOIN question_intents qi ON qi.key = aa.intent_key
      WHERE aa.application_id = ${applicationId} AND aa.user_id = ${userId}`);
-  // A field of the stored form with no live answer row is never checked by the rows above, so a
-  // certification with no row would slip through (review of #781). Count them here: any such field, or
-  // a form that is missing, empty or unreadable, becomes one unmapped field that `coversSend` refuses.
-  const form = await tx.execute<{ total: string; unanswered: string }>(sql`
-    SELECT count(*) AS total,
-           count(*) FILTER (WHERE s.sig IS NULL OR NOT EXISTS (
-             SELECT 1 FROM application_answers aa
-              WHERE aa.application_id = ${applicationId} AND aa.user_id = ${userId}
-                AND aa.field_signature = s.sig AND aa.status <> 'superseded')) AS unanswered
-      FROM (SELECT DISTINCT f.value ->> 'signature' AS sig
-              FROM applications a
-              JOIN jobs j ON j.id = a.job_id
-              JOIN form_schemas fs ON fs.id = j.form_schema_id
-             CROSS JOIN LATERAL jsonb_array_elements(
-                   CASE WHEN jsonb_typeof(fs.schema -> 'fields') = 'array'
-                        THEN fs.schema -> 'fields' ELSE '[]'::jsonb END) AS f
-             WHERE a.id = ${applicationId} AND a.user_id = ${userId}) s`);
-  const total = Number(form.rows[0]?.total ?? 0);
-  const unanswered = Number(form.rows[0]?.unanswered ?? 0);
-  const unmapped: readonly SendFactRow[] =
-    total === 0 || unanswered > 0 ? [{ intent: null, risky: true, confirmed: false }] : [];
-  const today = await tx.execute<{ n: string }>(sql`
-    SELECT count(*) AS n FROM application_events
-     WHERE user_id = ${userId} AND event = 'start_submit' AND approval_id IS NOT NULL
-       AND created_at >= ${utcDayStart.toISOString()}`);
+  const unmapped = await unmappedFields(tx, userId, applicationId);
   return {
     profileId: h.profile_id,
     companyIds: [h.company_id, h.dup_company_id].filter((x): x is string => x !== null),
     fit: h.score ?? 0,
     profileDailyCap: h.daily_cap,
     profileFitThreshold: h.fit_threshold,
-    coveredToday: Number(today.rows[0]?.n ?? 0),
+    coveredToday: await coveredToday(tx, userId, utcDayStart),
     fields: [...answers.rows, ...unmapped],
     provenancePassed: h.provenance,
     scamFlag: h.scam,
