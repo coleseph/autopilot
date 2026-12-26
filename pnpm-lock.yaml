@@ -826,6 +826,9 @@ importers:
 
   packages/intents:
     dependencies:
+      '@autopilot/ats-core':
+        specifier: workspace:*
+        version: link:../ats-core
       '@autopilot/contracts':
         specifier: workspace:*
         version: link:../contracts

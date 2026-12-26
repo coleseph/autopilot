@@ -74,6 +74,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Platform: reference data the candidate product reads (T-111)',
   },
+  field_mapping_confirmations: {
+    side: 'candidate',
+    why: 'Answers: the candidate’s own rows (T-956)',
+  },
   field_mappings: {
     side: 'candidate',
     why: 'Applying: reference data the candidate product reads (T-405)',
@@ -158,6 +162,7 @@ export const TABLE_OWNERS: Readonly<
   profiles: { side: 'candidate', why: 'Profiles: the candidate’s own rows (T-202)' },
   projects: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-203)' },
   push_subscriptions: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-509)' },
+  question_answers: { side: 'candidate', why: 'Answers: the candidate’s own rows (T-956)' },
   question_intents: {
     side: 'candidate',
     why: 'Answers: reference data the candidate product reads (T-205)',

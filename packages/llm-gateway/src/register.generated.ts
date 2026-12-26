@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '19a6b9d9fbddb250a90cdc7a05ea7782fba4d66229154700aa4587c651430f68';
+export const REGISTER_HASH = '4bbe1d5ecea2aa6bafb319154c95d68c1d3d412e09e43ffd38f709e79e16b5d3';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -454,6 +454,13 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'feature_flags.key': { cls: 'S0', flags: '' },
   'feature_flags.rollout': { cls: 'S0', flags: '' },
   'feature_flags.updated_at': { cls: 'S0', flags: '' },
+  'field_mapping_confirmations.confirmed_at': { cls: 'S1', flags: '' },
+  'field_mapping_confirmations.created_at': { cls: 'S1', flags: '' },
+  'field_mapping_confirmations.id': { cls: 'S1', flags: '' },
+  'field_mapping_confirmations.intent_key': { cls: 'S0', flags: '' },
+  'field_mapping_confirmations.question_key': { cls: 'S0', flags: '' },
+  'field_mapping_confirmations.updated_at': { cls: 'S1', flags: '' },
+  'field_mapping_confirmations.user_id': { cls: 'S1', flags: '' },
   'field_mappings.confidence': { cls: 'S0', flags: '' },
   'field_mappings.created_at': { cls: 'S0', flags: '' },
   'field_mappings.evidence_count': { cls: 'S0', flags: '' },
@@ -992,6 +999,16 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'push_subscriptions.provider': { cls: 'S0', flags: '' },
   'push_subscriptions.updated_at': { cls: 'S1', flags: '' },
   'push_subscriptions.user_id': { cls: 'S1', flags: '' },
+  'question_answers.company_id': { cls: 'S1', flags: '' },
+  'question_answers.confirmed_at': { cls: 'S1', flags: '' },
+  'question_answers.created_at': { cls: 'S1', flags: '' },
+  'question_answers.family': { cls: 'S0', flags: '' },
+  'question_answers.id': { cls: 'S1', flags: '' },
+  'question_answers.question_key': { cls: 'S0', flags: '' },
+  'question_answers.reuse_everywhere': { cls: 'S1', flags: '' },
+  'question_answers.updated_at': { cls: 'S1', flags: '' },
+  'question_answers.user_id': { cls: 'S1', flags: '' },
+  'question_answers.value': { cls: 'S2', flags: 'F' },
   'question_intents.answer_type': { cls: 'S0', flags: '' },
   'question_intents.created_at': { cls: 'S0', flags: '' },
   'question_intents.exemplars': { cls: 'S0', flags: '' },
