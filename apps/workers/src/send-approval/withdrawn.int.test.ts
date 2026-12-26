@@ -137,7 +137,7 @@ describe.skipIf(DATABASE_URL === undefined)('send approval withdrawn step (T-955
     const startedAt = Date.now();
     await withdraw();
     const res = await drain();
-    expect(res.failed ?? 0).toBe(0);
+    expect(res.failed).toBe(0);
     for (const id of queued) expect(await stateOf(id)).toBe('awaiting_review');
     expect(await stateOf(sending)).toBe('submitting');
     expect(Date.now() - startedAt).toBeLessThan(30_000);

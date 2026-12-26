@@ -197,6 +197,19 @@ describe('SubmitGate truth table', () => {
       expect(laneRecheck).not.toHaveBeenCalled();
     });
 
+    it('names what went wrong for an error, and says "unknown error" for anything else', async () => {
+      const named = approvalGate(() => Promise.reject(new Error('db down')));
+      expect(await named.gate.check(req(TARGETS.greenhouse))).toMatchObject({
+        reason: 'approval_unreadable',
+        detail: 'db down',
+      });
+      const odd = approvalGate(() => Promise.reject('boom' as unknown as Error));
+      expect(await odd.gate.check(req(TARGETS.greenhouse))).toMatchObject({
+        reason: 'approval_unreadable',
+        detail: 'unknown error',
+      });
+    });
+
     it('runs after auto.kill: a killed Auto never asks the approval', async () => {
       const approvalCheck = vi.fn<ApprovalCheck>(() => Promise.resolve({ covered: true }));
       const gate = createSubmitGate({
