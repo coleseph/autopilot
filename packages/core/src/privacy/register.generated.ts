@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '0aeff56fcbf7d7c5c65d441568d770d5c5f940db902db585e0501bbb7672127b';
+export const REGISTER_HASH = '89d682c69dfb8b475c09d96a5734cee21cd618cf387832d4db787f8b9beed982';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1828,6 +1828,31 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'detail_sweep_seq',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'crawl_lane',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'host_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_seq',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'leased_by',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_until',
         cls: 'S0',
         flags: '',
       },
@@ -7073,140 +7098,6 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'updated_at',
         cls: 'S0',
-        flags: '',
-      },
-    ],
-  },
-  {
-    name: 'employer_domain_claims',
-    owner: 'system',
-    retention: 'until the organisation is removed',
-    columns: [
-      {
-        name: 'id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'org_id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'domain',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'method',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'token_hash',
-        cls: 'S2',
-        flags: '',
-      },
-      {
-        name: 'status',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'flags',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'evidence',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'fail_count',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'last_checked_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'verified_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'expires_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'created_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'updated_at',
-        cls: 'S1',
-        flags: '',
-      },
-    ],
-  },
-  {
-    name: 'employer_verification_disputes',
-    owner: 'system',
-    retention: 'until the organisation is removed',
-    columns: [
-      {
-        name: 'id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'domain',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'holder_org_id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'claimant_org_id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'status',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'resolved_by',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'reason',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'resolved_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'created_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'updated_at',
-        cls: 'S1',
         flags: '',
       },
     ],

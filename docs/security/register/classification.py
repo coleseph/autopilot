@@ -214,7 +214,11 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("refresh_interval_s", "S0", "", "adaptive cadence, 1 h to 24 h (T-714)"), ("due_at", "S0"),
     ("listing_hash", "S0", "", "hash of the last listing (T-714)"), ("last_changed_at", "S0"),
     ("last_modified", "S0", "", "HTTP Last-Modified for If-Modified-Since"),
-    ("detail_refreshed_at", "S0"), ("detail_sweep_seq", "S0")))
+    ("detail_refreshed_at", "S0"), ("detail_sweep_seq", "S0"),
+    ("crawl_lane", "S0", "", "ats_feed, company_site, job_board or source_finding (T-950)"),
+    ("host_key", "S0", "", "the host the board is fetched from, for the shared budget (T-950)"),
+    ("lease_seq", "S0", "", "numbered lease: a write with an older number is refused (T-950)"),
+    ("leased_by", "S0", "", "worker id holding the lease"), ("lease_until", "S0")))
 table("job_sources", "Discovery", "global", "T-301", "kept", G(
     ("key", "S0"), ("name", "S0"), ("terms_flags", "S0", "", "attribution, call limits, commercial use"),
     ("licence_note", "S0"), ("enabled", "S0")))
