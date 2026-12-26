@@ -61,3 +61,4 @@ export * from './submission-terms';
 export * from './gmail-disclosure';
 export * from './schedule';
 export * from './trace';
+export * from './shared-application';
