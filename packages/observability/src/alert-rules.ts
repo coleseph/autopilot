@@ -102,6 +102,10 @@ export const METRIC_EVENTS = {
   crawlBudgetUnavailable: 'crawl.budget_unavailable',
   /** T-950 §D3: a refresh found its board's lease taken over and wrote nothing (alarm in part 4). */
   crawlLeaseLost: 'crawl.lease_lost',
+  /** T-950 §D5: a board was paused by a bot check or a robots.txt refusal (`lane`, `reason`). */
+  crawlPaused: 'crawl.paused',
+  /** T-950 §D5: a paused board answered cleanly at its review and resumed (`lane`). */
+  crawlResumed: 'crawl.resumed',
   /** T-714 §6.4: a host's use of its hourly cap (`ratio`, 0..1) by `hostClass`, after each start. */
   crawlHostBudgetUsed: 'crawl.host.budget_used',
   /** T-713 section 6: open jobs waiting for the model, per pass; `level` is pending or basic. */

@@ -8,6 +8,7 @@ import type { FormSchema } from '@autopilot/ats-core';
 import {
   claimLeasedBoards,
   ensureJobSources,
+  holdHost,
   LeaseLost,
   loadListingHashes,
   markPostingsSeen,
@@ -25,6 +26,8 @@ import {
   type Tx,
 } from '@autopilot/db';
 import {
+  hostKeyOf,
+  laneOf,
   runDiscoveryTick,
   type BoardGuard,
   type BoardRef,
@@ -72,7 +75,19 @@ export interface BoardStoreOptions {
   readonly timers?: LeaseTimers;
   /** Called when a refresh found its lease lost and wrote nothing (`crawl.lease_lost`). */
   readonly onLeaseLost?: (lease: BoardLease) => void;
+  /** Called after a pause or a resume was recorded (`crawl.paused`, `crawl.resumed`; T-950 §D5). */
+  readonly onPauseEvent?: (event: PauseEvent) => void;
 }
+
+/** A pause or a resume the store recorded, for the `crawl.paused{lane,reason}` counters. */
+export type PauseEvent =
+  | {
+      readonly kind: 'paused';
+      readonly lane: string;
+      readonly reason: 'robots_disallowed' | 'bot_check';
+      readonly hostWide: boolean;
+    }
+  | { readonly kind: 'resumed'; readonly lane: string };
 
 const PROCESS_WORKER = `discovery:${randomUUID()}`;
 
@@ -95,28 +110,12 @@ export function dbBoardStore(
     if (lease === undefined) throw new Error('board was not claimed by this store');
     return lease;
   };
-  const commit = async (
+  const commit = (
     board: BoardRef,
     outcome: RecordedOutcome,
     write: RefreshWrite | null,
-  ): Promise<void> => {
-    const lease = leaseOf(board);
-    try {
-      await withBoardLease(
-        data,
-        lease,
-        { reason: 'refresh board', trace: currentOrigin() },
-        async (tx) => {
-          // Everything a listing causes stays inside this transaction (T-950 §D3).
-          if (write !== null) await writeListing(tx, board.id, sourceIds, write);
-          await recordLeasedBoardCheck(tx, lease, toBoardCheck(outcome), now());
-        },
-      );
-    } catch (err) {
-      if (!(err instanceof LeaseLost)) throw err;
-      options.onLeaseLost?.(lease);
-    }
-  };
+  ): Promise<void> =>
+    commitBoard({ data, sourceIds, options, now: now() }, leaseOf(board), board, outcome, write);
   return {
     claimDue: async (limit) => {
       const claimed = await sys(data, 'claim due boards', (tx) =>
@@ -131,9 +130,15 @@ export function dbBoardStore(
     commit,
     listingHashes: (board) =>
       sys(data, 'load listing hashes', (tx) => loadListingHashes(tx, board.id)),
-    release: async (board) => {
-      await sys(data, 'release board lease', (tx) => releaseBoardLease(tx, leaseOf(board)));
-    },
+    release: (board, deferral) =>
+      sys(data, 'release board lease', (tx) =>
+        releaseWithDeferral(
+          tx,
+          leaseOf(board),
+          { host: hostKeyOf(board), worker, now: now() },
+          deferral,
+        ),
+      ),
     guard: (board) =>
       leaseGuard(data, leaseOf(board), {
         leaseSeconds,
@@ -141,6 +146,91 @@ export function dbBoardStore(
         timers: options.timers ?? REAL_TIMERS,
       }),
   };
+}
+
+/** One board's refresh as one fenced transaction; a lost lease writes nothing (T-950 §D3). */
+async function commitBoard(
+  ctx: {
+    data: DataAccess;
+    sourceIds: ReadonlyMap<string, string>;
+    options: BoardStoreOptions;
+    now: Date | null;
+  },
+  lease: BoardLease,
+  board: BoardRef,
+  outcome: RecordedOutcome,
+  write: RefreshWrite | null,
+): Promise<void> {
+  try {
+    await withBoardLease(
+      ctx.data,
+      lease,
+      { reason: 'refresh board', trace: currentOrigin() },
+      async (tx) => {
+        // Everything a listing causes stays inside this transaction (T-950 §D3).
+        if (write !== null) await writeListing(tx, board.id, ctx.sourceIds, write);
+        await recordLeasedBoardCheck(
+          tx,
+          lease,
+          toBoardCheck(outcome),
+          ctx.now,
+          currentOrigin().traceId,
+        );
+      },
+    );
+  } catch (err) {
+    if (!(err instanceof LeaseLost)) throw err;
+    ctx.options.onLeaseLost?.(lease);
+    return;
+  }
+  announcePause(ctx.options, board, outcome);
+}
+
+/** Tells the pause counters what a committed outcome did to the board. */
+function announcePause(
+  options: BoardStoreOptions,
+  board: BoardRef,
+  outcome: RecordedOutcome,
+): void {
+  const lane = laneOf(board.ats);
+  if (outcome.status === 'paused') {
+    options.onPauseEvent?.({
+      kind: 'paused',
+      lane,
+      reason: outcome.reason,
+      hostWide: outcome.hostWide,
+    });
+  } else if (
+    board.reviewing === true &&
+    (outcome.status === 'ok' || outcome.status === 'not_modified')
+  ) {
+    options.onPauseEvent?.({ kind: 'resumed', lane });
+  }
+}
+
+/**
+ * Gives a board's lease back. When the shared budget said when the host is open again, the board
+ * comes due then and no lane claims the host's other boards before that (T-950 §D4).
+ */
+async function releaseWithDeferral(
+  tx: Parameters<typeof releaseBoardLease>[0],
+  lease: BoardLease,
+  at: { host: string; worker: string; now: Date | null },
+  deferral: { readonly retryAtMs: number; readonly reason: 'paused' | 'hourly_cap' } | undefined,
+): Promise<void> {
+  if (deferral === undefined) {
+    await releaseBoardLease(tx, lease);
+    return;
+  }
+  const until = new Date(deferral.retryAtMs);
+  await releaseBoardLease(tx, lease, until);
+  await holdHost(tx, {
+    hostKey: at.host,
+    until,
+    reason: deferral.reason === 'paused' ? 'budget_paused' : 'hourly_cap',
+    setBy: at.worker,
+    now: at.now,
+  });
 }
 
 /**
@@ -202,6 +292,8 @@ function toBoardCheck(outcome: RecordedOutcome): BoardCheck {
         ...(outcome.etag === undefined ? {} : { etag: outcome.etag }),
         ...(outcome.lastModified === undefined ? {} : { lastModified: outcome.lastModified }),
       };
+    case 'paused':
+      return { status: 'paused', reason: outcome.reason, hostWide: outcome.hostWide };
     case 'unsupported':
     case 'failed':
       return { status: outcome.status };

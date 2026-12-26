@@ -35,6 +35,8 @@ export type DueBoard = {
   readonly hasDemand: boolean;
   /** An open job on the board is counting absences (T-706): the next listing must be complete. */
   readonly closurePending: boolean;
+  /** T-950 §D5: the board was paused: this claim is its review. Only a leased claim says. */
+  readonly reviewing?: boolean;
 };
 
 /** When the board is due next (T-714 §3.2): new interval and jittered delay, seconds. */
@@ -63,7 +65,18 @@ export type BoardCheck =
       readonly lastModified?: string;
     }
   | { readonly status: 'unsupported' }
-  | { readonly status: 'failed' };
+  | { readonly status: 'failed' }
+  /**
+   * T-950 §D5: a bot check or a robots.txt refusal. The board is not claimed again before its
+   * `paused_until` (7 days x 2^pause_count, at most 30 days); `hostWide` also holds the host.
+   */
+  | {
+      readonly status: 'paused';
+      readonly reason: PauseReason;
+      readonly hostWide: boolean;
+    };
+
+type PauseReason = 'robots_disallowed' | 'bot_check';
 
 /** A posting listed again with the same list entry: only its last-seen time moves (T-714 §4). */
 export interface SeenPosting {
@@ -89,6 +102,9 @@ export interface DiscoveredJob {
 
 export const BOARD_REFRESH_SECONDS = 3600;
 export const BOARD_BACKOFF_MAX_SECONDS = 7 * 24 * 3600;
+/** T-950 §D5: a pause lasts 7 days x 2^pause_count, at most 30 days. */
+const PAUSE_BASE_SECONDS = 7 * 24 * 3600;
+const PAUSE_MAX_SECONDS = 30 * 24 * 3600;
 /** T-714 §4: a board's detail sweep runs at most once a day, one seventh of its postings each. */
 export const DETAIL_SWEEP_EVERY_SECONDS = 24 * 3600;
 export const DETAIL_SWEEP_BUCKETS = 7;
@@ -177,12 +193,18 @@ export async function claimBoards(tx: Tx, opts: ClaimOptions): Promise<DueBoard[
       : sql`, lease_seq = lease_seq + 1, leased_by = ${opts.lease.worker},
             lease_until = ${at} + make_interval(secs => ${opts.lease.seconds})`;
   const lane = opts.lane === undefined ? sql`` : sql`AND crawl_lane = ${opts.lane}`;
-  const leaseOut = opts.lease === undefined ? sql`` : sql` lease_seq::text AS "leaseSeq",`;
+  const leaseOut =
+    opts.lease === undefined
+      ? sql``
+      : sql` lease_seq::text AS "leaseSeq", paused_until IS NOT NULL AS "reviewing",`;
   const r = await tx.execute<DueBoard & { leaseSeq?: string }>(sql`
     UPDATE company_boards SET last_checked_at = ${at}, due_at = NULL${leaseSet}
     WHERE id IN (
       SELECT id FROM company_boards
       WHERE retired_at IS NULL ${lane}
+        AND (paused_until IS NULL OR paused_until <= ${at})
+        AND NOT EXISTS (SELECT 1 FROM crawl_host_holds h
+                        WHERE h.host_key = company_boards.host_key AND h.until > ${at})
         AND (lease_until IS NULL OR lease_until <= ${at})
         AND (lease_until IS NOT NULL OR CASE WHEN due_at IS NOT NULL THEN due_at <= ${at}
                  ELSE last_checked_at IS NULL OR last_checked_at <= ${at} - make_interval(secs =>
@@ -248,7 +270,8 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
                                   ELSE detail_sweep_seq END,
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
-          due_at = least(due_at, ${dueAt(next, at)})`;
+          due_at = least(due_at, ${dueAt(next, at)}),
+          paused_until = NULL, paused_reason = NULL, pause_count = 0`;
     }
     case 'not_modified': {
       const next = check.next;
@@ -257,7 +280,15 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
           last_modified = coalesce(${storableLastModified(check.lastModified)}, last_modified),
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
-          due_at = least(due_at, ${dueAt(next, at)})`;
+          due_at = least(due_at, ${dueAt(next, at)}),
+          paused_until = NULL, paused_reason = NULL, pause_count = 0`;
+    }
+    // A paused board is due again when its pause ends (the review); its failures are untouched.
+    case 'paused': {
+      const until = sql`${at} + make_interval(secs => least(${PAUSE_BASE_SECONDS}::float8 *
+        power(2, least(pause_count, 6)), ${PAUSE_MAX_SECONDS}::float8))`;
+      return sql`paused_until = ${until}, paused_reason = ${check.reason},
+          pause_count = pause_count + 1, due_at = ${until}`;
     }
     // A failing board goes back to the backoff rule on last_checked_at (due_at NULL).
     case 'unsupported':
@@ -271,6 +302,10 @@ function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
  * The one UPDATE behind `recordBoardCheck` and the fenced `recordLeasedBoardCheck` (crawl-lease.ts).
  * With a lease the statement also matches the lease number and holder and clears the lease, in the
  * same statement as the outcome (T-950 §D3), and no row matched means `LeaseLost`.
+ *
+ * T-950 §D5: a pause and a resume each leave a `crawl_board_events` row in the same transaction
+ * (only on the leased path, which carries the lease number and the caller's trace id), and a
+ * host-wide pause also holds the host. A clean answer from a board that was paused is the resume.
  */
 export async function applyBoardCheck(
   tx: Tx,
@@ -278,16 +313,69 @@ export async function applyBoardCheck(
   check: BoardCheck,
   lease: BoardLease | null,
   now: Date | null | undefined,
+  trace?: string | null,
 ): Promise<void> {
-  const set = checkSet(check, clockAt(now));
-  if (lease === null) {
-    await tx.execute(sql`UPDATE company_boards SET ${set} WHERE id = ${boardId}`);
-    return;
+  const at = clockAt(now);
+  const set = checkSet(check, at);
+  const clean = check.status === 'ok' || check.status === 'not_modified';
+  if (lease !== null && clean) {
+    await tx.execute(sql`INSERT INTO crawl_board_events
+        (board_id, kind, reason, pause_count, paused_until, lease_seq, trace_id, created_at)
+      SELECT id, 'resumed', paused_reason, pause_count, paused_until, lease_seq,
+             ${trace ?? null}, ${at}
+        FROM company_boards
+        WHERE id = ${boardId} AND paused_until IS NOT NULL
+          AND lease_seq = ${lease.seq} AND leased_by = ${lease.worker}`);
   }
-  const r = await tx.execute(sql`UPDATE company_boards SET ${set}, leased_by = NULL,
-      lease_until = NULL
-    WHERE id = ${boardId} AND lease_seq = ${lease.seq} AND leased_by = ${lease.worker}`);
-  if ((r.rowCount ?? 0) === 0) throw new LeaseLost(lease);
+  const where =
+    lease === null
+      ? sql`id = ${boardId}`
+      : sql`id = ${boardId} AND lease_seq = ${lease.seq} AND leased_by = ${lease.worker}`;
+  const leaseClear = lease === null ? sql`` : sql`, leased_by = NULL, lease_until = NULL`;
+  const r = await tx.execute<{ host_key: string | null; paused_until: Date | null }>(
+    sql`UPDATE company_boards SET ${set}${leaseClear} WHERE ${where}
+        RETURNING host_key, paused_until, pause_count`,
+  );
+  if (lease !== null && (r.rowCount ?? 0) === 0) throw new LeaseLost(lease);
+  if (check.status !== 'paused' || lease === null) return;
+  await tx.execute(sql`INSERT INTO crawl_board_events
+      (board_id, kind, reason, pause_count, paused_until, lease_seq, trace_id, created_at)
+    SELECT id, 'paused', paused_reason, pause_count, paused_until, lease_seq,
+           ${trace ?? null}, ${at}
+      FROM company_boards WHERE id = ${boardId}`);
+  const row = r.rows[0];
+  if (check.hostWide && row?.host_key != null && row.paused_until != null) {
+    await holdHost(tx, {
+      hostKey: row.host_key,
+      until: new Date(row.paused_until),
+      reason: check.reason,
+      setBy: lease.worker,
+      now,
+    });
+  }
+}
+
+/** Why a host is held (T-950 §D4): the claim skips every board on it until `until`. */
+export interface HostHold {
+  readonly hostKey: string;
+  readonly until: Date;
+  readonly reason: 'budget_paused' | 'hourly_cap' | PauseReason;
+  readonly setBy: string;
+  readonly now?: Date | null | undefined;
+}
+
+/** Writes or extends a hold: the later of the old and new end wins. Never shortens one. */
+export async function holdHost(tx: Tx, hold: HostHold): Promise<void> {
+  await tx.execute(sql`INSERT INTO crawl_host_holds (host_key, until, reason, set_by, set_at)
+    VALUES (${hold.hostKey}, ${hold.until.toISOString()}, ${hold.reason}, ${hold.setBy},
+            ${clockAt(hold.now)})
+    ON CONFLICT (host_key) DO UPDATE SET
+      reason = CASE WHEN EXCLUDED.until >= crawl_host_holds.until THEN EXCLUDED.reason
+                    ELSE crawl_host_holds.reason END,
+      set_by = CASE WHEN EXCLUDED.until >= crawl_host_holds.until THEN EXCLUDED.set_by
+                    ELSE crawl_host_holds.set_by END,
+      set_at = EXCLUDED.set_at,
+      until = greatest(crawl_host_holds.until, EXCLUDED.until)`);
 }
 
 /** T-714 §4: externalId -> listing hash for the board's jobs that have one, in one query. */

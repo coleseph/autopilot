@@ -1,5 +1,5 @@
 {
-  "id": "00853ed7-5e24-44bb-b241-b3165edeb9e5",
+  "id": "16dd2334-e704-401f-ae59-f4e6b759178b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4203,6 +4203,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "paused_until": {
+          "name": "paused_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_reason": {
+          "name": "paused_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pause_count": {
+          "name": "pause_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4258,6 +4277,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "company_boards_paused_idx": {
+          "name": "company_boards_paused_idx",
+          "columns": [
+            {
+              "expression": "paused_until",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"company_boards\".\"paused_until\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4325,6 +4360,14 @@
         "company_boards_crawl_lane_known": {
           "name": "company_boards_crawl_lane_known",
           "value": "\"company_boards\".\"crawl_lane\" IN ('ats_feed', 'company_site', 'job_board', 'source_finding')"
+        },
+        "company_boards_paused_reason_known": {
+          "name": "company_boards_paused_reason_known",
+          "value": "\"company_boards\".\"paused_reason\" IS NULL OR \"company_boards\".\"paused_reason\" IN ('robots_disallowed', 'bot_check', 'terms_withdrawn')"
+        },
+        "company_boards_pause_shape": {
+          "name": "company_boards_pause_shape",
+          "value": "(\"company_boards\".\"paused_until\" IS NULL) = (\"company_boards\".\"paused_reason\" IS NULL)"
         }
       },
       "isRLSEnabled": false
@@ -6127,6 +6170,169 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.crawl_board_events": {
+      "name": "crawl_board_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "board_id": {
+          "name": "board_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pause_count": {
+          "name": "pause_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "paused_until": {
+          "name": "paused_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_seq": {
+          "name": "lease_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "trace_id": {
+          "name": "trace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "crawl_board_events_board_idx": {
+          "name": "crawl_board_events_board_idx",
+          "columns": [
+            {
+              "expression": "board_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "crawl_board_events_board_id_company_boards_id_fk": {
+          "name": "crawl_board_events_board_id_company_boards_id_fk",
+          "tableFrom": "crawl_board_events",
+          "tableTo": "company_boards",
+          "columnsFrom": [
+            "board_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "crawl_board_events_kind_known": {
+          "name": "crawl_board_events_kind_known",
+          "value": "\"crawl_board_events\".\"kind\" IN ('paused', 'resumed')"
+        },
+        "crawl_board_events_trace_id_w3c": {
+          "name": "crawl_board_events_trace_id_w3c",
+          "value": "\"crawl_board_events\".\"trace_id\" IS NULL OR \"crawl_board_events\".\"trace_id\" ~ '^[0-9a-f]{32}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.crawl_host_holds": {
+      "name": "crawl_host_holds",
+      "schema": "",
+      "columns": {
+        "host_key": {
+          "name": "host_key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "until": {
+          "name": "until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "set_by": {
+          "name": "set_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "set_at": {
+          "name": "set_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "crawl_host_holds_reason_known": {
+          "name": "crawl_host_holds_reason_known",
+          "value": "\"crawl_host_holds\".\"reason\" IN ('budget_paused', 'hourly_cap', 'robots_disallowed', 'bot_check')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.matches": {

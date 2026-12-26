@@ -174,6 +174,7 @@ export {
   claimDueBoards,
   DETAIL_SWEEP_BUCKETS,
   ensureJobSources,
+  holdHost,
   loadListingHashes,
   markPostingsSeen,
   recordBoardCheck,
