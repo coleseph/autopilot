@@ -46,7 +46,7 @@ CREATE FUNCTION support_crawl_pause_clear(p_board uuid, p_ticket text) RETURNS b
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = ''
-  SET app.send_pilot = ''
+  SET app.send_pilot = '' SET app.send_health = ''
 AS $$
 DECLARE
   v_staff uuid := nullif(current_setting('app.staff_id', true), '')::uuid;
@@ -122,7 +122,7 @@ CREATE FUNCTION support_crawl_paused(p_limit integer)
   SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
   SET app.push_token_claim = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = ''
-  SET app.send_pilot = ''
+  SET app.send_pilot = '' SET app.send_health = ''
 AS $$
 DECLARE
   v_staff uuid := nullif(current_setting('app.staff_id', true), '')::uuid;
