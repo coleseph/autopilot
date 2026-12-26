@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-133 tables, 1421 columns: 5 S3, 85 S2, 782 S1, 549 S0.
+135 tables, 1438 columns: 5 S3, 85 S2, 783 S1, 565 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -148,6 +148,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_form_versions`](#employer_form_versions) | Employer | system | yes | S1 | T-968 | while the job is kept, and while any application points at it |
 | [`employer_self_id_tallies`](#employer_self_id_tallies) | Employer | system | yes | S1 | T-968 | with the job; a candidate's deletion takes their answers back out (T-969) |
 | [`employer_self_id_snapshots`](#employer_self_id_snapshots) | Employer | system | yes | S1 | T-968 | with the job |
+| [`job_roles`](#job_roles) | Discovery | global | no | S0 | T-961 | kept; a merged role stays and points at its survivor |
+| [`job_role_events`](#job_role_events) | Discovery | global | no | S1 | T-961 | kept as long as the role |
 | [`send_routes`](#send_routes) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_owner`](#send_pilot_owner) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_census`](#send_pilot_census) | Platform | system | yes | S1 | T-959 | kept |
@@ -840,6 +842,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `enrich_batch_id` | S0 |  |  |
 | `duplicate_of` | S0 |  | canonical job this posting repeats (T-307) |
 | `repost_count` | S0 |  |  |
+| `role_id` | S0 |  | the role (copy group) this posting belongs to (T-961) |
+| `source_tier` | S0 |  | employer_posted, employer_claimed, company_site or job_board; derived, never typed in (T-961) |
 | `ghost_reasons` | S0 |  | named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts |
 | `listing_hash` | S0 |  | hash of the list entry behind the stored detail (T-714) |
 | `scam_scored_hash` | S0 |  | content hash the scam score was last computed for (CO-16 part 2) |
@@ -2556,6 +2560,41 @@ What employer_self_id_counts shows. No role holds a grant.
 | `answers_counted` | S1 |  | answers on the fullest question when taken; never shown |
 | `cells` | S1 |  | only the cells left after k = 10 and complementary suppression |
 | `taken_at` | S1 |  | at most one a week, after at least 10 new answers |
+
+### Discovery
+
+#### job_roles
+
+Owner **global** · RLS **no** · item T-961 · retention: kept; a merged role stays and points at its survivor
+
+One row per copy group: a stable id that survives merges and a change of root (T-961).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `open` | S0 |  | open while a copy in the top tier is open |
+| `primary_job_id` | S0 |  | the copy search shows |
+| `merged_into` | S0 |  | the surviving role; never a chain |
+| `split_from` | S0 |  | the role a copy left |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### job_role_events
+
+Owner **global** · RLS **no** · item T-961 · retention: kept as long as the role
+
+History of merges, splits and primary changes (T-961). Append-only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `role_id` | S0 |  |  |
+| `kind` | S0 |  | created \| merged \| split \| primary_changed \| closed \| reopened |
+| `other_role_id` | S0 |  |  |
+| `other_job_id` | S0 |  |  |
+| `reason` | S0 |  | a closed code, never posting text |
+| `trace_id` | S1 |  |  |
+| `occurred_at` | S0 |  |  |
 
 ### Platform
 
