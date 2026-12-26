@@ -67,6 +67,7 @@ export default defineConfig(
       'apps/mobile/e2e/scripts/**',
       'packages/observability/src/classification.generated.ts',
       'packages/contracts/src/ai-consent.generated.ts',
+      'packages/contracts/src/send-approval.generated.ts',
       '**/cdk.out/**',
       '**/.next/**',
       'apps/web/next-env.d.ts',

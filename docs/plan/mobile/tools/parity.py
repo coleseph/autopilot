@@ -122,6 +122,10 @@ WEB_ONLY_ROUTES = {
     "aiConsent.get": "mobile audience joins with T-925 (ai-consent.ts); move it to the AI consent row then",
     "aiConsent.put": "mobile audience joins with T-925; move it to the AI consent row then",
     "aiConsent.withdraw": "mobile audience joins with T-925; move it to the AI consent row then",
+    "sendApproval.get": "mobile audience joins with T-955 part 3 (send-approval.ts); move it to the send approval row then",
+    "sendApproval.grant": "mobile audience joins with T-955 part 3; move it to the send approval row then",
+    "sendApproval.narrow": "mobile audience joins with T-955 part 3; move it to the send approval row then",
+    "sendApproval.withdraw": "mobile audience joins with T-955 part 3; the extension may also withdraw",
     "auth.mobile_pair_start": "web page where the signed-in person approves a phone; the phone side is T-901's routes",
     "auth.mobile_step_up_complete": "web page where the signed-in person completes a phone's step-up check",
 }
