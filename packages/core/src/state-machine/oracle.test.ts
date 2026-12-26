@@ -154,6 +154,45 @@ function lines(): string[] {
       out.push(`${event} by ${short(actor)}:`, ...grouped(rows));
     }
   }
+
+  out.push(...systemMoveLines());
+  return out;
+}
+
+/** T-956: skip and defer_send from drafted and auto_ready, and undo_system_skip, in full. */
+function systemMoveLines(): string[] {
+  const out: string[] = [];
+  out.push(
+    '',
+    '# T-956 system moves: skip and defer_send from drafted and auto_ready, every actor x reason',
+  );
+  for (const event of ['skip', 'defer_send'] as const) {
+    for (const from of ['drafted', 'auto_ready'] as const) {
+      for (const actor of ACTORS) {
+        const rows = (['none', ...TRANSITION_REASONS] as const).map((r) => {
+          const input: TransitionInput = { event, actor, ...(r === 'none' ? {} : { reason: r }) };
+          return [r, outcome(from, input, 'auto')] as const;
+        });
+        out.push(`${event} from ${from} by ${short(actor)}:`, ...grouped(rows));
+      }
+    }
+  }
+
+  out.push('', '# T-956 undo_system_skip by the skip it takes back, by user and by worker');
+  for (const actor of [USER_ACTOR, 'worker:drafts', 'system'] as const) {
+    const rows = (['none', ...TRANSITION_REASONS] as const).map(
+      (r) =>
+        [
+          r,
+          outcome(
+            'skipped',
+            { event: 'undo_system_skip', actor, ...(r === 'none' ? {} : { systemSkipReason: r }) },
+            'auto',
+          ),
+        ] as const,
+    );
+    out.push(`undo_system_skip by ${short(actor)}:`, ...grouped(rows));
+  }
   return out;
 }
 
@@ -161,6 +200,7 @@ function defaultReason(event: ApplicationEvent): { reason?: TransitionReason } {
   if (event === 'raise_needs_you' || event === 'submit_interrupted' || event === 'demote_lane')
     return { reason: 'missing_answer' };
   if (event === 'skip') return { reason: 'skip_other' };
+  if (event === 'defer_send') return { reason: 'daily_limit' };
   if (event === 'revise') return { reason: 'draft_edited' };
   return {};
 }
@@ -169,6 +209,7 @@ function targets(event: ApplicationEvent): Partial<TransitionInput> {
   if (event === 'resolve_needs_you') return { resumeTo: 'drafting' };
   if (event === 'undo_observed_submit') return { undoTo: 'approved' };
   if (event === 'undo_email_outcome') return { revertTo: 'acknowledged' };
+  if (event === 'undo_system_skip') return { systemSkipReason: 'weak_match' };
   return {};
 }
 
