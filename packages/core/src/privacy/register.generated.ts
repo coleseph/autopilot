@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'bc90b4bedf9c101363b73fc5668974be315801832d76639164c6b0da9c26ba65';
+export const REGISTER_HASH = 'f5c28856def58cac64be742fcd926076d4d1dfe4072cfb34b63c648744bb5889';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -6505,6 +6505,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'terms_confirmer',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S0',
         flags: '',
@@ -6648,6 +6653,187 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'trace_id',
         cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'submission_terms_confirmations',
+    owner: 'system',
+    retention: 'kept (proof of what allowed a send)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'system',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'employer',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'entry_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'register_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'capacity',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirmed_by',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'evidence',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'withdrawn_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'withdrawn_by',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'terms_page_snapshots',
+    owner: 'system',
+    retention: 'newest 12 per page',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'url',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'http_status',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'text_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'normalised_text',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fetched_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'terms_review_tasks',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'url',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'entries',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'old_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'new_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'opened_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_by',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'note',
+        cls: 'S1',
         flags: '',
       },
       {
