@@ -125,5 +125,15 @@
     "kind": "later-part",
     "reason": "Part 3 adds question_answers and the ask-once key; this PR only places new or unconfirmed questions as ask",
     "until": "2027-01-01"
+  },
+  "T-966 AC 1": {
+    "kind": "later-part",
+    "reason": "T-966 is built in four parts (part 1 is the claim rules, tables and verifier role); part 3 builds the routes and requireVerifiedOrg, names this criterion in an API test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-966 AC 4": {
+    "kind": "later-part",
+    "reason": "T-966 is built in four parts (part 1 is the claim rules, tables and verifier role); part 2 builds the verifier worker, the re-checks and the lapse path, names this criterion in a test title and removes this entry",
+    "until": "2026-12-31"
   }
 }
