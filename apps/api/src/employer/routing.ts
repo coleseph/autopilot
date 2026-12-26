@@ -20,7 +20,7 @@ import { EMPLOYER_PUBLIC_PATHS } from '@autopilot/contracts/employer';
 import { NotOrgMemberError, type Tx } from '@autopilot/db';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import { safeEqual } from '../auth/cookies';
+import { parseCookies, safeEqual, type SetCookie } from '../auth/cookies';
 import { zodIssues } from '../plugins/error-handler';
 import { RATE_LIMITS } from '../routing/defineRoute';
 import type { EmployerDeps, EmployerPrincipal } from './types';
@@ -43,10 +43,26 @@ export interface EmployerContext<C extends RouteContract> {
   readonly traceId: string;
 }
 
+export interface EmployerAuthContext<C extends RouteContract> {
+  readonly query: Shape<C['query']>;
+  /** Null on the public sign-in and callback routes. */
+  readonly principal: EmployerPrincipal | null;
+  readonly cookies: Record<string, string>;
+  readonly client: { readonly ip: string; readonly userAgent: string };
+  setCookie(cookie: SetCookie): void;
+  readonly traceId: string;
+}
+
+export interface EmployerAuthRouteImpl<C extends RouteContract> {
+  handler: (ctx: EmployerAuthContext<C>) => Promise<z.input<C['response']>>;
+}
+
 export interface EmployerRouteImpl<C extends RouteContract> {
   handler: (ctx: EmployerContext<C>) => Promise<z.input<C['response']>>;
 }
 
+/** Sign-in, callback and sign-out: no transaction around them (defineEmployerAuthRoute). */
+export const AUTH_PREFIX = '/v1/employer/auth/';
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 const isStrict = (s: z.ZodObject) => s.def.catchall?._zod.def.type === 'never';
 const registered = new WeakMap<FastifyInstance, Set<string>>();
@@ -78,8 +94,12 @@ export function assertEmployerContract(contract: RouteContract): void {
   if (auth.kind === 'org_member' && !contract.params?.shape['orgId'])
     fail('an org_member route takes the organisation as the orgId path parameter');
   if (contract.stepUp) fail('employer step-up is not built yet (design O3)');
-  if (contract.externalIo) fail('employer routes run inside their transaction');
-  if (contract.query) fail('employer routes take no query (none needs one yet)');
+  // Only sign-in, its callback and sign-out talk to the provider, so only they run outside a
+  // transaction, and only the callback takes a query (the provider's code and state).
+  const authPath = contract.path.startsWith(AUTH_PREFIX);
+  if (authPath !== (contract.externalIo === true))
+    fail(`externalIo is for ${AUTH_PREFIX} routes only, and every one of them sets it`);
+  if (contract.query && !authPath) fail('employer routes take no query (none needs one yet)');
   if (contract.body && (contract.method === 'GET' || contract.method === 'DELETE'))
     fail('body on GET/DELETE');
   for (const schema of [contract.params, contract.body])
@@ -118,11 +138,10 @@ function rateKey(req: FastifyRequest): string {
   return p ? `e:${p.employerUserId}` : `ea:${req.client.ip}`;
 }
 
-export function defineEmployerRoute<const C extends RouteContract>(
+function register(
   app: FastifyInstance,
-  deps: EmployerDeps,
-  contract: C,
-  impl: EmployerRouteImpl<C>,
+  contract: RouteContract,
+  handler: (req: FastifyRequest) => Promise<unknown>,
 ): void {
   assertEmployerContract(contract);
   const seen = registered.get(app) ?? new Set<string>();
@@ -132,6 +151,55 @@ export function defineEmployerRoute<const C extends RouteContract>(
     throw new EmployerRouteError(contract.id, 'duplicate route id or method+path');
   seen.add(contract.id).add(key);
   const rate = contract.rateLimit ?? 'default';
+  app.route({
+    method: contract.method,
+    url: contract.path,
+    bodyLimit: contract.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES,
+    config: {
+      autopilotContract: contract,
+      rateLimit: rate === 'none' ? false : { ...RATE_LIMITS[rate], keyGenerator: rateKey },
+    },
+    handler,
+  });
+}
+
+/** Sign-in, callback and sign-out (part 2b): validated and authenticated, but no transaction. */
+export function defineEmployerAuthRoute<const C extends RouteContract>(
+  app: FastifyInstance,
+  contract: C,
+  impl: EmployerAuthRouteImpl<C>,
+): void {
+  if (!contract.path.startsWith(AUTH_PREFIX))
+    throw new EmployerRouteError(contract.id, `auth routes live under ${AUTH_PREFIX}`);
+  register(app, contract, async (req) => {
+    const principal = authn(contract, req);
+    const query = parse(contract.query, req.query);
+    const ua = req.headers['user-agent'];
+    const result = await impl.handler({
+      query,
+      principal,
+      cookies: parseCookies(req.headers.cookie),
+      client: {
+        ip: req.client.ip ?? '',
+        userAgent: typeof ua === 'string' ? ua.slice(0, 256) : '',
+      },
+      setCookie: (c: SetCookie) => {
+        req.pendingCookies.push(c);
+      },
+      traceId: req.id,
+    } as unknown as EmployerAuthContext<C>);
+    return contract.response.parse(result);
+  });
+}
+
+export function defineEmployerRoute<const C extends RouteContract>(
+  app: FastifyInstance,
+  deps: EmployerDeps,
+  contract: C,
+  impl: EmployerRouteImpl<C>,
+): void {
+  if (contract.path.startsWith(AUTH_PREFIX))
+    throw new EmployerRouteError(contract.id, 'auth routes use defineEmployerAuthRoute');
   const { auth } = contract;
 
   const run = async (req: FastifyRequest) => {
@@ -165,14 +233,5 @@ export function defineEmployerRoute<const C extends RouteContract>(
     }
   };
 
-  app.route({
-    method: contract.method,
-    url: contract.path,
-    bodyLimit: contract.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES,
-    config: {
-      autopilotContract: contract,
-      rateLimit: rate === 'none' ? false : { ...RATE_LIMITS[rate], keyGenerator: rateKey },
-    },
-    handler: run,
-  });
+  register(app, contract, run);
 }

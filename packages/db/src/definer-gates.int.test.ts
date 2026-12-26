@@ -37,6 +37,8 @@ export const DEFINER_GATES = [
   // employer row through the migrator policies of migration 0102.
   'app.employer_user_id',
   'app.employer_org_id',
+  // T-965 part 2b: opens employer_users to employer_sign_in only; every other definer pins it.
+  'app.employer_sign_in',
 ] as const;
 
 /**
@@ -65,6 +67,7 @@ const SUPPORT_GATES: readonly string[] = [
   'app.support_check',
 ];
 export function gatesOwnedBy(fn: string): readonly string[] {
+  if (fn.startsWith('employer_sign_in(')) return [...EMPLOYER_GUCS, 'app.employer_sign_in'];
   if (isEmployerFunction(fn)) return EMPLOYER_GUCS;
   return /^(support_|app_support_authorize\()/.test(fn) ? SUPPORT_GATES : [];
 }
@@ -127,6 +130,7 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'employer_orgs_of()',
       'employer_read_shared(text,uuid,text)',
       'employer_record_audit(text,text,text,text)',
+      'employer_sign_in(text,text,text,text)',
     ]);
     const missing = employer.flatMap((r) =>
       CANDIDATE_GUCS.filter((g) => !(r.config ?? []).includes(`${g}=`)).map((g) => `${r.fn}: ${g}`),

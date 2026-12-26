@@ -4,7 +4,8 @@
  * data port opens only employer transactions.
  */
 import type { EmployerAudience, OrgRole } from '@autopilot/contracts';
-import type { EmployerScope, Tx } from '@autopilot/db';
+import type { EmployerScope, EmployerSignInInput, Tx } from '@autopilot/db';
+import type { AuthProvider } from '../auth/types';
 import type { KvStore } from '@autopilot/kv';
 import type { SetCookie } from '../auth/cookies';
 
@@ -42,6 +43,8 @@ export interface EmployerLogger {
 
 export interface EmployerDeps {
   readonly principals: EmployerPrincipalResolver;
+  /** The employer WorkOS client, keys and sign-in port (part 2b). */
+  readonly auth: EmployerAuth;
   readonly data: EmployerData;
   readonly logger: EmployerLogger;
   /** The employer web app's origin (D1): the only CORS origin. */
@@ -52,5 +55,24 @@ export interface EmployerDeps {
   readonly randomBytes: (n: number) => Uint8Array;
   /** The shared store for rate limits (T-709), as the candidate process uses. */
   readonly kv: KvStore;
+  readonly now: () => number;
+}
+
+/** Keys of the employer process only, derived from EMPLOYER_AUTH_KEY (HKDF, as T-510 CO-25). */
+export interface EmployerSecrets {
+  readonly contextKey: Buffer;
+  readonly csrfKey: Buffer;
+  /** Hashes the provider session id into the opaque `sessionRef` logs carry. */
+  readonly refKey: Buffer;
+}
+
+export interface EmployerAuth {
+  /** The employer WorkOS client (its own client id, redirect URI and cookie password, D3). */
+  readonly provider: AuthProvider;
+  readonly secrets: EmployerSecrets;
+  /** The employer web app's callback page, which hands the code to /v1/employer/auth/callback. */
+  readonly redirectUri: string;
+  /** employer_sign_in through the employer login (packages/db employerSignIn). */
+  signIn(input: EmployerSignInInput): Promise<string | null>;
   readonly now: () => number;
 }

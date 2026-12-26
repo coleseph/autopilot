@@ -158,8 +158,48 @@ export const employerInvitationsAccept = defineContract({
   rateLimit: 'employer_auth',
 });
 
+/**
+ * Employer sign-in (part 2b, D3) with the employer's own WorkOS client: the employer web app asks
+ * for the provider URL, the provider sends the browser back to the web app, and the web app hands
+ * the code and state to the callback. These talk to the provider, so they run outside a
+ * transaction (externalIo), which the employer router allows under /v1/employer/auth/ only.
+ */
+export const employerAuthSignIn = defineContract({
+  id: 'employer.auth.sign_in',
+  method: 'GET',
+  path: '/v1/employer/auth/sign-in',
+  response: z.object({ authorizationUrl: z.string() }),
+  auth: { kind: 'public' },
+  externalIo: true,
+  rateLimit: 'employer_auth',
+});
+
+export const employerAuthCallback = defineContract({
+  id: 'employer.auth.callback',
+  method: 'GET',
+  path: '/v1/employer/auth/callback',
+  query: strict({ code: z.string().min(1).max(512), state: z.string().min(1).max(256) }),
+  response: z.object({ status: z.enum(['signed_in']) }),
+  auth: { kind: 'public' },
+  externalIo: true,
+  rateLimit: 'employer_auth',
+});
+
+export const employerAuthSignOut = defineContract({
+  id: 'employer.auth.sign_out',
+  method: 'POST',
+  path: '/v1/employer/auth/sign-out',
+  response: z.object({ ok: z.literal(true) }),
+  auth: SIGNED_IN,
+  externalIo: true,
+  rateLimit: 'employer_auth',
+});
+
 /** The employer route table: the only routes the employer process registers. */
 export const employerRoutes = {
+  employerAuthSignIn,
+  employerAuthCallback,
+  employerAuthSignOut,
   employerMe,
   employerOrgsList,
   employerOrgsCreate,

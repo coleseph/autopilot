@@ -29,6 +29,7 @@ import {
   employerRevokeInvitation,
   employerSetMemberRole,
 } from '@autopilot/db';
+import { EMPLOYER_AUTH_HANDLERS } from './auth-routes';
 import type { FastifyInstance } from 'fastify';
 import { defineEmployerRoute } from './routing';
 import type { EmployerDeps } from './types';
@@ -163,7 +164,7 @@ export function registerEmployerRoutes(
   routes: Readonly<Record<string, RouteContract>>,
 ): void {
   for (const c of Object.values(routes)) {
-    const register = HANDLERS[c.id];
+    const register = HANDLERS[c.id] ?? EMPLOYER_AUTH_HANDLERS[c.id];
     if (register === undefined) throw new Error(`employer route ${c.id} has no handler`);
     register(app, deps);
   }

@@ -61,6 +61,7 @@ const FUNCTION_ALLOWLIST = [
   'employer_orgs_of()',
   'employer_read_shared(text,uuid,text)',
   'employer_record_audit(text,text,text,text)',
+  'employer_sign_in(text,text,text,text)',
 ];
 
 describe.skipIf(DATABASE_URL === undefined)('T-965 employer role catalogue', () => {

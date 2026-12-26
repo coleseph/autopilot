@@ -12,7 +12,7 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { employerRoutes } from '@autopilot/contracts/employer';
-import { withEmployerTx } from '@autopilot/db';
+import { employerSignIn, withEmployerTx } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -22,7 +22,9 @@ import {
 import { MemoryKv } from '@autopilot/kv';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FakeProvider } from '../auth/fake-provider';
 import { buildEmployerApp } from './app';
+import { deriveEmployerSecrets } from './session';
 import type { EmployerDeps, EmployerPrincipal } from './types';
 
 const CSRF = 'csrf-employer';
@@ -96,6 +98,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer API', () => {
     const db = await loginDatabase(tdb, 'employer');
     const deps: EmployerDeps = {
       principals,
+      auth: {
+        provider: new FakeProvider(),
+        secrets: deriveEmployerSecrets('employer-auth-'.padEnd(32, 'x')),
+        redirectUri: 'https://employers.autopilot.test/auth/callback',
+        signIn: (input) => employerSignIn(db, input),
+        now: () => Date.now(),
+      },
       data: {
         withEmployerTx: (scope, fn) => withEmployerTx(db, scope, fn),
         ping: () => Promise.resolve(),
@@ -168,7 +177,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer API', () => {
   });
 
   it('T-965 AC 2: no principal is 401 on every signed-in route; an unsafe call without CSRF is 403', async () => {
-    for (const c of Object.values(employerRoutes)) {
+    for (const c of Object.values(employerRoutes).filter((r) => r.auth.kind !== 'public')) {
       const url = c.path.replace(/:[a-zA-Z]+/g, randomUUID());
       expect((await call(null, c.method, url, 'body' in c ? {} : undefined)).status, c.id).toBe(
         401,

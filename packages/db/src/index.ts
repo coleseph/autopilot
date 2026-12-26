@@ -2,6 +2,8 @@
 export * from './auth-repo.js';
 export {
   createDataAccess,
+  createEmployerDataAccess,
+  type EmployerDataAccess,
   type DataAccessOptions,
   createOpsDataAccess,
   type DataAccess,
@@ -128,6 +130,8 @@ export {
   withEmployerTx,
   NotOrgMemberError,
   type EmployerScope,
+  employerSignIn,
+  type EmployerSignInInput,
 } from './tx.js';
 export * from './employer.js';
 export {
