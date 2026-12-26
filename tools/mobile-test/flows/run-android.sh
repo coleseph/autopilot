@@ -10,6 +10,11 @@ OUT="out"
 mkdir -p "$OUT/videos" "$OUT/junit"
 
 adb install -r apk/*.apk
+# The e2e build claims the fake host without verification (T-915); this marks it as the user's
+# choice for the app, so an opened link goes to the app and not to a chooser. Android 12 and later.
+if ! adb shell pm set-app-links-user-selection --user 0 --package com.autopilotjobs.app.e2e true 10.0.2.2; then
+  echo "note: could not pre-select the app for 10.0.2.2; the links flow may show a chooser"
+fi
 
 # The scenario each flow runs under (insights.empty unless the flow needs another).
 scenario_for() {
@@ -17,6 +22,7 @@ scenario_for() {
     insights) echo "insights.dismiss" ;;
     insights-accept) echo "insights.accept" ;;
     experience) echo "experience.verify" ;;
+    links) echo "experience.basic" ;;
     today) echo "today.answer" ;;
     copy-sheet) echo "copysheet.basic" ;;
     *) echo "${SCENARIO:-insights.empty}" ;;

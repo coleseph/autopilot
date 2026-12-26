@@ -1,6 +1,6 @@
 # ADR-0002 — Extension-first applying; cloud Auto runner off by default
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by ADR-0033 and ADR-0034
 - **Date:** 2026-12-19
 - **Deciders:** cole
 - **Source:** D-02

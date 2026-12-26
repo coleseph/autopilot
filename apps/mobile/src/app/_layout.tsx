@@ -45,6 +45,7 @@ function RootStack() {
         <Stack.Screen name="applications/[applicationId]/copy" />
         <Stack.Screen name="applications/[applicationId]/copy/[fieldId]" />
         <Stack.Screen name="interviews/[itemId]/prep" />
+        <Stack.Screen name="review/[applicationId]" />
       </Stack.Protected>
     </Stack>
   );

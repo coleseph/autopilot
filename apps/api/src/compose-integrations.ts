@@ -83,6 +83,9 @@ export function buildBilling(ctx: Ctx): BillingService {
       data,
       stripe: createStripeAdapter({ secretKey: cfg.STRIPE_SECRET_KEY ?? '' }),
       webOrigin: cfg.WEB_ORIGIN,
+      ...(cfg.STRIPE_PORTAL_CONFIG_MOBILE === undefined
+        ? {}
+        : { portalConfigMobile: cfg.STRIPE_PORTAL_CONFIG_MOBILE }),
       logger,
     },
   });

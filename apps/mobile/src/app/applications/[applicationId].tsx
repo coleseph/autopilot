@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { isApplicationId } from '@autopilot/app-client/applications';
 import { ApplicationScreen } from '../../applications/ApplicationScreen';
+import { safeRoute } from '../../shell/routes';
 
 /**
  * Application detail (T-918), web's `/applications/[applicationId]`. An id that is not a UUID never
@@ -18,7 +19,7 @@ export default function Screen() {
       applicationId={isApplicationId(applicationId) ? applicationId : null}
       onBack={back}
       onNextStep={(step, id) => {
-        router.push(step === 'review' ? `/review/${id}` : `/applications/${id}/copy`);
+        router.push(safeRoute(step === 'review' ? `/review/${id}` : `/applications/${id}/copy`));
       }}
     />
   );
