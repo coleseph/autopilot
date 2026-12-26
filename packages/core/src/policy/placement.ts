@@ -130,6 +130,27 @@ const atsName = (i: LanePolicyInputV2): string => i.ats.kind ?? '';
 /** A weak or unscored fit holds back only what the placer chose, never what the person reserved. */
 const placerDecides = (i: LanePolicyInputV2) => i.reservedBy !== 'user';
 
+/**
+ * Coverage refusals that an earlier rule turns into Manual, skip, wait, ask or a review click.
+ * `below_min_fit` is placed as a skip only when the placer reserved the application; one the
+ * person reserved stays outside their approval, so it falls to `not_in_approval`.
+ */
+const PLACED_REFUSALS: ReadonlySet<CoverRefusal> = new Set<CoverRefusal>([
+  'provenance_not_passed',
+  'duplicate',
+  'scam_flag',
+  'company_excluded',
+  'below_min_fit',
+  'daily_limit_reached',
+  'unconfirmed_risky_answer',
+  'certification_question',
+  'no_approval',
+  'withdrawn',
+]);
+
+const placedElsewhere = (i: LanePolicyInputV2, r: CoverRefusal) =>
+  PLACED_REFUSALS.has(r) && (r !== 'below_min_fit' || placerDecides(i));
+
 type Rule = (i: LanePolicyInputV2) => PlacementReason | null;
 
 /** Rules in evaluation order (design sections 1 to 4). */
@@ -305,14 +326,10 @@ const RULES: readonly Rule[] = [
           'user_choice',
         )
       : null,
+  // Any refusal no earlier rule placed, including one added to COVER_REFUSALS later, is a click:
+  // an uncovered application is never sent automatically.
   (i) =>
-    refused(
-      i,
-      'outdated_text',
-      'profile_not_covered',
-      'answer_group_not_covered',
-      'approval_unreadable',
-    )
+    !i.cover.covered && !placedElsewhere(i, i.cover.reason)
       ? reason(
           'not_in_approval',
           'click',

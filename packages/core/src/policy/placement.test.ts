@@ -64,7 +64,11 @@ describe('placeApplication (T-956)', () => {
     expect(placeApplication(with_({ ...mine, fit: { score: 20, minimum: 70 } })).outcome).toBe(
       'send',
     );
-    expect(placeApplication(with_({ ...mine, cover: not('below_min_fit') })).outcome).toBe('send');
+    // Their approval's minimum fit still binds: they can send it with one click, never automatically.
+    expect(placeApplication(with_({ ...mine, cover: not('below_min_fit') }))).toMatchObject({
+      outcome: 'click',
+      reasons: [{ code: 'not_in_approval', category: 'user_choice' }],
+    });
     expect(placeApplication(with_({ ...mine, fit: { score: null, minimum: 70 } })).outcome).toBe(
       'send',
     );
