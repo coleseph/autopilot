@@ -1297,6 +1297,14 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
     }
   });
 
+  it('T-953 AC 4: a terms review task open for 14 days raises an alarm', () => {
+    t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      AlarmName: 'autopilot-prod-terms-task-overdue',
+      MetricName: 'TermsTaskOverdue',
+      AlarmActions: Match.anyValue(),
+    });
+  });
+
   it('T-713: each paced route alarms when its spend forecast stays over 80% for 3 passes', () => {
     for (const route of ['extractRequirements', 'extractKnockouts']) {
       t.hasResourceProperties('AWS::CloudWatch::Alarm', {

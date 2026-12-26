@@ -48,7 +48,28 @@ export interface TermsTaskDraft {
   readonly openedAt: Date;
 }
 
-/** True when a task was opened; false when one for this page and kind is already open. */
+export interface OverdueTermsTask {
+  readonly url: string;
+  readonly kind: TermsTaskKind;
+  readonly openedAt: Date;
+}
+
+/** Open review tasks older than `days` days at `now`, oldest first, at most 100. */
+export async function termsWatchOverdue(
+  tx: Tx,
+  now: Date,
+  days: number,
+): Promise<OverdueTermsTask[]> {
+  const res = await tx.execute<{ url: string; kind: TermsTaskKind; opened_at: Date | string }>(
+    sql`select * from terms_watch_overdue(${now.toISOString()}::timestamptz, ${days}::integer)`,
+  );
+  return res.rows.map((r) => ({ url: r.url, kind: r.kind, openedAt: new Date(r.opened_at) }));
+}
+
+/**
+ * True when a task was opened; false when one for this page and kind is already open. A second change
+ * while a `changed` task is open moves that task's `new_hash` to the newest text and returns false.
+ */
 export async function termsWatchOpenTask(tx: Tx, t: TermsTaskDraft): Promise<boolean> {
   const entries = sql.join(
     t.entries.map((e) => sql`${e}`),
