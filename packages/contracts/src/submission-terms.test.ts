@@ -20,10 +20,10 @@ const ENTRY = {
   rereadBy: '2027-06-23',
 };
 
-describe('T-953 AC 4: LinkedIn, Indeed and Glassdoor can not be added', () => {
+describe('T-953 AC 5: LinkedIn, Indeed and Glassdoor can not be added', () => {
   const BANNED = ['linkedin', 'indeed', 'glassdoor'];
 
-  it('T-953 AC 4: none is a hiring system, however it is written', () => {
+  it('T-953 AC 5: none is a hiring system, however it is written', () => {
     for (const name of BANNED) {
       for (const v of [name, name.toUpperCase(), `${name}.com`, ` ${name}`]) {
         expect(HiringSystemSchema.safeParse(v).success, v).toBe(false);
@@ -43,7 +43,7 @@ describe('T-953 AC 4: LinkedIn, Indeed and Glassdoor can not be added', () => {
     }
   });
 
-  it('T-953 AC 4: none can be the terms URL of any system, on any host form', () => {
+  it('T-953 AC 5: none can be the terms URL of any system, on any host form', () => {
     const urls = [
       'https://www.linkedin.com/legal/user-agreement',
       'https://linkedin.com/legal',
@@ -63,7 +63,7 @@ describe('T-953 AC 4: LinkedIn, Indeed and Glassdoor can not be added', () => {
     }
   });
 
-  it('T-953 AC 4: the host check names them, and no system lists their domains', () => {
+  it('T-953 AC 5: the host check names them, and no system lists their domains', () => {
     for (const h of ['linkedin.com', 'www.indeed.com', 'glassdoor.co.in', 'a.b.glassdoor.fr']) {
       expect(isBannedTermsHost(h), h).toBe(true);
     }

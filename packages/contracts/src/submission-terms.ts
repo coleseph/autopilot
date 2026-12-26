@@ -178,6 +178,10 @@ export const TermsConfirmationSchema = z.strictObject({
     .regex(/^[a-z0-9][a-z0-9-]{0,63}$/u)
     .nullable(),
   entryHash: z.string().regex(/^[0-9a-f]{64}$/u),
+  /** Who confirmed it: the owner or a lawyer, never a build session (D1, T-953 AC 2). */
+  capacity: z.enum(['owner', 'counsel']),
+  /** The staff account that confirmed it, as part 2 stores it. */
+  confirmedBy: z.string().min(1).max(64),
   withdrawnAt: z.iso.datetime().nullable(),
 });
 export type TermsConfirmation = z.infer<typeof TermsConfirmationSchema>;

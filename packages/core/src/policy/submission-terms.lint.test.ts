@@ -1,5 +1,5 @@
 /**
- * T-953 AC 2 and AC 4: the register lint. Every entry parses; each system and employer appears
+ * T-953 AC 2 and AC 5: the register lint. Every entry parses; each system and employer appears
  * once; every auto_allowed entry has its terms URL, read date and a re-read date at most 180 days
  * on; every terms URL is on the system's own domain; the register never names LinkedIn, Indeed or
  * Glassdoor; and the version moves whenever an entry's content does (the hashes of every version
@@ -77,7 +77,7 @@ describe('T-953 AC 2: the register lint', () => {
     }
   });
 
-  it('T-953 AC 2: seeded entries were read by a session, so none can be zero click without a person', () => {
+  it('T-953 AC 3: seeded entries were read by a session, so none can be zero click without a person', () => {
     expect(TERMS_REGISTER.every((e) => e.readBy === 'session')).toBe(true);
   });
 
@@ -146,8 +146,8 @@ describe('T-953 AC 2: the register lint', () => {
   });
 });
 
-describe('T-953 AC 4: the register can not name a site that is never automated', () => {
-  it('T-953 AC 4: the system list and the host table hold none of them', () => {
+describe('T-953 AC 5: the register can not name a site that is never automated', () => {
+  it('T-953 AC 5: the system list and the host table hold none of them', () => {
     expect(JSON.stringify([HIRING_SYSTEMS, TERMS_HOSTS])).not.toMatch(
       /linkedin|indeed|glassdoor/iu,
     );

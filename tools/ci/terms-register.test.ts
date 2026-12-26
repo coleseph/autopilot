@@ -27,7 +27,7 @@ describe('terms register (T-953)', () => {
     }
   });
 
-  it('T-953 AC 4: the register module and its resolver never name LinkedIn, Indeed or Glassdoor', () => {
+  it('T-953 AC 5: the register module and its resolver never name LinkedIn, Indeed or Glassdoor', () => {
     for (const f of ['submission-terms.ts', 'submission-terms-resolve.ts']) {
       const source = readFileSync(
         new URL(`../../packages/core/src/policy/${f}`, import.meta.url),
