@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-124 tables, 1334 columns: 5 S3, 84 S2, 739 S1, 506 S0.
+125 tables, 1357 columns: 5 S3, 84 S2, 741 S1, 527 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -145,6 +145,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`send_pilot_runs`](#send_pilot_runs) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_reviews`](#send_pilot_reviews) | Platform | system | yes | S1 | T-959 | kept |
 | [`deploy_state`](#deploy_state) | Platform | system | yes | S0 | T-959 | kept |
+| [`send_route_health`](#send_route_health) | Platform | system | yes | S1 | T-959 | kept |
 
 ## 3. Columns by table
 
@@ -2483,4 +2484,36 @@ Written only by the migrate task through app_set_deployed_commit.
 | `singleton` | S0 |  |  |
 | `commit_sha` | S0 |  | the commit the running services were built from |
 | `set_at` | S0 |  |  |
+
+#### send_route_health
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+Daily send health per system and route (T-959 part 2): aggregate counts only. Append-only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `ats` | S0 |  |  |
+| `route` | S0 |  |  |
+| `ran_on` | S0 |  |  |
+| `window_start` | S0 |  |  |
+| `window_end` | S0 |  |  |
+| `n_auto` | S0 |  |  |
+| `confirmed_auto` | S0 |  |  |
+| `n_hand` | S0 |  |  |
+| `confirmed_hand` | S0 |  |  |
+| `incident` | S0 |  |  |
+| `decision` | S0 |  |  |
+| `reason` | S0 |  |  |
+| `upper_bound` | S0 |  |  |
+| `fit_auto_p25` | S0 |  |  |
+| `fit_auto_p50` | S0 |  |  |
+| `fit_auto_p75` | S0 |  |  |
+| `fit_hand_p25` | S0 |  |  |
+| `fit_hand_p50` | S0 |  |  |
+| `fit_hand_p75` | S0 |  |  |
+| `recorded_by` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `recorded_at` | S0 |  |  |
 

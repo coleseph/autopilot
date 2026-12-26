@@ -162,6 +162,17 @@ export const SYSTEM_SCOPES = {
     description: 'Read aggregate operations gauges for the dashboard',
   },
   /**
+   * Send route health (T-959 part 2, D7): reads one window of send counts per hiring system and
+   * route and records the day, through the two definer functions of migration 0109 (gate
+   * app.send_health). They return counts, fit percentiles and an incident kind, never an id or a
+   * row, and the record can only close a route.
+   */
+  send_health: {
+    subject: 'none',
+    description:
+      'Measure automatic sends against hand sends per hiring system, and close a failing one',
+  },
+  /**
    * Audit export (CO-20, TM-OBS-02): copies audit_events and staff_audit_events to the Object Lock
    * store. Reads and moves the cursor only through the app_audit_export_* SECURITY DEFINER
    * functions (gate app.audit_export); the worker never sees a user id (the functions return

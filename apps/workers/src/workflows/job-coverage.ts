@@ -26,6 +26,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runScamPass: 'discovery.scam_score',
   runMatchFanout: 'match.fanout',
   runOpsSnapshot: 'ops.metrics_snapshot',
+  runRouteHealth: 'send.route_health',
   runAuditExport: 'audit.export',
   runAuditExportReconcile: 'audit.export_reconcile',
   pollGmail: 'inbox.gmail_poll',

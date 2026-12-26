@@ -175,6 +175,10 @@ export const TABLE_OWNERS: Readonly<
     why: 'Platform: pilot evidence, platform-internal (T-959)',
   },
   send_pilot_runs: { side: 'system', why: 'Platform: pilot evidence, platform-internal (T-959)' },
+  send_route_health: {
+    side: 'system',
+    why: 'Platform: daily send health counts, platform-internal (T-959)',
+  },
   send_routes: {
     side: 'system',
     why: 'Platform: the per-system send switch, platform-internal (T-959)',
