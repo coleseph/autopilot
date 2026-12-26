@@ -3,6 +3,7 @@
  * read but never change an outcome; a worker in scope `discovery` claims across users and writes the
  * outcome columns once; account deletion removes the user's requests.
  */
+import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,7 +13,7 @@ import {
   decideCompanyPage,
   insertCompanyPage,
   listCompanyPages,
-  pendingCompanyPages,
+  claimCompanyPages,
 } from './company-pages.js';
 import {
   createTestDatabase,
@@ -74,7 +75,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-951 company page requests', () =>
   it('lets a discovery worker claim across users and write each outcome once', async () => {
     const pending = await worker.withSystemTx(
       { scope: 'discovery', reason: 'claim company pages', trace: testTraceOrigin() },
-      (tx) => pendingCompanyPages(tx, 10),
+      (tx) => claimCompanyPages(tx, 10),
     );
     expect(pending.map((r) => r.company)).toEqual(['Acme', 'Other']);
     const [first, second] = pending;
@@ -93,6 +94,32 @@ describe.skipIf(DATABASE_URL === undefined)('T-951 company page requests', () =>
     const other = await app.withUserTx(b, (tx) => listCompanyPages(tx));
     expect(other[0]).toMatchObject({ state: 'rejected', reason: 'no_jobs' });
     expect(await app.withUserTx(a, (tx) => countPendingCompanyPages(tx))).toBe(0);
+  });
+
+  it('gives the app no way to insert an outcome of its own', async () => {
+    await expect(
+      app.withUserTx(a, (tx) =>
+        tx.execute(
+          sql`INSERT INTO company_page_requests (user_id, company, url, state, decided_at) VALUES (${a}, 'Self', 'https://self.example', 'added', now())`,
+        ),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+
+  it('a discovery-scope connection can read and update across users but never insert or delete', async () => {
+    const run = (statement: ReturnType<typeof sql>) =>
+      worker.withSystemTx(
+        { scope: 'discovery', reason: 'policy check', trace: testTraceOrigin() },
+        (tx) => tx.execute(statement),
+      );
+    await expect(
+      run(
+        sql`INSERT INTO company_page_requests (user_id, company, url) VALUES (${a}, 'Z', 'https://z.example')`,
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+    const del = await run(sql`DELETE FROM company_page_requests`);
+    expect(del.rowCount ?? 0).toBe(0);
+    expect((await run(sql`SELECT 1 FROM company_page_requests`)).rows.length).toBeGreaterThan(0);
   });
 
   it('keeps a reason with a refusal and none otherwise (database check)', async () => {

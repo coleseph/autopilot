@@ -72,5 +72,5 @@ export const companyPagesCreate = defineContract({
   body: CompanyPageInput,
   response: CompanyPageRequest,
   auth: AUTH,
-  rateLimit: 'default',
+  rateLimit: 'company_pages',
 });

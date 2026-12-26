@@ -99,11 +99,23 @@ export async function insertCompanyPage(
   return toRow(row);
 }
 
-/** Oldest pending requests across users. Scope `discovery` only. */
-export async function pendingCompanyPages(tx: Tx, limit: number): Promise<CompanyPageRow[]> {
+/** A claim not finished within this long is taken again (a task that died mid-check). */
+export const COMPANY_PAGE_CLAIM_MINUTES = 10;
+
+/**
+ * Takes the oldest pending requests across users for one worker: FOR UPDATE SKIP LOCKED plus a
+ * `claimed_at` lease, so parallel crawl tasks never check the same page at once. Scope `discovery`.
+ */
+export async function claimCompanyPages(tx: Tx, limit: number): Promise<CompanyPageRow[]> {
   const r = await tx.execute<RawRow>(sql`
-    SELECT ${COLUMNS} FROM company_page_requests
-    WHERE state = 'pending' ORDER BY created_at ASC, id ASC LIMIT ${limit}`);
+    UPDATE company_page_requests SET claimed_at = now()
+    WHERE id IN (
+      SELECT id FROM company_page_requests
+      WHERE state = 'pending'
+        AND (claimed_at IS NULL OR claimed_at < now() - make_interval(mins => ${COMPANY_PAGE_CLAIM_MINUTES}))
+      ORDER BY created_at ASC, id ASC LIMIT ${limit}
+      FOR UPDATE SKIP LOCKED)
+    RETURNING ${COLUMNS}`);
   return r.rows.map(toRow);
 }
 

@@ -145,4 +145,16 @@ describe.skipIf(DATABASE_URL === undefined)('company pages checked by a worker (
     const summary = await runCompanyPages(data, boardConnectors(), runtime());
     expect(summary.checked).toBe(0);
   });
+
+  it('two tasks running at once fetch a page once: the second finds it claimed', async () => {
+    requested.length = 0;
+    const id = await ask('Twice', 'https://twice.example/careers');
+    const [a, b] = await Promise.all([
+      runCompanyPages(data, boardConnectors(), runtime()),
+      runCompanyPages(data, boardConnectors(), runtime()),
+    ]);
+    expect(a.checked + b.checked).toBe(1);
+    expect(await outcome(id)).toEqual({ state: 'added', reason: null });
+    expect(requested.filter((r) => r === 'twice.example/careers')).toHaveLength(1);
+  });
 });

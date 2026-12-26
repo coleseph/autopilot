@@ -4,16 +4,17 @@
  * a board joins the registry only after one listing call returns a job, and a page that is private,
  * forbidden, closed to crawlers or empty is reported to its user with a reason.
  *
- * Runs with the discovery tick (`discovery.crawl`). A request that stays pending for a day (the
+ * Runs as a loop of the crawl role (`companyPagesLoop` in the lane loop); several tasks may run it, so each claims its requests with a lease. A request that stays pending for a day (the
  * check keeps failing for a reason of our own) is closed as `unreachable` so the queue never blocks.
  */
 import {
   decideCompanyPage,
-  pendingCompanyPages,
+  claimCompanyPages,
   type CompanyPageRow,
   type DataAccess,
   type Tx,
 } from '@autopilot/db';
+import type { CompanyPageReason } from '@autopilot/contracts';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
 import {
   addUserBoard,
@@ -57,6 +58,27 @@ function jobCheck(registry: ConnectorRegistry, runtime: DiscoveryRuntime): Board
   };
 }
 
+type Decision =
+  | { readonly state: 'added' | 'exists' }
+  | { readonly state: 'rejected'; readonly reason: CompanyPageReason };
+
+/**
+ * Writes a request's outcome and its audit row in one transaction, as the request's owner, so both
+ * land under the user's own policies (the discovery scope has no audit grant).
+ */
+async function record(data: DataAccess, row: CompanyPageRow, decision: Decision): Promise<void> {
+  await data.withUserTx(row.userId, async (tx) => {
+    if (!(await decideCompanyPage(tx, row.id, decision))) return;
+    await writeAudit(tx, {
+      userId: row.userId,
+      actor: 'system:company_pages',
+      action: 'company_page.decided',
+      target: { type: 'company_page', id: row.id },
+      ...(decision.state === 'rejected' ? { reason: 'policy' as const } : {}),
+    });
+  });
+}
+
 async function check(
   data: DataAccess,
   registry: ConnectorRegistry,
@@ -72,22 +94,13 @@ async function check(
     },
     { userId: row.userId, company: row.company, url: row.url },
   );
-  // As the request's owner, so the outcome and its audit row land in one transaction under the
-  // user's own policies (the discovery scope has no audit grant).
-  await data.withUserTx(row.userId, async (tx) => {
-    const decision =
-      outcome.status === 'rejected'
-        ? ({ state: 'rejected', reason: outcome.reason } as const)
-        : ({ state: outcome.status } as const);
-    if (!(await decideCompanyPage(tx, row.id, decision))) return;
-    await writeAudit(tx, {
-      userId: row.userId,
-      actor: 'system:company_pages',
-      action: 'company_page.decide',
-      target: { type: 'company_page', id: row.id },
-      ...(decision.state === 'rejected' ? { reason: 'policy' as const } : {}),
-    });
-  });
+  await record(
+    data,
+    row,
+    outcome.status === 'rejected'
+      ? { state: 'rejected', reason: outcome.reason }
+      : { state: outcome.status },
+  );
   return outcome.status;
 }
 
@@ -98,7 +111,7 @@ export async function runCompanyPages(
   now: () => number = Date.now,
 ): Promise<CompanyPagesSummary> {
   const pending = await sys(data, 'claim company pages', (tx) =>
-    pendingCompanyPages(tx, COMPANY_PAGES_PER_RUN),
+    claimCompanyPages(tx, COMPANY_PAGES_PER_RUN),
   );
   const tally = { checked: 0, added: 0, exists: 0, rejected: 0 };
   for (const row of pending) {
@@ -108,9 +121,7 @@ export async function runCompanyPages(
     } catch {
       // Our own failure (database, bug), not the page's: try again next run, until it is a day old.
       if (now() - row.createdAt.getTime() > STALE_MS) {
-        await sys(data, 'close stale company page', (tx) =>
-          decideCompanyPage(tx, row.id, { state: 'rejected', reason: 'unreachable' }),
-        );
+        await record(data, row, { state: 'rejected', reason: 'unreachable' });
         tally.rejected += 1;
       }
     }

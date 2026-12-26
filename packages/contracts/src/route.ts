@@ -24,6 +24,7 @@ export type RateClass =
   | 'report'
   | 'csp'
   | 'client_events'
+  | 'company_pages'
   // T-965 D12: employer organisation creation (per user), invitations (per organisation) and
   // employer sign-in or invitation accept (per user or address).
   | 'employer_org'

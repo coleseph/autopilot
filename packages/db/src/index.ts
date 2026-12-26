@@ -197,7 +197,7 @@ export {
   decideCompanyPage,
   insertCompanyPage,
   listCompanyPages,
-  pendingCompanyPages,
+  claimCompanyPages,
   type CompanyPageRow,
 } from './company-pages.js';
 export {

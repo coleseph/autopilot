@@ -21,6 +21,7 @@ export const companyPageRequests = pgTable(
     state: text('state').notNull().default('pending'), // S1
     reason: text('reason'), // S1
     decidedAt: timestamp('decided_at', TZ), // S1
+    claimedAt: timestamp('claimed_at', TZ), // S1
     ...timestamps(),
   },
   (t) => [
