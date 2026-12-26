@@ -42,6 +42,7 @@ export const REGISTER_OUTPUTS: readonly string[] = [
   'docs/legal/subprocessors.md',
   'packages/contracts/src/ai-consent.generated.ts',
   'packages/contracts/src/send-approval.generated.ts',
+  'packages/core/src/privacy/register.generated.ts',
   'packages/llm-gateway/src/register.generated.ts',
   'packages/observability/src/classification.generated.ts',
 ];
@@ -50,7 +51,10 @@ const REGISTER_GENERATORS: readonly (readonly [string, string])[] = [
   ['python3', 'docs/security/tools/gen.py'],
   ['python3', 'packages/llm-gateway/scripts/gen_register.py'],
   ['node', 'tools/observability/gen-classification.mjs'],
+  ['python3', 'tools/privacy/gen-register.py'],
 ];
+/** Outputs a generator writes unformatted; prettier runs on them after (as `pnpm gen:privacy` does). */
+const FORMAT_AFTER: readonly string[] = ['packages/core/src/privacy/register.generated.ts'];
 export const isGenerated = (p: string): boolean =>
   p === JOURNAL || p === TRACE || p === LOCKFILE || isSnapshot(p) || REGISTER_OUTPUTS.includes(p);
 
@@ -165,6 +169,8 @@ function refreshGenerated(): void {
 function refreshRegisterOutputs(): void {
   for (const [cmd, script] of REGISTER_GENERATORS)
     if (existsSync(script)) run(cmd, cmd === 'python3' ? ['-B', script] : [script]);
+  const unformatted = FORMAT_AFTER.filter((p) => existsSync(p));
+  if (unformatted.length > 0) run('pnpm', ['exec', 'prettier', '--write', ...unformatted]);
   const present = REGISTER_OUTPUTS.filter((p) => existsSync(p));
   if (present.length > 0) git(['add', '--', ...present]);
 }

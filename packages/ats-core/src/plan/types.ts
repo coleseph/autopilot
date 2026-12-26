@@ -8,7 +8,7 @@
  * `redactPlan`, never the plan itself.
  */
 import type { PreparedAnswer, Sensitivity } from '@autopilot/core';
-import type { AtsKind } from '../form/schema.js';
+import type { FormHost } from '../form/schema.js';
 
 export type PlanValue = string | readonly string[] | number | boolean;
 
@@ -105,7 +105,8 @@ export interface PlanNeedsYou {
 
 export interface FillPlan {
   readonly version: 1;
-  readonly ats: AtsKind;
+  /** `autopilot` only for a native form (T-968). The wire schema accepts the outside systems only. */
+  readonly ats: FormHost;
   readonly ops: readonly FillOp[];
   /** Fields the user must answer before this application can be submitted. */
   readonly needsYou: readonly PlanNeedsYou[];

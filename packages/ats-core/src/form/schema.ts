@@ -11,6 +11,19 @@ export const ATS_KINDS = ['greenhouse', 'lever', 'ashby'] as const;
 export type AtsKind = (typeof ATS_KINDS)[number];
 
 /**
+ * Who hosts a form (T-968 D1): an outside hiring system, or `autopilot` for a job an employer wrote
+ * in the app (`source: 'native'`). Only schemas and plans carry it. `AtsKind` stays the three outside
+ * systems, so no adapter, runner, extension or wire plan ever accepts `autopilot` (T-968 review
+ * condition 2): a native application is delivered in the app (T-969), never filled on a page.
+ */
+export const FORM_HOSTS = [...ATS_KINDS, 'autopilot'] as const;
+export type FormHost = (typeof FORM_HOSTS)[number];
+
+/** How a schema was read: a vendor API, a DOM snapshot, or compiled from an in-app form (T-968). */
+export const FORM_SOURCES = ['api', 'dom', 'native'] as const;
+export type FormSource = (typeof FORM_SOURCES)[number];
+
+/**
  * The control family is the coarse shape both sources agree on. It is part of the signature, so
  * it must not depend on details only one source knows (an `<input type=number>` is `text`).
  */
@@ -92,11 +105,21 @@ export type FormField = z.infer<typeof FormFieldSchema>;
 export const FormSchemaSchema = z
   .object({
     version: z.literal(1),
-    ats: z.enum(ATS_KINDS),
-    source: z.enum(['api', 'dom']),
+    ats: z.enum(FORM_HOSTS),
+    source: z.enum(FORM_SOURCES),
     fields: z.array(FormFieldSchema).max(500),
   })
-  .strict();
+  .strict()
+  // A native schema is an in-app job and nothing else (T-968 D1): an adapter-read or cached schema can
+  // never claim `autopilot`, and a compiled native form can never claim an outside host.
+  .superRefine((s, ctx) => {
+    if ((s.source === 'native') !== (s.ats === 'autopilot'))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['source'],
+        message: "source 'native' goes with ats 'autopilot', and only with it",
+      });
+  });
 export type FormSchema = z.infer<typeof FormSchemaSchema>;
 
 /** A posting an adapter recognised from its URL. */

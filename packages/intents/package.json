@@ -11,6 +11,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@autopilot/ats-core": "workspace:*",
     "@autopilot/contracts": "workspace:*",
     "@autopilot/core": "workspace:*",
     "@autopilot/db": "workspace:*",
@@ -19,6 +20,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@autopilot/observability": "workspace:*"
+    "@autopilot/observability": "workspace:*",
+    "fast-check": "^5.0.1"
   }
 }

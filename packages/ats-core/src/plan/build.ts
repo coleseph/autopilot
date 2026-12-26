@@ -124,7 +124,13 @@ function opSensitivity(
   source: OpSource,
 ): OpSensitivity {
   if (field.sensitivity === 'S3' || ref?.sensitivity === 'S3') return 'S3';
-  if (ref?.sensitivity === 'S2' || source === 'composed') return 'S2';
+  // Typed text (a value, not a reference) is S2: we cannot know it is less.
+  if (
+    ref?.sensitivity === 'S2' ||
+    source === 'composed' ||
+    (ref === undefined && source === 'user_answer')
+  )
+    return 'S2';
   return 'S1';
 }
 

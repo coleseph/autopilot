@@ -125,7 +125,7 @@
   },
   "packages/intents": {
     "purpose": "Question Intent Library: taxonomy, lexicon and matcher",
-    "mayImport": ["contracts", "core", "db", "llm-gateway", "observability"]
+    "mayImport": ["ats-core", "contracts", "core", "db", "llm-gateway", "observability"]
   },
   "packages/kv": {
     "purpose": "Shared key-value store (Valkey) for auth state and rate limits, fail-closed",
