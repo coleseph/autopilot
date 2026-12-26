@@ -254,7 +254,9 @@ describe.skipIf(DATABASE_URL === undefined)(
         },
         adapters: [greenhouse],
         readFile: () => Promise.resolve(null),
-        autoAvailable: () => Promise.resolve(state.available),
+        // The live target reads the T-959 route; `auto_runner` gates loopback fixtures only.
+        autoAvailable: () => Promise.reject(new Error('a live target never reads auto_runner')),
+        sendRouteAllows: () => Promise.resolve({ allowed: state.available, passiveChecks: false }),
         autoKilled: () =>
           state.killThrows ? Promise.reject(new Error('db down')) : Promise.resolve(state.killed),
       });

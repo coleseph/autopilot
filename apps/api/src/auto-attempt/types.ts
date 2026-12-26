@@ -37,8 +37,19 @@ export interface AutoAttemptOptions {
   readonly adapters: readonly Pick<AtsAdapter, 'ats' | 'detect'>[];
   /** Reads a resume the plan attaches. Returns null for any file the user does not own. */
   readFile(userId: string, fileId: string): Promise<AttachedFile | null>;
-  /** `feature_flags.auto_runner` (off for everyone until the go-live gate passes). */
+  /**
+   * `feature_flags.auto_runner`, for loopback fixture targets only (tests and local dev, which
+   * `allowFixtureHosts` gates). A live target never reads it: see `sendRouteAllows`.
+   */
   autoAvailable(userId: string): Promise<boolean>;
+  /**
+   * T-959: whether the signed-in user of `tx` may send automatically on this hiring system by the
+   * runner route, read fresh from the database switch. Required; a throw counts as closed.
+   */
+  sendRouteAllows(
+    tx: UserTx,
+    ats: 'greenhouse' | 'lever' | 'ashby',
+  ): Promise<{ readonly allowed: boolean; readonly passiveChecks: boolean }>;
   /**
    * The global `auto.kill` switch (T-510). Required, and a throw counts as on: Auto never submits
    * when the switch cannot be read.

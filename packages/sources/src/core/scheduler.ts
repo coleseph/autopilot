@@ -64,6 +64,11 @@ export type BoardOutcome =
       /** This refresh ran the day's detail sweep bucket. */
       readonly swept: boolean;
       readonly next: Cadence;
+      /**
+       * T-950 §D3: present only when the store commits a refresh itself (`BoardStore.commit`): the
+       * postings to store, written in the same transaction as this outcome.
+       */
+      readonly write?: RefreshWrite;
     }
   | {
       /** A 304, or a 200 whose listing hash is the stored one. Nothing is stored. */
@@ -88,6 +93,25 @@ export type BoardOutcome =
 /** Outcomes the board store records; a deferred board is left as claimed. */
 export type RecordedOutcome = Exclude<BoardOutcome, { readonly status: 'deferred' }>;
 
+/** What one refresh stores (T-950 §D3): written, with its outcome, in one fenced transaction. */
+export interface RefreshWrite {
+  readonly jobs: readonly JobRecord[];
+  readonly unchanged: readonly UnchangedPosting[];
+  /**
+   * False when the connector stopped at its page cap: the postings are stored, but no job is
+   * closed on this listing (the read-whole rule).
+   */
+  readonly complete: boolean;
+}
+
+/** Keeps a claimed board's lease alive while it is refreshed (T-950 §D3). */
+export interface BoardGuard {
+  /** Aborts when the lease can no longer be renewed: another worker may own the board. */
+  readonly signal: AbortSignal;
+  /** Stops renewing. Called when the refresh ends, whatever its outcome. */
+  release(): void;
+}
+
 export interface BoardStore {
   /** Claims up to `limit` due boards so no other worker refreshes them concurrently. */
   claimDue(limit: number): Promise<readonly BoardRef[]>;
@@ -97,6 +121,16 @@ export interface BoardStore {
    * every posting is treated as new, so every detail is fetched.
    */
   listingHashes?(board: BoardRef): Promise<ReadonlyMap<string, string>>;
+  /**
+   * T-950 §D3: when present, a refresh does not call the sink. The store writes the postings and
+   * records the outcome in one transaction fenced on the board's lease, so a lost lease writes
+   * nothing. `write` is null for an outcome with no postings.
+   */
+  commit?(board: BoardRef, outcome: RecordedOutcome, write: RefreshWrite | null): Promise<void>;
+  /** T-950: starts renewing the board's lease for the length of the refresh. */
+  guard?(board: BoardRef): BoardGuard;
+  /** T-950: a deferred board gives its lease back unchanged. */
+  release?(board: BoardRef): Promise<void>;
 }
 
 /** A listed posting whose list entry is unchanged: the sink only marks it seen (T-714 §4). */
@@ -110,11 +144,14 @@ export interface JobSink {
   /**
    * Every record carries termsFlags; the sink stores them on the job row. `unchanged` postings
    * were listed too: the sink marks them seen in the same transaction, without touching content.
+   * `listing.complete` is false only for a listing cut short at a page cap (T-950): the sink
+   * stores it but closes nothing.
    */
   upsert(
     board: BoardRef,
     jobs: readonly JobRecord[],
     unchanged?: readonly UnchangedPosting[],
+    listing?: { readonly complete: boolean },
   ): Promise<void>;
 }
 
@@ -153,6 +190,25 @@ function describe(err: unknown): string {
 }
 
 export async function refreshBoard(deps: TickDeps, board: BoardRef): Promise<BoardOutcome> {
+  const guard = deps.store.guard?.(board);
+  try {
+    const signal =
+      guard === undefined
+        ? deps.signal
+        : deps.signal === undefined
+          ? guard.signal
+          : AbortSignal.any([deps.signal, guard.signal]);
+    return await refreshListed(deps, board, signal);
+  } finally {
+    guard?.release();
+  }
+}
+
+async function refreshListed(
+  deps: TickDeps,
+  board: BoardRef,
+  signal: AbortSignal | undefined,
+): Promise<BoardOutcome> {
   const connector = deps.registry.forAts(board.ats);
   if (!connector) return { status: 'unsupported' };
   const client = discoveryClient(deps.fetcher, connector.mode, deps.robots);
@@ -170,7 +226,7 @@ export async function refreshBoard(deps: TickDeps, board: BoardRef): Promise<Boa
     const listed = await connector.list(
       fullListing ? { ...board, etag: null, lastModified: null } : board,
       client,
-      deps.signal,
+      signal,
     );
     if (listed.notModified) return { status: 'not_modified', next: cadence('unchanged') };
     const hashed = listed.postings.map((posting) => ({ posting, hash: postingHash(posting) }));
@@ -209,11 +265,16 @@ export async function refreshBoard(deps: TickDeps, board: BoardRef): Promise<Boa
         });
         continue;
       }
-      const full = await connector.fetchDetail(posting, client, deps.signal);
+      const full = await connector.fetchDetail(posting, client, signal);
       details += 1;
       jobs.push(toJobRecord(connector, full, board, hash));
     }
-    await deps.sink.upsert(board, jobs, unchanged);
+    const complete = listed.complete !== false;
+    const write: RefreshWrite = { jobs, unchanged, complete };
+    if (deps.store.commit === undefined) {
+      if (complete) await deps.sink.upsert(board, jobs, unchanged);
+      else await deps.sink.upsert(board, jobs, unchanged, { complete });
+    }
     return {
       status: 'ok',
       etag: listed.etag ?? null,
@@ -225,6 +286,7 @@ export async function refreshBoard(deps: TickDeps, board: BoardRef): Promise<Boa
       details,
       swept: sweeping,
       next: cadence(changed ? 'changed' : 'unchanged'),
+      ...(deps.store.commit === undefined ? {} : { write }),
     };
   } catch (err) {
     if (err instanceof HostBudgetExhausted) return { status: 'deferred', reason: err.reason };
@@ -260,7 +322,17 @@ export async function runDiscoveryTick(deps: TickDeps, limit = 50): Promise<Tick
   const outcomes = await Promise.all(
     boards.map(async (board) => {
       const outcome = await refreshBoard(deps, board);
-      if (outcome.status !== 'deferred') await deps.store.record(board, outcome);
+      if (outcome.status === 'deferred') {
+        await deps.store.release?.(board);
+      } else if (deps.store.commit !== undefined) {
+        await deps.store.commit(
+          board,
+          outcome,
+          outcome.status === 'ok' ? (outcome.write ?? null) : null,
+        );
+      } else {
+        await deps.store.record(board, outcome);
+      }
       return outcome;
     }),
   );

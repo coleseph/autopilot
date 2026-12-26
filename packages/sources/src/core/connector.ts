@@ -53,6 +53,13 @@ export interface RawPosting {
 export interface ListResult {
   readonly notModified: boolean;
   readonly postings: readonly RawPosting[];
+  /**
+   * T-950 §D3, read whole: absent or true means `postings` is every posting on the board. A
+   * connector that pages sets it false when it stopped at its page cap with more still to read.
+   * Such a listing is stored, but no job is closed on it. A page that fails partway is never a
+   * short listing: `list()` throws and the refresh fails.
+   */
+  readonly complete?: boolean;
   readonly etag?: string;
   readonly lastModified?: string;
 }
