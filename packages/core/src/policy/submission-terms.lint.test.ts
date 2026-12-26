@@ -19,9 +19,12 @@ import snapshotFile from './submission-terms.hashes.json';
 import {
   TERMS_REGISTER,
   TERMS_REGISTER_VERSION,
+  canonicalTermsJson,
   entryContentHash,
-  entryKey,
 } from './submission-terms.js';
+
+const entryKey = (e: Pick<TermsEntry, 'system' | 'employer'>): string =>
+  e.employer === undefined ? e.system : `${e.system}/${e.employer}`;
 
 const SNAPSHOT: Record<string, Record<string, string>> = snapshotFile;
 
@@ -122,6 +125,18 @@ describe('T-953 AC 2: the register lint', () => {
     expect(SNAPSHOT[TERMS_REGISTER_VERSION]).toEqual(current);
     const versions = Object.keys(SNAPSHOT);
     expect(versions).toEqual(versions.map((_, i) => `terms-v${String(i + 1)}`));
+  });
+
+  it('T-953 AC 2: the hash text sorts keys, keeps arrays in order and drops undefined', () => {
+    expect(canonicalTermsJson({ b: 1, a: [{ d: undefined, c: null }, 'x'], e: 'y' })).toBe(
+      '{"a":[{"c":null},"x"],"b":1,"e":"y"}',
+    );
+    expect(canonicalTermsJson(null)).toBe('null');
+    expect(canonicalTermsJson([])).toBe('[]');
+    const reordered = Object.fromEntries(Object.entries(GOOD).reverse()) as TermsEntry;
+    expect(entryContentHash(reordered)).toBe(entryContentHash(GOOD));
+    expect(entryContentHash({ ...GOOD, employer: undefined })).toBe(entryContentHash(GOOD));
+    expect(entryContentHash({ ...GOOD, employer: 'acme' })).not.toBe(entryContentHash(GOOD));
   });
 
   it('T-953 AC 2: a changed entry changes its hash, and notes do not', () => {

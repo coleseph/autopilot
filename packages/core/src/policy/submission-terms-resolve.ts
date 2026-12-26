@@ -58,38 +58,29 @@ function decide(entry: TermsEntry, input: TermsResolveInput, employer: string | 
   return { mode: 'auto_allowed', reason: 'terms_allow', entryHash };
 }
 
-/** The entry (if any) for a system, or for one employer's board on it, from untrusted rows. */
-function lookup(
-  rows: readonly unknown[],
-  system: string,
-  employer: string | null,
-): { kind: 'none' } | { kind: 'entry'; entry: TermsEntry } | { kind: 'bad'; manual: boolean } {
-  const match = (r: unknown): boolean => {
-    if (r === null || typeof r !== 'object') return false;
-    const o = r as Record<string, unknown>;
-    return (
-      o.system === system &&
-      (employer === null ? o.employer === undefined : o.employer === employer)
-    );
-  };
-  const hit = rows.find(match);
-  if (hit === undefined) return { kind: 'none' };
-  const parsed = TermsEntrySchema.safeParse(hit);
-  if (parsed.success) return { kind: 'entry', entry: parsed.data };
-  const verdict = (hit as Record<string, unknown>).verdict;
-  return { kind: 'bad', manual: verdict === 'manual' };
-}
+/** One field of an untrusted row; null and undefined rows have none, and nothing here throws on them. */
+const field = (row: unknown, key: string): unknown =>
+  (row as Record<string, unknown> | null | undefined)?.[key];
 
-/** The decision for one entry; null when there is no entry (an employer with none adds no limit). */
+/** Is this untrusted row the one for a system (and employer board, or none)? */
+const isRowFor = (row: unknown, system: unknown, employer: string | null): boolean =>
+  field(row, 'system') === system &&
+  (employer === null ? field(row, 'employer') === undefined : field(row, 'employer') === employer);
+
+/**
+ * The decision for one system's, or one employer board's, entry; null when there is none (an employer
+ * with no entry adds no limit). A row that does not parse is one click, or manual if it says so.
+ */
 function decideFor(
   rows: readonly unknown[],
   input: TermsResolveInput,
   employer: string | null,
 ): Decision | null {
-  const found = lookup(rows, input.system, employer);
-  if (found.kind === 'none') return null;
-  if (found.kind === 'bad') return found.manual ? MANUAL : UNREAD;
-  return decide(found.entry, input, employer);
+  const hit = rows.find((r) => isRowFor(r, input.system, employer));
+  if (hit === undefined) return null;
+  const parsed = TermsEntrySchema.safeParse(hit);
+  if (!parsed.success) return field(hit, 'verdict') === 'manual' ? MANUAL : UNREAD;
+  return decide(parsed.data, input, employer);
 }
 
 const moreRestrictive = (a: Decision, b: Decision): Decision =>
@@ -97,44 +88,36 @@ const moreRestrictive = (a: Decision, b: Decision): Decision =>
 
 /**
  * When the input as a whole is unusable, a manual entry for the named system or employer must still
- * hold. Reads the raw value defensively and never throws.
+ * hold. Reads the raw value defensively; a value that throws on access counts as no manual entry.
  */
 function manualFloor(raw: unknown): boolean {
-  try {
-    const r = raw as { system?: unknown; employer?: unknown; register?: { entries?: unknown } };
-    const rows = r.register?.entries;
-    if (!Array.isArray(rows) || typeof r.system !== 'string') return false;
-    const employer = typeof r.employer === 'string' ? r.employer : null;
-    const isManual = (e: string | null): boolean =>
-      (rows as unknown[]).some((row) => {
-        const o = row as Record<string, unknown> | null;
-        return (
-          o !== null &&
-          typeof o === 'object' &&
-          o.system === r.system &&
-          (e === null ? o.employer === undefined : o.employer === e) &&
-          o.verdict === 'manual'
-        );
-      });
-    return isManual(null) || (employer !== null && isManual(employer));
-  } catch {
-    return false;
-  }
+  // A value that is not a list, or a system that is not a string, throws or matches nothing here.
+  const rows = field(field(raw, 'register'), 'entries') as unknown[];
+  const system = field(raw, 'system');
+  const employer = field(raw, 'employer') as string | null;
+  const isManual = (e: string | null): boolean =>
+    rows.some((r) => isRowFor(r, system, e) && field(r, 'verdict') === 'manual');
+  return isManual(null) || isManual(employer);
 }
 
 export function resolveSubmissionTerms(raw: unknown): TermsResolution {
   try {
-    const parsed = TermsResolveInputSchema.safeParse(raw);
-    if (!parsed.success) {
-      return { ...(manualFloor(raw) ? MANUAL : UNREAD), registerVersion: TERMS_REGISTER_VERSION };
-    }
-    const input = parsed.data;
+    const input = TermsResolveInputSchema.parse(raw);
     const rows = input.register.entries;
     const system = decideFor(rows, input, null) ?? UNREAD;
-    const employer = input.employer === null ? null : decideFor(rows, input, input.employer);
-    const result = employer === null ? system : moreRestrictive(system, employer);
+    const result = moreRestrictive(system, decideFor(rows, input, input.employer) ?? system);
     return { ...result, registerVersion: input.register.version };
   } catch {
-    return { ...(manualFloor(raw) ? MANUAL : UNREAD), registerVersion: TERMS_REGISTER_VERSION };
+    return unusable(raw);
   }
+}
+
+function unusable(raw: unknown): TermsResolution {
+  let manual = false;
+  try {
+    manual = manualFloor(raw);
+  } catch {
+    // A value that throws when read has no manual entry we can find.
+  }
+  return { ...(manual ? MANUAL : UNREAD), registerVersion: TERMS_REGISTER_VERSION };
 }

@@ -22,53 +22,46 @@ export function sha256Hex(text: string): string {
   const buf = new Uint8Array(total);
   buf.set(data);
   buf[data.length] = 0x80;
+  // The length in bits, as two words; setUint32 wraps, so the low word needs no mask.
   const view = new DataView(buf.buffer);
-  view.setUint32(total - 8, Math.floor((data.length * 8) / 0x1_0000_0000));
-  view.setUint32(total - 4, (data.length * 8) >>> 0);
+  view.setUint32(total - 8, data.length / 0x2000_0000);
+  view.setUint32(total - 4, data.length * 8);
 
   const h = new Uint32Array([
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
   ]);
   const w = new Uint32Array(64);
-  for (let off = 0; off < total; off += 64) {
-    for (let i = 0; i < 16; i += 1) w[i] = view.getUint32(off + i * 4);
-    for (let i = 16; i < 64; i += 1) {
-      const a = at(w, i - 15);
-      const b = at(w, i - 2);
-      const s0 = rotr(a, 7) ^ rotr(a, 18) ^ (a >>> 3);
-      const s1 = rotr(b, 17) ^ rotr(b, 19) ^ (b >>> 10);
-      w[i] = (at(w, i - 16) + s0 + at(w, i - 7) + s1) >>> 0;
+  // s holds a..h; storing into a Uint32Array wraps every sum to 32 bits.
+  const s = new Uint32Array(8);
+  for (let off = 0; off !== total; off += 64) {
+    for (let i = 0; i !== 16; i += 1) w[i] = view.getUint32(off + i * 4);
+    for (let i = 16; i !== 64; i += 1) {
+      const x = at(w, i - 15);
+      const y = at(w, i - 2);
+      w[i] =
+        at(w, i - 16) +
+        (rotr(x, 7) ^ rotr(x, 18) ^ (x >>> 3)) +
+        at(w, i - 7) +
+        (rotr(y, 17) ^ rotr(y, 19) ^ (y >>> 10));
     }
-    let [a, b, c, d, e, f, g, hh] = h as unknown as [
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ];
-    for (let i = 0; i < 64; i += 1) {
+    s.set(h);
+    for (let i = 0; i !== 64; i += 1) {
+      const e = at(s, 4);
       const t1 =
-        (hh +
-          (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) +
-          ((e & f) ^ (~e & g)) +
-          at(K, i) +
-          at(w, i)) >>>
-        0;
-      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
-      hh = g;
-      g = f;
-      f = e;
-      e = (d + t1) >>> 0;
-      d = c;
-      c = b;
-      b = a;
-      a = (t1 + t2) >>> 0;
+        at(s, 7) +
+        (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) +
+        ((e & at(s, 5)) ^ (~e & at(s, 6))) +
+        at(K, i) +
+        at(w, i);
+      const a = at(s, 0);
+      const t2 =
+        (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) +
+        ((a & at(s, 1)) ^ (a & at(s, 2)) ^ (at(s, 1) & at(s, 2)));
+      s.copyWithin(1, 0, 7);
+      s[4] = at(s, 4) + t1;
+      s[0] = t1 + t2;
     }
-    const next = [a, b, c, d, e, f, g, hh];
-    for (let i = 0; i < 8; i += 1) h[i] = (at(h, i) + (next[i] ?? 0)) >>> 0;
+    h.set(h.map((x, i) => x + at(s, i)));
   }
   return Array.from(h, (x) => x.toString(16).padStart(8, '0')).join('');
 }

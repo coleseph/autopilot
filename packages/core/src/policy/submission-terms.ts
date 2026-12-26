@@ -43,56 +43,48 @@ export const TERMS_REGISTER: readonly TermsEntry[] = [
     reason: 'terms_allow',
     termsUrl: 'https://my.greenhouse.io/users/agreement',
     conditions: ['no_candidate_login'],
-    notes:
-      'The MyGreenhouse agreement bans automated means for people using that account; nothing found for applying without one.',
   }),
   seed({
     system: 'lever',
     verdict: 'auto_allowed',
     reason: 'terms_allow',
     termsUrl: 'https://www.lever.co/legal/terms-of-service',
-    notes: 'Covers employer customers; no automation clause found.',
   }),
   seed({
     system: 'ashby',
     verdict: 'auto_allowed',
     reason: 'terms_allow',
     termsUrl: 'https://www.ashbyhq.com/terms',
-    notes: 'Binds employer customers; no candidate terms found.',
   }),
   seed({
     system: 'smartrecruiters',
     verdict: 'one_click',
     reason: 'terms_need_counsel',
     termsUrl: 'https://www.smartrecruiters.com/legal/terms-of-use/',
-    notes: 'Bans automatic access to other users’ data; nothing on sending your own application.',
   }),
   seed({
     system: 'workable',
     verdict: 'one_click',
     reason: 'terms_need_counsel',
     termsUrl: 'https://jobs.workable.com/terms',
-    notes: 'Bans putting "any form of software or scripts onto the Website".',
   }),
   seed({
     system: 'workday',
     verdict: 'one_click',
     reason: 'terms_bar_automation',
     termsUrl: 'https://workday.com/en-us/legal/site-terms.html',
-    notes:
-      'Bans apps that interact with its sites without consent, where they apply; needs an account.',
   }),
 ];
 
 /** JSON with sorted keys, so the same entry always has the same text. `undefined` is dropped. */
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+export function canonicalTermsJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalTermsJson).join(',')}]`;
   if (value !== null && typeof value === 'object') {
     const obj = value as Record<string, unknown>;
     const parts = Object.keys(obj)
       .filter((k) => obj[k] !== undefined)
       .sort()
-      .map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`);
+      .map((k) => `${JSON.stringify(k)}:${canonicalTermsJson(obj[k])}`);
     return `{${parts.join(',')}}`;
   }
   return JSON.stringify(value);
@@ -102,9 +94,5 @@ function canonicalJson(value: unknown): string {
 export function entryContentHash(entry: TermsEntry): string {
   const content: Record<string, unknown> = { ...entry };
   delete content.notes;
-  return sha256Hex(canonicalJson(content));
+  return sha256Hex(canonicalTermsJson(content));
 }
-
-/** `system` or `system/employer`: how the lint and the snapshot name an entry. */
-export const entryKey = (e: Pick<TermsEntry, 'system' | 'employer'>): string =>
-  e.employer === undefined ? e.system : `${e.system}/${e.employer}`;
