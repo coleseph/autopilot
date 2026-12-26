@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-123 tables, 1325 columns: 5 S3, 85 S2, 760 S1, 475 S0.
+124 tables, 1334 columns: 5 S3, 84 S2, 739 S1, 506 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -126,6 +126,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`staff_security_keys`](#staff_security_keys) | Platform | system | no | S2 | T-512 | employment + 1 year |
 | [`staff_enrolments`](#staff_enrolments) | Platform | system | no | S2 | T-512 | 30 days after expiry |
 | [`staff_audit_events`](#staff_audit_events) | Platform | system | no | S1 | T-512 | 3 years |
+| [`submission_terms_confirmations`](#submission_terms_confirmations) | Platform | system | no | S1 | T-953 | kept (proof of what allowed a send) |
+| [`terms_page_snapshots`](#terms_page_snapshots) | Platform | system | no | S0 | T-953 | newest 12 per page |
+| [`terms_review_tasks`](#terms_review_tasks) | Platform | system | no | S1 | T-953 | kept |
 | [`user_audit_salts`](#user_audit_salts) | Platform | system | no | S2 | T-112 | deleted with the user (cascade) |
 | [`audit_export_cursor`](#audit_export_cursor) | Platform | system | no | S0 | T-112 | kept |
 | [`audit_export_days`](#audit_export_days) | Platform | system | no | S0 | T-112 | kept |
@@ -142,8 +145,6 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`send_pilot_runs`](#send_pilot_runs) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_reviews`](#send_pilot_reviews) | Platform | system | yes | S1 | T-959 | kept |
 | [`deploy_state`](#deploy_state) | Platform | system | yes | S0 | T-959 | kept |
-| [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
-| [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
 
 ## 3. Columns by table
 
@@ -2110,6 +2111,7 @@ Owner **system** · RLS **no** · item T-512 · retention: employment + 1 year
 | `role` | S0 |  |  |
 | `disabled_at` | S0 |  |  |
 | `session_epoch` | S0 |  | raised to end every session of the member |
+| `terms_confirmer` | S0 |  | T-953: may confirm what a site's terms allow; only an admin sets it |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -2156,6 +2158,65 @@ Owner **system** · RLS **no** · item T-512 · retention: 3 years
 | `action` | S0 |  |  |
 | `detail` | S1 |  | closed-list reasons and hashed identifiers only |
 | `trace_id` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### submission_terms_confirmations
+
+Owner **system** · RLS **no** · item T-953 · retention: kept (proof of what allowed a send)
+
+T-953 D4. Written only by staff_terms_confirm for a staff member who holds terms_confirmer; no migration, seed or fixture inserts a row. Read by the API and workers only through terms_active_confirmations().
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `system` | S0 |  | hiring system, closed list |
+| `employer` | S0 |  | board token or null |
+| `entry_hash` | S0 |  | sha256 of the register entry that was confirmed |
+| `register_version` | S0 |  |  |
+| `capacity` | S0 |  | owner \| counsel |
+| `confirmed_by` | S0 |  | staff id taken from the staff session, never from a request body |
+| `evidence` | S1 |  | a sentence or a counsel memo reference, at most 500 characters; no personal data |
+| `withdrawn_at` | S0 |  |  |
+| `withdrawn_by` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### terms_page_snapshots
+
+Owner **system** · RLS **no** · item T-953 · retention: newest 12 per page
+
+T-953 D5. The weekly watcher's fetches of public terms pages. No personal data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `url` | S0 |  | a register terms URL |
+| `http_status` | S0 |  |  |
+| `text_hash` | S0 |  | sha256 of the normalised page text |
+| `normalised_text` | S0 |  | public terms text, capped at 256 KB |
+| `fetched_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### terms_review_tasks
+
+Owner **system** · RLS **no** · item T-953 · retention: kept
+
+T-953 D5. A reason for a person to re-read a terms page. Only staff close one; the watcher never changes an entry or a confirmation.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `url` | S0 |  |  |
+| `kind` | S0 |  | changed \| unreachable \| reread_due |
+| `entries` | S0 |  | register entries the page belongs to |
+| `old_hash` | S0 |  |  |
+| `new_hash` | S0 |  |  |
+| `opened_at` | S0 |  |  |
+| `closed_at` | S0 |  |  |
+| `closed_by` | S0 |  | staff id |
+| `note` | S1 |  | why the task was closed, at most 500 characters |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -2422,48 +2483,4 @@ Written only by the migrate task through app_set_deployed_commit.
 | `singleton` | S0 |  |  |
 | `commit_sha` | S0 |  | the commit the running services were built from |
 | `set_at` | S0 |  |  |
-
-### Employer
-
-#### employer_domain_claims
-
-Owner **system** · RLS **yes** · item T-966 · retention: until the organisation is removed
-
-One organisation's claim on one domain. A partial unique index allows one verified claim per domain. Written by the verifier role (D7).
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S1 |  |  |
-| `org_id` | S1 |  |  |
-| `domain` | S1 |  | registrable domain, lower case, A-labels; a company's own domain, not personal data |
-| `method` | S1 |  | dns \| file |
-| `token_hash` | S2 |  | SHA-256 of a 32-byte random claim token shown once; never readable by the employer role |
-| `status` | S1 |  | pending \| review \| verified \| rejected \| disputed \| lapsed \| expired |
-| `flags` | S1 |  | free_mail, look_alike, new_domain, no_business_record, already_claimed |
-| `evidence` | S1 |  | booleans and outcome codes only; no e-mail address and no DNS response |
-| `fail_count` | S1 |  |  |
-| `last_checked_at` | S1 |  |  |
-| `verified_at` | S1 |  |  |
-| `expires_at` | S1 |  |  |
-| `created_at` | S1 |  |  |
-| `updated_at` | S1 |  |  |
-
-#### employer_verification_disputes
-
-Owner **system** · RLS **yes** · item T-966 · retention: until the organisation is removed
-
-Staff-only. The employer role holds no privilege on it; opened when a second organisation claims a verified domain.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S1 |  |  |
-| `domain` | S1 |  |  |
-| `holder_org_id` | S1 |  |  |
-| `claimant_org_id` | S1 |  |  |
-| `status` | S1 |  | open \| resolved |
-| `resolved_by` | S1 |  | a staff user id; no foreign key, staff is the system side |
-| `reason` | S1 |  | a code from a closed list |
-| `resolved_at` | S1 |  |  |
-| `created_at` | S1 |  |  |
-| `updated_at` | S1 |  |  |
 

@@ -148,8 +148,57 @@ const DescribeTasks = z.object({
 });
 const LogEvents = z.object({ events: z.array(z.object({ message: z.string() })) });
 
-/** Runs the migrate task once and requires exit code 0 (AC 3). Returns the log lines it printed. */
-export async function runMigrate(input: DeployInput): Promise<string[]> {
+const FULL_COMMIT = /^[0-9a-f]{40}$/u;
+
+/**
+ * T-959: the migrate task records the commit this deploy runs, so a pilot review counts only for
+ * the build it read. The commit is public, not a secret, so a RunTask override is fine. A short
+ * commit is not passed: the task then clears the record and no route can widen (fails closed).
+ */
+export function commitOverride(commit: string): string[] {
+  if (!FULL_COMMIT.test(commit)) return [];
+  const environment = [{ name: 'DEPLOY_COMMIT_SHA', value: commit }];
+  return [
+    '--overrides',
+    JSON.stringify({ containerOverrides: [{ name: 'migrate', environment }] }),
+  ];
+}
+
+/** The RunTask call for the migrate task, with the deployed commit passed in (T-959). */
+function runTaskArgs(
+  input: DeployInput,
+  cluster: string,
+  network: { subnets: string; sg: string },
+  recordCommit: boolean,
+): string[] {
+  const { subnets, sg } = network;
+  return [
+    'ecs',
+    'run-task',
+    '--cluster',
+    cluster,
+    '--task-definition',
+    migrateFamily(input.env),
+    '--launch-type',
+    'FARGATE',
+    '--count',
+    '1',
+    '--started-by',
+    `deploy-${input.commit.slice(0, 7)}`,
+    '--network-configuration',
+    `awsvpcConfiguration={subnets=[${subnets}],securityGroups=[${sg}],assignPublicIp=DISABLED}`,
+    ...(recordCommit ? commitOverride(input.commit) : []),
+    '--output',
+    'json',
+  ];
+}
+
+/**
+ * Runs the migrate task once and requires exit code 0 (AC 3). Returns the log lines it printed.
+ * With recordCommit false it passes no DEPLOY_COMMIT_SHA, so the task clears the deployed commit
+ * (T-959); the schema is already migrated then, so nothing else changes.
+ */
+export async function runMigrate(input: DeployInput, recordCommit = true): Promise<string[]> {
   const outputs = await platformOutputs(input);
   const subnets = outputs['PrivateSubnetIds'];
   const sg = outputs['MigrateSecurityGroupId'];
@@ -161,24 +210,12 @@ export async function runMigrate(input: DeployInput): Promise<string[]> {
   const cluster = clusterName(input.env);
   const started = RunTask.parse(
     JSON.parse(
-      await must(input, 'migrate: run task', 'aws', [
-        'ecs',
-        'run-task',
-        '--cluster',
-        cluster,
-        '--task-definition',
-        migrateFamily(input.env),
-        '--launch-type',
-        'FARGATE',
-        '--count',
-        '1',
-        '--started-by',
-        `deploy-${input.commit.slice(0, 7)}`,
-        '--network-configuration',
-        `awsvpcConfiguration={subnets=[${subnets}],securityGroups=[${sg}],assignPublicIp=DISABLED}`,
-        '--output',
-        'json',
-      ]),
+      await must(
+        input,
+        'migrate: run task',
+        'aws',
+        runTaskArgs(input, cluster, { subnets, sg }, recordCommit),
+      ),
     ),
   );
   const taskArn = started.tasks[0]?.taskArn;
@@ -272,10 +309,8 @@ export async function deploy(input: DeployInput): Promise<void> {
     await cdkDeploy(input, servicesStackName(env), images);
   } catch (err) {
     // CloudFormation already rolled the failed update back (circuit breaker); nothing to redo.
-    throw new DeployError(
-      'services',
-      `${err instanceof Error ? err.message : 'deploy failed'} (rolled back by CloudFormation)`,
-    );
+    const why = `${err instanceof Error ? err.message : 'deploy failed'} (rolled back by CloudFormation)`;
+    throw new DeployError('services', await clearDeployedCommit(input, why));
   }
   steps('smoke test');
   const origins = {
@@ -294,10 +329,8 @@ export async function deploy(input: DeployInput): Promise<void> {
       ...previous.images,
       runner: previous.images.runner ?? images.runner,
     });
-    throw new DeployError(
-      'smoke',
-      `failed; services rolled back to ${previous.commit.slice(0, 7)}`,
-    );
+    const why = `failed; services rolled back to ${previous.commit.slice(0, 7)}`;
+    throw new DeployError('smoke', await clearDeployedCommit(input, why));
   }
   const record: LastGood = {
     images,
@@ -318,6 +351,22 @@ export async function deploy(input: DeployInput): Promise<void> {
   steps(`done: ${input.commit.slice(0, 7)} is the last good release`);
 }
 
+/**
+ * T-959: after the services stack moves back (CloudFormation rollback or smoke rollback), the
+ * deployed-commit record would still name this commit while the previous build runs, and a pilot
+ * review of this commit could then widen a route. Clear it (fails closed) and say if that failed.
+ */
+async function clearDeployedCommit(input: DeployInput, why: string): Promise<string> {
+  input.log(`[${input.env}] clearing the deployed commit: the services are not on this build`);
+  try {
+    await runMigrate(input, false);
+    return `${why}; deployed commit cleared`;
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'unknown error';
+    return `${why}; clearing the deployed commit ALSO FAILED (${reason}), so it still names ${input.commit.slice(0, 7)}: clear it before any pilot review`;
+  }
+}
+
 /** The planned steps, printed instead of run when DEPLOY_DRY_RUN=1 (CI checks the sequence). */
 export function plan(env: DeployEnv, domain: string): string[] {
   return [
@@ -327,6 +376,7 @@ export function plan(env: DeployEnv, domain: string): string[] {
     `cdk deploy ${servicesStackName(env)} --exclusively -c images=<digests>`,
     `smoke https://api.${domain}/readyz, https://app.${domain}/login, https://app.${domain}/readyz`,
     `on smoke failure: cdk deploy ${servicesStackName(env)} with the last good digests, then fail`,
+    `after any services rollback: ecs run-task ${migrateFamily(env)} without DEPLOY_COMMIT_SHA (clears the deployed commit)`,
     `write ${lastGoodName(env)}`,
   ];
 }
