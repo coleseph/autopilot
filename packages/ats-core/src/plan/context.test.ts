@@ -282,3 +282,22 @@ describe('T-410: an answer typed on the needs-you screen fills the form', () => 
     });
   });
 });
+
+describe('T-956 AC 4: a saved answer to the same question fills like typed text', () => {
+  it('a question_answer row is a user_answer value, S2', () => {
+    const ctx = fillContextFromAnswers(
+      schema,
+      [row({ fieldSignature: 'gh:source', source: 'question_answer', value: 'Green' })],
+      { mappings: new Map(), refs: new Map(), files: new Map() },
+    );
+    expect(ctx.answers.get('gh:source')?.prepared).toEqual({
+      kind: 'value',
+      value: 'Green',
+      source: 'user_answer',
+      factIds: [],
+    });
+    expect(buildFillPlan(schema, ctx).ops).toEqual([
+      expect.objectContaining({ signature: 'gh:source', sensitivity: 'S2', value: 'Green' }),
+    ]);
+  });
+});

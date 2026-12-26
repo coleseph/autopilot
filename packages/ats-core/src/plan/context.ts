@@ -67,6 +67,9 @@ const STORED_SOURCES: readonly StoredSource[] = [
   'pack',
 ];
 
+/** Stored rows that carry the person's own typed text instead of a reference. */
+const TYPED_SOURCES: ReadonlySet<string> = new Set(['needs_you', 'question_answer']);
+
 function storedSource(s: string | null): StoredSource {
   return STORED_SOURCES.find((x) => x === s) ?? 'user_answer';
 }
@@ -75,7 +78,8 @@ function prepared(a: ReadyAnswerLike): FieldAnswer['prepared'] {
   switch (a.decision) {
     case 'stored':
       // T-410: an answer typed on the needs-you screen is stored as text, with no reference.
-      if (a.answerRef === null && a.value !== null && a.source === 'needs_you')
+      // T-956: so is the person's saved answer to the same question (intents savedAnswerFor).
+      if (a.answerRef === null && a.value !== null && TYPED_SOURCES.has(a.source ?? ''))
         return { kind: 'value', value: a.value, source: 'user_answer', factIds: [] };
       if (a.answerRef === null) return { kind: 'needs_you', reason: 'ref_missing' };
       return { kind: 'ref', ref: a.answerRef, source: storedSource(a.source) };
