@@ -18,6 +18,7 @@ import {
   sweepBucketOf,
   type ListingChange,
 } from './cadence.js';
+import { CrawlChallengeError } from './challenge.js';
 import type { Fetcher } from './fetcher.js';
 import {
   HostBudgetExhausted,
@@ -27,10 +28,12 @@ import {
 import {
   discoveryClient,
   toJobRecord,
+  RobotsDisallowed,
   type BoardRef,
   type ConnectorRegistry,
   type JobRecord,
 } from './connector.js';
+import { laneOf } from './lanes.js';
 import type { RobotsCache } from './robots.js';
 
 export const BOARD_REFRESH_MS = 60 * 60 * 1000;
@@ -81,6 +84,17 @@ export type BoardOutcome =
   | { readonly status: 'unsupported' }
   | { readonly status: 'failed'; readonly error: string }
   /**
+   * T-950 §D5: a bot check or a robots.txt refusal. The board pauses until a review (the store
+   * decides the length, doubling per pause); `hostWide` also holds the host, because one careers
+   * page behind a check usually means the whole site is, or the refused path is the site root.
+   * Nothing is retried, with other headers or otherwise.
+   */
+  | {
+      readonly status: 'paused';
+      readonly reason: 'robots_disallowed' | 'bot_check';
+      readonly hostWide: boolean;
+    }
+  /**
    * T-714: the shared host budget refused (hourly cap, a long pause, or the store is down). The
    * board is not recorded: it stays claimed and comes due again after one interval, with its
    * health and failure count untouched.
@@ -88,6 +102,8 @@ export type BoardOutcome =
   | {
       readonly status: 'deferred';
       readonly reason: 'hourly_cap' | 'paused' | 'budget_unavailable';
+      /** T-950 §D4: when the host is open again, epoch ms; absent when the budget is down. */
+      readonly retryAtMs?: number;
     };
 
 /** Outcomes the board store records; a deferred board is left as claimed. */
@@ -129,8 +145,15 @@ export interface BoardStore {
   commit?(board: BoardRef, outcome: RecordedOutcome, write: RefreshWrite | null): Promise<void>;
   /** T-950: starts renewing the board's lease for the length of the refresh. */
   guard?(board: BoardRef): BoardGuard;
-  /** T-950: a deferred board gives its lease back unchanged. */
-  release?(board: BoardRef): Promise<void>;
+  /**
+   * T-950: a deferred board gives its lease back. With `retryAtMs` (the host budget said when the
+   * host is open again) the board comes due then and the host is held until then (§D4), so no
+   * lane claims and releases the host's other boards in a loop. Otherwise it is released unchanged.
+   */
+  release?(
+    board: BoardRef,
+    deferral?: { readonly retryAtMs: number; readonly reason: 'hourly_cap' | 'paused' },
+  ): Promise<void>;
 }
 
 /** A listed posting whose list entry is unchanged: the sink only marks it seen (T-714 §4). */
@@ -175,6 +198,8 @@ export interface TickSummary {
   readonly failed: number;
   readonly unsupported: number;
   readonly deferred: number;
+  /** T-950 §D5: boards a bot check or a robots.txt refusal paused. */
+  readonly paused: number;
   readonly jobs: number;
   /** True when the shared budget did not answer: nothing was claimed or fetched (fail closed). */
   readonly budgetUnavailable: boolean;
@@ -289,7 +314,19 @@ async function refreshListed(
       ...(deps.store.commit === undefined ? {} : { write }),
     };
   } catch (err) {
-    if (err instanceof HostBudgetExhausted) return { status: 'deferred', reason: err.reason };
+    if (err instanceof HostBudgetExhausted) {
+      return { status: 'deferred', reason: err.reason, retryAtMs: err.retryAtMs };
+    }
+    if (err instanceof CrawlChallengeError) {
+      return {
+        status: 'paused',
+        reason: 'bot_check',
+        hostWide: laneOf(board.ats) !== 'ats_feed',
+      };
+    }
+    if (err instanceof RobotsDisallowed) {
+      return { status: 'paused', reason: 'robots_disallowed', hostWide: err.path === '/' };
+    }
     if (err instanceof HostBudgetUnavailable) {
       return { status: 'deferred', reason: 'budget_unavailable' };
     }
@@ -304,6 +341,7 @@ const EMPTY_SUMMARY: TickSummary = {
   failed: 0,
   unsupported: 0,
   deferred: 0,
+  paused: 0,
   jobs: 0,
   budgetUnavailable: false,
 };
@@ -323,7 +361,13 @@ export async function runDiscoveryTick(deps: TickDeps, limit = 50): Promise<Tick
     boards.map(async (board) => {
       const outcome = await refreshBoard(deps, board);
       if (outcome.status === 'deferred') {
-        await deps.store.release?.(board);
+        const { retryAtMs, reason } = outcome;
+        await deps.store.release?.(
+          board,
+          retryAtMs === undefined || reason === 'budget_unavailable'
+            ? undefined
+            : { retryAtMs, reason },
+        );
       } else if (deps.store.commit !== undefined) {
         await deps.store.commit(
           board,
@@ -344,6 +388,7 @@ export async function runDiscoveryTick(deps: TickDeps, limit = 50): Promise<Tick
     failed: count('failed'),
     unsupported: count('unsupported'),
     deferred: count('deferred'),
+    paused: count('paused'),
     budgetUnavailable: outcomes.some(
       (o) => o.status === 'deferred' && o.reason === 'budget_unavailable',
     ),

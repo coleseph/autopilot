@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '3f5a9e37252a052ac996f6478dc89d27658a78f9caeae18cab0f602dffeb5ce4';
+export const REGISTER_HASH = '18859536ea4df2288a9bff005efc0d14bf04bcd52b02669034caeb6a6bde34d1';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -224,6 +224,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.leased_by': { cls: 'S0', flags: '' },
   'company_boards.listing_hash': { cls: 'S0', flags: '' },
   'company_boards.listing_held_at': { cls: 'S0', flags: '' },
+  'company_boards.pause_count': { cls: 'S0', flags: '' },
+  'company_boards.paused_reason': { cls: 'S0', flags: '' },
+  'company_boards.paused_until': { cls: 'S0', flags: '' },
   'company_boards.refresh_interval_s': { cls: 'S0', flags: '' },
   'company_boards.retired_at': { cls: 'S0', flags: '' },
   'company_boards.slug': { cls: 'S0', flags: '' },
@@ -261,6 +264,20 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'contacts.suppressed': { cls: 'S1', flags: '' },
   'contacts.updated_at': { cls: 'S1', flags: '' },
   'contacts.user_id': { cls: 'S1', flags: '' },
+  'crawl_board_events.board_id': { cls: 'S0', flags: '' },
+  'crawl_board_events.created_at': { cls: 'S0', flags: '' },
+  'crawl_board_events.id': { cls: 'S0', flags: '' },
+  'crawl_board_events.kind': { cls: 'S0', flags: '' },
+  'crawl_board_events.lease_seq': { cls: 'S0', flags: '' },
+  'crawl_board_events.pause_count': { cls: 'S0', flags: '' },
+  'crawl_board_events.paused_until': { cls: 'S0', flags: '' },
+  'crawl_board_events.reason': { cls: 'S0', flags: '' },
+  'crawl_board_events.trace_id': { cls: 'S0', flags: '' },
+  'crawl_host_holds.host_key': { cls: 'S0', flags: '' },
+  'crawl_host_holds.reason': { cls: 'S0', flags: '' },
+  'crawl_host_holds.set_at': { cls: 'S0', flags: '' },
+  'crawl_host_holds.set_by': { cls: 'S0', flags: '' },
+  'crawl_host_holds.until': { cls: 'S0', flags: '' },
   'dbos_workflow_state.created_at': { cls: 'S0', flags: '' },
   'dbos_workflow_state.id': { cls: 'S0', flags: '' },
   'dbos_workflow_state.inputs': { cls: 'S1', flags: '' },
