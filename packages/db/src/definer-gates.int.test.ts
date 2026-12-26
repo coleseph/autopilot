@@ -100,6 +100,60 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
     await db.drop();
   });
 
+  /**
+   * Every `app.*` setting the database reads or sets: in a policy (USING and WITH CHECK) or in a
+   * function body in public. Each must be a listed gate or candidate setting, so a gate added in a
+   * migration without its line above fails here, not in a review that cannot see the interaction.
+   */
+  const settingsInUse = async (q: Pick<pg.Pool, 'query'> = pool): Promise<string[]> => {
+    const name = String.raw`(app\.[a-z0-9_]+)`;
+    const res = await q.query<{ n: string }>(
+      `SELECT m[1] AS n
+         FROM pg_policies,
+              regexp_matches(coalesce(qual, '') || ' ' || coalesce(with_check, ''),
+                             $1, 'gi') AS m
+       UNION
+       SELECT m[1]
+         FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace,
+              regexp_matches(p.prosrc, $2, 'gi') AS m
+        WHERE ns.nspname = 'public'
+          AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+       ORDER BY 1`,
+      [
+        String.raw`current_setting\(\s*'${name}'`,
+        String.raw`(?:current_setting|set_config)\(\s*'${name}'`,
+      ],
+    );
+    return res.rows.map((r) => r.n.toLowerCase());
+  };
+  const KNOWN: readonly string[] = [...DEFINER_GATES, ...CANDIDATE_GUCS];
+
+  it('every app.* setting a policy or a function reads is a listed gate or candidate setting', async () => {
+    const used = await settingsInUse();
+    expect(used.length).toBeGreaterThanOrEqual(DEFINER_GATES.length);
+    expect(used.filter((n) => !KNOWN.includes(n))).toEqual([]);
+  });
+
+  it('the drift check sees a gate that a new policy reads and nobody listed', async () => {
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('CREATE TABLE gate_drift_probe (id int)');
+      await c.query('ALTER TABLE gate_drift_probe ENABLE ROW LEVEL SECURITY');
+      await c.query(
+        `CREATE POLICY gate_drift_probe_p ON gate_drift_probe FOR SELECT TO autopilot_migrator
+           USING (coalesce(current_setting('app.unlisted_gate', true), '') = 'on')`,
+      );
+      const used = await settingsInUse(c);
+      expect(used).toContain('app.unlisted_gate');
+      expect(used.filter((n) => !KNOWN.includes(n))).toEqual(['app.unlisted_gate']);
+      expect(KNOWN).not.toContain('app.unlisted_gate');
+    } finally {
+      await c.query('ROLLBACK');
+      c.release();
+    }
+  });
+
   it('every definer function in public pins every gate', async () => {
     const res = await pool.query<{ fn: string; config: string[] | null }>(
       `SELECT p.oid::regprocedure::text AS fn, p.proconfig AS config
