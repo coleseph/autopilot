@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-107 tables, 1187 columns: 5 S3, 79 S2, 673 S1, 430 S0.
+113 tables, 1231 columns: 5 S3, 84 S2, 708 S1, 434 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -128,6 +128,12 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`audit_export_cursor`](#audit_export_cursor) | Platform | system | no | S0 | T-112 | kept |
 | [`audit_export_days`](#audit_export_days) | Platform | system | no | S0 | T-112 | kept |
 | [`support_access_grants`](#support_access_grants) | Platform | user | yes | S1 | T-512 | 3 years |
+| [`employer_users`](#employer_users) | Employer | system | yes | S2 | T-965 | until the organisation or the employer user is removed |
+| [`employer_orgs`](#employer_orgs) | Employer | system | yes | S1 | T-965 | until the organisation or the employer user is removed |
+| [`employer_memberships`](#employer_memberships) | Employer | system | yes | S1 | T-965 | until the organisation or the employer user is removed |
+| [`employer_invitations`](#employer_invitations) | Employer | system | yes | S2 | T-965 | 7 days pending, then kept with the organisation |
+| [`employer_audit_events`](#employer_audit_events) | Employer | system | yes | S1 | T-965 | 3 years |
+| [`shared_test_copies`](#shared_test_copies) | Employer | system | yes | S1 | T-965 | none (no rows outside tests) |
 
 ## 3. Columns by table
 
@@ -2164,4 +2170,104 @@ Owner **user** · RLS **yes** · item T-512 · retention: 3 years
 | `revoked_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+### Employer
+
+#### employer_users
+
+Owner **system** · RLS **yes** · item T-965 · retention: until the organisation or the employer user is removed
+
+One row per employer person. RLS: own row, and the members of the current organisation.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7; no relation to users.id (a person who is also a candidate has two unrelated rows) |
+| `provider_sub` | S2 | N | subject of the separate employer WorkOS AuthKit client (D3) |
+| `email` | S2 | N | verified at the provider, case-folded; invitations match on it |
+| `display_name` | S2 | N |  |
+| `status` | S1 |  | active \| disabled |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_orgs
+
+Owner **system** · RLS **yes** · item T-965 · retention: until the organisation or the employer user is removed
+
+RLS: the current organisation only, through app_current_employer_org().
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `name` | S1 |  | organisation name the employer typed |
+| `verification_status` | S1 |  | unverified \| pending \| verified \| rejected; shared reads need verified (D12, T-966) |
+| `created_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_memberships
+
+Owner **system** · RLS **yes** · item T-965 · retention: until the organisation or the employer user is removed
+
+RLS: the current organisation. app_current_employer_org() requires a live row here.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `org_id` | S1 |  |  |
+| `employer_user_id` | S1 |  |  |
+| `role` | S1 |  | owner \| recruiter \| viewer; the last owner cannot be removed |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_invitations
+
+Owner **system** · RLS **yes** · item T-965 · retention: 7 days pending, then kept with the organisation
+
+One pending invitation per organisation and email; accepted only through employer_accept_invitation.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `email` | S2 | N | invited address, case-folded |
+| `role` | S1 |  |  |
+| `token_hash` | S2 |  | SHA-256 of a 32-byte random token shown once; never readable by the employer role |
+| `expires_at` | S1 |  |  |
+| `accepted_at` | S1 |  |  |
+| `accepted_by` | S1 |  |  |
+| `revoked_at` | S1 |  |  |
+| `invited_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_audit_events
+
+Owner **system** · RLS **yes** · item T-965 · retention: 3 years
+
+Append-only. Written only by the employer definer functions; read by the organisation's members.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `employer_user_id` | S1 |  |  |
+| `action` | S1 |  | closed dotted names, e.g. shared.read |
+| `subject_kind` | S1 |  |  |
+| `subject_id` | S1 |  | id of the subject; never a candidate account id |
+| `trace_id` | S0 |  |  |
+| `created_at` | S1 |  |  |
+
+#### shared_test_copies
+
+Owner **system** · RLS **yes** · item T-965 · retention: none (no rows outside tests)
+
+Stand-in shared table (D9). No role holds a grant; read only through employer_read_shared. T-969 replaces it.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  |  |
+| `org_id` | S1 |  |  |
+| `share_state` | S1 |  | shared \| revoked |
+| `payload` | S1 | F | stand-in for a candidate-shared copy |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
 

@@ -7,6 +7,7 @@
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { originIt } from '@autopilot/observability/testing';
 import { randomUUID } from 'node:crypto';
+import type { ApplicationEvent } from '@autopilot/contracts';
 import {
   applyTransition,
   beginSubmitIntent,
@@ -354,5 +355,53 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 runAutoAttempt (real Postgres
     );
     expect(await run(id)).toBe('skipped');
     expect(launches).toBe(0);
+  });
+
+  it('T-952 AC 3: an Auto send for a role already sent through another copy launches nothing', async () => {
+    reset();
+    const mk = async (dup: string | null): Promise<string> =>
+      (
+        await q<{ id: string }>(
+          "INSERT INTO jobs (title, external_id, canonical_url, terms_flags, duplicate_of) VALUES ('Engineer', $1, $2, $3::jsonb, $4) RETURNING id",
+          [
+            randomUUID(),
+            `https://${HOST}/acme/jobs/${randomUUID()}`,
+            JSON.stringify(TEST_TERMS_FLAGS),
+            dup,
+          ],
+        )
+      )[0]?.id ?? '';
+    const root = await mk(null);
+    const copy = await mk(root);
+    const onJob = async (job: string, events: readonly ApplicationEvent[]): Promise<string> => {
+      const id =
+        (
+          await q<{ id: string }>(
+            "INSERT INTO applications (user_id, state, lane, ats, job_id, profile_id) VALUES ($1, 'queued', 'auto', 'greenhouse', $2, $3) RETURNING id",
+            [U, job, profileId],
+          )
+        )[0]?.id ?? '';
+      await data.withUserTx(U, async (tx) => {
+        for (const event of events)
+          await applyTransition(tx, {
+            applicationId: id,
+            event,
+            actor: 'system',
+            trace: testTraceOrigin(),
+          });
+      });
+      return id;
+    };
+    const ready = ['start_draft', 'draft_ready', 'route_to_lane'] as const;
+    await onJob(root, [...ready, 'start_submit']);
+    const id = await onJob(copy, ready);
+    expect(await run(id)).toBe('skipped');
+    expect(launches).toBe(0);
+    expect(await stateOf(id)).toBe('needs_you');
+    const items = await q<{ reason: string }>(
+      'SELECT reason FROM needs_you_items WHERE application_id = $1 AND resolved_at IS NULL',
+      [id],
+    );
+    expect(items).toEqual([{ reason: 'duplicate_applied' }]);
   });
 });
