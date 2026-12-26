@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { APP_LINK_EXCLUDES, APP_LINK_PATHS } from '@autopilot/app-client/app-links';
 import { MOBILE_SCREENS } from '@autopilot/contracts';
 import { ROUTE_TABLE } from '../shell/routes';
 import { LINK_TABLE, resolveLink, resolvePath, routeFor } from './table';
@@ -114,5 +115,28 @@ describe('links from email and the web (T-915)', () => {
     holdRoute(routeFor(`/applications/${ID}`, ORIGIN));
     expect(takeRoute()).toBe(`/applications/${ID}`);
     expect(takeRoute()).toBeNull();
+  });
+
+  /** An id segment for each `*` in a claimed path. */
+  const concrete = (p: string): string => p.replaceAll('*', ID);
+
+  it('T-915 AC 3: every path the OS hands to the app is in the table, and every table path is claimed', () => {
+    for (const p of APP_LINK_PATHS) expect(resolvePath(concrete(p)).kind).toBe('screen');
+    const claimed = new Set(APP_LINK_PATHS.map(concrete));
+    // The root is the public site and stays with the browser.
+    const unclaimed = LINK_TABLE.map((r) => r.web.replaceAll(':id', ID)).filter(
+      (w) => !claimed.has(w),
+    );
+    expect(unclaimed).toEqual(['/']);
+  });
+
+  it('T-915 AC 3: nothing that must stay in the browser is claimed', () => {
+    for (const p of APP_LINK_PATHS) {
+      expect(resolvePath(concrete(p)).kind).not.toBe('browser');
+      for (const ex of APP_LINK_EXCLUDES) {
+        const prefix = ex.replace(/\*$/u, '');
+        expect(concrete(p).startsWith(prefix)).toBe(false);
+      }
+    }
   });
 });
