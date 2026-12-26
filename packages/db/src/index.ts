@@ -271,6 +271,7 @@ export * from './terms-confirmations.js';
 export * from './terms-watch.js';
 export * from './ai-consent.js';
 export * from './send-approval.js';
+export * from './question-answers.js';
 export * from './send-facts.js';
 export * from './audio-sweep.js';
 export * from './files-sweep.js';
