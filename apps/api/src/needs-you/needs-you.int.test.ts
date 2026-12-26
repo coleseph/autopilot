@@ -258,6 +258,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-410 needs-you routes (real Postgr
         plain('q_colour', 'Favourite colour?', 'text'),
         plain('q_story', 'Tell us about a project you are proud of', 'long_text'),
         plain('q_certify', 'I certify that the above is accurate', 'text'),
+        plain('q_veteran', 'Are you a protected veteran?', 'text'),
       ],
     } as unknown as FormSchema;
     const fieldOf = (sig: string) => {
@@ -377,6 +378,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-410 needs-you routes (real Postgr
         text: 'Yes',
       });
       expect(once.json()).toMatchObject({ resolution: 'answered_once' });
+    });
+
+    it('an S3-shaped plain question is never saved: the resolution rolls back', async () => {
+      const { appId, id } = await plainItem('q_veteran');
+      const res = await call(A, 'POST', `/v1/needs-you/${id}/resolve`, {
+        action: 'answer',
+        text: 'No',
+        save: true,
+      });
+      expect(res.statusCode).toBe(400);
+      expect(await stateOf(appId)).toBe('needs_you');
+      expect(await readBack('q_veteran', acme)).toBeNull();
     });
 
     it('an item raised without the question key input cannot be saved, and reuseEverywhere needs save', async () => {

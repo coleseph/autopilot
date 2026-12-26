@@ -160,7 +160,12 @@ export async function askedOnce(
   matched: readonly FieldIntent[],
   companyId: string | null,
 ): Promise<{ intents: FieldIntent[]; saved: Map<string, string> }> {
-  const asked = new Map(schema.fields.map((f) => [f.signature, askedFieldOf(schema, f)]));
+  // A field the form marks S3 is never keyed: no saved answer, no confirmed mapping (S3 rule).
+  const asked = new Map(
+    schema.fields
+      .filter((f) => f.sensitivity !== 'S3')
+      .map((f) => [f.signature, askedFieldOf(schema, f)]),
+  );
   const confirmed = await confirmedMappings(tx, [...asked.values()]);
   const intents = matched.map((fi): FieldIntent => {
     const field = asked.get(fi.signature);
@@ -194,13 +199,15 @@ export function prepFields(
     const fi = bySignature.get(field.signature);
     const row = fi?.intentKey == null ? undefined : resolver.get(fi.intentKey);
     if (fi === undefined || row === undefined) {
-      const answer = fi?.intentKey == null ? saved.get(field.signature) : undefined;
+      // S3 form fields get no ask-once key, so their answers are never saved as S2 text.
+      const keyed = field.sensitivity !== 'S3';
+      const answer = keyed && fi?.intentKey == null ? saved.get(field.signature) : undefined;
       return {
         field: shape,
         intent: null,
         resolver: {},
         normalizedQuestion,
-        asked: askedFieldOf(schema, field),
+        ...(keyed ? { asked: askedFieldOf(schema, field) } : {}),
         ...(answer === undefined ? {} : { saved: answer }),
       };
     }
