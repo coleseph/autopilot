@@ -8,6 +8,8 @@ import type { Deployment } from './deployment.js';
 import {
   createSubmitGate,
   hiringSystemOf,
+  passiveCheckAllowed,
+  PASSIVE_CHECKS_CLOSED,
   type HiringSystem,
   type PassiveCheckSwitch,
   type SubmitDecision,
@@ -172,7 +174,50 @@ describe('T-954 AC 2: with the switch off a page with any check is refused exact
         expect(challengeClass).toBe(cls);
         expect(now.logs[0]?.event).toBe(old.logs[0]?.event);
         expect(rest).toEqual(old.logs[0]?.fields);
+        // A caller that does not classify logs no class at all, not even an empty one.
+        expect(Object.keys(old.logs[0]?.fields ?? {})).not.toContain('challengeClass');
       }
     }
+  });
+});
+
+describe('passiveCheckAllowed (T-954)', () => {
+  const asked: string[] = [];
+  const recording =
+    (answer: () => Promise<boolean>): PassiveCheckSwitch =>
+    (system) => {
+      asked.push(system);
+      return answer();
+    };
+
+  it('is false without asking the switch when the target is no known system', async () => {
+    asked.length = 0;
+    const open = recording(() => Promise.resolve(true));
+    for (const url of ['https://jobs.example.com/apply', 'not a url'])
+      expect(await passiveCheckAllowed(open, req(url, true, 'passive'))).toBe(false);
+    expect(asked).toEqual([]);
+  });
+
+  it('is exactly false when the switch throws or answers anything but true', async () => {
+    for (const sw of [
+      recording(() => Promise.reject(new Error('down'))),
+      recording(() => Promise.resolve(false)),
+      recording(() => Promise.resolve(1 as unknown as boolean)),
+    ])
+      expect(await passiveCheckAllowed(sw, req(LIVE, true, 'passive'))).toBe(false);
+  });
+
+  it('the default switch answers exactly false for every system', async () => {
+    for (const system of ['greenhouse', 'lever', 'ashby', 'fixture'] as const)
+      expect(await PASSIVE_CHECKS_CLOSED(system, 'app-1')).toBe(false);
+  });
+
+  it('is true only when a known system answers true', async () => {
+    expect(
+      await passiveCheckAllowed(
+        recording(() => Promise.resolve(true)),
+        req(LIVE, true, 'passive'),
+      ),
+    ).toBe(true);
   });
 });

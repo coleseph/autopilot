@@ -35,7 +35,8 @@ const SYSTEM_BY_DOMAIN: Readonly<Record<string, Exclude<HiringSystem, 'fixture'>
  */
 export type PassiveCheckSwitch = (system: HiringSystem, applicationId: string) => Promise<boolean>;
 
-const CLOSED: PassiveCheckSwitch = () => Promise.resolve(false);
+/** The default switch until T-959 wires the real one: closed for every system. */
+export const PASSIVE_CHECKS_CLOSED: PassiveCheckSwitch = () => Promise.resolve(false);
 
 export interface LaneRecheckResult {
   readonly lane: 'auto' | 'one_tap' | 'manual';
@@ -137,8 +138,11 @@ export function hiringSystemOf(targetUrl: string): HiringSystem | null {
   return null;
 }
 
-/** Only a passive page reaches here. Same refusal as any other check while the switch is closed. */
-async function passiveAllowed(
+/**
+ * Only a passive page reaches here. Same refusal as any other check while the switch is closed.
+ * Exported for its own tests: true only for a known system whose switch returns exactly `true`.
+ */
+export async function passiveCheckAllowed(
   passiveChecksOpen: PassiveCheckSwitch,
   request: SubmitRequest,
 ): Promise<boolean> {
@@ -163,7 +167,7 @@ async function decide(
   const early = checkTarget(deployment, request);
   if (early !== null) return early;
   // Before the kill switch, so with the switch closed the refusal is exactly the old one.
-  if (hasChallenge(request) && !(await passiveAllowed(passiveChecksOpen, request)))
+  if (hasChallenge(request) && !(await passiveCheckAllowed(passiveChecksOpen, request)))
     return refuse('challenge_present', CHALLENGE_DETAIL);
   // After the cheap target rules and before the lane re-check: a killed Auto never reaches
   // the lane policy, and an unreadable switch is treated as on.
@@ -188,7 +192,7 @@ export function createSubmitGate(deps: SubmitGateDeps): SubmitGate {
   const deployment = Object.freeze({ ...(deps.deployment ?? currentDeployment()) });
   const logger = deps.logger ?? consoleGuardLogger;
   const { laneRecheck, autoKilled } = deps;
-  const passiveChecksOpen = deps.passiveChecksOpen ?? CLOSED;
+  const passiveChecksOpen = deps.passiveChecksOpen ?? PASSIVE_CHECKS_CLOSED;
   return Object.freeze({
     async check(request: SubmitRequest): Promise<SubmitDecision> {
       const decision = await decide(
