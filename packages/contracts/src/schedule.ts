@@ -10,6 +10,7 @@
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
+const WEEK_MS = 7 * DAY_MS;
 
 export type ScheduledJobRole = 'general' | 'privacy' | 'gmail';
 
@@ -101,6 +102,17 @@ export const SCHEDULED_JOBS = Object.freeze({
     everyMs: HOUR_MS,
     timeoutMs: 5 * MINUTE_MS,
     item: 'T-728',
+  },
+  /**
+   * T-953: fetches each terms page the register names, stores a hash of its text, and opens a review
+   * task when a page changed, stays unreachable, or an entry's re-read date is near. It never changes
+   * an entry or a confirmation. Runs weekly; the first run after a deploy takes the baseline.
+   */
+  'terms.watch': {
+    role: 'general',
+    everyMs: WEEK_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    item: 'T-953',
   },
   /** T-301/T-714: one discovery tick over due boards, under the shared per-host crawl budget. */
   'discovery.crawl': {
