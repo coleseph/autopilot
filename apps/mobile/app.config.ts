@@ -62,6 +62,8 @@ const config: ExpoConfig = {
     // T-911 R8 and R9: backup off, cleartext off, ATS at its defaults; only dev and e2e
     // may reach loopback over http (T-908), and this is the one network security config writer.
     ['./plugins/with-device-privacy/index.ts', { variant: v.variant }],
+    // T-935: the push entitlement (APNs environment follows the variant) and the Android channel set up.
+    ['expo-notifications', { mode: v.variant === 'prod' ? 'production' : 'development' }],
   ],
   experiments: { typedRoutes: true },
   // The commit the build came from (T-936): crash reports name it so they can be symbolicated.

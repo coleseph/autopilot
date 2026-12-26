@@ -117,6 +117,11 @@ export const AUDIT_ACTIONS = [
   'ai_consent.grant',
   'ai_consent.decline',
   'ai_consent.withdraw',
+  /** T-955: the send approval. Target is `v<text version>` plus field names or counts, never text, companies or answers. */
+  'send_approval.grant',
+  'send_approval.widen',
+  'send_approval.narrow',
+  'send_approval.withdraw',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -216,6 +221,10 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'ai_consent.grant': 'T-924',
   'ai_consent.decline': 'T-924',
   'ai_consent.withdraw': 'T-924',
+  'send_approval.grant': 'T-955',
+  'send_approval.widen': 'T-955',
+  'send_approval.narrow': 'T-955',
+  'send_approval.withdraw': 'T-955',
 };
 
 export const AUDIT_TARGET_TYPES = [
@@ -247,6 +256,8 @@ export const AUDIT_TARGET_TYPES = [
   'email_event',
   /** T-924: `v<disclosure version>`; never the disclosure text. */
   'ai_consent',
+  /** T-955: `v<text version>[:<field names or counts>]`; never the text, a company or an answer. */
+  'send_approval',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 

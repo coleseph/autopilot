@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { registerAuthRoutes } from './auth';
 import { registerAiConsentRoutes } from '../ai-consent/routes';
+import { registerSendApprovalRoutes } from '../send-approval/routes';
 import { registerCatalogRoutes } from '../catalog/routes';
 import { registerFileRoutes } from '../files/routes';
 import { registerHealthRoutes } from './health';
@@ -41,6 +42,7 @@ export function registerRoutes(app: FastifyInstance): void {
   registerNotificationsRoutes(app);
   registerAuthRoutes(app);
   registerAiConsentRoutes(app);
+  registerSendApprovalRoutes(app);
   registerVoiceRoutes(app);
   registerPrivacyRoutes(app);
   registerOnboardingRoutes(app);

@@ -1,5 +1,5 @@
 {
-  "id": "d786d100-2f80-4f18-a0e8-64ec0a83e03f",
+  "id": "76a208ef-f980-4689-ba67-de5c39c854ed",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4172,37 +4172,6 @@
           "notNull": true,
           "default": 0
         },
-        "crawl_lane": {
-          "name": "crawl_lane",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "host_key": {
-          "name": "host_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lease_seq": {
-          "name": "lease_seq",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "leased_by": {
-          "name": "leased_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lease_until": {
-          "name": "lease_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4219,49 +4188,6 @@
         }
       },
       "indexes": {
-        "company_boards_lane_due_idx": {
-          "name": "company_boards_lane_due_idx",
-          "columns": [
-            {
-              "expression": "crawl_lane",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "(coalesce(\"due_at\", \"last_checked_at\"))",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"company_boards\".\"retired_at\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "company_boards_host_key_idx": {
-          "name": "company_boards_host_key_idx",
-          "columns": [
-            {
-              "expression": "host_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "company_boards_ats_slug_key": {
           "name": "company_boards_ats_slug_key",
           "columns": [
@@ -4321,10 +4247,6 @@
         "company_boards_refresh_interval_range": {
           "name": "company_boards_refresh_interval_range",
           "value": "\"company_boards\".\"refresh_interval_s\" BETWEEN 3600 AND 86400"
-        },
-        "company_boards_crawl_lane_known": {
-          "name": "company_boards_crawl_lane_known",
-          "value": "\"company_boards\".\"crawl_lane\" IN ('ats_feed', 'company_site', 'job_board', 'source_finding')"
         }
       },
       "isRLSEnabled": false
@@ -6881,6 +6803,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "approval_id": {
+          "name": "approval_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -8473,6 +8401,284 @@
         "needs_you_items_resolved_ck": {
           "name": "needs_you_items_resolved_ck",
           "value": "(\"needs_you_items\".\"resolved_at\" is null) = (\"needs_you_items\".\"resolution_kind\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.send_approval_profiles": {
+      "name": "send_approval_profiles",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "send_approval_profiles_profile_idx": {
+          "name": "send_approval_profiles_profile_idx",
+          "columns": [
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "send_approval_profiles_approval_fk": {
+          "name": "send_approval_profiles_approval_fk",
+          "tableFrom": "send_approval_profiles",
+          "tableTo": "send_approvals",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "send_approval_profiles_user_fk": {
+          "name": "send_approval_profiles_user_fk",
+          "tableFrom": "send_approval_profiles",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "send_approval_profiles_profile_fk": {
+          "name": "send_approval_profiles_profile_fk",
+          "tableFrom": "send_approval_profiles",
+          "tableTo": "profiles",
+          "columnsFrom": [
+            "profile_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "send_approval_profiles_key": {
+          "name": "send_approval_profiles_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "profile_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.send_approvals": {
+      "name": "send_approvals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approval_id": {
+          "name": "approval_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text_version": {
+          "name": "text_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "daily_limit": {
+          "name": "daily_limit",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "min_fit": {
+          "name": "min_fit",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "excluded_company_ids": {
+          "name": "excluded_company_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "answer_groups": {
+          "name": "answer_groups",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "granted_at": {
+          "name": "granted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changed_at": {
+          "name": "changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "withdrawn_at": {
+          "name": "withdrawn_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "granted_client": {
+          "name": "granted_client",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "send_approvals_user_id_users_id_fk": {
+          "name": "send_approvals_user_id_users_id_fk",
+          "tableFrom": "send_approvals",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "send_approvals_user_key": {
+          "name": "send_approvals_user_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "send_approvals_status_ck": {
+          "name": "send_approvals_status_ck",
+          "value": "\"send_approvals\".\"status\" in ('active', 'withdrawn')"
+        },
+        "send_approvals_text_version_ck": {
+          "name": "send_approvals_text_version_ck",
+          "value": "\"send_approvals\".\"text_version\" >= 1"
+        },
+        "send_approvals_daily_limit_ck": {
+          "name": "send_approvals_daily_limit_ck",
+          "value": "\"send_approvals\".\"daily_limit\" between 1 and 20"
+        },
+        "send_approvals_min_fit_ck": {
+          "name": "send_approvals_min_fit_ck",
+          "value": "\"send_approvals\".\"min_fit\" between 0 and 100"
+        },
+        "send_approvals_groups_ck": {
+          "name": "send_approvals_groups_ck",
+          "value": "\"send_approvals\".\"answer_groups\" <@ ARRAY['contact', 'history', 'eligibility', 'self_id', 'consents']::text[]"
+        },
+        "send_approvals_client_ck": {
+          "name": "send_approvals_client_ck",
+          "value": "\"send_approvals\".\"granted_client\" in ('web', 'ios', 'android')"
+        },
+        "send_approvals_withdrawn_ck": {
+          "name": "send_approvals_withdrawn_ck",
+          "value": "(\"send_approvals\".\"status\" = 'withdrawn') = (\"send_approvals\".\"withdrawn_at\" is not null)"
         }
       },
       "isRLSEnabled": false

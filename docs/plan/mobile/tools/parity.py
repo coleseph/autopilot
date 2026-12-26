@@ -85,7 +85,8 @@ row("Billing", ["settings/billing"], a("settings/billing", "checkoutAction reque
     "billing.get billing.checkout billing.portal", "T-933", "Stripe pages open in the system browser, US storefronts only")
 row("Notification preferences", ["settings/notifications"], a("settings/notifications", "savePrefsAction"),
     "notifications.getPrefs notifications.setPrefs", "T-935")
-row("Push on this device", [], a("settings/notifications", "subscribePushAction unsubscribePushAction"), "", "T-935",
+row("Push on this device", [], a("settings/notifications", "subscribePushAction unsubscribePushAction"),
+    "notifications.registerNativePush notifications.removeNativePush", "T-935",
     "APNs and FCM through new routes in T-934 instead of Web Push")
 row("Pair the browser extension", ["extension/pair"], a("extension/pair", "requestPairCodeAction approvePairAction declinePairAction"), "",
     "web-only", "Opened by the desktop extension in its own browser; phones have no extension. The phone lists and revokes paired browsers (T-931)")
@@ -121,6 +122,10 @@ WEB_ONLY_ROUTES = {
     "aiConsent.get": "mobile audience joins with T-925 (ai-consent.ts); move it to the AI consent row then",
     "aiConsent.put": "mobile audience joins with T-925; move it to the AI consent row then",
     "aiConsent.withdraw": "mobile audience joins with T-925; move it to the AI consent row then",
+    "sendApproval.get": "mobile audience joins with T-955 part 3 (send-approval.ts); move it to the send approval row then",
+    "sendApproval.grant": "mobile audience joins with T-955 part 3; move it to the send approval row then",
+    "sendApproval.narrow": "mobile audience joins with T-955 part 3; move it to the send approval row then",
+    "sendApproval.withdraw": "mobile audience joins with T-955 part 3; the extension may also withdraw",
     "auth.mobile_pair_start": "web page where the signed-in person approves a phone; the phone side is T-901's routes",
     "auth.mobile_step_up_complete": "web page where the signed-in person completes a phone's step-up check",
 }
