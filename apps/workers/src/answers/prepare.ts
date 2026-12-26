@@ -18,6 +18,7 @@ import {
 import { selectFacts } from '@autopilot/core';
 import type { ApplicationAnswerRow, RaiseFieldItem } from '@autopilot/db';
 import type { Gateway } from '@autopilot/llm-gateway';
+import type { AskedField } from '@autopilot/intents';
 import { composeFreeText } from './compose.js';
 
 export interface PrepField {
@@ -32,6 +33,8 @@ export interface PrepField {
    * returned it (risk and reach rules applied there). S2: never logged.
    */
   readonly saved?: string;
+  /** T-956: the unmapped question as the ask-once store keys it (intents askedFieldOf). */
+  readonly asked?: AskedField;
 }
 
 export interface PrepContext {
@@ -139,6 +142,7 @@ export function needsYouItemFor(
     options: f.field.options ?? [],
     suggestedAnswer: row.value,
     suggestedFactIds: row.factIds,
+    ...(f.asked === undefined ? {} : { askedField: f.asked }),
   };
 }
 

@@ -34,11 +34,11 @@ import {
   type Tx,
 } from '@autopilot/db';
 import {
+  askedFieldOf,
   confirmedMappings,
   intentByKey,
   keyOf,
   savedAnswerFor,
-  type AskedField,
 } from '@autopilot/intents';
 import type { Gateway } from '@autopilot/llm-gateway';
 import { withSpan } from '@autopilot/observability';
@@ -146,16 +146,6 @@ async function run(
   return { status: 'prepared', ...summary };
 }
 
-/** The question as the ask-once store keys it: the same question on every ATS. */
-export function askedFieldOf(schema: FormSchema, field: FormSchema['fields'][number]): AskedField {
-  return {
-    ats: schema.ats,
-    family: field.family,
-    label: field.label,
-    options: field.options.map((o) => o.label),
-  };
-}
-
 /**
  * T-956 ask once, in the owner's transaction (RLS):
  * - a question the person said asks a given intent takes that intent, unless the vendor's field name
@@ -210,6 +200,7 @@ export function prepFields(
         intent: null,
         resolver: {},
         normalizedQuestion,
+        asked: askedFieldOf(schema, field),
         ...(answer === undefined ? {} : { saved: answer }),
       };
     }

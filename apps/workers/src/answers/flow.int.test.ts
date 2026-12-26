@@ -19,11 +19,11 @@ import {
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import { keyOf } from '@autopilot/intents';
+import { askedFieldOf, keyOf } from '@autopilot/intents';
 import type { Gateway } from '@autopilot/llm-gateway';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { QuestionMatcher } from '../apply/fields.js';
-import { askedFieldOf, prepareApplicationAnswers } from './flow.js';
+import { prepareApplicationAnswers } from './flow.js';
 
 const A = randomUUID();
 const B = randomUUID();
@@ -238,6 +238,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 answer preparation (real Post
     );
     expect(items.map((i) => i.field_signature)).toEqual(['p:custom-10', 'p:custom-9']);
     expect(items.every((i) => i.suggested_answer === null)).toBe(true);
+    // T-956: the unmapped question keeps the ask-once store's key input, built by the same
+    // askedFieldOf the reader uses, so a saved answer is found again.
+    const ctx = await q<{ field_signature: string; asked: unknown }>(
+      "SELECT field_signature, context->'askedField' AS asked FROM needs_you_items WHERE application_id = $1 AND kind = 'field'",
+      [id],
+    );
+    const colour = SCHEMA.fields.find((f) => f.signature === 'p:custom-10');
+    expect(colour).toBeDefined();
+    if (colour !== undefined)
+      expect(ctx.find((r) => r.field_signature === 'p:custom-10')?.asked).toEqual(
+        askedFieldOf(SCHEMA, colour),
+      );
     expect(run).not.toHaveBeenCalled();
 
     // A second run replaces rows and refreshes the same open items.
