@@ -59,8 +59,12 @@ const tags = (): string[] =>
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'prep-'));
   mkdirSync(join(root, 'bin'));
-  for (const stub of ['node', 'pnpm']) {
-    writeFileSync(join(root, 'bin', stub), '#!/bin/sh\nexit 0\n');
+  for (const stub of ['node', 'pnpm', 'python3']) {
+    // Each stub notes how it was called, so a test can see which generators ran.
+    writeFileSync(
+      join(root, 'bin', stub),
+      `#!/bin/sh\necho "${stub} $*" >> "${root}/ran"\nexit 0\n`,
+    );
     chmodSync(join(root, 'bin', stub), 0o755);
   }
   dir = join(root, 'repo');
@@ -130,6 +134,31 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     expect(r.status).toBe(1);
     expect(r.err).toContain('src.txt');
     expect(sh('rev-parse', 'HEAD')).toBe(head);
+    expect(sh('status', '--porcelain')).toBe('');
+  });
+
+  it("takes main's register outputs on a conflict and rebuilds them, without stopping", () => {
+    const out = 'packages/llm-gateway/src/register.generated.ts';
+    put('docs/security/tools/gen.py', '# generator\n');
+    put('packages/llm-gateway/scripts/gen_register.py', '# generator\n');
+    put(out, "export const REGISTER_HASH = 'base';\n");
+    save();
+    sh('checkout', '-q', 'main');
+    sh('merge', '-q', 'pr');
+    put(out, "export const REGISTER_HASH = 'main';\n");
+    save();
+    sh('checkout', '-q', 'pr');
+    put(out, "export const REGISTER_HASH = 'mine';\n");
+    save();
+
+    expect(prep()).toMatchObject({ status: 0 });
+    // The stubbed generator leaves main's copy; the real one rebuilds it from the merged register.
+    expect(readFileSync(join(dir, out), 'utf8')).toBe("export const REGISTER_HASH = 'main';\n");
+    const ran = readFileSync(join(root, 'ran'), 'utf8');
+    expect(ran).toContain('python3 -B docs/security/tools/gen.py');
+    expect(ran).toContain('python3 -B packages/llm-gateway/scripts/gen_register.py');
+    // Its script is not in this tree, so the observability generator is not run.
+    expect(ran).not.toContain('gen-classification.mjs');
     expect(sh('status', '--porcelain')).toBe('');
   });
 

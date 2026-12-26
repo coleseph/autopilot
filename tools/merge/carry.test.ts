@@ -1,0 +1,150 @@
+/**
+ * A review carries to a new head only when that head changes nothing the reviewer read: main's new
+ * commits, the migration renumbered, and the files rebuilt from sources (journal, snapshot, the
+ * register outputs). Throwaway repositories, as in prep.test.ts.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { isRenumberOnly } from './carry.ts';
+
+const M = 'packages/db/migrations';
+let dir: string;
+const sh = (...args: string[]): string =>
+  execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+const put = (path: string, text: string): void => {
+  mkdirSync(dirname(join(dir, path)), { recursive: true });
+  writeFileSync(join(dir, path), text);
+};
+const save = (msg = 'x'): string => {
+  sh('add', '-A');
+  sh('commit', '-qm', msg);
+  return sh('rev-parse', 'HEAD').trim();
+};
+const journal = (...tags: string[]): string =>
+  `${JSON.stringify({ version: '7', dialect: 'postgresql', entries: tags.map((tag, idx) => ({ idx, version: '7', when: idx + 1, tag, breakpoints: true })) }, null, 2)}\n`;
+const REGISTER = 'docs/security/register/classification.py';
+/** The register, with the branch's row near the top and main's near the bottom, as real rows land. */
+const reg = (mine?: string, theirs?: string): string =>
+  [
+    'a',
+    ...(mine === undefined ? [] : [mine]),
+    'b',
+    'c0',
+    'd',
+    'e',
+    'f',
+    ...(theirs === undefined ? [] : [theirs]),
+    'z',
+    '',
+  ].join('\n');
+const OUTPUT = 'docs/security/data-classification.md';
+const HASHED = 'packages/llm-gateway/src/register.generated.ts';
+
+/** main and a branch that adds a migration, a column in the register and a code line. */
+let old: string;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'carry-'));
+  sh('init', '-q', '-b', 'main');
+  sh('config', 'user.email', 't@example.test');
+  sh('config', 'user.name', 't');
+  put(`${M}/0000_a.sql`, '-- a\n');
+  put(`${M}/meta/_journal.json`, journal('0000_a'));
+  put(`${M}/meta/0000_snapshot.json`, '{"id":"m0"}\n');
+  put(REGISTER, reg());
+  put(OUTPUT, '2 tables, 1 column\n');
+  put(HASHED, "export const REGISTER_HASH = 'h0';\n");
+  put('src.ts', 'one\n');
+  save();
+  sh('checkout', '-qb', 'pr');
+  put(`${M}/0001_mine.sql`, 'ALTER TABLE t ADD COLUMN c int;\n');
+  put(`${M}/meta/_journal.json`, journal('0000_a', '0001_mine'));
+  put(`${M}/meta/0000_snapshot.json`, '{"id":"p1","c":1}\n');
+  put(REGISTER, reg('c'));
+  put(OUTPUT, '2 tables, 2 columns\n');
+  put(HASHED, "export const REGISTER_HASH = 'h1';\n");
+  put('src.ts', 'one\ntwo\n');
+  old = save('mine');
+  // main lands another migration and another register column.
+  sh('checkout', '-q', 'main');
+  put(`${M}/0001_theirs.sql`, '-- theirs\n');
+  put(`${M}/meta/_journal.json`, journal('0000_a', '0001_theirs'));
+  put(`${M}/meta/0000_snapshot.json`, '{"id":"m1","t":1}\n');
+  put(REGISTER, reg(undefined, 't'));
+  put(OUTPUT, '2 tables, 2 columns\n');
+  put(HASHED, "export const REGISTER_HASH = 'h2';\n");
+  save('theirs');
+  sh('checkout', '-q', 'pr');
+});
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/** What merge:prep does: take main, renumber 0001_mine to 0002_mine, rebuild generated files. */
+function prepLike(extra: () => void = () => undefined): string {
+  try {
+    sh('merge', '-q', '--no-edit', 'main');
+  } catch {
+    // The generated files and the register conflict; resolve them as a person and prep would.
+  }
+  renameSync(join(dir, `${M}/0001_mine.sql`), join(dir, `${M}/0002_mine.sql`));
+  put(`${M}/meta/_journal.json`, journal('0000_a', '0001_theirs', '0002_mine'));
+  put(`${M}/meta/0000_snapshot.json`, '{"id":"p2","t":1,"c":1}\n');
+  put(REGISTER, reg('c', 't'));
+  put(OUTPUT, '2 tables, 3 columns\n');
+  put(HASHED, "export const REGISTER_HASH = 'h3';\n");
+  extra();
+  return save('prep');
+}
+
+describe('isRenumberOnly: a review carries across a renumber and nothing else', () => {
+  it('a real renumber, with main merged and the generated files rebuilt, carries', () => {
+    const head = prepLike();
+    expect(isRenumberOnly('main', old, head, dir)).toBe(true);
+  });
+
+  it('the same head carries to itself', () => {
+    expect(isRenumberOnly('main', old, old, dir)).toBe(true);
+  });
+
+  it('any extra changed line does not carry', () => {
+    const head = prepLike(() => {
+      put('src.ts', 'one\ntwo\nthree\n');
+    });
+    expect(isRenumberOnly('main', old, head, dir)).toBe(false);
+  });
+
+  it('an edit to the migration SQL does not carry', () => {
+    const head = prepLike(() => {
+      put(`${M}/0002_mine.sql`, 'ALTER TABLE t ADD COLUMN c bigint;\n');
+    });
+    expect(isRenumberOnly('main', old, head, dir)).toBe(false);
+  });
+
+  it('a second journal entry does not carry, even with no SQL file', () => {
+    const head = prepLike(() => {
+      put(`${M}/meta/_journal.json`, journal('0000_a', '0001_theirs', '0002_mine', '0003_more'));
+    });
+    expect(isRenumberOnly('main', old, head, dir)).toBe(false);
+  });
+
+  it('a journal that rewrites one of main entries does not carry', () => {
+    const head = prepLike(() => {
+      put(`${M}/meta/_journal.json`, journal('0000_a', '0001_other', '0002_mine'));
+    });
+    expect(isRenumberOnly('main', old, head, dir)).toBe(false);
+  });
+
+  it('a change to a register source the reviewer did not read does not carry', () => {
+    const head = prepLike(() => {
+      put(REGISTER, reg('c\ns3_dob', 't'));
+    });
+    expect(isRenumberOnly('main', old, head, dir)).toBe(false);
+  });
+
+  it('a commit that is gone does not carry', () => {
+    expect(isRenumberOnly('main', 'f'.repeat(40), old, dir)).toBe(false);
+  });
+});
