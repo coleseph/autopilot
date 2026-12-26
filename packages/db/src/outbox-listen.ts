@@ -14,7 +14,7 @@ export const OUTBOX_CHANNEL = 'outbox_ready';
 export const CRAWL_CHANNEL = 'crawl_due';
 
 /** The only channels `LISTEN` is ever issued for: the name goes into SQL text, so it is never free text. */
-export type ListenChannel = typeof OUTBOX_CHANNEL | typeof CRAWL_CHANNEL;
+type ListenChannel = typeof OUTBOX_CHANNEL | typeof CRAWL_CHANNEL;
 const CHANNELS: ReadonlySet<string> = new Set<ListenChannel>([OUTBOX_CHANNEL, CRAWL_CHANNEL]);
 
 export interface OutboxListener {
@@ -32,7 +32,7 @@ export interface ListenOptions {
   readonly backoffMs?: number;
   readonly maxBackoffMs?: number;
   /** The channel to LISTEN on; the outbox's by default. Only the two named channels (T-950 part 4). */
-  readonly channel?: ListenChannel;
+  readonly channel?: typeof OUTBOX_CHANNEL | typeof CRAWL_CHANNEL;
 }
 
 export function listenOutboxOn(pool: pg.Pool, options: ListenOptions): Promise<OutboxListener> {

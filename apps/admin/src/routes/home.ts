@@ -28,6 +28,7 @@ async function getHome(env: AdminEnv, req: FastifyRequest, reply: FastifyReply) 
           ${deps.breakglass === undefined ? raw('') : html`<li><a href="/breakglass">Break-glass access</a></li>`}
           ${ctx.staff.role === 'admin' ? html`<li><a href="/staff">Staff</a></li>` : raw('')}
           ${ctx.staff.role === 'admin' ? html`<li><a href="/outbox">Dead background tasks</a></li>` : raw('')}
+          ${ctx.staff.role === 'admin' ? html`<li><a href="/crawl">Paused crawl boards</a></li>` : raw('')}
         </ul>
         <form method="post" action="/signout-all">
           <input type="hidden" name="_csrf" value="${ctx.session.csrf}" />

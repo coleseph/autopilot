@@ -142,6 +142,31 @@ export interface SupportTx {
    * dead row has that id. Throws 42501 for anyone but an active admin, 23514 without a ticket.
    */
   requeueOutbox(id: string, ticketRef: string): Promise<boolean>;
+  /**
+   * T-950 part 4, admin role only: the crawl boards that are paused now (a bot check or a robots
+   * refusal), latest-ending pause first. Boards hold no user data. Throws 42501 for anyone but an
+   * active admin.
+   */
+  listPausedCrawlBoards(limit: number): Promise<PausedCrawlBoard[]>;
+  /**
+   * T-950 part 4, admin role only: lifts a board's pause early. Records a resume event on the board,
+   * drops the host's robots or bot-check hold, and audits `crawl.pause_cleared` (actor support:<staff>,
+   * no user, the ticket as reason); at most 20 clears an hour per staff member. Returns false when the
+   * board is not paused. Throws 42501 for anyone but an active admin or over the limit, 23514 without
+   * a ticket reference.
+   */
+  clearCrawlPause(boardId: string, ticketRef: string): Promise<boolean>;
+}
+
+export interface PausedCrawlBoard {
+  readonly boardId: string;
+  readonly ats: string;
+  readonly slug: string;
+  readonly hostKey: string | null;
+  readonly reason: string;
+  readonly pausedUntil: Date;
+  /** Pauses in a row; each doubles the wait up to 30 days. */
+  readonly pauseCount: number;
 }
 
 export interface DeadOutboxEntry {
@@ -223,6 +248,32 @@ function wrap(tx: SupportDbTx): SupportTx {
         lastErrorCode: r.last_error_code,
         deadSince: new Date(r.dead_since),
       }));
+    },
+    async listPausedCrawlBoards(limit) {
+      const res = await tx.execute<{
+        board_id: string;
+        ats: string;
+        slug: string;
+        host_key: string | null;
+        paused_reason: string;
+        paused_until: Date | string;
+        pause_count: number;
+      }>(sql`select * from support_crawl_paused(${limit}::integer)`);
+      return res.rows.map((r) => ({
+        boardId: r.board_id,
+        ats: r.ats,
+        slug: r.slug,
+        hostKey: r.host_key,
+        reason: r.paused_reason,
+        pausedUntil: new Date(r.paused_until),
+        pauseCount: r.pause_count,
+      }));
+    },
+    async clearCrawlPause(boardId, ticketRef) {
+      const res = await tx.execute<{ ok: boolean }>(
+        sql`select support_crawl_pause_clear(${boardId}::uuid, ${ticketRef}) as ok`,
+      );
+      return res.rows[0]?.ok === true;
     },
     async requeueOutbox(id, ticketRef) {
       const res = await tx.execute<{ ok: boolean }>(

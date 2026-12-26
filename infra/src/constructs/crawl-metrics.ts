@@ -7,10 +7,10 @@ import type { Duration } from 'aws-cdk-lib';
 import * as cw from 'aws-cdk-lib/aws-cloudwatch';
 
 /** The namespace the worker metric filters publish to (observability.ts `NS.workers`). */
-export const CRAWL_METRIC_NAMESPACE = 'Autopilot/Workers';
+const CRAWL_METRIC_NAMESPACE = 'Autopilot/Workers';
 
 /** The shortest interval between two refreshes of one board (cadence.ts MIN_INTERVAL_S). */
-export const CRAWL_MIN_INTERVAL_SECONDS = 3_600;
+const CRAWL_MIN_INTERVAL_SECONDS = 3_600;
 
 export const CRAWL_SCALING = {
   /** Scale out when the oldest due board has waited over twice the minimum interval... */
