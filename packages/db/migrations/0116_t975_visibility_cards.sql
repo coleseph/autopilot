@@ -213,7 +213,7 @@ BEGIN
   SELECT coalesce(array_agg(x), '{}') INTO v_modes FROM jsonb_array_elements_text(coalesce(p_card -> 'workModes', '[]'::jsonb)) x;
   IF v_band NOT IN ('entry', 'mid', 'senior', 'staff_plus')
      OR cardinality(v_skills) > 5
-     OR EXISTS (SELECT 1 FROM unnest(v_skills) s WHERE length(s) NOT BETWEEN 1 AND 60)
+     OR EXISTS (SELECT 1 FROM unnest(v_skills) s WHERE s !~ '^[a-z0-9 +#./-]{1,40}$')
      OR NOT (v_modes <@ ARRAY['remote', 'hybrid', 'onsite'])
      OR (v_region IS NOT NULL AND v_region !~ '^[A-Za-z0-9_-]{1,40}(/[A-Za-z0-9_-]{1,40}){0,2}$')
      OR NOT EXISTS (SELECT 1 FROM title_families WHERE id = v_family) THEN

@@ -172,6 +172,28 @@ describe('T-975 D4: small groups', () => {
   });
 });
 
+describe('T-975 skill keys', () => {
+  it('drops emails, urls, phone numbers and long phrases, and normalises the rest', async () => {
+    const chosen = { ...NOTHING, skills: true };
+    const keys = [
+      'jane.doe@x.com',
+      'https://x.io/me',
+      '+1 (555) 123-4567',
+      'x'.repeat(41),
+      '  C++  ',
+      'Machine   Learning',
+    ];
+    const c = cardOf(
+      await buildCard(
+        facts({ chosen, skillKeys: keys }),
+        counterOver(live(30, { skillKeys: ['c++', 'machine learning'] })),
+      ),
+    );
+    expect([...c.skillKeys].sort()).toEqual(['c++', 'machine learning']);
+    expect(JSON.stringify(c)).not.toMatch(/@|https|555/);
+  });
+});
+
 describe('helpers', () => {
   it('maps seniority rank to a level band', () => {
     expect([0, 1, 2, 3, 4, 5, null].map(bandOfRank)).toEqual([

@@ -97,6 +97,9 @@ export function regionCodes(r: RegionLadder): readonly string[] {
   return out;
 }
 
+/** A key is at most 40 characters of [a-z0-9 +#./-]; anything else is dropped, which stops emails, URLs and phone numbers. */
+export const SKILL_KEY = /^[a-z0-9 +#./-]{1,40}$/;
+
 export const normaliseSkill = (name: string): string =>
   name.trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -205,5 +208,5 @@ function regionDropped(
 }
 
 function uniq(keys: readonly string[]): string[] {
-  return [...new Set(keys.map(normaliseSkill).filter((k) => k.length > 0 && k.length <= 60))];
+  return [...new Set(keys.map(normaliseSkill).filter((k) => SKILL_KEY.test(k)))];
 }
