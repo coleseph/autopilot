@@ -59,6 +59,7 @@ const full: WorkerWiring = {
   },
   retentionPurge: true,
   closedJobSweep: true,
+  cardStats: true,
   intentSeed: true,
   termsWatch: {
     fetcher: () => Promise.reject(new Error('unused')),
@@ -111,6 +112,7 @@ const GENERAL_JOBS = [
   'notify.ses_events',
   'intents.seed_catalog',
   'terms.watch',
+  'visibility.card_stats',
   'discovery.crawl',
   'discovery.registry_health',
   'discovery.enrich',

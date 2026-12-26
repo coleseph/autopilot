@@ -114,6 +114,13 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 10 * MINUTE_MS,
     item: 'T-953',
   },
+  /** T-975: recounts the visible shared candidate cards so the builder and the candidate screen read fresh group sizes. */
+  'visibility.card_stats': {
+    role: 'general',
+    everyMs: 15 * MINUTE_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-975',
+  },
   /** T-301/T-714: one discovery tick over due boards, under the shared per-host crawl budget. */
   'discovery.crawl': {
     role: 'general',

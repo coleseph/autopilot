@@ -90,6 +90,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'notify.ses_events',
       'ops.metrics_snapshot',
       'terms.watch',
+      'visibility.card_stats',
     ]);
     expect(privacy.jobs.sort()).toEqual([
       'privacy.ai_optout_check',

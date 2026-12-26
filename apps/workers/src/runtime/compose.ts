@@ -64,6 +64,7 @@ import { runClosedJobSweep, runDiscovery, type BoardStoreOptions } from '../disc
 import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
+import { runCardStats } from '../visibility/stats.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
   practiceHandler,
@@ -153,6 +154,8 @@ export interface WorkerWiring {
   readonly retentionPurge?: boolean;
   /** Turns on the closed-job sweep (T-706): applications on a closed job go to needs_you. General service only. */
   readonly closedJobSweep?: boolean;
+  /** T-975: the 15-minute recount of shared candidate cards. General service only. */
+  readonly cardStats?: boolean;
   /** T-728: seeds the Question Intent Library (general role). */
   readonly intentSeed?: boolean;
   /** T-953: the weekly terms watcher (general role). The fetcher reaches the register's terms hosts only. */
@@ -389,6 +392,15 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
         }
       : {}),
     ...termsWatchJob(w),
+    ...(w.cardStats === true
+      ? {
+          'visibility.card_stats': {
+            run: async () => {
+              await runCardStats({ data: w.data });
+            },
+          },
+        }
+      : {}),
     ...(filesSweep
       ? {
           'privacy.files_sweep': {

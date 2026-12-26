@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '813ba85de5cd53486b1176376d00f7c30a39bca441f891ddde4b9a990177a385';
+export const REGISTER_HASH = '537925abb7508c5a5b6f04594c77cd0db41dd481e37e7b8f4d0cdcb9b32c572e';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -7387,6 +7387,199 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'candidate_visibility',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'chosen_facts',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'opted_in_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'withdrawn_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'card_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'reminders_sent',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'candidate_visibility_blocks',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'company_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'source',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'shared_candidate_cards',
+    owner: 'system',
+    retention: 'until withdrawal or expiry (60 days), then deleted',
+    columns: [
+      {
+        name: 'card_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'role_family_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'level_band',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'skill_keys',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'region_code',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'work_modes',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'relocation_ok',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'active_this_month',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'visible',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'blocked_company_ids',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'blocked_domains',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'built_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'shared_candidate_card_stats',
+    owner: 'system',
+    retention: 'overwritten every 15 minutes',
+    columns: [
+      {
+        name: 'role_family_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'level_band',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'region_code',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'card_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'refreshed_at',
         cls: 'S0',
         flags: '',
       },
