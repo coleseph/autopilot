@@ -162,7 +162,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane loops (real Postgres)', 
         failure_count: number;
         health: string | null;
         last_checked_at: Date | null;
-      }>('SELECT leased_by, failure_count, health, last_checked_at FROM company_boards LIMIT 1')
+      }>(
+        'SELECT leased_by, failure_count, health, last_checked_at FROM company_boards ORDER BY ats LIMIT 1',
+      )
     ).rows[0];
 
   it('T-950 wakes an idle lane on NOTIFY crawl_due instead of waiting for its poll', async () => {
@@ -196,6 +198,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane loops (real Postgres)', 
   // gauge sample each open their own system trace, or the first idle lane ended every loop.
   vitestIt('T-950 an idle lane and the gauge need no ambient trace', async () => {
     await tdb.pool.query("INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 'no-span')");
+    // A board in a lane this run does not work, checked just now: the gauge always has a row to
+    // report, whether or not the lane's own board is leased at the moment of the sample.
+    await tdb.pool.query(
+      "INSERT INTO company_boards (ats, slug, last_checked_at) VALUES ('zz-site', 'idle', now())",
+    );
     const lane = start(new SimClock(T0), { lanes: ['ats_feed'], systemClock: true, gauge: true });
     await vi.waitFor(
       () => {
@@ -211,6 +218,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane loops (real Postgres)', 
     await tdb.pool.query(
       "INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 'real-time')",
     );
+    // A board in a lane this run does not work, checked just now: the gauge always has a row to
+    // report, whether or not the lane's own board is leased at the moment of the sample.
+    await tdb.pool.query(
+      "INSERT INTO company_boards (ats, slug, last_checked_at) VALUES ('zz-site', 'idle', now())",
+    );
     const lane = start(new SimClock(T0), {
       lanes: ['ats_feed'],
       systemClock: true,
@@ -224,9 +236,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane loops (real Postgres)', 
     );
     await lane.stop();
     expect(await board()).toMatchObject({ leased_by: null, health: 'ok' });
-    // The gauge loop sampled the lane's backlog once at the start, while the board was still due.
-    expect(lane.events.find((e) => e.kind === 'backlog')).toMatchObject({
-      backlog: { lane: 'ats_feed' },
+    // The gauge loop sampled the backlog at the start.
+    await vi.waitFor(() => {
+      const lanes = lane.events.flatMap((e) => (e.kind === 'backlog' ? [e.backlog.lane] : []));
+      expect(lanes).toContain('company_site');
     });
   });
 
