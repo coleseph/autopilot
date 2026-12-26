@@ -95,8 +95,19 @@ export async function upsertBoards(
 export async function ensureFeedBoards(
   tx: Tx,
   feeds: readonly { readonly ats: string; readonly slug: string }[],
+  off: readonly string[] = [],
 ): Promise<number> {
+  // A reader whose flag is off keeps its row but is retired, so it is neither claimed nor counted
+  // in the lane backlog; turning the flag back on revives it.
+  if (off.length > 0)
+    await tx.execute(sql`
+      UPDATE company_boards SET retired_at = now()
+      WHERE discovered_via = 'feed' AND retired_at IS NULL AND ats IN (SELECT jsonb_array_elements_text(${JSON.stringify(off)}::jsonb))`);
   if (feeds.length === 0) return 0;
+  await tx.execute(sql`
+    UPDATE company_boards SET retired_at = NULL
+    WHERE discovered_via = 'feed' AND retired_at IS NOT NULL
+      AND ats IN (SELECT jsonb_array_elements_text(${JSON.stringify(feeds.map((f) => f.ats))}::jsonb))`);
   const r = await tx.execute(sql`
     INSERT INTO company_boards (ats, slug, health, discovered_via)
     SELECT t.ats, t.slug, 'unknown', 'feed'

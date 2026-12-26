@@ -27,6 +27,7 @@ import {
   type Tx,
 } from '@autopilot/db';
 import {
+  feedAtsOff,
   feedBoardsIn,
   hostKeyOf,
   laneOf,
@@ -450,7 +451,9 @@ export async function ensureFeedBoardRows(
   data: DataAccess,
   registry: ConnectorRegistry,
 ): Promise<void> {
-  await sys(data, 'register feed boards', (tx) => ensureFeedBoards(tx, feedBoardsIn(registry)));
+  await sys(data, 'register feed boards', (tx) =>
+    ensureFeedBoards(tx, feedBoardsIn(registry), feedAtsOff(registry)),
+  );
 }
 
 /** Registers the connectors' sources and the feed boards of the aggregator readers, then runs one tick. */

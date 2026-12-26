@@ -40,6 +40,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Discovery: reference data the candidate product reads (T-304)',
   },
+  company_page_requests: {
+    side: 'candidate',
+    why: 'Discovery: careers pages the candidate asked to add (T-951)',
+  },
   consents: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-210)' },
   contact_suppressions: { side: 'system', why: 'Coach/agents: platform-internal (T-604)' },
   contacts: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-604)' },

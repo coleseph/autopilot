@@ -18,7 +18,8 @@ import {
   discoveryConnectors,
   type Transport,
 } from '@autopilot/sources';
-import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it as vitestIt, vi } from 'vitest';
+import { runLanes, type LaneEvent } from './lane-loop.js';
 import { runDiscovery } from './tick.js';
 
 import { originIt } from '@autopilot/observability/testing';
@@ -62,12 +63,13 @@ const ARBEITNOW = {
   links: { next: null },
 };
 
-function answer(url: string): unknown {
-  if (url.includes('hn.algolia.com'))
-    return url.includes('author_whoishiring') ? HN_STORY : HN_COMMENTS;
-  if (url.includes('themuse.com')) return MUSE;
-  if (url.includes('arbeitnow.com')) return ARBEITNOW;
-  throw new Error(`unexpected request ${url}`);
+function answer(href: string): unknown {
+  const url = new URL(href);
+  if (url.hostname === 'hn.algolia.com')
+    return url.href.includes('author_whoishiring') ? HN_STORY : HN_COMMENTS;
+  if (url.hostname === 'www.themuse.com') return MUSE;
+  if (url.hostname === 'www.arbeitnow.com') return ARBEITNOW;
+  throw new Error(`unexpected request ${href}`);
 }
 
 const transport: Transport = (req) =>
@@ -133,6 +135,71 @@ describe.skipIf(DATABASE_URL === undefined)(
         "SELECT count(*)::text AS n FROM company_boards WHERE discovered_via = 'feed'",
       );
       expect(feedBoards.rows[0]?.n).toBe('3');
+    });
+
+    function runtimeOf() {
+      return createDiscoveryRuntime({
+        userAgent: 'AutopilotBot/0.1 (+https://autopilot.example/bot)',
+        transport,
+        resolve: () => Promise.resolve([{ address: '93.184.216.34', family: 4 }]),
+        hostPolicy: { maxConcurrent: 4, minIntervalMs: 0 },
+        hostOverrides: Object.fromEntries(
+          Object.entries(aggregatorHostPolicies()).map(([h, p]) => [h, { ...p, minIntervalMs: 0 }]),
+        ),
+      });
+    }
+
+    it('T-951 AC 1: the crawl role puts each feed board in the job_board lane and its loop claims and refreshes it', async () => {
+      await tdb.pool.query('DELETE FROM jobs');
+      await tdb.pool.query('DELETE FROM company_boards');
+      const events: LaneEvent[] = [];
+      const abort = new AbortController();
+      const runtime = runtimeOf();
+      const run = runLanes({
+        data,
+        registry: discoveryConnectors(),
+        runtimeFor: () => runtime,
+        worker: 'feeds-test',
+        lanes: ['job_board'],
+        gaugeEveryMs: 0,
+        companyPagesEveryMs: 0,
+        signal: abort.signal,
+        onEvent: (e) => events.push(e),
+      });
+      await vi.waitFor(
+        () => {
+          expect(events.filter((e) => e.kind === 'refresh')).toHaveLength(3);
+        },
+        { timeout: 20_000 },
+      );
+      abort.abort();
+      await run;
+      const rows = await tdb.pool.query<{ ats: string; crawl_lane: string; health: string }>(
+        "SELECT ats, crawl_lane, health FROM company_boards WHERE discovered_via = 'feed' ORDER BY ats",
+      );
+      expect(rows.rows.map((r) => [r.ats, r.crawl_lane])).toEqual([
+        ['arbeitnow', 'job_board'],
+        ['hn_whos_hiring', 'job_board'],
+        ['the_muse', 'job_board'],
+      ]);
+      expect(rows.rows.every((r) => r.health === 'ok')).toBe(true);
+    });
+
+    it('T-951 AC 1: a reader whose flag is off has its feed board retired, and back on revives it', async () => {
+      const off = discoveryConnectors({
+        flags: (f) => (f === 'source_the_muse' ? false : undefined),
+      });
+      await runDiscovery(data, off, runtimeOf());
+      const state = async () =>
+        (
+          await tdb.pool.query<{ ats: string; retired: boolean }>(
+            "SELECT ats, retired_at IS NOT NULL AS retired FROM company_boards WHERE discovered_via = 'feed' ORDER BY ats",
+          )
+        ).rows;
+      expect((await state()).find((r) => r.ats === 'the_muse')?.retired).toBe(true);
+      expect((await state()).find((r) => r.ats === 'arbeitnow')?.retired).toBe(false);
+      await runDiscovery(data, discoveryConnectors(), runtimeOf());
+      expect((await state()).every((r) => !r.retired)).toBe(true);
     });
   },
 );

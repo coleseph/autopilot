@@ -191,7 +191,9 @@ export {
   type SeenPosting,
 } from './discovery.js';
 export {
+  countActiveCompanyPages,
   countPendingCompanyPages,
+  lockCompanyPages,
   decideCompanyPage,
   insertCompanyPage,
   listCompanyPages,

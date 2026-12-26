@@ -4,7 +4,7 @@
  * owner's own requests and writes one audit row that never carries the address. It never fetches.
  */
 import { randomUUID } from 'node:crypto';
-import { MAX_PENDING_COMPANY_PAGES } from '@autopilot/contracts';
+import { MAX_COMPANY_PAGES, MAX_PENDING_COMPANY_PAGES } from '@autopilot/contracts';
 import { type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
@@ -142,6 +142,39 @@ describe.skipIf(DATABASE_URL === undefined)('T-951 company pages (real Postgres)
     expect(over.statusCode).toBe(429);
     expect((await add(A, 'Refused', 'https://www.indeed.com/x')).statusCode).toBe(200);
     expect((await add(B, 'Fine', 'https://fine.example/jobs')).statusCode).toBe(200);
+  });
+
+  it('keeps no credentials or query of an address, kept or refused', async () => {
+    await add(B, 'Creds', 'https://user:pw@acme.example/careers?token=abc#x');
+    await add(B, 'Query', 'https://q.example/jobs?session=abc#frag');
+    const rows = await tdb.pool.query<{ url: string }>(
+      'SELECT url FROM company_page_requests WHERE user_id = $1',
+      [B],
+    );
+    const all = rows.rows.map((r) => r.url).join(' ');
+    expect(all).not.toMatch(/pw|token|session|frag/u);
+    expect(all).toContain('https://q.example/jobs');
+  });
+
+  it('counts waiting and added pages together against the per-user cap, one user at a time', async () => {
+    await tdb.pool.query('DELETE FROM company_page_requests WHERE user_id = $1', [A]);
+    for (let i = 0; i < MAX_COMPANY_PAGES; i += 1)
+      await tdb.pool.query(
+        "INSERT INTO company_page_requests (user_id, company, url, state, decided_at) VALUES ($1, 'x', $2, 'added', now())",
+        [A, `https://added${String(i)}.example/jobs`],
+      );
+    expect((await add(A, 'One more', 'https://more.example/jobs')).statusCode).toBe(429);
+    const racing = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        add(B, `R${String(i)}`, `https://r${String(i)}.example/jobs`),
+      ),
+    );
+    expect(racing.filter((r) => r.statusCode === 429).length).toBeGreaterThanOrEqual(1);
+    const n = await tdb.pool.query<{ n: string }>(
+      "SELECT count(*)::text AS n FROM company_page_requests WHERE user_id = $1 AND state = 'pending'",
+      [B],
+    );
+    expect(Number(n.rows[0]?.n)).toBeLessThanOrEqual(MAX_PENDING_COMPANY_PAGES);
   });
 
   it('rejects a body that is not exactly a company and an address', async () => {

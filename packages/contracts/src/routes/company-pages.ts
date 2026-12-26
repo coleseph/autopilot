@@ -30,6 +30,8 @@ export type CompanyPageReason = z.infer<typeof CompanyPageReason>;
 
 export const COMPANY_PAGE_URL_MAX = 2000;
 export const MAX_PENDING_COMPANY_PAGES = 5;
+/** Pages a user may have waiting or already added (T-951 build condition 1). */
+export const MAX_COMPANY_PAGES = 25;
 
 export const CompanyPageInput = strict({
   company: z.string().trim().min(1).max(200),
@@ -70,4 +72,5 @@ export const companyPagesCreate = defineContract({
   body: CompanyPageInput,
   response: CompanyPageRequest,
   auth: AUTH,
+  rateLimit: 'default',
 });

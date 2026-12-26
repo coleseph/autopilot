@@ -14,7 +14,7 @@ import {
   type DataAccess,
   type Tx,
 } from '@autopilot/db';
-import { currentOrigin } from '@autopilot/observability';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 import {
   addUserBoard,
   discoveryClient,
@@ -72,15 +72,22 @@ async function check(
     },
     { userId: row.userId, company: row.company, url: row.url },
   );
-  await sys(data, 'record company page outcome', (tx) =>
-    decideCompanyPage(
-      tx,
-      row.id,
+  // As the request's owner, so the outcome and its audit row land in one transaction under the
+  // user's own policies (the discovery scope has no audit grant).
+  await data.withUserTx(row.userId, async (tx) => {
+    const decision =
       outcome.status === 'rejected'
-        ? { state: 'rejected', reason: outcome.reason }
-        : { state: outcome.status },
-    ),
-  );
+        ? ({ state: 'rejected', reason: outcome.reason } as const)
+        : ({ state: outcome.status } as const);
+    if (!(await decideCompanyPage(tx, row.id, decision))) return;
+    await writeAudit(tx, {
+      userId: row.userId,
+      actor: 'system:company_pages',
+      action: 'company_page.decide',
+      target: { type: 'company_page', id: row.id },
+      ...(decision.state === 'rejected' ? { reason: 'policy' as const } : {}),
+    });
+  });
   return outcome.status;
 }
 

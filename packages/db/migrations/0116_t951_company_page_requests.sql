@@ -30,8 +30,10 @@ ALTER TABLE "company_page_requests" ENABLE ROW LEVEL SECURITY;--> statement-brea
 ALTER TABLE "company_page_requests" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "company_page_requests_user_isolation" ON "company_page_requests" FOR ALL TO autopilot_app, autopilot_worker USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id());--> statement-breakpoint
 CREATE POLICY "company_page_requests_discovery" ON "company_page_requests" FOR ALL TO autopilot_worker USING (app_current_system_scope() = 'discovery') WITH CHECK (app_current_system_scope() = 'discovery');--> statement-breakpoint
+CREATE POLICY "company_page_requests_retention_select" ON "company_page_requests" FOR SELECT TO autopilot_worker USING (app_current_system_scope() = 'retention_purge' AND ("company_page_requests"."decided_at" < now() - interval '30 days'));--> statement-breakpoint
+CREATE POLICY "company_page_requests_retention_delete" ON "company_page_requests" FOR DELETE TO autopilot_worker USING (app_current_system_scope() = 'retention_purge' AND ("company_page_requests"."decided_at" < now() - interval '30 days'));--> statement-breakpoint
 GRANT SELECT, INSERT ON "company_page_requests" TO autopilot_app;--> statement-breakpoint
-GRANT SELECT ON "company_page_requests" TO autopilot_worker;--> statement-breakpoint
+GRANT SELECT, DELETE ON "company_page_requests" TO autopilot_worker;--> statement-breakpoint
 GRANT UPDATE ("state", "reason", "decided_at") ON "company_page_requests" TO autopilot_worker;--> statement-breakpoint
 COMMENT ON TABLE "company_page_requests" IS 'owner=user item=T-951';--> statement-breakpoint
 COMMENT ON COLUMN "company_page_requests"."id" IS 'class=S0 flags=';--> statement-breakpoint

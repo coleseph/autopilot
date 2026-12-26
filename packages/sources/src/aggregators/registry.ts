@@ -127,6 +127,11 @@ const FEED_SLUGS: Readonly<Record<string, string>> = {
   [arbeitnowConnector.ats]: 'all',
 };
 
+/** The readers that have a feed board row, on or off. */
+export function feedAtsOff(registry: ConnectorRegistry): string[] {
+  return Object.keys(FEED_SLUGS).filter((ats) => registry.forAts(ats) === undefined);
+}
+
 /**
  * Every ATS connector plus the aggregator readers that are on (T-951): the registry the discovery
  * tick runs with. A reader whose flag is off is absent, so a board row left for it is skipped as

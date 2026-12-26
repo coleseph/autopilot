@@ -49,6 +49,21 @@ export async function listCompanyPages(tx: Tx, limit = 50): Promise<CompanyPageR
   return r.rows.map(toRow);
 }
 
+/** Pages the signed-in user has waiting or added; what the per-user cap counts. */
+export async function countActiveCompanyPages(tx: Tx): Promise<number> {
+  const r = await tx.execute<{ n: string }>(
+    sql`SELECT count(*)::text AS n FROM company_page_requests WHERE state IN ('pending', 'added')`,
+  );
+  return Number(r.rows[0]?.n ?? 0);
+}
+
+/** Serialises one user's requests inside the transaction, so parallel posts cannot overshoot a cap. */
+export async function lockCompanyPages(tx: Tx, userId: string): Promise<void> {
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${'company_pages:' + userId}, 0))`,
+  );
+}
+
 export async function countPendingCompanyPages(tx: Tx): Promise<number> {
   const r = await tx.execute<{ n: string }>(
     sql`SELECT count(*)::text AS n FROM company_page_requests WHERE state = 'pending'`,
