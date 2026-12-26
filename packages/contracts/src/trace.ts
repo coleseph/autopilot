@@ -25,6 +25,8 @@ export const SYSTEM_TASKS = [
   'worker_slots',
   'job_scheduler',
   'outbox_drain',
+  /** T-950: one board's refresh in a crawl lane (a claim, a fetch, a fenced write). */
+  'crawl_board',
 ] as const;
 export type SystemTask = (typeof SYSTEM_TASKS)[number];
 

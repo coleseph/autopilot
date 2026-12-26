@@ -124,7 +124,6 @@ describe('worker composition (T-701 AC 2)', () => {
     expect(general.composed.fallbacks).toEqual([]);
     expect(privacy.composed.fallbacks).toEqual([]);
     expect([...general.composed.disabled].sort()).toEqual([
-      'discovery.crawl',
       'discovery.enrich_batch',
       'discovery.registry_health',
     ]);

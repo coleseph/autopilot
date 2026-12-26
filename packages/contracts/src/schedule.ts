@@ -102,13 +102,8 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 5 * MINUTE_MS,
     item: 'T-728',
   },
-  /** T-301/T-714: one discovery tick over due boards, under the shared per-host crawl budget. */
-  'discovery.crawl': {
-    role: 'general',
-    everyMs: 5 * MINUTE_MS,
-    timeoutMs: 4 * MINUTE_MS,
-    item: 'T-301',
-  },
+  // T-950 part 3: the crawl is no longer a scheduled job. The `crawl` worker role runs one loop per
+  // lane (apps/workers/src/discovery/lane-loop.ts); the health pass below leases boards the same way.
   /** T-304: board health pass (dead or moved boards), using the crawl runtime's fetcher. */
   'discovery.registry_health': {
     role: 'general',

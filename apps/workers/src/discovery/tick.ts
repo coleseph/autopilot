@@ -414,6 +414,21 @@ export function dbJobSink(data: DataAccess, sourceIds: ReadonlyMap<string, strin
   };
 }
 
+/** Registers the connectors' sources and returns their ids by key. */
+export function ensureSources(
+  data: DataAccess,
+  registry: ConnectorRegistry,
+): Promise<Map<string, string>> {
+  return sys(data, 'register sources', (tx) =>
+    ensureJobSources(
+      tx,
+      registry
+        .sources()
+        .map((s) => ({ key: s.key, name: s.name, terms: s.terms, licenceNote: s.licenceNote })),
+    ),
+  );
+}
+
 /** Registers the connectors' sources, then runs one tick. */
 export async function runDiscovery(
   data: DataAccess,
@@ -422,14 +437,7 @@ export async function runDiscovery(
   limit = 50,
   options: BoardStoreOptions = {},
 ): Promise<TickSummary> {
-  const sourceIds = await sys(data, 'register sources', (tx) =>
-    ensureJobSources(
-      tx,
-      registry
-        .sources()
-        .map((s) => ({ key: s.key, name: s.name, terms: s.terms, licenceNote: s.licenceNote })),
-    ),
-  );
+  const sourceIds = await ensureSources(data, registry);
   return runDiscoveryTick(
     {
       store: dbBoardStore(data, sourceIds, options),
