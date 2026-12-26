@@ -7583,6 +7583,7 @@
                                 "(tabs)/more/settings/security",
                                 "(tabs)/more/settings/support",
                                 "(tabs)/more/settings/data",
+                                "(tabs)/more/settings/billing",
                                 "review/[applicationId]"
                               ]
                             },
@@ -7654,6 +7655,7 @@
                                 "(tabs)/more/settings/security",
                                 "(tabs)/more/settings/support",
                                 "(tabs)/more/settings/data",
+                                "(tabs)/more/settings/billing",
                                 "review/[applicationId]"
                               ]
                             },
