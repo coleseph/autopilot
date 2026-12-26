@@ -74,6 +74,9 @@ function storedSource(s: string | null): StoredSource {
 function prepared(a: ReadyAnswerLike): FieldAnswer['prepared'] {
   switch (a.decision) {
     case 'stored':
+      // T-410: an answer typed on the needs-you screen is stored as text, with no reference.
+      if (a.answerRef === null && a.value !== null && a.source === 'needs_you')
+        return { kind: 'value', value: a.value, source: 'user_answer', factIds: [] };
       if (a.answerRef === null) return { kind: 'needs_you', reason: 'ref_missing' };
       return { kind: 'ref', ref: a.answerRef, source: storedSource(a.source) };
     case 'derive':

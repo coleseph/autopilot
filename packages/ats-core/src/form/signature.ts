@@ -6,7 +6,7 @@
  * that name instead of the label, so the API schema and the hosted page always agree on them.
  * Pure and synchronous: it runs in the extension content script as well as on the server.
  */
-import type { AtsKind, FieldFamily } from './schema.js';
+import type { FieldFamily, FormHost } from './schema.js';
 
 export const SIGNATURE_VERSION = 'v1';
 const MAX_KEY = 160;
@@ -39,7 +39,7 @@ export function fnv1a(input: string): string {
 }
 
 export interface SignatureInput {
-  readonly ats: AtsKind;
+  readonly ats: FormHost;
   readonly family: FieldFamily;
   /** Set for fields whose name is fixed by the vendor; the label is then ignored. */
   readonly systemName?: string;
@@ -97,7 +97,7 @@ function wideDigest(text: string): string {
  * A vendor-fixed name stays vendor-specific, so it never matches another vendor's field.
  */
 export function questionKey(
-  input: Omit<SignatureInput, 'ats'> & { readonly ats?: AtsKind },
+  input: Omit<SignatureInput, 'ats'> & { readonly ats?: FormHost },
 ): string {
   const label = normalizeWhole(input.label);
   const text =

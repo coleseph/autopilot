@@ -13,6 +13,7 @@
  */
 import type { IntentDef } from './types.js';
 import { normalizeQuestion } from './normalize.js';
+import { CERTIFICATION_WORDS } from './certification-words.js';
 import { TAXONOMY } from './taxonomy/index.js';
 
 export const QUESTION_ANSWER_FAMILIES = [
@@ -36,7 +37,7 @@ export const QUESTION_ANSWER_MAX = 10_000;
  * normalised label; a false refusal only means the person is asked again.
  */
 const SENSITIVE_WORDS =
-  /\b(gender|sex|sexual|orientation|pronouns?|race|racial|ethnic\w*|hispanic|latin[oax]|disab\w*|veterans?|military|criminal|convict\w*|felon\w*|arrest\w*|misdemeanou?r\w*|birth|born|age|dob|social security|ssn|passport|national id\w*|drivers? licen[cs]e|visa|sponsor\w*|citizen\w*|immigration|authori[sz]\w* to work|salary|compensation|pay|wage|pregnan\w*|religio\w*|marital|married|medical|health|union|certif\w*|attest\w*|acknowledg\w*|agree\w*|consent\w*|affirm\w*|declar\w*|confirm\w*|accurate|truthful|signature|sign|e ?sign\w*|terms|privacy policy|background check)\b/;
+  /\b(gender|sex|sexual|orientation|pronouns?|race|racial|ethnic\w*|hispanic|latin[oax]|disab\w*|veterans?|military|criminal|convict\w*|felon\w*|arrest\w*|misdemeanou?r\w*|birth|born|age|dob|social security|ssn|passport|national id\w*|drivers? licen[cs]e|visa|sponsor\w*|citizen\w*|immigration|authori[sz]\w* to work|salary|compensation|pay|wage|pregnan\w*|religio\w*|marital|married|medical|health|union|background check)\b/;
 
 function sensitive(def: IntentDef): boolean {
   return def.risk !== 'standard' || def.sensitivity === 'S2' || def.sensitivity === 'S3';
@@ -82,7 +83,8 @@ export function questionAnswerVerdict(
   if (!isQuestionAnswerFamily(c.family)) return { kind: 'refuse', reason: 'family_not_saved' };
   if (
     sensitiveIntentsFor(c.label, taxonomy).length > 0 ||
-    SENSITIVE_WORDS.test(normalizeQuestion(c.label))
+    SENSITIVE_WORDS.test(normalizeQuestion(c.label)) ||
+    CERTIFICATION_WORDS.test(normalizeQuestion(c.label))
   ) {
     return { kind: 'refuse', reason: 'risky_question' };
   }

@@ -157,3 +157,14 @@ describe('T-956 AC 4: one writer for saved answers', () => {
     expect(callers).toEqual([]);
   });
 });
+
+describe('T-956 the certification backstop is the shared list', () => {
+  it.each(['I declare under penalty of perjury', 'The above is true and correct', 'Signed'])(
+    'refuses %s, which only the shared CERTIFICATION_WORDS names',
+    (label) => {
+      expect(questionAnswerVerdict({ label, family: 'text', intentKey: null, value: 'x' })).toEqual(
+        { kind: 'refuse', reason: 'risky_question' },
+      );
+    },
+  );
+});

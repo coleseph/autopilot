@@ -20,6 +20,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@autopilot/observability": "workspace:*"
+    "@autopilot/observability": "workspace:*",
+    "fast-check": "^5.0.1"
   }
 }
