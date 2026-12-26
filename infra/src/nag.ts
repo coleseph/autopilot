@@ -83,7 +83,7 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     ],
     reason: RESOURCE_SCOPED,
   },
-  ...['GmailWorkers', 'Web', 'Admin', 'Scanner'].map((name): Ack => ({
+  ...['GmailWorkers', 'Web', 'Admin', 'Scanner', 'EmployerApi', 'EmployerWeb'].map((name): Ack => ({
     path: `Compute/${name}ExecutionRole`,
     ids: (c) => [
       res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
@@ -115,6 +115,8 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     'gmail-workersTask',
     'adminTask',
     'scannerTask',
+    'employer-apiTask',
+    'employer-webTask',
   ].map((path) => ({
     path,
     ids: () => ['AwsSolutions::AwsSolutions-ECS2'],
