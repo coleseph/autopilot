@@ -33,7 +33,7 @@ export class EmployerRouteError extends Error {
 }
 
 type Shape<S> = S extends z.ZodType ? z.output<S> : undefined;
-export interface EmployerContext<C extends RouteContract> {
+interface EmployerContext<C extends RouteContract> {
   readonly params: Shape<C['params']>;
   readonly body: Shape<C['body']>;
   readonly principal: EmployerPrincipal;
@@ -43,7 +43,7 @@ export interface EmployerContext<C extends RouteContract> {
   readonly traceId: string;
 }
 
-export interface EmployerAuthContext<C extends RouteContract> {
+interface EmployerAuthContext<C extends RouteContract> {
   readonly query: Shape<C['query']>;
   /** Null on the public sign-in and callback routes. */
   readonly principal: EmployerPrincipal | null;

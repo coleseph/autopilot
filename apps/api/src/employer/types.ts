@@ -27,7 +27,7 @@ export interface EmployerPrincipalResolver {
   ): Promise<EmployerPrincipal | null>;
 }
 
-export interface EmployerData {
+interface EmployerData {
   /** withEmployerTx on the employer login's pool (packages/db). */
   withEmployerTx<T>(
     scope: EmployerScope,
