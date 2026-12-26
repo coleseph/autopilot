@@ -170,10 +170,16 @@ export async function employerCreateInvitation(
          WHERE org_id = ${input.orgId} AND created_at > now() - interval '24 hours'`,
   );
   if ((recent[0]?.n ?? 0) >= EMPLOYER_INVITES_PER_DAY) return { kind: 'daily_cap' };
-  await tx.execute(
+  const expired = await rowsOf<{ id: string }>(
+    tx,
     sql`UPDATE employer_invitations SET revoked_at = now()
-         WHERE email = ${email} AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at <= now()`,
+         WHERE org_id = ${input.orgId} AND email = ${email}
+           AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at <= now()
+         RETURNING id`,
   );
+  for (const old of expired) {
+    await audit(tx, 'invitation.expire_revoke', { kind: 'invitation', id: old.id }, trace);
+  }
   const rows = await rowsOf<{ id: string; expiresAt: string | Date }>(
     tx,
     sql`INSERT INTO employer_invitations (org_id, email, role, token_hash, expires_at, invited_by)

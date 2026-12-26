@@ -56,6 +56,22 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer sign-in', () => {
     expect(audits.rows.map((r) => r.action)).toEqual(['auth.sign_in', 'auth.sign_in_refused']);
   });
 
+  it('a disabled account is left exactly as it was: no email or name refresh', async () => {
+    const sub = `user_${randomUUID()}`;
+    const id = await signIn(sub, 'kept@example.test', 'Kept');
+    await admin.query("UPDATE employer_users SET status = 'disabled' WHERE id = $1", [id]);
+    const before = await admin.query(
+      'SELECT email, display_name, updated_at FROM employer_users WHERE id = $1',
+      [id],
+    );
+    expect(await signIn(sub, 'taken-over@example.test', 'Someone')).toBeNull();
+    const after = await admin.query(
+      'SELECT email, display_name, updated_at FROM employer_users WHERE id = $1',
+      [id],
+    );
+    expect(after.rows).toEqual(before.rows);
+  });
+
   it('the gate is closed after the call and opens nothing for the employer role itself', async () => {
     await withEmployerTx(db, { employerUserId: ids.a1 }, async (tx) => {
       await tx.execute(
