@@ -21,7 +21,7 @@ function utcDayStart(now: Date): Date {
 }
 
 /** Maps one stored answer row to the fact `coversSend` reads: group by intent, never a value (condition 6). */
-export function fieldFact(row: SendFactRow): SendFacts['fields'][number] {
+function fieldFact(row: SendFactRow): SendFacts['fields'][number] {
   const group = row.intent === null ? null : sendGroupOf(row.intent);
   return {
     group,
