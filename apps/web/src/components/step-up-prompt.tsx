@@ -14,6 +14,8 @@ interface Props {
   readonly danger?: boolean;
   /** Extra fields of the resumed action (a hidden id, or a typed confirmation), inside the code form. */
   readonly children?: ReactNode;
+  /** Hidden fields the "send me a code" form carries back to its action, when the action needs more than the name. */
+  readonly requestFields?: ReactNode;
 }
 
 /**
@@ -29,6 +31,7 @@ export function StepUpPrompt(p: Props) {
       {p.challenge === undefined ? (
         <form action={p.requestCode}>
           <input type="hidden" name="action" value={p.action} />
+          {p.requestFields}
           <Button type="submit">Send me a code</Button>
         </form>
       ) : (
