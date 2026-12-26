@@ -8,6 +8,7 @@ import {
   check,
   customType,
   index,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
@@ -109,7 +110,7 @@ export const employerAuditEvents = pgTable(
   {
     id: pk(), // S1
     orgId: uuid('org_id'), // S1, no foreign key: the audit outlives the organisation
-    employerUserId: uuid('employer_user_id').notNull(), // S1
+    employerUserId: uuid('employer_user_id'), // S1; null only for a `verification.*` action by the verifier (T-966)
     action: text('action').notNull(), // S1
     subjectKind: text('subject_kind'), // S1
     subjectId: text('subject_id'), // S1
@@ -132,4 +133,77 @@ export const sharedTestCopies = pgTable(
     ...timestamps(),
   },
   (t) => [index('shared_test_copies_org_idx').on(t.orgId)],
+);
+
+/**
+ * employer_domain_claims (employer, T-966 part 1, migration 0106). One organisation's claim on one
+ * registrable domain (D1). The token is stored only as its SHA-256 (D9). A partial unique index
+ * makes two verified owners of one domain impossible (D4); the verifier role (D7) writes the
+ * outcome columns, the employer role only reads the non-secret ones.
+ */
+export const employerDomainClaims = pgTable(
+  'employer_domain_claims',
+  {
+    id: pk(), // S1
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => employerOrgs.id, { onDelete: 'cascade' }), // S1
+    domain: text('domain').notNull(), // S1, registrable domain, lower case, A-labels
+    method: text('method').notNull(), // S1: dns | file
+    tokenHash: tokenHash('token_hash').notNull(), // S2
+    status: text('status').notNull().default('pending'), // S1
+    flags: text('flags')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`), // S1
+    evidence: jsonb('evidence')
+      .notNull()
+      .default(sql`'{}'::jsonb`), // S1, booleans and codes only
+    failCount: integer('fail_count').notNull().default(0), // S1
+    lastCheckedAt: timestamp('last_checked_at', TZ), // S1
+    verifiedAt: timestamp('verified_at', TZ), // S1
+    expiresAt: timestamp('expires_at', TZ).notNull(), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('employer_domain_claims_org_idx').on(t.orgId),
+    index('employer_domain_claims_domain_idx').on(t.domain),
+    uniqueIndex('employer_domain_claims_verified_key')
+      .on(t.domain)
+      .where(sql`status = 'verified'`),
+    uniqueIndex('employer_domain_claims_live_key')
+      .on(t.orgId, t.domain)
+      .where(sql`status IN ('pending', 'review', 'verified', 'disputed')`),
+  ],
+);
+
+/**
+ * employer_verification_disputes (employer side, no employer grant, T-966 part 1). Opened when a
+ * second organisation claims a verified domain (D4); resolved only by staff. The employer role
+ * holds no privilege on it; staff reach it through the admin app (part 4).
+ */
+export const employerVerificationDisputes = pgTable(
+  'employer_verification_disputes',
+  {
+    id: pk(), // S1
+    domain: text('domain').notNull(), // S1
+    holderOrgId: uuid('holder_org_id')
+      .notNull()
+      .references(() => employerOrgs.id, { onDelete: 'cascade' }), // S1
+    claimantOrgId: uuid('claimant_org_id')
+      .notNull()
+      .references(() => employerOrgs.id, { onDelete: 'cascade' }), // S1
+    status: text('status').notNull().default('open'), // S1: open | resolved
+    resolvedBy: uuid('resolved_by'), // S1, a staff user id; no foreign key (staff is the system side)
+    reason: text('reason'), // S1, a code from a closed list
+    resolvedAt: timestamp('resolved_at', TZ), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('employer_verification_disputes_holder_idx').on(t.holderOrgId),
+    index('employer_verification_disputes_claimant_idx').on(t.claimantOrgId),
+    uniqueIndex('employer_verification_disputes_open_key')
+      .on(t.domain, t.claimantOrgId)
+      .where(sql`status = 'open'`),
+  ],
 );

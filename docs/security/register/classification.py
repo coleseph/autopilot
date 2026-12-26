@@ -673,3 +673,23 @@ table("shared_test_copies", "Employer", "system", "T-965", "none (no rows outsid
     ("id", "S0"), ("org_id", "S1"), ("share_state", "S1", "", "shared | revoked"),
     ("payload", "S1", "F", "stand-in for a candidate-shared copy"), ("created_at", "S0"), ("updated_at", "S0")],
     rls=True, note="Stand-in shared table (D9). No role holds a grant; read only through employer_read_shared. T-969 replaces it.")
+
+# ---------------------------------------------------------------- Employer verification (T-966, #744)
+table("employer_domain_claims", "Employer", "system", "T-966", "until the organisation is removed", [
+    ("id", "S1"), ("org_id", "S1"),
+    ("domain", "S1", "", "registrable domain, lower case, A-labels; a company's own domain, not personal data"),
+    ("method", "S1", "", "dns | file"),
+    ("token_hash", "S2", "", "SHA-256 of a 32-byte random claim token shown once; never readable by the employer role"),
+    ("status", "S1", "", "pending | review | verified | rejected | disputed | lapsed | expired"),
+    ("flags", "S1", "", "free_mail, look_alike, new_domain, no_business_record, already_claimed"),
+    ("evidence", "S1", "", "booleans and outcome codes only; no e-mail address and no DNS response"),
+    ("fail_count", "S1"), ("last_checked_at", "S1"), ("verified_at", "S1"), ("expires_at", "S1"),
+    ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="One organisation's claim on one domain. A partial unique index allows one verified claim per domain. Written by the verifier role (D7).")
+table("employer_verification_disputes", "Employer", "system", "T-966", "until the organisation is removed", [
+    ("id", "S1"), ("domain", "S1"), ("holder_org_id", "S1"), ("claimant_org_id", "S1"),
+    ("status", "S1", "", "open | resolved"),
+    ("resolved_by", "S1", "", "a staff user id; no foreign key, staff is the system side"),
+    ("reason", "S1", "", "a code from a closed list"),
+    ("resolved_at", "S1"), ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="Staff-only. The employer role holds no privilege on it; opened when a second organisation claims a verified domain.")

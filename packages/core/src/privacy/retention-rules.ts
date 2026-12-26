@@ -675,6 +675,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
   },
   {
+    table: 'employer_domain_claims',
+    register: 'until the organisation is removed',
+    rule: { kind: 'keep', reason: 'removed with the organisation, by hand', manual: true },
+  },
+  {
+    table: 'employer_verification_disputes',
+    register: 'until the organisation is removed',
+    rule: { kind: 'keep', reason: 'removed with the organisation, by hand', manual: true },
+  },
+  {
     table: 'employer_audit_events',
     register: '3 years',
     rule: {
