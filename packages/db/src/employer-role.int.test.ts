@@ -53,6 +53,7 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
 
 const FUNCTION_ALLOWLIST = [
   'app_current_employer_org()',
+  'app_current_employer_role()',
   'app_current_employer_user()',
   'employer_accept_invitation(bytea,text)',
   'employer_create_org(text,text)',
