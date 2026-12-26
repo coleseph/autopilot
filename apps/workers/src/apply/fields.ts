@@ -23,7 +23,7 @@ import {
   type NewFieldMapping,
 } from '@autopilot/db';
 
-/** `confirmed`: the person said which intent this question asks (T-956 field_mapping_confirmations). */
+/** `confirmed`: the person said which intent this question asks (T-956 ask once, confirmedMappings). */
 export type FieldIntentMethod =
   'vendor' | 'cache' | 'lexicon' | 'embedding' | 'model' | 'confirmed' | 'none';
 
