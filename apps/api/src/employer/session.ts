@@ -34,6 +34,7 @@ export const EMPLOYER_COOKIE = {
 export function deriveEmployerSecrets(authKey: string): EmployerSecrets {
   return {
     contextKey: deriveSubkey(authKey, 'autopilot/employer-context/v1'),
+    stateKey: deriveSubkey(authKey, 'autopilot/employer-state/v1'),
     csrfKey: deriveSubkey(authKey, 'autopilot/employer-csrf/v1'),
     refKey: deriveSubkey(authKey, 'autopilot/employer-session-ref/v1'),
   };

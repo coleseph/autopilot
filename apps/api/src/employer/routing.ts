@@ -128,12 +128,12 @@ function authn(contract: RouteContract, req: FastifyRequest): EmployerPrincipal 
   return p;
 }
 
+/**
+ * Per caller, never per organisation: this runs before authentication, so a key a stranger can
+ * name (the organisation id in the path) would let them spend someone else's budget. The
+ * per-organisation invitation cap is counted inside the transaction instead (employerCreateInvitation).
+ */
 function rateKey(req: FastifyRequest): string {
-  const params = req.params as Record<string, unknown> | undefined;
-  const contract = req.routeOptions.config.autopilotContract;
-  // Invitations are limited per organisation (D12); everything else per employer user or address.
-  if (contract?.rateLimit === 'employer_invite' && typeof params?.['orgId'] === 'string')
-    return `eo:${params['orgId']}`;
   const p = req.employerPrincipal;
   return p ? `e:${p.employerUserId}` : `ea:${req.client.ip}`;
 }

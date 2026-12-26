@@ -61,6 +61,8 @@ export interface EmployerDeps {
 /** Keys of the employer process only, derived from EMPLOYER_AUTH_KEY (HKDF, as T-510 CO-25). */
 export interface EmployerSecrets {
   readonly contextKey: Buffer;
+  /** Signs the short-lived sign-in state cookie. */
+  readonly stateKey: Buffer;
   readonly csrfKey: Buffer;
   /** Hashes the provider session id into the opaque `sessionRef` logs carry. */
   readonly refKey: Buffer;

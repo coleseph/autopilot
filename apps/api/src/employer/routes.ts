@@ -59,7 +59,8 @@ const HANDLERS: Readonly<Record<string, Register>> = {
     defineEmployerRoute(app, deps, employerMe, {
       handler: async ({ tx }) => {
         const me = await loadMe(tx);
-        // A disabled account keeps no session (the resolver also refuses it).
+        // A disabled account gets 401 here; its other calls find no organisation (the definers
+        // check status = 'active'), and sign-in refuses it. The session itself ends at its limits.
         if (me === null) throw new AppError('unauthenticated', 'Authentication required');
         return me;
       },
@@ -131,6 +132,11 @@ const HANDLERS: Readonly<Record<string, Register>> = {
           traceId,
         );
         // One pending invitation per email (D8). The owner sees that one exists, never its token.
+        if (created.kind === 'daily_cap')
+          throw new AppError(
+            'rate_limited',
+            'This organisation has sent its invitations for today',
+          );
         if (created.kind === 'pending_exists')
           throw new AppError('conflict', 'An invitation to this email is already pending');
         return { id: created.id, token, expiresAt: created.expiresAt.toISOString() };

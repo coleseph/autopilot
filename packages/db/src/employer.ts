@@ -137,7 +137,14 @@ export async function employerPendingInvitations(tx: Tx): Promise<EmployerInvita
 
 export type CreateInvitationResult =
   | { readonly kind: 'created'; readonly id: string; readonly expiresAt: Date }
-  | { readonly kind: 'pending_exists' };
+  | { readonly kind: 'pending_exists' }
+  | { readonly kind: 'daily_cap' };
+
+/**
+ * Invitations an organisation may create in 24 hours (D12). Counted here, after the owner policy
+ * admitted the caller, so a stranger's refused request never uses the organisation's budget.
+ */
+export const EMPLOYER_INVITES_PER_DAY = 50;
 
 /**
  * Invites an email into the current organisation. An expired pending invitation for the same
@@ -155,6 +162,14 @@ export async function employerCreateInvitation(
   trace: string,
 ): Promise<CreateInvitationResult> {
   const email = input.email.toLowerCase();
+  // The organisation row lock serialises concurrent creates, so the count below is exact.
+  await tx.execute(sql`SELECT 1 FROM employer_orgs WHERE id = ${input.orgId} FOR UPDATE`);
+  const recent = await rowsOf<{ n: number }>(
+    tx,
+    sql`SELECT count(*)::int AS n FROM employer_invitations
+         WHERE org_id = ${input.orgId} AND created_at > now() - interval '24 hours'`,
+  );
+  if ((recent[0]?.n ?? 0) >= EMPLOYER_INVITES_PER_DAY) return { kind: 'daily_cap' };
   await tx.execute(
     sql`UPDATE employer_invitations SET revoked_at = now()
          WHERE email = ${email} AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at <= now()`,

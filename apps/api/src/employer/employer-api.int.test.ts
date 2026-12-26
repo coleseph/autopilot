@@ -304,6 +304,36 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer API', () => {
     expect((await call('recruiter', 'GET', '/v1/employer/me')).status).toBe(401);
   });
 
+  it("T-965 D12: strangers cannot spend an organisation's invitation budget; the 51st in a day is refused", async () => {
+    const url = `/v1/employer/orgs/${orgA}/invitations`;
+    const invite = (who: keyof typeof people | null, email: string, csrf = true) =>
+      call(who, 'POST', url, { email, role: 'viewer' }, csrf);
+    // Signed out and a non-member, past the daily number: each refused, none counted against A.
+    for (let i = 0; i < 55; i += 1) {
+      expect([401, 429]).toContain((await invite(null, `x${String(i)}@a.test`)).status);
+      expect([404, 429]).toContain((await invite('other', `z${String(i)}@a.test`)).status);
+    }
+    // The owner's own request without CSRF is refused too (it counts against the owner alone).
+    expect((await invite('owner', 'no-csrf@a.test', false)).status).toBe(403);
+    expect((await invite('owner', 'budget-ok@a.test')).status).toBe(200);
+    // Fill A's day to the cap directly; the owner's next invitation is refused in the transaction.
+    const { rows } = await tdb.pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM employer_invitations
+        WHERE org_id = $1 AND created_at > now() - interval '24 hours'`,
+      [orgA],
+    );
+    const fill = 50 - (rows[0]?.n ?? 0);
+    for (let i = 0; i < fill; i += 1)
+      await tdb.pool.query(
+        `INSERT INTO employer_invitations (org_id, email, role, token_hash, expires_at, invited_by)
+         VALUES ($1, $2, 'viewer', $3, now() + interval '7 days', $4)`,
+        [orgA, `fill${String(i)}@a.test`, randomBytes(32), people.owner],
+      );
+    const over = await invite('owner', 'one-too-many@a.test');
+    expect(over.status).toBe(429);
+    expect(over.body).toMatchObject({ error: { code: 'rate_limited' } });
+  });
+
   it('T-965 D6: the employer process refuses a route table holding a candidate route', async () => {
     const { routes } = await import('@autopilot/contracts');
     const deps = {} as EmployerDeps;

@@ -38,7 +38,7 @@ function signInRoute(app: FastifyInstance, { auth }: EmployerDeps): void {
       };
       ctx.setCookie({
         name: EMPLOYER_COOKIE.state,
-        value: signPayload(auth.secrets.contextKey, state),
+        value: signPayload(auth.secrets.stateKey, state),
         options: { maxAgeSeconds: STATE_TTL_S },
       });
       return Promise.resolve({
@@ -63,7 +63,7 @@ function callbackRoute(app: FastifyInstance, { auth, logger }: EmployerDeps): vo
         throw new AppError('invalid_request', 'Sign-in failed');
       };
       const state = verifyPayload<SignInState>(
-        auth.secrets.contextKey,
+        auth.secrets.stateKey,
         ctx.cookies[EMPLOYER_COOKIE.state],
       );
       const nowS = Math.floor(auth.now() / 1000);
