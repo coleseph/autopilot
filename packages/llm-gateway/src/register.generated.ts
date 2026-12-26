@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '7d400749f8b189bc3d546c98158dfcc965654c28bf8b92fc496b8b54e31f99c5';
+export const REGISTER_HASH = '1cbd4d25d2f6869f6cec7b080f86f3cf1c6ae95989f39017a6fc055618a8dc89';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -1001,6 +1001,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'saved_links.url': { cls: 'S1', flags: 'UF' },
   'saved_links.user_id': { cls: 'S1', flags: '' },
   'send_approval_profiles.created_at': { cls: 'S1', flags: '' },
+  'send_approval_profiles.id': { cls: 'S0', flags: '' },
   'send_approval_profiles.profile_id': { cls: 'S1', flags: '' },
   'send_approval_profiles.updated_at': { cls: 'S1', flags: '' },
   'send_approval_profiles.user_id': { cls: 'S1', flags: '' },
@@ -1012,6 +1013,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'send_approvals.excluded_company_ids': { cls: 'S1', flags: '' },
   'send_approvals.granted_at': { cls: 'S1', flags: '' },
   'send_approvals.granted_client': { cls: 'S0', flags: '' },
+  'send_approvals.id': { cls: 'S0', flags: '' },
   'send_approvals.min_fit': { cls: 'S1', flags: '' },
   'send_approvals.status': { cls: 'S1', flags: '' },
   'send_approvals.text_version': { cls: 'S0', flags: '' },

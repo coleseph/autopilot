@@ -299,7 +299,8 @@ table("application_events", "Applying", "user", "T-107", KEEP, U(
     ("approval_id", "S1", "", "the send approval that covered this send; set only on start_submit for a covered send (T-955)")),
     note="Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by account deletion.")
 table("send_approvals", "Applying", "user", "T-955", "with the account; the history is send_approval.* rows in audit_events", [
-    ("user_id", "S1", "", "RLS key and primary key: one current approval per user"),
+    ("id", "S0", "", "uuid v7"),
+    ("user_id", "S1", "", "RLS key, unique: one current approval per user"),
     ("approval_id", "S1", "", "new on each grant and widening; stored on the send it authorises"),
     ("status", "S1", "", "active | withdrawn"),
     ("text_version", "S0", "", "version of the approval text the person accepted (packages/contracts send-approval.generated.ts)"),
@@ -312,6 +313,7 @@ table("send_approvals", "Applying", "user", "T-955", "with the account; the hist
     ("created_at", "S1"), ("updated_at", "S1")],
     analytics=False, note="T-955: no delete grant, withdrawal is an update. Never holds answers or text; audit carries names and counts only.")
 table("send_approval_profiles", "Applying", "user", "T-955", "with the approval", [
+    ("id", "S0", "", "uuid v7"),
     ("user_id", "S1", "", "RLS key; FK to send_approvals and, with profile_id, to profiles(id, user_id)"),
     ("profile_id", "S1", "", "a profile the approval covers"),
     ("created_at", "S1"), ("updated_at", "S1")],

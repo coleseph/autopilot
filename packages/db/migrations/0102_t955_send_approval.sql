@@ -16,7 +16,8 @@
 -- approval_id. The text version is checked by the route, because a trigger cannot know the constant.
 CREATE UNIQUE INDEX "profiles_id_user_key" ON "profiles" USING btree ("id","user_id");--> statement-breakpoint
 CREATE TABLE "send_approvals" (
-	"user_id" uuid PRIMARY KEY NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuid_generate_v7() NOT NULL,
+	"user_id" uuid NOT NULL,
 	"approval_id" uuid NOT NULL,
 	"status" text NOT NULL,
 	"text_version" smallint NOT NULL,
@@ -30,6 +31,7 @@ CREATE TABLE "send_approvals" (
 	"granted_client" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "send_approvals_user_key" UNIQUE("user_id"),
 	CONSTRAINT "send_approvals_status_ck" CHECK ("send_approvals"."status" in ('active', 'withdrawn')),
 	CONSTRAINT "send_approvals_text_version_ck" CHECK ("send_approvals"."text_version" >= 1),
 	CONSTRAINT "send_approvals_daily_limit_ck" CHECK ("send_approvals"."daily_limit" between 1 and 20),
@@ -41,14 +43,16 @@ CREATE TABLE "send_approvals" (
 --> statement-breakpoint
 ALTER TABLE "send_approvals" ADD CONSTRAINT "send_approvals_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE TABLE "send_approval_profiles" (
+	"id" uuid PRIMARY KEY DEFAULT uuid_generate_v7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"profile_id" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "send_approval_profiles_pk" PRIMARY KEY ("user_id","profile_id")
+	CONSTRAINT "send_approval_profiles_key" UNIQUE("user_id","profile_id")
 );
 --> statement-breakpoint
 ALTER TABLE "send_approval_profiles" ADD CONSTRAINT "send_approval_profiles_approval_fk" FOREIGN KEY ("user_id") REFERENCES "public"."send_approvals"("user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "send_approval_profiles" ADD CONSTRAINT "send_approval_profiles_user_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "send_approval_profiles" ADD CONSTRAINT "send_approval_profiles_profile_fk" FOREIGN KEY ("profile_id","user_id") REFERENCES "public"."profiles"("id","user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "send_approval_profiles_profile_idx" ON "send_approval_profiles" USING btree ("profile_id","user_id");--> statement-breakpoint
 CREATE TRIGGER "send_approvals_set_updated_at" BEFORE UPDATE ON "send_approvals" FOR EACH ROW EXECUTE FUNCTION app_set_updated_at();--> statement-breakpoint
@@ -84,6 +88,7 @@ GRANT SELECT ON "send_approval_profiles" TO autopilot_worker;--> statement-break
 ALTER TABLE "application_events" ADD COLUMN "approval_id" uuid;--> statement-breakpoint
 GRANT SELECT ("approval_id") ON "application_events" TO autopilot_analytics;--> statement-breakpoint
 COMMENT ON TABLE "send_approvals" IS 'owner=user item=T-955';--> statement-breakpoint
+COMMENT ON COLUMN "send_approvals"."id" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "send_approvals"."user_id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "send_approvals"."approval_id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "send_approvals"."status" IS 'class=S1 flags=';--> statement-breakpoint
@@ -99,6 +104,7 @@ COMMENT ON COLUMN "send_approvals"."granted_client" IS 'class=S0 flags=';--> sta
 COMMENT ON COLUMN "send_approvals"."created_at" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "send_approvals"."updated_at" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON TABLE "send_approval_profiles" IS 'owner=user item=T-955';--> statement-breakpoint
+COMMENT ON COLUMN "send_approval_profiles"."id" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "send_approval_profiles"."user_id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "send_approval_profiles"."profile_id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "send_approval_profiles"."created_at" IS 'class=S1 flags=';--> statement-breakpoint

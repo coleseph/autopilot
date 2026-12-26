@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-109 tables, 1206 columns: 5 S3, 79 S2, 690 S1, 432 S0.
+109 tables, 1208 columns: 5 S3, 79 S2, 690 S1, 434 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -1004,7 +1004,8 @@ T-955: no delete grant, withdrawal is an update. Never holds answers or text; au
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
-| `user_id` | S1 |  | RLS key and primary key: one current approval per user |
+| `id` | S0 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key, unique: one current approval per user |
 | `approval_id` | S1 |  | new on each grant and widening; stored on the send it authorises |
 | `status` | S1 |  | active \| withdrawn |
 | `text_version` | S0 |  | version of the approval text the person accepted (packages/contracts send-approval.generated.ts) |
@@ -1025,6 +1026,7 @@ Owner **user** · RLS **yes** · item T-955 · retention: with the approval
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
+| `id` | S0 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key; FK to send_approvals and, with profile_id, to profiles(id, user_id) |
 | `profile_id` | S1 |  | a profile the approval covers |
 | `created_at` | S1 |  |  |

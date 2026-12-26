@@ -9675,8 +9675,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }, { "extensionBearer": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "mobile", "extension"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "extension"] }
       }
     },
     "/v1/profiles/{profileId}/preferences": {

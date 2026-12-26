@@ -13,6 +13,7 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -356,8 +357,9 @@ export const autoAttempts = pgTable(
 export const sendApprovals = pgTable(
   'send_approvals',
   {
+    id: pk(), // S0
     userId: uuid('user_id')
-      .primaryKey()
+      .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
     approvalId: uuid('approval_id').notNull(), // S1
     status: text('status').notNull(), // S1
@@ -379,6 +381,7 @@ export const sendApprovals = pgTable(
     ...timestamps(),
   },
   (t) => [
+    unique('send_approvals_user_key').on(t.userId),
     check('send_approvals_status_ck', sql`${t.status} in ('active', 'withdrawn')`),
     check('send_approvals_text_version_ck', sql`${t.textVersion} >= 1`),
     check('send_approvals_daily_limit_ck', sql`${t.dailyLimit} between 1 and 20`),
@@ -403,16 +406,22 @@ export const sendApprovals = pgTable(
 export const sendApprovalProfiles = pgTable(
   'send_approval_profiles',
   {
+    id: pk(), // S0
     userId: uuid('user_id').notNull(), // S1
     profileId: uuid('profile_id').notNull(), // S1
     ...timestamps(),
   },
   (t) => [
-    primaryKey({ name: 'send_approval_profiles_pk', columns: [t.userId, t.profileId] }),
+    unique('send_approval_profiles_key').on(t.userId, t.profileId),
     foreignKey({
       name: 'send_approval_profiles_approval_fk',
       columns: [t.userId],
       foreignColumns: [sendApprovals.userId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'send_approval_profiles_user_fk',
+      columns: [t.userId],
+      foreignColumns: [users.id],
     }).onDelete('cascade'),
     foreignKey({
       name: 'send_approval_profiles_profile_fk',

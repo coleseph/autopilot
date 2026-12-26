@@ -1,5 +1,5 @@
 {
-  "id": "301d860d-db43-409e-87f3-f99418373808",
+  "id": "2c2cb801-bf69-4d3c-ba4c-94e568d3944a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -8409,6 +8409,13 @@
       "name": "send_approval_profiles",
       "schema": "",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
         "user_id": {
           "name": "user_id",
           "type": "uuid",
@@ -8473,6 +8480,19 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
+        "send_approval_profiles_user_fk": {
+          "name": "send_approval_profiles_user_fk",
+          "tableFrom": "send_approval_profiles",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "send_approval_profiles_profile_fk": {
           "name": "send_approval_profiles_profile_fk",
           "tableFrom": "send_approval_profiles",
@@ -8489,16 +8509,17 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "send_approval_profiles_pk": {
-          "name": "send_approval_profiles_pk",
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "send_approval_profiles_key": {
+          "name": "send_approval_profiles_key",
+          "nullsNotDistinct": false,
           "columns": [
             "user_id",
             "profile_id"
           ]
         }
       },
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -8507,10 +8528,17 @@
       "name": "send_approvals",
       "schema": "",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
         "user_id": {
           "name": "user_id",
           "type": "uuid",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true
         },
         "approval_id": {
@@ -8613,7 +8641,15 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "send_approvals_user_key": {
+          "name": "send_approvals_user_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "send_approvals_status_ck": {
