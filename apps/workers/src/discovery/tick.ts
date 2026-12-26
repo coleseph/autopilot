@@ -43,9 +43,23 @@ import {
 } from '@autopilot/sources';
 import { createHash, randomUUID } from 'node:crypto';
 
-import { currentOrigin } from '@autopilot/observability';
+import { currentOrigin, NoActiveSpanError, withSystemTrace } from '@autopilot/observability';
+
+/**
+ * A system query under the work's own trace. A lane's claim, renewal and release run outside any
+ * board's trace (and the scheduled passes run inside one), so with no origin in scope it opens one.
+ */
 function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return data.withSystemTx({ scope: 'discovery', reason, trace: currentOrigin() }, fn);
+  let trace: ReturnType<typeof currentOrigin>;
+  try {
+    trace = currentOrigin();
+  } catch (err) {
+    if (!(err instanceof NoActiveSpanError)) throw err;
+    return withSystemTrace('crawl_lane', (own) =>
+      data.withSystemTx({ scope: 'discovery', reason, trace: own }, fn),
+    );
+  }
+  return data.withSystemTx({ scope: 'discovery', reason, trace }, fn);
 }
 
 /** How long a claimed board's lease lasts unless renewed (one lane, the existing tick). */

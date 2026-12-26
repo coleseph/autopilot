@@ -27,6 +27,8 @@ export const SYSTEM_TASKS = [
   'outbox_drain',
   /** T-950: one board's refresh in a crawl lane (a claim, a fetch, a fenced write). */
   'crawl_board',
+  /** T-950: a lane's idle poll for its next due board, and the backlog gauge sample. */
+  'crawl_lane',
 ] as const;
 export type SystemTask = (typeof SYSTEM_TASKS)[number];
 

@@ -220,9 +220,11 @@ async function sleepMs(
   maxMs: number,
 ): Promise<number> {
   const now = clock.now();
-  const due = await data.withSystemTx(
-    { scope: 'discovery', reason: 'next due board', trace: currentOrigin() },
-    (tx) => nextDueAt(tx, lane, now),
+  const due = await withSystemTrace('crawl_lane', () =>
+    data.withSystemTx(
+      { scope: 'discovery', reason: 'next due board', trace: currentOrigin() },
+      (tx) => nextDueAt(tx, lane, now),
+    ),
   );
   const wait = due === null ? maxMs : due.getTime() - now.getTime();
   return Math.min(maxMs, Math.max(LANE_IDLE_MIN_MS, wait));
@@ -232,9 +234,11 @@ async function gaugeLoop(opts: LaneRunOptions, clock: LaneClock): Promise<void> 
   const every = opts.gaugeEveryMs ?? 60_000;
   while (!opts.signal.aborted) {
     const now = clock.now();
-    const rows = await opts.data.withSystemTx(
-      { scope: 'discovery', reason: 'lane backlog', trace: currentOrigin() },
-      (tx) => laneBacklog(tx, now),
+    const rows = await withSystemTrace('crawl_lane', () =>
+      opts.data.withSystemTx(
+        { scope: 'discovery', reason: 'lane backlog', trace: currentOrigin() },
+        (tx) => laneBacklog(tx, now),
+      ),
     );
     for (const backlog of rows) opts.onEvent?.({ kind: 'backlog', backlog });
     await clock.sleep(every, opts.signal);

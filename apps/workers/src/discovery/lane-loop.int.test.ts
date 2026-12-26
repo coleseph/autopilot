@@ -192,6 +192,21 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane loops (real Postgres)', 
     await listener?.close();
   });
 
+  // The real process has no ambient origin (the test `it` above opens one): the idle poll and the
+  // gauge sample each open their own system trace, or the first idle lane ended every loop.
+  vitestIt('T-950 an idle lane and the gauge need no ambient trace', async () => {
+    await tdb.pool.query("INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 'no-span')");
+    const lane = start(new SimClock(T0), { lanes: ['ats_feed'], systemClock: true, gauge: true });
+    await vi.waitFor(
+      () => {
+        expect(lane.events.some((e) => e.kind === 'backlog')).toBe(true);
+        expect(lane.events.some((e) => e.kind === 'refresh')).toBe(true);
+      },
+      { timeout: 20_000 },
+    );
+    await lane.stop();
+  });
+
   it('T-950 runs on the system clock when none is given: a due board is refreshed and abort stops the loops', async () => {
     await tdb.pool.query(
       "INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 'real-time')",
