@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-129 tables, 1378 columns: 5 S3, 85 S2, 761 S1, 527 S0.
+129 tables, 1379 columns: 5 S3, 85 S2, 762 S1, 527 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -756,6 +756,7 @@ T-951: the board it created is a global company_boards row and stays; a worker w
 | `state` | S1 |  | pending \| added \| exists \| rejected |
 | `reason` | S1 |  | closed list: limit, invalid_url, aggregator, not_a_board, robots, unreachable, no_jobs |
 | `decided_at` | S1 |  |  |
+| `claimed_at` | S1 |  | when a worker took it; re-claimable after 10 minutes |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

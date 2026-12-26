@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'b4af5226a1ff7f863c8fcc7c68916d2bde1ec1a63bd73b25159cd3b781c829b6';
+export const REGISTER_HASH = 'a736f7832d0c8404bfc0b8303e24652ab84583fd3b6bfe356f077c4f6288fd32';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -232,6 +232,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'company_boards.slug': { cls: 'S0', flags: '' },
   'company_boards.updated_at': { cls: 'S0', flags: '' },
   'company_boards.url': { cls: 'S0', flags: '' },
+  'company_page_requests.claimed_at': { cls: 'S1', flags: '' },
   'company_page_requests.company': { cls: 'S1', flags: '' },
   'company_page_requests.created_at': { cls: 'S1', flags: '' },
   'company_page_requests.decided_at': { cls: 'S1', flags: '' },
