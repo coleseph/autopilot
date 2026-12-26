@@ -13,11 +13,11 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G5 | Subprocessor list published | pass | 0 |
 | G6 | Incident response runbook and tabletop | blocking | 1 |
 | G7 | Restore drill under RTO and RPO | blocking | 1 |
-| G8 | Threat model and abuse cases re-reviewed | pass | 0 |
+| G8 | Threat model and abuse cases re-reviewed | blocking | 1 |
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
-| G12 | Review carry-overs closed | blocking | 9 |
+| G12 | Review carry-overs closed | blocking | 10 |
 
 ## Open items
 
@@ -58,6 +58,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 ### G8 Threat model and abuse cases re-reviewed
 
 - Residuals: 0 High, 21 Medium, 71 Low. The 'each High has an owner and a date' condition holds trivially while there are no High rows; every Medium is held to the same rule. 27 rows owned only by mobile items are left to the mobile launch gate (T-943) while mobile pairing is off in every deployed environment. The carve-out ends, and G8 counts them, as soon as infra or a deploy workflow sets MOBILE_REDIRECT_URIS or the API's empty default changes.
+- 10 threat(s) or abuse case(s) not re-reviewed
 
 ### G9 ATS and aggregator terms reviewed
 
@@ -93,3 +94,4 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 - CO-26: TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same definition as the k >= 5 promotion rule.
 - CO-28: TM-INB-01 / CO-18 follow-up: give autopilot_gmail_login its own narrow group role instead of autopilot_worker (today the tokens are KMS-sealed and only GmailWorkers can open them).
 - CO-29: T-805 contract step: the outbox read schema still treats `trace` as optional (for the 7-day retention of rows written before enqueueOutbox required it). One release after the carriers ship, plus 7 days, make the read schema require it, drop the write/read split, and add the NOT NULL checks on application_events and llm_calls (docs/design/T-805.md section 4). Watch `outbox.trace_missing`: it must read zero first. Where a W3C CHECK can be validated (llm_calls, which is not append-only), run a batched backfill that sets every legacy non-W3C trace_id (`wf:`, hyphenated uuid and other forms) to NULL, in small keyed batches that never hold the table, then VALIDATE. application_events and audit_events are append-only (an UPDATE is rejected by trigger, and that history is kept for ever), so their W3C CHECKs stay NOT VALID for good: Postgres still checks every new row, and `convalidated = false` is the expected end state, asserted by a test. Rewriting them would mean bypassing the append-only trigger. The date is the latest it may slip to.
+- CO-30: T-965 retention: the register says employer_audit_events are kept 3 years and pending employer_invitations 7 days, but no purge enforces either yet (today expired invitations are only revoked on the organisation's next invitation write). Add both to the retention purge with tests, or change the register text to what is enforced.

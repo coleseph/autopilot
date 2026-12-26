@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { isExportDownloadUrl } from '@autopilot/app-client/privacy';
 import { isE2eOrigin, parseVariant, type Variant } from './variants';
 
 /** The build's variant and origins, read from the bundled app config and nowhere else. */
@@ -6,6 +7,8 @@ export interface RuntimeConfig {
   readonly variant: Variant;
   readonly apiOrigin: string;
   readonly webOrigin: string;
+  /** The one host an export download link may point at (EXPORTS_DOWNLOAD_HOST at build time). */
+  readonly exportsDownloadHost?: string;
 }
 
 export function readRuntimeConfig(extra: Record<string, unknown> | undefined): RuntimeConfig {
@@ -34,7 +37,25 @@ export function readRuntimeConfig(extra: Record<string, unknown> | undefined): R
       } else if (!origin.startsWith('https://'))
         throw new Error(`the ${variant} build has a ${what} origin that is not https`);
     }
-  return { variant, apiOrigin, webOrigin };
+  const host = extra?.['exportsDownloadHost'];
+  return {
+    variant,
+    apiOrigin,
+    webOrigin,
+    ...(typeof host === 'string' && host !== '' ? { exportsDownloadHost: host } : {}),
+  };
+}
+
+/**
+ * Whether an export download link may be fetched (T-932, ASVS V3.7.2), by web's rule: a pinned
+ * host when the build has one; the `*.s3*.amazonaws.com` pattern only in dev and e2e; otherwise
+ * every link is refused, so a staging or prod build without a pinned host never downloads.
+ */
+export function exportDownloadAllowed(raw: string, cfg: RuntimeConfig): boolean {
+  if (cfg.exportsDownloadHost !== undefined)
+    return isExportDownloadUrl(raw, cfg.exportsDownloadHost);
+  if (cfg.variant === 'dev' || cfg.variant === 'e2e') return isExportDownloadUrl(raw);
+  return false;
 }
 
 let cached: RuntimeConfig | undefined;

@@ -77,4 +77,17 @@ export const SCREENS = [
   { screen: 'voice', route: '/more/answers/voice', scenario: 'voice.basic', ready: 'voice-ready' },
   { screen: 'today', route: '/today', scenario: 'today.basic', ready: 'today-ready' },
   { screen: 'today', route: '/today', scenario: 'today.empty', ready: 'today-ready' },
+  {
+    screen: 'copysheet',
+    route: '/applications/018f0015-0000-7000-8000-000000000001/copy',
+    scenario: 'copysheet.basic',
+    ready: 'copysheet-ready',
+  },
+  {
+    screen: 'copysheet-reveal',
+    route:
+      '/applications/018f0015-0000-7000-8000-000000000001/copy/018f0015-0000-7000-8000-000000000004',
+    scenario: 'copysheet.basic',
+    ready: 'reveal-ready',
+  },
 ] as const;

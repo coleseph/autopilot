@@ -24,6 +24,14 @@ export default function Index() {
         </Link>
       ) : null}
       {isFakeApiBuild() ? (
+        <Link
+          href="/applications/018f0015-0000-7000-8000-000000000001/copy"
+          testID="home-copysheet-link"
+        >
+          Copy sheet
+        </Link>
+      ) : null}
+      {isFakeApiBuild() ? (
         <Link href="/today" testID="home-today-link">
           Today
         </Link>
