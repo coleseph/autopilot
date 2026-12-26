@@ -234,6 +234,7 @@ export {
 export * from './experience.js';
 export * from './dedupe.js';
 export * from './job-roles.js';
+export * from './job-roles-backfill.js';
 export * from './job-closure.js';
 export * from './match-fanout.js';
 export * from './audit-export.js';

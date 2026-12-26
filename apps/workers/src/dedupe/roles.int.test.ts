@@ -54,28 +54,26 @@ describe.skipIf(DATABASE_URL === undefined)('job roles (T-961 part 1)', () => {
     duplicateOf?: string | null;
   }): Promise<string> =>
     (
-      (
-        await q(
-          `INSERT INTO jobs (company_id, board_id, external_id, canonical_url, title, normalized_title,
+      await one<{ id: string }>(
+        `INSERT INTO jobs (company_id, board_id, external_id, canonical_url, title, normalized_title,
                              location, description_text, first_seen_at, last_seen_at, closed_at, posted_at,
                              terms_flags, duplicate_of)
            VALUES ($1,$2,$3,'https://boards.greenhouse.io/acme/jobs/1',$4,$5,'Austin, TX',$6,
                    ($7)::timestamptz, ($7)::timestamptz, ($8)::timestamptz, ($7)::timestamptz, $9::jsonb, $10)
            RETURNING id`,
-          [
-            company,
-            o.board ?? ownBoard,
-            randomUUID(),
-            o.title,
-            o.title.toLowerCase(),
-            o.text,
-            o.firstSeen,
-            o.closed ?? null,
-            JSON.stringify(TEST_TERMS_FLAGS),
-            o.duplicateOf ?? null,
-          ],
-        )
-      ).rows[0] as { id: string }
+        [
+          company,
+          o.board ?? ownBoard,
+          randomUUID(),
+          o.title,
+          o.title.toLowerCase(),
+          o.text,
+          o.firstSeen,
+          o.closed ?? null,
+          JSON.stringify(TEST_TERMS_FLAGS),
+          o.duplicateOf ?? null,
+        ],
+      )
     ).id;
   const roleOf = async (id: string) =>
     (await one<{ role_id: string | null }>('SELECT role_id FROM jobs WHERE id = $1', [id])).role_id;
@@ -110,27 +108,21 @@ describe.skipIf(DATABASE_URL === undefined)('job roles (T-961 part 1)', () => {
     tdb = await createTestDatabase();
     data = await loginDataAccess(tdb, 'worker', { max: 4 });
     company = (
-      (
-        await q(
-          `INSERT INTO companies (name, domain) VALUES ('Acme Robotics, Inc.','acme.com') RETURNING id`,
-        )
-      ).rows[0] as { id: string }
+      await one<{ id: string }>(
+        `INSERT INTO companies (name, domain) VALUES ('Acme Robotics, Inc.','acme.com') RETURNING id`,
+      )
     ).id;
     ownBoard = (
-      (
-        await q(
-          `INSERT INTO company_boards (ats, slug, company_id) VALUES ('greenhouse','acme',$1) RETURNING id`,
-          [company],
-        )
-      ).rows[0] as { id: string }
+      await one<{ id: string }>(
+        `INSERT INTO company_boards (ats, slug, company_id) VALUES ('greenhouse','acme',$1) RETURNING id`,
+        [company],
+      )
     ).id;
     aggregatorBoard = (
-      (
-        await q(
-          `INSERT INTO company_boards (ats, slug, company_id) VALUES ('the_muse','muse',$1) RETURNING id`,
-          [company],
-        )
-      ).rows[0] as { id: string }
+      await one<{ id: string }>(
+        `INSERT INTO company_boards (ats, slug, company_id) VALUES ('the_muse','muse',$1) RETURNING id`,
+        [company],
+      )
     ).id;
   });
   afterAll(async () => {
