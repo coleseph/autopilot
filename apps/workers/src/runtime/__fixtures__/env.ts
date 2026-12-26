@@ -7,7 +7,9 @@ const fakeApiKey = (name: string) => `${name}-`.padEnd(40, 'k');
 export const DB_URL = 'postgres://autopilot@127.0.0.1:54329/autopilot_dev';
 
 /** The smallest valid dev environment for a role: every stand-in. */
-export const devEnv = (role: 'general' | 'privacy' | 'gmail' | 'crawl'): Record<string, string> => ({
+export const devEnv = (
+  role: 'general' | 'privacy' | 'gmail' | 'crawl',
+): Record<string, string> => ({
   ENV: 'dev',
   WORKER_ROLE: role,
   DATABASE_URL: DB_URL,
