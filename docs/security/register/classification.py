@@ -765,3 +765,25 @@ table("send_route_health", "Platform", "system", "T-959", "kept", [
     ("fit_hand_p25", "S0"), ("fit_hand_p50", "S0"), ("fit_hand_p75", "S0"),
     ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
     rls=True, note="Daily send health per system and route (T-959 part 2): aggregate counts only. Append-only.")
+
+
+
+# ---------------------------------------------------------------- Employer verification (T-966, #744)
+table("employer_domain_claims", "Employer", "system", "T-966", "until the organisation is removed", [
+    ("id", "S1"), ("org_id", "S1"),
+    ("domain", "S1", "", "registrable domain, lower case, A-labels; a company's own domain, not personal data"),
+    ("method", "S1", "", "dns | file"),
+    ("token_hash", "S2", "", "SHA-256 of a 32-byte random claim token shown once; never readable by the employer role"),
+    ("status", "S1", "", "pending | review | verified | rejected | disputed | lapsed | expired"),
+    ("flags", "S1", "", "free_mail, look_alike, new_domain, no_business_record, already_claimed"),
+    ("evidence", "S1", "", "booleans and outcome codes only; no e-mail address and no DNS response"),
+    ("fail_count", "S1"), ("last_checked_at", "S1"), ("verified_at", "S1"), ("expires_at", "S1"),
+    ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="One organisation's claim on one domain. A partial unique index allows one verified claim per domain. Written by the verifier role (D7).")
+table("employer_verification_disputes", "Employer", "system", "T-966", "until the organisation is removed", [
+    ("id", "S1"), ("domain", "S1"), ("holder_org_id", "S1"), ("claimant_org_id", "S1"),
+    ("status", "S1", "", "open | resolved"),
+    ("resolved_by", "S1", "", "a staff user id; no foreign key, staff is the system side"),
+    ("reason", "S1", "", "a code from a closed list"),
+    ("resolved_at", "S1"), ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="Staff-only. The employer role holds no privilege on it; opened when a second organisation claims a verified domain.")
