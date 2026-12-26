@@ -94,6 +94,20 @@ function deployedChecks(raw: RawEnv, cfg: EmployerBootConfig): Issue[] {
   return issues;
 }
 
+/**
+ * True when the two key lists hold any key in common, whatever its version label, so a rotation
+ * that keeps a candidate key in the employer list is refused too. Unparsable lists are compared
+ * as whole strings (the schema refuses a malformed employer list on its own).
+ */
+function sharesKey(a: string | undefined, b: string | undefined): boolean {
+  if (a === undefined || b === undefined || a === '' || b === '') return false;
+  const left = VersionedKeys.safeParse(a);
+  const right = VersionedKeys.safeParse(b);
+  if (!left.success || !right.success) return a === b;
+  const seen = new Set(left.data.map((k) => Buffer.from(k.key).toString('hex')));
+  return right.data.some((k) => seen.has(Buffer.from(k.key).toString('hex')));
+}
+
 function crossChecks(raw: RawEnv, cfg: EmployerBootConfig): Issue[] {
   const issues: Issue[] = deployedChecks(raw, cfg);
   if (cfg.EMPLOYER_AUTH_PROVIDER === 'workos')
@@ -106,10 +120,10 @@ function crossChecks(raw: RawEnv, cfg: EmployerBootConfig): Issue[] {
   if (same(cfg.EMPLOYER_WORKOS_COOKIE_PASSWORD, cfg.WORKOS_COOKIE_PASSWORD))
     issues.push({ path: 'EMPLOYER_WORKOS_COOKIE_PASSWORD', message: 'must be its own value' });
   // D3: the candidate web's assertion key signs candidate requests only.
-  if (same(raw.EMPLOYER_CLIENT_ASSERTION_KEYS, raw.CLIENT_ASSERTION_KEYS))
+  if (sharesKey(raw.EMPLOYER_CLIENT_ASSERTION_KEYS, raw.CLIENT_ASSERTION_KEYS))
     issues.push({
       path: 'EMPLOYER_CLIENT_ASSERTION_KEYS',
-      message: 'must not equal CLIENT_ASSERTION_KEYS',
+      message: 'must share no key with CLIENT_ASSERTION_KEYS',
     });
   for (const k of ['AUTH_CSRF_KEY', 'AUTH_CONTEXT_KEY'] as const)
     if (same(cfg.EMPLOYER_AUTH_KEY, cfg[k]))
