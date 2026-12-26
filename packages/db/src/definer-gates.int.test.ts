@@ -39,6 +39,8 @@ export const DEFINER_GATES = [
   'app.employer_org_id',
   // T-965 part 2b: opens employer_users to employer_sign_in only; every other definer pins it.
   'app.employer_sign_in',
+  // T-959: opens the pilot run recorder's reads of attempts and email events.
+  'app.send_pilot',
 ] as const;
 
 /**

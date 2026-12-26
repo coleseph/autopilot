@@ -10,7 +10,7 @@ import {
   type FlagEvaluator,
 } from '@autopilot/config';
 import { CredentialCipher, type UserKeyring } from '@autopilot/crypto';
-import { anySwitchOn, readSystemCheck, type Tx } from '@autopilot/db';
+import { anySwitchOn, readSystemCheck, sendRouteAllows, type Tx } from '@autopilot/db';
 import {
   createGmailApi,
   createGmailConnectService,
@@ -130,7 +130,10 @@ function attachedFileReader(
   };
 }
 
-/** T-409: the Auto runner's attempt API. Off for everyone (`auto_runner`) until the go-live gate. */
+/**
+ * T-409: the Auto runner's attempt API. A live target sends only where the T-959 switch for its
+ * system and the runner route allows this user; the `auto_runner` flag now gates fixture targets only.
+ */
 export function buildAutoAttempt(
   ctx: Ctx,
   d: {
@@ -149,6 +152,7 @@ export function buildAutoAttempt(
     adapters: [greenhouse, lever, ashby],
     readFile: attachedFileReader(d.filesRepo, d.store, d.files, d.keyring),
     autoAvailable: (userId) => d.flags.isEnabled('auto_runner', userId),
+    sendRouteAllows: (tx, ats) => sendRouteAllows(tx as Tx, ats, 'runner'),
     autoKilled: d.autoKilled,
     allowFixtureHosts: isLocal(ctx.cfg.ENV),
   });

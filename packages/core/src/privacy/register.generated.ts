@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '47e51f2a82007d294c003d7b78922b014dfefb35d70e899f53d57e63c28c8199';
+export const REGISTER_HASH = 'bc90b4bedf9c101363b73fc5668974be315801832d76639164c6b0da9c26ba65';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -7103,135 +7103,263 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
-    name: 'employer_domain_claims',
+    name: 'send_routes',
     owner: 'system',
-    retention: 'until the organisation is removed',
+    retention: 'kept',
     columns: [
       {
-        name: 'id',
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'audience',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'passive_checks',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'changed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'changed_by',
         cls: 'S1',
         flags: '',
       },
       {
-        name: 'org_id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'domain',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'method',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'token_hash',
-        cls: 'S2',
-        flags: '',
-      },
-      {
-        name: 'status',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'flags',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'evidence',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'fail_count',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'last_checked_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'verified_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'expires_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'created_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'updated_at',
+        name: 'trace_id',
         cls: 'S1',
         flags: '',
       },
     ],
   },
   {
-    name: 'employer_verification_disputes',
+    name: 'send_pilot_owner',
     owner: 'system',
-    retention: 'until the organisation is removed',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'singleton',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pilot_user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'set_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'set_by',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_pilot_census',
+    owner: 'system',
+    retention: 'kept',
     columns: [
       {
         name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'report_sha256',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'sample',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'measured_on',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'recorded_by',
         cls: 'S1',
         flags: '',
       },
       {
-        name: 'domain',
+        name: 'trace_id',
         cls: 'S1',
         flags: '',
       },
       {
-        name: 'holder_org_id',
+        name: 'recorded_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_pilot_runs',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'attempt_id',
         cls: 'S1',
         flags: '',
       },
       {
-        name: 'claimant_org_id',
+        name: 'pilot_user_id',
         cls: 'S1',
         flags: '',
       },
       {
-        name: 'status',
+        name: 'verdict',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'check_class',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirmed_on_page',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirmed_by_email',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'recorded_by',
         cls: 'S1',
         flags: '',
       },
       {
-        name: 'resolved_by',
+        name: 'trace_id',
         cls: 'S1',
         flags: '',
       },
       {
-        name: 'reason',
+        name: 'recorded_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_pilot_reviews',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'commit_sha',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reviewed_on',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'recorded_by',
         cls: 'S1',
         flags: '',
       },
       {
-        name: 'resolved_at',
+        name: 'trace_id',
         cls: 'S1',
         flags: '',
       },
       {
-        name: 'created_at',
-        cls: 'S1',
+        name: 'recorded_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'deploy_state',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'singleton',
+        cls: 'S0',
         flags: '',
       },
       {
-        name: 'updated_at',
-        cls: 'S1',
+        name: 'commit_sha',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'set_at',
+        cls: 'S0',
         flags: '',
       },
     ],
