@@ -82,6 +82,12 @@ configured` with what stays off):
   `crawl.budget_unavailable` persists (alarm `crawl-budget-unavailable`), restart
   the general workers service: a task whose first connection to the store failed
   stays fail-closed until it restarts.
+- Terms watcher (general, T-953): the weekly `terms.watch` job fetches each terms page the register
+  names, through a fetcher that may reach only those pages' hosts (`TERMS_WATCH_HOSTS`, derived from
+  the register and added to `WORKER_EGRESS_HOSTS`), keeps the newest 12 fetches per page, and opens a
+  review task when a page changed, failed three runs in a row, or an entry's re-read date is 30 days
+  away. It never edits an entry or a confirmation. It needs an https `WEB_ORIGIN` for its contact page
+  and is listed as disabled (`terms.watch`) without one. A person closes a task in the admin console.
 - Notifications (general, T-717): `KMS_NOTIFY_KEY_ID`, `NOTIFY_KEYS` (every retained K_notify as
   `1:<base64 of 32 bytes>,...`), `SES_FROM_ADDRESS`, `SES_CONFIGURATION_SET`,
   `NOTIFY_EVENTS_QUEUE_URL`, `NOTIFY_VAPID_SECRET_ID`. With all six, email goes through SES, push
