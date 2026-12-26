@@ -108,6 +108,16 @@ function Loaded({
           Job preferences
         </Button>
       )}
+      {onOpenSection === undefined ? null : (
+        <Button
+          variant="secondary"
+          onPress={() => {
+            onOpenSection('answers');
+          }}
+        >
+          Answers for this profile
+        </Button>
+      )}
       <TitlesPanel profile={profile} reload={reload} />
     </>
   );
