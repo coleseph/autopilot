@@ -143,4 +143,42 @@ describe('migrate entry (T-702 AC 3)', () => {
     }
     expect([...written, ...out].join('\n')).not.toContain(SENTINEL);
   });
+
+  describe('T-959: the deployed commit', () => {
+    const SHA = 'a1b2c3d4e5'.repeat(4);
+    const run = async (env: Record<string, string>) => {
+      const seen: (string | null | undefined)[] = [];
+      const out: string[] = [];
+      const code = await runMigrate(
+        { DATABASE_URL: 'postgres://x', ...env },
+        (l) => out.push(l),
+        (_url, _auth, commit) => {
+          seen.push(commit);
+          return Promise.resolve([]);
+        },
+        () => Promise.resolve(),
+      );
+      return { code, seen, out };
+    };
+
+    it('passes DEPLOY_COMMIT_SHA to the migrate step', async () => {
+      expect(await run({ DEPLOY_COMMIT_SHA: SHA })).toMatchObject({ code: 0, seen: [SHA] });
+    });
+
+    it('clears the record when it is unset or empty, so no review of an older build counts', async () => {
+      expect((await run({})).seen).toEqual([null]);
+      expect((await run({ DEPLOY_COMMIT_SHA: '' })).seen).toEqual([null]);
+    });
+
+    it('exits 78 on a malformed commit and never migrates', async () => {
+      for (const bad of ['abc', SHA.toUpperCase(), `${SHA}0`, `${SHA.slice(0, 39)}g`]) {
+        const r = await run({ DEPLOY_COMMIT_SHA: bad });
+        expect(r.code).toBe(EXIT_MIGRATION_CONFIG);
+        expect(r.seen).toEqual([]);
+        expect(r.out).toEqual([
+          'autopilot-migrate: DEPLOY_COMMIT_SHA must be 40 lowercase hex characters',
+        ]);
+      }
+    });
+  });
 });
