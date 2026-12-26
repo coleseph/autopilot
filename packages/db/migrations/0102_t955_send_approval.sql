@@ -50,7 +50,7 @@ CREATE TABLE "send_approval_profiles" (
 --> statement-breakpoint
 ALTER TABLE "send_approval_profiles" ADD CONSTRAINT "send_approval_profiles_approval_fk" FOREIGN KEY ("user_id") REFERENCES "public"."send_approvals"("user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "send_approval_profiles" ADD CONSTRAINT "send_approval_profiles_profile_fk" FOREIGN KEY ("profile_id","user_id") REFERENCES "public"."profiles"("id","user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "send_approval_profiles_profile_idx" ON "send_approval_profiles" USING btree ("profile_id");--> statement-breakpoint
+CREATE INDEX "send_approval_profiles_profile_idx" ON "send_approval_profiles" USING btree ("profile_id","user_id");--> statement-breakpoint
 CREATE TRIGGER "send_approvals_set_updated_at" BEFORE UPDATE ON "send_approvals" FOR EACH ROW EXECUTE FUNCTION app_set_updated_at();--> statement-breakpoint
 CREATE TRIGGER "send_approval_profiles_set_updated_at" BEFORE UPDATE ON "send_approval_profiles" FOR EACH ROW EXECUTE FUNCTION app_set_updated_at();--> statement-breakpoint
 CREATE FUNCTION app_send_approval_guard() RETURNS trigger
@@ -82,6 +82,7 @@ GRANT UPDATE ("changed_at") ON "send_approvals" TO autopilot_worker;--> statemen
 GRANT SELECT ON "send_approval_profiles" TO autopilot_worker;--> statement-breakpoint
 -- Which approval covered a send: set only on start_submit for a covered send (D2).
 ALTER TABLE "application_events" ADD COLUMN "approval_id" uuid;--> statement-breakpoint
+GRANT SELECT ("approval_id") ON "application_events" TO autopilot_analytics;--> statement-breakpoint
 COMMENT ON TABLE "send_approvals" IS 'owner=user item=T-955';--> statement-breakpoint
 COMMENT ON COLUMN "send_approvals"."user_id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "send_approvals"."approval_id" IS 'class=S1 flags=';--> statement-breakpoint

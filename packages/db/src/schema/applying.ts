@@ -419,6 +419,6 @@ export const sendApprovalProfiles = pgTable(
       columns: [t.profileId, t.userId],
       foreignColumns: [profiles.id, profiles.userId],
     }).onDelete('cascade'),
-    index('send_approval_profiles_profile_idx').on(t.profileId),
+    index('send_approval_profiles_profile_idx').on(t.profileId, t.userId),
   ],
 );
