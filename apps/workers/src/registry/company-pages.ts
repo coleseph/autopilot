@@ -23,7 +23,7 @@ import {
   type ConnectorRegistry,
   type DiscoveryRuntime,
 } from '@autopilot/sources';
-import { dbRegistryStore } from './index.js';
+import { dbRegistryStore } from './store.js';
 
 /** How many requests one run takes: each costs a few polite fetches to one host. */
 export const COMPANY_PAGES_PER_RUN = 10;

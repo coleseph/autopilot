@@ -4,11 +4,9 @@
  */
 import {
   claimBoardsForHealthProbe,
-  countCompaniesAddedBy,
   LeaseLost,
   recordHealthProbe,
   releaseBoardLease,
-  upsertBoards,
   type BoardLease,
   type DataAccess,
   type ProbeOutcome,
@@ -17,12 +15,10 @@ import {
 import {
   DIRECTORY_ATTRIBUTION,
   MAX_DIRECTORY_BYTES,
-  normalizeCompanyName,
   probeBoard,
   seedFromDirectory,
   type SeedSummary,
   type Fetcher,
-  type RegistryStore,
 } from '@autopilot/sources';
 
 import { currentOrigin } from '@autopilot/observability';
@@ -31,19 +27,8 @@ function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): P
   return data.withSystemTx({ scope: 'discovery', reason, trace: currentOrigin() }, fn);
 }
 
-export function dbRegistryStore(data: DataAccess): RegistryStore {
-  return {
-    upsertBoards: (inputs) =>
-      sys(data, 'upsert company boards', (tx) =>
-        upsertBoards(
-          tx,
-          inputs.map((i) => ({ ...i, normalizedName: normalizeCompanyName(i.company) })),
-        ),
-      ),
-    countAddedBy: (userId) =>
-      sys(data, 'count user-added companies', (tx) => countCompaniesAddedBy(tx, userId)),
-  };
-}
+export { dbRegistryStore } from './store.js';
+import { dbRegistryStore } from './store.js';
 
 /** T-950 §D3: the health pass leases each board it probes, so its result is written fenced. */
 const HEALTH_WORKER = `health:${randomUUID()}`;
