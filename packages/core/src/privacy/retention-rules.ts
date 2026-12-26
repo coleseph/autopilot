@@ -390,6 +390,24 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'send_approvals',
+    register: 'with the account; the history is send_approval.* rows in audit_events',
+    rule: {
+      kind: 'on_event',
+      event:
+        'account deletion removes the row through the users foreign key (cascade); withdrawal is an update, never a delete',
+    },
+  },
+  {
+    table: 'send_approval_profiles',
+    register: 'with the approval',
+    rule: {
+      kind: 'on_event',
+      event:
+        'removed with its approval or its profile (cascade); replaced whole when the approval is granted or narrowed',
+    },
+  },
+  {
     table: 'account_flags',
     register: 'with the user',
     rule: {
@@ -623,5 +641,51 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'support_access_grants',
     register: '3 years',
     rule: { kind: 'age', column: 'created_at', duration: { amount: 3, unit: 'years' } },
+  },
+  {
+    table: 'employer_users',
+    register: 'until the organisation or the employer user is removed',
+    rule: {
+      kind: 'keep',
+      reason: 'removed with the organisation or employer user, by hand',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_orgs',
+    register: 'until the organisation or the employer user is removed',
+    rule: {
+      kind: 'keep',
+      reason: 'removed with the organisation or employer user, by hand',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_memberships',
+    register: 'until the organisation or the employer user is removed',
+    rule: {
+      kind: 'keep',
+      reason: 'removed with the organisation or employer user, by hand',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_invitations',
+    register: '7 days pending, then kept with the organisation',
+    rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
+  },
+  {
+    table: 'employer_audit_events',
+    register: '3 years',
+    rule: {
+      kind: 'keep',
+      reason: '3 years; the purge needs the employer worker role, added with T-965 part 2',
+      manual: true,
+    },
+  },
+  {
+    table: 'shared_test_copies',
+    register: 'none (no rows outside tests)',
+    rule: { kind: 'keep', reason: 'test stand-in; no rows outside tests (T-969 replaces it)' },
   },
 ];

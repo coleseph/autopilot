@@ -75,6 +75,16 @@ export const authMe = defineContract({
       version: z.number().int().min(1),
     }),
     aiAllowed: z.boolean(),
+    /**
+     * The send approval (T-955 D4): `ask` is true when the person has not decided at the current text
+     * version, so web and the app ask once after a version bump. Optional for older servers and fakes.
+     */
+    sendApproval: z
+      .object({
+        ask: z.boolean(),
+        status: z.enum(['none', 'active', 'withdrawn', 'outdated']),
+      })
+      .optional(),
   }),
   auth: { kind: 'authenticated', audiences: ['web', 'extension', 'mobile'] },
   // externalIo (T-103, #493): the auth stores open their own transactions, so no route transaction

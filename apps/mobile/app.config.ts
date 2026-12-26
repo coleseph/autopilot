@@ -15,6 +15,9 @@ const IOS_DEPLOYMENT_TARGET = '17.4';
 const ANDROID_MIN_SDK = 29;
 // The sign-in return link `${webOrigin}/m/callback`, claimed for this variant only (T-910).
 const claims = returnLinkClaims(v.webOrigin);
+// The one host an export download may come from (T-932); staging and prod refuse every link
+// without it (src/config/runtime.ts exportDownloadAllowed).
+const exportsHost: unknown = process.env['EXPORTS_DOWNLOAD_HOST'];
 // Version and build number come from the release tag (T-939 D3); a dev build has none.
 const release = releaseFromEnv(v.variant, process.env);
 
@@ -59,6 +62,8 @@ const config: ExpoConfig = {
     // T-911 R8 and R9: backup off, cleartext off, ATS at its defaults; only dev and e2e
     // may reach loopback over http (T-908), and this is the one network security config writer.
     ['./plugins/with-device-privacy/index.ts', { variant: v.variant }],
+    // T-935: the push entitlement (APNs environment follows the variant) and the Android channel set up.
+    ['expo-notifications', { mode: v.variant === 'prod' ? 'production' : 'development' }],
   ],
   experiments: { typedRoutes: true },
   // The commit the build came from (T-936): crash reports name it so they can be symbolicated.
@@ -67,6 +72,9 @@ const config: ExpoConfig = {
     apiOrigin: v.apiOrigin,
     webOrigin: v.webOrigin,
     buildId: buildIdFromEnv(process.env),
+    ...(typeof exportsHost === 'string' && exportsHost !== ''
+      ? { exportsDownloadHost: exportsHost }
+      : {}),
   },
 };
 

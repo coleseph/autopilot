@@ -4,6 +4,9 @@ import { getRandomBytes } from 'expo-crypto';
 import { Stack, usePathname, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { installE2eIfBuilt } from '../config/e2e-hook';
+import { apnsEnvFor } from '../notifications/apns-env';
+import { expoPushPort } from '../notifications/expo-port';
+import { PushRoot } from '../notifications/PushRoot';
 import { PrivacyCover } from '../security/privacy-cover';
 import { AppData, useSignedIn } from '../shell/app-data';
 import { appSource } from '../shell/app-source';
@@ -34,19 +37,32 @@ const openLink = (url: string): void => {
  * Only the sign-in gate at `/` shows until a session is signed in. Every other route is a guarded
  * screen of this stack, so a deep link to one while signed out lands on the gate (T-912 part 4).
  */
-function RootStack() {
+function RootStack({ push }: { readonly push: boolean }) {
   const signedIn = useSignedIn();
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="index" />
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="applications/[applicationId]" />
-        <Stack.Screen name="interviews/[itemId]/prep" />
-        <Stack.Screen name="review/[applicationId]" />
-      </Stack.Protected>
-    </Stack>
+    <>
+      {push && signedIn ? <PushSession /> : null}
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="applications/[applicationId]" />
+          <Stack.Screen name="applications/[applicationId]/copy" />
+          <Stack.Screen name="applications/[applicationId]/copy/[fieldId]" />
+          <Stack.Screen name="interviews/[itemId]/prep" />
+          <Stack.Screen name="review/[applicationId]" />
+        </Stack.Protected>
+      </Stack>
+    </>
   );
+}
+
+/** Push needs a real session: fake-API and no-session builds never touch the notification module. */
+function PushSession() {
+  const port = useMemo(() => expoPushPort(), []);
+  // Sandbox for every build but prod: TestFlight and dev builds get sandbox tokens (T-934 D5).
+  const apnsEnv = apnsEnvFor();
+  return <PushRoot port={port} apnsEnv={apnsEnv} />;
 }
 
 /**
@@ -62,7 +78,7 @@ export default function RootLayout() {
       <TelemetryTracker />
       <StatusBar style="auto" />
       <AppData source={source} screen={screen} openLink={openLink} randomBytes={getRandomBytes}>
-        <RootStack />
+        <RootStack push={source.kind === 'session'} />
       </AppData>
     </PrivacyCover>
   );

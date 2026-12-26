@@ -932,4 +932,9 @@ CARRYOVERS = [
                 "row, and `convalidated = false` is the expected end state, asserted by a test. "
                 "Rewriting them would mean bypassing the append-only trigger. "
 "The date is the latest it may slip to."},
+    {"id": "CO-30", "sourcePr": 766, "status": "open", "fixPr": None, "owner": "O1", "dueOn": "first-prod-deploy",
+     "summary": "T-965 retention: the register says employer_audit_events are kept 3 years and pending "
+                "employer_invitations 7 days, but no purge enforces either yet (today expired invitations "
+                "are only revoked on the organisation's next invitation write). Add both to the retention "
+                "purge with tests, or change the register text to what is enforced."},
 ]

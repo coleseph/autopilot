@@ -1,5 +1,8 @@
 import {
   AI_CONSENT_VERSION,
+  SEND_APPROVAL_VERSION,
+  currentSendApprovalText,
+  type SendApprovalView,
   AppError,
   currentDisclosure,
   defineContract,
@@ -23,6 +26,7 @@ import type { SupportService } from '../src/support/types';
 import type { NotificationsService } from '../src/notifications/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { AiConsentService } from '../src/ai-consent/types';
+import type { SendApprovalService } from '../src/send-approval/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { NotifyService } from '../src/notify/types';
 import type { OutreachService } from '../src/outreach/types';
@@ -199,6 +203,20 @@ export const fakeAiConsent: AiConsentService = {
       answeredAt: '2026-12-24T00:00:00.000Z',
       stopped: [...FAKE_CONSENT_VIEW.disclosure.without],
     }),
+};
+
+const FAKE_SEND_VIEW: SendApprovalView = {
+  version: SEND_APPROVAL_VERSION,
+  text: currentSendApprovalText(),
+  approval: null,
+  ask: true,
+};
+export const fakeSendApproval: SendApprovalService = {
+  view: () => Promise.resolve(FAKE_SEND_VIEW),
+  status: () => Promise.resolve({ ask: true, status: 'none' }),
+  grant: () => Promise.resolve(FAKE_SEND_VIEW),
+  narrow: () => Promise.resolve(FAKE_SEND_VIEW),
+  withdraw: () => Promise.resolve({ withdrawnAt: '2026-12-26T00:00:00.000Z', alreadySending: 0 }),
 };
 
 /** Gmail stub for route-level tests; the real service is exercised in inbox/gmail.int.test.ts. */
@@ -619,6 +637,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     voice: fakeVoice,
     preferences: fakePreferences,
     aiConsent: fakeAiConsent,
+    sendApproval: fakeSendApproval,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     gmail: fakeGmail,
     answers: fakeAnswers,
