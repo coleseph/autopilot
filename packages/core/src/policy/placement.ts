@@ -72,6 +72,8 @@ export const PLACEMENT_REASON_CODES = [
   'interactive_check',
   'account_required',
   'certification_question',
+  'company_blocked',
+  'org_new',
   'review_chosen',
   'not_in_approval',
   'system_not_open',
@@ -144,6 +146,8 @@ const PLACED_REFUSALS: ReadonlySet<CoverRefusal> = new Set<CoverRefusal>([
   'daily_limit_reached',
   'unconfirmed_risky_answer',
   'certification_question',
+  'company_blocked',
+  'org_new',
   'no_approval',
   'withdrawn',
 ]);
@@ -315,6 +319,26 @@ const RULES: readonly Rule[] = [
           'click',
           'One click: the form asks you to certify this application.',
           'certification',
+        )
+      : null,
+  // T-969 D11: the candidate can still apply to a company they hide from, but only by choosing to.
+  (i) =>
+    refused(i, 'company_blocked')
+      ? reason(
+          'company_blocked',
+          'click',
+          'One click: you hide your profile from this company. Send this one yourself if you want to.',
+          'user_choice',
+        )
+      : null,
+  // T-969 condition 2: an organisation in its first 30 days after verification gets one-click sends.
+  (i) =>
+    refused(i, 'org_new')
+      ? reason(
+          'org_new',
+          'click',
+          'One click: this employer joined recently, so you send to it yourself for now.',
+          'user_choice',
         )
       : null,
   (i) =>

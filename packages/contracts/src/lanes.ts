@@ -85,6 +85,8 @@ export const COVER_REFUSALS = [
   'outdated_text',
   'profile_not_covered',
   'company_excluded',
+  'company_blocked',
+  'org_new',
   'below_min_fit',
   'daily_limit_reached',
   'answer_group_not_covered',
