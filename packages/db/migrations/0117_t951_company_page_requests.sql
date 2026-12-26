@@ -29,19 +29,17 @@ CREATE INDEX "company_page_requests_pending_idx" ON "company_page_requests" USIN
 CREATE TRIGGER "company_page_requests_set_updated_at" BEFORE UPDATE ON "company_page_requests" FOR EACH ROW EXECUTE FUNCTION app_set_updated_at();--> statement-breakpoint
 ALTER TABLE "company_page_requests" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "company_page_requests" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
--- App role: one policy. It can read its own rows and insert only a request (pending) or a refusal
--- at once (rejected), never an outcome of its own ('added'); it has no UPDATE or DELETE grant.
-CREATE POLICY "company_page_requests_user_isolation" ON "company_page_requests" FOR ALL TO autopilot_app USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id() AND "state" IN ('pending', 'rejected'));--> statement-breakpoint
--- Worker role: read and update (never insert or delete) as the owner, or across users under the
--- `discovery` scope. Deletion is only the retention policies below.
-CREATE POLICY "company_page_requests_worker_owner_select" ON "company_page_requests" FOR SELECT TO autopilot_worker USING ("user_id" = app_current_user_id());--> statement-breakpoint
-CREATE POLICY "company_page_requests_worker_owner_update" ON "company_page_requests" FOR UPDATE TO autopilot_worker USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id());--> statement-breakpoint
+-- One user policy for both roles, exactly as wide as the app's (worker-user-policies.int.test.ts).
+-- The app role can insert only (user_id, company, url), so a row it writes is always pending; it has
+-- no UPDATE or DELETE grant. Under the `discovery` scope a worker can read and update across users
+-- but never insert or delete; deletion is only the retention policies below.
+CREATE POLICY "company_page_requests_user_isolation" ON "company_page_requests" FOR ALL TO autopilot_app, autopilot_worker USING ("user_id" = app_current_user_id()) WITH CHECK ("user_id" = app_current_user_id());--> statement-breakpoint
 CREATE POLICY "company_page_requests_discovery_select" ON "company_page_requests" FOR SELECT TO autopilot_worker USING (app_current_system_scope() = 'discovery');--> statement-breakpoint
 CREATE POLICY "company_page_requests_discovery_update" ON "company_page_requests" FOR UPDATE TO autopilot_worker USING (app_current_system_scope() = 'discovery') WITH CHECK (app_current_system_scope() = 'discovery');--> statement-breakpoint
 CREATE POLICY "company_page_requests_retention_select" ON "company_page_requests" FOR SELECT TO autopilot_worker USING (app_current_system_scope() = 'retention_purge' AND ("company_page_requests"."decided_at" < now() - interval '30 days'));--> statement-breakpoint
 CREATE POLICY "company_page_requests_retention_delete" ON "company_page_requests" FOR DELETE TO autopilot_worker USING (app_current_system_scope() = 'retention_purge' AND ("company_page_requests"."decided_at" < now() - interval '30 days'));--> statement-breakpoint
 GRANT SELECT ON "company_page_requests" TO autopilot_app;--> statement-breakpoint
-GRANT INSERT ("user_id", "company", "url", "state", "reason", "decided_at") ON "company_page_requests" TO autopilot_app;--> statement-breakpoint
+GRANT INSERT ("user_id", "company", "url") ON "company_page_requests" TO autopilot_app;--> statement-breakpoint
 GRANT SELECT, DELETE ON "company_page_requests" TO autopilot_worker;--> statement-breakpoint
 GRANT UPDATE ("state", "reason", "decided_at", "claimed_at") ON "company_page_requests" TO autopilot_worker;--> statement-breakpoint
 COMMENT ON TABLE "company_page_requests" IS 'owner=user item=T-951';--> statement-breakpoint
