@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-128 tables, 1369 columns: 5 S3, 85 S2, 752 S1, 527 S0.
+129 tables, 1378 columns: 5 S3, 85 S2, 761 S1, 527 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -51,6 +51,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`seniority_levels`](#seniority_levels) | Catalog | global | no | S0 | T-201 | versioned |
 | [`companies`](#companies) | Discovery | global | no | S1 | T-304 | kept; retired flag |
 | [`company_boards`](#company_boards) | Discovery | global | no | S0 | T-304 | kept; retired flag |
+| [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | with the account |
 | [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
 | [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
@@ -739,6 +740,24 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `pause_count` | S0 |  | consecutive pauses; doubles the next pause, zero after a clean review |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
+
+#### company_page_requests
+
+Owner **user** · RLS **yes** · item T-951 · retention: with the account
+
+T-951: the board it created is a global company_boards row and stays; a worker writes state, reason and decided_at only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `company` | S1 |  | company name the user typed |
+| `url` | S1 |  | careers page address the user typed; fetched only by a worker, never by the API |
+| `state` | S1 |  | pending \| added \| exists \| rejected |
+| `reason` | S1 |  | closed list: limit, invalid_url, aggregator, not_a_board, robots, unreachable, no_jobs |
+| `decided_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
 #### crawl_host_holds
 
