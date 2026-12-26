@@ -51,10 +51,6 @@ const snap = (over: Partial<DomSnapshot> = {}): DomSnapshot => ({
 });
 
 const passive = snap({
-  controls: [
-    control(),
-    control({ name: 'g-recaptcha-response', id: 'g-recaptcha-response', visible: false }),
-  ],
   challengeMarkers: ['grecaptcha-badge'],
 });
 const interactive = snap({
