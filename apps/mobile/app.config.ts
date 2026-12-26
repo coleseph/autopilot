@@ -64,6 +64,16 @@ const config: ExpoConfig = {
     ['./plugins/with-device-privacy/index.ts', { variant: v.variant }],
     // T-935: the push entitlement (APNs environment follows the variant) and the Android channel set up.
     ['expo-notifications', { mode: v.variant === 'prod' ? 'production' : 'development' }],
+    // T-928 D3 to D5, section 3: the microphone is asked for in context, only to answer a practice
+    // question out loud. No background recording, and RECORD_AUDIO is the only audio permission.
+    [
+      'expo-audio',
+      {
+        microphonePermission:
+          'Autopilot uses the microphone only when you choose to answer a practice interview question out loud. The recording is sent for transcription and deleted within 24 hours.',
+        enableBackgroundRecording: false,
+      },
+    ],
   ],
   experiments: { typedRoutes: true },
   // The commit the build came from (T-936): crash reports name it so they can be symbolicated.

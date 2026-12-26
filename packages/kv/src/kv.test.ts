@@ -1,6 +1,13 @@
 /** T-709: the memory store meets the shared contract; keys are hashed. */
 import { describe, expect, it } from 'vitest';
-import { CRAWL_KEY_PREFIX, MemoryKv, STORED_CRAWL_KEY_RE, STORED_KEY_RE, hashKeys } from './kv';
+import {
+  CRAWL_KEY_PREFIX,
+  EMPLOYER_KEY_PREFIX,
+  MemoryKv,
+  STORED_CRAWL_KEY_RE,
+  STORED_KEY_RE,
+  hashKeys,
+} from './kv';
 import { describeKvContract } from './kv-contract';
 import type { KvStore } from './types';
 
@@ -67,6 +74,14 @@ describe('hashKeys (AC 5)', () => {
     expect(r.keys.every((k) => STORED_CRAWL_KEY_RE.test(k))).toBe(true);
     expect(r.keys.some((k) => STORED_KEY_RE.test(k))).toBe(false);
     expect(r.keys.join(' ')).not.toContain('greenhouse');
+  });
+
+  it('T-965 AC 2: the employer prefix keeps employer keys apart from candidate keys', async () => {
+    const r = recording();
+    const kv = hashKeys(r.kv, SECRET, EMPLOYER_KEY_PREFIX);
+    await kv.hit('rl:employer_auth:203.0.113.7', 60_000);
+    expect(r.keys.every((k) => /^emp:[A-Za-z0-9_-]{43}$/.test(k))).toBe(true);
+    expect(r.keys.some((k) => STORED_KEY_RE.test(k) || STORED_CRAWL_KEY_RE.test(k))).toBe(false);
   });
 
   it('T-714: refuses a prefix that is not lowercase letters and a colon', () => {

@@ -20,6 +20,14 @@ import {
 
 /** For apps/employer, which imports only this module of the contracts (D11). */
 export { WORKOS_AUTHORIZE_URL } from './workos';
+/** T-802's wire format, so the employer web app signs the visitor address as the candidate web does. */
+export {
+  CLIENT_ASSERTION_HEADER,
+  CLIENT_ASSERTION_MAX_UA_BYTES,
+  clientAssertionInput,
+  type ClientAssertionPayload,
+} from './client-assertion';
+export { normalizeClientAddress } from './client-address';
 export type { OrgRole, RouteContract };
 /** What a contract's response parses to. */
 export type ResponseOf<C extends RouteContract> = z.infer<C['response']>;

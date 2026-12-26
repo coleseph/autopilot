@@ -71,6 +71,7 @@ export async function makeEmployerStack(
     webOrigin: 'https://employers.autopilot.test',
     trustProxyHops: 0,
     hsts: false,
+    clientAssertionKeys: [],
     randomBytes: (n) => randomBytes(n),
     kv: new MemoryKv(now),
     now,

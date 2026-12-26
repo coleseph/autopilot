@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const DIR = fileURLToPath(new URL('../../deploy/images/', import.meta.url));
-const APPS = ['admin', 'api', 'web', 'workers'];
+const APPS = ['admin', 'api', 'employer', 'web', 'workers'];
 
 const read = (app: string): string => readFileSync(`${DIR}${app}.Dockerfile`, 'utf8');
 const lines = (app: string): string[] =>
@@ -64,14 +64,17 @@ describe('service Dockerfiles (T-702)', () => {
     expect(read(app)).toContain('--disallow-code-generation-from-strings');
   });
 
-  it('web: keeps string eval on, because Next fails at start-up without it (design 3.1)', () => {
-    const text = read('web');
-    expect(lines('web').join('\n')).not.toMatch(/NODE_OPTIONS/u);
-    expect(text).toContain('EvalError');
-  });
+  // T-965 part 5: the employer app is a Next app like web, built the same way.
+  it.each(['web', 'employer'])(
+    '%s: keeps string eval on, because Next fails at start-up without it (design 3.1)',
+    (app) => {
+      expect(lines(app).join('\n')).not.toMatch(/NODE_OPTIONS/u);
+      expect(read(app)).toContain('EvalError');
+    },
+  );
 
-  it('web: standalone output, never an e2e build', () => {
-    const text = read('web');
+  it.each(['web', 'employer'])('%s: standalone output, never an e2e build', (app) => {
+    const text = read(app);
     expect(text).toContain('NEXT_OUTPUT=standalone');
     expect(text).not.toContain('AUTOPILOT_E2E_BUILD=1');
   });

@@ -12,6 +12,8 @@ import {
 } from '@autopilot/contracts';
 import { compareScope, type ScopeField } from '@autopilot/core';
 import {
+  countSendingUnder,
+  enqueueOutbox,
   existingCompanyIds,
   lockSendApproval,
   ownedProfileIds,
@@ -22,7 +24,7 @@ import {
   type SendApprovalStored,
   type Tx,
 } from '@autopilot/db';
-import { writeAudit } from '@autopilot/observability';
+import { currentOrigin, writeAudit } from '@autopilot/observability';
 import type { UserTx } from '../deps';
 import type { SendApprovalService } from './types';
 
@@ -168,8 +170,18 @@ const withdraw: SendApprovalService['withdraw'] = async (tx, userId, client) => 
   const at = new Date();
   if (!(await writeWithdraw(db(tx), userId, at))) throw notFound();
   await audit(tx, userId, 'send_approval.withdraw', client);
-  // Sends past their click are counted when the send path records them (part 2, D10).
-  return { withdrawnAt: at.toISOString(), alreadySending: 0 };
+  // D9: the worker moves queued sends to review. Same transaction, so a withdrawal always has its step.
+  await enqueueOutbox(db(tx), {
+    userId,
+    topic: 'send_approval.withdrawn',
+    payload: { userId },
+    trace: currentOrigin(),
+    idempotencyKey: `send_approval.withdrawn:${existing.approvalId}:${at.toISOString()}`,
+  });
+  // D10: a send already past its click finishes and counts as sent. The count is read under the same row
+  // lock the click gate takes, so every send is either counted here or refused at its click.
+  const alreadySending = await countSendingUnder(db(tx), userId, existing.approvalId);
+  return { withdrawnAt: at.toISOString(), alreadySending };
 };
 
 const view: SendApprovalService['view'] = async (tx, userId) =>
