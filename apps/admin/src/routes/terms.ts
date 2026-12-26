@@ -33,7 +33,8 @@ const ConfirmBody = z.object({
   employer: Employer,
   capacity: z.enum(['owner', 'counsel']),
   evidence: z.string().trim().min(1).max(500),
-  entryHash: z.string().regex(HASH).optional(),
+  /** What the page showed; compared with the deployed register's hash, never used as the hash. */
+  entryHash: z.string().regex(HASH),
 });
 const GrantBody = z.object({ target: z.uuid(), on: z.boolean() });
 const WithdrawBody = z.object({ id: z.uuid(), _csrf: z.string() });
@@ -207,7 +208,7 @@ interface ConfirmArgs {
   readonly employer: string | null;
   readonly capacity: 'owner' | 'counsel';
   readonly evidence: string;
-  readonly entryHash?: string | undefined;
+  readonly entryHash: string;
   /** Computed here from the deployed register, never taken from the request. */
   readonly hash: string;
 }
@@ -223,7 +224,7 @@ const CONFIRM: StepUp<ConfirmArgs> = {
     return { ...p.data, hash: entryContentHash(entry) };
   },
   // The page showed one hash; if the deployed register has moved on since, nothing is confirmed.
-  refuse: (b) => (b.entryHash !== undefined && b.entryHash !== b.hash ? 409 : null),
+  refuse: (b) => (b.entryHash !== b.hash ? 409 : null),
   bind: (b) => `terms-confirm:${b.system}:${b.employer ?? '-'}:${b.hash}:${b.capacity}`,
   run: (tx, actor, b) =>
     tx.confirmTerms(actor, {
