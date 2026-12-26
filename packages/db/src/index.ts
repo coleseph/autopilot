@@ -269,6 +269,7 @@ export * from './account-flags.js';
 export * from './terms-confirmations.js';
 export * from './ai-consent.js';
 export * from './send-approval.js';
+export * from './send-facts.js';
 export * from './audio-sweep.js';
 export * from './files-sweep.js';
 export * from './system-checks.js';
