@@ -1,5 +1,5 @@
 {
-  "id": "bb8a077f-1ac4-4a69-83b3-252be01d5ba2",
+  "id": "768acebd-02f0-4228-be77-6ba5c3404e8c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5230,264 +5230,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.job_role_events": {
-      "name": "job_role_events",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuid_generate_v7()"
-        },
-        "role_id": {
-          "name": "role_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "other_role_id": {
-          "name": "other_role_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "other_job_id": {
-          "name": "other_job_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "trace_id": {
-          "name": "trace_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "occurred_at": {
-          "name": "occurred_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "clock_timestamp()"
-        }
-      },
-      "indexes": {
-        "job_role_events_role_idx": {
-          "name": "job_role_events_role_idx",
-          "columns": [
-            {
-              "expression": "role_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "occurred_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "job_role_events_role_id_job_roles_id_fk": {
-          "name": "job_role_events_role_id_job_roles_id_fk",
-          "tableFrom": "job_role_events",
-          "tableTo": "job_roles",
-          "columnsFrom": [
-            "role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "job_role_events_kind_ck": {
-          "name": "job_role_events_kind_ck",
-          "value": "\"job_role_events\".\"kind\" in ('created', 'merged', 'split', 'primary_changed', 'closed', 'reopened')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.job_roles": {
-      "name": "job_roles",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuid_generate_v7()"
-        },
-        "open": {
-          "name": "open",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "primary_job_id": {
-          "name": "primary_job_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "merged_into": {
-          "name": "merged_into",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "split_from": {
-          "name": "split_from",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "job_roles_merged_into_idx": {
-          "name": "job_roles_merged_into_idx",
-          "columns": [
-            {
-              "expression": "merged_into",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "job_roles_primary_job_idx": {
-          "name": "job_roles_primary_job_idx",
-          "columns": [
-            {
-              "expression": "primary_job_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "job_roles_split_from_idx": {
-          "name": "job_roles_split_from_idx",
-          "columns": [
-            {
-              "expression": "split_from",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "job_roles_primary_job_id_jobs_id_fk": {
-          "name": "job_roles_primary_job_id_jobs_id_fk",
-          "tableFrom": "job_roles",
-          "tableTo": "jobs",
-          "columnsFrom": [
-            "primary_job_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "job_roles_merged_into_job_roles_id_fk": {
-          "name": "job_roles_merged_into_job_roles_id_fk",
-          "tableFrom": "job_roles",
-          "tableTo": "job_roles",
-          "columnsFrom": [
-            "merged_into"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "job_roles_split_from_job_roles_id_fk": {
-          "name": "job_roles_split_from_job_roles_id_fk",
-          "tableFrom": "job_roles",
-          "tableTo": "job_roles",
-          "columnsFrom": [
-            "split_from"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "job_roles_merged_into_ck": {
-          "name": "job_roles_merged_into_ck",
-          "value": "\"job_roles\".\"merged_into\" is null or \"job_roles\".\"merged_into\" <> \"job_roles\".\"id\""
-        },
-        "job_roles_merged_closed_ck": {
-          "name": "job_roles_merged_closed_ck",
-          "value": "\"job_roles\".\"merged_into\" is null or not \"job_roles\".\"open\""
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.job_sources": {
       "name": "job_sources",
       "schema": "",
@@ -6251,19 +5993,6 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
-        },
-        "jobs_role_id_job_roles_id_fk": {
-          "name": "jobs_role_id_job_roles_id_fk",
-          "tableFrom": "jobs",
-          "tableTo": "job_roles",
-          "columnsFrom": [
-            "role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6429,6 +6158,264 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.job_role_events": {
+      "name": "job_role_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "role_id": {
+          "name": "role_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "other_role_id": {
+          "name": "other_role_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "other_job_id": {
+          "name": "other_job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trace_id": {
+          "name": "trace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        }
+      },
+      "indexes": {
+        "job_role_events_role_idx": {
+          "name": "job_role_events_role_idx",
+          "columns": [
+            {
+              "expression": "role_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "occurred_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "job_role_events_role_id_job_roles_id_fk": {
+          "name": "job_role_events_role_id_job_roles_id_fk",
+          "tableFrom": "job_role_events",
+          "tableTo": "job_roles",
+          "columnsFrom": [
+            "role_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "job_role_events_kind_ck": {
+          "name": "job_role_events_kind_ck",
+          "value": "\"job_role_events\".\"kind\" in ('created', 'merged', 'split', 'primary_changed', 'closed', 'reopened')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.job_roles": {
+      "name": "job_roles",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "open": {
+          "name": "open",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "primary_job_id": {
+          "name": "primary_job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "merged_into": {
+          "name": "merged_into",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "split_from": {
+          "name": "split_from",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "job_roles_merged_into_idx": {
+          "name": "job_roles_merged_into_idx",
+          "columns": [
+            {
+              "expression": "merged_into",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "job_roles_primary_job_idx": {
+          "name": "job_roles_primary_job_idx",
+          "columns": [
+            {
+              "expression": "primary_job_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "job_roles_split_from_idx": {
+          "name": "job_roles_split_from_idx",
+          "columns": [
+            {
+              "expression": "split_from",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "job_roles_primary_job_id_jobs_id_fk": {
+          "name": "job_roles_primary_job_id_jobs_id_fk",
+          "tableFrom": "job_roles",
+          "tableTo": "jobs",
+          "columnsFrom": [
+            "primary_job_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "job_roles_merged_into_job_roles_id_fk": {
+          "name": "job_roles_merged_into_job_roles_id_fk",
+          "tableFrom": "job_roles",
+          "tableTo": "job_roles",
+          "columnsFrom": [
+            "merged_into"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "job_roles_split_from_job_roles_id_fk": {
+          "name": "job_roles_split_from_job_roles_id_fk",
+          "tableFrom": "job_roles",
+          "tableTo": "job_roles",
+          "columnsFrom": [
+            "split_from"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "job_roles_merged_into_ck": {
+          "name": "job_roles_merged_into_ck",
+          "value": "\"job_roles\".\"merged_into\" is null or \"job_roles\".\"merged_into\" <> \"job_roles\".\"id\""
+        },
+        "job_roles_merged_closed_ck": {
+          "name": "job_roles_merged_closed_ck",
+          "value": "\"job_roles\".\"merged_into\" is null or not \"job_roles\".\"open\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.matches": {

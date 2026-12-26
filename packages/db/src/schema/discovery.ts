@@ -174,7 +174,7 @@ export const jobs = pgTable(
     /** CO-16 part 2: the content hash the scam score was last computed for. */
     scamScoredHash: text('scam_scored_hash'), // S0
     /** T-961 D1: the role (copy group) this posting belongs to; every copy carries its root's. */
-    roleId: uuid('role_id').references((): AnyPgColumn => jobRoles.id), // S0
+    roleId: uuid('role_id'), // S0 (FK to job_roles in migration 0109; not declared here, which would make the schema files a cycle)
     /** T-961 D3: where the posting came from. Derived by the workers, never typed in. */
     sourceTier: text('source_tier'), // S0
     ...timestamps(),
@@ -411,53 +411,5 @@ export const savedLinks = pgTable(
   (t) => [
     index('saved_links_resolved_job_id_idx').on(t.resolvedJobId),
     index('saved_links_user_idx').on(t.userId),
-  ],
-);
-
-/** job_roles (global, T-961). Retention: kept; a merged role stays and points at its survivor. */
-export const jobRoles = pgTable(
-  'job_roles',
-  {
-    id: pk(), // S0
-    open: boolean('open').default(true).notNull(), // S0
-    primaryJobId: uuid('primary_job_id').references((): AnyPgColumn => jobs.id, {
-      onDelete: 'set null',
-    }), // S0
-    mergedInto: uuid('merged_into').references((): AnyPgColumn => jobRoles.id), // S0
-    splitFrom: uuid('split_from').references((): AnyPgColumn => jobRoles.id), // S0
-    ...timestamps(),
-  },
-  (t) => [
-    check('job_roles_merged_into_ck', sql`${t.mergedInto} is null or ${t.mergedInto} <> ${t.id}`),
-    check('job_roles_merged_closed_ck', sql`${t.mergedInto} is null or not ${t.open}`),
-    index('job_roles_merged_into_idx').on(t.mergedInto),
-    index('job_roles_primary_job_idx').on(t.primaryJobId),
-    index('job_roles_split_from_idx').on(t.splitFrom),
-  ],
-);
-
-/** job_role_events (global, T-961). Append-only; kept as long as the role. */
-export const jobRoleEvents = pgTable(
-  'job_role_events',
-  {
-    id: pk(), // S0
-    roleId: uuid('role_id')
-      .notNull()
-      .references(() => jobRoles.id), // S0
-    kind: text('kind').notNull(), // S0
-    otherRoleId: uuid('other_role_id'), // S0
-    otherJobId: uuid('other_job_id'), // S0
-    reason: text('reason').notNull(), // S0
-    traceId: text('trace_id').notNull(), // S1
-    occurredAt: timestamp('occurred_at', TZ)
-      .default(sql`clock_timestamp()`)
-      .notNull(), // S0
-  },
-  (t) => [
-    index('job_role_events_role_idx').on(t.roleId, t.occurredAt),
-    check(
-      'job_role_events_kind_ck',
-      sql`${t.kind} in ('created', 'merged', 'split', 'primary_changed', 'closed', 'reopened')`,
-    ),
   ],
 );
