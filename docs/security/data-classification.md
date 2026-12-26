@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-115 tables, 1257 columns: 5 S3, 84 S2, 725 S1, 443 S0.
+117 tables, 1274 columns: 5 S3, 84 S2, 725 S1, 460 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -49,6 +49,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`seniority_levels`](#seniority_levels) | Catalog | global | no | S0 | T-201 | versioned |
 | [`companies`](#companies) | Discovery | global | no | S1 | T-304 | kept; retired flag |
 | [`company_boards`](#company_boards) | Discovery | global | no | S0 | T-304 | kept; retired flag |
+| [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
+| [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
 | [`jobs`](#jobs) | Discovery | global | no | S0 | T-306 | closed jobs kept 2 years for analytics |
 | [`job_locations`](#job_locations) | Discovery | global | no | S0 | T-306 | with the job |
@@ -690,8 +692,43 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `lease_seq` | S0 |  | numbered lease: a write with an older number is refused (T-950) |
 | `leased_by` | S0 |  | worker id holding the lease |
 | `lease_until` | S0 |  |  |
+| `paused_until` | S0 |  | a bot check or robots.txt refusal pauses the board until this time (T-950) |
+| `paused_reason` | S0 |  | robots_disallowed, bot_check or terms_withdrawn |
+| `pause_count` | S0 |  | consecutive pauses; doubles the next pause, zero after a clean review |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
+
+#### crawl_host_holds
+
+Owner **global** · RLS **no** · item T-950 · retention: overwritten; an expired row is ignored
+
+Steers claims only; the shared host budget in Valkey stays the authority for rates.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `host_key` | S0 |  | the host claims must skip |
+| `until` | S0 |  |  |
+| `reason` | S0 |  | budget_paused, hourly_cap, robots_disallowed or bot_check |
+| `set_by` | S0 |  | worker id |
+| `set_at` | S0 |  |  |
+
+#### crawl_board_events
+
+Owner **global** · RLS **no** · item T-950 · retention: 1 year
+
+Append-only (no UPDATE, DELETE or TRUNCATE). Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `board_id` | S0 |  |  |
+| `kind` | S0 |  | paused or resumed |
+| `reason` | S0 |  |  |
+| `pause_count` | S0 |  |  |
+| `paused_until` | S0 |  |  |
+| `lease_seq` | S0 |  |  |
+| `trace_id` | S0 |  |  |
+| `created_at` | S0 |  |  |
 
 #### job_sources
 

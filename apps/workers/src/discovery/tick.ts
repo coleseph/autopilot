@@ -8,6 +8,7 @@ import type { FormSchema } from '@autopilot/ats-core';
 import {
   claimLeasedBoards,
   ensureJobSources,
+  holdHost,
   LeaseLost,
   loadListingHashes,
   markPostingsSeen,
@@ -25,6 +26,8 @@ import {
   type Tx,
 } from '@autopilot/db';
 import {
+  hostKeyOf,
+  laneOf,
   runDiscoveryTick,
   type BoardGuard,
   type BoardRef,
@@ -72,7 +75,19 @@ export interface BoardStoreOptions {
   readonly timers?: LeaseTimers;
   /** Called when a refresh found its lease lost and wrote nothing (`crawl.lease_lost`). */
   readonly onLeaseLost?: (lease: BoardLease) => void;
+  /** Called after a pause or a resume was recorded (`crawl.paused`, `crawl.resumed`; T-950 §D5). */
+  readonly onPauseEvent?: (event: PauseEvent) => void;
 }
+
+/** A pause or a resume the store recorded, for the `crawl.paused{lane,reason}` counters. */
+export type PauseEvent =
+  | {
+      readonly kind: 'paused';
+      readonly lane: string;
+      readonly reason: 'robots_disallowed' | 'bot_check';
+      readonly hostWide: boolean;
+    }
+  | { readonly kind: 'resumed'; readonly lane: string };
 
 const PROCESS_WORKER = `discovery:${randomUUID()}`;
 
@@ -109,12 +124,36 @@ export function dbBoardStore(
         async (tx) => {
           // Everything a listing causes stays inside this transaction (T-950 §D3).
           if (write !== null) await writeListing(tx, board.id, sourceIds, write);
-          await recordLeasedBoardCheck(tx, lease, toBoardCheck(outcome), now());
+          await recordLeasedBoardCheck(
+            tx,
+            lease,
+            toBoardCheck(outcome),
+            now(),
+            currentOrigin().traceId,
+          );
         },
       );
     } catch (err) {
       if (!(err instanceof LeaseLost)) throw err;
       options.onLeaseLost?.(lease);
+      return;
+    }
+    announce(board, outcome);
+  };
+  const announce = (board: BoardRef, outcome: RecordedOutcome): void => {
+    const lane = laneOf(board.ats);
+    if (outcome.status === 'paused') {
+      options.onPauseEvent?.({
+        kind: 'paused',
+        lane,
+        reason: outcome.reason,
+        hostWide: outcome.hostWide,
+      });
+    } else if (
+      board.reviewing === true &&
+      (outcome.status === 'ok' || outcome.status === 'not_modified')
+    ) {
+      options.onPauseEvent?.({ kind: 'resumed', lane });
     }
   };
   return {
@@ -131,8 +170,25 @@ export function dbBoardStore(
     commit,
     listingHashes: (board) =>
       sys(data, 'load listing hashes', (tx) => loadListingHashes(tx, board.id)),
-    release: async (board) => {
-      await sys(data, 'release board lease', (tx) => releaseBoardLease(tx, leaseOf(board)));
+    release: async (board, deferral) => {
+      const lease = leaseOf(board);
+      await sys(data, 'release board lease', async (tx) => {
+        if (deferral === undefined) {
+          await releaseBoardLease(tx, lease);
+          return;
+        }
+        // The shared budget said when the host is open again: the board comes due then, and no
+        // lane claims the host's other boards before that (T-950 §D4).
+        const until = new Date(deferral.retryAtMs);
+        await releaseBoardLease(tx, lease, until);
+        await holdHost(tx, {
+          hostKey: hostKeyOf(board),
+          until,
+          reason: deferral.reason === 'paused' ? 'budget_paused' : 'hourly_cap',
+          setBy: worker,
+          now: now(),
+        });
+      });
     },
     guard: (board) =>
       leaseGuard(data, leaseOf(board), {
@@ -202,6 +258,8 @@ function toBoardCheck(outcome: RecordedOutcome): BoardCheck {
         ...(outcome.etag === undefined ? {} : { etag: outcome.etag }),
         ...(outcome.lastModified === undefined ? {} : { lastModified: outcome.lastModified }),
       };
+    case 'paused':
+      return { status: 'paused', reason: outcome.reason, hostWide: outcome.hostWide };
     case 'unsupported':
     case 'failed':
       return { status: outcome.status };

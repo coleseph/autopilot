@@ -278,6 +278,13 @@ function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
       onLeaseLost: () => {
         ctx.log.warn('crawl lease lost', { event: METRIC_EVENTS.crawlLeaseLost });
       },
+      onPauseEvent: (e) => {
+        ctx.log.warn(e.kind === 'paused' ? 'crawl board paused' : 'crawl board resumed', {
+          event: e.kind === 'paused' ? METRIC_EVENTS.crawlPaused : METRIC_EVENTS.crawlResumed,
+          lane: e.lane,
+          ...(e.kind === 'paused' ? { outcome: e.hostWide ? `${e.reason}:host` : e.reason } : {}),
+        });
+      },
     };
   }
   // The crawler names an https contact page on our domain (T-301 honest user agent); a plain-http
@@ -297,6 +304,13 @@ function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
     }),
     onLeaseLost: () => {
       ctx.log.warn('crawl lease lost', { event: METRIC_EVENTS.crawlLeaseLost });
+    },
+    onPauseEvent: (e) => {
+      ctx.log.warn(e.kind === 'paused' ? 'crawl board paused' : 'crawl board resumed', {
+        event: e.kind === 'paused' ? METRIC_EVENTS.crawlPaused : METRIC_EVENTS.crawlResumed,
+        lane: e.lane,
+        ...(e.kind === 'paused' ? { outcome: e.hostWide ? `${e.reason}:host` : e.reason } : {}),
+      });
     },
   };
 }

@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '89d682c69dfb8b475c09d96a5734cee21cd618cf387832d4db787f8b9beed982';
+export const REGISTER_HASH = 'c703050407f8e7219da11f002d6b29b21cb8b1e86400f3ef5d2b1f03f97875fa';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1857,12 +1857,111 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'paused_until',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'paused_reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pause_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S0',
         flags: '',
       },
       {
         name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'crawl_host_holds',
+    owner: 'global',
+    retention: 'overwritten; an expired row is ignored',
+    columns: [
+      {
+        name: 'host_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'until',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'set_by',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'set_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'crawl_board_events',
+    owner: 'global',
+    retention: '1 year',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pause_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'paused_until',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_seq',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
         cls: 'S0',
         flags: '',
       },
