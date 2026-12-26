@@ -187,13 +187,23 @@ async function decide(
   // After the cheap target rules and before the lane re-check: a killed Auto never reaches
   // the lane policy, and an unreadable switch is treated as on.
   try {
-    if (await autoKilled()) return refuse('kill_switch_on', 'auto.kill is on');
+    // Only an exact `false` means not killed: `true` is on, anything else is unreadable.
+    const killed: unknown = await autoKilled();
+    if (killed === true) return refuse('kill_switch_on', 'auto.kill is on');
+    if (killed !== false)
+      return refuse('kill_switch_unreadable', 'auto.kill answer is not a boolean');
   } catch (err) {
     return refuse('kill_switch_unreadable', err instanceof Error ? err.message : 'unknown error');
   }
   try {
-    const verdict = await approvalCheck(request.applicationId);
-    if (!verdict.covered) return refuse('approval_not_covered', verdict.reason);
+    // Only an exact `covered: true` covers the send.
+    const verdict: unknown = await approvalCheck(request.applicationId);
+    const v = (verdict ?? {}) as { covered?: unknown; reason?: unknown };
+    if (v.covered !== true)
+      return refuse(
+        'approval_not_covered',
+        typeof v.reason === 'string' ? v.reason : 'approval answer is not covered',
+      );
   } catch (err) {
     return refuse('approval_unreadable', err instanceof Error ? err.message : 'unknown error');
   }
