@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-132 tables, 1402 columns: 5 S3, 85 S2, 778 S1, 534 S0.
+132 tables, 1403 columns: 5 S3, 85 S2, 779 S1, 534 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -2489,6 +2489,7 @@ Companies whose members never see the candidate. Lowers the risk; it cannot remo
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
+| `id` | S1 |  |  |
 | `user_id` | S1 |  | RLS key |
 | `company_id` | S1 |  |  |
 | `source` | S1 |  | current_job \| past_job \| added |
