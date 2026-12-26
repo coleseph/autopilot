@@ -147,7 +147,17 @@ export async function signInExtension(sw: Worker, tokens: ExtensionTokens): Prom
   );
 }
 
-/** Opens the fixture form and waits until the extension has filled the email field. */
+/**
+ * The extension's fill overlay (apps/extension/src/content/overlay.ts OVERLAY_HOST_ID). It is drawn
+ * once the whole plan has run, after the resume is attached.
+ */
+const FILL_DONE_MARKER = 'autopilot-fill-overlay';
+
+/**
+ * Opens the fixture form and waits until the extension has finished filling it. The email is filled
+ * first and the resume last: a click between the two meets a form whose required resume is still
+ * empty, the browser blocks the submit, and nothing is ever sent (T-814, journey step 6 flake).
+ */
 export async function openAndWaitForFill(
   ctx: BrowserContext,
   url: string,
@@ -156,8 +166,10 @@ export async function openAndWaitForFill(
   const page = await ctx.newPage();
   await page.goto(url);
   await page.waitForFunction(
-    () => (document.querySelector<HTMLInputElement>('input[name="email"]')?.value ?? '') !== '',
-    undefined,
+    (marker) =>
+      (document.querySelector<HTMLInputElement>('input[name="email"]')?.value ?? '') !== '' &&
+      document.getElementById(marker) !== null,
+    FILL_DONE_MARKER,
     { timeout: timeoutMs },
   );
   return page;
