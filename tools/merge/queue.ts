@@ -12,9 +12,10 @@
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { changesBetween, fileAt, fingerprint, git } from './diff.ts';
+import { isRenumberOnly } from './carry.ts';
+import { fileAt, git } from './diff.ts';
 import * as github from './github.ts';
-import { isGenerated, JOURNAL, LOCKFILE } from './prep.ts';
+import { JOURNAL } from './prep.ts';
 import { prepStopped } from './publish.ts';
 import { extendsMain, Journal } from './renumber.ts';
 import { approvalFor, reviewsFor, testChangesReason, type Approval } from './review.ts';
@@ -205,14 +206,23 @@ const changedBy = (sha: string): string[] =>
   names(git(['merge-base', 'origin/main', sha]).trim(), sha);
 
 /**
- * What the reviewers approved. `merge:prep` rebuilds the migration journal, the snapshot and the trace
- * matrix, and the tests check them against their sources. Nothing in CI can tell a wrong package in the
- * lockfile, so its lines count as part of the change. They stay the same when prep takes main.
+ * Whether a verdict at `at` still covers `head`. A verdict carried to a newer head is logged with both
+ * commits, once each, so the queue run shows every review it relied on that was not given at the head.
  */
-const ownWork = (sha: string): string =>
-  fingerprint(
-    changesBetween('origin/main', sha).filter((c) => c.path === LOCKFILE || !isGenerated(c.path)),
-  );
+function sameChangeAs(pull: number, head: string): (at: string) => boolean {
+  const said = new Set<string>();
+  return (at) => {
+    if (head.startsWith(at)) return true;
+    const same = isRenumberOnly('origin/main', at, head);
+    if (same && !said.has(at)) {
+      said.add(at);
+      log(
+        `#${String(pull)} review at ${at} carried to ${head.slice(0, 12)}: only main, migration numbers and generated files changed`,
+      );
+    }
+    return same;
+  };
+}
 
 /** Whether merging `sha` into main needs a person or `merge:prep`. */
 function conflictsWithMain(sha: string): boolean {
@@ -264,7 +274,6 @@ function factsOf(p: github.Pull, mainResult: string): Facts {
   const { sha } = p.head;
   const lock = lockBetween('origin/main', sha);
   const held = lock.held.length > 0;
-  const print = ownWork(sha);
   const comments = github.comments(p.number);
   const slow = slowTests(sha);
   const review = reviewsFor(
@@ -274,7 +283,7 @@ function factsOf(p: github.Pull, mainResult: string): Facts {
       testChanges: held,
     },
     github.verdicts(p.number),
-    (at) => ownWork(at) === print,
+    sameChangeAs(p.number, sha),
   );
   return {
     labels: p.labels,
@@ -328,8 +337,11 @@ function enqueueApproved(pulls: readonly github.Pull[]): github.Pull[] {
   const free = pulls.filter((p) => !p.draft && !p.labels.includes(QUEUE_LABEL));
   if (free.length > 0) git(['fetch', '-q', 'origin', ...free.map((p) => p.head.sha)]);
   return free.filter((p) => {
-    const print = ownWork(p.head.sha);
-    const approved = approvalFor(github.verdicts(p.number), (at) => ownWork(at) === print, false);
+    const approved = approvalFor(
+      github.verdicts(p.number),
+      sameChangeAs(p.number, p.head.sha),
+      false,
+    );
     if (!approved.ok || github.wasLabelled(p.number, QUEUE_LABEL)) return false;
     github.addLabel(p.number, QUEUE_LABEL);
     log(`#${p.number} approved, so it joins the queue`);

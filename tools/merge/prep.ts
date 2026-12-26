@@ -26,8 +26,33 @@ const MAIN = 'origin/main';
 
 const isSnapshot = (p: string): boolean =>
   /^packages\/db\/migrations\/meta\/\d+_snapshot\.json$/u.test(p);
+/**
+ * Files built from the data registers (docs/security/register and the classification). Every one is
+ * checked against its generator in CI: docs/security/tools/check.py for the security docs and the two
+ * contracts files, the llm-gateway and observability register tests for the other two. So the reviewers
+ * read the register, never these, and prep rebuilds them on main's base, because each carries counts or
+ * a hash of the whole register that every other register change moves.
+ */
+export const REGISTER_OUTPUTS: readonly string[] = [
+  'docs/security/data-classification.md',
+  'docs/security/asvs-map.md',
+  'docs/security/masvs-map.md',
+  'docs/security/abuse-cases.md',
+  'docs/security/threat-model.md',
+  'docs/legal/subprocessors.md',
+  'packages/contracts/src/ai-consent.generated.ts',
+  'packages/contracts/src/send-approval.generated.ts',
+  'packages/llm-gateway/src/register.generated.ts',
+  'packages/observability/src/classification.generated.ts',
+];
+/** The generators of REGISTER_OUTPUTS, each run only when its script is in the tree. */
+const REGISTER_GENERATORS: readonly (readonly [string, string])[] = [
+  ['python3', 'docs/security/tools/gen.py'],
+  ['python3', 'packages/llm-gateway/scripts/gen_register.py'],
+  ['node', 'tools/observability/gen-classification.mjs'],
+];
 export const isGenerated = (p: string): boolean =>
-  p === JOURNAL || p === TRACE || p === LOCKFILE || isSnapshot(p);
+  p === JOURNAL || p === TRACE || p === LOCKFILE || isSnapshot(p) || REGISTER_OUTPUTS.includes(p);
 
 const run = (cmd: string, args: readonly string[], cwd = '.'): void => {
   execFileSync(cmd, [...args], { cwd, stdio: 'inherit' });
@@ -132,7 +157,16 @@ function refreshGenerated(): void {
   if (git(['diff', '--cached', '--name-only', 'HEAD', '--', '*package.json', LOCKFILE]) !== '')
     run('pnpm', ['install', '--no-frozen-lockfile', '--ignore-scripts']);
   refreshSnapshot();
+  refreshRegisterOutputs();
   git(['add', '--all', '--', LOCKFILE, `${MIGRATIONS}/meta`]);
+}
+
+/** Rebuilds the register outputs from the merged registers; unchanged when the registers are. */
+function refreshRegisterOutputs(): void {
+  for (const [cmd, script] of REGISTER_GENERATORS)
+    if (existsSync(script)) run(cmd, cmd === 'python3' ? ['-B', script] : [script]);
+  const present = REGISTER_OUTPUTS.filter((p) => existsSync(p));
+  if (present.length > 0) git(['add', '--', ...present]);
 }
 
 function commit(message: string): boolean {
