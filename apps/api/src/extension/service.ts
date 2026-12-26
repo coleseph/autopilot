@@ -32,6 +32,7 @@ import {
   loadFileRows,
   loadReadyAnswers,
   reviseIfApproved,
+  roleSentElsewhere,
   saveLink,
   type Tx,
 } from '@autopilot/db';
@@ -84,6 +85,8 @@ async function assertFillable(tx: Tx, applicationId: string): Promise<void> {
   if (!FILLABLE.includes(row.state)) throw notReady(row.state, applicationId);
   if (row.state === 'approved' && !(await approvalIsCurrent(tx, applicationId)))
     throw notReady('approval_stale');
+  // T-952: another copy of this role was already sent; the extension fills nothing for this one.
+  if (await roleSentElsewhere(tx, applicationId)) throw notReady('duplicate_applied');
   await assertPostingNotFlagged(tx, applicationId);
 }
 /** Presign lifetime for a resume the extension fetches immediately (watchdog, #189). */
