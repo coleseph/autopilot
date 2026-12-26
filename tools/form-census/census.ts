@@ -18,11 +18,7 @@ import {
   type ChallengeKind,
 } from '../../packages/ats-core/src/dom/challenges.js';
 import type { DomSnapshot } from '../../packages/ats-core/src/dom/snapshot.js';
-import {
-  TERMS_HOSTS,
-  hostIsUnder,
-  isBannedTermsHost,
-} from '../../packages/contracts/src/submission-terms.js';
+import { isBannedTermsHost } from '../../packages/contracts/src/submission-terms.js';
 import { createLexicon } from '../../packages/intents/src/lexicon.js';
 import { normalizeQuestion } from '../../packages/intents/src/normalize.js';
 import { TAXONOMY } from '../../packages/intents/src/taxonomy/index.js';
@@ -43,14 +39,29 @@ export interface CensusPolicy {
   allows(system: CensusSystem, url: URL): boolean;
 }
 
-/** The real rule: https, never a banned site, and a host under that system's own domains. */
+/**
+ * The hosts that serve a system's public application forms, matched exactly (never by suffix).
+ * Deliberately narrower than the terms register: `my.greenhouse.io`, `app.greenhouse.io` and the
+ * other sign-in or account hosts of a system are not application forms, and a page that sends the
+ * browser to one is a login wall, so the census does not follow it.
+ */
+export const FORM_HOSTS: Readonly<Record<CensusSystem, readonly string[]>> = Object.freeze({
+  greenhouse: [
+    'boards.greenhouse.io',
+    'job-boards.greenhouse.io',
+    'boards.eu.greenhouse.io',
+    'job-boards.eu.greenhouse.io',
+  ],
+  lever: ['jobs.lever.co', 'jobs.eu.lever.co'],
+  ashby: ['jobs.ashbyhq.com'],
+});
+
+/** The real rule: https, never a banned site, and exactly one of the system's form hosts. */
 export const systemPolicy: CensusPolicy = {
   allows: (system, url) => {
     const host = url.hostname.toLowerCase();
     return (
-      url.protocol === 'https:' &&
-      !isBannedTermsHost(host) &&
-      TERMS_HOSTS[system].some((d) => hostIsUnder(host, d))
+      url.protocol === 'https:' && !isBannedTermsHost(host) && FORM_HOSTS[system].includes(host)
     );
   },
 };

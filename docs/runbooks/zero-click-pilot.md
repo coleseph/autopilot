@@ -12,11 +12,14 @@ Ashby), reads one value-free snapshot of each, classifies it with the runner's o
 
 - It never types, uploads, clicks or submits. The page it is given (`ReadOnlyPage`) has one call,
   `open`. A test scans the source for any call that could change a page.
-- It opens a URL only if it is `https`, is not LinkedIn, Indeed or Glassdoor, and sits under that system's
-  own domains (`TERMS_HOSTS` of the terms register, T-953): a URL listed under the wrong system is counted
-  as `refusedHost` and never contacted, not even for robots.txt. The browser also aborts any navigation
-  of the page itself (every redirect hop) that leaves those domains, so a redirect cannot take it to
-  another site. Scripts and frames the page loads, such as a vendor's check, still come from anywhere.
+- It opens a URL only if it is `https`, is not LinkedIn, Indeed or Glassdoor, and its host is exactly one
+  of that system's application-form hosts (`FORM_HOSTS` in `census.ts`: `boards`/`job-boards` and their
+  `eu` forms for Greenhouse, `jobs.lever.co` and `jobs.eu.lever.co` for Lever, `jobs.ashbyhq.com` for
+  Ashby). Other hosts of the same system, such as `my.greenhouse.io` or `app.greenhouse.io` (sign-in and
+  account pages), are not matched by suffix: a URL on one is counted as `refusedHost` and never contacted,
+  not even for robots.txt. The browser also aborts any navigation of the page itself (every redirect hop)
+  that leaves those hosts, so a redirect to a sign-in page or another site is never loaded. Scripts and
+  frames the page loads, such as a vendor's check, still come from anywhere.
 - It opens every page in a fresh, empty browser profile: no cookies, no storage, no sign-in. A page that
   asks for a sign-in counts as an interactive check (a login wall) and is closed.
 - The browser aborts every request that is not a GET, so a script on a page cannot post anything,

@@ -272,6 +272,23 @@ describe('T-958 AC 2: only the system own pages (policy)', () => {
     expect(ok('greenhouse', 'https://example.com/x')).toBe(false);
   });
 
+  it('allows only the exact application-form hosts, not other hosts of the same system', () => {
+    expect(ok('greenhouse', 'https://boards.eu.greenhouse.io/acme/jobs/1')).toBe(true);
+    expect(ok('lever', 'https://jobs.eu.lever.co/acme/1')).toBe(true);
+    // Sign-in and account hosts, a sub-host and look-alikes are refused, even on the same domain.
+    expect(ok('greenhouse', 'https://my.greenhouse.io/users/sign_in')).toBe(false);
+    expect(ok('greenhouse', 'https://app.greenhouse.io/sign_in')).toBe(false);
+    expect(ok('greenhouse', 'https://greenhouse.io/')).toBe(false);
+    expect(ok('greenhouse', 'https://x.boards.greenhouse.io/acme')).toBe(false);
+    expect(ok('greenhouse', 'https://greenhouse.io.evil.com/jobs')).toBe(false);
+    expect(ok('lever', 'https://hire.lever.co/login')).toBe(false);
+    expect(ok('lever', 'https://lever.co/')).toBe(false);
+    expect(ok('lever', 'https://jobs.lever.co.evil.com/acme')).toBe(false);
+    expect(ok('ashby', 'https://app.ashbyhq.com/signin')).toBe(false);
+    // The port and the user part of a URL do not change which host it is.
+    expect(ok('greenhouse', 'https://boards.greenhouse.io@my.greenhouse.io/x')).toBe(false);
+  });
+
   it('never allows LinkedIn, Indeed or Glassdoor, under any system', () => {
     for (const system of SYSTEMS) {
       for (const url of [
