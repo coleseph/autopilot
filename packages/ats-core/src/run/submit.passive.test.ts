@@ -61,6 +61,7 @@ const quiet = { info: () => undefined, warn: () => undefined };
 const gateWith = (open: boolean) =>
   createSubmitGate({
     autoKilled: () => Promise.resolve(false),
+    approvalCheck: () => Promise.resolve({ covered: true }),
     laneRecheck: () => Promise.resolve({ lane: 'auto', policyVersion: 'p1' }),
     deployment: { env: 'test', isProd: false, reasons: ['test'] },
     passiveChecksOpen: () => Promise.resolve(open),
