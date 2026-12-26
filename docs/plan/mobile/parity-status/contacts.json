@@ -1,0 +1,5 @@
+{
+  "feature": "Contacts",
+  "screen": "apps/mobile/src/app/(tabs)/more/agents/contacts.tsx",
+  "test": "apps/mobile/src/agents/contacts.test.tsx"
+}

@@ -12,11 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **31** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **32** items
-- Pure Sonnet 5.5: **65** items
-- Sonnet work that gets an Opus 5.5 review before merge: **48** items
-- Sonnet writes the code for **97 of 128** items; Opus designs or owns **63**.
+- Pure Opus 5.5: **38** items
+- Opus 5.5 design → Sonnet 5.5 implementation: **44** items
+- Pure Sonnet 5.5: **75** items
+- Sonnet work that gets an Opus 5.5 review before merge: **68** items
+- Sonnet writes the code for **119 of 157** items; Opus designs or owns **82**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 79 Opus 5.5 sessions, 110 Sonnet 5.5 sessions, and 48 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 104 Opus 5.5 sessions, 147 Sonnet 5.5 sessions, and 68 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -211,3 +211,37 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-818 | Lint warning budget and the largest files | Sonnet 5.5 | M | MEDIUM | Mechanical refactor with tests already in place. |
 | T-819 | Documentation and tooling drift | Sonnet 5.5 | S | MEDIUM | Small cleanups with checks. |
 | T-820 | The database keeps an agent draft as it was approved | Opus 5.5 | S | HIGH | One trigger; Opus because packages/db is an invariant carrier. |
+
+### W10 — Job board, zero-click applying and employers
+
+| ID | Title | Model | Size | Priority | Why |
+|---|---|---|---|---|---|
+| T-950 | Parallel crawl lanes | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | Opus designs the lease and lane rules (a wrong one corrupts closures silently); Sonnet builds. |
+| T-951 | Connect the job feeds and source importers already built | Sonnet 5.5 (Opus review) | M | HIGH | Wiring of tested parts; Opus review because the route fetches user-supplied URLs. |
+| T-952 | A user is matched to a job once, however often it is posted | Sonnet 5.5 (Opus review) | S | HIGH | Small query change; Opus review because packages/db is an invariant carrier. |
+| T-953 | Register of what each application site's terms allow | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | CRITICAL | Opus sets the entry rules and defaults because they carry the legal line; Sonnet builds the table and the watcher. |
+| T-954 | Tell an invisible bot check from one that asks for something | Opus 5.5 | M | CRITICAL | This is the line between open submission and evasion; a wrong class breaks a hard rule. |
+| T-955 | One approval at setup that covers later sends | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | CRITICAL | Consent wording and scope decide whether a send was authorised; Opus designs, Sonnet builds the forms. |
+| T-956 | Click rules: automatic unless terms or law need a person | Opus 5.5 | L | CRITICAL | The lane policy is an invariant carrier and this reverses its default. |
+| T-957 | The extension sends from the candidate's own browser | Opus 5.5 | XL | CRITICAL | Unattended submission in a user's browser: the highest-consequence path in the product. |
+| T-958 | Count which live forms carry a bot check, without sending anything | Sonnet 5.5 (Opus review) | M | HIGH | Bounded tool; Opus review because it touches live employer pages. |
+| T-959 | Pilot gate and an off switch per hiring system | Opus 5.5 | M | CRITICAL | Decides when unattended sending is safe for other people. |
+| T-960 | Show what was sent, what is waiting and why | Sonnet 5.5 | M | HIGH | Screens over existing data and tested states. |
+| T-961 | Search across every job | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | Opus settles the canonical model that search, matching and employer posts share; Sonnet builds the queries. |
+| T-962 | Job board screens | Sonnet 5.5 | L | HIGH | Screens against a finished API. |
+| T-963 | Saved searches and alerts | Sonnet 5.5 (Opus review) | M | MEDIUM | Known pattern; Opus review for the RLS tables and the automatic option. |
+| T-964 | Public job and company pages | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | MEDIUM | First signed-out surface over the catalogue; Opus sets exposure rules, Sonnet builds pages. |
+| T-965 | Employer accounts, kept apart from candidate data | Opus 5.5 | L | CRITICAL | A new trust boundary next to the most sensitive data in the product. |
+| T-966 | Verify that an employer is who it says | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | CRITICAL | Opus sets the fraud rules; Sonnet builds the checks and screens. |
+| T-967 | Employers claim or link the jobs they already have | Sonnet 5.5 (Opus review) | L | HIGH | Reuses the page reader from T-951; Opus review for ownership rules and URL fetching. |
+| T-968 | Create a job and its application in the app | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | Opus designs the schema shared with the apply engine and the blocked list; Sonnet builds the screens. |
+| T-969 | Send applications to employers inside the app | Opus 5.5 | L | CRITICAL | First path that hands candidate data to another party. |
+| T-970 | Applicant inbox for employers | Sonnet 5.5 (Opus review) | L | HIGH | Standard inbox screens; Opus review for file access and the state-machine edge. |
+| T-971 | A crawler that finds new job sources | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | Opus sets the budgets and identity rule; Sonnet writes the finders. |
+| T-972 | Read jobs from company websites | Sonnet 5.5 (Opus review) | L | MEDIUM | Bounded by recorded fixtures; Opus review because hostile pages reach a model. |
+| T-973 | More hiring systems, each after its terms are read | Sonnet 5.5 (Opus review) | L | MEDIUM | Same shape as six existing connectors; Opus reviews each terms note. |
+| T-974 | Deliver applications into an employer's own hiring system | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | Opus designs the credential and exactly-once rules; Sonnet builds each vendor. |
+| T-975 | Candidates choose if employers can find them | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | MEDIUM | Exposing a job search can cost someone their job; Opus designs the privacy rules. |
+| T-976 | Virtual job fairs | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | XL | MEDIUM | Opus designs the live queue and sharing rules; Sonnet builds the screens. |
+| T-977 | Employers search for people who are looking | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | MEDIUM | Opus sets the exposure and abuse rules; Sonnet builds search and invitations. |
+| T-978 | System tests for the job board, zero-click and employer journeys | Opus 5.5 | L | HIGH | Needs judgement about what to assert across every boundary; same reason T-728 was Opus. |

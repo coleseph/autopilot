@@ -5,7 +5,7 @@ Read docs/plan/00_README.md, then your item's block in docs/plan/08_IMPLEMENTATI
 Never:
 
 - submit to a real employer from tests, dev or staging; adapters submit only when ENV=prod and the SubmitGate passes
-- solve, bypass or interact with any CAPTCHA, bot challenge, email code or login wall; abort to needs_you
+- solve, bypass or interact with any CAPTCHA, bot challenge, email code or login wall; abort to needs_you. A form whose only check is invisible may be submitted undisguised, and only through SubmitGate once T-954 is merged and the system's T-959 pilot switch is on (ADR-0034)
 - automate LinkedIn, Indeed or Glassdoor
 - invent experience: every generated claim carries fact IDs and passes the provenance validator
 - auto-delete user email; label/archive only, with undo
@@ -23,7 +23,7 @@ Always:
 - stage files by explicit path; commit as `T-xxx: summary`
 - use expand/contract migrations; never edit a merged migration
 - land a PR with `pnpm merge:prep --queue`; never renumber migrations or merge by hand (docs/runbooks/merge-queue.md)
-- every web page, server action and API route has a row in docs/plan/mobile/tools/parity.py (`python3 tools/plan/parity.py` prints parity and fails on drift); a `done` row names an existing screen and test in docs/plan/mobile/parity-status.json
+- every web page, server action and API route has a row in docs/plan/mobile/tools/parity.py (`python3 tools/plan/parity.py` prints parity and fails on drift); a `done` row is one file docs/plan/mobile/parity-status/<slug>.json (feature, screen, test) naming an existing screen and test
 - when an existing test, limit or gate has to change, say why under `## Test changes` in the PR
 
 ## Commands
