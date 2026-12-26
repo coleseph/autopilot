@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '47256e5f90f356fa595451a5e9513ed78d9072dde5bc8443ebf030848b2848f5';
+export const REGISTER_HASH = '3f2f48409790709691b5d553ad0b56fd31459b725c1f526bb4ae768614e72151';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1353,6 +1353,105 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'field_mapping_confirmations',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'intent_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'question_answers',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'family',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'value',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'company_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'reuse_everywhere',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'application_answers',
     owner: 'user',
     retention: 'until the user deletes it or the account (crypto-shred, D-16)',
@@ -1879,58 +1978,6 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'updated_at',
         cls: 'S0',
-        flags: '',
-      },
-    ],
-  },
-  {
-    name: 'company_page_requests',
-    owner: 'user',
-    retention: 'with the account',
-    columns: [
-      {
-        name: 'id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'user_id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'company',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'url',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'state',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'reason',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'decided_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'created_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'updated_at',
-        cls: 'S1',
         flags: '',
       },
     ],

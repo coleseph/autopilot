@@ -3,6 +3,7 @@
  * no network I/O inside that transaction. Boards are global rows; user-added companies record
  * `added_by_user_id` for the per-user quota.
  */
+import { notifyCrawlDue } from './crawl-lanes.js';
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 import {
@@ -82,6 +83,8 @@ export async function upsertBoards(
     )}::jsonb) AS t(company_id uuid, ats text, slug text, url text, via text)
     ON CONFLICT (ats, slug) DO NOTHING`);
   const created = inserted.rowCount ?? 0;
+  // A new board is due at once: wake the crawl's lane loops instead of waiting for their poll.
+  if (created > 0) await notifyCrawlDue(tx);
   return { created, existing: inputs.length - created };
 }
 
