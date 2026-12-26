@@ -267,6 +267,7 @@ export * from './billing.js';
 export * from './email-fingerprints.js';
 export * from './account-flags.js';
 export * from './terms-confirmations.js';
+export * from './terms-watch.js';
 export * from './ai-consent.js';
 export * from './send-approval.js';
 export * from './send-facts.js';
