@@ -11,7 +11,7 @@ Ways the product itself could be misused, by users or through users, with the co
 | [AB-05](#ab-05) | Fabricated experience | T-401, T-404, T-203 |
 | [AB-06](#ab-06) | Multi-accounting to evade caps or free tiers | T-103, T-508, T-504 |
 | [AB-07](#ab-07) | Applying on behalf of other people (agency farms) | T-202, T-203 |
-| [AB-08](#ab-08) | Asking the product to beat bot protection | T-405, T-409, T-003 |
+| [AB-08](#ab-08) | Asking the product to beat bot protection | T-405, T-409, T-003, T-954 |
 | [AB-09](#ab-09) | Extension used on unsupported or forbidden sites | T-408 |
 | [AB-10](#ab-10) | Using LLM routes as a free general-purpose model | T-106, T-113 |
 | [AB-11](#ab-11) | Hosting abuse on portfolio sites | T-605 |
@@ -101,8 +101,8 @@ Ways the product itself could be misused, by users or through users, with the co
 
 - **Actor and goal:** A user wants Auto to get past CAPTCHA or login walls.
 - **How:** Requests a setting, or reports challenges as bugs.
-- **Controls:** Not possible by design: detectors abort to needs-you, no solver or stealth code exists, Semgrep bans known solver/stealth packages.
-- **Owner items:** T-405, T-409, T-003
+- **Controls:** Not possible by design: a visible, interactive or unclassifiable check, an emailed code or a login wall aborts to needs-you; a passive check is never touched or influenced and is passed only openly, through SubmitGate, once the system's T-959 pilot switch is on (ADR-0034); no solver or stealth code exists; Semgrep bans solver, stealth, fingerprint and human-movement packages and any read or write of a check's token.
+- **Owner items:** T-405, T-409, T-003, T-954
 - **Detection signal:** Challenge-abort rate per board (moves board to One-tap).
 
 ## AB-09
