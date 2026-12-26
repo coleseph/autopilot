@@ -23,9 +23,23 @@ export const MOBILE_GUARDED_MODULES = [
   '**/modules/device-key/*',
 ];
 
+const WEBVIEW_MESSAGE =
+  'The app never loads an employer page, or any web page, inside itself (T-920): open it in the system browser with Linking.openURL.';
+
+/** A web view of any kind (T-920 AC 3). The posting and every other page open in the system browser. */
+export const MOBILE_NO_WEBVIEW = [
+  'react-native-webview',
+  'react-native-webview/*',
+  '@react-native-community/react-native-webview',
+  'react-native-autoheight-webview',
+];
+
+/** The web view ban alone: it holds in security/ too, which the storage ban exempts. */
+export const MOBILE_NO_WEBVIEW_PATTERN = { group: MOBILE_NO_WEBVIEW, message: WEBVIEW_MESSAGE };
+
 /** The import patterns for apps/mobile/src outside security/. */
 export function mobileImportPatterns() {
-  return [{ group: MOBILE_GUARDED_MODULES, message: STORAGE_MESSAGE }];
+  return [{ group: MOBILE_GUARDED_MODULES, message: STORAGE_MESSAGE }, MOBILE_NO_WEBVIEW_PATTERN];
 }
 
 // The same modules as a regex over a specifier, for the import() and require() forms that
@@ -33,8 +47,31 @@ export function mobileImportPatterns() {
 const GUARDED_SOURCE =
   '/^(?:expo-secure-store|expo-clipboard|expo-file-system|expo-document-picker|expo-sqlite|@react-native-async-storage\\u002F.+|react-native-mmkv|expo-screen-capture|expo-local-authentication|device-key)(?:\\u002F.*)?$|(?:^|\\u002F)modules\\u002Fdevice-key(?:\\u002F.*)?$/u';
 
+/** no-restricted-syntax entries for the web view ban; they hold in security/ too. */
+export const MOBILE_NO_WEBVIEW_SYNTAX = [
+  // expo-web-browser's `openBrowserAsync` draws the page inside the app (SFSafariViewController, a
+  // Custom Tab). Only the auth session it also offers is allowed, and that lives in src/session.
+  {
+    selector: "CallExpression[callee.name='openBrowserAsync']",
+    message: WEBVIEW_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.property.name='openBrowserAsync']",
+    message: WEBVIEW_MESSAGE,
+  },
+  {
+    selector: "ImportExpression[source.value='react-native-webview']",
+    message: WEBVIEW_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.name='require'][arguments.0.value='react-native-webview']",
+    message: WEBVIEW_MESSAGE,
+  },
+];
+
 /** no-restricted-syntax entries: a dynamic import() or a require() of a guarded module. */
 export const MOBILE_GUARDED_SYNTAX = [
+  ...MOBILE_NO_WEBVIEW_SYNTAX,
   { selector: `ImportExpression[source.value=${GUARDED_SOURCE}]`, message: STORAGE_MESSAGE },
   {
     selector: `CallExpression[callee.name='require'][arguments.0.value=${GUARDED_SOURCE}]`,
