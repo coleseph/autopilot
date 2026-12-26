@@ -405,6 +405,9 @@ describe('unpacked extension on the fixtures (T-408)', () => {
     await page.waitForFunction(
       () => document.querySelector<HTMLInputElement>('input[name="email"]')?.value,
     );
+    // The fill is done once its overlay is drawn: the resume is attached last, after its download
+    // (the system journey's step 6 waits for the same marker).
+    await page.locator('#autopilot-fill-overlay').waitFor({ state: 'attached' });
     // The plan was asked for this page, with the bearer token, and the file through the API.
     const [session] = hitsOf(/fill-session/);
     expect(session?.body).toEqual({ url });
@@ -417,8 +420,6 @@ describe('unpacked extension on the fixtures (T-408)', () => {
       return f === undefined ? null : { name: f.name, size: f.size, type: f.type };
     });
     expect(attached).toEqual({ name: 'resume.pdf', size: RESUME.length, type: 'application/pdf' });
-    // The fill is done once its overlay is drawn (the system journey's step 6 waits for this).
-    await page.locator('#autopilot-fill-overlay').waitFor({ state: 'attached' });
 
     // AC 1: the extension filled and stopped. Nothing reached the fixture, no outcome was sent.
     await page.waitForTimeout(1000);
