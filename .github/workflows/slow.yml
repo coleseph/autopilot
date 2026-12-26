@@ -89,6 +89,9 @@ jobs:
         env:
           APP_VARIANT: dev
         run: pnpm exec expo prebuild --platform android --no-install
+      - name: Resolve Gradle plugins and dependencies (retried; the build runs once)
+        working-directory: apps/mobile/android
+        run: bash "$GITHUB_WORKSPACE/tools/ci/gradle-warm.sh"
       - name: Unsigned debug APK
         working-directory: apps/mobile/android
         run: ./gradlew assembleDebug --no-daemon --stacktrace

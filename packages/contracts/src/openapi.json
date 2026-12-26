@@ -6456,7 +6456,8 @@
                 "properties": {
                   "action": { "type": "string", "enum": ["answer", "done", "withdraw"] },
                   "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
-                  "save": { "type": "boolean" }
+                  "save": { "type": "boolean" },
+                  "reuseEverywhere": { "type": "boolean" }
                 },
                 "required": ["action"],
                 "additionalProperties": false
