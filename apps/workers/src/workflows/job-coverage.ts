@@ -42,6 +42,10 @@ export interface Unscheduled {
 export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Object.freeze({
   runDrainLoop: { reason: 'the outbox drain loop itself, started by startWorker', owner: 'T-711' },
   runWorkerProcess: { reason: 'the process entry point', owner: 'T-701' },
+  runRoleBackfill: {
+    reason: 'runs in the discovery.dedupe task, after the pass and under its per-root locks',
+    owner: 'T-961',
+  },
   runSwitchCommand: { reason: 'ops CLI (pnpm ops:switch), run by a person', owner: 'CO-8' },
   runRevokeCommand: { reason: 'ops CLI (pnpm ops:revoke), run by a person', owner: 'CO-8' },
   runSandboxRaw: { reason: 'resume sandbox child process, per import', owner: 'T-203' },

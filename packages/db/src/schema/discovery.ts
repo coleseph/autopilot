@@ -173,9 +173,18 @@ export const jobs = pgTable(
     listingHash: text('listing_hash'), // S0
     /** CO-16 part 2: the content hash the scam score was last computed for. */
     scamScoredHash: text('scam_scored_hash'), // S0
+    /** T-961 D1: the role (copy group) this posting belongs to; every copy carries its root's. */
+    roleId: uuid('role_id'), // S0 (FK to job_roles in migration 0109; not declared here, which would make the schema files a cycle)
+    /** T-961 D3: where the posting came from. Derived by the workers, never typed in. */
+    sourceTier: text('source_tier'), // S0
     ...timestamps(),
   },
   (t) => [
+    index('jobs_role_id_idx').on(t.roleId),
+    check(
+      'jobs_source_tier_ck',
+      sql`${t.sourceTier} is null or ${t.sourceTier} in ('employer_posted', 'employer_claimed', 'company_site', 'job_board')`,
+    ),
     index('jobs_enrich_batch_id_idx').on(t.enrichBatchId),
 
     uniqueIndex('jobs_source_external_key').on(t.sourceId, t.externalId),
