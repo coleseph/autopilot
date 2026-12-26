@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const MIGRATION = 'packages/db/migrations/0107_t959_send_routes.sql';
 /** Part 2: the health record, whose definer closes a route (narrow only). */
-const HEALTH_MIGRATION = 'packages/db/migrations/0109_t959_route_health.sql';
+const HEALTH_MIGRATION = 'packages/db/migrations/0110_t959_route_health.sql';
 
 /** The writers, by their SQL and TypeScript names. */
 const WRITERS =

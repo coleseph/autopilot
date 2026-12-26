@@ -9203,8 +9203,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "extension", "mobile"] }
       },
       "put": {
         "operationId": "sendApproval.grant",
@@ -9693,8 +9693,8 @@
             }
           }
         },
-        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }],
-        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "extension"] }
+        "security": [{ "cookieSession": [] }, { "extensionBearer": [] }, { "extensionBearer": [] }],
+        "x-autopilot-auth": { "kind": "authenticated", "audiences": ["web", "extension", "mobile"] }
       }
     },
     "/v1/profiles/{profileId}/preferences": {
@@ -10884,6 +10884,7 @@
                               "title_pack",
                               "targets",
                               "autonomy",
+                              "send_approval",
                               "inbox",
                               "extension",
                               "first_results"
@@ -10914,6 +10915,7 @@
                             "title_pack",
                             "targets",
                             "autonomy",
+                            "send_approval",
                             "inbox",
                             "extension",
                             "first_results"
@@ -10961,6 +10963,7 @@
                 "title_pack",
                 "targets",
                 "autonomy",
+                "send_approval",
                 "inbox",
                 "extension",
                 "first_results"
@@ -11006,6 +11009,7 @@
                               "title_pack",
                               "targets",
                               "autonomy",
+                              "send_approval",
                               "inbox",
                               "extension",
                               "first_results"
@@ -11036,6 +11040,7 @@
                             "title_pack",
                             "targets",
                             "autonomy",
+                            "send_approval",
                             "inbox",
                             "extension",
                             "first_results"

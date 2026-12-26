@@ -1,5 +1,5 @@
 {
-  "id": "fb64eae9-f61b-4a46-8cf3-7c3def9f06a1",
+  "id": "360bb2c2-f99d-463f-8e77-10575536860a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -16488,7 +16488,7 @@
       "checkConstraints": {
         "onboarding_steps_step_ck": {
           "name": "onboarding_steps_step_ck",
-          "value": "\"onboarding_steps\".\"step\" in ('titles', 'profile', 'resume', 'fact_review', 'standard_questions', 'title_pack', 'targets', 'autonomy', 'inbox', 'extension', 'first_results')"
+          "value": "\"onboarding_steps\".\"step\" in ('titles', 'profile', 'resume', 'fact_review', 'standard_questions', 'title_pack', 'targets', 'autonomy', 'send_approval', 'inbox', 'extension', 'first_results')"
         },
         "onboarding_steps_outcome_ck": {
           "name": "onboarding_steps_outcome_ck",
