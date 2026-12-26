@@ -1,0 +1,5 @@
+{
+  "feature": "Application detail",
+  "screen": "apps/mobile/src/app/applications/[applicationId].tsx",
+  "test": "apps/mobile/src/applications/applications.test.tsx"
+}

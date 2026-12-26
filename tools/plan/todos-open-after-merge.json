@@ -1,4 +1,5 @@
 {
+  "T-919": "Screen merged; the resume file to the share sheet, the screenshots and the Maestro flow follow (the T-908 harness, #647)",
   "T-918": "Screens merged; the screenshots and the Maestro flow follow once the T-908 harness (#647) is on main",
   "T-409": "Auto lane parts merged, but the lane stays off by default; per-service egress allowlists in infra/src/constructs/compute.ts are still open"
 }

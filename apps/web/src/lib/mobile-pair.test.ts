@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { APP_LINK_EXCLUDES, APP_LINK_PATHS } from '@autopilot/app-client/app-links';
 import { completeSignIn, startSignIn } from './auth-flow.js';
 import {
   appleAppSiteAssociation,
@@ -301,6 +302,15 @@ describe('T-902 app-link association files', () => {
               { '/': '/m/callback', comment: 'Return to the app after a hand-off' },
               { '/': '/m/callback2', comment: 'Return to the app after a hand-off' },
               { '/': '/m/gmail-return', comment: 'Return to the app after a hand-off' },
+              ...APP_LINK_EXCLUDES.map((p) => ({
+                '/': p,
+                exclude: true,
+                comment: 'Stays in the browser',
+              })),
+              ...APP_LINK_PATHS.map((p) => ({
+                '/': p,
+                comment: 'Opens the same screen in the app',
+              })),
             ],
           },
         ],

@@ -13,7 +13,7 @@ if os.path.exists(_sec):
 byid={i['id']:i for i in I}
 for i in I:
     for d in i['deps']: assert d in byid,(i['id'],d)
-WAVES={0:"W0 — Foundations and guardrails",1:"W1 — Platform primitives",2:"W2 — Profile, onboarding and answers",3:"W3 — Discovery and matching",4:"W4 — Tailoring and applying",5:"W5 — Inbox, tracking, insights, billing and launch gate",6:"W6 — Interview coach and agents",7:"W7 — Audit 1 remediation: make it run, then make it scale",8:"W8 — Audit 2 remediation: prove it, trace it, keep it fast"}
+WAVES={0:"W0 — Foundations and guardrails",1:"W1 — Platform primitives",2:"W2 — Profile, onboarding and answers",3:"W3 — Discovery and matching",4:"W4 — Tailoring and applying",5:"W5 — Inbox, tracking, insights, billing and launch gate",6:"W6 — Interview coach and agents",7:"W7 — Audit 1 remediation: make it run, then make it scale",8:"W8 — Audit 2 remediation: prove it, trace it, keep it fast",10:"W10 — Job board, zero-click applying and employers"}  # W9 is the mobile plan (docs/plan/mobile)
 MODEL={"O":"Opus 5.5","OS":"Opus 5.5 design → Sonnet 5.5 impl","S":"Sonnet 5.5"}
 LANE={"P":"Platform","S":"Security","D":"Data & discovery","A":"Apply engine","U":"User-facing UI","I":"Inbox & insights","C":"Coach & agents"}
 # layers
@@ -41,14 +41,14 @@ def model_label(i):
 # ---------- 08 roadmap ----------
 o=[]
 o.append("# 08 — Implementation roadmap\n")
-o.append("Waves W0–W8, each item a `T-xxx` block. Every item names its model (doc 09 explains why), its lane, what it depends on, which open decisions block it, the hot file group it shares with other items (doc 10 collision rules), and its acceptance criteria and tests (the definition of done with doc 06 §6).\n")
+o.append("Waves W0–W8 and W10 (W9 is the [mobile plan](./mobile/00_README.md)), each item a `T-xxx` block. Every item names its model (doc 09 explains why), its lane, what it depends on, which open decisions block it, the hot file group it shares with other items (doc 10 collision rules), and its acceptance criteria and tests (the definition of done with doc 06 §6).\n")
 o.append("**Reading protocol for a coding session.** (1) repo `CLAUDE.md`; (2) your item block here; (3) the ADRs it cites; (4) the architecture section it touches in doc 04 and the security rules in doc 05; (5) the actual code. The code is the truth; if it contradicts the block, stop and report rather than improvise.\n")
 o.append("**Security acceptance** lines come from the T-005 register (`docs/security/register/item_security.py`) and are part of the definition of done. `TM-*` ids are threats in `docs/security/threat-model.md`; `AB-*` ids are abuse cases in `docs/security/abuse-cases.md`.\n")
 cnt=collections.Counter(i['model'] for i in I)
 o.append("## Summary\n")
 o.append("| Wave | Items | Opus 5.5 | Opus design → Sonnet impl | Sonnet 5.5 | S / M / L / XL | Critical / High |")
 o.append("|---|---|---|---|---|---|---|")
-for w in range(len(WAVES)):
+for w in WAVES:
     its=[i for i in I if i['wave']==w]; c=collections.Counter(i['model'] for i in its); s=collections.Counter(i['size'] for i in its); p=collections.Counter(i['pri'] for i in its)
     o.append(f"| {WAVES[w]} | {len(its)} | {c['O']} | {c['OS']} | {c['S']} | {s['S']} / {s['M']} / {s['L']} / {s['XL']} | {p['CRITICAL']} / {p['HIGH']} |")
 s=collections.Counter(i['size'] for i in I); p=collections.Counter(i['pri'] for i in I)
@@ -62,10 +62,11 @@ gates={0:"Repo, CI security gates, cloud session setup, fixtures and the real-em
 5:"Inbox Phase 1 works, statuses update, insights show, billing and caps enforced; launch gate T-510 passed → public beta.",
 6:"Interview coach and agents live behind approvals.",
 7:"Findings in doc 12 closed: every process starts from environment variables and is deployed, discovery to review runs unattended and is proven by the full-stack system test (T-728), auth state and limits are shared across tasks, failures are visible, every navigation section has a real screen, and capacity numbers exist.",
-8:"Findings in doc 14 closed: an active user stays signed in and limits key on the real visitor, coverage is measured and ratcheted, browser and system tests gate every merge, each acceptance criterion points at a test, one trace id follows an action through every process, and the web tier is observable."}
-for w in range(len(WAVES)): o.append(f"- **{WAVES[w]}:** {gates[w]}")
+8:"Findings in doc 14 closed: an active user stays signed in and limits key on the real visitor, coverage is measured and ratcheted, browser and system tests gate every merge, each acceptance criterion points at a test, one trace id follows an action through every process, and the web tier is observable.",
+10:"Every job is searchable once, applications in cole's pilot are confirmed by employers at the rate of sends by hand before any system opens to others, a verified employer can post a job and receive an application in the app, and T-978 passes."}
+for w in WAVES: o.append(f"- **{WAVES[w]}:** {gates[w]}")
 o.append(f"\n**Critical path** (size-weighted): {' → '.join(crit[1])}.\n")
-for w in range(len(WAVES)):
+for w in WAVES:
     o.append(f"\n---\n\n# {WAVES[w]}\n")
     for i in [x for x in I if x['wave']==w]:
         o.append(f"### {i['id']} — {i['title']}\n")
@@ -119,7 +120,7 @@ for i in I:
     if i['review'] and i['model']!='O': rvn+=1
 o.append(f"Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about {op} Opus 5.5 sessions, {so} Sonnet 5.5 sessions, and {rvn} short Opus 5.5 reviews.** [Estimate]\n")
 o.append("## 6. Per-item assignment\n")
-for w in range(len(WAVES)):
+for w in WAVES:
     o.append(f"\n### {WAVES[w]}\n")
     o.append("| ID | Title | Model | Size | Priority | Why |")
     o.append("|---|---|---|---|---|---|")

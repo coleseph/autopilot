@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -119,3 +120,39 @@ def test_every_async_export_of_an_actions_file_counts_whatever_its_name(tmp_path
     (tmp_path / "packages/contracts/src/routes").mkdir(parents=True)
     _, actions, _, _ = parity.web_surface(tmp_path)
     assert actions == {"jobs:approveIt", "jobs:pushIt", "jobs:GET"}
+
+
+def _status_tree(tmp_path, old, files):
+    mobile = tmp_path / "docs/plan/mobile"
+    (mobile / "parity-status").mkdir(parents=True)
+    (mobile / "parity-status.json").write_text(json.dumps(old))
+    for name, body in files.items():
+        (mobile / "parity-status" / name).write_text(json.dumps(body))
+    return tmp_path
+
+
+def test_done_rows_come_from_the_old_file_and_the_folder(tmp_path):
+    root = _status_tree(tmp_path, {"Jobs": {"screen": "a", "test": "b"}},
+                        {"insights.json": {"feature": "Insights", "screen": "c", "test": "d"}})
+    done, errors = parity.load_done(root)
+    assert errors == [] and done == {"Jobs": {"screen": "a", "test": "b"}, "Insights": {"screen": "c", "test": "d"}}
+
+
+def test_a_row_in_both_places_fails_the_gate(tmp_path):
+    root = _status_tree(tmp_path, {"Insights": {"screen": "a", "test": "b"}},
+                        {"insights.json": {"feature": "Insights", "screen": "c", "test": "d"}})
+    assert parity.load_done(root)[1] == ["done row is in both parity-status.json and parity-status/: Insights"]
+
+
+def test_a_row_file_must_name_its_feature_and_match_its_file_name(tmp_path):
+    root = _status_tree(tmp_path, {}, {"x.json": {"screen": "a", "test": "b"},
+                                       "wrong.json": {"feature": "Insights", "screen": "a", "test": "b"}})
+    errors = parity.load_done(root)[1]
+    assert "parity-status/x.json has no feature name" in errors
+    assert "parity-status/wrong.json should be named insights.json for feature Insights" in errors
+
+
+def test_a_done_row_in_the_folder_still_needs_its_files(tmp_path):
+    done = {"Jobs": {"screen": "nope.tsx", "test": "nope.test.tsx"}}
+    out = parity.problems((set(), set(), set(), set()), [row()], [], done, {"T-1"}, tmp_path)
+    assert "done row Jobs: screen file does not exist: nope.tsx" in out
