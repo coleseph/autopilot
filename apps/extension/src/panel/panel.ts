@@ -9,11 +9,13 @@ import {
   MESSAGES,
   choicesOfFill,
   readyOf,
+  sendingOf,
   statusOfFill,
   statusOfOpen,
   statusOfPair,
   statusOfReview,
   statusOfSave,
+  statusOfStop,
   viewOfState,
 } from './view.js';
 
@@ -46,6 +48,9 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
   const review = button('review');
   /** The tab whose plan waits for approval; "Review on the web" opens its review page. */
   let reviewTab: number | null = null;
+  const sendingSection = el('sending');
+  const sendingStatus = el('sending-status');
+  const stop = button('stop-sending');
   const readySection = el('ready');
   const readyList = el('ready-list');
 
@@ -93,6 +98,19 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
     readySection.hidden = lines.length === 0;
   };
 
+  /**
+   * The send approval line (T-955 part 3): whether sending is automatic, and the one Stop button
+   * while it is. Read on open and after each action, never polled. The panel can only stop it.
+   */
+  const loadSending = async (usable: boolean) => {
+    sendingSection.hidden = !usable;
+    if (!usable) return;
+    const s = sendingOf(await env.send({ type: 'panel.sending' }).catch(() => undefined));
+    sendingStatus.textContent = s.text;
+    stop.hidden = !s.canStop;
+    stop.disabled = false;
+  };
+
   const refresh = async () => {
     const v = viewOfState(await env.send({ type: 'panel.state' }).catch(() => undefined));
     // An outdated build can neither connect nor fill: only the update message and Disconnect remain.
@@ -108,6 +126,7 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
     auto.checked = v.autoFillOnOpen;
     say(reviewTab === null ? v.status : MESSAGES.reviewFirst);
     await loadReady(usable);
+    await loadSending(usable);
   };
 
   /** Runs one action at a time; its own button stays disabled while it runs. */
@@ -195,6 +214,9 @@ export function startPanel(env: PanelEnv): { refresh(): Promise<void> } {
     await env.send({ type: 'pair.disconnect' });
     return MESSAGES.disconnected;
   });
+  action(stop, async () =>
+    statusOfStop(await env.send({ type: 'panel.stopSending' }).catch(() => undefined)),
+  );
   action(fill, fillTab);
   action(save, () => onTab('panel.saveJob', statusOfSave));
   auto.addEventListener('change', () => {

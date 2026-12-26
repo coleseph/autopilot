@@ -11,6 +11,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { greenhouse } from '@autopilot/ats-adapters';
+import { currentSendApprovalText } from '@autopilot/contracts';
 import type { FillPlan, FormSchema } from '@autopilot/ats-core';
 import { startFixtureServer, type FixtureServer } from '@autopilot/fixtures-ats';
 import { chromium, type BrowserContext, type Worker } from 'playwright';
@@ -106,6 +107,8 @@ let extDir = '';
 let profileDir = '';
 let plan: FillPlan;
 const hits: Hit[] = [];
+/** The fake API's send approval (T-955 part 3): the extension may read it and stop it. */
+let sendingOn = true;
 let filesOrigin = '';
 let embedder: Server;
 let embedOrigin = '';
@@ -158,6 +161,33 @@ beforeAll(async () => {
     };
     if (req.headers.authorization !== `Bearer ${ACCESS}`) {
       json(401, { error: { code: 'unauthenticated', message: 'no', traceId: 't' } });
+      return;
+    }
+    if (path === '/v1/send-approval' && req.method === 'GET') {
+      json(200, {
+        version: 1,
+        text: currentSendApprovalText(),
+        approval: {
+          status: sendingOn ? 'active' : 'withdrawn',
+          textVersion: 1,
+          scope: {
+            profileIds: [READY_OK],
+            dailyLimit: 5,
+            minFit: 50,
+            excludedCompanyIds: [],
+            answerGroups: ['contact'],
+          },
+          grantedAt: '2026-12-25T10:00:00.000Z',
+          changedAt: '2026-12-25T10:00:00.000Z',
+          withdrawnAt: sendingOn ? null : '2026-12-26T10:00:00.000Z',
+        },
+        ask: false,
+      });
+      return;
+    }
+    if (path.startsWith('/v1/send-approval') && req.method === 'DELETE') {
+      sendingOn = false;
+      json(200, { withdrawnAt: '2026-12-26T10:00:00.000Z', alreadySending: 0 });
       return;
     }
     if (path === '/v1/applications/ready') {
@@ -562,6 +592,20 @@ describe('ready to submit on this computer (T-732 part 3)', () => {
     expect(ctx.pages().length).toBe(before);
   });
 
+  it('the side panel reads the sending status and stops it, and never calls anything that turns it on (T-955 part 3)', async () => {
+    sendingOn = true;
+    expect(await panelSend({ type: 'panel.sending' })).toEqual({ sending: 'on' });
+    expect(await panelSend({ type: 'panel.stopSending' })).toEqual({
+      stopped: true,
+      alreadySending: 0,
+    });
+    expect(await panelSend({ type: 'panel.sending' })).toEqual({ sending: 'off' });
+    const sent = hitsOf(/\/v1\/send-approval/);
+    expect(sent.map((h) => h.method)).toEqual(['GET', 'DELETE', 'GET']);
+    expect(sent.every((h) => h.auth === `Bearer ${ACCESS}`)).toBe(true);
+    sendingOn = true;
+  });
+
   it('the side panel shows the ready list first, as text', async () => {
     // A real side panel cannot be opened headlessly, and the background refuses panel messages
     // from a tab. So the built panel page and bundle run in a plain page whose chrome.runtime
@@ -611,6 +655,17 @@ describe('ready to submit on this computer (T-732 part 3)', () => {
     expect(await items.nth(1).locator('b').count()).toBe(0);
     expect(await items.nth(1).innerText()).toContain('Open this one from the web app.');
     expect(await items.nth(1).getByRole('button').count()).toBe(0);
+    // The sending line and its one Stop button (T-955 part 3): on, then off after the click.
+    await expect
+      .poll(() => panel.locator('#sending-status').innerText())
+      .toBe('Automatic sending is on.');
+    await panel.getByRole('button', { name: 'Stop automatic sending' }).click();
+    await expect
+      .poll(() => panel.locator('#sending-status').innerText())
+      .toBe('Automatic sending is off. You review every application.');
+    expect(await panel.getByRole('button', { name: 'Stop automatic sending' }).isHidden()).toBe(
+      true,
+    );
     // The list comes before the current-page actions.
     const first = await panel.evaluate(() => {
       const ready = document.getElementById('ready');

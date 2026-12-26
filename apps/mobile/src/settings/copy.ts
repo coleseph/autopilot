@@ -50,3 +50,16 @@ export const BILLING_COPY = {
   manageLabel: 'Manage payment and plan',
   paymentFailed: 'Your last payment did not go through. Open Manage payment to update your card.',
 } as const;
+
+/** Settings > Sending on the phone (T-955 part 3): the status and the one stop button. The full page comes later. */
+export const SENDING_COPY = {
+  title: 'Sending',
+  intro: 'Whether we send applications for you, or show you each one first.',
+  stopLabel: 'Stop automatic sending',
+  stopped:
+    'Automatic sending is off. Applications waiting to be sent are back in your review list.',
+  stoppedWithSending:
+    'Automatic sending is off. An application that was already being sent will finish.',
+  onWeb:
+    'To turn automatic sending on, or to change its limits, use Settings, Sending on the website. Stopping always works from here.',
+} as const;

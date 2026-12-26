@@ -1,0 +1,5 @@
+{
+  "feature": "Send approval: status and stop",
+  "screen": "apps/mobile/src/app/(tabs)/more/settings/sending.tsx",
+  "test": "apps/mobile/src/settings/sending.test.tsx"
+}

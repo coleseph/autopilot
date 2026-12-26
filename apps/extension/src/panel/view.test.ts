@@ -4,10 +4,12 @@ import {
   MESSAGES,
   choicesOfFill,
   readyOf,
+  sendingOf,
   statusOfFill,
   statusOfOpen,
   statusOfPair,
   statusOfSave,
+  statusOfStop,
   viewOfState,
 } from './view.js';
 
@@ -163,5 +165,38 @@ describe('statusOfReview (T-708)', () => {
     expect(statusOfReview({ error: 'not_ready' })).toBe(MESSAGES.reviewFailed);
     expect(statusOfReview({ ok: true, url: 'https://x' })).toBe(MESSAGES.reviewFailed);
     expect(statusOfReview(undefined)).toBe(MESSAGES.reviewFailed);
+  });
+});
+
+describe('side panel send approval line (T-955 part 3)', () => {
+  it('shows the Stop button only while sending is automatic', () => {
+    expect(sendingOf({ sending: 'on' })).toEqual({ text: MESSAGES.sendingOn, canStop: true });
+    expect(sendingOf({ sending: 'paused' })).toEqual({
+      text: MESSAGES.sendingPaused,
+      canStop: false,
+    });
+    expect(sendingOf({ sending: 'off' })).toEqual({ text: MESSAGES.sendingOff, canStop: false });
+  });
+
+  it('shows a fixed message for an error or a malformed reply, never its own text', () => {
+    for (const raw of [
+      { error: 'failed' },
+      { sending: 'maybe' },
+      null,
+      'on',
+      { sending: 'on', x: 1 }.x,
+    ]) {
+      expect(sendingOf(raw)).toEqual({ text: MESSAGES.sendingUnknown, canStop: false });
+    }
+  });
+
+  it('says what stopping did, and that a send already under way will finish', () => {
+    expect(statusOfStop({ stopped: true, alreadySending: 0 })).toBe(MESSAGES.stopped);
+    expect(statusOfStop({ stopped: true, alreadySending: 1 })).toBe(MESSAGES.stoppedWithSending);
+    expect(statusOfStop({ stopped: false, error: 'nothing_active' })).toBe(MESSAGES.sendingOff);
+    expect(statusOfStop({ stopped: false, error: 'failed' })).toBe(MESSAGES.stopFailed);
+    expect(statusOfStop({ stopped: false, error: 'not_paired' })).toBe(MESSAGES.stopFailed);
+    expect(statusOfStop('nope')).toBe(MESSAGES.stopFailed);
+    expect(statusOfStop(undefined)).toBe(MESSAGES.stopFailed);
   });
 });
