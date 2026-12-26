@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-121 tables, 1296 columns: 5 S3, 84 S2, 737 S1, 470 S0.
+121 tables, 1301 columns: 5 S3, 84 S2, 737 S1, 475 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -691,6 +691,11 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `last_modified` | S0 |  | HTTP Last-Modified for If-Modified-Since |
 | `detail_refreshed_at` | S0 |  |  |
 | `detail_sweep_seq` | S0 |  |  |
+| `crawl_lane` | S0 |  | ats_feed, company_site, job_board or source_finding (T-950) |
+| `host_key` | S0 |  | the host the board is fetched from, for the shared budget (T-950) |
+| `lease_seq` | S0 |  | numbered lease: a write with an older number is refused (T-950) |
+| `leased_by` | S0 |  | worker id holding the lease |
+| `lease_until` | S0 |  |  |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 

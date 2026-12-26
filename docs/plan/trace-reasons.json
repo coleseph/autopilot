@@ -126,6 +126,21 @@
     "reason": "Part 3 adds question_answers and the ask-once key; this PR only places new or unconfirmed questions as ask",
     "until": "2027-01-01"
   },
+  "T-950 AC 1": {
+    "kind": "later-part",
+    "reason": "T-950 lands in four parts (part 1 is the lease and fencing, AC 2); the part that proves this criterion names it in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-950 AC 3": {
+    "kind": "later-part",
+    "reason": "T-950 lands in four parts (part 1 is the lease and fencing, AC 2); the part that proves this criterion names it in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
+  "T-950 AC 4": {
+    "kind": "later-part",
+    "reason": "T-950 lands in four parts (part 1 is the lease and fencing, AC 2); the part that proves this criterion names it in a test title and removes this entry",
+    "until": "2026-12-31"
+  },
   "T-959 AC 3": {
     "kind": "later-part",
     "reason": "T-959 lands in parts (part 1 is the switch, the pilot record and the route reader); a seeded drop in confirmations turning the system off is the health monitor in part 2, whose test names this criterion and replaces this entry",
