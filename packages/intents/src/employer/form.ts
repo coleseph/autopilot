@@ -302,6 +302,11 @@ export interface CompiledNativeForm {
   /** True when any question certifies something about the application (T-968 condition 3). */
   readonly certifies: boolean;
   readonly selfIdBlock: string | null;
+  /**
+   * The keys of the self-ID block's fields. In-app delivery (T-969 D12) refuses a shared copy that answers
+   * any of them, by this set and never by a key prefix.
+   */
+  readonly selfIdKeys: readonly string[];
   /** SHA-256 of the canonical schema JSON; equal drafts give equal hashes (D8). */
   readonly contentHash: string;
 }
@@ -338,8 +343,13 @@ export function compileNativeForm(input: NativeFormDraft): CompiledNativeForm {
     }
   }
   const block = draft.selfId ? SELF_ID_BLOCKS[CURRENT_SELF_ID_BLOCK] : undefined;
-  for (const q of block?.questions ?? []) fields.push(selfIdField(q));
+  const selfIdKeys: string[] = [];
+  for (const q of block?.questions ?? []) {
+    const f = selfIdField(q);
+    fields.push(f);
+    selfIdKeys.push(f.key);
+  }
   const schema = FormSchemaSchema.parse({ version: 1, ats: 'autopilot', source: 'native', fields });
   const contentHash = createHash('sha256').update(canonical(schema)).digest('hex');
-  return { schema, certifies, selfIdBlock: block?.key ?? null, contentHash };
+  return { schema, certifies, selfIdBlock: block?.key ?? null, selfIdKeys, contentHash };
 }
