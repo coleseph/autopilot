@@ -10,7 +10,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser } from 'playwright';
-import { startFixtureServer, type FixtureServer } from '../../fixtures/ats/src/index.js';
+import { startFixtureServer, type FixtureServer } from '../../fixtures/ats/src/server.js';
 import { blockNonGet, createReadOnlyPage } from './browser.js';
 import { runCensus, type CensusPolicy, type CensusSystem } from './census.js';
 import { main } from './cli.js';

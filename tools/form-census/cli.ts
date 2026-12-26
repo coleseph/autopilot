@@ -11,13 +11,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { z } from 'zod';
-import {
-  HostLimiter,
-  RobotsCache,
-  createSafeFetcher,
-  crawlerUserAgent,
-  nodeHttpsTransport,
-} from '../../packages/sources/src/index.js';
+import { crawlerUserAgent } from '../../packages/sources/src/core/crawl-policy.js';
+import { createSafeFetcher } from '../../packages/sources/src/core/fetcher.js';
+import { HostLimiter } from '../../packages/sources/src/core/politeness.js';
+import { RobotsCache } from '../../packages/sources/src/core/robots.js';
+import { nodeHttpsTransport } from '../../packages/sources/src/core/transport.js';
 import { createReadOnlyPage } from './browser.js';
 import {
   DEFAULT_MIN_INTERVAL_MS,

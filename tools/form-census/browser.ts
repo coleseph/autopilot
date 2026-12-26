@@ -9,7 +9,7 @@
  * a token or read one.
  */
 import type { BrowserContext, Browser } from 'playwright';
-import { captureDomSnapshot, type DomSnapshot } from '../../packages/ats-core/src/index.js';
+import { captureDomSnapshot, type DomSnapshot } from '../../packages/ats-core/src/dom/snapshot.js';
 import type { CensusPolicy, CensusSystem, ReadOnlyPage } from './census.js';
 
 /** The runner's in-page snapshot function, typed with no argument so Playwright runs it on the page. */

@@ -16,14 +16,16 @@ import {
   detectChallenges,
   type ChallengeClass,
   type ChallengeKind,
-  type DomSnapshot,
-} from '../../packages/ats-core/src/index.js';
+} from '../../packages/ats-core/src/dom/challenges.js';
+import type { DomSnapshot } from '../../packages/ats-core/src/dom/snapshot.js';
 import {
   TERMS_HOSTS,
   hostIsUnder,
   isBannedTermsHost,
 } from '../../packages/contracts/src/submission-terms.js';
-import { TAXONOMY, createLexicon, normalizeQuestion } from '../../packages/intents/src/index.js';
+import { createLexicon } from '../../packages/intents/src/lexicon.js';
+import { normalizeQuestion } from '../../packages/intents/src/normalize.js';
+import { TAXONOMY } from '../../packages/intents/src/taxonomy/index.js';
 
 export const SYSTEMS = ['greenhouse', 'lever', 'ashby'] as const;
 export type CensusSystem = (typeof SYSTEMS)[number];

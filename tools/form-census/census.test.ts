@@ -1,8 +1,10 @@
 /** T-958: classification, counting, sampling, politeness and the read-only surface, on fixtures only. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { DomSnapshot, SnapshotControl } from '../../packages/ats-core/src/index.js';
-import { HostLimiter, RobotsCache, type Fetcher } from '../../packages/sources/src/index.js';
+import type { DomSnapshot, SnapshotControl } from '../../packages/ats-core/src/dom/snapshot.js';
+import { type Fetcher } from '../../packages/sources/src/core/fetcher.js';
+import { HostLimiter } from '../../packages/sources/src/core/politeness.js';
+import { RobotsCache } from '../../packages/sources/src/core/robots.js';
 import {
   CensusReport,
   SYSTEMS,
