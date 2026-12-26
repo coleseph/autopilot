@@ -139,6 +139,9 @@ jobs:
         run: |
           bash tools/ci/mobile-no-ota.sh apps/mobile/android
           python3 tools/ci/mobile-unsigned-release.py apps/mobile/android/app/build.gradle
+      - name: Resolve Gradle plugins and dependencies (retried; the build runs once)
+        working-directory: apps/mobile/android
+        run: bash "$GITHUB_WORKSPACE/tools/ci/gradle-warm.sh"
       - name: Unsigned release bundle
         working-directory: apps/mobile/android
         run: ./gradlew bundleRelease --no-daemon --stacktrace
