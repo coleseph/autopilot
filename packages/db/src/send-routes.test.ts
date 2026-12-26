@@ -14,7 +14,7 @@ const MIGRATION = 'packages/db/migrations/0107_t959_send_routes.sql';
 /** Part 2: the health record, whose definer closes a route (narrow only). */
 const HEALTH_MIGRATION = 'packages/db/migrations/0117_t959_route_health.sql';
 /** Part 2b: the 48-hour hold and the record's own bound check (redefines two functions). */
-const HOLD_MIGRATION = 'packages/db/migrations/0118_t959_route_hold.sql';
+const HOLD_MIGRATION = 'packages/db/migrations/0119_t959_route_hold.sql';
 
 /** The writers, by their SQL and TypeScript names. */
 const WRITERS =
