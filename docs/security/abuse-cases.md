@@ -243,6 +243,6 @@ Ways the product itself could be misused, by users or through users, with the co
 
 - **Actor and goal:** A current employer wants to see which of its employees are job hunting.
 - **How:** Signs up as an employer and searches or browses candidates from its own domain.
-- **Controls:** T-965 gives employers no candidate search or browse at all; candidate visibility is off by default and anonymous until the candidate accepts (D-28), and T-975 blocks the candidate's current employer domain.
+- **Controls:** T-965 gives employers no candidate search or browse at all; D-28 proceeds on the recommendation (not yet confirmed by cole): candidate visibility off by default and anonymous until the candidate accepts, and T-975 blocks the candidate's current employer domain.
 - **Owner items:** T-965, T-975, T-977
 - **Detection signal:** Introduction requests to candidates whose current employer domain matches the organisation's.
