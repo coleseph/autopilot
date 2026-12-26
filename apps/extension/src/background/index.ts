@@ -18,6 +18,7 @@ import { startPairing } from './pairing.js';
 import { createOutdatedFlag, trackOutdated } from './outdated.js';
 import { createPairingMeta } from './pairing-state.js';
 import { createReadyController, type ReadyController } from './ready.js';
+import { createSendingController, type SendingController } from './sending.js';
 import type { CryptoLike } from './pkce.js';
 import { createTokenStore, type TokenStore } from './tokens.js';
 
@@ -34,6 +35,7 @@ export interface Background {
   readonly api: AuthedApi;
   readonly fill: FillController;
   readonly ready: ReadyController;
+  readonly sending: SendingController;
   handle(raw: unknown, sender: Parameters<typeof acceptMessage>[1]): Promise<unknown>;
 }
 
@@ -80,6 +82,7 @@ export function startBackground(
       await chrome.tabs.create({ url, active: true });
     },
   });
+  const sending = createSendingController({ api });
   const ctx = {
     extensionId: chrome.runtime.id,
     target: config.target,
@@ -132,6 +135,10 @@ export function startBackground(
         return ready.list();
       case 'panel.openReady':
         return ready.open(a.msg.applicationId);
+      case 'panel.sending':
+        return sending.status();
+      case 'panel.stopSending':
+        return sending.stop();
       case 'panel.openReview':
         return fill.openReview(a.msg.tabId);
     }
@@ -145,5 +152,5 @@ export function startBackground(
     });
     return true;
   });
-  return { tokens, api, fill, ready, handle };
+  return { tokens, api, fill, ready, sending, handle };
 }

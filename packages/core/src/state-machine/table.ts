@@ -29,8 +29,9 @@ export const REVIEW_STATES = [
 ] as const satisfies readonly ApplicationState[];
 
 /**
- * No event leaves these states, except that the user may undo a rejection an employer email made
- * (`undo_email_outcome`, T-728 email outcomes E7): nothing the product does itself leaves them.
+ * No event leaves these states, except two undos by the user: a rejection an employer email made
+ * (`undo_email_outcome`, T-728 email outcomes E7), and a skip the system made (`undo_system_skip`,
+ * T-956). Nothing the product does itself leaves them.
  */
 export const TERMINAL_STATES = [
   'skipped',
@@ -49,10 +50,17 @@ export const LANE_TARGET: Record<Lane, ApplicationState> = {
 
 /**
  * Edge targets: a fixed state, `lane` (resolved from the application's lane),
- * `resume` (back to the state that raised needs_you), `undo` (back before an observed submit), or
- * `revert` (back before a move an employer email made, T-728 email outcomes E7).
+ * `resume` (back to the state that raised needs_you), `undo` (back before an observed submit),
+ * `revert` (back before a move an employer email made, T-728 email outcomes E7), or `stay` (the
+ * state does not change; the event is still recorded, T-956 `defer_send`).
  */
-export type Target = ApplicationState | 'lane' | 'resume' | 'undo' | 'revert';
+export type Target = ApplicationState | 'lane' | 'resume' | 'undo' | 'revert' | 'stay';
+
+/** T-956: where the system may skip from, and only with SYSTEM_SKIP_REASONS (design section 6). */
+export const SYSTEM_SKIP_STATES = [
+  'drafted',
+  'auto_ready',
+] as const satisfies readonly ApplicationState[];
 
 export interface Edge {
   readonly from: readonly ApplicationState[];
@@ -64,7 +72,8 @@ const AFTER_SUBMIT_OPEN = ['submitted', 'acknowledged', 'assessment'] as const;
 export const TRANSITIONS: Record<ApplicationEvent, Edge> = {
   match: { from: ['discovered'], to: 'matched' },
   // T-708: the user may also skip from review; transition() then requires a skip reason.
-  skip: { from: ['discovered', 'matched', ...REVIEW_STATES], to: 'skipped' },
+  // T-956: the system may also skip a drafted or Auto application, only with a system skip reason.
+  skip: { from: ['discovered', 'matched', ...SYSTEM_SKIP_STATES, ...REVIEW_STATES], to: 'skipped' },
   queue: { from: ['discovered', 'matched'], to: 'queued' },
   start_draft: { from: ['queued'], to: 'drafting' },
   draft_ready: { from: ['drafting'], to: 'drafted' },
@@ -95,6 +104,10 @@ export const TRANSITIONS: Record<ApplicationEvent, Edge> = {
   // T-409: a challenge after the Auto click. Resolves back to awaiting_review (One-tap), never auto.
   submit_interrupted: { from: ['submitting'], to: 'needs_you' },
   resolve_needs_you: { from: ['needs_you'], to: 'resume' },
+  // T-956: today's limit is reached; the application waits in place and send_after moves later.
+  defer_send: { from: SYSTEM_SKIP_STATES, to: 'stay' },
+  // T-956 condition 3: the person takes back a system skip, into their own One-tap review.
+  undo_system_skip: { from: ['skipped'], to: 'awaiting_review' },
   // The user may withdraw anything still open, except mid-submit.
   withdraw: {
     from: [
