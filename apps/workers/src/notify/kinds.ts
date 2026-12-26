@@ -99,6 +99,12 @@ const REASON_PHRASE: Record<TransitionReason, string> = {
   answers_changed: 'changed after you approved it and needs your approval again',
   draft_failed: 'could not be drafted without your help',
   send_approval_withdrawn: 'needs your review before it goes out',
+  // T-956 system skips and deferrals never raise needs-you either; the phrases keep the map total.
+  weak_match: 'was skipped',
+  company_excluded: 'was skipped',
+  duplicate_applied: 'was skipped',
+  scam_flag: 'was skipped',
+  daily_limit: 'will be sent on a later day',
 };
 
 export interface NotificationContent {

@@ -31,17 +31,29 @@ const app = (
   state,
   lane,
 });
-const inputFor = (event: ApplicationEvent) => ({
+/** T-956: a system skip from drafted or auto_ready, and every deferral, come from a system actor. */
+const systemMove = (event: ApplicationEvent, state?: ApplicationState): boolean =>
+  event === 'defer_send' || (event === 'skip' && (state === 'drafted' || state === 'auto_ready'));
+/** The reason each event needs in these tests (T-956 system skips use a system reason). */
+function reasonFor(event: ApplicationEvent, state?: ApplicationState): Partial<TransitionInput> {
+  if (event === 'raise_needs_you' || event === 'submit_interrupted' || event === 'demote_lane')
+    return { reason: 'missing_answer' };
+  if (event === 'skip') return { reason: systemMove(event, state) ? 'weak_match' : 'skip_other' };
+  if (event === 'revise') return { reason: 'draft_edited' };
+  if (event === 'defer_send') return { reason: 'daily_limit' };
+  return {};
+}
+const TARGETS: Partial<Record<ApplicationEvent, Partial<TransitionInput>>> = {
+  resolve_needs_you: { resumeTo: 'drafted' },
+  undo_observed_submit: { undoTo: 'awaiting_review' },
+  undo_email_outcome: { revertTo: 'submitted' },
+  undo_system_skip: { systemSkipReason: 'weak_match' },
+};
+const inputFor = (event: ApplicationEvent, state?: ApplicationState): TransitionInput => ({
   event,
-  actor,
-  ...(event === 'raise_needs_you' || event === 'submit_interrupted' || event === 'demote_lane'
-    ? { reason: 'missing_answer' as const }
-    : {}),
-  ...(event === 'skip' ? { reason: 'skip_other' as const } : {}),
-  ...(event === 'revise' ? { reason: 'draft_edited' as const } : {}),
-  ...(event === 'resolve_needs_you' ? { resumeTo: 'drafted' as const } : {}),
-  ...(event === 'undo_observed_submit' ? { undoTo: 'awaiting_review' as const } : {}),
-  ...(event === 'undo_email_outcome' ? { revertTo: 'submitted' as const } : {}),
+  actor: systemMove(event, state) ? 'worker:placer' : actor,
+  ...reasonFor(event, state),
+  ...TARGETS[event],
 });
 
 describe('exhaustive transition table (AC 1)', () => {
@@ -54,13 +66,13 @@ describe('exhaustive transition table (AC 1)', () => {
   it.each(cases)('%s + %s: allowed exactly when the table lists it', (state, event) => {
     const allowed = TRANSITIONS[event].from.includes(state);
     if (allowed) {
-      const result = transition(app(state), inputFor(event));
+      const result = transition(app(state), inputFor(event, state));
       expect(result.from).toBe(state);
       expect(APPLICATION_STATES).toContain(result.to);
     } else {
-      expect(() => transition(app(state), inputFor(event))).toThrow(InvalidTransitionError);
+      expect(() => transition(app(state), inputFor(event, state))).toThrow(InvalidTransitionError);
       try {
-        transition(app(state), inputFor(event));
+        transition(app(state), inputFor(event, state));
       } catch (err) {
         expect((err as InvalidTransitionError).code).toBe('edge_not_allowed');
       }
@@ -152,7 +164,7 @@ describe('doc 04 section 4 edges', () => {
     edge('interviewing', 'rejected', 'rejected'),
     edge('interviewing', 'withdraw', 'withdrawn'),
   ])('%s --%s--> %s (lane %s)', (from, event, to, lane) => {
-    expect(transition(app(from, lane), inputFor(event)).to).toBe(to);
+    expect(transition(app(from, lane), inputFor(event, from)).to).toBe(to);
   });
 
   it.each(PRE_SUBMIT_STATES)('%s can raise needs_you and resume back to itself', (state) => {
@@ -540,8 +552,12 @@ describe('graph properties', () => {
   const outgoing = (s: ApplicationState) =>
     APPLICATION_EVENTS.filter((e) => TRANSITIONS[e].from.includes(s));
 
-  it.each(TERMINAL_STATES)('%s is terminal (no outgoing edge but the email-outcome undo)', (s) => {
-    expect(outgoing(s)).toEqual(s === 'rejected' ? ['undo_email_outcome'] : []);
+  it.each(TERMINAL_STATES)('%s is terminal (no outgoing edge but the two user undos)', (s) => {
+    const undo: Partial<Record<ApplicationState, readonly string[]>> = {
+      rejected: ['undo_email_outcome'],
+      skipped: ['undo_system_skip'],
+    };
+    expect(outgoing(s)).toEqual(undo[s] ?? []);
   });
 
   it.each(APPLICATION_STATES.filter((s) => !(TERMINAL_STATES as readonly string[]).includes(s)))(
@@ -558,7 +574,7 @@ describe('graph properties', () => {
       const s = frontier.pop() as ApplicationState;
       for (const e of outgoing(s)) {
         for (const lane of LANES) {
-          const to = transition(app(s, lane), inputFor(e)).to;
+          const to = transition(app(s, lane), inputFor(e, s)).to;
           if (!seen.has(to)) {
             seen.add(to);
             frontier.push(to);
@@ -576,7 +592,7 @@ describe('side effects', () => {
       for (const e of APPLICATION_EVENTS) {
         if (!TRANSITIONS[e].from.includes(s)) continue;
         for (const lane of LANES) {
-          for (const fx of transition(app(s, lane), inputFor(e)).effects) {
+          for (const fx of transition(app(s, lane), inputFor(e, s)).effects) {
             expect(() => OUTBOX_PAYLOADS[fx.topic].parse(fx.payload)).not.toThrow();
           }
         }
@@ -598,7 +614,7 @@ describe('side effects', () => {
 
   it('entering awaiting_review or manual_prep from drafted prepares answers (T-408)', () => {
     const topics = (s: ApplicationState, lane: ApplicationRef['lane'], e: ApplicationEvent) =>
-      transition(app(s, lane), inputFor(e)).effects.map((f) => f.topic);
+      transition(app(s, lane), inputFor(e, s)).effects.map((f) => f.topic);
     expect(topics('drafted', 'one_tap', 'route_to_lane')).toContain('workflow.prepare_answers');
     expect(topics('drafted', 'manual', 'route_to_lane')).toContain('workflow.prepare_answers');
     expect(topics('drafted', 'auto', 'route_to_lane')).not.toContain('workflow.prepare_answers');
