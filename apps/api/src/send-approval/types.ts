@@ -14,6 +14,9 @@ interface SendApprovalStatus {
 }
 
 /** The seam routes use; tests inject a fake, production uses createSendApprovalService. All run in the caller's user transaction. */
+/** Who an audit row names: the clients a request may claim, plus the extension, which is known only from the auth audience. */
+export type SendAuditClient = SendApprovalClient | 'extension';
+
 export interface SendApprovalService {
   view(tx: UserTx, userId: string): Promise<SendApprovalView>;
   status(tx: UserTx, userId: string): Promise<SendApprovalStatus>;
@@ -28,7 +31,7 @@ export interface SendApprovalService {
     tx: UserTx,
     userId: string,
     scope: SendScope,
-    client: SendApprovalClient,
+    client: SendAuditClient,
   ): Promise<SendApprovalView>;
-  withdraw(tx: UserTx, userId: string, client: SendApprovalClient): Promise<SendApprovalWithdrawn>;
+  withdraw(tx: UserTx, userId: string, client: SendAuditClient): Promise<SendApprovalWithdrawn>;
 }
