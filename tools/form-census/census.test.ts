@@ -62,7 +62,7 @@ const interactive = snap({
 });
 
 describe('T-958 reading one form', () => {
-  it('T-958 AC 3: tells no check, a passive one and an interactive one apart, and names the kind', () => {
+  it('T-958 AC 4: tells no check, a passive one and an interactive one apart, and names the kind', () => {
     expect(readForm(snap())).toMatchObject({ check: 'none', kinds: [] });
     expect(readForm(passive)).toMatchObject({ check: 'passive', kinds: ['recaptcha'] });
     expect(readForm(interactive)).toMatchObject({ check: 'interactive', kinds: ['recaptcha'] });
@@ -171,7 +171,7 @@ function rig(pages: Record<string, DomSnapshot | null>, robotsTxt = '') {
 const none: Record<CensusSystem, string[]> = { greenhouse: [], lever: [], ashby: [] };
 
 describe('T-958 the census', () => {
-  it('T-958 AC 3: reports sample size and the three shares per system, with the date, and no URL', async () => {
+  it('T-958 AC 4: reports sample size and the three shares per system, with the date, and no URL', async () => {
     const urls = {
       ...none,
       greenhouse: [
@@ -256,7 +256,7 @@ describe('T-958 the census', () => {
   });
 });
 
-describe('T-958 AC 1: only the system own pages (policy)', () => {
+describe('T-958 AC 2: only the system own pages (policy)', () => {
   const ok = (system: CensusSystem, url: string) => systemPolicy.allows(system, new URL(url));
 
   it('allows https pages under the system own domains, and nothing else', () => {

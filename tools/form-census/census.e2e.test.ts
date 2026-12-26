@@ -63,7 +63,7 @@ const immediate = { run: <T>(_host: string, fn: () => Promise<T>) => fn() };
 const SYSTEMS3: CensusSystem[] = ['greenhouse', 'lever', 'ashby'];
 
 describe('T-958 form census on the fixtures', () => {
-  it('T-958 AC 3: counts no check, a passive check and an interactive check for each system', async () => {
+  it('T-958 AC 4: counts no check, a passive check and an interactive check for each system', async () => {
     const log = { nonGet: 0, offSystem: 0 };
     const page = createReadOnlyPage(
       browser,
@@ -139,7 +139,7 @@ describe('T-958 form census on the fixtures', () => {
     expect(server.store.list()).toEqual([]);
   });
 
-  it('T-958 AC 1: a redirect off the system own domains is aborted and counted as failed', async () => {
+  it('T-958 AC 2, T-958 AC 3: a redirect off the system own domains is aborted and counted as failed', async () => {
     hosts.length = 0;
     agents.length = 0;
     cookies.length = 0;
@@ -163,7 +163,7 @@ describe('T-958 form census on the fixtures', () => {
     expect(cookies).toEqual(['']);
   });
 
-  it('T-958 AC 4: a live run refuses to start without its flags', async () => {
+  it('T-958 AC 5: a live run refuses to start without its flags', async () => {
     expect(await main([])).toBe(2);
     expect(await main(['--urls', 'x.json', '--out', 'y.json'])).toBe(2);
   });
