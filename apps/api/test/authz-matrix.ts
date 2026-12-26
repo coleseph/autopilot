@@ -24,6 +24,8 @@ export function expected(policy: AuthPolicy, caller: Caller): Expected {
   if (policy.kind === 'public') return 'ok';
   if (policy.kind === 'system') return caller === 'anonymous' ? 401 : 403;
   if (caller === 'anonymous') return 401;
+  // T-965: an employer policy never registers in the candidate API (defineRoute refuses its kind).
+  if (policy.kind !== 'authenticated' && policy.kind !== 'owner') return 403;
   const audience =
     caller === 'extension' ? 'extension' : caller.startsWith('mobile') ? 'mobile' : 'web';
   if (!policy.audiences.includes(audience)) return 403;
