@@ -24,6 +24,11 @@ export type RateClass =
   | 'report'
   | 'csp'
   | 'client_events'
+  // T-965 D12: employer organisation creation (per user), invitations (per organisation) and
+  // employer sign-in or invitation accept (per user or address).
+  | 'employer_org'
+  | 'employer_invite'
+  | 'employer_auth'
   | 'none';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 

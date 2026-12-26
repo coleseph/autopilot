@@ -1,7 +1,8 @@
 /**
  * T-810: the shared KV store through the real composition root. Two composed API tasks share one
  * Valkey, so an auth-class limit holds across them; with the store down the fail-closed classes
- * (FAIL_CLOSED_CLASSES: auth and llm) answer 503 while other routes fall back to a local limit.
+ * (FAIL_CLOSED_CLASSES: auth, llm and the three T-965 employer classes) answer 503 while other
+ * routes fall back to a local limit.
  * Needs DATABASE_URL and VALKEY_URL (CI runs both services).
  */
 import { createTestDatabase, DATABASE_URL, type TestDatabase } from '@autopilot/db/testing';
@@ -75,7 +76,13 @@ describe.skipIf(DATABASE_URL === undefined || VALKEY_URL === undefined)(
     });
 
     it('with the store down, auth and llm routes are 503 and other routes fall back', async () => {
-      expect([...FAIL_CLOSED_CLASSES].sort()).toEqual(['auth', 'llm']);
+      expect([...FAIL_CLOSED_CLASSES].sort()).toEqual([
+        'auth',
+        'employer_auth',
+        'employer_invite',
+        'employer_org',
+        'llm',
+      ]);
       // Signed in: sign-in itself needs the store, so the caller is fixed for the llm route. The
       // rate limiter, its store and the classes are the composed ones.
       const signedIn = {

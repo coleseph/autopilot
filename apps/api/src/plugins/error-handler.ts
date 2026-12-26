@@ -14,7 +14,7 @@ export function zodIssues(error: z.ZodError): FieldIssue[] {
 
 const KNOWN_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 
-function send(
+export function send(
   reply: FastifyReply,
   traceId: string,
   code: ErrorCode,
@@ -25,7 +25,7 @@ function send(
   return reply.status(STATUS_BY_CODE[code]).send(body);
 }
 
-function classify(err: FastifyError): { code: ErrorCode; message: string } | null {
+export function classify(err: FastifyError): { code: ErrorCode; message: string } | null {
   switch (err.code) {
     case 'FST_ERR_CTP_BODY_TOO_LARGE':
       return { code: 'payload_too_large', message: 'Request body too large' };
@@ -77,7 +77,7 @@ export function logSecurityEvent(
   );
 }
 
-const isSecurityCode = (code: string) => AUTHZ_CODES.has(code) || BYPASS_CODES.has(code);
+export const isSecurityCode = (code: string) => AUTHZ_CODES.has(code) || BYPASS_CODES.has(code);
 
 export function registerErrorHandling(app: FastifyInstance): void {
   app.setErrorHandler((err: FastifyError, req: FastifyRequest, reply: FastifyReply) => {
