@@ -5,3 +5,4 @@ export * from './placement.js';
 export * from './submission-terms.js';
 export * from './submission-terms-resolve.js';
 export * from './send-route.js';
+export { sha256Hex } from './sha256.js';

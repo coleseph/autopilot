@@ -270,6 +270,35 @@ describe('T-410: an answer typed on the needs-you screen fills the form', () => 
     });
   });
 
+  it('never fills typed text for an S3 intent, even on a field the form calls S1', () => {
+    const mis = { ...typed, intentKey: 'eeo_race', value: 'Prefer to self-describe' };
+    const isS3Intent = (k: string) => k.startsWith('eeo_');
+    const ctx = fillContextFromAnswers(schema, [mis], {
+      mappings: new Map(),
+      refs: new Map(),
+      files: new Map(),
+      isS3Intent,
+    });
+    expect(ctx.answers.get('gh:source')?.prepared).toEqual({
+      kind: 'needs_you',
+      reason: 's3_not_exact',
+    });
+    expect(buildFillPlan(schema, ctx).ops).toEqual([]);
+  });
+
+  it('without an S3 test, typed text for any mapped intent is refused; an unmapped one fills', () => {
+    const none = { mappings: new Map(), refs: new Map(), files: new Map() };
+    const mapped = fillContextFromAnswers(schema, [{ ...typed, intentKey: 'how_heard' }], none);
+    expect(mapped.answers.get('gh:source')?.prepared).toMatchObject({ kind: 'needs_you' });
+    const plain = fillContextFromAnswers(schema, [typed], none);
+    expect(plain.answers.get('gh:source')?.prepared).toMatchObject({ kind: 'value' });
+    const allowed = fillContextFromAnswers(schema, [{ ...typed, intentKey: 'how_heard' }], {
+      ...none,
+      isS3Intent: () => false,
+    });
+    expect(allowed.answers.get('gh:source')?.prepared).toMatchObject({ kind: 'value' });
+  });
+
   it('a stored row with neither a reference nor typed text still needs the person', () => {
     const ctx = fillContextFromAnswers(schema, [{ ...typed, value: null }], {
       mappings: new Map(),

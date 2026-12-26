@@ -6,7 +6,7 @@
  * questionAnswerVerdict allows it; a lookup applies condition 7 (mayReuseAt). Values are S2: never
  * logged, never in an audit event, never in an error message.
  */
-import { questionKey, type FieldFamily } from '@autopilot/ats-core';
+import { questionKey, type FieldFamily, type FormHost } from '@autopilot/ats-core';
 import {
   mappingConfirmationRows,
   questionAnswerRows,
@@ -27,7 +27,7 @@ export interface AskedField {
   readonly label: string;
   readonly options: readonly string[];
   readonly systemName?: string;
-  readonly ats?: 'greenhouse' | 'lever' | 'ashby';
+  readonly ats?: FormHost;
 }
 
 export function keyOf(field: AskedField): string {
