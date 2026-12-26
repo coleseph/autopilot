@@ -176,11 +176,14 @@ describe('route table (T-912 D12)', () => {
     const id = '50000000-0000-4000-8000-000000000001';
     expect(safeRoute(`/applications/${id}`)).toBe(`/applications/${id}`);
     expect(safeRoute(`/review/${id}`)).toBe(`/review/${id}`);
+    // The copy sheet is built (T-920).
+    expect(safeRoute(`/applications/${id}/copy`)).toBe(`/applications/${id}/copy`);
     for (const bad of [
       '/applications/not-an-id',
       `/applications/${id}/../secret`,
       `/review/${id}/extra`,
-      `/applications/${id}/copy`, // the copy sheet is not built on the phone yet
+      `/applications/${id}/copy/${id}`, // the hidden-answer screen is only opened from the sheet
+      `/applications/${id}/copy/extra`,
       `//applications/${id}`,
       `applications/${id}`,
     ]) {
