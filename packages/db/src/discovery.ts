@@ -136,36 +136,93 @@ export async function ensureJobSources(
  * LOCKED) and a crashed worker's board comes due again after one interval. It also says whether
  * the day's detail sweep is due, and for which of the seven buckets, and whether a job on the
  * board is waiting for a second complete listing before it closes (T-706).
+ *
+ * T-950 §D3: a board whose lease has expired without being freed was abandoned by a worker that
+ * crashed or stalled, so it is due at once (its next lease number fences the old holder out)
+ * instead of after the backoff.
  */
 export async function claimDueBoards(tx: Tx, limit: number): Promise<DueBoard[]> {
-  const r = await tx.execute<DueBoard>(sql`
-    UPDATE company_boards SET last_checked_at = now(), due_at = NULL
+  return claimBoards(tx, { limit });
+}
+
+/** T-950 §D3: the lease a claim stamps on the board (`lease_seq` goes up by one). */
+interface ClaimLease {
+  readonly worker: string;
+  readonly seconds: number;
+}
+
+export interface ClaimOptions {
+  readonly limit: number;
+  /** Stamp a numbered lease on every claimed board. */
+  readonly lease?: ClaimLease | undefined;
+  /** Only boards of this lane (T-950 §D1). */
+  readonly lane?: string | undefined;
+  /** The injected clock (T-950 §D3): null or absent reads the database's `now()`. */
+  readonly now?: Date | null | undefined;
+}
+
+/** `$now` of one statement: the injected time, or the database's own `now()` when there is none. */
+export const clockAt = (now: Date | null | undefined) =>
+  sql`coalesce(${now?.toISOString() ?? null}::timestamptz, now())`;
+
+/**
+ * The claim behind `claimDueBoards` and the leased claim (`claimLeasedBoards`, crawl-lease.ts). A
+ * board whose lease is still running is never claimed, whether or not this claim leases it.
+ */
+export async function claimBoards(tx: Tx, opts: ClaimOptions): Promise<DueBoard[]> {
+  const at = clockAt(opts.now);
+  const leaseSet =
+    opts.lease === undefined
+      ? sql``
+      : sql`, lease_seq = lease_seq + 1, leased_by = ${opts.lease.worker},
+            lease_until = ${at} + make_interval(secs => ${opts.lease.seconds})`;
+  const lane = opts.lane === undefined ? sql`` : sql`AND crawl_lane = ${opts.lane}`;
+  const leaseOut = opts.lease === undefined ? sql`` : sql` lease_seq::text AS "leaseSeq",`;
+  const r = await tx.execute<DueBoard & { leaseSeq?: string }>(sql`
+    UPDATE company_boards SET last_checked_at = ${at}, due_at = NULL${leaseSet}
     WHERE id IN (
       SELECT id FROM company_boards
-      WHERE retired_at IS NULL
-        AND CASE WHEN due_at IS NOT NULL THEN due_at <= now()
-                 ELSE last_checked_at IS NULL OR last_checked_at <= now() - make_interval(secs =>
+      WHERE retired_at IS NULL ${lane}
+        AND (lease_until IS NULL OR lease_until <= ${at})
+        AND (lease_until IS NOT NULL OR CASE WHEN due_at IS NOT NULL THEN due_at <= ${at}
+                 ELSE last_checked_at IS NULL OR last_checked_at <= ${at} - make_interval(secs =>
                         least(${BOARD_REFRESH_SECONDS} * power(2, least(failure_count, 16)),
                               ${BOARD_BACKOFF_MAX_SECONDS}))
-            END
-      ORDER BY coalesce(due_at, last_checked_at) ASC NULLS FIRST
-      LIMIT ${limit}
+            END)
+      ORDER BY coalesce(due_at, last_checked_at) ASC NULLS FIRST, id
+      LIMIT ${opts.limit}
       FOR UPDATE SKIP LOCKED)
     RETURNING id, ats, slug, url, etag,
       last_modified AS "lastModified",
       listing_hash AS "listingHash",
       refresh_interval_s AS "refreshIntervalS",
       CASE WHEN detail_refreshed_at IS NULL
-             OR detail_refreshed_at <= now() - make_interval(secs => ${DETAIL_SWEEP_EVERY_SECONDS})
+             OR detail_refreshed_at <= ${at} - make_interval(secs => ${DETAIL_SWEEP_EVERY_SECONDS})
            THEN detail_sweep_seq % ${DETAIL_SWEEP_BUCKETS} END AS "sweepBucket",
-      false AS "hasDemand",
+      false AS "hasDemand",${leaseOut}
       EXISTS (SELECT 1 FROM jobs j WHERE j.board_id = company_boards.id
                 AND j.closed_at IS NULL AND j.missing_count >= 1) AS "closurePending"`);
   return r.rows;
 }
 
-const dueAt = (next: BoardCadence | undefined) =>
-  next === undefined ? sql`NULL` : sql`now() + make_interval(secs => ${clampDueIn(next.dueInS)})`;
+const dueAt = (next: BoardCadence | undefined, at: ReturnType<typeof clockAt>) =>
+  next === undefined ? sql`NULL` : sql`${at} + make_interval(secs => ${clampDueIn(next.dueInS)})`;
+
+/** The lease a fenced write holds (T-950 §D3): the board, the claim's number and its holder. */
+export interface BoardLease {
+  readonly boardId: string;
+  readonly seq: number;
+  readonly worker: string;
+}
+
+/** Thrown when a write finds the board's lease number or holder changed: nothing was written. */
+export class LeaseLost extends Error {
+  readonly code = 'lease_lost';
+  constructor(readonly lease: BoardLease) {
+    super('board lease lost');
+    this.name = 'LeaseLost';
+  }
+}
 
 /**
  * Records a check's outcome. The claim cleared due_at, so a due time present now was asked for by
@@ -173,48 +230,64 @@ const dueAt = (next: BoardCadence | undefined) =>
  * a "check now" is never overwritten (least ignores NULL).
  */
 export async function recordBoardCheck(tx: Tx, boardId: string, check: BoardCheck): Promise<void> {
+  await applyBoardCheck(tx, boardId, check, null, undefined);
+}
+
+/** The SET clause of a check's outcome (the `ok` and `not_modified` ones move the cadence). */
+function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
   switch (check.status) {
     case 'ok': {
       const next = check.next;
-      await tx.execute(sql`UPDATE company_boards SET
-          health = 'ok', failure_count = 0, etag = ${check.etag},
+      return sql`health = 'ok', failure_count = 0, etag = ${check.etag},
           last_modified = ${storableLastModified(check.lastModified)},
           listing_hash = coalesce(${check.listingHash ?? null}, listing_hash),
-          last_changed_at = CASE WHEN ${check.changed === true} THEN now() ELSE last_changed_at END,
-          detail_refreshed_at = CASE WHEN ${check.swept === true} THEN now()
+          last_changed_at = CASE WHEN ${check.changed === true} THEN ${at} ELSE last_changed_at END,
+          detail_refreshed_at = CASE WHEN ${check.swept === true} THEN ${at}
                                      ELSE detail_refreshed_at END,
           detail_sweep_seq = CASE WHEN ${check.swept === true} THEN detail_sweep_seq + 1
                                   ELSE detail_sweep_seq END,
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
-          due_at = least(due_at, ${dueAt(next)})
-        WHERE id = ${boardId}`);
-      return;
+          due_at = least(due_at, ${dueAt(next, at)})`;
     }
     case 'not_modified': {
       const next = check.next;
-      await tx.execute(sql`UPDATE company_boards SET
-          health = 'ok', failure_count = 0,
+      return sql`health = 'ok', failure_count = 0,
           etag = coalesce(${check.etag ?? null}, etag),
           last_modified = coalesce(${storableLastModified(check.lastModified)}, last_modified),
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
-          due_at = least(due_at, ${dueAt(next)})
-        WHERE id = ${boardId}`);
-      return;
+          due_at = least(due_at, ${dueAt(next, at)})`;
     }
     // A failing board goes back to the backoff rule on last_checked_at (due_at NULL).
     case 'unsupported':
-      await tx.execute(sql`UPDATE company_boards
-        SET health = 'unsupported', failure_count = failure_count + 1, due_at = NULL
-        WHERE id = ${boardId}`);
-      return;
+      return sql`health = 'unsupported', failure_count = failure_count + 1, due_at = NULL`;
     case 'failed':
-      await tx.execute(sql`UPDATE company_boards
-        SET health = 'failing', failure_count = failure_count + 1, due_at = NULL
-        WHERE id = ${boardId}`);
-      return;
+      return sql`health = 'failing', failure_count = failure_count + 1, due_at = NULL`;
   }
+}
+
+/**
+ * The one UPDATE behind `recordBoardCheck` and the fenced `recordLeasedBoardCheck` (crawl-lease.ts).
+ * With a lease the statement also matches the lease number and holder and clears the lease, in the
+ * same statement as the outcome (T-950 §D3), and no row matched means `LeaseLost`.
+ */
+export async function applyBoardCheck(
+  tx: Tx,
+  boardId: string,
+  check: BoardCheck,
+  lease: BoardLease | null,
+  now: Date | null | undefined,
+): Promise<void> {
+  const set = checkSet(check, clockAt(now));
+  if (lease === null) {
+    await tx.execute(sql`UPDATE company_boards SET ${set} WHERE id = ${boardId}`);
+    return;
+  }
+  const r = await tx.execute(sql`UPDATE company_boards SET ${set}, leased_by = NULL,
+      lease_until = NULL
+    WHERE id = ${boardId} AND lease_seq = ${lease.seq} AND leased_by = ${lease.worker}`);
+  if ((r.rowCount ?? 0) === 0) throw new LeaseLost(lease);
 }
 
 /** T-714 §4: externalId -> listing hash for the board's jobs that have one, in one query. */
