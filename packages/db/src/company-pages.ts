@@ -71,28 +71,15 @@ export async function countPendingCompanyPages(tx: Tx): Promise<number> {
   return Number(r.rows[0]?.n ?? 0);
 }
 
-/**
- * A new request for the signed-in user: pending, or already refused with a reason when the address
- * can be refused without a fetch (not https, a forbidden site).
- */
+/** A new pending request for the signed-in user. */
 export async function insertCompanyPage(
   tx: Tx,
-  input: {
-    readonly userId: string;
-    readonly company: string;
-    readonly url: string;
-    readonly refusedBecause?: string;
-  },
+  input: { readonly userId: string; readonly company: string; readonly url: string },
 ): Promise<CompanyPageRow> {
-  const refused = input.refusedBecause;
   const r = await tx.execute<RawRow>(
-    refused === undefined
-      ? sql`INSERT INTO company_page_requests (user_id, company, url)
-            VALUES (${input.userId}, ${input.company}, ${input.url})
-            RETURNING ${COLUMNS}`
-      : sql`INSERT INTO company_page_requests (user_id, company, url, state, reason, decided_at)
-            VALUES (${input.userId}, ${input.company}, ${input.url}, 'rejected', ${refused}, now())
-            RETURNING ${COLUMNS}`,
+    sql`INSERT INTO company_page_requests (user_id, company, url)
+        VALUES (${input.userId}, ${input.company}, ${input.url})
+        RETURNING ${COLUMNS}`,
   );
   const row = r.rows[0];
   if (row === undefined) throw new Error('company page request was not stored');

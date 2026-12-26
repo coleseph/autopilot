@@ -112,7 +112,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-951 company pages (real Postgres)
     expect(JSON.stringify(audit.rows)).not.toContain('acme.example');
   });
 
-  it('T-951 AC 3: refuses LinkedIn, Indeed, Glassdoor and non-https addresses at once, stored as decided', async () => {
+  it('T-951 AC 3: refuses LinkedIn, Indeed, Glassdoor and non-https addresses at once, and stores no row for them', async () => {
     for (const [url, reason] of [
       ['https://www.linkedin.com/company/acme/jobs', 'aggregator'],
       ['https://uk.indeed.com/cmp/Acme', 'aggregator'],
@@ -130,6 +130,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-951 company pages (real Postgres)
       [B],
     );
     expect(pending.rows[0]?.n).toBe('0');
+    const stored = await tdb.pool.query<{ n: string }>(
+      'SELECT count(*)::text AS n FROM company_page_requests WHERE user_id = $1',
+      [B],
+    );
+    expect(stored.rows[0]?.n).toBe('0');
   });
 
   it('holds back a user with too many pages waiting, and a refused page does not count', async () => {

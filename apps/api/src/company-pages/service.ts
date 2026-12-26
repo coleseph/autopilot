@@ -15,6 +15,7 @@ import {
   type CompanyPageRow,
   type Tx,
 } from '@autopilot/db';
+import { randomUUID } from 'node:crypto';
 import { writeAudit } from '@autopilot/observability';
 import type { UserTx } from '../deps';
 import type { CompanyPagesService } from './types';
@@ -48,16 +49,6 @@ export function checkPageUrl(
   return url.length > COMPANY_PAGE_URL_MAX ? { reason: 'invalid_url' } : { url };
 }
 
-/** What is kept of an address that was refused: scheme, host and path only (no userinfo or query). */
-function redacted(input: string): string {
-  try {
-    const u = new URL(input);
-    return `${u.protocol}//${u.host}${u.pathname}`.slice(0, COMPANY_PAGE_URL_MAX);
-  } catch {
-    return 'invalid';
-  }
-}
-
 const viewOf = (r: CompanyPageRow): CompanyPageRequest => ({
   id: r.id,
   company: r.company,
@@ -81,22 +72,37 @@ export function createCompanyPagesService(): CompanyPagesService {
 
     async create(tx, userId, input) {
       const checked = checkPageUrl(input.url);
-      const refused = 'reason' in checked ? checked.reason : undefined;
-      // A refusal that needs no fetch is stored as already decided: it does not count as waiting.
-      if (refused === undefined) {
-        // One user's requests are counted one at a time, so parallel posts cannot overshoot.
-        await lockCompanyPages(db(tx), userId);
-        if ((await countPendingCompanyPages(db(tx))) >= MAX_PENDING_COMPANY_PAGES)
-          throw new AppError('rate_limited', 'Too many pages are waiting to be checked');
-        if ((await countActiveCompanyPages(db(tx))) >= MAX_COMPANY_PAGES)
-          throw new AppError('rate_limited', 'You have added as many pages as you can');
+      // A refusal that needs no fetch is answered at once and stored nowhere, so a user cannot grow
+      // the table with refused addresses; the route's rate class and its audit row bound the rest.
+      if ('reason' in checked) {
+        const now = new Date();
+        await writeAudit(db(tx), {
+          userId,
+          actor: `user:${userId}`,
+          action: 'company_page.request',
+          target: { type: 'company_page', id: randomUUID() },
+          reason: 'policy',
+        });
+        return {
+          id: randomUUID(),
+          company: input.company,
+          url: '',
+          state: 'rejected',
+          reason: checked.reason,
+          createdAt: now.toISOString(),
+          decidedAt: now.toISOString(),
+        };
       }
+      // One user's requests are counted one at a time, so parallel posts cannot overshoot.
+      await lockCompanyPages(db(tx), userId);
+      if ((await countPendingCompanyPages(db(tx))) >= MAX_PENDING_COMPANY_PAGES)
+        throw new AppError('rate_limited', 'Too many pages are waiting to be checked');
+      if ((await countActiveCompanyPages(db(tx))) >= MAX_COMPANY_PAGES)
+        throw new AppError('rate_limited', 'You have added as many pages as you can');
       const row = await insertCompanyPage(db(tx), {
         userId,
         company: input.company,
-        // A refused address is stored without credentials, query or fragment, and never fetched.
-        url: 'url' in checked ? checked.url : redacted(input.url),
-        ...(refused === undefined ? {} : { refusedBecause: refused }),
+        url: checked.url,
       });
       await writeAudit(db(tx), {
         userId,
