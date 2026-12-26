@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'f5c28856def58cac64be742fcd926076d4d1dfe4072cfb34b63c648744bb5889';
+export const REGISTER_HASH = '3e8a77a2e4249dee0d310e54df5fee9df094347d93a8b668875c0b5d9a8a6649';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -7545,6 +7545,128 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'set_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_route_health',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ran_on',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'window_start',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'window_end',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'n_auto',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirmed_auto',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'n_hand',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirmed_hand',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'incident',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'decision',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'upper_bound',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_auto_p25',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_auto_p50',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_auto_p75',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_hand_p25',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_hand_p50',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_hand_p75',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'recorded_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'recorded_at',
         cls: 'S0',
         flags: '',
       },

@@ -747,4 +747,12 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     register: 'kept',
     rule: { kind: 'keep', reason: 'one row naming the deployed commit' },
   },
+  {
+    table: 'send_route_health',
+    register: 'kept',
+    rule: {
+      kind: 'keep',
+      reason: 'append-only daily counts behind each automatic-send close (T-959); no user data',
+    },
+  },
 ];

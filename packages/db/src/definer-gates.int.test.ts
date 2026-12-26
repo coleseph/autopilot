@@ -41,6 +41,8 @@ export const DEFINER_GATES = [
   'app.employer_sign_in',
   // T-959: opens the pilot run recorder's reads of attempts and email events.
   'app.send_pilot',
+  // T-959 part 2: opens the route health window's reads of sends, emails, mailboxes and matches.
+  'app.send_health',
 ] as const;
 
 /**

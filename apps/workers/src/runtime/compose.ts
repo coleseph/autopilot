@@ -36,6 +36,7 @@ import { runDedupePass, runScamPass } from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
 import { runAuditExport, runAuditExportReconcile, type AuditExportDeps } from '../audit/export.js';
 import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
+import { runRouteHealth, type RouteHealthDeps } from '../send/route-health.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
 import {
   runEnrichBatch,
@@ -197,6 +198,8 @@ export interface WorkerWiring {
   };
   /** Database gauges for the dashboard (T-718 D5); database only. */
   readonly opsSnapshot?: OpsSnapshotDeps;
+  /** T-959 part 2: the daily send route health measure. */
+  readonly routeHealth?: RouteHealthDeps;
   /** Copy of the audit trail to the Object Lock store (CO-20); present only with the bucket and key. */
   readonly auditExport?: AuditExportDeps;
   /** Nightly Stripe reconcile and the hourly meter report (T-508). */
@@ -474,6 +477,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'ops.metrics_snapshot': {
             run: async () => {
               await runOpsSnapshot(w.opsSnapshot as OpsSnapshotDeps);
+            },
+          },
+        }
+      : {}),
+    ...(w.routeHealth
+      ? {
+          'send.route_health': {
+            run: async () => {
+              await runRouteHealth(w.routeHealth as RouteHealthDeps);
             },
           },
         }

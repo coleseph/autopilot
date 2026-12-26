@@ -11,10 +11,12 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const MIGRATION = 'packages/db/migrations/0107_t959_send_routes.sql';
+/** Part 2: the health record, whose definer closes a route (narrow only). */
+const HEALTH_MIGRATION = 'packages/db/migrations/0111_t959_route_health.sql';
 
 /** The writers, by their SQL and TypeScript names. */
 const WRITERS =
-  /\b(app_set_send_route|app_close_send_route|app_set_send_pilot_owner|app_record_pilot_(census|run|review)|app_set_deployed_commit|setSendRoute|closeSendRoute|setSendPilotOwner|recordPilot(Census|Run|Review)|setDeployedCommit)\b|\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(send_routes|send_pilot_owner|send_pilot_census|send_pilot_runs|send_pilot_reviews|deploy_state)\b/i;
+  /\b(app_set_send_route|app_close_send_route|app_set_send_pilot_owner|app_record_pilot_(census|run|review)|app_set_deployed_commit|app_record_route_health|setSendRoute|recordRouteHealth|closeSendRoute|setSendPilotOwner|recordPilot(Census|Run|Review)|setDeployedCommit)\b|\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(send_routes|send_pilot_owner|send_pilot_census|send_pilot_runs|send_pilot_reviews|deploy_state|send_route_health)\b/i;
 
 /** Files that may name a writer: the definitions, the wrappers, the migrate step, their tests. */
 const ALLOWED = new Set([
@@ -27,6 +29,12 @@ const ALLOWED = new Set([
   'packages/db/src/__tests__/send-pilot-world.ts',
   // The privacy register's notes name the writers; it is data for the generator, not code.
   'docs/security/register/classification.py',
+  // T-959 part 2: the health monitor may close a route, never open one.
+  HEALTH_MIGRATION,
+  'packages/db/src/route-health.ts',
+  'packages/db/src/route-health.int.test.ts',
+  'apps/workers/src/send/route-health.ts',
+  'apps/workers/src/send/route-health.int.test.ts',
 ]);
 
 const SKIP_DIRS = new Set([
@@ -80,12 +88,21 @@ describe('T-959: only a staff session writes the pilot (review condition 2)', ()
     expect(top).not.toMatch(/SELECT\s+app_(set_send|close_send|record_pilot|set_deployed)/i);
   });
 
+  it('the health migration writes nothing outside its function bodies', () => {
+    const top = outsideBodies(readFileSync(join(ROOT, HEALTH_MIGRATION), 'utf8'));
+    expect(top.match(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?\w+"?[^;]*;/gi) ?? []).toEqual([]);
+    expect(top).not.toMatch(
+      /SELECT\s+app_(set_send|close_send|record_pilot|record_route|set_deployed)/i,
+    );
+  });
+
   it('the pattern catches a planted seed', () => {
     for (const planted of [
       "SELECT app_set_send_route('greenhouse', 'runner', 'everyone', true, gen_random_uuid(), 't');",
       "INSERT INTO send_pilot_runs (verdict) VALUES ('ok');",
       'await setSendPilotOwner(tx, { userId, actor, traceId });',
       'UPDATE "send_routes" SET audience = \'everyone\';',
+      "INSERT INTO send_route_health (decision) VALUES ('no_change');",
     ])
       expect(WRITERS.test(planted), planted).toBe(true);
   });

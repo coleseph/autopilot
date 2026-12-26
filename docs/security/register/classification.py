@@ -718,3 +718,11 @@ table("send_pilot_reviews", "Platform", "system", "T-959", "kept", [
 table("deploy_state", "Platform", "system", "T-959", "kept", [
     ("singleton", "S0"), ("commit_sha", "S0", "", "the commit the running services were built from"), ("set_at", "S0")],
     rls=True, note="Written only by the migrate task through app_set_deployed_commit.")
+table("send_route_health", "Platform", "system", "T-959", "kept", [
+    ("id", "S0", "", "uuid v7"), ("ats", "S0"), ("route", "S0"), ("ran_on", "S0"),
+    ("window_start", "S0"), ("window_end", "S0"), ("n_auto", "S0"), ("confirmed_auto", "S0"),
+    ("n_hand", "S0"), ("confirmed_hand", "S0"), ("incident", "S0"), ("decision", "S0"), ("reason", "S0"),
+    ("upper_bound", "S0"), ("fit_auto_p25", "S0"), ("fit_auto_p50", "S0"), ("fit_auto_p75", "S0"),
+    ("fit_hand_p25", "S0"), ("fit_hand_p50", "S0"), ("fit_hand_p75", "S0"),
+    ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
+    rls=True, note="Daily send health per system and route (T-959 part 2): aggregate counts only. Append-only.")

@@ -86,6 +86,7 @@ const full: WorkerWiring = {
   dedupe: true,
   matchFanout: { data, userLimitMicros: 1 },
   opsSnapshot: { data },
+  routeHealth: { data, log: {} as NonNullable<WorkerWiring['routeHealth']>['log'] },
   auditExport: {
     data,
     sink: { put: () => Promise.resolve() },
@@ -115,6 +116,7 @@ const GENERAL_JOBS = [
   'discovery.scam_score',
   'match.fanout',
   'ops.metrics_snapshot',
+  'send.route_health',
   'audit.export',
   'audit.export_reconcile',
   'billing.reconcile',

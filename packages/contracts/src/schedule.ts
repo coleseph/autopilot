@@ -177,15 +177,26 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-718',
   },
   /**
+   * T-959 part 2 (D7): once a day, measures automatic sends against hand sends for each hiring
+   * system and route, records the day, and closes a route whose employer confirmations dropped or
+   * that had an incident. It never widens a route.
+   */
+  'send.route_health': {
+    role: 'general',
+    everyMs: DAY_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-959',
+  } /**
    * CO-20: copies audit_events and staff_audit_events (pseudonymised) to the Object Lock store.
    * Registered only where AUDIT_EXPORT_BUCKET is set. Single writer: the scheduler lease.
-   */
+   */,
   'audit.export': {
     role: 'general',
     everyMs: 5 * MINUTE_MS,
     timeoutMs: 4 * MINUTE_MS,
     item: 'T-112',
   },
+
   /** CO-20: daily check that every audit row behind the export cursor was exported. */
   'audit.export_reconcile': {
     role: 'general',
