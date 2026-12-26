@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-124 tables, 1334 columns: 5 S3, 84 S2, 739 S1, 506 S0.
+126 tables, 1358 columns: 5 S3, 85 S2, 762 S1, 506 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -145,6 +145,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`send_pilot_runs`](#send_pilot_runs) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_reviews`](#send_pilot_reviews) | Platform | system | yes | S1 | T-959 | kept |
 | [`deploy_state`](#deploy_state) | Platform | system | yes | S0 | T-959 | kept |
+| [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
+| [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
 
 ## 3. Columns by table
 
@@ -2483,4 +2485,48 @@ Written only by the migrate task through app_set_deployed_commit.
 | `singleton` | S0 |  |  |
 | `commit_sha` | S0 |  | the commit the running services were built from |
 | `set_at` | S0 |  |  |
+
+### Employer
+
+#### employer_domain_claims
+
+Owner **system** · RLS **yes** · item T-966 · retention: until the organisation is removed
+
+One organisation's claim on one domain. A partial unique index allows one verified claim per domain. Written by the verifier role (D7).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `domain` | S1 |  | registrable domain, lower case, A-labels; a company's own domain, not personal data |
+| `method` | S1 |  | dns \| file |
+| `token_hash` | S2 |  | SHA-256 of a 32-byte random claim token shown once; never readable by the employer role |
+| `status` | S1 |  | pending \| review \| verified \| rejected \| disputed \| lapsed \| expired |
+| `flags` | S1 |  | free_mail, look_alike, new_domain, no_business_record, already_claimed |
+| `evidence` | S1 |  | booleans and outcome codes only; no e-mail address and no DNS response |
+| `fail_count` | S1 |  |  |
+| `last_checked_at` | S1 |  |  |
+| `verified_at` | S1 |  |  |
+| `expires_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_verification_disputes
+
+Owner **system** · RLS **yes** · item T-966 · retention: until the organisation is removed
+
+Staff-only. The employer role holds no privilege on it; opened when a second organisation claims a verified domain.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `domain` | S1 |  |  |
+| `holder_org_id` | S1 |  |  |
+| `claimant_org_id` | S1 |  |  |
+| `status` | S1 |  | open \| resolved |
+| `resolved_by` | S1 |  | a staff user id; no foreign key, staff is the system side |
+| `reason` | S1 |  | a code from a closed list |
+| `resolved_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 

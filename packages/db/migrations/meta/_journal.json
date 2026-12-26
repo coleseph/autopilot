@@ -750,6 +750,13 @@
       "when": 1798282965880,
       "tag": "0110_t965_employer_sign_in_disabled",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798288325977,
+      "tag": "0111_t966_employer_verification",
+      "breakpoints": true
     }
   ]
 }

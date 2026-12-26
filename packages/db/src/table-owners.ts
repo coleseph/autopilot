@@ -54,6 +54,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'employer',
     why: 'employer side, scoped by organisation (T-965 D5)',
   },
+  employer_domain_claims: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation (T-966 D1)',
+  },
   employer_invitations: {
     side: 'employer',
     why: 'employer side, scoped by organisation (T-965 D5)',
@@ -64,6 +68,10 @@ export const TABLE_OWNERS: Readonly<
   },
   employer_orgs: { side: 'employer', why: 'employer side, scoped by organisation (T-965 D5)' },
   employer_users: { side: 'employer', why: 'employer side, scoped by organisation (T-965 D5)' },
+  employer_verification_disputes: {
+    side: 'employer',
+    why: 'employer side, staff-only: the employer role holds no grant (T-966 D4)',
+  },
   entitlements: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-508)' },
   experience_facts: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-203)' },
   experience_items: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-203)' },
