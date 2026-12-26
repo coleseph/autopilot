@@ -14,6 +14,7 @@
     "expo-haptics": "the three fixed haptic cues, called only from src/ui/haptics.ts (T-907 D9)",
     "expo-linking": "claimed HTTPS link handling for sign-in return (T-907)",
     "expo-local-authentication": "the optional app lock (T-911 R10); used only by src/security/app-lock.ts",
+    "expo-notifications": "push notifications: the permission prompt, the APNs or FCM device token, Android channels, tap handling and the badge (T-935 part 2, D9); imported only by src/notifications/expo-port.ts; no other push SDK",
     "expo-router": "file-based navigation",
     "expo-screen-capture": "blocks capture while an S3 value is shown and covers the app switcher (T-911 R4, R5); used only in src/security",
     "expo-secure-store": "the Keychain and Keystore store for the refresh token, pairing id and app-lock flag only (T-911 R2); wrapped by src/security/secure-store.ts",

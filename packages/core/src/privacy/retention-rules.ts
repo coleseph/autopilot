@@ -390,6 +390,24 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'send_approvals',
+    register: 'with the account; the history is send_approval.* rows in audit_events',
+    rule: {
+      kind: 'on_event',
+      event:
+        'account deletion removes the row through the users foreign key (cascade); withdrawal is an update, never a delete',
+    },
+  },
+  {
+    table: 'send_approval_profiles',
+    register: 'with the approval',
+    rule: {
+      kind: 'on_event',
+      event:
+        'removed with its approval or its profile (cascade); replaced whole when the approval is granted or narrowed',
+    },
+  },
+  {
     table: 'account_flags',
     register: 'with the user',
     rule: {

@@ -232,6 +232,19 @@ for r in subs:
     if r.get("ai") and set(r["ai"]) != {"provider", "does"}:
         err(f"S7: {r['name']}: ai must be exactly provider and does")
 
+# S8: the send approval text and its version (T-955, docs/design/T-955.md D3)
+_sap = d["sap"]
+if not isinstance(_sap.SEND_APPROVAL_VERSION, int) or _sap.SEND_APPROVAL_VERSION < 1:
+    err("S8: SEND_APPROVAL_VERSION must be a positive integer")
+elif _sap.SEND_APPROVAL_VERSION not in _sap.SEND_APPROVAL_DIGESTS:
+    err(f"S8: SEND_APPROVAL_DIGESTS has no entry for version {_sap.SEND_APPROVAL_VERSION}")
+elif _sap.SEND_APPROVAL_DIGESTS[_sap.SEND_APPROVAL_VERSION] != secdocs.send_approval_digest(d):
+    err("S8: the send approval text changed but SEND_APPROVAL_VERSION did not; bump the version and add its "
+        f"digest {secdocs.send_approval_digest(d)} to SEND_APPROVAL_DIGESTS (or, for a wording-only change, replace "
+        "the current version's digest)")
+if sorted(_sap.SEND_APPROVAL_DIGESTS) != list(range(1, max(_sap.SEND_APPROVAL_DIGESTS, default=0) + 1)):
+    err("S8: SEND_APPROVAL_DIGESTS must hold every version from 1 to the current one")
+
 # S6: counsel review record shape (G4)
 rv_path = secdocs.REPO / "docs/legal/review.json"
 try:
