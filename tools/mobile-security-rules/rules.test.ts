@@ -33,6 +33,8 @@ const SELF_ID = 'apps/mobile/src/app/(app)/self-id/planted.tsx';
 const ANSWERS = 'apps/mobile/src/app/(app)/answers/planted.tsx';
 const ANSWERS_SCREENS = 'apps/mobile/src/answers/planted.tsx';
 const ANSWERS_ROUTE = 'apps/mobile/src/app/(tabs)/more/answers/planted.tsx';
+const OVERRIDE_ROW = 'apps/mobile/src/profiles/override-row.tsx';
+const OVERRIDE_ROUTE = 'apps/mobile/src/app/(tabs)/more/profiles/[profileId]/answers.tsx';
 const SECURITY = 'apps/mobile/src/security/planted.ts';
 
 const GUARDED = [
@@ -90,7 +92,14 @@ describe('T-911 section 5: phone storage and clipboard lint rule', () => {
 
   it('refuses a bare TextInput on the self-ID and answers screens only', async () => {
     const code = "import { TextInput } from 'react-native';\nexport const used = [TextInput];\n";
-    for (const file of [SELF_ID, ANSWERS, ANSWERS_SCREENS, ANSWERS_ROUTE]) {
+    for (const file of [
+      SELF_ID,
+      ANSWERS,
+      ANSWERS_SCREENS,
+      ANSWERS_ROUTE,
+      OVERRIDE_ROW,
+      OVERRIDE_ROUTE,
+    ]) {
       expect((await lint(code, file)).some((m) => m.startsWith('no-restricted-imports'))).toBe(
         true,
       );

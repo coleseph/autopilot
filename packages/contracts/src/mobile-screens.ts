@@ -25,9 +25,13 @@ export const MOBILE_SCREENS = [
   '(tabs)/more/profiles/index',
   '(tabs)/more/profiles/[profileId]/index',
   '(tabs)/more/profiles/[profileId]/preferences',
+  '(tabs)/more/profiles/[profileId]/answers',
   '(tabs)/more/settings/index',
   // T-918
   'applications/[applicationId]',
+  // T-920
+  'applications/[applicationId]/copy',
+  'applications/[applicationId]/copy/[fieldId]',
   // T-931 settings pages
   '(tabs)/more/settings/security',
   '(tabs)/more/settings/support',

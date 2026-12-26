@@ -24,6 +24,7 @@ scenario_for() {
     experience) echo "experience.verify" ;;
     links) echo "experience.basic" ;;
     today) echo "today.answer" ;;
+    copy-sheet) echo "copysheet.basic" ;;
     *) echo "${SCENARIO:-insights.empty}" ;;
   esac
 }

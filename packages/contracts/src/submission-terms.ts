@@ -8,6 +8,7 @@
  * Indeed and Glassdoor are not in it and can not be added (CLAUDE.md, D7).
  */
 import { z } from 'zod';
+import { TERMS_VERDICTS, type TermsVerdict } from './lanes';
 
 export const HIRING_SYSTEMS = [
   'greenhouse',
@@ -61,8 +62,6 @@ export function isBannedTermsHost(host: string): boolean {
   return BANNED_NAMES.some((name) => labels.includes(name));
 }
 
-export const TERMS_VERDICTS = ['auto_allowed', 'one_click', 'manual'] as const;
-export type TermsVerdict = (typeof TERMS_VERDICTS)[number];
 export const TermsVerdictSchema = z.enum(TERMS_VERDICTS);
 
 /**
