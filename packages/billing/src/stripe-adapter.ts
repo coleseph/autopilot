@@ -165,10 +165,11 @@ export function createStripeAdapter(options: StripeAdapterOptions): StripePort {
       return hosted(session.url);
     },
 
-    async createPortalSession(customerId, returnUrl) {
+    async createPortalSession(customerId, returnUrl, configurationId) {
       const session = await stripe.billingPortal.sessions.create({
         customer: StripeCustomerIdSchema.parse(customerId),
         return_url: returnUrl,
+        ...(configurationId === undefined ? {} : { configuration: configurationId }),
       });
       return hosted(session.url);
     },

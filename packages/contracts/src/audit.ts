@@ -81,6 +81,8 @@ export const AUDIT_ACTIONS = [
   'billing.entitlements_changed',
   'billing.duplicate_blocked',
   'billing.portal_opened',
+  /** T-933: the app opened Stripe Checkout; the target names the client and product, never a token. */
+  'billing.link_out',
   'billing.usage_credit_needed',
   'billing.usage_credit_cancelled',
   'support.billing.allow_card',
@@ -191,6 +193,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'billing.entitlements_changed': 'T-508',
   'billing.duplicate_blocked': 'T-508',
   'billing.portal_opened': 'T-508',
+  'billing.link_out': 'T-933',
   'billing.usage_credit_needed': 'T-508',
   'billing.usage_credit_cancelled': 'T-508',
   'support.billing.allow_card': 'T-508',
@@ -237,6 +240,8 @@ export const AUDIT_TARGET_TYPES = [
   'push_subscription',
   /** CO-24: `<own kind>~<other kind>:<bucket>`, never a hash or an address. */
   'email_reuse',
+  /** T-933: `<ios|android>:<product>`; never a token. */
+  'billing_link_out',
   'outbox',
   /** T-728 email outcomes: our own email_events uuid, never Gmail's message id. */
   'email_event',
