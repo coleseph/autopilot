@@ -130,6 +130,7 @@ CREATE FUNCTION app_visibility_match_count(p_family uuid, p_band text, p_region 
   SET app.employer_org_id = ''
   SET app.employer_sign_in = ''
   SET app.send_pilot = ''
+  SET app.send_health = ''
 AS $$
 BEGIN
   IF app_current_user_id() IS NULL THEN
@@ -174,6 +175,7 @@ CREATE FUNCTION app_visibility_write_card(p_card jsonb, p_hold boolean DEFAULT f
   SET app.employer_org_id = ''
   SET app.employer_sign_in = ''
   SET app.send_pilot = ''
+  SET app.send_health = ''
 AS $$
 DECLARE
   v_user uuid := app_current_user_id();
@@ -280,6 +282,7 @@ CREATE FUNCTION app_visibility_refresh_stats() RETURNS integer
   SET app.employer_org_id = ''
   SET app.employer_sign_in = ''
   SET app.send_pilot = ''
+  SET app.send_health = ''
 AS $$
 DECLARE v_rows integer;
 BEGIN
