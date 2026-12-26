@@ -72,6 +72,19 @@ describe('background wiring (T-408 part 1)', () => {
     expect(session.data.has(TOKENS_KEY)).toBe(false);
   });
 
+  it('the panel can ask for the sending status and stop it, and an unpaired one gets not_paired and no call (T-955 part 3b)', async () => {
+    const { chrome } = fakeChrome();
+    const fetch = vi.fn();
+    const bg = startBackground(chrome, config, { fetch, crypto: testCrypto });
+    expect(await bg.handle({ type: 'panel.sending' }, panelSender())).toEqual({
+      error: 'not_paired',
+    });
+    expect(await bg.handle({ type: 'panel.stopSending' }, panelSender())).toMatchObject({
+      stopped: false,
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('a plan request while unpaired answers not_paired and calls nothing', async () => {
     const { chrome } = fakeChrome();
     const fetch = vi.fn();
