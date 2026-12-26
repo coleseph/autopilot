@@ -39,7 +39,7 @@
     },
     {
       "path": "packages/db/src/route-health.int.test.ts",
-      "reason": "Records health days with a fixed upper bound of -0.1 rather than the window's real one. T-959 part 2b makes app_record_route_health recompute the bound and refuse a mismatch, so that release's fixture is meant to be refused. The new release's own copy of the test still runs in CI."
+      "reason": "Records health days with a fixed upper bound of -0.1 rather than the window's real one. T-959 part 2b makes the health record definer recompute the bound and refuse a mismatch, so that release's fixture is meant to be refused. The new release's own copy of the test still runs in CI."
     }
   ]
 }
