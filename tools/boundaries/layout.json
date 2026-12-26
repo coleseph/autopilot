@@ -23,6 +23,10 @@
       "observability"
     ]
   },
+  "apps/employer": {
+    "purpose": "Next.js employer app on its own origin: renders and forwards to the employer API; no candidate code (T-965 D1, D11)",
+    "mayImport": ["contracts", "core", "ui"]
+  },
   "apps/extension": {
     "purpose": "MV3 browser extension: content scripts per ATS and the review panel; never submits",
     "mayImport": ["ats-adapters", "ats-core", "contracts"]
