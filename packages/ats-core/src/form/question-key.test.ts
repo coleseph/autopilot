@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sha256Hex } from '@autopilot/core';
 import { fieldSignature, questionKey } from './signature.js';
 
 const q = (
@@ -69,5 +70,26 @@ describe('T-956 AC 4: question key', () => {
   it('keeps a vendor-fixed name to its vendor', () => {
     const f = { family: 'text', label: 'x', options: [], systemName: 'question_1' } as const;
     expect(questionKey({ ...f, ats: 'greenhouse' })).not.toBe(questionKey({ ...f, ats: 'lever' }));
+  });
+  it('digests a long label with SHA-256, so the key stays under the 300-character check', () => {
+    const label = `Describe your experience ${'with distributed systems '.repeat(30)}in production`;
+    const key = q(label);
+    const whole = label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+    expect(key.endsWith(`~${sha256Hex(whole).slice(0, 16)}:-`)).toBe(true);
+    expect(key.length).toBeLessThanOrEqual(300);
+  });
+
+  it('bounds a long vendor-fixed name and keeps two long names apart', () => {
+    const f = { family: 'text', label: 'x', options: [] } as const;
+    const a = questionKey({ ...f, ats: 'ashby', systemName: `${'n'.repeat(400)}_a` });
+    const b = questionKey({ ...f, ats: 'ashby', systemName: `${'n'.repeat(400)}_b` });
+    expect(a.length).toBeLessThanOrEqual(300);
+    expect(a).not.toBe(b);
+    expect(questionKey({ ...f, ats: 'ashby', systemName: 'Question_7' })).toBe(
+      'q1:text:@ashby.question_7:-',
+    );
   });
 });
