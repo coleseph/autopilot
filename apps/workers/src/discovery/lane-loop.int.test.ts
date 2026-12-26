@@ -80,6 +80,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane loops (real Postgres)', 
     systemClock?: boolean;
     /** Run the backlog gauge loop (off by default: its minute timer would only add noise). */
     gauge?: boolean;
+    /** The data access to run on (a wrapper that fails a query, say). */
+    data?: DataAccess;
   }
   function start(sim: SimClock, opts: Opts = {}) {
     const events: LaneEvent[] = [];
@@ -115,7 +117,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane loops (real Postgres)', 
     });
     let finished = false;
     const run = runLanes({
-      data: sim.track(data),
+      data: sim.track(opts.data ?? data),
       registry: new ConnectorRegistry([connector]),
       runtimeFor: () => runtime,
       worker: 'lane-test',
@@ -213,6 +215,25 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane loops (real Postgres)', 
     expect(lane.events.find((e) => e.kind === 'backlog')).toMatchObject({
       backlog: { lane: 'ats_feed' },
     });
+  });
+
+  it('T-950 a failing gauge query is reported and retried, and the lanes keep running', async () => {
+    await tdb.pool.query("INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', 'gauge')");
+    const sim = new SimClock(T0);
+    let calls = 0;
+    const flaky: DataAccess & { close(): Promise<void> } = Object.assign(Object.create(data), {
+      withSystemTx: (opts: { reason: string }, fn: never) => {
+        if (opts.reason === 'lane backlog' && (calls += 1) === 1)
+          return Promise.reject(new Error('gauge query failed'));
+        return (data.withSystemTx as (o: unknown, f: unknown) => Promise<unknown>)(opts, fn);
+      },
+    }) as DataAccess & { close(): Promise<void> };
+    const lane = start(sim, { lanes: ['ats_feed'], gauge: true, data: flaky });
+    await sim.run(() => lane.events.some((e) => e.kind === 'refresh'), 5_000);
+    await sim.run(() => lane.events.some((e) => e.kind === 'backlog'), 120_000);
+    expect(lane.events.some((e) => e.kind === 'gauge_error')).toBe(true);
+    expect(lane.events.some((e) => e.kind === 'refresh')).toBe(true);
+    await lane.stop();
   });
 
   it('T-950 ends a refresh at its lane deadline with a failed outcome and the usual backoff', async () => {

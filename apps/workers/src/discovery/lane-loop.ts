@@ -74,7 +74,8 @@ export type LaneEvent =
     }
   | { readonly kind: 'timeout' | 'lease_lost'; readonly lane: CrawlLane }
   | { readonly kind: 'backlog'; readonly backlog: LaneBacklog }
-  | { readonly kind: 'paused_host'; readonly host: PausedHost | null };
+  | { readonly kind: 'paused_host'; readonly host: PausedHost | null }
+  | { readonly kind: 'gauge_error' };
 
 export interface LaneRunOptions extends Pick<BoardStoreOptions, 'onLeaseLost' | 'onPauseEvent'> {
   readonly data: DataAccess;
@@ -231,20 +232,31 @@ async function sleepMs(
   return Math.min(maxMs, Math.max(LANE_IDLE_MIN_MS, wait));
 }
 
+async function sampleGauges(opts: LaneRunOptions, now: Date): Promise<void> {
+  const rows = await opts.data.withSystemTx(
+    { scope: 'discovery', reason: 'lane backlog', trace: currentOrigin() },
+    (tx) => laneBacklog(tx, now),
+  );
+  for (const backlog of rows) opts.onEvent?.({ kind: 'backlog', backlog });
+  const host = await opts.data.withSystemTx(
+    { scope: 'discovery', reason: 'paused hosts', trace: currentOrigin() },
+    (tx) => mostPausedHost(tx, now),
+  );
+  opts.onEvent?.({ kind: 'paused_host', host });
+}
+
+/**
+ * A metrics query must never stop the lanes (a bad gauge query once ended every loop): an error is
+ * reported as a `gauge_error` event and the next sample tries again.
+ */
 async function gaugeLoop(opts: LaneRunOptions, clock: LaneClock): Promise<void> {
   const every = opts.gaugeEveryMs ?? 60_000;
   while (!opts.signal.aborted) {
-    const now = clock.now();
-    const rows = await opts.data.withSystemTx(
-      { scope: 'discovery', reason: 'lane backlog', trace: currentOrigin() },
-      (tx) => laneBacklog(tx, now),
-    );
-    for (const backlog of rows) opts.onEvent?.({ kind: 'backlog', backlog });
-    const host = await opts.data.withSystemTx(
-      { scope: 'discovery', reason: 'paused hosts', trace: currentOrigin() },
-      (tx) => mostPausedHost(tx, now),
-    );
-    opts.onEvent?.({ kind: 'paused_host', host });
+    try {
+      await sampleGauges(opts, clock.now());
+    } catch {
+      opts.onEvent?.({ kind: 'gauge_error' });
+    }
     await clock.sleep(every, opts.signal);
   }
 }
