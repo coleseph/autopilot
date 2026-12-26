@@ -27,6 +27,7 @@ import {
   SLO,
 } from '@autopilot/observability/alert-rules';
 import type { EnvConfig } from '../config.js';
+import { CRAWL_ALARMS, crawlMetric } from './crawl-metrics.js';
 import { mobileHealthWidgets } from './mobile-health-widgets.js';
 import { emfMetric, SloAlarms } from './slo-alarms.js';
 
@@ -39,6 +40,8 @@ export interface ObservabilityProps {
    * their metric filters here alone: the platform stack is near CloudFormation's 500 resource cap.
    */
   readonly workerLogGroups: readonly logs.ILogGroup[];
+  /** The crawl fleet's group (T-950): it logs `crawl.*` and the host budget lines, and no scheduler or outbox ones. */
+  readonly crawlLogGroups: readonly logs.ILogGroup[];
   readonly loadBalancer: elbv2.IApplicationLoadBalancer;
 }
 
@@ -130,9 +133,19 @@ export class Observability extends Construct {
         metricValue?: string;
         dimensions?: Record<string, string>;
         workersOnly?: boolean;
+        /** Also (or only) on the crawl fleet's group. */
+        crawl?: 'also' | 'only';
       } = {},
     ): void => {
-      (extra.workersOnly ? props.workerLogGroups : props.logGroups).forEach((group, i) => {
+      const targets =
+        extra.crawl === 'only'
+          ? props.crawlLogGroups
+          : extra.crawl === 'also'
+            ? [...props.workerLogGroups, ...props.crawlLogGroups]
+            : extra.workersOnly
+              ? props.workerLogGroups
+              : props.logGroups;
+      targets.forEach((group, i) => {
         new logs.CfnMetricFilter(this.filters, `${name}${i}`, {
           logGroupName: group.logGroupName,
           filterPattern: pattern,
@@ -289,14 +302,49 @@ export class Observability extends Construct {
       metricFilterPattern(METRIC_EVENTS.crawlBudgetUnavailable),
       NS.workers,
       'CrawlBudgetUnavailable',
-      { workersOnly: true },
+      { workersOnly: true, crawl: 'also' },
     );
     filter(
       'CrawlHostBudgetUsed',
       metricFilterPattern(METRIC_EVENTS.crawlHostBudgetUsed),
       NS.workers,
       'CrawlHostBudgetUsed',
-      { metricValue: '$.ratio', dimensions: { HostClass: '$.hostClass' }, workersOnly: true },
+      {
+        metricValue: '$.ratio',
+        dimensions: { HostClass: '$.hostClass' },
+        workersOnly: true,
+        crawl: 'also',
+      },
+    );
+    // T-950 part 4: the crawl lanes' counters (boot-crawl.ts). The oldest due age is read as a
+    // maximum over every lane (all lanes share the one-hour minimum interval), the rest as sums.
+    filter(
+      'CrawlLaneOldestDueAge',
+      metricFilterPattern(METRIC_EVENTS.crawlLaneOldestDueAge),
+      NS.workers,
+      'CrawlLaneOldestDueAge',
+      { metricValue: '$.ageSeconds', crawl: 'only' },
+    );
+    filter(
+      'CrawlLaneRefreshes',
+      metricFilterPattern(METRIC_EVENTS.crawlLaneRefreshes),
+      NS.workers,
+      'CrawlLaneRefreshes',
+      { crawl: 'only' },
+    );
+    filter(
+      'CrawlLaneLeaseLost',
+      metricFilterPattern(METRIC_EVENTS.crawlLaneLeaseLost),
+      NS.workers,
+      'CrawlLaneLeaseLost',
+      { crawl: 'only' },
+    );
+    filter(
+      'CrawlPausedPerHost',
+      metricFilterPattern(METRIC_EVENTS.crawlPausedPerHost),
+      NS.workers,
+      'CrawlPausedPerHost',
+      { metricValue: '$.count', crawl: 'only' },
     );
     filter(
       'EnrichBacklog',
@@ -407,6 +455,47 @@ export class Observability extends Construct {
         description: 'An ATS API host has used over 80% of its hourly crawl cap for 3 hours',
       },
     );
+
+    // T-950 part 4: the crawl lanes. Autoscaling (services-stack) acts first; these tell a person.
+    alarm(
+      'crawl-backlog-old',
+      crawlMetric('CrawlLaneOldestDueAge', 'Maximum', Duration.minutes(5)),
+      {
+        threshold: CRAWL_ALARMS.backlogAgeSeconds,
+        periods: CRAWL_ALARMS.backlogMinutes / 5,
+        operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+        description:
+          'Ticket: a crawl lane has had a board due for over 2 hours for 30 minutes, with autoscaling at its ' +
+          'limit or not helping. Runbook: docs/runbooks/crawl.md',
+      },
+    );
+    alarm(
+      'crawl-lease-lost-high',
+      new cw.MathExpression({
+        expression: '100 * lost / refreshes',
+        usingMetrics: {
+          lost: crawlMetric('CrawlLaneLeaseLost', 'Sum', Duration.minutes(5)),
+          refreshes: crawlMetric('CrawlLaneRefreshes', 'Sum', Duration.minutes(5)),
+        },
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: CRAWL_ALARMS.leaseLostRatio * 100,
+        periods: CRAWL_ALARMS.leaseLostMinutes / 5,
+        operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+        description:
+          'Page: over 5% of crawl refreshes found their lease taken for 15 minutes: leases are too short or ' +
+          'workers are stalling, and boards are being refreshed twice. Runbook: docs/runbooks/crawl.md',
+      },
+    );
+    alarm('crawl-host-paused', crawlMetric('CrawlPausedPerHost', 'Maximum', Duration.minutes(5)), {
+      threshold: CRAWL_ALARMS.pausedPerHost,
+      periods: CRAWL_ALARMS.pausedMinutes / 5,
+      operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      description:
+        'Ticket: over 50 boards are paused on one host (a bot check or a robots rule). Find the host in the ' +
+        'crawl.paused_per_host log line and read docs/runbooks/crawl.md before clearing any pause',
+    });
 
     // T-713 section 6: a route's forecast spend is over 80% of its daily limit for 3 passes. The
     // pass runs about every 15 minutes, so three 15-minute periods are three passes.
