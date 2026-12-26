@@ -810,13 +810,6 @@
     },
     {
       "file": "packages/core/src/state-machine/transition.ts",
-      "mutator": "ConditionalExpression",
-      "original": "reason === null",
-      "reason": "Equivalent: these Sets hold strings only, so Set.has(null) is false and the `reason !== null` / `reason === null` guard never changes the outcome.",
-      "replacement": "false"
-    },
-    {
-      "file": "packages/core/src/state-machine/transition.ts",
       "mutator": "MethodExpression",
       "original": "DRAFT_START.eventTo.some((e) => e.event === event && e.to === to)",
       "reason": "Equivalent while DRAFT_START.eventTo holds one frozen entry: some and every agree on a one-element list. A second draft path (T-810 note above DRAFT_START) makes it killable, and the oracle then fails until a test pins it.",

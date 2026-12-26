@@ -74,7 +74,22 @@ describe('T-965 employer boot config', () => {
 
   it('T-965 D3: refuses the candidate web assertion key', () => {
     const got = issues({ ...deployed, CLIENT_ASSERTION_KEYS: key('e') });
-    expect(got).toEqual(['EMPLOYER_CLIENT_ASSERTION_KEYS: must not equal CLIENT_ASSERTION_KEYS']);
+    expect(got).toEqual([
+      'EMPLOYER_CLIENT_ASSERTION_KEYS: must share no key with CLIENT_ASSERTION_KEYS',
+    ]);
+  });
+
+  it('T-965 D3: refuses any key shared with the candidate web, whatever its version label', () => {
+    const shared = Buffer.alloc(32, 7).toString('base64');
+    const own = Buffer.alloc(32, 9).toString('base64');
+    const got = issues({
+      ...deployed,
+      EMPLOYER_CLIENT_ASSERTION_KEYS: `1:${own},2:${shared}`,
+      CLIENT_ASSERTION_KEYS: `5:${shared}`,
+    });
+    expect(got).toEqual([
+      'EMPLOYER_CLIENT_ASSERTION_KEYS: must share no key with CLIENT_ASSERTION_KEYS',
+    ]);
   });
 
   it('T-965 D4: refuses a database login other than autopilot_employer_login', () => {
