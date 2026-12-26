@@ -19,6 +19,7 @@ import { resolveClient, type ClientInfo } from '../routing/client';
 import { kvRateLimitStore } from '../routing/rate-limit-store';
 import { assertEmployerContract } from './routing';
 import { registerEmployerRoutes } from './routes';
+import { defineEmployerProbe } from './routing';
 import type { EmployerDeps } from './types';
 
 export interface EmployerBuildOptions {
@@ -157,5 +158,20 @@ export async function buildEmployerApp(
   registerErrors(app, deps);
   await registerAccess(app, deps);
   registerEmployerRoutes(app, deps, routes);
+  registerHealth(app, deps);
   return app;
+}
+
+/**
+ * The container and load balancer probes (part 5, EMPLOYER_PUBLIC_PATHS): `/healthz` answers without
+ * calling anything; `/readyz` is 503 while the database is unreachable. Neither says why.
+ */
+function registerHealth(app: FastifyInstance, deps: EmployerDeps): void {
+  defineEmployerProbe(app, '/healthz', () => Promise.resolve(true));
+  defineEmployerProbe(app, '/readyz', () =>
+    deps.data.ping().then(
+      () => true,
+      () => false,
+    ),
+  );
 }

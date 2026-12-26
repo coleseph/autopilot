@@ -58,3 +58,23 @@ describe('T-965 part 5: the employer visitor address', () => {
     expect((await signIn(CANDIDATE_KEY, '192.0.2.1')).statusCode).toBe(429);
   });
 });
+
+describe('T-965 part 5: the employer API probes', () => {
+  it('answers /healthz always and /readyz only while the database answers', async () => {
+    let up = true;
+    const probe = await makeEmployerStack(() => ({
+      data: {
+        withEmployerTx: () => Promise.reject(new Error('unused')),
+        ping: () => (up ? Promise.resolve() : Promise.reject(new Error('down'))),
+      },
+    }));
+    expect((await probe.app.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(200);
+    expect((await probe.app.inject({ method: 'GET', url: '/readyz' })).statusCode).toBe(200);
+    up = false;
+    const down = await probe.app.inject({ method: 'GET', url: '/readyz' });
+    expect(down.statusCode).toBe(503);
+    expect(down.json()).toEqual({ ok: false });
+    expect((await probe.app.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(200);
+    await probe.app.close();
+  });
+});
