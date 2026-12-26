@@ -112,7 +112,8 @@ describe.skipIf(URL_ === undefined)('T-815 planted migrations', () => {
 
   it('changing a policy expression fails', async () => {
     const next = await after(`DO $$ DECLARE p record; BEGIN
-      SELECT policyname, tablename INTO p FROM pg_policies WHERE schemaname = 'public' AND qual IS NOT NULL LIMIT 1;
+      SELECT policyname, tablename INTO p FROM pg_policies WHERE schemaname = 'public' AND qual IS NOT NULL
+        AND qual <> 'true' ORDER BY tablename, policyname LIMIT 1;
       EXECUTE format('ALTER POLICY %I ON %I USING (true)', p.policyname, p.tablename); END $$`);
     const r = run(next);
     expect(r.ok).toBe(false);
