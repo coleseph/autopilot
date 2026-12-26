@@ -144,7 +144,7 @@ export type CreateInvitationResult =
  * Invitations an organisation may create in 24 hours (D12). Counted here, after the owner policy
  * admitted the caller, so a stranger's refused request never uses the organisation's budget.
  */
-export const EMPLOYER_INVITES_PER_DAY = 50;
+const EMPLOYER_INVITES_PER_DAY = 50;
 
 /**
  * Invites an email into the current organisation. An expired pending invitation for the same

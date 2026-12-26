@@ -51,7 +51,7 @@ export interface EmployerContext {
 
 const SEEN_REFRESH_S = 60;
 
-export function employerCsrfValue(auth: EmployerAuth, sid: string): string {
+function employerCsrfValue(auth: EmployerAuth, sid: string): string {
   const nonce = randomBytes(24).toString('base64url');
   return `${nonce}.${hmac(auth.secrets.csrfKey, `${sid}.${nonce}`)}`;
 }

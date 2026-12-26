@@ -27,7 +27,7 @@ export interface EmployerBuildOptions {
 }
 
 /** The start check (D6): every route in the table is an employer route. Throws on the first other. */
-export function assertEmployerRouteTable(routes: Readonly<Record<string, RouteContract>>): void {
+function assertEmployerRouteTable(routes: Readonly<Record<string, RouteContract>>): void {
   for (const c of Object.values(routes)) assertEmployerContract(c);
 }
 

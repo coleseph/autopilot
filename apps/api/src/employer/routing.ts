@@ -25,7 +25,7 @@ import { zodIssues } from '../plugins/error-handler';
 import { RATE_LIMITS } from '../routing/defineRoute';
 import type { EmployerDeps, EmployerPrincipal } from './types';
 
-export class EmployerRouteError extends Error {
+class EmployerRouteError extends Error {
   constructor(contractId: string, reason: string) {
     super(`Employer route ${contractId} cannot be registered: ${reason}`);
     this.name = 'EmployerRouteError';
@@ -62,7 +62,7 @@ export interface EmployerRouteImpl<C extends RouteContract> {
 }
 
 /** Sign-in, callback and sign-out: no transaction around them (defineEmployerAuthRoute). */
-export const AUTH_PREFIX = '/v1/employer/auth/';
+const AUTH_PREFIX = '/v1/employer/auth/';
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 const isStrict = (s: z.ZodObject) => s.def.catchall?._zod.def.type === 'never';
 const registered = new WeakMap<FastifyInstance, Set<string>>();

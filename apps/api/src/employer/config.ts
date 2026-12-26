@@ -12,7 +12,7 @@
 import { parseBootEnv, type Issue, type RawEnv } from '@autopilot/config';
 import { z } from 'zod';
 
-export const EMPLOYER_LOGIN = 'autopilot_employer_login';
+const EMPLOYER_LOGIN = 'autopilot_employer_login';
 
 export const EmployerBootSchema = z.object({
   ENV: z.enum(['dev', 'test', 'staging', 'prod']).default('dev'),
