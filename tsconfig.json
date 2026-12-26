@@ -11,6 +11,9 @@
       "path": "apps/web"
     },
     {
+      "path": "apps/employer"
+    },
+    {
       "path": "apps/api"
     },
     {

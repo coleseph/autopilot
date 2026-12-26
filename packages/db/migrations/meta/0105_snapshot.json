@@ -1,5 +1,5 @@
 {
-  "id": "76e3747f-77e7-4cb9-bf85-30fb43807fbb",
+  "id": "a770166c-ea2a-4c67-a63e-2b466522611b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -15411,6 +15411,13 @@
           "notNull": true,
           "default": 0
         },
+        "terms_confirmer": {
+          "name": "terms_confirmer",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -15546,6 +15553,197 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.submission_terms_confirmations": {
+      "name": "submission_terms_confirmations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "system": {
+          "name": "system",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employer": {
+          "name": "employer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entry_hash": {
+          "name": "entry_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "register_version": {
+          "name": "register_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capacity": {
+          "name": "capacity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_by": {
+          "name": "confirmed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence": {
+          "name": "evidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "withdrawn_at": {
+          "name": "withdrawn_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "withdrawn_by": {
+          "name": "withdrawn_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "submission_terms_confirmations_active_key": {
+          "name": "submission_terms_confirmations_active_key",
+          "columns": [
+            {
+              "expression": "system",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "coalesce(\"employer\", '')",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entry_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"submission_terms_confirmations\".\"withdrawn_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "submission_terms_confirmations_confirmed_by_idx": {
+          "name": "submission_terms_confirmations_confirmed_by_idx",
+          "columns": [
+            {
+              "expression": "confirmed_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "submission_terms_confirmations_withdrawn_by_idx": {
+          "name": "submission_terms_confirmations_withdrawn_by_idx",
+          "columns": [
+            {
+              "expression": "withdrawn_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "submission_terms_confirmations_confirmed_by_staff_users_id_fk": {
+          "name": "submission_terms_confirmations_confirmed_by_staff_users_id_fk",
+          "tableFrom": "submission_terms_confirmations",
+          "tableTo": "staff_users",
+          "columnsFrom": [
+            "confirmed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "submission_terms_confirmations_withdrawn_by_staff_users_id_fk": {
+          "name": "submission_terms_confirmations_withdrawn_by_staff_users_id_fk",
+          "tableFrom": "submission_terms_confirmations",
+          "tableTo": "staff_users",
+          "columnsFrom": [
+            "withdrawn_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "submission_terms_confirmations_capacity_ck": {
+          "name": "submission_terms_confirmations_capacity_ck",
+          "value": "\"submission_terms_confirmations\".\"capacity\" in ('owner', 'counsel')"
+        },
+        "submission_terms_confirmations_hash_ck": {
+          "name": "submission_terms_confirmations_hash_ck",
+          "value": "\"submission_terms_confirmations\".\"entry_hash\" ~ '^[0-9a-f]{64}$' AND length(\"submission_terms_confirmations\".\"register_version\") between 1 and 40"
+        },
+        "submission_terms_confirmations_evidence_ck": {
+          "name": "submission_terms_confirmations_evidence_ck",
+          "value": "length(\"submission_terms_confirmations\".\"evidence\") between 1 and 500"
+        },
+        "submission_terms_confirmations_withdrawn_ck": {
+          "name": "submission_terms_confirmations_withdrawn_ck",
+          "value": "(\"submission_terms_confirmations\".\"withdrawn_at\" IS NULL) = (\"submission_terms_confirmations\".\"withdrawn_by\" IS NULL)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.subscriptions": {
@@ -15829,6 +16027,246 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.terms_page_snapshots": {
+      "name": "terms_page_snapshots",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "http_status": {
+          "name": "http_status",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "text_hash": {
+          "name": "text_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "normalised_text": {
+          "name": "normalised_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "terms_page_snapshots_url_idx": {
+          "name": "terms_page_snapshots_url_idx",
+          "columns": [
+            {
+              "expression": "url",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fetched_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "terms_page_snapshots_text_ck": {
+          "name": "terms_page_snapshots_text_ck",
+          "value": "(\"terms_page_snapshots\".\"text_hash\" IS NULL) = (\"terms_page_snapshots\".\"normalised_text\" IS NULL) AND length(\"terms_page_snapshots\".\"normalised_text\") <= 262144"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.terms_review_tasks": {
+      "name": "terms_review_tasks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entries": {
+          "name": "entries",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "old_hash": {
+          "name": "old_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "new_hash": {
+          "name": "new_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_by": {
+          "name": "closed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "terms_review_tasks_open_key": {
+          "name": "terms_review_tasks_open_key",
+          "columns": [
+            {
+              "expression": "url",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"terms_review_tasks\".\"closed_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "terms_review_tasks_closed_by_idx": {
+          "name": "terms_review_tasks_closed_by_idx",
+          "columns": [
+            {
+              "expression": "closed_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "terms_review_tasks_closed_by_staff_users_id_fk": {
+          "name": "terms_review_tasks_closed_by_staff_users_id_fk",
+          "tableFrom": "terms_review_tasks",
+          "tableTo": "staff_users",
+          "columnsFrom": [
+            "closed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "terms_review_tasks_kind_ck": {
+          "name": "terms_review_tasks_kind_ck",
+          "value": "\"terms_review_tasks\".\"kind\" in ('changed', 'unreachable', 'reread_due')"
+        },
+        "terms_review_tasks_closed_ck": {
+          "name": "terms_review_tasks_closed_ck",
+          "value": "(\"terms_review_tasks\".\"closed_at\" IS NULL) = (\"terms_review_tasks\".\"closed_by\" IS NULL) AND (\"terms_review_tasks\".\"closed_at\" IS NULL) = (\"terms_review_tasks\".\"note\" IS NULL) AND (\"terms_review_tasks\".\"note\" IS NULL OR length(\"terms_review_tasks\".\"note\") between 1 and 500)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.usage_ledger": {

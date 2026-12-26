@@ -10,7 +10,19 @@
  */
 import { z } from 'zod';
 import { Id, strict } from './common';
-import { defineContract, ORG_ROLES, type AuthPolicy, type OrgRole } from './route';
+import {
+  defineContract,
+  ORG_ROLES,
+  type AuthPolicy,
+  type OrgRole,
+  type RouteContract,
+} from './route';
+
+/** For apps/employer, which imports only this module of the contracts (D11). */
+export { WORKOS_AUTHORIZE_URL } from './workos';
+export type { OrgRole, RouteContract };
+/** What a contract's response parses to. */
+export type ResponseOf<C extends RouteContract> = z.infer<C['response']>;
 
 /** Paths of the employer process reachable without a session (sign-in and its callback). */
 export const EMPLOYER_PUBLIC_PATHS = ['/v1/employer/auth/*', '/healthz', '/readyz'] as const;

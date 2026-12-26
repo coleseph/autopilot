@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  commitOverride,
   deploy,
   DeployError,
   ImagesSchema,
@@ -40,10 +41,13 @@ interface Script {
   lastGood?: Images | Omit<Images, 'runner'> | 'error';
   migrateExit?: number;
   servicesFail?: boolean;
+  /** Exit code of the second migrate run (the one that clears the deployed commit). */
+  clearExit?: number;
 }
 
 function fake(script: Script): { exec: Exec; calls: string[] } {
   const calls: string[] = [];
+  let described = 0;
   const exec: Exec = (cmd, args) => {
     const line = [cmd, ...args].join(' ');
     calls.push(line);
@@ -76,10 +80,11 @@ function fake(script: Script): { exec: Exec; calls: string[] } {
     if (line.includes('ecs run-task'))
       return ok(JSON.stringify({ tasks: [{ taskArn: TASK }], failures: [] }));
     if (line.includes('tasks-stopped')) return ok();
-    if (line.includes('describe-tasks'))
-      return ok(
-        JSON.stringify({ tasks: [{ containers: [{ exitCode: script.migrateExit ?? 0 }] }] }),
-      );
+    if (line.includes('describe-tasks')) {
+      described += 1;
+      const exitCode = described > 1 ? (script.clearExit ?? 0) : (script.migrateExit ?? 0);
+      return ok(JSON.stringify({ tasks: [{ containers: [{ exitCode }] }] }));
+    }
     if (line.includes('get-log-events'))
       return ok(JSON.stringify({ events: [{ message: 'applied 0057_t702_login_roles' }] }));
     if (
@@ -111,7 +116,55 @@ function input(f: ReturnType<typeof fake>, extra: Partial<DeployInput> = {}): De
 
 const idx = (calls: string[], needle: string): number => calls.findIndex((c) => c.includes(needle));
 
+/** Two migrate runs: the first records the commit, the second (after the last services deploy) has no override. */
+function expectClearedAfterRollback(calls: string[], servicesDeploys: number): void {
+  const runs = calls.flatMap((c, i) => (c.includes('ecs run-task') ? [i] : []));
+  expect(runs).toHaveLength(2);
+  expect(calls[runs[0] ?? -1]).toContain('DEPLOY_COMMIT_SHA');
+  expect(calls[runs[1] ?? -1]).not.toContain('--overrides');
+  const services = calls.flatMap((c, i) =>
+    c.includes('cdk deploy Autopilot-dev-services') ? [i] : [],
+  );
+  expect(services).toHaveLength(servicesDeploys);
+  expect(runs[1] ?? -1).toBeGreaterThan(services.at(-1) ?? Infinity);
+  expect(idx(calls, 'ssm put-parameter')).toBe(-1);
+}
+
 describe('deploy', () => {
+  it('T-959: passes the full commit to the migrate task, and nothing for a short one', async () => {
+    const f = fake({ lastGood: OLD });
+    await deploy(input(f));
+    const run = f.calls.find((c) => c.includes('ecs run-task')) ?? '';
+    expect(run).toContain(
+      '"name":"DEPLOY_COMMIT_SHA","value":"0123456789abcdef0123456789abcdef01234567"',
+    );
+    expect(run).toContain('"containerOverrides":[{"name":"migrate"');
+    expect(commitOverride('0123456')).toEqual([]);
+    expect(commitOverride('0123456789ABCDEF0123456789abcdef01234567')).toEqual([]);
+  });
+
+  it('T-959: clears the deployed commit after the smoke rollback, with a second run and no override', async () => {
+    const f = fake({ lastGood: OLD });
+    await expect(
+      deploy(input(f, { smokeFn: () => Promise.resolve({ ok: false, attempts: 3, checks: [] }) })),
+    ).rejects.toThrow(/rolled back to abcdef1; deployed commit cleared/);
+    expectClearedAfterRollback(f.calls, 2);
+  });
+
+  it('T-959: clears the deployed commit after CloudFormation rolls the services back', async () => {
+    const f = fake({ lastGood: OLD, servicesFail: true });
+    await expect(deploy(input(f))).rejects.toThrow(
+      /rolled back by CloudFormation\); deployed commit cleared/,
+    );
+    expectClearedAfterRollback(f.calls, 1);
+  });
+
+  it('T-959: says so when clearing the deployed commit fails too', async () => {
+    const f = fake({ lastGood: OLD, servicesFail: true, clearExit: 1 });
+    await expect(deploy(input(f))).rejects.toThrow(/ALSO FAILED[\s\S]*still names 0123456/);
+    expect(idx(f.calls, 'ssm put-parameter')).toBe(-1);
+  });
+
   it('runs platform, migrate, services, smoke, then records the last good release in that order', async () => {
     const f = fake({ lastGood: OLD });
     await deploy(input(f));
