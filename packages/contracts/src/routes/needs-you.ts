@@ -61,11 +61,18 @@ export const needsYouResolve = defineContract({
     text: z.string().trim().min(1).max(4000).optional(),
     /** `answer` only: also save to the answer bank (else use once, for this application only). */
     save: z.boolean().optional(),
+    /**
+     * T-956: with `save`, a long answer to a plain question is used at every employer, not only
+     * this one. Short and closed answers already are.
+     */
+    reuseEverywhere: z.boolean().optional(),
   }).superRefine((b, ctx) => {
     if (b.action === 'answer' && b.text === undefined)
       ctx.addIssue({ code: 'custom', path: ['text'], message: 'An answer needs text' });
     if (b.action !== 'answer' && (b.text !== undefined || b.save !== undefined))
       ctx.addIssue({ code: 'custom', path: ['action'], message: 'Only an answer takes text' });
+    if (b.reuseEverywhere !== undefined && b.save !== true)
+      ctx.addIssue({ code: 'custom', path: ['reuseEverywhere'], message: 'Only a saved answer' });
   }),
   response: z.object({
     itemId: Id,

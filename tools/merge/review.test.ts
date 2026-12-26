@@ -89,6 +89,21 @@ describe('approvalFor', () => {
     const plain = 'Watchdog Opus review: APPROVED at 92f5169e';
     expect(approvalFor(all(OK, no, plain), same, true).ok).toBe(false);
   });
+  it('names a head approval that lacks the test-changes line, not an edit', () => {
+    // #787: the newest approval named the head but left the line out; older ones had it.
+    const old = 'Watchdog Opus review: APPROVED at aaaa1111\n\nTest changes: approved';
+    const head = 'Watchdog Opus re-review: APPROVED at 1e875083';
+    const sameAsHead = (s: string): boolean => s === '1e875083';
+    expect(approvalFor(all(old, head), sameAsHead, true)).toEqual({
+      ok: false,
+      why: 'the watchdog approval at 1e875083 has no "Test changes: approved" line',
+    });
+    // When no approval covers the head, it is still an edit.
+    expect(approvalFor(all(old), sameAsHead, true)).toEqual({
+      ok: false,
+      why: 'the change was edited after the watchdog approval',
+    });
+  });
   it('counts only the owner', () => {
     expect(verdictsIn([at(OK, 1, 'NONE'), at(OK, 2, 'CONTRIBUTOR')])).toEqual([]);
   });

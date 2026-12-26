@@ -75,6 +75,8 @@ export {
   type SavedQuestionAnswer,
 } from './question-answers.js';
 export {
+  AskedFieldSchema,
+  askedFieldOf,
   confirmedMappings,
   confirmMapping,
   keyOf,

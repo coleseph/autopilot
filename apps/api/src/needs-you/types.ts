@@ -7,6 +7,7 @@ export interface ResolveBody {
   readonly action: NeedsYouAction;
   readonly text?: string | undefined;
   readonly save?: boolean | undefined;
+  readonly reuseEverywhere?: boolean | undefined;
 }
 
 export interface ResolveView {

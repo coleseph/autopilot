@@ -76,6 +76,9 @@ jobs:
       - name: Generate the native project (e2e variant, never committed)
         working-directory: apps/mobile
         run: pnpm exec expo prebuild --platform android --no-install
+      - name: Resolve Gradle plugins and dependencies (retried; the build runs once)
+        working-directory: apps/mobile/android
+        run: bash "$GITHUB_WORKSPACE/tools/ci/gradle-warm.sh"
       # A debug APK loads its JavaScript from a Metro server, which the emulator job does not run, so
       # the flows use the release variant (JavaScript bundled in, signed with the template's debug key).
       - name: Release APK (e2e variant, JavaScript bundled in)
