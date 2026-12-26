@@ -212,7 +212,9 @@ export function createFillController(deps: FillDeps) {
   /**
    * One tab record changes one message at a time. Each handler reads the record and writes it
    * back, so two at once would lose one write: a submit seen while the fill result was on its way
-   * (T-814, system journey step 6). A failed step does not hold up the next.
+   * (T-814, system journey step 6). A failed step does not hold up the next. A slow step holds the
+   * ones after it: a submit seen while `plan()` still waits on the API is recorded once the plan
+   * is in, in order. `file.request` writes no record and stays outside the queue.
    */
   const queues = new Map<string, Promise<unknown>>();
   const serial = <T>(key: string, step: () => Promise<T>): Promise<T> => {
