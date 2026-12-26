@@ -128,6 +128,8 @@ export const METRIC_EVENTS = {
   auditExportFailed: 'audit.export.failed',
   /** CO-20: per stream, the number of UTC days on which the table holds more audit rows than were exported. */
   auditExportGap: 'audit.export.gap',
+  /** T-959 D9: the health monitor closed automatic sending on one hiring system and route (`route`). */
+  sendRouteClosed: 'send.route_closed',
 } as const;
 
 /** CO-20: alarm when the audit export is this many seconds past its 15 minute window (3 runs missed). */

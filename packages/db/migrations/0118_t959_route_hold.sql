@@ -115,3 +115,72 @@ BEGIN
   END IF;
   RETURN v_decision;
 END $$;
+--> statement-breakpoint
+-- 3. Closing the runner route queues one 'send_route.closed' outbox row per user with a queued
+--    automatic send on that system, in the close's own transaction (design D9). The worker step
+--    moves those applications to one click through the state machine and sends the notice. Only
+--    the applications' user, system and state are read, only while app.send_health is on, and the
+--    gate inserts that topic only. The extension route's queue is T-957's (auto_attempts.channel).
+GRANT SELECT ("state") ON "applications" TO autopilot_migrator;--> statement-breakpoint
+GRANT INSERT ("user_id", "topic", "payload", "idempotency_key", "status") ON "outbox" TO autopilot_migrator;--> statement-breakpoint
+-- ON CONFLICT checks the row against SELECT policies too: only this topic, only with the gate on.
+CREATE POLICY "outbox_send_route_closed" ON "outbox" FOR SELECT TO autopilot_migrator
+  USING (current_setting('app.send_health', true) = 'on' AND "topic" = 'send_route.closed');--> statement-breakpoint
+CREATE POLICY "outbox_send_route_closed_insert" ON "outbox" FOR INSERT TO autopilot_migrator
+  WITH CHECK (current_setting('app.send_health', true) = 'on'
+              AND "topic" = 'send_route.closed' AND "status" = 'pending');--> statement-breakpoint
+CREATE OR REPLACE FUNCTION app_close_send_route(p_ats text, p_route text, p_reason text, p_actor text, p_trace text)
+  RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
+  SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
+AS $$
+DECLARE
+  v_was text;
+  v_closed timestamptz;
+  v_parent text;
+BEGIN
+  PERFORM app_send_check_ats_route(p_ats, p_route);
+  IF p_reason IS NULL OR p_reason NOT IN ('confirmations_dropped', 'submit_without_intent', 'duplicate_send', 'check_mishandled', 'operator') THEN
+    RAISE EXCEPTION 'unknown close reason' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  IF p_actor IS NULL OR p_actor !~ '^(system:send_pilot|support:[0-9a-f-]{36})$' THEN
+    RAISE EXCEPTION 'invalid actor' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  IF p_trace IS NULL OR p_trace !~ '^[A-Za-z0-9:._-]{1,128}$' THEN
+    RAISE EXCEPTION 'invalid trace id' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  SELECT "audience" INTO v_was FROM "send_routes" WHERE "ats" = p_ats AND "route" = p_route FOR UPDATE;
+  UPDATE "send_routes"
+     SET "audience" = 'nobody', "passive_checks" = false, "closed_reason" = p_reason,
+         "closed_at" = clock_timestamp(), "changed_at" = now(), "changed_by" = p_actor, "trace_id" = p_trace
+   WHERE "ats" = p_ats AND "route" = p_route
+  RETURNING "closed_at" INTO v_closed;
+  INSERT INTO "audit_events" ("user_id", "actor", "action", "target_type", "target_id", "reason", "trace_id")
+    VALUES (NULL, p_actor, 'send_route.closed', 'send_route', p_ats || ':' || p_route || '=nobody', p_reason, p_trace);
+  IF p_route = 'runner' AND v_was IS DISTINCT FROM 'nobody' THEN
+    -- The step joins this trace when the id is a W3C one; the span id is derived, never random.
+    IF p_trace ~ '^[0-9a-f]{32}$' THEN
+      v_parent := '00-' || p_trace || '-' || substr(md5(p_trace || p_ats), 1, 16) || '-01';
+    END IF;
+    PERFORM set_config('app.send_health', 'on', true);
+    INSERT INTO "outbox" ("user_id", "topic", "payload", "idempotency_key", "status")
+      SELECT q."user_id", 'send_route.closed',
+             jsonb_strip_nulls(jsonb_build_object(
+               'userId', q."user_id", 'ats', p_ats,
+               'trace', CASE WHEN v_parent IS NOT NULL THEN jsonb_build_object('traceparent', v_parent) END)),
+             'send_route.closed:' || p_ats || ':' || q."user_id"::text || ':' || to_char(v_closed AT TIME ZONE 'UTC', 'YYYYMMDD"T"HH24MISS.US'),
+             'pending'
+        FROM (SELECT DISTINCT a."user_id" FROM "applications" a
+               WHERE a."ats" = p_ats AND a."state" = 'auto_ready') q
+      ON CONFLICT ("idempotency_key") DO NOTHING;
+    PERFORM set_config('app.send_health', '', true);
+  END IF;
+END $$;

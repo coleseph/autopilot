@@ -40,6 +40,7 @@ const ALLOWED = new Set([
   'packages/db/src/__tests__/route-health-world.ts',
   'apps/workers/src/send/route-health.ts',
   'apps/workers/src/send/route-health.int.test.ts',
+  'apps/workers/src/send/route-closed.int.test.ts',
 ]);
 
 const SKIP_DIRS = new Set([

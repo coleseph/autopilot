@@ -20,6 +20,7 @@ import {
   type SendRoute,
 } from '@autopilot/db';
 import { currentOrigin, type Logger } from '@autopilot/observability';
+import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 
 export interface RouteHealthDeps {
   readonly data: DataAccess;
@@ -70,7 +71,11 @@ export async function runRouteHealth(deps: RouteHealthDeps): Promise<RouteHealth
         const outcome = await oneRoute(deps, ats, route, asOf);
         summary[key] = outcome;
         const fields = { event: 'send.route_health', route: key, outcome };
-        if (outcome === 'close') deps.log.warn('send route closed by the health monitor', fields);
+        if (outcome === 'close')
+          deps.log.warn('send route closed by the health monitor', {
+            ...fields,
+            event: METRIC_EVENTS.sendRouteClosed,
+          });
         else deps.log.info('send route health recorded', fields);
       } catch (err) {
         summary[key] = 'failed';

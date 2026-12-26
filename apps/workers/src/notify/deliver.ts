@@ -36,6 +36,7 @@ import {
   exportReadyContent,
   needsYouContent,
   newPhoneContent,
+  sendRoutePausedContent,
   newSignInContent,
   newSignInSummaryContent,
   NOTIFY_STATES,
@@ -499,6 +500,15 @@ export function notifyHandlers(deps: NotifyDeps): OutboxHandlers {
         p.userId,
         message.idempotencyKey,
         newSignInContent(p.browser, p.os, p.others),
+      );
+    },
+    'notify.send_route_paused': (message: OutboxMessage<'notify.send_route_paused'>) => {
+      const p: OutboxPayload<'notify.send_route_paused'> = message.payload;
+      return deliverNotification(
+        deps,
+        p.userId,
+        message.idempotencyKey,
+        sendRoutePausedContent(p.ats, p.count),
       );
     },
     'notify.new_phone': (message: OutboxMessage<'notify.new_phone'>) =>
