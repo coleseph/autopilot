@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { QueryClient } from '../data/client';
+import { runBeforeSignOut } from '../notifications/sign-out-hook';
 import type { SessionView } from '../session/machine';
 
 /** What the shell needs from the session core (T-910): its view, and a way out. */
@@ -69,6 +70,8 @@ export function SessionBinding({
       view,
       signIn: session.signIn === undefined ? null : () => session.signIn?.() ?? Promise.resolve(),
       signOut: async () => {
+        // While the bearer token still works: the phone's push token is removed (T-935 D3).
+        await runBeforeSignOut();
         await session.signOut();
         client.clear();
         endRef.current?.();

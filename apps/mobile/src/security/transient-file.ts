@@ -58,6 +58,13 @@ export interface TransientHandle {
    * 15-minute sweep is the real bound.
    */
   share(mime: string): Promise<void>;
+  /**
+   * iOS only: the document picker in export mode copies this file to where the person picks, and
+   * resolves when the picker closes, after which the file is deleted as usual (T-932): true when
+   * a place was picked, false when cancelled. Android never needs it: its export writes to the
+   * picked document directly (saf-export.ts).
+   */
+  exportTo(): Promise<boolean>;
 }
 
 /** Thrown when the file could not be deleted after its work: the screen must say so. */
@@ -140,6 +147,13 @@ export async function withTransientFile<T>(
     async share(mime) {
       await requireNative(deps).share(handle.uri, mime);
       if (deps.platform === 'android') entry.held = true;
+    },
+    async exportTo() {
+      const native = requireNative(deps);
+      if (deps.platform !== 'ios' || native.exportFile === undefined) {
+        throw new Error('Not available here.');
+      }
+      return native.exportFile(handle.uri);
     },
   };
   let result: { value: T } | { error: unknown };

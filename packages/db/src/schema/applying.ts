@@ -8,8 +8,11 @@ import {
   integer,
   jsonb,
   pgTable,
+  foreignKey,
+  smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -111,6 +114,8 @@ export const applicationEvents = pgTable(
     traceId: text('trace_id'), // S1
     /** T-708: the request's client key on approve, skip and revise; unique per application. */
     clientKey: uuid('client_key'), // S1
+    /** T-955 D2: the send approval that covered this send; set only on start_submit for a covered send. */
+    approvalId: uuid('approval_id'), // S1
     ...timestamps(),
   },
   (t) => [
@@ -339,5 +344,89 @@ export const autoAttempts = pgTable(
       'auto_attempts_intent_ck',
       sql`${t.state} <> 'submit_intent' OR ${t.submitIntentAt} is not null`,
     ),
+  ],
+);
+
+/**
+ * send_approvals (user, T-955 D1). Retention: with the account. The CURRENT send approval only; each
+ * grant, widening, narrowing and withdrawal is an audit event. `approvalId` changes on each grant and
+ * widening and rides on the send it authorises. No delete grant: withdrawal is an update. A guard
+ * trigger lets a withdrawn row become active only with a new approval id (D2).
+ */
+export const sendApprovals = pgTable(
+  'send_approvals',
+  {
+    id: pk(), // S0
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    approvalId: uuid('approval_id').notNull(), // S1
+    status: text('status').notNull(), // S1
+    textVersion: smallint('text_version').notNull(), // S0
+    dailyLimit: smallint('daily_limit').notNull(), // S1
+    minFit: smallint('min_fit').notNull(), // S1
+    excludedCompanyIds: uuid('excluded_company_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'`), // S1
+    answerGroups: text('answer_groups')
+      .array()
+      .notNull()
+      .default(sql`'{}'`), // S1
+    grantedAt: timestamp('granted_at', TZ).notNull(), // S1
+    changedAt: timestamp('changed_at', TZ).notNull(), // S1
+    withdrawnAt: timestamp('withdrawn_at', TZ), // S1
+    grantedClient: text('granted_client').notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    unique('send_approvals_user_key').on(t.userId),
+    check('send_approvals_status_ck', sql`${t.status} in ('active', 'withdrawn')`),
+    check('send_approvals_text_version_ck', sql`${t.textVersion} >= 1`),
+    check('send_approvals_daily_limit_ck', sql`${t.dailyLimit} between 1 and 20`),
+    check('send_approvals_min_fit_ck', sql`${t.minFit} between 0 and 100`),
+    check(
+      'send_approvals_groups_ck',
+      sql`${t.answerGroups} <@ ARRAY['contact', 'history', 'eligibility', 'self_id', 'consents']::text[]`,
+    ),
+    check('send_approvals_client_ck', sql`${t.grantedClient} in ('web', 'ios', 'android')`),
+    check(
+      'send_approvals_withdrawn_ck',
+      sql`(${t.status} = 'withdrawn') = (${t.withdrawnAt} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * send_approval_profiles (user, T-955 condition 5). Retention: with the approval. The profiles one
+ * approval covers; the composite FK to profiles(id, user_id) means only the user's own profiles can be
+ * covered, and a deleted profile drops out.
+ */
+export const sendApprovalProfiles = pgTable(
+  'send_approval_profiles',
+  {
+    id: pk(), // S0
+    userId: uuid('user_id').notNull(), // S1
+    profileId: uuid('profile_id').notNull(), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    unique('send_approval_profiles_key').on(t.userId, t.profileId),
+    foreignKey({
+      name: 'send_approval_profiles_approval_fk',
+      columns: [t.userId],
+      foreignColumns: [sendApprovals.userId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'send_approval_profiles_user_fk',
+      columns: [t.userId],
+      foreignColumns: [users.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'send_approval_profiles_profile_fk',
+      columns: [t.profileId, t.userId],
+      foreignColumns: [profiles.id, profiles.userId],
+    }).onDelete('cascade'),
+    index('send_approval_profiles_profile_idx').on(t.profileId, t.userId),
   ],
 );

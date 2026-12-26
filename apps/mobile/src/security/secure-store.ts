@@ -15,6 +15,8 @@ export const STORE_KEYS = {
   /** Says a session is stored, so the reinstall check never reads the token (T-910 section 7). */
   present: 'ap.session.present.v1',
   appLock: 'ap.app_lock.v1',
+  /** Says the system notification prompt was shown once (T-935 D1); the one other flag. */
+  pushAsked: 'ap.push_asked.v1',
 } as const;
 type StoreKey = (typeof STORE_KEYS)[keyof typeof STORE_KEYS];
 const KNOWN: ReadonlySet<string> = new Set(Object.values(STORE_KEYS));
@@ -96,6 +98,12 @@ export function createSecureStore(backend: SecureStoreBackend = SecureStore) {
     },
     async setAppLock(on: boolean): Promise<void> {
       await (on ? set(STORE_KEYS.appLock, '1') : del(STORE_KEYS.appLock));
+    },
+    async pushAsked(): Promise<boolean> {
+      return (await get(STORE_KEYS.pushAsked)) === '1';
+    },
+    async markPushAsked(): Promise<void> {
+      await set(STORE_KEYS.pushAsked, '1');
     },
   };
 }

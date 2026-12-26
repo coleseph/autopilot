@@ -72,6 +72,32 @@ export const fixtures: Record<string, RouteFixture> = {
   'aiConsent.get': {},
   'aiConsent.put': { body: { answer: 'granted', version: 1, client: 'web' } },
   'aiConsent.withdraw': {},
+  'sendApproval.get': {},
+  'sendApproval.grant': {
+    body: {
+      version: 1,
+      scope: {
+        profileIds: [R1],
+        dailyLimit: 5,
+        minFit: 70,
+        excludedCompanyIds: [],
+        answerGroups: ['contact'],
+      },
+      client: 'web',
+    },
+  },
+  'sendApproval.narrow': {
+    body: {
+      scope: {
+        profileIds: [R1],
+        dailyLimit: 4,
+        minFit: 70,
+        excludedCompanyIds: [],
+        answerGroups: ['contact'],
+      },
+    },
+  },
+  'sendApproval.withdraw': {},
   'preferences.get': { params: P },
   'preferences.put': { params: P, body: { compFloor: 100000 } },
   'privacy.requestDeletion': { body: { confirm: 'DELETE' } },

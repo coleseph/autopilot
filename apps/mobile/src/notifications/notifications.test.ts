@@ -1,17 +1,11 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
+import { NOTIFICATION_KINDS } from '@autopilot/contracts';
 import { badgeCount, needsRegister } from './badge';
-import { KIND_INFO, PUSH_KINDS, routeForPush } from './kinds';
+import { KIND_INFO, routeForPush } from './kinds';
 import { planPermission } from './permission';
 
 describe('notifications on the phone (T-935)', () => {
   it('T-935 part 1: every kind the server sends has a tap target that opens a screen', () => {
-    const file = path.resolve(__dirname, '../../../workers/src/notify/kinds.ts');
-    const text = readFileSync(file, 'utf8');
-    const block = /export const KINDS = \[([^\]]*)\]/u.exec(text)?.[1] ?? '';
-    const server = [...block.matchAll(/'([a-z_]+)'/gu)].map((m) => m[1]);
-    expect(server.sort()).toEqual([...PUSH_KINDS].sort());
-    for (const kind of PUSH_KINDS) {
+    for (const kind of NOTIFICATION_KINDS) {
       expect(routeForPush({ kind, nid: 'x' })).toMatch(/^\/[a-z/]+$/u);
     }
     expect(routeForPush({ kind: 'needs_you' })).toBe('/today');
@@ -25,7 +19,7 @@ describe('notifications on the phone (T-935)', () => {
   });
 
   it('T-935 AC 2: lock-screen text never names a job, company or person', () => {
-    for (const kind of PUSH_KINDS) {
+    for (const kind of NOTIFICATION_KINDS) {
       const { title, body } = KIND_INFO[kind];
       expect(`${title} ${body}`).not.toMatch(/\{|\$|%s|company|job title|recruiter/iu);
       expect(title.length).toBeGreaterThan(0);

@@ -12,6 +12,8 @@ import {
   MOBILE_SENSITIVE_SCREENS,
   MOBILE_TEXT_INPUT_PATH,
   mobileImportPatterns,
+  MOBILE_NO_WEBVIEW_PATTERN,
+  MOBILE_NO_WEBVIEW_SYNTAX,
 } from './tools/eslint/mobile-security-rules.mjs';
 
 const MODEL_SDKS = {
@@ -65,6 +67,7 @@ export default defineConfig(
       'apps/mobile/e2e/scripts/**',
       'packages/observability/src/classification.generated.ts',
       'packages/contracts/src/ai-consent.generated.ts',
+      'packages/contracts/src/send-approval.generated.ts',
       '**/cdk.out/**',
       '**/.next/**',
       'apps/web/next-env.d.ts',
@@ -266,8 +269,11 @@ export default defineConfig(
     // The wrappers themselves, and their tests, which stand in for the native modules.
     files: ['apps/mobile/src/security/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [MODEL_SDKS, NO_APPS, RAW_DB, WEB_STUBS] }],
-      'no-restricted-syntax': ['error', TENANT_GUC],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [MODEL_SDKS, NO_APPS, RAW_DB, WEB_STUBS, MOBILE_NO_WEBVIEW_PATTERN] },
+      ],
+      'no-restricted-syntax': ['error', TENANT_GUC, ...MOBILE_NO_WEBVIEW_SYNTAX],
     },
   },
   {
