@@ -39,6 +39,7 @@
     "@aws-sdk/client-sqs": "^3.1196.0",
     "@dbos-inc/dbos-sdk": "5.9.0",
     "drizzle-orm": "0.45.4",
+    "parse5": "^8.1.1",
     "pdfjs-dist": "6.5.438",
     "web-push": "4.0.0",
     "zod": "^4.6.7"

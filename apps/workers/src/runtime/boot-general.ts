@@ -23,6 +23,7 @@ import {
 } from '@autopilot/kv';
 import { DEFAULT_LIMITS, type Gateway } from '@autopilot/llm-gateway';
 import { boardConnectors, crawlerUserAgent } from '@autopilot/sources';
+import { createTermsFetcher } from '../terms-watch/fetcher.js';
 import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createAwsTranscribeAdapter } from '@autopilot/speech';
 import { LambdaClient } from '@aws-sdk/client-lambda';
@@ -252,6 +253,23 @@ function connectCrawlStore(ctx: WorkerCtx) {
       region: cfg.AWS_REGION ?? '',
     }),
   });
+}
+
+/**
+ * T-953: the weekly terms watcher. Its fetcher names a contact page on our domain like the
+ * crawler's, so a plain-http dev origin has none and the job is left off there.
+ */
+function termsWatchWiring(ctx: WorkerCtx): Pick<WorkerWiring, 'termsWatch'> {
+  if (new URL(ctx.cfg.WEB_ORIGIN).protocol !== 'https:') {
+    ctx.disabled.push('terms.watch');
+    return {};
+  }
+  return {
+    termsWatch: {
+      fetcher: createTermsFetcher({ userAgent: crawlerUserAgent(ctx.cfg.WEB_ORIGIN) }),
+      log: ctx.log,
+    },
+  };
 }
 
 /**
@@ -527,6 +545,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     ...(discovery ? { discovery } : {}),
     closedJobSweep: true,
     intentSeed: true,
+    ...termsWatchWiring(ctx),
     enrich: {
       data,
       gateway,

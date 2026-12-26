@@ -9,7 +9,7 @@ import { filesScanHandler, type FilesScanInput } from '../files/workflow.js';
 import type { z } from 'zod';
 import type { DataAccess } from '@autopilot/db';
 import type { GmailWorker } from '@autopilot/inbox';
-import type { ConnectorRegistry, DiscoveryRuntime } from '@autopilot/sources';
+import type { ConnectorRegistry, DiscoveryRuntime, Fetcher } from '@autopilot/sources';
 import { autoAttemptHandler, type AutoAttemptInput } from '../auto-runner/index.js';
 import { agentRunHandler, type AgentRunInput } from '../agents/workflow.js';
 import { prepareAnswersHandler, type PrepareAnswersInput } from '../answers/workflow.js';
@@ -60,7 +60,9 @@ import {
   type ExportDownloadCleanupInput,
 } from '../privacy/index.js';
 import { runClosedJobSweep, runDiscovery, type BoardStoreOptions } from '../discovery/index.js';
+import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
+import { runTermsWatch } from '../terms-watch/run.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
   practiceHandler,
@@ -101,6 +103,21 @@ export const UNCONSUMED_TOPICS: Readonly<Partial<Record<OutboxTopic, string>>> =
 type Def<I> = WorkflowDefinition<I>;
 
 /** What a worker process has. Anything left out leaves its topics unhandled in that process. */
+/** T-953: the weekly terms watcher, when wired. */
+function termsWatchJob(
+  w: Pick<WorkerWiring, 'data' | 'termsWatch'>,
+): Record<string, { run: (signal: AbortSignal) => Promise<void> }> {
+  const tw = w.termsWatch;
+  if (tw === undefined) return {};
+  return {
+    'terms.watch': {
+      run: async (signal) => {
+        await runTermsWatch({ data: w.data, fetcher: tw.fetcher, log: tw.log, signal });
+      },
+    },
+  };
+}
+
 export interface WorkerWiring {
   readonly data: DataAccess;
   /**
@@ -137,6 +154,11 @@ export interface WorkerWiring {
   readonly closedJobSweep?: boolean;
   /** T-728: seeds the Question Intent Library (general role). */
   readonly intentSeed?: boolean;
+  /** T-953: the weekly terms watcher (general role). The fetcher reaches the register's terms hosts only. */
+  readonly termsWatch?: {
+    readonly fetcher: Fetcher;
+    readonly log: Pick<Logger, 'info' | 'warn'>;
+  };
   /** Receives the ids of applications the closed-job sweep skipped (a persistent skip is a bug). */
   readonly onClosedJobSkipped?: (applicationIds: readonly string[]) => void;
   /**
@@ -361,6 +383,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           },
         }
       : {}),
+    ...termsWatchJob(w),
     ...(filesSweep
       ? {
           'privacy.files_sweep': {
