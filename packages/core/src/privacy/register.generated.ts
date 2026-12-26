@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '780482eb501a89266be9ecd73a206677b39aa55f05ff115f773e812508114575';
+export const REGISTER_HASH = '3f2f48409790709691b5d553ad0b56fd31459b725c1f526bb4ae768614e72151';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1332,6 +1332,105 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'fact_ids',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'field_mapping_confirmations',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'intent_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'question_answers',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'family',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'value',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'company_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'reuse_everywhere',
         cls: 'S1',
         flags: '',
       },
@@ -2982,6 +3081,11 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'approval_inputs',
         cls: 'S1',
         flags: 'H',
+      },
+      {
+        name: 'send_after',
+        cls: 'S1',
+        flags: '',
       },
       {
         name: 'created_at',
