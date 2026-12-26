@@ -76,6 +76,11 @@
     "reason": "T-935 lands in parts (part 1 is the pure logic: kinds, permission plan, badge); the part that proves this criterion names it in a test title and replaces this entry",
     "until": "2026-12-31"
   },
+  "T-953 AC 4": {
+    "kind": "later-part",
+    "reason": "T-953 part 2d builds the 14-day open-task alarm and a database-side host check on the watcher's writers (watchdog ruling on #797); parts 2b and 2c test the task and the admin view, and this entry goes when 2d lands",
+    "until": "2026-12-31"
+  },
   "T-928 AC 4": {
     "kind": "later-part",
     "reason": "T-928 is built in three parts (part 1 is the pure recorder machine); the part that builds the typed fallback on the practice screen names this criterion in a test title and removes this entry",
