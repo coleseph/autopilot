@@ -34,9 +34,11 @@ export const DEFINER_GATES = [
   'app.posting_clear',
   'app.push_token_claim',
   // T-965: the employer identity. Every candidate definer pins both, so none of them can see an
-  // employer row through the migrator policies of migration 0101.
+  // employer row through the migrator policies of migration 0102.
   'app.employer_user_id',
   'app.employer_org_id',
+  // T-965 part 2b: opens employer_users to employer_sign_in only; every other definer pins it.
+  'app.employer_sign_in',
   // T-959: opens the pilot run recorder's reads of attempts and email events.
   'app.send_pilot',
 ] as const;
@@ -54,7 +56,8 @@ export const CANDIDATE_GUCS = [
 ] as const;
 
 const EMPLOYER_GUCS: readonly string[] = ['app.employer_user_id', 'app.employer_org_id'];
-const isEmployerFunction = (fn: string) => /^(employer_|app_current_employer_org\()/.test(fn);
+const isEmployerFunction = (fn: string) =>
+  /^(employer_|app_current_employer_(org|role)\()/.test(fn);
 
 /**
  * Functions that own a gate set it on purpose and so cannot pin it: the support functions (T-512)
@@ -66,6 +69,7 @@ const SUPPORT_GATES: readonly string[] = [
   'app.support_check',
 ];
 export function gatesOwnedBy(fn: string): readonly string[] {
+  if (fn.startsWith('employer_sign_in(')) return [...EMPLOYER_GUCS, 'app.employer_sign_in'];
   if (isEmployerFunction(fn)) return EMPLOYER_GUCS;
   return /^(support_|app_support_authorize\()/.test(fn) ? SUPPORT_GATES : [];
 }
@@ -121,12 +125,14 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
     const employer = res.rows.filter((r) => isEmployerFunction(r.fn));
     expect(employer.map((r) => r.fn).sort()).toEqual([
       'app_current_employer_org()',
+      'app_current_employer_role()',
       'employer_accept_invitation(bytea,text)',
       'employer_create_org(text,text)',
       'employer_membership_role(uuid)',
       'employer_orgs_of()',
       'employer_read_shared(text,uuid,text)',
       'employer_record_audit(text,text,text,text)',
+      'employer_sign_in(text,text,text,text)',
     ]);
     const missing = employer.flatMap((r) =>
       CANDIDATE_GUCS.filter((g) => !(r.config ?? []).includes(`${g}=`)).map((g) => `${r.fn}: ${g}`),

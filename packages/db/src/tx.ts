@@ -412,3 +412,33 @@ export async function withEmployerTx<T>(
     ),
   );
 }
+
+export interface EmployerSignInInput {
+  /** The employer WorkOS client's user id (D3); never a candidate provider's. */
+  readonly providerSub: string;
+  /** The provider's verified email. The caller refuses an unverified one before calling. */
+  readonly email: string;
+  readonly displayName: string | null;
+  readonly traceId: string;
+}
+
+/**
+ * Signs an employer in (T-965 part 2b): creates or refreshes their employer_users row through the
+ * employer_sign_in definer, as autopilot_employer with no employer setting yet, and audits it.
+ * The id, or null for a disabled account. Its own transaction, never inside another one.
+ */
+export async function employerSignIn(
+  db: Database,
+  input: EmployerSignInInput,
+): Promise<string | null> {
+  assertNotNested();
+  return committed(() =>
+    db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('role', 'autopilot_employer', true)`);
+      const res = await tx.execute<{ id: string | null }>(
+        sql`SELECT employer_sign_in(${input.providerSub}, ${input.email}, ${input.displayName}, ${input.traceId}) AS id`,
+      );
+      return res.rows[0]?.id ?? null;
+    }),
+  );
+}
