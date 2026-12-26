@@ -8,9 +8,9 @@ import {
   StepUpMethod,
 } from '../auth';
 import { Id, strict } from '../common';
-import { defineContract, withMobile, type Audience } from '../route';
+import { defineContract, withMobile, type CandidateAudience } from '../route';
 
-const WEB = ['web'] as Audience[];
+const WEB = ['web'] as CandidateAudience[];
 // Every signed-in auth route is `externalIo`: its handler calls the identity provider and writes
 // through the auth stores, which open their own transactions. Run inside the route's user
 // transaction they nested and failed (TenantScopeError; T-728 found it at step-up verify).
@@ -268,7 +268,7 @@ export const authMobileRefresh = defineContract({
   rateLimit: 'auth',
 });
 
-const MOBILE = ['mobile'] as Audience[];
+const MOBILE = ['mobile'] as CandidateAudience[];
 
 /**
  * Mobile step-up, step 1 (T-901 section 2.1): the app asks for a single-use ticket bound to its

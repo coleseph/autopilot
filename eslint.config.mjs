@@ -41,11 +41,12 @@ const WEB_STUBS = {
     'Web stubs are picked by Metro for the screens export; never import one by path (T-908).',
 };
 // T-102: tenant settings are set only by packages/db/src/tx.ts, transaction-locally.
+const gucSelector = (names) =>
+  `Literal[value=/app\\.(${names})/], TemplateElement[value.raw=/app\\.(${names})/]`;
 const TENANT_GUC = {
-  selector:
-    'Literal[value=/app\\.(user_id|system_scope)/], TemplateElement[value.raw=/app\\.(user_id|system_scope)/]',
+  selector: gucSelector('user_id|system_scope|employer_[a-z_]+'),
   message:
-    'app.user_id / app.system_scope are set only by withUserTx/withSystemTx in packages/db/src/tx.ts.',
+    'app.user_id / app.system_scope / app.employer_* are set only by withUserTx/withSystemTx/withEmployerTx in packages/db/src/tx.ts.',
 };
 
 export default defineConfig(
@@ -163,6 +164,8 @@ export default defineConfig(
             "CallExpression[callee.object.name='app'][callee.property.name=/^(get|post|put|patch|delete|head|options|all|route)$/]",
           message: 'Register routes with defineRoute (apps/api/src/routing/defineRoute.ts).',
         },
+        // T-965: this block replaced the base rule, so the API had lost the tenant-setting ban.
+        TENANT_GUC,
       ],
     },
   },

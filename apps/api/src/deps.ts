@@ -1,4 +1,4 @@
-import type { Audience } from '@autopilot/contracts';
+import type { CandidateAudience } from '@autopilot/contracts';
 import type { GmailConnectService } from '@autopilot/inbox';
 import type { AuthServices } from './auth/services';
 import type { SetCookie } from './auth/cookies';
@@ -34,7 +34,7 @@ import type { DocumentsService } from './applications/documents-types';
 
 export interface Principal {
   userId: string;
-  audience: Audience;
+  audience: CandidateAudience;
   /** Double-submit CSRF token for web sessions, already verified against the session (T-103). */
   csrfToken?: string;
   /** Seconds since epoch of the last active sign-in, for step-up (T-103). */

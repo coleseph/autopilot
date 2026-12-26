@@ -1,0 +1,5 @@
+{
+  "feature": "Self-identification",
+  "screen": "apps/mobile/src/answers/SelfIdScreen.tsx",
+  "test": "apps/mobile/src/answers/self-id.test.tsx"
+}

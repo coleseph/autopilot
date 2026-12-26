@@ -7,14 +7,36 @@
  * - In prod it allows a live submit only for https targets on the Auto ATS
  *   allowlist, with no challenge on the page, after re-checking the lane
  *   policy at submit time (doc 04 section 6). Fixture targets are refused in prod.
+ * - A page whose only checks are passive (T-954, ADR-0034) is refused like any other
+ *   challenge unless the hiring system's passive-check switch (T-959) says yes for this
+ *   application. The switch is closed by default and a throw counts as closed.
  * - Every decision is logged with its trace id. There is no bypass.
  */
 import { currentDeployment, type Deployment } from './deployment.js';
+import type { ChallengeClass } from '../dom/challenges.js';
 import { consoleGuardLogger, type GuardLogger } from './log.js';
 import { isFixtureHost, matchesDomain, normalizedHost } from './hosts.js';
 
 /** ATS domains the Auto lane may submit to (D-02: Greenhouse, Lever, Ashby). */
 export const AUTO_SUBMIT_DOMAINS: readonly string[] = ['greenhouse.io', 'lever.co', 'ashbyhq.com'];
+
+/** The hiring system a target belongs to, for the per-system passive-check switch. */
+export type HiringSystem = 'greenhouse' | 'lever' | 'ashby' | 'fixture';
+
+const SYSTEM_BY_DOMAIN: Readonly<Record<string, Exclude<HiringSystem, 'fixture'>>> = {
+  'greenhouse.io': 'greenhouse',
+  'lever.co': 'lever',
+  'ashbyhq.com': 'ashby',
+};
+
+/**
+ * True only when the system's T-959 switch lets this application go on past a passive check.
+ * Until T-959 merges nothing passes one, so every check refuses. A throw counts as closed.
+ */
+export type PassiveCheckSwitch = (system: HiringSystem, applicationId: string) => Promise<boolean>;
+
+/** The default switch until T-959 wires the real one: closed for every system. */
+export const PASSIVE_CHECKS_CLOSED: PassiveCheckSwitch = () => Promise.resolve(false);
 
 export interface LaneRecheckResult {
   readonly lane: 'auto' | 'one_tap' | 'manual';
@@ -36,6 +58,11 @@ export interface SubmitRequest {
   readonly targetUrl: string;
   /** True when any challenge detector fired on the page (captcha, email code, login wall). */
   readonly challengePresent: boolean;
+  /**
+   * The most demanding class among the page's checks (T-954). Absent means interactive, so a
+   * caller that does not classify is refused as before. Its presence also counts as a check.
+   */
+  readonly challengeClass?: ChallengeClass;
 }
 
 export type RefusalReason =
@@ -62,6 +89,8 @@ export interface SubmitGateDeps {
   readonly laneRecheck: LaneRecheck;
   /** Required, so no gate can be built that skips the kill switch. */
   readonly autoKilled: AutoKillCheck;
+  /** Per-system passive-check switch (T-959). Defaults to closed for every system. */
+  readonly passiveChecksOpen?: PassiveCheckSwitch;
   /** Defaults to the current process; tests pass an explicit deployment. */
   readonly deployment?: Deployment;
   readonly logger?: GuardLogger;
@@ -88,18 +117,58 @@ export function checkTarget(deployment: Deployment, request: SubmitRequest): Sub
       return refuse('ats_not_allowlisted', host);
     }
   }
-  if (request.challengePresent) return refuse('challenge_present', 'a challenge is on the page');
+  if (hasChallenge(request) && request.challengeClass !== 'passive')
+    return refuse('challenge_present', CHALLENGE_DETAIL);
   return null;
+}
+
+const CHALLENGE_DETAIL = 'a challenge is on the page';
+
+function hasChallenge(request: SubmitRequest): boolean {
+  return request.challengePresent || request.challengeClass !== undefined;
+}
+
+/** The system of an allowlisted or fixture target; null for anything else. */
+export function hiringSystemOf(targetUrl: string): HiringSystem | null {
+  if (isFixtureHost(targetUrl)) return 'fixture';
+  const host = normalizedHost(targetUrl);
+  if (host === null) return null;
+  for (const [domain, system] of Object.entries(SYSTEM_BY_DOMAIN))
+    if (matchesDomain(host, domain)) return system;
+  return null;
+}
+
+/**
+ * Only a passive page reaches here. Same refusal as any other check while the switch is closed.
+ * Exported for its own tests: true only for a known system whose switch returns exactly `true`.
+ */
+export async function passiveCheckAllowed(
+  passiveChecksOpen: PassiveCheckSwitch,
+  request: SubmitRequest,
+): Promise<boolean> {
+  const system = hiringSystemOf(request.targetUrl);
+  if (system === null) return false;
+  try {
+    // Only a real `true` opens it; anything else a switch store might return is closed.
+    const open: unknown = await passiveChecksOpen(system, request.applicationId);
+    return open === true;
+  } catch {
+    return false;
+  }
 }
 
 async function decide(
   deployment: Deployment,
   laneRecheck: LaneRecheck,
   autoKilled: AutoKillCheck,
+  passiveChecksOpen: PassiveCheckSwitch,
   request: SubmitRequest,
 ) {
   const early = checkTarget(deployment, request);
   if (early !== null) return early;
+  // Before the kill switch, so with the switch closed the refusal is exactly the old one.
+  if (hasChallenge(request) && !(await passiveCheckAllowed(passiveChecksOpen, request)))
+    return refuse('challenge_present', CHALLENGE_DETAIL);
   // After the cheap target rules and before the lane re-check: a killed Auto never reaches
   // the lane policy, and an unreadable switch is treated as on.
   try {
@@ -123,14 +192,22 @@ export function createSubmitGate(deps: SubmitGateDeps): SubmitGate {
   const deployment = Object.freeze({ ...(deps.deployment ?? currentDeployment()) });
   const logger = deps.logger ?? consoleGuardLogger;
   const { laneRecheck, autoKilled } = deps;
+  const passiveChecksOpen = deps.passiveChecksOpen ?? PASSIVE_CHECKS_CLOSED;
   return Object.freeze({
     async check(request: SubmitRequest): Promise<SubmitDecision> {
-      const decision = await decide(deployment, laneRecheck, autoKilled, request);
+      const decision = await decide(
+        deployment,
+        laneRecheck,
+        autoKilled,
+        passiveChecksOpen,
+        request,
+      );
       const fields = {
         traceId: request.traceId,
         applicationId: request.applicationId,
         targetHost: normalizedHost(request.targetUrl),
         env: deployment.env,
+        ...(request.challengeClass === undefined ? {} : { challengeClass: request.challengeClass }),
         ...decision,
       };
       if (decision.allowed) logger.info('submit_gate.allowed', fields);
