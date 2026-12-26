@@ -106,6 +106,21 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane queries (real Postgres)'
     expect(after.find((r) => r.lane === 'ats_feed')?.due).toBe(1);
   });
 
+  it('T-950 counts a board that was never checked as due since it was added, without failing the gauge', async () => {
+    // A board with no check and no due time used to make the query subtract from -infinity, which
+    // stopped the gauge loop (and with it every lane) the first time a new board was registered.
+    await add('greenhouse', 'fresh');
+    await tdb.pool.query("UPDATE company_boards SET created_at = $1 WHERE slug = 'fresh'", [
+      minutes(-20),
+    ]);
+    const rows = await sys((tx) => laneBacklog(tx, T0));
+    expect(rows.find((r) => r.lane === 'ats_feed')).toEqual({
+      lane: 'ats_feed',
+      due: 1,
+      oldestDueAgeS: 1200,
+    });
+  });
+
   it('T-950 sends crawl_due when boards are added to the registry', async () => {
     const got: number[] = [];
     const listener = await data.listenCrawlDue?.({ onReady: () => got.push(1) });
