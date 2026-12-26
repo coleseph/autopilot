@@ -23,6 +23,7 @@ export const SENSITIVE_FIELD_NAMES: readonly string[] = [
   'legal_name',
   'name',
   'phone',
+  'provider_sub',
   'recipient_email',
   'recipient_name',
   'salt',

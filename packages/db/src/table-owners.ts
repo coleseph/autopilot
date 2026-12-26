@@ -1,0 +1,208 @@
+/**
+ * Which side of the T-965 wall every table in `public` is on (AC 1). employer-role.int.test.ts
+ * fails on a table missing here, so a new table cannot ship without this decision.
+ *
+ * - `candidate`: a candidate’s data, or reference data the candidate product reads.
+ * - `system`: platform-internal (staff, audit export, scheduler, outbox).
+ * - `employer`: employer tables; the only ones the employer role may touch.
+ * - `shared`: copies a candidate chose to share. The employer role holds no grant on them; it
+ *   reads them only through audited SECURITY DEFINER functions (D9).
+ *
+ * The employer role must hold no privilege on a candidate, system or shared table.
+ */
+export type TableSide = 'candidate' | 'system' | 'employer' | 'shared';
+
+export const TABLE_OWNERS: Readonly<
+  Record<string, { readonly side: TableSide; readonly why: string }>
+> = {
+  account_flags: { side: 'system', why: 'Platform: platform-internal (T-510)' },
+  agent_actions: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-607)' },
+  agent_runs: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-607)' },
+  answers: { side: 'candidate', why: 'Answers: the candidate’s own rows (T-206)' },
+  application_answers: { side: 'candidate', why: 'Answers: the candidate’s own rows (T-404)' },
+  application_drafts: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-412)' },
+  application_events: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-107)' },
+  application_snapshots: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-411)' },
+  applications: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-107)' },
+  artifacts: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-411)' },
+  attempt_traces: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-405)' },
+  audit_events: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-105)' },
+  audit_export_cursor: { side: 'system', why: 'Platform: platform-internal (T-112)' },
+  audit_export_days: { side: 'system', why: 'Platform: platform-internal (T-112)' },
+  auto_attempts: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-409)' },
+  billing_card_exceptions: { side: 'system', why: 'Platform: platform-internal (T-508)' },
+  billing_customers: { side: 'system', why: 'Platform: platform-internal (T-508)' },
+  companies: {
+    side: 'candidate',
+    why: 'Discovery: reference data the candidate product reads (T-304)',
+  },
+  company_boards: {
+    side: 'candidate',
+    why: 'Discovery: reference data the candidate product reads (T-304)',
+  },
+  consents: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-210)' },
+  contact_suppressions: { side: 'system', why: 'Coach/agents: platform-internal (T-604)' },
+  contacts: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-604)' },
+  deletion_requests: { side: 'system', why: 'Platform: platform-internal (T-210)' },
+  email_events: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-504)' },
+  email_fingerprints: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-510)' },
+  email_rules: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-501)' },
+  email_soft_bounces: { side: 'system', why: 'Platform: platform-internal (T-717)' },
+  email_suppressions: { side: 'system', why: 'Platform: platform-internal (T-717)' },
+  employer_audit_events: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation (T-965 D5)',
+  },
+  employer_invitations: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation (T-965 D5)',
+  },
+  employer_memberships: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation (T-965 D5)',
+  },
+  employer_orgs: { side: 'employer', why: 'employer side, scoped by organisation (T-965 D5)' },
+  employer_users: { side: 'employer', why: 'employer side, scoped by organisation (T-965 D5)' },
+  entitlements: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-508)' },
+  experience_facts: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-203)' },
+  experience_items: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-203)' },
+  export_jobs: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-210)' },
+  extension_pairings: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-103)' },
+  feature_flag_overrides: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-111)' },
+  feature_flags: {
+    side: 'candidate',
+    why: 'Platform: reference data the candidate product reads (T-111)',
+  },
+  field_mappings: {
+    side: 'candidate',
+    why: 'Applying: reference data the candidate product reads (T-405)',
+  },
+  files: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-109)' },
+  form_schemas: {
+    side: 'candidate',
+    why: 'Applying: reference data the candidate product reads (T-405)',
+  },
+  geo_places: {
+    side: 'candidate',
+    why: 'Discovery: reference data the candidate product reads (T-306)',
+  },
+  gmail_connections: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-504)' },
+  intent_lexicon: {
+    side: 'candidate',
+    why: 'Answers: reference data the candidate product reads (T-205)',
+  },
+  interview_items: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-506)' },
+  job_embeddings: {
+    side: 'candidate',
+    why: 'Discovery: reference data the candidate product reads (T-308)',
+  },
+  job_enrichments: {
+    side: 'candidate',
+    why: 'Discovery: reference data the candidate product reads (T-306)',
+  },
+  job_knockouts: {
+    side: 'candidate',
+    why: 'Discovery: reference data the candidate product reads (T-306)',
+  },
+  job_locations: {
+    side: 'candidate',
+    why: 'Discovery: reference data the candidate product reads (T-306)',
+  },
+  job_raw: {
+    side: 'candidate',
+    why: 'Discovery: reference data the candidate product reads (T-301)',
+  },
+  job_requirements: {
+    side: 'candidate',
+    why: 'Discovery: reference data the candidate product reads (T-306)',
+  },
+  job_runs: { side: 'system', why: 'Platform: platform-internal (T-703)' },
+  job_sources: {
+    side: 'candidate',
+    why: 'Discovery: reference data the candidate product reads (T-301)',
+  },
+  jobs: { side: 'candidate', why: 'Discovery: reference data the candidate product reads (T-306)' },
+  known_devices: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-510)' },
+  llm_batches: { side: 'system', why: 'Platform: platform-internal (T-713)' },
+  llm_calls: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-106)' },
+  llm_reservations: { side: 'system', why: 'Platform: platform-internal (T-712)' },
+  llm_response_cache: { side: 'system', why: 'Platform: platform-internal (T-712)' },
+  llm_spend_days: { side: 'system', why: 'Platform: platform-internal (T-712)' },
+  matches: { side: 'candidate', why: 'Matching: the candidate’s own rows (T-309)' },
+  needs_you_items: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-410)' },
+  notification_unsubscribe_tokens: { side: 'system', why: 'Platform: platform-internal (T-717)' },
+  notifications: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-509)' },
+  onboarding_steps: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-208)' },
+  outbound_drafts: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-607)' },
+  outbox: { side: 'system', why: 'Platform: platform-internal (T-107)' },
+  outcome_facts: { side: 'candidate', why: 'Insights: the candidate’s own rows (T-507)' },
+  outreach_crawls: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-604)' },
+  payment_fingerprints: { side: 'system', why: 'Platform: platform-internal (T-508)' },
+  portfolio_sites: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-605)' },
+  posting_report_flags: {
+    side: 'candidate',
+    why: 'Matching: reference data the candidate product reads (T-301)',
+  },
+  posting_reports: { side: 'candidate', why: 'Matching: the candidate’s own rows (T-301)' },
+  practice_schedule: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-602)' },
+  practice_sessions: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-602)' },
+  prep_packs: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-601)' },
+  profile_answer_overrides: {
+    side: 'candidate',
+    why: 'Profiles: the candidate’s own rows (T-202)',
+  },
+  profile_preferences: { side: 'candidate', why: 'Profiles: the candidate’s own rows (T-204)' },
+  profile_resume_variants: { side: 'candidate', why: 'Profiles: the candidate’s own rows (T-202)' },
+  profile_titles: { side: 'candidate', why: 'Profiles: the candidate’s own rows (T-202)' },
+  profiles: { side: 'candidate', why: 'Profiles: the candidate’s own rows (T-202)' },
+  projects: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-203)' },
+  push_subscriptions: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-509)' },
+  question_intents: {
+    side: 'candidate',
+    why: 'Answers: reference data the candidate product reads (T-205)',
+  },
+  question_observations: { side: 'candidate', why: 'Answers: the candidate’s own rows (T-205)' },
+  recommendations: { side: 'candidate', why: 'Insights: the candidate’s own rows (T-507)' },
+  resume_imports: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-203)' },
+  saved_links: { side: 'candidate', why: 'Discovery: the candidate’s own rows (T-408)' },
+  seniority_levels: {
+    side: 'candidate',
+    why: 'Catalog: reference data the candidate product reads (T-201)',
+  },
+  shared_test_copies: {
+    side: 'shared',
+    why: 'test stand-in for a candidate-shared copy, read only through employer_read_shared; T-969 replaces it',
+  },
+  skills: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-203)' },
+  staff_audit_events: { side: 'system', why: 'Platform: platform-internal (T-512)' },
+  staff_enrolments: { side: 'system', why: 'Platform: platform-internal (T-512)' },
+  staff_security_keys: { side: 'system', why: 'Platform: platform-internal (T-512)' },
+  staff_users: { side: 'system', why: 'Platform: platform-internal (T-512)' },
+  story_bank: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-601)' },
+  stripe_webhook_events: { side: 'system', why: 'Platform: platform-internal (T-508)' },
+  subscriptions: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-508)' },
+  support_access_grants: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-512)' },
+  system_checks: {
+    side: 'candidate',
+    why: 'Platform: reference data the candidate product reads (T-602)',
+  },
+  title_catalog: {
+    side: 'candidate',
+    why: 'Catalog: reference data the candidate product reads (T-201)',
+  },
+  title_families: {
+    side: 'candidate',
+    why: 'Catalog: reference data the candidate product reads (T-201)',
+  },
+  title_family_question_packs: {
+    side: 'candidate',
+    why: 'Catalog: reference data the candidate product reads (T-207)',
+  },
+  undo_log: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-504)' },
+  usage_ledger: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-508)' },
+  user_audit_salts: { side: 'system', why: 'Platform: platform-internal (T-112)' },
+  user_settings: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-101)' },
+  users: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-101)' },
+  voice_profile: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-209)' },
+  worker_slots: { side: 'system', why: 'Platform: platform-internal (T-702)' },
+};
