@@ -304,6 +304,30 @@ describe.skipIf(DATABASE_URL === undefined)('T-965 employer API', () => {
     expect((await call('recruiter', 'GET', '/v1/employer/me')).status).toBe(401);
   });
 
+  it('T-965 D8: re-inviting after an invitation expired revokes the old one and audits it', async () => {
+    const url = `/v1/employer/orgs/${orgA}/invitations`;
+    const first = await call('owner', 'POST', url, { email: 'expiring@a.test', role: 'viewer' });
+    expect(first.status).toBe(200);
+    const oldId = first.body['id'] as string;
+    await tdb.pool.query(
+      `UPDATE employer_invitations SET created_at = now() - interval '8 days',
+              expires_at = now() - interval '1 day' WHERE id = $1`,
+      [oldId],
+    );
+    const again = await call('owner', 'POST', url, { email: 'expiring@a.test', role: 'viewer' });
+    expect(again.status).toBe(200);
+    const audit = await tdb.pool.query<{ action: string; subject_id: string }>(
+      `SELECT action, subject_id FROM employer_audit_events
+        WHERE org_id = $1 AND subject_id = ANY($2) ORDER BY created_at, id`,
+      [orgA, [oldId, again.body['id'] as string]],
+    );
+    expect(audit.rows).toEqual([
+      { action: 'invitation.create', subject_id: oldId },
+      { action: 'invitation.expire_revoke', subject_id: oldId },
+      { action: 'invitation.create', subject_id: again.body['id'] },
+    ]);
+  });
+
   it("T-965 D12: strangers cannot spend an organisation's invitation budget; the 51st in a day is refused", async () => {
     const url = `/v1/employer/orgs/${orgA}/invitations`;
     const invite = (who: keyof typeof people | null, email: string, csrf = true) =>
