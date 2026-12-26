@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-126 tables, 1352 columns: 5 S3, 84 S2, 740 S1, 523 S0.
+131 tables, 1404 columns: 5 S3, 84 S2, 770 S1, 545 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -141,6 +141,11 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_invitations`](#employer_invitations) | Employer | system | yes | S2 | T-965 | 7 days pending, then kept with the organisation |
 | [`employer_audit_events`](#employer_audit_events) | Employer | system | yes | S1 | T-965 | 3 years |
 | [`shared_test_copies`](#shared_test_copies) | Employer | system | yes | S1 | T-965 | none (no rows outside tests) |
+| [`employer_jobs`](#employer_jobs) | Employer | system | yes | S1 | T-968 | with the organisation; removed with it, by hand |
+| [`employer_form_drafts`](#employer_form_drafts) | Employer | system | yes | S1 | T-968 | with the organisation; removed with it, by hand |
+| [`employer_form_versions`](#employer_form_versions) | Employer | system | yes | S1 | T-968 | while the job is kept, and while any application points at it |
+| [`employer_self_id_tallies`](#employer_self_id_tallies) | Employer | system | yes | S1 | T-968 | with the job; a candidate's deletion takes their answers back out (T-969) |
+| [`employer_self_id_snapshots`](#employer_self_id_snapshots) | Employer | system | yes | S1 | T-968 | with the job |
 | [`send_routes`](#send_routes) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_owner`](#send_pilot_owner) | Platform | system | yes | S1 | T-959 | kept |
 | [`send_pilot_census`](#send_pilot_census) | Platform | system | yes | S1 | T-959 | kept |
@@ -2421,6 +2426,103 @@ Stand-in shared table (D9). No role holds a grant; read only through employer_re
 | `payload` | S1 | F | stand-in for a candidate-shared copy |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
+
+#### employer_jobs
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the organisation; removed with it, by hand
+
+RLS: the current organisation; owners and recruiters write; status and the live form only through definers (T-968 D14).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `title` | S1 | U | written by the employer; public once listed |
+| `description` | S1 | U | plain text, at most 20,000 characters; public once listed |
+| `place_ids` | S0 |  |  |
+| `remote_policy` | S0 |  | onsite \| hybrid \| remote |
+| `remote_countries` | S0 |  |  |
+| `pay_min` | S0 |  |  |
+| `pay_max` | S0 |  |  |
+| `pay_currency` | S0 |  |  |
+| `pay_period` | S0 |  | hour \| month \| year |
+| `pay_min_annual` | S0 |  | generated: pay_min at 2,080 hours or 12 months a year |
+| `pay_max_annual` | S0 |  | generated: pay_max at 2,080 hours or 12 months a year |
+| `closing_at` | S0 |  |  |
+| `status` | S1 |  | draft \| checking \| listed \| held \| closed; checking and listed need a pay range |
+| `hold_codes` | S1 |  | why the listing checks held the job |
+| `live_form_version_id` | S1 |  |  |
+| `job_id` | S0 |  | the listed jobs row; no foreign key across the T-965 wall |
+| `revision` | S0 |  | bumped on every change to text, places, pay or form |
+| `checked_register_version` | S0 |  |  |
+| `checked_at` | S0 |  |  |
+| `closed_at` | S0 |  |  |
+| `created_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_form_drafts
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the organisation; removed with it, by hand
+
+RLS: the current organisation; owners and recruiters write.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `job_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `draft` | S1 | U | the form being edited, Zod-checked at the API |
+| `updated_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_form_versions
+
+Owner **system** · RLS **yes** · item T-968 · retention: while the job is kept, and while any application points at it
+
+Append-only (D8). Written only by employer_publish_job; read by the organisation and, for live versions, the listing worker.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `job_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `n` | S0 |  |  |
+| `schema` | S1 | U | the compiled FormSchema (ats autopilot, source native) |
+| `self_id_block` | S0 |  | null or a SELF_ID_BLOCKS key |
+| `content_hash` | S0 |  |  |
+| `certifies` | S0 |  | true when a question certifies the application (T-968 condition 3) |
+| `created_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+
+#### employer_self_id_tallies
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the job; a candidate's deletion takes their answers back out (T-969)
+
+Voluntary self-ID kept as per-job tallies only (D7). No role holds a grant; read only through employer_self_id_counts.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `job_id` | S1 |  |  |
+| `block_version` | S0 |  |  |
+| `question` | S0 |  | a SELF_ID_BLOCKS question key |
+| `answer_code` | S1 |  | an answer category; no row is about a person |
+| `answers` | S1 |  | how many candidates gave this answer; read only after suppression |
+
+#### employer_self_id_snapshots
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the job
+
+What employer_self_id_counts shows. No role holds a grant.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  |  |
+| `job_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `answers_counted` | S1 |  | answers on the fullest question when taken; never shown |
+| `cells` | S1 |  | only the cells left after k = 10 and complementary suppression |
+| `taken_at` | S1 |  | at most one a week, after at least 10 new answers |
 
 ### Platform
 

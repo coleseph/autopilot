@@ -56,15 +56,35 @@ export const TABLE_OWNERS: Readonly<
     side: 'employer',
     why: 'employer side, scoped by organisation (T-965 D5)',
   },
+  employer_form_drafts: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: the form being edited (T-968)',
+  },
+  employer_form_versions: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: append-only published forms (T-968 D8)',
+  },
   employer_invitations: {
     side: 'employer',
     why: 'employer side, scoped by organisation (T-965 D5)',
+  },
+  employer_jobs: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: the jobs it writes (T-968)',
   },
   employer_memberships: {
     side: 'employer',
     why: 'employer side, scoped by organisation (T-965 D5)',
   },
   employer_orgs: { side: 'employer', why: 'employer side, scoped by organisation (T-965 D5)' },
+  employer_self_id_snapshots: {
+    side: 'shared',
+    why: 'suppressed self-ID counts, read only through employer_self_id_counts (T-968 D7)',
+  },
+  employer_self_id_tallies: {
+    side: 'shared',
+    why: 'per-job tallies of the self-ID answers candidates sent; no grant, read only through employer_self_id_counts (T-968 D7)',
+  },
   employer_users: { side: 'employer', why: 'employer side, scoped by organisation (T-965 D5)' },
   entitlements: { side: 'candidate', why: 'Platform: the candidate’s own rows (T-508)' },
   experience_facts: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-203)' },

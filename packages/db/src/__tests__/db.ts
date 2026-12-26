@@ -158,7 +158,8 @@ export type Role =
   | 'autopilot_gmail'
   | 'autopilot_analytics'
   | 'autopilot_support'
-  | 'autopilot_breakglass';
+  | 'autopilot_breakglass'
+  | 'autopilot_listing';
 
 /**
  * Runs fn in a transaction as `role` with app.user_id set, then rolls back.

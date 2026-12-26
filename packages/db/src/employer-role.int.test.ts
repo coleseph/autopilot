@@ -49,6 +49,43 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
     UPDATE: ['revoked_at'],
   },
   employer_audit_events: { SELECT: 'table' },
+  // T-968: jobs, their form drafts and versions. Status, the live form and the listed job id are
+  // written only by employer_publish_job (and, in part 4, the listing definers).
+  employer_jobs: {
+    SELECT: 'table',
+    INSERT: [
+      'closing_at',
+      'created_by',
+      'description',
+      'org_id',
+      'pay_currency',
+      'pay_max',
+      'pay_min',
+      'pay_period',
+      'place_ids',
+      'remote_countries',
+      'remote_policy',
+      'title',
+    ],
+    UPDATE: [
+      'closing_at',
+      'description',
+      'pay_currency',
+      'pay_max',
+      'pay_min',
+      'pay_period',
+      'place_ids',
+      'remote_countries',
+      'remote_policy',
+      'title',
+    ],
+  },
+  employer_form_drafts: {
+    SELECT: 'table',
+    INSERT: ['draft', 'job_id', 'org_id', 'updated_by'],
+    UPDATE: ['draft', 'updated_by'],
+  },
+  employer_form_versions: { SELECT: 'table' },
 };
 
 const FUNCTION_ALLOWLIST = [
@@ -59,8 +96,10 @@ const FUNCTION_ALLOWLIST = [
   'employer_create_org(text,text)',
   'employer_membership_role(uuid)',
   'employer_orgs_of()',
+  'employer_publish_job(uuid,jsonb,text,text,boolean,text)',
   'employer_read_shared(text,uuid,text)',
   'employer_record_audit(text,text,text,text)',
+  'employer_self_id_counts(uuid,text)',
   'employer_sign_in(text,text,text,text)',
 ];
 

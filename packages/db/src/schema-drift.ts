@@ -64,6 +64,7 @@ export function normalizeType(raw: string): string {
     .replace(/^character varying/, 'varchar')
     .replace(/^character\(/, 'char(')
     .replace(/\s+/g, ' ')
+    .replace(/\((\d+), ?(\d+)\)/, '($1,$2)')
     .trim();
 }
 
