@@ -678,3 +678,27 @@ table("shared_test_copies", "Employer", "system", "T-965", "none (no rows outsid
     ("id", "S0"), ("org_id", "S1"), ("share_state", "S1", "", "shared | revoked"),
     ("payload", "S1", "F", "stand-in for a candidate-shared copy"), ("created_at", "S0"), ("updated_at", "S0")],
     rls=True, note="Stand-in shared table (D9). No role holds a grant; read only through employer_read_shared. T-969 replaces it.")
+table("send_routes", "Platform", "system", "T-959", "kept", [
+    ("ats", "S0"), ("route", "S0"), ("audience", "S0", "", "nobody | owner | everyone"), ("passive_checks", "S0"),
+    ("closed_reason", "S0"), ("closed_at", "S0", "", "runs and reviews before it do not count toward re-opening"),
+    ("changed_at", "S0"), ("changed_by", "S1", "", "support:<staff uuid> or system:send_pilot"), ("trace_id", "S1")],
+    rls=True, note="Who may send automatically per hiring system and route (T-959). Only definer functions read or write it.")
+table("send_pilot_owner", "Platform", "system", "T-959", "kept", [
+    ("singleton", "S0"), ("pilot_user_id", "S1", "", "the one account a pilot runs on"), ("set_at", "S0"), ("set_by", "S1")],
+    rls=True, note="The pilot owner (T-959). Changing it closes every route open to the owner.")
+table("send_pilot_census", "Platform", "system", "T-959", "kept", [
+    ("id", "S0", "", "uuid v7"), ("ats", "S0"), ("report_sha256", "S0", "", "hash of the T-958 report file"), ("sample", "S0"),
+    ("measured_on", "S0"), ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
+    rls=True, note="Census evidence (T-959). Append-only; written only by app_record_pilot_census.")
+table("send_pilot_runs", "Platform", "system", "T-959", "kept", [
+    ("id", "S0", "", "uuid v7"), ("ats", "S0"), ("route", "S0"), ("attempt_id", "S1"), ("pilot_user_id", "S1"),
+    ("verdict", "S0", "", "ok is computed by the definer, never asserted"), ("check_class", "S0"),
+    ("confirmed_on_page", "S0"), ("confirmed_by_email", "S0"), ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
+    rls=True, note="Watched pilot runs (T-959): ids and verdicts only, no answers. Append-only.")
+table("send_pilot_reviews", "Platform", "system", "T-959", "kept", [
+    ("id", "S0", "", "uuid v7"), ("ats", "S0"), ("route", "S0"), ("commit_sha", "S0"), ("reviewed_on", "S0"),
+    ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
+    rls=True, note="Watchdog reviews of a route on a commit (T-959). Append-only.")
+table("deploy_state", "Platform", "system", "T-959", "kept", [
+    ("singleton", "S0"), ("commit_sha", "S0", "", "the commit the running services were built from"), ("set_at", "S0")],
+    rls=True, note="Written only by the migrate task through app_set_deployed_commit.")

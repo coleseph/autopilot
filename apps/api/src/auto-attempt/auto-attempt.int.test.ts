@@ -65,7 +65,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
   let jobId = '';
   let profileId = '';
   let matchId = '';
-  const state = { killed: false, killThrows: false, available: true };
+  const state = { killed: false, killThrows: false, available: true, routeThrows: false };
   const key = new UserKey(A, 1, randomBytes(32));
   /** Every user id the service asked the key store (so KMS) for. */
   const keyCalls: string[] = [];
@@ -211,7 +211,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
       },
       adapters: [greenhouse],
       readFile: () => Promise.resolve(null),
-      autoAvailable: () => Promise.resolve(state.available),
+      // The live target reads the T-959 route; `auto_runner` gates loopback fixtures only.
+      autoAvailable: () => Promise.reject(new Error('a live target never reads auto_runner')),
+      sendRouteAllows: () =>
+        state.routeThrows
+          ? Promise.reject(new Error('route unreadable'))
+          : Promise.resolve({ allowed: state.available, passiveChecks: false }),
       autoKilled: () =>
         state.killThrows ? Promise.reject(new Error('db down')) : Promise.resolve(state.killed),
     });
@@ -284,8 +289,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
       () => (state.available = false),
       () => (state.killed = true),
       () => (state.killThrows = true),
+      () => (state.routeThrows = true),
     ]) {
-      Object.assign(state, { killed: false, killThrows: false, available: true });
+      Object.assign(state, {
+        killed: false,
+        killThrows: false,
+        available: true,
+        routeThrows: false,
+      });
       set();
       const { token, attemptId } = await setup();
       expect((await post('bundle', token)).statusCode).toBe(409);
@@ -298,7 +309,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
       expect(row[0]?.result.outcome).toBe('refused');
       expect(row[0]?.result.reasons).toHaveLength(1);
     }
-    Object.assign(state, { killed: false, killThrows: false, available: true });
+    Object.assign(state, { killed: false, killThrows: false, available: true, routeThrows: false });
   });
 
   it('needs a served bundle before the click gate', async () => {
@@ -323,7 +334,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
 
   it('refuses the click when the kill switch is on or unreadable, changing nothing', async () => {
     for (const set of [() => (state.killed = true), () => (state.killThrows = true)]) {
-      Object.assign(state, { killed: false, killThrows: false, available: true });
+      Object.assign(state, {
+        killed: false,
+        killThrows: false,
+        available: true,
+        routeThrows: false,
+      });
       const { appId, token, attemptId } = await setup();
       await post('bundle', token);
       set();
@@ -332,7 +348,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-409 attempt API (real Postgres)',
       expect(await stateOf(appId)).toBe('auto_ready');
       expect(await attemptState(attemptId)).toBe('bundle_served');
     }
-    Object.assign(state, { killed: false, killThrows: false, available: true });
+    Object.assign(state, { killed: false, killThrows: false, available: true, routeThrows: false });
+  });
+
+  it('T-959: re-reads the route at the click and fails closed when it is unreadable', async () => {
+    const { appId, token } = await setup();
+    await post('bundle', token);
+    state.routeThrows = true;
+    const res = await post('submit-intent', token);
+    state.routeThrows = false;
+    expect(res.json()).toEqual({ allowed: false, reason: 'lane_not_auto' });
+    expect(await stateOf(appId)).toBe('auto_ready');
   });
 
   it('re-runs the lane policy at the click: Auto turned off since the bundle', async () => {
