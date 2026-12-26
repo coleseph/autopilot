@@ -118,9 +118,11 @@ describe('discovery tick against recorded HTTP', () => {
       sink: memorySink(),
       ...rt,
     });
+    // T-950 §D5: a refusal pauses the board (it is not a failure); the page is not the site root.
     expect(store.outcomes.get('acme')).toEqual({
-      status: 'failed',
-      error: 'FetchPolicyError:robots_disallowed',
+      status: 'paused',
+      reason: 'robots_disallowed',
+      hostWide: false,
     });
     expect(rt.transport.requests.map((r) => r.url.pathname)).toEqual(['/robots.txt']);
   });

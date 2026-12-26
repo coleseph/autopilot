@@ -5,7 +5,12 @@
  */
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
-import { BOARD_BACKOFF_MAX_SECONDS, BOARD_REFRESH_SECONDS } from './discovery.js';
+import {
+  BOARD_BACKOFF_MAX_SECONDS,
+  BOARD_REFRESH_SECONDS,
+  LeaseLost,
+  type BoardLease,
+} from './discovery.js';
 
 export interface BoardUpsert {
   readonly company: string;
@@ -88,36 +93,43 @@ export async function countCompaniesAddedBy(tx: Tx, userId: string): Promise<num
   return Number(r.rows[0]?.n ?? 0);
 }
 
-/** Records a health probe and retires boards that stay gone (404/410) or keep failing. */
+/**
+ * Records a health probe and retires boards that stay gone (404/410) or keep failing. With a
+ * `lease` (the health pass's claim, T-950 §D3) the UPDATE also matches the lease number and holder
+ * and frees the lease in the same statement, and a board another worker took over throws
+ * `LeaseLost` with nothing written.
+ */
 export async function recordHealthProbe(
   tx: Tx,
   boardId: string,
   outcome: ProbeOutcome,
+  lease?: BoardLease,
 ): Promise<void> {
+  const set = healthSet(outcome);
+  const where =
+    lease === undefined
+      ? sql`id = ${boardId}`
+      : sql`id = ${boardId} AND lease_seq = ${lease.seq} AND leased_by = ${lease.worker}`;
+  const free = lease === undefined ? sql`` : sql`, leased_by = NULL, lease_until = NULL`;
+  const r = await tx.execute(sql`UPDATE company_boards SET ${set}${free} WHERE ${where}`);
+  if (lease !== undefined && (r.rowCount ?? 0) === 0) throw new LeaseLost(lease);
+}
+
+function healthSet(outcome: ProbeOutcome) {
   switch (outcome.kind) {
     case 'ok':
-      await tx.execute(sql`UPDATE company_boards SET health = 'ok', failure_count = 0,
-        last_checked_at = now(), etag = coalesce(${outcome.etag ?? null}, etag),
-        retired_at = NULL WHERE id = ${boardId}`);
-      return;
+      return sql`health = 'ok', failure_count = 0, last_checked_at = now(),
+        etag = coalesce(${outcome.etag ?? null}, etag), retired_at = NULL`;
     case 'not_modified':
-      await tx.execute(sql`UPDATE company_boards SET health = 'ok', failure_count = 0,
-        last_checked_at = now(), retired_at = NULL WHERE id = ${boardId}`);
-      return;
+      return sql`health = 'ok', failure_count = 0, last_checked_at = now(), retired_at = NULL`;
     case 'gone':
-      await tx.execute(sql`UPDATE company_boards SET health = 'gone',
-        failure_count = failure_count + 1, last_checked_at = now(),
+      return sql`health = 'gone', failure_count = failure_count + 1, last_checked_at = now(),
         retired_at = CASE WHEN failure_count + 1 >= ${RETIRE_AFTER_GONE}
-                          THEN coalesce(retired_at, now()) ELSE retired_at END
-        WHERE id = ${boardId}`);
-      return;
+                          THEN coalesce(retired_at, now()) ELSE retired_at END`;
     case 'error':
-      await tx.execute(sql`UPDATE company_boards SET health = 'degraded',
-        failure_count = failure_count + 1, last_checked_at = now(),
+      return sql`health = 'degraded', failure_count = failure_count + 1, last_checked_at = now(),
         retired_at = CASE WHEN failure_count + 1 >= ${RETIRE_AFTER_ERRORS}
-                          THEN coalesce(retired_at, now()) ELSE retired_at END
-        WHERE id = ${boardId}`);
-      return;
+                          THEN coalesce(retired_at, now()) ELSE retired_at END`;
   }
 }
 
@@ -126,6 +138,8 @@ type HealthProbeBoard = {
   readonly ats: string;
   readonly slug: string;
   readonly etag: string | null;
+  /** T-950 §D3: the lease this claim took; present when the claim leased. */
+  readonly lease?: BoardLease;
 };
 
 /**
@@ -135,26 +149,42 @@ type HealthProbeBoard = {
  * it: claiming it would clear the due time and push its next listing (and any "check now" or
  * pending closure, T-706) back by a refresh interval. Stamping last_checked_at is the claim, as
  * in claimDueBoards, so concurrent passes skip the board. A board whose lease is running belongs
- * to a crawl worker (T-950) and is skipped too.
+ * to a crawl worker (T-950) and is skipped too, and so is a paused one (§D5).
+ *
+ * With `lease` every claimed board is leased to the worker, and `recordHealthProbe` writes its
+ * result fenced on that lease: a pass that stalled past its lease cannot overwrite what the next
+ * holder recorded.
  */
 export async function claimBoardsForHealthProbe(
   tx: Tx,
   limit: number,
+  lease?: { readonly worker: string; readonly seconds: number },
 ): Promise<HealthProbeBoard[]> {
-  const r = await tx.execute<HealthProbeBoard>(sql`
-    UPDATE company_boards SET last_checked_at = now()
+  const set =
+    lease === undefined
+      ? sql``
+      : sql`, lease_seq = lease_seq + 1, leased_by = ${lease.worker},
+            lease_until = now() + make_interval(secs => ${lease.seconds})`;
+  const seq = lease === undefined ? sql`` : sql`, lease_seq::text AS "leaseSeq"`;
+  const r = await tx.execute<HealthProbeBoard & { leaseSeq?: string }>(sql`
+    UPDATE company_boards SET last_checked_at = now()${set}
     WHERE id IN (
       SELECT id FROM company_boards
       WHERE retired_at IS NULL AND due_at IS NULL
         AND (lease_until IS NULL OR lease_until <= now())
+        AND (paused_until IS NULL OR paused_until <= now())
         AND (last_checked_at IS NULL OR last_checked_at <= now() - make_interval(secs =>
                least(${BOARD_REFRESH_SECONDS} * power(2, least(failure_count, 16)),
                      ${BOARD_BACKOFF_MAX_SECONDS})))
       ORDER BY last_checked_at ASC NULLS FIRST
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED)
-    RETURNING id, ats, slug, etag`);
-  return r.rows;
+    RETURNING id, ats, slug, etag${seq}`);
+  return r.rows.map(({ leaseSeq, ...board }) =>
+    lease === undefined || leaseSeq === undefined
+      ? board
+      : { ...board, lease: { boardId: board.id, seq: Number(leaseSeq), worker: lease.worker } },
+  );
 }
 
 /** Health histogram over live boards, for the registry dashboard and the seeding check. */
