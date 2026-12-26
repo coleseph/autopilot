@@ -464,7 +464,7 @@ CREATE FUNCTION employer_publish_job(p_job uuid, p_schema jsonb, p_content_hash 
   SET app.state_transition = ''
   SET app.trace_id = ''
   SET app.employer_sign_in = ''
-  SET app.send_pilot = ''
+  SET app.send_pilot = '' SET app.send_health = ''
 AS $$
 DECLARE
   v_org uuid := app_current_employer_org();
@@ -557,7 +557,7 @@ CREATE FUNCTION employer_self_id_counts(p_job uuid, p_trace text)
   SET app.state_transition = ''
   SET app.trace_id = ''
   SET app.employer_sign_in = ''
-  SET app.send_pilot = ''
+  SET app.send_pilot = '' SET app.send_health = ''
 AS $$
 DECLARE
   k constant integer := 10;
