@@ -6,6 +6,10 @@
   ],
   "exclude": [
     {
+      "path": "packages/db/src/employer-role.int.test.ts",
+      "reason": "Asserts that the T-965 table map of that release names every table in public; a newer migration adds tables that map cannot know."
+    },
+    {
       "path": "packages/db/src/fk-indexes.int.test.ts",
       "reason": "Calls findSchemaDrift: compares the Drizzle schema of that release with the migrated database, which is the newer schema here."
     },
