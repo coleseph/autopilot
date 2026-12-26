@@ -6,6 +6,10 @@
   ],
   "exclude": [
     {
+      "path": "packages/db/src/employer-role.int.test.ts",
+      "reason": "Asserts that every table in public is placed on one side of the employer wall in that release's table-owner map; a newer schema adds tables that release has not placed."
+    },
+    {
       "path": "packages/db/src/fk-indexes.int.test.ts",
       "reason": "Calls findSchemaDrift: compares the Drizzle schema of that release with the migrated database, which is the newer schema here."
     },
