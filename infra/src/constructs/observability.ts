@@ -346,6 +346,14 @@ export class Observability extends Construct {
       'AuditExportGapDays',
       { metricValue: '$.count', dimensions: streamDimension, workersOnly: true },
     );
+    // T-959 D9: the route health monitor closed automatic sending on a system and route.
+    filter(
+      'SendRouteClosed',
+      metricFilterPattern(METRIC_EVENTS.sendRouteClosed),
+      NS.workers,
+      'SendRouteClosed',
+      { workersOnly: true },
+    );
     filter(
       'LlmBudgetSettleFailed',
       metricFilterPattern(METRIC_EVENTS.llmBudgetSettleFailed),
@@ -490,6 +498,22 @@ export class Observability extends Construct {
       {
         threshold: 1,
         description: 'An audit export run failed to write an object or to move its cursor (CO-20)',
+      },
+    );
+
+    // T-959 D9: automatic sending was closed on a system; queued sends went back to one click.
+    alarm(
+      'send-route-closed',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'SendRouteClosed',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: 1,
+        description:
+          'The route health monitor closed automatic sending on a hiring system (T-959; docs/design/T-959.md D9)',
       },
     );
 
