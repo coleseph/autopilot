@@ -6063,7 +6063,7 @@
     "Observability/authz-denial-spike/Resource": "AWS::CloudWatch::Alarm 6b8e5668483a6066",
     "Observability/crawl-budget-unavailable/Resource": "AWS::CloudWatch::Alarm 3a537dbaff4909aa",
     "Observability/crawl-host-budget-high/Resource": "AWS::CloudWatch::Alarm 76e6a5492fc36bd1",
-    "Observability/Dashboard/Resource": "AWS::CloudWatch::Dashboard 77a22d620ae0b577",
+    "Observability/Dashboard/Resource": "AWS::CloudWatch::Dashboard bd0500301759159d",
     "Observability/email-reuse/Resource": "AWS::CloudWatch::Alarm d1566dbf762a9f6d",
     "Observability/error-rate/Resource": "AWS::CloudWatch::Alarm 8cb115c19bfabd74",
     "Observability/kv-unavailable/Resource": "AWS::CloudWatch::Alarm 2b248657d06672d8",
@@ -6426,6 +6426,10 @@
     "Observability/Slo/SloAlarms/mobile-crash-loop-android/Resource": "AWS::CloudWatch::Alarm a46c3265457b8054",
     "Observability/Slo/SloAlarms/mobile-crash-loop-ios/Resource": "AWS::CloudWatch::Alarm ef1993ec33e9c202",
     "Storage/MobileSymbols/Policy/Resource": "AWS::S3::BucketPolicy c09a33e62fde5be8",
-    "Storage/MobileSymbols/Resource": "AWS::S3::Bucket 4d09d49c4b29d193"
+    "Storage/MobileSymbols/Resource": "AWS::S3::Bucket 4d09d49c4b29d193",
+    "Observability/MetricFilters/SendRouteClosed0": "AWS::Logs::MetricFilter beec96155e7e697c",
+    "Observability/MetricFilters/SendRouteClosed1": "AWS::Logs::MetricFilter 8d190937024a08de",
+    "Observability/MetricFilters/SendRouteClosed2": "AWS::Logs::MetricFilter 8f1a566824a0383e",
+    "Observability/send-route-closed/Resource": "AWS::CloudWatch::Alarm e029c3ba1df25ae6"
   }
 }
