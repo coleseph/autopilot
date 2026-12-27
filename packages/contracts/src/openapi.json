@@ -6384,6 +6384,7 @@
                             ]
                           },
                           "canSave": { "type": "boolean" },
+                          "reuseChoice": { "type": "boolean" },
                           "sensitive": { "type": "boolean" },
                           "createdAt": {
                             "type": "string",

@@ -29,6 +29,11 @@ export const NeedsYouItem = z.object({
   job: z.object({ title: z.string(), company: z.string().nullable() }).nullable(),
   /** The answer can also be saved to the answer bank for future applications. */
   canSave: z.boolean(),
+  /**
+   * T-956: a plain text question. A saved long answer is used only at this employer unless the
+   * person also chooses "use for every employer" (`reuseEverywhere` on resolve).
+   */
+  reuseChoice: z.boolean().optional(),
   /** A voluntary self-ID (S3) question: set it on the self-ID screen, then mark the item done. */
   sensitive: z.boolean(),
   createdAt: z.iso.datetime(),

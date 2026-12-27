@@ -17,6 +17,7 @@ import {
   savableQuestion,
   type SavableQuestion,
 } from './needs-you-question.js';
+import { offersReuseChoice, optionsOf } from './needs-you-context.js';
 
 export { NeedsYouConflictError };
 import { enqueueOutbox } from './outbox.js';
@@ -147,6 +148,8 @@ export interface NeedsYouView {
   readonly job: { readonly title: string; readonly company: string | null } | null;
   /** The answer may go to the answer bank: a known intent that is not S3 and not asked per company. */
   readonly canSave: boolean;
+  /** T-956: "use for every employer" may be offered with a saved answer (offersReuseChoice). */
+  readonly reuseChoice: boolean;
   /** An S3 question: answered on the self-ID screen (encrypted), never typed here. */
   readonly sensitive: boolean;
   readonly createdAt: Date;
@@ -182,11 +185,6 @@ const VIEW_SELECT = sql`
       SELECT id, sensitivity FROM question_intents
        WHERE key = n.intent_key ORDER BY version DESC NULLS LAST LIMIT 1
     ) qi ON true`;
-
-function optionsOf(context: ViewRow['context']): string[] {
-  const raw = context?.options;
-  return Array.isArray(raw) ? raw.filter((o): o is string => typeof o === 'string') : [];
-}
 
 async function factsById(tx: Tx, ids: readonly string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
@@ -226,6 +224,7 @@ async function toViews(tx: Tx, rows: readonly ViewRow[]): Promise<NeedsYouView[]
         ? r.sensitivity !== 'S3'
         : r.intent_key === null && r.context?.askedField !== undefined),
     sensitive: r.kind === 'field' && r.sensitivity === 'S3',
+    reuseChoice: offersReuseChoice(r.kind, r.reason, r.intent_key, r.context),
     createdAt: new Date(r.created_at),
   }));
 }
