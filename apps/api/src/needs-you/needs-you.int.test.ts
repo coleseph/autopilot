@@ -36,6 +36,7 @@ interface ItemOut {
   kind: string;
   questionText: string | null;
   canSave: boolean;
+  reuseChoice?: boolean;
 }
 
 describe.skipIf(DATABASE_URL === undefined)('T-410 needs-you routes (real Postgres)', () => {
@@ -351,6 +352,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-410 needs-you routes (real Postgr
       });
       expect(res.statusCode, res.body).toBe(200);
       expect(await readBack('q_story', globex)).toBe('I rebuilt the billing system twice.');
+    });
+
+    it('offers "use for every employer" only for a plain text question with its key input', async () => {
+      const story = await plainItem('q_story');
+      const old = await raise(await pausedApp(), { fieldSignature: 'q_old2', intentKey: null });
+      const items = (await call(A, 'GET', '/v1/needs-you')).json<{ items: ItemOut[] }>().items;
+      expect(items.find((i) => i.id === story.id)?.reuseChoice).toBe(true);
+      expect(items.find((i) => i.id === old)?.reuseChoice).toBe(false);
     });
 
     it('a certifying question is never saved: the whole resolution rolls back', async () => {
