@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { TERMS_WATCH_HOSTS } from './terms-watch/targets.js';
 import { composeWorker } from './runtime/compose-process.js';
 import { WorkerCompositionError, type WorkerClients } from './runtime/boot-context.js';
+import { rdapHosts } from './employer-verification/rdap.js';
 import { loadWorkerConfig } from './runtime/config.js';
 import { runWorkerProcess, type WorkerProcess } from './runtime/main.js';
 
@@ -28,7 +29,10 @@ export const WORKER_EGRESS_HOSTS = [
   '*.amazonaws.com',
   // T-953: the terms pages the register names, and no other host (the watcher's fetcher checks too).
   ...TERMS_WATCH_HOSTS,
-] as const;
+  // Employer verification (T-966 build condition 4): RDAP servers, by name, from the checked-in
+  // bootstrap file. The claimed domain is only ever a path parameter on these hosts.
+  ...rdapHosts(),
+] as readonly string[];
 
 /** The longest a shutdown waits for the current pass before the process exits anyway. */
 export const STOP_CEILING_MS = 25_000;

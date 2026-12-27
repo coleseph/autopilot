@@ -36,7 +36,13 @@ export type ResponseOf<C extends RouteContract> = z.infer<C['response']>;
 export const EMPLOYER_PUBLIC_PATHS = ['/v1/employer/auth/*', '/healthz', '/readyz'] as const;
 
 export const OrgRoleSchema = z.enum(ORG_ROLES);
-export const VerificationStatus = z.enum(['unverified', 'pending', 'verified', 'rejected']);
+export const VerificationStatus = z.enum([
+  'unverified',
+  'pending',
+  'verified',
+  'rejected',
+  'lapsed',
+]);
 const OrgName = z.string().trim().min(1).max(200);
 const Email = z.email().max(320);
 /** 32 random bytes, base64url: the invitation token shown once to the owner (D8). */
