@@ -5,6 +5,7 @@
  * it, and a test pins that, so a new topic cannot silently stay pending in production.
  */
 import { sendApprovalWithdrawnHandler } from '../send-approval/withdrawn.js';
+import { sendRouteClosedHandler } from '../send/route-closed.js';
 import { SCHEDULED_JOBS, type OutboxTopic, type ScheduledJobName } from '@autopilot/contracts';
 import { filesScanHandler, type FilesScanInput } from '../files/workflow.js';
 import type { z } from 'zod';
@@ -273,6 +274,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
         }
       : {}),
     'send_approval.withdrawn': sendApprovalWithdrawnHandler(w.data),
+    'send_route.closed': sendRouteClosedHandler(w.data),
     ...(wf.billingSync ? { 'billing.sync': billingSyncHandler(wf.billingSync) } : {}),
     ...(wf.dataExport && wf.exportDownloadCleanup
       ? privacyExportHandlers({
@@ -314,6 +316,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'notify.ready_on_computer': 'alarm_only',
     'notify.new_sign_in': 'alarm_only',
     'notify.new_phone': 'alarm_only',
+    'notify.send_route_paused': 'alarm_only',
     'notify.new_sign_in_summary': 'alarm_only',
     'notify.billing_blocked': 'alarm_only',
     'notify.status_change': 'alarm_only',
@@ -322,6 +325,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'gmail.undo': 'alarm_only',
     'billing.sync': 'alarm_only',
     'send_approval.withdrawn': 'alarm_only',
+    'send_route.closed': 'alarm_only',
   });
 
 /** The dead hooks for the topics whose policy is `raise_needs_you` and whose handler is wired. */

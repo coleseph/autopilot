@@ -7,6 +7,7 @@
  * naming the company, role or any answer. T-005 S1.
  */
 import {
+  type AtsKind,
   DEVICE_BROWSER_NAMES,
   DEVICE_OS_NAMES,
   type ApplicationState,
@@ -27,6 +28,7 @@ export const KINDS = [
   'billing_blocked',
   'ready_on_computer',
   'new_sign_in',
+  'send_route_paused',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -38,6 +40,7 @@ export const ACCOUNT_KINDS: ReadonlySet<Kind> = new Set<Kind>([
   'export_ready',
   'billing_blocked',
   'new_sign_in',
+  'send_route_paused',
 ]);
 
 /** Urgent kinds are delivered during quiet hours; the rest wait until quiet hours end. */
@@ -105,6 +108,7 @@ const REASON_PHRASE: Record<TransitionReason, string> = {
   duplicate_applied: 'was skipped',
   scam_flag: 'was skipped',
   daily_limit: 'will be sent on a later day',
+  send_route_closed: 'needs one click to send: automatic sending is paused on this site',
 };
 
 export interface NotificationContent {
@@ -214,6 +218,26 @@ export function newPhoneContent(): NotificationContent {
     title: 'A phone was connected to your Autopilot account',
     body: `A phone was connected to your Autopilot account. ${PHONE_ADVICE}`,
     link: '/settings/security',
+  };
+}
+
+const ATS_NAMES: Readonly<Record<AtsKind, string>> = {
+  greenhouse: 'Greenhouse',
+  lever: 'Lever',
+  ashby: 'Ashby',
+};
+
+/**
+ * T-959 D9: automatic sending on one hiring system was paused, so the user's queued sends there went
+ * back to one click. A count and the system's name only: no job, company or answer.
+ */
+export function sendRoutePausedContent(ats: AtsKind, count: number): NotificationContent {
+  const what = count === 1 ? '1 application' : `${String(count)} applications`;
+  return {
+    kind: 'send_route_paused',
+    title: 'Automatic sending is paused',
+    body: `Automatic sending to job sites run on ${ATS_NAMES[ats]} is paused while we check its results. ${what} that were queued to send now need one click from you.`,
+    link: '/applications',
   };
 }
 

@@ -96,11 +96,6 @@
     "reason": "Part 3 adds question_answers and the ask-once key; this PR only places new or unconfirmed questions as ask",
     "until": "2027-01-01"
   },
-  "T-959 AC 3": {
-    "kind": "later-part",
-    "reason": "T-959 part 2a closes a system on a seeded drop (the route goes to nobody, the day is recorded and audited); the close's other effects, moving queued auto_ready applications to one click, revoking T-957 permits, the SendRouteClosed metric and alarm, and the send_route_paused notice, are part 2b, whose test names this criterion and replaces this entry",
-    "until": "2027-01-02"
-  },
   "T-968 AC 2": {
     "kind": "later-part",
     "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); parts 3 and 4 (the publish route refuses a blocked question, and the listing worker's embedding pass catches rewordings; part 1 only adds the register and its save-path test) names it in a test title and replaces this entry",
