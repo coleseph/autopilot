@@ -243,6 +243,7 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'employer_orgs_of()',
       'employer_read_shared(text,uuid,text)',
       'employer_record_audit(text,text,text,text)',
+      'employer_search_cards(bytea,jsonb,integer,text)',
       'employer_sign_in(text,text,text,text)',
     ]);
     const missing = employer.flatMap((r) =>

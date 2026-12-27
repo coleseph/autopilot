@@ -170,15 +170,5 @@
     "kind": "later-part",
     "reason": "T-975 lands in parts (part 1 is the data and the card); part 3 (candidate routes, the expiry sweeper and the withdrawal cascade) proves this criterion by naming it in a test title and replaces this entry",
     "until": "2026-12-31"
-  },
-  "T-975 AC 3": {
-    "kind": "later-part",
-    "reason": "T-975 lands in parts (part 1 is the data and the card); part 2 (the employer search function and its k check at read time) proves this criterion by naming it in a test title and replaces this entry",
-    "until": "2026-12-31"
-  },
-  "T-975 AC 4": {
-    "kind": "later-part",
-    "reason": "T-975 lands in parts (part 1 is the data and the card); part 2 (the search function applies the block list and domains) proves this criterion by naming it in a test title and replaces this entry",
-    "until": "2026-12-31"
   }
 }
