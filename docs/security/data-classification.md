@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-143 tables, 1554 columns: 5 S3, 86 S2, 824 S1, 639 S0.
+146 tables, 1581 columns: 5 S3, 86 S2, 847 S1, 643 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -163,7 +163,10 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
-| [`user_boards`](#user_boards) | Discovery | user | yes | S1 | T-894 | with the account |
+| [`candidate_visibility`](#candidate_visibility) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`candidate_visibility_blocks`](#candidate_visibility_blocks) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
+| [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 
 ## 3. Columns by table
 
@@ -752,9 +755,6 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `paused_until` | S0 |  | a bot check or robots.txt refusal pauses the board until this time (T-950) |
 | `paused_reason` | S0 |  | robots_disallowed, bot_check or terms_withdrawn |
 | `pause_count` | S0 |  | consecutive pauses; doubles the next pause, zero after a clean review |
-| `confirmed_via` | S0 |  | import, domain_link or staff; null means not confirmed (T-894) |
-| `confirm_checked_at` | S0 |  | the weekly domain check |
-| `confirm_blocked_at` | S0 |  | set by a staff withdrawal; import and domain_link may not confirm while set |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -2883,16 +2883,75 @@ Crawl state: which postings still need their form, pay or text read. Holds no us
 | `leased_by` | S0 |  | worker id |
 | `lease_until` | S0 |  |  |
 
-#### user_boards
+### Visibility
 
-Owner **user** · RLS **yes** · item T-894 · retention: with the account
+#### candidate_visibility
 
-T-894 D3: kept apart from company_page_requests, whose rows go 30 days after the decision.
+Owner **user** · RLS **yes** · item T-975 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Off by default. One row per candidate; the card it points to carries no user id. Analytics never reads who is visible.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `status` | S1 |  | active \| expired \| withdrawn |
+| `chosen_facts` | S1 |  | which facts the candidate shares |
+| `opted_in_at` | S1 |  |  |
+| `expires_at` | S1 |  | 60 days after opt-in or renewal |
+| `withdrawn_at` | S1 |  |  |
+| `card_id` | S1 |  | the shared card, none while held back |
+| `reminders_sent` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### candidate_visibility_blocks
+
+Owner **user** · RLS **yes** · item T-975 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+Companies whose members never see the candidate. Lowers the risk; it cannot remove it.
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
 | `id` | S1 |  |  |
 | `user_id` | S1 |  | RLS key |
-| `board_id` | S1 |  | the board the person added; its jobs show only to people with a row while the board is not confirmed |
+| `company_id` | S1 |  |  |
+| `source` | S1 |  | current_job \| past_job \| added |
 | `created_at` | S1 |  |  |
+
+#### shared_candidate_cards
+
+Owner **system** · RLS **yes** · item T-975 · retention: until withdrawal or expiry (60 days), then deleted
+
+No user id. No role holds a grant; written only by app_visibility_write_card, read only by definer functions.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `card_id` | S1 |  | random; employers see a per-organisation HMAC of it |
+| `role_family_id` | S0 |  |  |
+| `level_band` | S0 |  |  |
+| `skill_keys` | S1 | F | at most 5, each held by at least k cards |
+| `region_code` | S1 |  | metro, state or country |
+| `work_modes` | S1 |  |  |
+| `relocation_ok` | S1 |  |  |
+| `active_this_month` | S1 |  |  |
+| `visible` | S1 |  | false while the group is under k; counted, never returned |
+| `expires_at` | S1 |  |  |
+| `blocked_company_ids` | S1 |  |  |
+| `blocked_domains` | S1 |  |  |
+| `built_at` | S1 |  |  |
+
+#### shared_candidate_card_stats
+
+Owner **system** · RLS **yes** · item T-975 · retention: overwritten every 15 minutes
+
+Counts only; holds no card and no user id.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role_family_id` | S0 |  |  |
+| `level_band` | S0 |  |  |
+| `region_code` | S0 |  |  |
+| `card_count` | S0 |  |  |
+| `refreshed_at` | S0 |  |  |
 

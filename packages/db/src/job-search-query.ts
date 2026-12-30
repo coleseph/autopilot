@@ -88,12 +88,16 @@ function sortSpec(input: RoleSearchInput): SortSpec {
   }
 }
 
-function filters(input: RoleSearchInput): SQL[] {
+export type CountFacet = 'seniority' | 'remote' | 'tier' | 'sponsorship';
+
+/** The WHERE conditions of a search; `omit` leaves one facet's own filter out (D8 counts). */
+export function searchFilters(input: RoleSearchInput, omit?: CountFacet): SQL[] {
   const w: SQL[] = [];
   if (input.q !== undefined) w.push(sql`s.doc @@ tq.q`);
   if (input.titleIds?.length) w.push(sql`s.title_id = ANY(${uuidArray(input.titleIds)})`);
   if (input.placeIds !== undefined) w.push(sql`s.place_ids && ${uuidArray(input.placeIds)}`);
-  if (input.remote?.length) w.push(sql`s.remote_type = ANY(${textArray(input.remote)})`);
+  if (omit !== 'remote' && input.remote?.length)
+    w.push(sql`s.remote_type = ANY(${textArray(input.remote)})`);
   if (input.remoteCountries?.length) {
     // A remote role with no country listed is open to everyone.
     w.push(
@@ -105,16 +109,22 @@ function filters(input: RoleSearchInput): SQL[] {
       sql`coalesce(s.pay_max_annual, s.pay_min_annual) >= ${input.minPay} AND s.pay_currency = ${input.payCurrency ?? 'USD'}`,
     );
   }
-  if (input.seniority?.length) w.push(sql`s.seniority = ANY(${textArray(input.seniority)})`);
+  if (omit !== 'seniority' && input.seniority?.length)
+    w.push(sql`s.seniority = ANY(${textArray(input.seniority)})`);
   if (input.companyIds?.length) w.push(sql`s.company_id = ANY(${uuidArray(input.companyIds)})`);
-  if (input.tiers?.length) w.push(sql`s.source_tiers && ${textArray(input.tiers)}`);
+  if (omit !== 'tier' && input.tiers?.length)
+    w.push(sql`s.source_tiers && ${textArray(input.tiers)}`);
   if (input.postedWithinDays !== undefined) {
     w.push(
       sql`s.first_listed_at >= ${input.now.toISOString()}::timestamptz - make_interval(days => ${input.postedWithinDays})`,
     );
   }
-  if (input.sponsorship === 'stated_yes') w.push(sql`s.sponsorship = 'stated_yes'`);
-  if (input.sponsorship === 'not_ruled_out') w.push(sql`s.sponsorship <> 'stated_no'`);
+  if (omit !== 'sponsorship' && input.sponsorship === 'stated_yes') {
+    w.push(sql`s.sponsorship = 'stated_yes'`);
+  }
+  if (omit !== 'sponsorship' && input.sponsorship === 'not_ruled_out') {
+    w.push(sql`s.sponsorship <> 'stated_no'`);
+  }
   if (input.hideGhost === true) {
     w.push(sql`(s.ghost_score IS NULL OR s.ghost_score < ${GHOST_CUTOFF})`);
   }
@@ -134,27 +144,25 @@ function keyset(spec: SortSpec, after: NonNullable<RoleSearchInput['after']>): S
  * One page of role ids with their sort keys, `limit` rows at most (the caller asks for one more to
  * know whether a next page exists). Nothing here is logged: `q` is S1.
  */
-export async function searchRoles(tx: Tx, input: RoleSearchInput): Promise<RoleSearchHit[]> {
-  if (input.sort === 'relevant' && input.q === undefined) {
-    throw new Error('searchRoles: relevance needs a text query');
-  }
-  if (input.sort === 'for_me' && input.userId === undefined) {
-    throw new Error('searchRoles: for_me needs the signed-in user');
-  }
+/** The statement `searchRoles` runs, for EXPLAIN assertions and the benchmark. */
+export function buildSearchSql(input: RoleSearchInput): SQL {
   const spec = sortSpec(input);
   const queryJoin =
     input.q === undefined
       ? sql``
       : sql`CROSS JOIN websearch_to_tsquery('english', ${input.q}) AS tq(q)`;
-  // The caller's best score for the role's root posting, under the caller's own row security.
-  const fitJoin =
+  // The caller's best score per role (root postings only), under the caller's own row security.
+  // Built once from the caller's matches and hash-joined, not looked up for every candidate role.
+  const fitWith =
     input.sort === 'for_me'
-      ? sql`LEFT JOIN LATERAL (
-          SELECT max(m.score) AS score FROM jobs j JOIN matches m ON m.job_id = j.id
-          WHERE j.role_id = s.role_id AND j.duplicate_of IS NULL AND m.user_id = ${input.userId}
-            AND m.score IS NOT NULL) fit ON true`
+      ? sql`WITH fit AS (
+          SELECT j.role_id, max(m.score) AS score FROM matches m JOIN jobs j ON j.id = m.job_id
+          WHERE m.user_id = ${input.userId} AND m.score IS NOT NULL AND j.duplicate_of IS NULL
+            AND j.role_id IS NOT NULL
+          GROUP BY j.role_id)`
       : sql``;
-  const where = filters(input);
+  const fitJoin = input.sort === 'for_me' ? sql`LEFT JOIN fit ON fit.role_id = s.role_id` : sql``;
+  const where = searchFilters(input);
   const whereSql = where.length === 0 ? sql`` : sql`WHERE ${sql.join(where, sql` AND `)}`;
   const after = input.after === undefined ? sql`` : sql`WHERE ${keyset(spec, input.after)}`;
   const nullsLast = spec.nullable ? sql` NULLS LAST` : sql``;
@@ -163,12 +171,25 @@ export async function searchRoles(tx: Tx, input: RoleSearchInput): Promise<RoleS
       ? sql`to_char(x.k AT TIME ZONE 'UTC', ${sql.raw(ISO)})`
       : sql`x.k::text`;
   const fromClause = sql`job_search s ${queryJoin} ${fitJoin}`;
-  const res = await tx.execute<{ role_id: string; k: string | null; seq: string }>(sql`
+  return sql`
+    ${fitWith}
     SELECT x.role_id, ${text} AS k, x.indexed_seq::text AS seq
     FROM (SELECT s.role_id, s.indexed_seq, ${spec.expr} AS k FROM ${fromClause} ${whereSql}) x
     ${after}
     ORDER BY x.k DESC${nullsLast}, x.role_id ASC
-    LIMIT ${input.limit}`);
+    LIMIT ${input.limit}`;
+}
+
+export async function searchRoles(tx: Tx, input: RoleSearchInput): Promise<RoleSearchHit[]> {
+  if (input.sort === 'relevant' && input.q === undefined) {
+    throw new Error('searchRoles: relevance needs a text query');
+  }
+  if (input.sort === 'for_me' && input.userId === undefined) {
+    throw new Error('searchRoles: for_me needs the signed-in user');
+  }
+  const res = await tx.execute<{ role_id: string; k: string | null; seq: string }>(
+    buildSearchSql(input),
+  );
   return res.rows.map((r) => ({ roleId: r.role_id, key: r.k, indexedSeq: Number(r.seq) }));
 }
 
