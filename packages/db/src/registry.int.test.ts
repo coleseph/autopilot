@@ -104,7 +104,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry persistence', () => 
       "SELECT c.id, b.confirmed_via, b.discovered_via FROM company_boards b JOIN companies c ON c.id = b.company_id WHERE b.slug IN ('acme', 'company-1') ORDER BY b.slug",
     );
     expect(rows.rows).toHaveLength(2);
-    expect(rows.rows[0].id).not.toBe(rows.rows[1].id);
+    expect(rows.rows[0]?.id).not.toBe(rows.rows[1]?.id);
     expect(rows.rows.map((x) => x.confirmed_via)).toEqual([null, 'import']);
     expect(await sys((tx) => countUnconfirmedBoardsOf(tx, uid))).toBe(1);
   });
