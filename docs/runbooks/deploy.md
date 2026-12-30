@@ -46,7 +46,42 @@ Re-run the workflow for an older commit (Actions, deploy, Run workflow, enter it
 
 ## Configuration
 
-GitHub **repository** variables, all plain, none secret (the account ids must not be environment variables: the workflow reads them before a job starts, so deploy jobs would be skipped silently). `AWS_DEV_ACCOUNT_ID` (set last: it switches deploys on), `AWS_DEV_DOMAIN`, `AWS_DEV_CERTIFICATE_ARN` (public ALB), `AWS_DEV_ADMIN_CERTIFICATE_ARN` (internal admin ALB), `AWS_DEV_WORKOS_CLIENT_ID`, `AWS_DEV_WORKOS_STAFF_ORG_ID`, `AWS_DEV_STAFF_EMAIL_DOMAIN`; optional `AWS_DEV_ALERT_EMAIL`, `AWS_DEV_HARDWARE_KEY_AAGUIDS`, `AWS_DEV_BREAKGLASS_REVIEW` (`live` once CO-15 is closed), `AWS_DEV_EXTENSION_REDIRECT_URIS`. Gmail is optional and all or nothing: `AWS_<ENV>_GMAIL_CLIENT_ID`, `AWS_<ENV>_GMAIL_PUSH_SERVICE_ACCOUNT`, `AWS_<ENV>_GMAIL_PUSH_TOPIC` (`projects/<p>/topics/<t>`) and `AWS_<ENV>_GMAIL_PUSH_SUBSCRIPTION` (`projects/<p>/subscriptions/<s>`); with all four the api and workers get the Gmail group (redirect URI `https://api.<domain>/v1/inbox/gmail/callback`, push audience `https://api.<domain>/v1/webhooks/gmail`) and the client secret from `google-oauth-client` (JSON `{GOOGLE_OAUTH_CLIENT_SECRET}`, set before the deploy). With none, Gmail stays off; a partial set fails synth. The services stack is built only when the domain, both certificates and the three WorkOS values are all set; without them the deploy updates the platform stack and the migrate task but has no services to roll out, and the services step fails.
+GitHub **repository** variables, all plain, none secret (the account ids must not be environment variables: the workflow reads them before a job starts, so deploy jobs would be skipped silently). `<ENV>` is `DEV`, `STAGING` or `PROD`. An unset variable means "not configured". Every setting the infrastructure app reads is in this table, and `tools/deploy/workflow.test.ts` fails when the app, the workflow and the table disagree. The one setting not passed is the region (`us-east-1` everywhere).
+
+| Variable                                    | What it is                                                                  |
+| ------------------------------------------- | --------------------------------------------------------------------------- |
+| `AWS_<ENV>_ACCOUNT_ID`                      | Set last: it switches that environment's deploys on.                        |
+| `AWS_<ENV>_DOMAIN`                          | Product domain. Needed for services.                                        |
+| `AWS_<ENV>_CERTIFICATE_ARN`                 | Public ALB. Needed for services.                                            |
+| `AWS_<ENV>_ADMIN_CERTIFICATE_ARN`           | Internal admin ALB. Needed for services.                                    |
+| `AWS_<ENV>_WORKOS_CLIENT_ID`                | Candidate sign-in. Needed for services.                                     |
+| `AWS_<ENV>_WORKOS_STAFF_ORG_ID`             | Staff sign-in. Needed for services.                                         |
+| `AWS_<ENV>_STAFF_EMAIL_DOMAIN`              | Staff sign-in. Needed for services.                                         |
+| `AWS_<ENV>_ALERT_EMAIL`                     | Budget and alarm email.                                                     |
+| `AWS_<ENV>_HARDWARE_KEY_AAGUIDS`            | Reviewed security keys; empty means nobody can enrol.                       |
+| `AWS_<ENV>_BREAKGLASS_REVIEW`               | `live` once CO-15 is closed.                                                |
+| `AWS_<ENV>_EXTENSION_REDIRECT_URIS`         | Extension pairing.                                                          |
+| `AWS_<ENV>_MOBILE_REDIRECT_URIS`            | Phone app return links, or `none`. Prod boot refuses without it.            |
+| `AWS_<ENV>_MOBILE_IOS_TEAM_ID`              | iOS app-link file.                                                          |
+| `AWS_<ENV>_MOBILE_ANDROID_CERT_SHA256`      | Android app-link file.                                                      |
+| `AWS_<ENV>_GMAIL_CLIENT_ID`                 | Gmail, all four or none.                                                    |
+| `AWS_<ENV>_GMAIL_PUSH_SERVICE_ACCOUNT`      | Gmail, all four or none.                                                    |
+| `AWS_<ENV>_GMAIL_PUSH_TOPIC`                | `projects/<p>/topics/<t>`; Gmail, all four or none.                         |
+| `AWS_<ENV>_GMAIL_PUSH_SUBSCRIPTION`         | `projects/<p>/subscriptions/<s>`; Gmail, all four or none.                  |
+| `AWS_<ENV>_MAIL_DOMAIN`                     | Email sending domain. Deploy the mail stack by hand first (notify-mail.md). |
+| `AWS_<ENV>_VAPID_PUBLIC_KEY`                | Web push public key; the private half is a secret.                          |
+| `AWS_<ENV>_FCM_PROJECT_ID`                  | Android push, all three or none.                                            |
+| `AWS_<ENV>_FCM_AUDIENCE`                    | Android push, all three or none.                                            |
+| `AWS_<ENV>_FCM_SERVICE_ACCOUNT`             | Android push, all three or none.                                            |
+| `AWS_<ENV>_NOTIFY_ALLOW_EMAILS`             | Outside prod, the only addresses or `@domain`s email reaches.               |
+| `AWS_<ENV>_NOTIFY_ALLOW_USER_IDS`           | Outside prod, the only user ids push reaches.                               |
+| `AWS_<ENV>_EMPLOYER_WORKOS_CLIENT_ID`       | Employer product (employer.md); unset means not built.                      |
+| `AWS_<ENV>_AUTO_RUNNER_API_URL`             | Private attempt API; unset means no Auto runner.                            |
+| `AWS_<ENV>_AUTO_RUNNER_API_CERTIFICATE_ARN` | Certificate for that URL's internal ALB.                                    |
+
+Gmail with all four set gives the api and workers the Gmail group (redirect URI `https://api.<domain>/v1/inbox/gmail/callback`, push audience `https://api.<domain>/v1/webhooks/gmail`) and the client secret from `google-oauth-client` (JSON `{GOOGLE_OAUTH_CLIENT_SECRET}`, set before the deploy). A partial Gmail or FCM set fails synth. The services stack is built only when the domain, both certificates and the three WorkOS values are all set; without them the deploy updates the platform stack and the migrate task but has no services to roll out, and the services step fails.
+
+The pipeline deploys only the platform and services stacks. The mail stack (`Autopilot-<env>-mail`) is deployed by hand, and the services stack imports from it: deploy it (notify-mail.md) **before** setting `AWS_<ENV>_MAIL_DOMAIN`, or the next pipeline run fails at the services step.
 
 Secrets are never workflow variables: they are Secrets Manager entries set once per account (docs/runbooks/infra.md, "Set secret values"; JSON formats under "Services").
 
@@ -65,7 +100,7 @@ After `dev` succeeds, the `staging` job runs, and after `staging` the `prod` job
 3. runs `tools/deploy/promote-images.sh`: first `gh attestation verify` of the five images this repository built (api, workers, web, admin, runner) against the source registry, requiring provenance signed by this repository's `deploy.yml` on `main` for this workflow run's own sha (`ATTEST_RUN_SHA`: it is main's tip at dispatch, not the older commit when you redeploy one, so a rollback still verifies; the commit itself is tied to main with ci green by `verify-commit.sh`) (the `attest` job signs them after dev pushes; any failure, or a missing `gh`, stops the promotion before anything is copied; clamav is a pinned third-party mirror and has none); then `skopeo copy --all --preserve-digests` of each of the six images, by the digest the previous job reported, from the previous account's registry into its own, tagged with the commit sha; it refuses if the copy's digest differs from the source digest or the tag already holds another digest, then runs this registry's own scan gate (CRITICAL stops it);
 4. deploys exactly as dev does (platform, migrate, services, smoke, rollback to its own last good release).
 
-A job is skipped until `AWS_<ENV>_ACCOUNT_ID` is set. A failed smoke test rolls that environment back and fails the job, so the next environment never starts. Set the same variables as for dev under `AWS_STAGING_*` and `AWS_PROD_*`. Every job also passes all three account ids to `cdk`, and the app refuses to synthesize once staging or prod has an account unless dev and prod have one too.
+A job is skipped until `AWS_<ENV>_ACCOUNT_ID` is set. A failed smoke test rolls that environment back and fails the job, so the next environment never starts. Set the variables in the table above for each environment. Every job also passes all three account ids to `cdk`, and the app refuses to synthesize once staging or prod has an account unless dev and prod have one too.
 
 Set up once, in GitHub: the `prod` environment needs required reviewers (the approval gate before anything reaches production) and `staging` and `prod` need the deployment branch rule `main`. In AWS, deploy the platform and CI stacks of the earlier environment with the next account configured first: that is what adds the registry's pull policy for the next deploy role and gives that role read access to the earlier registry. Deploy order for a new account is therefore: previous environment's platform stack (with `CDK_<NEXT>_ACCOUNT` set), then the new account's CI stack, then run the workflow.
 

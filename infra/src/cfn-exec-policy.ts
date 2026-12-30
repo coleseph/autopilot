@@ -10,7 +10,7 @@
  * IAM is the exception, limited by name to the roles and policies these stacks create.
  */
 
-export const CFN_EXEC_POLICY_NAME = 'autopilot-cfn-exec';
+const CFN_EXEC_POLICY_NAME = 'autopilot-cfn-exec';
 
 /** One IAM service prefix per resource namespace the stacks may use (`AWS::<namespace>::...`). */
 export const SERVICE_BY_NAMESPACE: Readonly<Record<string, string>> = {
@@ -45,7 +45,7 @@ export const SERVICE_BY_NAMESPACE: Readonly<Record<string, string>> = {
 };
 
 /** `ssm` has no resource here, but templates read SSM parameters (bootstrap version, AMI ids). */
-export const EXTRA_SERVICES = ['ssm'] as const;
+const EXTRA_SERVICES = ['ssm'] as const;
 
 /** Role and policy names CDK gives these stacks' resources, and the ones the stacks fix. */
 export const IAM_NAME_PREFIXES = ['Autopilot-', 'autopilot-'] as const;
@@ -55,7 +55,101 @@ const named = (kind: 'role' | 'policy' | 'instance-profile'): string[] =>
 
 const ownPolicy = `arn:aws:iam::*:policy/${CFN_EXEC_POLICY_NAME}`;
 
-export function cfnExecPolicy() {
+const ROLE_ACTIONS = [
+  'iam:AttachRolePolicy',
+  'iam:CreateRole',
+  'iam:DeleteRole',
+  'iam:DeleteRolePolicy',
+  'iam:DetachRolePolicy',
+  'iam:GetRole',
+  'iam:GetRolePolicy',
+  'iam:ListAttachedRolePolicies',
+  'iam:ListRolePolicies',
+  'iam:PassRole',
+  'iam:PutRolePolicy',
+  'iam:TagRole',
+  'iam:UntagRole',
+  'iam:UpdateAssumeRolePolicy',
+  'iam:UpdateRole',
+  'iam:UpdateRoleDescription',
+];
+
+const POLICY_AND_PROFILE_ACTIONS = [
+  'iam:AddRoleToInstanceProfile',
+  'iam:CreateInstanceProfile',
+  'iam:CreatePolicy',
+  'iam:CreatePolicyVersion',
+  'iam:DeleteInstanceProfile',
+  'iam:DeletePolicy',
+  'iam:DeletePolicyVersion',
+  'iam:GetInstanceProfile',
+  'iam:GetPolicy',
+  'iam:GetPolicyVersion',
+  'iam:ListPolicyVersions',
+  'iam:RemoveRoleFromInstanceProfile',
+  'iam:TagInstanceProfile',
+  'iam:TagPolicy',
+  'iam:UntagInstanceProfile',
+  'iam:UntagPolicy',
+];
+
+const OIDC_PROVIDER_ACTIONS = [
+  'iam:AddClientIDToOpenIDConnectProvider',
+  'iam:CreateOpenIDConnectProvider',
+  'iam:DeleteOpenIDConnectProvider',
+  'iam:GetOpenIDConnectProvider',
+  'iam:RemoveClientIDFromOpenIDConnectProvider',
+  'iam:TagOpenIDConnectProvider',
+  'iam:UntagOpenIDConnectProvider',
+  'iam:UpdateOpenIDConnectProviderThumbprint',
+];
+
+interface Statement {
+  Sid: string;
+  Effect: 'Allow' | 'Deny';
+  Action: string[];
+  Resource: string | string[];
+  Condition?: { ArnEquals: Record<string, string[]> };
+}
+
+/** What stays refused even though an Allow above would reach it. */
+const DENY_STATEMENTS: Statement[] = [
+  {
+    Sid: 'DenyUsersAndKeys',
+    Effect: 'Deny',
+    Action: ['iam:CreateUser', 'iam:CreateAccessKey', 'iam:CreateLoginProfile'],
+    Resource: '*',
+  },
+  {
+    // `autopilot-cfn-exec` matches the policy prefix above: without this it could widen itself.
+    Sid: 'DenyChangingThisPolicy',
+    Effect: 'Deny',
+    Action: [
+      'iam:CreatePolicyVersion',
+      'iam:DeletePolicy',
+      'iam:DeletePolicyVersion',
+      'iam:SetDefaultPolicyVersion',
+    ],
+    Resource: ownPolicy,
+  },
+  {
+    Sid: 'DenyAdminPolicyAttach',
+    Effect: 'Deny',
+    Action: ['iam:AttachRolePolicy'],
+    Resource: '*',
+    Condition: {
+      ArnEquals: {
+        'iam:PolicyARN': [
+          'arn:aws:iam::aws:policy/AdministratorAccess',
+          'arn:aws:iam::aws:policy/IAMFullAccess',
+          'arn:aws:iam::aws:policy/PowerUserAccess',
+        ],
+      },
+    },
+  },
+];
+
+export function cfnExecPolicy(): { Version: string; Statement: Statement[] } {
   const services = [...new Set([...Object.values(SERVICE_BY_NAMESPACE), ...EXTRA_SERVICES])]
     .filter((s) => s !== 'iam')
     .sort();
@@ -71,62 +165,19 @@ export function cfnExecPolicy() {
       {
         Sid: 'AutopilotRoles',
         Effect: 'Allow',
-        Action: [
-          'iam:AttachRolePolicy',
-          'iam:CreateRole',
-          'iam:DeleteRole',
-          'iam:DeleteRolePolicy',
-          'iam:DetachRolePolicy',
-          'iam:GetRole',
-          'iam:GetRolePolicy',
-          'iam:ListAttachedRolePolicies',
-          'iam:ListRolePolicies',
-          'iam:PassRole',
-          'iam:PutRolePolicy',
-          'iam:TagRole',
-          'iam:UntagRole',
-          'iam:UpdateAssumeRolePolicy',
-          'iam:UpdateRole',
-          'iam:UpdateRoleDescription',
-        ],
+        Action: ROLE_ACTIONS,
         Resource: named('role'),
       },
       {
         Sid: 'AutopilotPoliciesAndProfiles',
         Effect: 'Allow',
-        Action: [
-          'iam:AddRoleToInstanceProfile',
-          'iam:CreateInstanceProfile',
-          'iam:CreatePolicy',
-          'iam:CreatePolicyVersion',
-          'iam:DeleteInstanceProfile',
-          'iam:DeletePolicy',
-          'iam:DeletePolicyVersion',
-          'iam:GetInstanceProfile',
-          'iam:GetPolicy',
-          'iam:GetPolicyVersion',
-          'iam:ListPolicyVersions',
-          'iam:RemoveRoleFromInstanceProfile',
-          'iam:TagInstanceProfile',
-          'iam:TagPolicy',
-          'iam:UntagInstanceProfile',
-          'iam:UntagPolicy',
-        ],
+        Action: POLICY_AND_PROFILE_ACTIONS,
         Resource: [...named('policy'), ...named('instance-profile')],
       },
       {
         Sid: 'GithubOidcProvider',
         Effect: 'Allow',
-        Action: [
-          'iam:AddClientIDToOpenIDConnectProvider',
-          'iam:CreateOpenIDConnectProvider',
-          'iam:DeleteOpenIDConnectProvider',
-          'iam:GetOpenIDConnectProvider',
-          'iam:RemoveClientIDFromOpenIDConnectProvider',
-          'iam:TagOpenIDConnectProvider',
-          'iam:UntagOpenIDConnectProvider',
-          'iam:UpdateOpenIDConnectProviderThumbprint',
-        ],
+        Action: OIDC_PROVIDER_ACTIONS,
         Resource: 'arn:aws:iam::*:oidc-provider/token.actions.githubusercontent.com',
       },
       {
@@ -135,39 +186,7 @@ export function cfnExecPolicy() {
         Action: ['iam:CreateServiceLinkedRole', 'iam:GetRole'],
         Resource: 'arn:aws:iam::*:role/aws-service-role/*',
       },
-      {
-        Sid: 'DenyUsersAndKeys',
-        Effect: 'Deny',
-        Action: ['iam:CreateUser', 'iam:CreateAccessKey', 'iam:CreateLoginProfile'],
-        Resource: '*',
-      },
-      {
-        // `autopilot-cfn-exec` matches the policy prefix above: without this it could widen itself.
-        Sid: 'DenyChangingThisPolicy',
-        Effect: 'Deny',
-        Action: [
-          'iam:CreatePolicyVersion',
-          'iam:DeletePolicy',
-          'iam:DeletePolicyVersion',
-          'iam:SetDefaultPolicyVersion',
-        ],
-        Resource: ownPolicy,
-      },
-      {
-        Sid: 'DenyAdminPolicyAttach',
-        Effect: 'Deny',
-        Action: ['iam:AttachRolePolicy'],
-        Resource: '*',
-        Condition: {
-          ArnEquals: {
-            'iam:PolicyARN': [
-              'arn:aws:iam::aws:policy/AdministratorAccess',
-              'arn:aws:iam::aws:policy/IAMFullAccess',
-              'arn:aws:iam::aws:policy/PowerUserAccess',
-            ],
-          },
-        },
-      },
+      ...DENY_STATEMENTS,
     ],
   };
 }
