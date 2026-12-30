@@ -27,7 +27,7 @@ export const APP_SECRET_NAMES = [
   // T-702: seals the admin console's session cookie (32+ random bytes, base64).
   'admin-session-secret',
   // T-702: JSON `{AUTH_GRANT_KEY, AUTH_CSRF_KEY, AUTH_CONTEXT_KEY, AUTH_REFRESH_PEPPER, AUTH_COUNTER_KEY,
-  // WORKOS_COOKIE_PASSWORD, AUTH_SIGNING_KEY_PEM}` for the API (api-process.md "Known limits").
+  // WORKOS_COOKIE_PASSWORD}` for the API. Never a token signing key: that one stays in KMS (T-890).
   'api-auth-keys',
   // T-604: JSON `{CONTACT_KEYS}`, the platform contact keys (`1:<base64>,2:<base64>`).
   'contact-keys',

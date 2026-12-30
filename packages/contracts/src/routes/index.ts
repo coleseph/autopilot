@@ -62,6 +62,7 @@ import {
 } from './experience';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
+import { authJwks } from './jwks';
 import {
   gmailActivity,
   gmailConnectComplete,
@@ -150,6 +151,7 @@ import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { preferencesGet, preferencesPut } from './preferences';
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
+import { companyPagesCreate, companyPagesList } from './company-pages';
 import {
   sendApprovalGet,
   sendApprovalGrant,
@@ -205,6 +207,7 @@ export const routes = {
   'files.download': filesDownload,
   'health.live': healthLive,
   'health.ready': healthReady,
+  'auth.jwks': authJwks,
   'inbox.gmail_status': gmailStatus,
   'inbox.gmail_connect_start': gmailConnectStart,
   'inbox.gmail_connect_complete': gmailConnectComplete,
@@ -270,6 +273,8 @@ export const routes = {
   'notifications.registerNativePush': notificationsRegisterNativePush,
   'notifications.removeNativePush': notificationsRemoveNativePush,
   'notifications.nativePushStatus': notificationsNativePushStatus,
+  'companyPages.list': companyPagesList,
+  'companyPages.create': companyPagesCreate,
   'aiConsent.get': aiConsentGet,
   'aiConsent.put': aiConsentPut,
   'aiConsent.withdraw': aiConsentWithdraw,

@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-139 tables, 1495 columns: 5 S3, 86 S2, 808 S1, 596 S0.
+140 tables, 1505 columns: 5 S3, 86 S2, 818 S1, 596 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -159,6 +159,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`send_route_health`](#send_route_health) | Platform | system | yes | S1 | T-959 | kept |
 | [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
 | [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
+| [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
 
 ## 3. Columns by table
@@ -2779,6 +2780,25 @@ Staff-only. The employer role holds no privilege on it; opened when a second org
 | `updated_at` | S1 |  |  |
 
 ### Discovery
+
+#### company_page_requests
+
+Owner **user** · RLS **yes** · item T-951 · retention: 30 days after it was checked; with the account
+
+T-951: the board it created is a global company_boards row and stays; a worker writes state, reason and decided_at only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `company` | S1 |  | company name the user typed |
+| `url` | S1 |  | careers page address the user typed; fetched only by a worker, never by the API |
+| `state` | S1 |  | pending \| added \| exists \| rejected |
+| `reason` | S1 |  | closed list: limit, invalid_url, aggregator, not_a_board, robots, unreachable, no_jobs |
+| `decided_at` | S1 |  |  |
+| `claimed_at` | S1 |  | when a worker took it; re-claimable after 10 minutes |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 
 #### posting_quarantine
 

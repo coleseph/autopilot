@@ -1,4 +1,5 @@
 /** Attribution notices for the title catalog (T-201 AC3). Rendered by the web app's attribution page. */
+import { DIRECTORY_ATTRIBUTION, DIRECTORY_ATTRIBUTION_TAG } from '@autopilot/contracts';
 import { ONET_ATTRIBUTION, ONET_ATTRIBUTION_TAG, OVERLAY_ATTRIBUTION_TAG } from '@autopilot/db';
 
 export interface AttributionNotice {
@@ -20,6 +21,12 @@ const NOTICES: readonly AttributionNotice[] = [
     text: 'Modern job titles, families and seniority levels curated by Autopilot.',
     licence: 'Autopilot',
     url: '',
+  },
+  {
+    tag: DIRECTORY_ATTRIBUTION_TAG,
+    text: DIRECTORY_ATTRIBUTION,
+    licence: 'CC BY 4.0',
+    url: 'https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data/ats-directory',
   },
 ];
 

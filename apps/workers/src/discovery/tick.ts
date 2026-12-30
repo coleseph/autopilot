@@ -7,6 +7,7 @@ import { GreenhouseJobSchema, greenhouseApiToSchema } from '@autopilot/ats-adapt
 import type { FormSchema } from '@autopilot/ats-core';
 import {
   claimLeasedBoards,
+  ensureFeedBoards,
   ensureJobSources,
   holdHost,
   LeaseLost,
@@ -26,6 +27,8 @@ import {
   type Tx,
 } from '@autopilot/db';
 import {
+  feedAtsOff,
+  feedBoardsIn,
   hostKeyOf,
   laneOf,
   runDiscoveryTick,
@@ -446,7 +449,17 @@ export function ensureSources(
   );
 }
 
-/** Registers the connectors' sources, then runs one tick. */
+/** T-951: each aggregator reader that is on runs from one board row of its own. */
+export async function ensureFeedBoardRows(
+  data: DataAccess,
+  registry: ConnectorRegistry,
+): Promise<void> {
+  await sys(data, 'register feed boards', (tx) =>
+    ensureFeedBoards(tx, feedBoardsIn(registry), feedAtsOff(registry)),
+  );
+}
+
+/** Registers the connectors' sources and the feed boards of the aggregator readers, then runs one tick. */
 export async function runDiscovery(
   data: DataAccess,
   registry: ConnectorRegistry,
@@ -455,6 +468,7 @@ export async function runDiscovery(
   options: BoardStoreOptions = {},
 ): Promise<TickSummary> {
   const sourceIds = await ensureSources(data, registry);
+  await ensureFeedBoardRows(data, registry);
   return runDiscoveryTick(
     {
       store: dbBoardStore(data, sourceIds, options),

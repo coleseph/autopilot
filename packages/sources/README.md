@@ -48,3 +48,9 @@ Recordings in `src/ats/__tests__/fixtures` are synthetic, built from the documen
 - `politeness.test.ts`: 300 concurrent requests on 3 hosts never exceed the per-host rate or concurrency; Retry-After and backoff.
 - `robots.test.ts`, `resolver.test.ts`, `transport.test.ts` (real TLS server with a throwaway cert, pinned address).
 - `scheduler.har.test.ts`: recorded-HTTP (HAR 1.2) replay of a synthetic board through the full stack.
+
+## Feeds and the directory import (T-951)
+
+`discoveryConnectors()` is the registry the workers' discovery tick runs with: the six ATS connectors plus the aggregator readers that are on (Hacker News, The Muse, Arbeitnow; Adzuna and USAJOBS stay off until a licence review is recorded). Each reader runs from one `company_boards` row with no company (`discovered_via = 'feed'`, created by `ensureFeedBoards` at the start of every tick), so its jobs go through the same upsert path as the boards, with the source's name, licence note and terms flags. The health pass skips feed boards. The fixture network runs the ATS connectors only.
+
+The directory import is an operator command: `DATABASE_URL=<worker connection> pnpm ops:seed-directory <file>` (JSON or CSV). Run twice, the second run creates nothing; its output carries `DIRECTORY_ATTRIBUTION` (CC BY 4.0), also listed with the other attribution notices.

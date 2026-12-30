@@ -1,5 +1,5 @@
 {
-  "id": "6a918596-46d7-4bd5-913e-1cade0028f8f",
+  "id": "8a9276b0-0f7e-4c67-b8b2-e392fc1a1083",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6475,6 +6475,152 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.company_page_requests": {
+      "name": "company_page_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company": {
+          "name": "company",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "company_page_requests_user_idx": {
+          "name": "company_page_requests_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "company_page_requests_pending_idx": {
+          "name": "company_page_requests_pending_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"company_page_requests\".\"state\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "company_page_requests_user_id_users_id_fk": {
+          "name": "company_page_requests_user_id_users_id_fk",
+          "tableFrom": "company_page_requests",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "company_page_requests_state_ck": {
+          "name": "company_page_requests_state_ck",
+          "value": "\"company_page_requests\".\"state\" in ('pending', 'added', 'exists', 'rejected')"
+        },
+        "company_page_requests_reason_ck": {
+          "name": "company_page_requests_reason_ck",
+          "value": "\"company_page_requests\".\"reason\" is null or \"company_page_requests\".\"reason\" in ('limit', 'invalid_url', 'aggregator', 'not_a_board', 'robots', 'unreachable', 'no_jobs', 'unsupported')"
+        },
+        "company_page_requests_decided_ck": {
+          "name": "company_page_requests_decided_ck",
+          "value": "(\"company_page_requests\".\"state\" = 'pending') = (\"company_page_requests\".\"decided_at\" is null) and (\"company_page_requests\".\"state\" = 'rejected') = (\"company_page_requests\".\"reason\" is not null)"
+        },
+        "company_page_requests_len_ck": {
+          "name": "company_page_requests_len_ck",
+          "value": "char_length(\"company_page_requests\".\"company\") between 1 and 200 and char_length(\"company_page_requests\".\"url\") between 1 and 2000"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.crawl_board_events": {

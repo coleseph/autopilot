@@ -1443,6 +1443,28 @@
               "Sid": "PushSecretSealOnly"
             },
             {
+              "Action": "kms:Sign",
+              "Condition": {
+                "StringEquals": {
+                  "kms:SigningAlgorithm": "ECDSA_SHA_256",
+                  "kms:MessageType": "DIGEST"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "getAtt": ["Keys/TokenSigning1/Resource", "Arn"]
+              },
+              "Sid": "DeviceTokenSign"
+            },
+            {
+              "Action": "kms:GetPublicKey",
+              "Effect": "Allow",
+              "Resource": {
+                "getAtt": ["Keys/TokenSigning1/Resource", "Arn"]
+              },
+              "Sid": "DeviceTokenPublicKeys"
+            },
+            {
               "Action": [
                 "cloudtrail:DeleteTrail",
                 "cloudtrail:PutEventSelectors",
@@ -5045,6 +5067,63 @@
         ]
       }
     },
+    "Keys/TokenSigning1/Resource": {
+      "type": "AWS::KMS::Key",
+      "properties": {
+        "Description": "Autopilot dev: ES256 device token signing, generation 1",
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition"
+                      },
+                      ":iam::111111111111:root"
+                    ]
+                  ]
+                }
+              },
+              "Resource": "*"
+            },
+            {
+              "Action": "kms:Sign",
+              "Condition": {
+                "ArnNotEquals": {
+                  "aws:PrincipalArn": "arn:aws:iam::111111111111:role/autopilot-dev-api-task"
+                }
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*"
+              },
+              "Resource": "*",
+              "Sid": "DenySignExceptApi"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "KeySpec": "ECC_NIST_P256",
+        "KeyUsage": "SIGN_VERIFY",
+        "PendingWindowInDays": 30,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot"
+          },
+          {
+            "Key": "env",
+            "Value": "dev"
+          }
+        ]
+      }
+    },
     "LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/DefaultPolicy/Resource": {
       "type": "AWS::IAM::Policy",
       "properties": {
@@ -6294,6 +6373,7 @@
     "Keys/Objects/Alias/Resource": "AWS::KMS::Alias c258f7b111773cb9",
     "Keys/Secrets/Alias/Resource": "AWS::KMS::Alias c14c4fffddb5b386",
     "Keys/Telemetry/Alias/Resource": "AWS::KMS::Alias 8f1eb720f0a76dab",
+    "Keys/TokenSigning1/Alias/Resource": "AWS::KMS::Alias d3fc2fa50cebe235",
     "LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/Resource": "AWS::Lambda::Function 209ee7b23c999dcc",
     "MigrateTask/Resource": "AWS::ECS::TaskDefinition a8ef81e1b4a6c089",
     "Network/FlowLogs/Resource": "AWS::Logs::LogGroup 1b61041dc1265427",
@@ -6353,6 +6433,12 @@
     "Observability/crawl-host-budget-high/Resource": "AWS::CloudWatch::Alarm 76e6a5492fc36bd1",
     "Observability/crawl-host-paused/Resource": "AWS::CloudWatch::Alarm b1d667d222f7afc6",
     "Observability/crawl-lease-lost-high/Resource": "AWS::CloudWatch::Alarm 4537e39f106f0d67",
+    "Observability/crawl-shape-changed-ashby/Resource": "AWS::CloudWatch::Alarm ac5b3b12be2c5e6e",
+    "Observability/crawl-shape-changed-greenhouse/Resource": "AWS::CloudWatch::Alarm 06ab6abc051f0975",
+    "Observability/crawl-shape-changed-lever/Resource": "AWS::CloudWatch::Alarm 09998b0c2af8252a",
+    "Observability/crawl-shape-changed-recruitee/Resource": "AWS::CloudWatch::Alarm 11a2bbbcddd44ff0",
+    "Observability/crawl-shape-changed-smartrecruiters/Resource": "AWS::CloudWatch::Alarm eadd2da5565130d0",
+    "Observability/crawl-shape-changed-workable/Resource": "AWS::CloudWatch::Alarm 7ec1598ac4212c05",
     "Observability/Dashboard/Resource": "AWS::CloudWatch::Dashboard 86ec772dea0aac4b",
     "Observability/email-reuse/Resource": "AWS::CloudWatch::Alarm d1566dbf762a9f6d",
     "Observability/error-rate/Resource": "AWS::CloudWatch::Alarm 8cb115c19bfabd74",
@@ -6369,6 +6455,7 @@
     "Observability/MetricFilters/AuditExportLag0": "AWS::Logs::MetricFilter d8ad9bd581cf1fd8",
     "Observability/MetricFilters/AuditExportLag1": "AWS::Logs::MetricFilter cc834e32e420958b",
     "Observability/MetricFilters/AuditExportLag2": "AWS::Logs::MetricFilter 17775dc7dd3037b1",
+    "Observability/MetricFilters/CrawlBoardShapeFailed0": "AWS::Logs::MetricFilter 979199f17d13ec26",
     "Observability/MetricFilters/CrawlBudgetUnavailable0": "AWS::Logs::MetricFilter 91d17d1bfa653ce0",
     "Observability/MetricFilters/CrawlBudgetUnavailable1": "AWS::Logs::MetricFilter 5b85f8e2178033f6",
     "Observability/MetricFilters/CrawlBudgetUnavailable2": "AWS::Logs::MetricFilter 98a07a0f9c9d5dc3",
@@ -6742,13 +6829,6 @@
     "Storage/Traces/Policy/Resource": "AWS::S3::BucketPolicy 807d71635058506c",
     "Storage/Traces/Resource": "AWS::S3::Bucket 79199b37a75e2cc0",
     "WorkersDekUnwrap/Alarm/Resource": "AWS::CloudWatch::Alarm 90d89c1c3ba96ab2",
-    "WorkersDekUnwrap/Filter/Resource": "AWS::Logs::MetricFilter afa5ee7019b823b0",
-    "Observability/crawl-shape-changed-ashby/Resource": "AWS::CloudWatch::Alarm ac5b3b12be2c5e6e",
-    "Observability/crawl-shape-changed-greenhouse/Resource": "AWS::CloudWatch::Alarm 06ab6abc051f0975",
-    "Observability/crawl-shape-changed-lever/Resource": "AWS::CloudWatch::Alarm 09998b0c2af8252a",
-    "Observability/crawl-shape-changed-recruitee/Resource": "AWS::CloudWatch::Alarm 11a2bbbcddd44ff0",
-    "Observability/crawl-shape-changed-smartrecruiters/Resource": "AWS::CloudWatch::Alarm eadd2da5565130d0",
-    "Observability/crawl-shape-changed-workable/Resource": "AWS::CloudWatch::Alarm 7ec1598ac4212c05",
-    "Observability/MetricFilters/CrawlBoardShapeFailed0": "AWS::Logs::MetricFilter 979199f17d13ec26"
+    "WorkersDekUnwrap/Filter/Resource": "AWS::Logs::MetricFilter afa5ee7019b823b0"
   }
 }

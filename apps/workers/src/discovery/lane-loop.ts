@@ -30,7 +30,14 @@ import {
   type DiscoveryRuntime,
   type LaneSettings,
 } from '@autopilot/sources';
-import { dbBoardStore, ensureSources, type BoardStoreOptions, type LeaseTimers } from './tick.js';
+import { runCompanyPages } from '../registry/company-pages.js';
+import {
+  dbBoardStore,
+  ensureFeedBoardRows,
+  ensureSources,
+  type BoardStoreOptions,
+  type LeaseTimers,
+} from './tick.js';
 
 /** The longest a lane sleeps with nothing due. */
 const LANE_IDLE_MAX_MS = 30_000;
@@ -85,6 +92,7 @@ export type LaneEvent =
       readonly quarantined: number;
       readonly repaired: number;
     }
+  | { readonly kind: 'company_pages'; readonly checked: number; readonly failed: boolean }
   | { readonly kind: 'backlog'; readonly backlog: LaneBacklog }
   | { readonly kind: 'paused_host'; readonly host: PausedHost | null }
   | { readonly kind: 'gauge_error' };
@@ -104,6 +112,8 @@ export interface LaneRunOptions extends Pick<BoardStoreOptions, 'onLeaseLost' | 
   readonly onEvent?: (event: LaneEvent) => void;
   /** The longest an idle lane sleeps; 30 seconds unless a dev or test stack scales time down. */
   readonly idleMaxMs?: number;
+  /** How often users' pending careers pages are checked (T-951); 0 turns it off. */
+  readonly companyPagesEveryMs?: number;
   /** How often the backlog gauges are sampled; 0 turns them off. */
   readonly gaugeEveryMs?: number;
   readonly signal: AbortSignal;
@@ -117,6 +127,7 @@ export async function runLanes(opts: LaneRunOptions): Promise<void> {
   const clock = opts.clock ?? SYSTEM_LANE_CLOCK;
   const settings = opts.settings ?? CRAWL_LANES;
   const sourceIds = await ensureSources(opts.data, opts.registry);
+  await ensureFeedBoardRows(opts.data, opts.registry);
   const sleepers = new Map<CrawlLane, Promise<void>>();
   const latch = wakeLatch();
   const listener = await opts.listen?.(latch.wake);
@@ -162,6 +173,7 @@ export async function runLanes(opts: LaneRunOptions): Promise<void> {
       loops.push(slotLoop({ lane, cfg, store, runtime, idle, clock, opts }));
   }
   if ((opts.gaugeEveryMs ?? 60_000) > 0) loops.push(gaugeLoop(opts, clock));
+  if ((opts.companyPagesEveryMs ?? 60_000) > 0) loops.push(companyPagesLoop(opts, clock));
   try {
     await Promise.all(loops);
   } finally {
@@ -293,6 +305,27 @@ async function gaugeLoop(opts: LaneRunOptions, clock: LaneClock): Promise<void> 
       await sampleGauges(opts, clock.now());
     } catch {
       opts.onEvent?.({ kind: 'gauge_error' });
+    }
+    await clock.sleep(every, opts.signal);
+  }
+}
+
+/**
+ * T-951: users' careers pages are checked on the company-site lane's fetch stack (SSRF guard,
+ * robots, shared host budget), a few at a time. A failure is reported and the loop goes on.
+ */
+async function companyPagesLoop(opts: LaneRunOptions, clock: LaneClock): Promise<void> {
+  const every = opts.companyPagesEveryMs ?? 60_000;
+  const runtime = opts.runtimeFor('company_site');
+  while (!opts.signal.aborted) {
+    try {
+      const done = await withSystemTrace('crawl_lane', () =>
+        runCompanyPages(opts.data, opts.registry, runtime, () => clock.now().getTime()),
+      );
+      if (done.checked > 0)
+        opts.onEvent?.({ kind: 'company_pages', checked: done.checked, failed: false });
+    } catch {
+      opts.onEvent?.({ kind: 'company_pages', checked: 0, failed: true });
     }
     await clock.sleep(every, opts.signal);
   }

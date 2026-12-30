@@ -79,15 +79,48 @@ describe('loadBootConfig (T-701)', () => {
     expect(httpConfig(staging)).toMatchObject({ ENV: 'staging', PORT: 8080 });
   });
 
-  it('refuses prod until the shared KV store and the KMS signer exist, and never takes a PEM', () => {
+  it('accepts full prod settings, and refuses prod without a KMS key id or with a PEM (T-890 AC 1)', () => {
+    const kms = { ...PROD_ENV, AUTH_SIGNING_KMS_KEY_ID: 'alias/autopilot/prod/token' };
+    expect(issues(kms)).toEqual([]);
+    expect(loadBootConfig(kms).ENV).toBe('prod');
     expect(issues(PROD_ENV)).toEqual([
-      { path: 'ENV', message: 'prod needs the shared KV store (T-709)' },
       { path: 'AUTH_SIGNING_KMS_KEY_ID', message: 'is required in prod' },
     ]);
-    expect(paths({ ...PROD_ENV, AUTH_SIGNING_KMS_KEY_ID: 'alias/autopilot/prod/token' })).toEqual([
-      'ENV',
-    ]);
     expect(paths({ ...PROD_ENV, AUTH_SIGNING_KEY_PEM: PEM })).toContain('AUTH_SIGNING_KEY_PEM');
+    expect(paths({ ...kms, AUTH_SIGNING_KEY_PEM: PEM })).toEqual(['AUTH_SIGNING_KEY_PEM']);
+  });
+
+  it('refuses prod without the shared KV store, whole and over TLS (T-890 AC 1)', () => {
+    const kms = { ...PROD_ENV, AUTH_SIGNING_KMS_KEY_ID: 'alias/autopilot/prod/token' };
+    expect(paths({ ...kms, KV_URL: undefined, KV_KEY_SECRET: undefined })).toEqual([
+      'KV_URL',
+      'KV_KEY_SECRET',
+    ]);
+    for (const name of ['KV_URL', 'KV_KEY_SECRET', 'KV_USER', 'KV_CACHE_NAME'])
+      expect(paths({ ...kms, [name]: undefined })).toContain(name);
+    expect(paths({ ...kms, KV_URL: 'redis://127.0.0.1:6379' })).toContain('KV_URL');
+  });
+
+  it('T-890: staging signs with KMS or a PEM, exactly one of them', () => {
+    const kms = { AUTH_SIGNING_KMS_KEY_ID: 'alias/autopilot/dev/token-signing-1' };
+    const none = { ...STAGING_ENV, AUTH_SIGNING_KEY_PEM: undefined };
+    expect(paths(none)).toEqual(['AUTH_SIGNING_KMS_KEY_ID']);
+    expect(paths({ ...none, ...kms })).toEqual([]);
+    expect(paths({ ...STAGING_ENV, ...kms })).toEqual(['AUTH_SIGNING_KEY_PEM']);
+  });
+
+  it('T-890: the other published keys are a list, and need the key that signs', () => {
+    const list = { AUTH_SIGNING_KMS_PUBLISHED_KEY_IDS: 'alias/a, alias/b' };
+    const kms = { ...PROD_ENV, AUTH_SIGNING_KMS_KEY_ID: 'alias/c' };
+    expect(loadBootConfig({ ...kms, ...list }).AUTH_SIGNING_KMS_PUBLISHED_KEY_IDS).toEqual([
+      'alias/a',
+      'alias/b',
+    ]);
+    expect(paths({ ...kms, AUTH_SIGNING_KMS_PUBLISHED_KEY_IDS: 'a,,b' })).toEqual([
+      'AUTH_SIGNING_KMS_PUBLISHED_KEY_IDS.1',
+    ]);
+    expect(paths({ ...DEV_ENV, ...list })).toEqual(['AUTH_SIGNING_KMS_KEY_ID']);
+    expect(paths({ ...DEV_ENV, AUTH_SIGNING_KMS_KEY_ID: 'alias/c' })).toEqual(['AWS_REGION']);
   });
 
   it('T-902: prod must name its app links or say none, and none keeps mobile pairing off', () => {
@@ -295,14 +328,19 @@ describe('T-810 shared KV store', () => {
       });
   });
 
-  it('is required in staging, and prod stays refused until the infra side is live', () => {
+  it('is required in staging and prod', () => {
     expect(paths({ ...STAGING_ENV, KV_URL: undefined, KV_KEY_SECRET: undefined })).toEqual([
       'KV_URL',
       'KV_KEY_SECRET',
     ]);
-    expect(paths({ ...PROD_ENV, AUTH_SIGNING_KMS_KEY_ID: 'alias/autopilot/prod/token' })).toEqual([
-      'ENV',
-    ]);
+    expect(
+      paths({
+        ...PROD_ENV,
+        AUTH_SIGNING_KMS_KEY_ID: 'alias/autopilot/prod/token',
+        KV_URL: undefined,
+        KV_KEY_SECRET: undefined,
+      }),
+    ).toEqual(['KV_URL', 'KV_KEY_SECRET']);
   });
 });
 

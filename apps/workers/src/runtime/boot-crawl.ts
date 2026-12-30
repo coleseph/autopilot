@@ -67,6 +67,10 @@ function laneLogger(ctx: WorkerCtx): (event: LaneEvent) => void {
           lane: e.lane,
         });
         return;
+      case 'company_pages':
+        if (e.failed) ctx.log.warn('company pages check failed');
+        else ctx.log.info('company pages checked', { count: e.checked });
+        return;
       case 'backlog':
         ctx.log.info('crawl lane backlog', {
           event: METRIC_EVENTS.crawlLaneDueBacklog,
