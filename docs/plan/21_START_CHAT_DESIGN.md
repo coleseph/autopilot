@@ -13,7 +13,7 @@ This document sets the product rules. Items marked as an Opus design still write
 | 3. Two questions | one question at a time, each with tappable answers, free text and Skip; the count moves after each | the picker (section 4) chooses them | no |
 | 4. Jobs and resume | up to five sample jobs with place, pay and age; an offer to add a resume and rank the best first | resume read into a short summary | no |
 | 5. Save | "Save this and start applying", Google or email | the facts move to the new account | created here |
-| 6. Get ready | the same conversation, one card at a time: employer questions, resume facts, how to send | existing consent, self-ID and send-approval rules | yes |
+| 6. Get ready | the same conversation, one card at a time: resume facts, one job, employer questions, the first application, then how to send the rest | existing consent, self-ID and send-approval rules | yes |
 | 7. Start | "Autopilot is on", what is being prepared, what will need a click | the existing pipeline starts | yes |
 
 **Targets.** First count within 60 seconds and at most two messages. From landing to "Autopilot is on" in under 10 minutes for someone with a resume file at hand. Nobody is asked for an email to see a count. T-872 measures these; they are goals, not measurements.
@@ -131,15 +131,17 @@ This is the first time that a person we do not know can store something and caus
 Step 6 of the journey uses the rules that exist; it changes only where they are asked.
 
 1. **AI use** (T-924), if not answered at the current version.
-2. **Questions employers may ask:** self-ID and standard questions (ADR-0013, T-206). "I don't wish to answer" is a full answer.
-3. **Resume facts:** check, fix or remove. Nothing unverified goes into an application.
-4. **How to send** (T-955): "Send for me, within my limits" or "Show me each one first", equal buttons, the full approval text, step-up for the first.
+2. **Resume facts:** check, fix or remove. Nothing unverified goes into an application.
+3. **One job.** The person picks one of the matches and its application is prepared now.
+4. **Questions employers may ask,** while it is prepared: standard questions, then self-ID (ADR-0013, T-206). "I don't wish to answer" is a full answer.
+5. **The first application.** The person reads it, answers what only they can answer, approves it and sends it.
+6. **How to send the rest** (T-955), asked only now: "Send for me, within my limits" or "Show me each one first", equal buttons, the full approval text, step-up for the first. cole chose this order on 2026-12-30, because people can judge automatic sending only after they have seen one application. If the first one cannot be finished (no answer from the pipeline, the job closed, the form needs a computer and the person is on a phone), the card says so, offers another job, and leaves this question for the next visit.
 
-Then the pipeline starts and the page moves to Today. The closing message is built from the real state: how many applications are being prepared, how many can be sent automatically, how many need a click and why. It never promises automatic sending where T-959 has not opened a hiring system. Gmail and the extension are offered here, when they first help, and are never a condition.
+Then the pipeline starts for the rest and the page moves to Today. The closing message is built from the real state: how many applications are being prepared, how many can be sent automatically, how many need a click and why. It never promises automatic sending where T-959 has not opened a hiring system. Gmail and the extension are offered here, when they first help, and are never a condition.
 
 ## 8. The paywall, later
 
-One server-side check, `canStart`, sits between step 4 of section 7 and the pipeline (T-871). It is built with the plan rules that exist (T-508) and is **off**. When cole sets a price (ADR-0018), turning it on is configuration. It sits there because the person has then seen their matches and knows what they would pay for, and because it costs us little until then. The matches, the resume check and the profile stay free. No countdowns, no price first shown after payment details, and an existing free plan's limits are never lowered without notice.
+One server-side check, `canStart`, sits between step 6 of section 7 and the pipeline (T-871). It is built with the plan rules that exist (T-508) and is **off**. When cole sets a price (ADR-0018), turning it on is configuration. It sits there because the person has then seen their matches and knows what they would pay for, and because it costs us little until then. The matches, the resume check and the profile stay free. No countdowns, no price first shown after payment details, and an existing free plan's limits are never lowered without notice.
 
 ## 9. How this fits what is already planned
 

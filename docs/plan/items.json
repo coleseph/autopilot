@@ -4707,10 +4707,12 @@
   "dec": [],
   "hot": "apps/web/jobs",
   "title": "Job board screens",
-  "delivers": "A Jobs section: search box, filters kept in the URL, results with pay, location, age, where it was posted and whether it can be sent automatically, and a job page with the details, the company's other roles, the user's fit with reasons, and Apply, Save, Hide and Report. Apply enters the same pipeline as the queue. It works before a user has finished their profile, with a prompt for what applying still needs.",
+  "delivers": "A Jobs section: search box, filters kept in the URL, results with pay, location, age, where it was posted and whether it can be sent automatically, and a job page with the details, the company's other roles, the user's fit with reasons, and Apply, Save, Hide and Report. Apply enters the same pipeline as the queue. It works before a user has finished their profile, with a prompt for what applying still needs. cole approved on 2026-12-30: the tabs are For you, All jobs, Saved and Hidden, in place of Auto, One-tap and Manual, and each job says in one sentence how it gets sent ('I can send this one for you' only when that is true today for this person and hiring system). Design: mock-up piece 3 (project folder design/p3-job-board).",
   "acc": [
    "A new user can search and open a job before finishing onboarding",
    "A shared URL restores the same search",
+   "The four tabs replace the lane tabs on web and phone, old lane addresses open For you, and the sentence on each job matches the lane decision for every lane, approval setting and open or closed route (table test)",
+   "A hidden job can be brought back",
    "Apply on a job already applied to, or on its duplicate, says so and does not apply again",
    "Works at 390px and passes axe; parity rows added",
    "A job of an unconfirmed user-added board shows only to the people who added it, never under a name a user typed (T-894)"
@@ -7553,9 +7555,10 @@
   "dec": [],
   "hot": "apps/web/onboarding",
   "title": "From saved profile to automatic applying in the same conversation",
-  "delivers": "Doc 21 section 7. After sign-up the conversation goes on, one card at a time and only for what is missing: AI use, the questions employers may ask (self-ID and standard questions), the resume facts to check, and how to send. Then the pipeline starts, and the closing message says from real state how many applications are being prepared, how many can go out by themselves and how many will need a click, and why. Gmail and the extension are offered when they first help. Self-ID cards post straight to the existing encrypted route and never enter the conversation's message stream. **Shared files:** T-853 owns `apps/web/src/app/(app)/onboarding/**` and `packages/core/src/onboarding/steps.ts`; this item reuses its cards and server-ticked steps and adds no second version of a step. Opus designs the order, the resume points and the closing states; Sonnet builds.",
+  "delivers": "Doc 21 section 7. After sign-up the conversation goes on, one card at a time and only for what is missing: AI use, the resume facts to check, one job to prepare first, the questions employers may ask while it is prepared (standard questions, then self-ID), that first application read, approved and sent by the person, and only then how to send the rest (order chosen by cole on 2026-12-30; mock-up piece 1). Then the pipeline starts for the rest, and the closing message says from real state how many applications are being prepared, how many can go out by themselves and how many will need a click, and why. Gmail and the extension are offered when they first help. Self-ID cards post straight to the existing encrypted route and never enter the conversation's message stream. **Shared files:** T-853 owns `apps/web/src/app/(app)/onboarding/**` and `packages/core/src/onboarding/steps.ts`; this item reuses its cards and server-ticked steps and adds no second version of a step. Opus designs the order, the resume points and the closing states; Sonnet builds.",
   "acc": [
    "A person who leaves at any card comes back to the same card, on any device",
+   "The question about automatic sending never shows before the person has sent one application, and is left for the next visit when the first one cannot be finished",
    "No application is prepared before the resume facts are checked, and none is sent without the T-955 approval at its current version or the person's own click",
    "No self-ID value appears in the conversation, a log, a trace or a model call (scan test)",
    "The closing message matches the pipeline's state in every combination of approval, open hiring systems and limits (table test)",
