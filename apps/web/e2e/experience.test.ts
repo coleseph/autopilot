@@ -289,7 +289,8 @@ describe('experience bank (T-721)', () => {
     await page.locator('#new-item-title').fill('Campus bus tracker');
     await page.locator('#new-item-kind').selectOption({ label: 'Project' });
     await page.getByRole('button', { name: 'Add to my experience' }).click();
-    await page.getByText('Added.').waitFor();
+    // The notice from the entry before is still on the page, so wait for this entry itself.
+    await page.getByRole('heading', { level: 3, name: /^Campus bus tracker/ }).waitFor();
     expect(bodies.at(-1)).toMatchObject({ title: 'Campus bus tracker', kind: 'project' });
 
     await page.locator('#new-fact-other').fill('Led the migration to Postgres');
