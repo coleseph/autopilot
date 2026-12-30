@@ -87,9 +87,10 @@ asymmetric KMS key, `alias/autopilot/<env>/token-signing-<generation>`.
 - At boot each task fetches the public keys and signs a probe. If that fails it exits with `the token
 signing key could not be used`, and the deploy rolls back.
 - When KMS does not sign, the pairing, refresh or step-up answers 503 `unavailable` and the log has
-  `auth.token_signing_failed` with the error class. Nothing was written, so the client can try again
-  with the same refresh token. There is no other key to fall back to. Web sign-in does not use this
-  key.
+  `auth.token_signing_failed` with the error class. No pairing or rotation was written, so a refresh
+  can be tried again with the same refresh token. A pairing or step-up code is single use and
+  already spent, so those start again from the beginning. There is no other key to fall back to. Web
+  sign-in does not use this key.
 
 ### Rotate the token signing key
 
@@ -104,6 +105,13 @@ each its own pull request, and each deployed to an environment before the next o
 3. **Drop the old key**, at least one hour after step 2 finished in that environment (a token lives
    at most 15 minutes): `{ signing: 2, published: [2] }`. In prod and staging the stack keeps the
    key it no longer manages; schedule its deletion by hand (30 days).
+
+Step 3 removes the old key's alias with the platform stack, before the services stack deploys. Until
+the services deploy has finished, a task that restarts or scales out with the step 2 settings cannot
+fetch the old key and does not start; running tasks are not affected. A rollback of that services
+deploy meets the same problem. The way back is to put the old generation in `published` again and
+deploy: the stack then creates a new key under the old alias, which is enough for those tasks to
+start. So run step 3 at a quiet hour, and stay until the services deploy is done.
 
 Skipping step 1 signs people's browsers and phones out during the deploy, because old tasks refuse
 the new key's tokens. If the old key was misused, do steps 1 and 2 at once and step 3 without the
