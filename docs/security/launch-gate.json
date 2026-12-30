@@ -17,7 +17,6 @@
     "G6: tabletop not run",
     "G7: no restore drill recorded",
     "G8: 12 threat(s) or abuse case(s) not re-reviewed",
-    "G8: TM-TLR-01: packages/evals/src/datasets/tailor-resume.test.ts has no test 'hold 20 golden cases over 5 personas'",
     "G9: aggregator:adzuna: no terms review",
     "G9: aggregator:arbeitnow: no terms review",
     "G9: aggregator:hn_whos_hiring: no terms review",
@@ -107,7 +106,7 @@
       "title": "Restore drill under RTO and RPO"
     },
     "G8": {
-      "blocking": 2,
+      "blocking": 1,
       "excepted": false,
       "ok": false,
       "title": "Threat model and abuse cases re-reviewed"
