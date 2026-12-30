@@ -49,6 +49,8 @@ export const RATE_LIMITS = {
   client_events: { max: 6, timeWindow: '1 minute' },
   /** T-951: careers pages a user adds, refused ones included; per user, fails closed with the limiter. */
   company_pages: { max: 20, timeWindow: '1 hour' },
+  /** T-961 D11: search and role reads, 60 a minute per user; fails open to the local share (not in FAIL_CLOSED_CLASSES). */
+  job_search: { max: 60, timeWindow: '1 minute' },
   /** T-965 D12, employer process only: organisations an employer user creates. Per user. */
   employer_org: { max: 5, timeWindow: '1 hour' },
   /** T-965 D12, employer process only: invitations sent, per organisation. */

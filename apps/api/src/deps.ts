@@ -1,4 +1,4 @@
-import type { CandidateAudience } from '@autopilot/contracts';
+import type { CandidateAudience, JobSearchPort } from '@autopilot/contracts';
 import type { GmailConnectService } from '@autopilot/inbox';
 import type { AuthServices } from './auth/services';
 import type { SetCookie } from './auth/cookies';
@@ -131,6 +131,8 @@ export interface AppDeps {
   /** The one approval that covers later sends (T-955): the text, the scope, withdrawal; read by `/v1/auth/me`. */
   sendApproval: SendApprovalService;
   catalog: CatalogService;
+  /** Search across every job (T-961). */
+  jobSearch: JobSearchPort;
   /** Gmail triage, API side (T-504): consent, status, undo and disconnect requests, push intake. */
   gmail: GmailConnectService;
   answers: AnswersService;
