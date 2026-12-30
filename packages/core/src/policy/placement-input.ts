@@ -131,7 +131,8 @@ export type SendStageMove =
   | { readonly kind: 'move'; readonly event: 'skip'; readonly reason: SystemSkipReason }
   | { readonly kind: 'move'; readonly event: 'demote_lane'; readonly reason: 'lane_policy' };
 
-const REVIEW: SendStageMove = { kind: 'move', event: 'demote_lane', reason: 'lane_policy' };
+type SystemMove = Exclude<SendStageMove, { kind: 'send' }>;
+const REVIEW: SystemMove = { kind: 'move', event: 'demote_lane', reason: 'lane_policy' };
 const SKIPS: ReadonlySet<string> = new Set(SYSTEM_SKIP_REASONS);
 
 /**
@@ -141,9 +142,12 @@ const SKIPS: ReadonlySet<string> = new Set(SYSTEM_SKIP_REASONS);
  * part 4b asks the question once and sends afterwards. Nothing but `send` ever starts a submit.
  */
 export function sendStageMove(placement: Placement): SendStageMove {
+  return placement.outcome === 'send' ? { kind: 'send' } : systemMove(placement);
+}
+
+/** The move for a placement that is not a send. */
+function systemMove(placement: Placement): SystemMove {
   switch (placement.outcome) {
-    case 'send':
-      return { kind: 'send' };
     case 'skip': {
       const first = placement.reasons.find((r) => r.outcome === 'skip' && SKIPS.has(r.code));
       return first === undefined
@@ -173,8 +177,8 @@ export type DraftStageMove =
 const TO_REVIEW: DraftStageMove = { kind: 'route', lane: 'one_tap' };
 
 /**
- * `send`, `click` and `manual` route by the placement's lane. `skip` and a wait for the daily limit
- * move the application as at the send. `ask` asks once when a question is open for the person to
+ * `send` and `manual` route by the placement's lane, and `click` goes to the person's review.
+ * `skip` and a wait for the daily limit move the application as at the send. `ask` asks once when a question is open for the person to
  * answer; with nothing open to answer (a sensitive answer to confirm, an eligibility question) the
  * application goes to their review, where those are shown, so an ask is never a dead end. A wait
  * for any other reason goes to review as well.
@@ -185,7 +189,6 @@ export function draftStageMove(
 ): DraftStageMove {
   switch (placement.outcome) {
     case 'send':
-    case 'click':
     case 'manual':
       return { kind: 'route', lane: placement.lane };
     case 'ask':
@@ -193,8 +196,8 @@ export function draftStageMove(
         ? { kind: 'move', event: 'raise_needs_you', reason: 'answers_needed' }
         : TO_REVIEW;
     default: {
-      const move = sendStageMove(placement);
-      return move.kind === 'move' && move.event !== 'demote_lane' ? move : TO_REVIEW;
+      const move = systemMove(placement);
+      return move.event === 'demote_lane' ? TO_REVIEW : move;
     }
   }
 }

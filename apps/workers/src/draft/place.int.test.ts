@@ -142,8 +142,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 placing a drafted application
       }),
     );
   const head = (id: string) =>
-    one<{ state: string; lane: string; waiting: boolean }>(
-      'SELECT state, lane, coalesce(send_after > now(), false) AS waiting FROM applications WHERE id = $1',
+    one<{ state: string; lane: string; waiting: boolean; reasons: string[] | null }>(
+      'SELECT state, lane, coalesce(send_after > now(), false) AS waiting, placement_reasons AS reasons FROM applications WHERE id = $1',
       [id],
     );
   const lastEvent = (id: string) =>
@@ -231,7 +231,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 placing a drafted application
       lane: 'one_tap',
       state: 'awaiting_review',
     });
-    expect(await head(app.id)).toMatchObject({ state: 'awaiting_review', lane: 'one_tap' });
+    expect(await head(app.id)).toMatchObject({ lane: 'one_tap', reasons: ['review_chosen'] });
     expect(await lastEvent(app.id)).toMatchObject({
       event: 'route_to_lane',
       actor: 'worker:draft',
@@ -250,7 +250,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 placing a drafted application
     await grant();
     const app = await drafted({ lane: 'one_tap' });
     expect(await place(app.id)).toEqual({ kind: 'routed', lane: 'auto', state: 'auto_ready' });
-    expect(await head(app.id)).toMatchObject({ state: 'auto_ready', lane: 'auto' });
+    expect(await head(app.id)).toMatchObject({ state: 'auto_ready', lane: 'auto', reasons: [] });
     expect(await queued(app.id)).toEqual(['workflow.submit']);
     // Placing again changes nothing: the application is not drafted any more.
     expect(await place(app.id)).toEqual({ kind: 'moved' });
@@ -261,6 +261,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 placing a drafted application
     routeOpen = false;
     const closed = await drafted();
     expect(await place(closed.id)).toMatchObject({ lane: 'one_tap', state: 'awaiting_review' });
+    expect((await head(closed.id)).reasons).toEqual(['system_not_open']);
     routeOpen = true;
     await q("UPDATE profiles SET autonomy = 'manual' WHERE id = $1", [profileId]);
     const byHand = await drafted();

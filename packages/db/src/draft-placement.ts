@@ -45,3 +45,18 @@ export async function placeDraftedLane(
             ${input.applicationId}, ${`${row.lane ?? 'none'}_to_${input.lane}`}, ${input.trace.traceId})`);
   return true;
 }
+
+/**
+ * Stores why the lane policy placed an application where it is (T-956 D1): the policy's reason
+ * codes, written in the transaction of the move they caused. The review screen says them in plain
+ * words. An empty list clears what an earlier placement left.
+ */
+export async function storePlacementReasons(
+  tx: Tx,
+  applicationId: string,
+  codes: readonly string[],
+): Promise<void> {
+  await tx.execute(sql`
+    UPDATE applications SET placement_reasons = ${`{${[...new Set(codes)].join(',')}}`}::text[]
+     WHERE id = ${applicationId}`);
+}

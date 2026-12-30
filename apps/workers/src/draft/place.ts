@@ -32,6 +32,7 @@ import {
   loadPrepApplication,
   loadSubmitFacts,
   placeDraftedLane,
+  storePlacementReasons,
   SEND_ATS,
   sendRouteAllows,
   type DataAccess,
@@ -153,6 +154,12 @@ async function placeDraftedIn(
   const openQuestions = await countOpenQuestions(tx, req.applicationId);
   const placement = await place(tx, deps, req, facts, cover, openQuestions, at);
   const move = draftStageMove(placement, { openQuestions });
+  // D1: the reasons are stored with the move they cause, so the review screen can say them.
+  await storePlacementReasons(
+    tx,
+    req.applicationId,
+    placement.reasons.map((r) => r.code),
+  );
   const apply = (event: 'route_to_lane' | 'skip' | 'defer_send' | 'raise_needs_you') =>
     applyTransition(tx, {
       applicationId: req.applicationId,

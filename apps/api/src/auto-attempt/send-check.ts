@@ -26,6 +26,7 @@ import {
   applyTransition,
   loadLaneContext,
   loadPlacementFacts,
+  storePlacementReasons,
   type SubmitFacts,
   type Tx,
 } from '@autopilot/db';
@@ -108,8 +109,11 @@ export async function applySendMove(
   tx: Tx,
   applicationId: string,
   move: Exclude<SendStageMove, { kind: 'send' }>,
+  /** The placement's reason codes (D1), stored with the move; absent when nothing was placed. */
+  reasons?: readonly string[],
 ): Promise<void> {
   try {
+    if (reasons !== undefined) await storePlacementReasons(tx, applicationId, reasons);
     await applyTransition(tx, {
       applicationId,
       event: move.event,
