@@ -412,6 +412,11 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
       (await call('POST', '/outbox/requeue', { form: { id: grantId, ticketRef: 'X-1' } }))
         .statusCode,
     ).toBe(403);
+    // T-950: support staff cannot see or lift a crawl pause either.
+    expect((await call('GET', '/crawl')).statusCode).toBe(403);
+    expect(
+      (await call('POST', '/crawl/clear', { form: { id: grantId, ticketRef: 'X-1' } })).statusCode,
+    ).toBe(403);
   });
 
   it('ends a session at once when the member is disabled', async () => {
@@ -567,6 +572,46 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
     const audited = await ctx.pool.query(
       "SELECT 1 FROM audit_events WHERE user_id = $1 AND action = 'support.outbox.requeue' AND target_id = $2 AND actor = $3",
       [consumer, id, `support:${adminId}`],
+    );
+    expect(audited.rowCount).toBe(1);
+  });
+
+  it('T-950: an admin lists paused crawl boards and lifts one pause with a ticket, audited', async () => {
+    const paused = await ctx.pool.query<{ id: string }>(
+      `INSERT INTO company_boards (ats, slug, paused_until, paused_reason, pause_count)
+       VALUES ('greenhouse', 'admin-paused', now() + interval '7 days', 'robots_disallowed', 1)
+       RETURNING id`,
+    );
+    const id = paused.rows[0]?.id ?? '';
+    await signInThroughSso('admin');
+    const csrf0 = await csrfFromMfa();
+    nextCounter = 800;
+    await call('POST', '/mfa/assert/options', { csrf: csrf0 });
+    await call('POST', '/mfa/assert/verify', {
+      body: { response: { id: await keyId() } },
+      csrf: csrf0,
+    });
+    const list = await call('GET', '/crawl');
+    expect(list.statusCode).toBe(200);
+    expect(list.body).toContain(id);
+    expect(list.body).toContain('robots_disallowed');
+    const csrf = list.body.match(/name="_csrf" value="([^"]+)"/)?.[1] ?? '';
+    const form = { id, ticketRef: 'SUP-77' };
+    expect((await call('POST', '/crawl/clear', { form })).statusCode).toBe(400);
+    expect(
+      (await call('POST', '/crawl/clear', { form: { ...form, ticketRef: 'no!', _csrf: csrf } }))
+        .statusCode,
+    ).toBe(400);
+    const ok = await call('POST', '/crawl/clear', { form: { ...form, _csrf: csrf } });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.body).toContain('Pause lifted');
+    expect(ok.body).not.toContain(id); // no longer paused
+    expect(
+      (await call('POST', '/crawl/clear', { form: { ...form, _csrf: csrf } })).statusCode,
+    ).toBe(404);
+    const audited = await ctx.pool.query(
+      "SELECT 1 FROM audit_events WHERE user_id IS NULL AND action = 'crawl.pause_cleared' AND target_id = $1 AND actor = $2",
+      [id, `support:${adminId}`],
     );
     expect(audited.rowCount).toBe(1);
   });

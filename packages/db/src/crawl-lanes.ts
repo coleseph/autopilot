@@ -65,3 +65,23 @@ export async function laneBacklog(tx: Tx, now?: Date | null): Promise<LaneBacklo
     oldestDueAgeS: Math.max(0, Math.floor(Number(x.age))),
   }));
 }
+
+export interface PausedHost {
+  readonly hostKey: string;
+  /** Active boards that share the host and are paused now. */
+  readonly paused: number;
+}
+
+/**
+ * The host with the most paused boards, or null when none is paused (T-950 part 4): one host
+ * refusing fifty boards is a bot check or a robots rule that needs a person (the ticket alarm).
+ */
+export async function mostPausedHost(tx: Tx, now?: Date | null): Promise<PausedHost | null> {
+  const at = clockAt(now);
+  const r = await tx.execute<{ host_key: string; n: string }>(sql`
+    SELECT host_key, count(*)::text AS n FROM company_boards
+    WHERE retired_at IS NULL AND host_key IS NOT NULL AND paused_until > ${at}
+    GROUP BY host_key ORDER BY count(*) DESC, host_key LIMIT 1`);
+  const row = r.rows[0];
+  return row === undefined ? null : { hostKey: row.host_key, paused: Number(row.n) };
+}

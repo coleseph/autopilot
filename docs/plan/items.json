@@ -6814,6 +6814,139 @@
   "round": 1
  },
  {
+  "id": "T-890",
+  "wave": 11,
+  "lane": "S",
+  "model": "O",
+  "review": true,
+  "size": "M",
+  "pri": "HIGH",
+  "deps": [],
+  "dec": [],
+  "hot": "apps/api/auth",
+  "title": "The production API can sign tokens with KMS and start",
+  "delivers": "Closes F-120. With ENV=prod the API always refuses to boot, for two reasons. `composeApi` (apps/api/src/compose.ts) throws because the KMS token signer is not built, and `prodIssues` (apps/api/src/config.ts) still pushes 'prod needs the shared KV store (T-709)' without a condition, although #557 wired that store. Build the KMS signer behind the existing `TokenSigner` interface (apps/api/src/auth/jwt.ts): an asymmetric ES256 key per environment, sign permission for the API task role only, public keys served with a key id, and a written rotation. Replace the unconditional refusal with a real check that the shared store is configured. Production still refuses a PEM key. Staging can use the same signer so that it is proven before production.",
+  "acc": [
+   "The API composes and boots with production settings and a fake KMS client, and still refuses production without a KMS key id, without the shared store, or with a PEM key",
+   "A token signed through KMS verifies against the published keys, and one signed before a rotation verifies until it expires",
+   "Only the API task role may sign with the key (infra policy test)",
+   "A KMS failure refuses the sign-in with a typed error and never falls back to another key"
+  ],
+  "tests": [
+   "Signer unit tests with a fake KMS client",
+   "Boot tests with production settings",
+   "Infra policy test"
+  ],
+  "files": [
+   "apps/api/src/auth/*",
+   "apps/api/src/compose.ts",
+   "apps/api/src/config.ts",
+   "infra/src/constructs/keys.ts",
+   "infra/src/constructs/service-env.ts",
+   "docs/runbooks/api-process.md",
+   "docs/runbooks/deploy.md"
+  ],
+  "why": "Token signing is an invariant carrier; a wrong fallback here signs for every user.",
+  "round": 1
+ },
+ {
+  "id": "T-891",
+  "wave": 11,
+  "lane": "P",
+  "model": "OS",
+  "review": true,
+  "size": "S",
+  "pri": "HIGH",
+  "deps": [],
+  "dec": [],
+  "hot": "docs/runbooks/infra.md",
+  "title": "A first-deploy guide that works in order, with a tested permissions file",
+  "delivers": "Closes F-121. Step 1 of docs/runbooks/infra.md describes the CloudFormation execution policy `autopilot-cfn-exec` in prose. Its service list leaves out CloudTrail, CloudWatch, ECR, ElastiCache, DynamoDB, Service Discovery, ACM Private CA and SSM parameters, all used by a dev synth with services (2026-12-30), so the first deploy would stop on missing permissions. The order is also impossible: the guide sets secret values and runs `ops:db-bootstrap` before the platform stack that creates the secrets and the database, and the first workflow run would fail at the migrate step. Commit the policy as a generated file, test it against the synthesized stacks, and rewrite the guide as one numbered list from an empty account to a passing smoke test, with who does each step, how the operator reaches the private database, and the monthly fixed cost of dev beside its 150 USD budget. The guides also tell the operator to store the account ids as variables of a GitHub environment. The deploy workflow reads them in job conditions and in its top-level `env`, before a job starts, and environment variables exist only once a job runs, so every deploy job would skip without an error: say repository variables, and set the account id last because it switches deploys on. Name two more first-deploy needs: production needs a live Stripe key to start, and a new AWS account starts with at most 6 Fargate vCPUs per region while production runs about 4 and more during a rollout.",
+  "acc": [
+   "A test fails when a synthesized stack of any environment, services included, contains a resource type whose service the policy file does not allow",
+   "The policy still denies `iam:CreateUser` and `iam:CreateAccessKey` and limits IAM to the Autopilot roles",
+   "Each step of the guide needs only what an earlier step created, and names the command, who runs it and how to tell that it worked"
+  ],
+  "tests": [
+   "Policy test against the synth of dev, staging and prod"
+  ],
+  "files": [
+   "infra/org/*",
+   "infra/src/*",
+   "infra/test/*",
+   "docs/runbooks/infra.md",
+   "docs/runbooks/deploy.md",
+   "docs/runbooks/db-iam.md"
+  ],
+  "why": "Opus sets the permission boundary of the deploy role and the order; Sonnet writes the file, test and guide.",
+  "round": 1
+ },
+ {
+  "id": "T-892",
+  "wave": 11,
+  "lane": "P",
+  "model": "S",
+  "review": true,
+  "size": "S",
+  "pri": "HIGH",
+  "deps": [],
+  "dec": [],
+  "hot": ".github/workflows/deploy.yml",
+  "title": "The deploy workflow passes every setting the stacks read",
+  "delivers": "Closes F-122. infra/src/config.ts reads settings that .github/workflows/deploy.yml never passes: the phone return links (`MobileRedirectUris`, which the API and web require to start in production), the iOS team id and Android fingerprint, the employer WorkOS client, the VAPID public key, the three FCM values and the two test-recipient lists. Set in GitHub, they would be dropped without a word: production would not start, and dev and staging would send no notification to a test account. Pass them for every environment, and add a test that compares the names config.ts looks up with the names each deploy job passes.",
+  "acc": [
+   "Every setting name that loadConfig looks up is passed by the dev, staging and prod jobs, or sits on a short list with a reason",
+   "The test fails when a new lookup is added to config.ts without the workflow",
+   "The configuration section of docs/runbooks/deploy.md lists the same names"
+  ],
+  "tests": [
+   "tools/deploy/workflow.test.ts"
+  ],
+  "files": [
+   ".github/workflows/deploy.yml",
+   "tools/deploy/workflow.test.ts",
+   "infra/src/config.ts",
+   "docs/runbooks/deploy.md"
+  ],
+  "why": "Mechanical once the comparison test exists; Opus reviews because it is the deploy workflow.",
+  "round": 1
+ },
+ {
+  "id": "T-893",
+  "wave": 11,
+  "lane": "P",
+  "model": "OS",
+  "review": true,
+  "size": "S",
+  "pri": "HIGH",
+  "deps": [],
+  "dec": [],
+  "hot": ".github/dependabot.yml",
+  "title": "Dependency updates arrive and can land",
+  "delivers": "Closes F-123. Every Dependabot npm run since the project began has failed (for example Actions run 51937220376), so no npm update has ever been proposed. Its 7-day cooldown reaches pnpm as a minimum release age, and pnpm then refuses versions already in our lockfile that are younger than that. GitHub Actions updates do open but cannot land, because the test lock wants a reason and a verdict that nobody writes for them (#792, #795). Meanwhile two high advisories in domutils (phone app, through react-native-svg and css-select) pass the 30-day limit about 2027-01-21, and node-forge follows about 2027-01-27; from then the `deps` job fails every pull request. The accepted base-image findings in .trivyignore.yaml expire on 2027-01-07. Make npm updates open every week with a waiting period that still protects us, give update pull requests a reviewed way through the test lock, and clear or explain the dated findings before their dates.",
+  "acc": [
+   "A scheduled Dependabot npm run finishes and opens a pull request, with a waiting period for new releases still in force",
+   "An action update can land with a review and without weakening the test lock for any other pull request",
+   "No high advisory passes its limit: domutils and node-forge are updated, or excepted with a reason and an end date",
+   "A failed Dependabot run opens or updates an issue"
+  ],
+  "tests": [
+   "tools/merge/test-lock.test.ts cases for update pull requests",
+   "tools/ci/osv-sla.test.ts stays unchanged"
+  ],
+  "files": [
+   ".github/dependabot.yml",
+   "pnpm-workspace.yaml",
+   "pnpm-lock.yaml",
+   "osv-scanner.toml",
+   ".trivyignore.yaml",
+   "tools/merge/test-lock.ts",
+   "docs/runbooks/branch-protection.md"
+  ],
+  "why": "Opus decides the waiting period and the test lock rule; Sonnet makes the updates.",
+  "round": 1
+ },
+ {
   "id": "T-864",
   "wave": 12,
   "lane": "C",

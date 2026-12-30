@@ -16,7 +16,8 @@ DONE = {i['id'] for i in I if i['wave'] < 10} | {"T-952", "T-954", "T-955", "T-9
 PARKED = {"T-933": "parts 1b (Google transaction reports) and 2b (the native link module), parked on 12-26 so that W10 goes first. Links to buy on Android stay switched off until 1b is on main, and Google's enrolment needs cole. The phone launch (T-943) does not need them"}
 DONE |= {i['id'] for i in PHONE} - set(PARKED) - {"T-914", "T-917", "T-925", "T-924", "T-928", "T-935", "T-937", "T-938", "T-939", "T-941", "T-942", "T-943"}
 # Phone screens wait for the web change they copy; the mobile blocks do not list it.
-EXTRA = {"T-917": ["T-852"], "T-925": ["T-853", "T-924"], "T-943": ["T-924", "T-925", "T-928", "T-935"]}
+# T-836 and T-976 wait for the core migration in T-837 part 1 (docs/design/T-835.md section 8).
+EXTRA = {"T-836": ["T-837"], "T-976": ["T-837"], "T-917": ["T-852"], "T-925": ["T-853", "T-924"], "T-943": ["T-924", "T-925", "T-928", "T-935"]}
 # Half-built, but nothing waits for the part that is left (T-953 part 2d is an alarm; T-957 already calls T-959's switch).
 TAIL = {"T-953", "T-959"}
 # What is left of a half-built item, in size units (S=1, M=2, L=3, XL=5).
@@ -30,10 +31,12 @@ LANES = {
   ("T-826", ""), ("T-831", ""),
   ("T-957", "all three parts of the design"), ("T-959", "part 3: the pilot runbook, `gate.ts routes`, the admin read views and an alarm for a hold that lasts past a day (project memory send-routes-pilot.md)"), ("T-827", ""), ("T-978", ""), ("T-859", "")]),
  "O7": ("O", "Merge path, job processing, designs, landing page (Opus part), phone gates", [
-  ("T-861", ""), ("T-824", ""), ("T-835", ""), ("T-844", ""), ("T-969", "parts 2 to 4 of the design"),
+  ("T-890", ""), ("T-861", ""), ("T-824", ""), ("T-835", ""), ("T-844", ""), ("T-969", "parts 2 to 4 of the design"),
   ("T-828-design", "`docs/design/T-828.md` only"), ("T-848-design", "`docs/design/T-848.md` only"), ("T-941", ""), ("T-943", "")]),
  "S9": ("S", "Crawler: sources, growth and health", [
+  ("T-891", ""), ("T-892", ""),
   ("T-833", "all of it, and the `nightly-flake` run, cut off by its 30 minute limit since 12-27"),
+  ("T-893", "all of it; the domutils advisories fail every pull request from about 2027-01-21"),
   ("T-989", "first: a new person cannot finish the first steps without it"), ("T-990", "build only; cole or an operator starts the live run"),
   ("T-951", "land #819 (conflicts with main; needs a fresh review)"), ("T-830", ""), ("T-829", ""), ("T-825", ""),
   ("T-828", "build, after its design"), ("T-834", ""), ("T-971", "all four parts of the design"), ("T-862", ""), ("T-953", "part 2d: the 14-day open-task alarm and the host check on the watcher's writers"), ("T-860", ""),
@@ -50,7 +53,7 @@ LANES = {
  "S12": ("S", "Employers, visibility, and events for hosts", [
   ("T-966", "the rest of part 2 (2b), then parts 3 and 4"), ("T-968", "parts 3 to 5"),
   ("T-975", "land #820 (part 1; conflicts with main), then parts 2 to 4"), ("T-970", ""),
-  ("T-976", "all six parts, as amended by T-835"), ("T-836", ""), ("T-967", ""), ("T-858", ""), ("T-843", ""), ("T-839", ""),
+  ("T-976", "all six parts, as amended by T-835; can start once part 1 of T-837, the core migration, is on main"), ("T-836", "can start once part 1 of T-837, the core migration, is on main"), ("T-967", ""), ("T-858", ""), ("T-843", ""), ("T-839", ""),
   ("T-974", "all parts of the design"), ("T-977", "all parts of the design")]),
  "L1": ("S", "Landing page and first run", [("T-857", ""), ("T-853", ""), ("T-856", "")]),
 }

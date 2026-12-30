@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import type { StaffRole, SupportScope } from '@autopilot/contracts';
 import { createDatabase, createPool, type Database } from './client.js';
 import type { PoolAuth } from './pool-auth.js';
+import { crawlSupportTx, type CrawlSupportTx } from './support-crawl.js';
 import { termsStaffTx, type TermsStaffTx } from './support-terms.js';
 
 /** Source columns each scope function reads (table.column). A test checks none is S3 or flagged N, E, K or H. */
@@ -95,7 +96,7 @@ type Row = Record<string, unknown>;
 
 type SupportDbTx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
-export interface SupportTx {
+export interface SupportTx extends CrawlSupportTx {
   /** Rows of a scope view for one user. Throws SQLSTATE 42501 without an active grant for that scope. */
   read(scope: SupportScope, userId: string, grantId: string): Promise<Row[]>;
   listGrants(): Promise<SupportGrantRef[]>;
@@ -224,6 +225,7 @@ function wrap(tx: SupportDbTx): SupportTx {
         deadSince: new Date(r.dead_since),
       }));
     },
+    ...crawlSupportTx(tx),
     async requeueOutbox(id, ticketRef) {
       const res = await tx.execute<{ ok: boolean }>(
         sql`select support_outbox_requeue(${id}::uuid, ${ticketRef}) as ok`,

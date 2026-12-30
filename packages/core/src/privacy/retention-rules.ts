@@ -777,12 +777,8 @@ export const RETENTION_RULES: readonly TableRetention[] = [
   {
     table: 'crawl_board_events',
     register: '1 year',
-    rule: {
-      kind: 'keep',
-      reason:
-        'append-only, no user data; the 1-year purge needs a retention exception on the append-only trigger (T-950 part 4)',
-      manual: true,
-    },
+    // Migration 0114: the append-only trigger lets the retention scope delete a row past this age.
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'years' } },
   },
   {
     table: 'send_routes',
