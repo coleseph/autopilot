@@ -4,6 +4,7 @@ export * from './approval.js';
 export * from './placement.js';
 export * from './placement-input.js';
 export * from './match-placement.js';
+export * from './hiring-systems.js';
 export * from './submission-terms.js';
 export * from './submission-terms-resolve.js';
 export * from './route-health.js';
