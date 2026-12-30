@@ -141,6 +141,10 @@ function countLine(n: number): Line {
   return line('count', `${showCount(n)} ${one(n) ? 'job fits' : 'jobs fit'} that.`);
 }
 
+/** Both numbers must be real: past the stop they only say "at least". */
+const allSettled = (settled: number, depends: number): boolean =>
+  settled === depends && settled < COUNT_STOP;
+
 function dependsLine(s: Extract<Situation, { is: 'counted' }>): Line[] {
   if (s.depends === 0) return [];
   const n = showCount(s.depends);
@@ -152,7 +156,7 @@ function dependsLine(s: Extract<Situation, { is: 'counted' }>): Line[] {
   }
   if (s.settled === null) return [];
   const answers = s.questions === 1 ? 'one answer' : 'two answers';
-  if (s.settled === s.depends) {
+  if (allSettled(s.settled, s.depends)) {
     return [
       line('depends_all', `Another ${n} ${one(s.depends) ? 'depends' : 'depend'} on ${answers}.`),
     ];

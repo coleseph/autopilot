@@ -55,6 +55,24 @@ describe('T-864 AC 5: every reply comes from a template whose numbers are inputs
     expect(showCount(0)).toBe('0');
   });
 
+  it('uses depends_some when a stopped number is on either side (T-864 AC 3)', () => {
+    for (const [depends, settled] of [
+      [10_000, 10_000],
+      [12_000, 10_000],
+    ] as const) {
+      const lines = reply({
+        is: 'counted',
+        fits: 20,
+        depends,
+        settled,
+        questions: 1,
+        previous: null,
+      });
+      expect(lines.map((l) => l.id)).toContain('depends_some');
+      expect(lines.map((l) => l.id)).not.toContain('depends_all');
+    }
+  });
+
   it('the text of the example from the design', () => {
     const lines = reply({
       is: 'counted',

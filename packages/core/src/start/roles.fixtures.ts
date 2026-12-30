@@ -7,7 +7,7 @@ import {
 } from '@autopilot/contracts';
 import { judge, type StartRole } from './table.js';
 
-export const BASE_ROLE: StartRole = {
+const BASE_ROLE: StartRole = {
   level: null,
   payTopYearly: null,
   payCurrency: null,

@@ -38,6 +38,43 @@ describe('T-864 state', () => {
   });
 });
 
+describe('T-864 widenings: the title limit', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(
+    (c, i) => `${String(i)}f0c8f5e-5d6b-4e0a-9c1a-0d9a6c2f1b1${c.length}`,
+  );
+  const similar = ids.slice(0, 6);
+
+  it.each([0, 1, 2, 3, 4, 5])(
+    'with %i titles, an offer carries no more than fit, and applying it sets all of it',
+    (n) => {
+      const have = ids
+        .slice(6 - 0, 6 - 0)
+        .concat(
+          Array.from(
+            { length: n },
+            (_, i) => `${String(i + 1)}1111111-5d6b-4e0a-9c1a-0d9a6c2f1b11`,
+          ),
+        );
+      const state = setFact(EMPTY_START_STATE, 'titles', { ...said, value: have });
+      const offers = possibleWidenings(
+        state.facts,
+        similar.map((_, i) => `${String(i)}9999999-5d6b-4e0a-9c1a-0d9a6c2f1b11`),
+      ).filter((w) => w.kind === 'similar_titles');
+      if (n === 5) {
+        expect(offers).toEqual([]);
+        return;
+      }
+      for (const offer of offers) {
+        expect(offer.titles.length).toBeLessThanOrEqual(5 - n);
+        const next = applyWidening(state, offer);
+        const set = next.facts.titles?.value ?? [];
+        for (const t of offer.titles) expect(set).toContain(t);
+        expect(set.length).toBeLessThanOrEqual(5);
+      }
+    },
+  );
+});
+
 describe('T-864 widenings', () => {
   const base = setFact(setFact(EMPTY_START_STATE, 'titles', { ...said, value: [A] }), 'where', {
     ...said,

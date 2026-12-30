@@ -155,7 +155,9 @@ describe('T-864 AC 4: the messages of the design, word for word', () => {
   });
 
   it('gives up cleanly when the wording is found and not cut cleanly: unsure, with the job words kept', () => {
-    const r = screenStartText('jewish, need fridays off early, seeking paralegal work');
+    const r = screenStartText(
+      "I'm a disabled veteran affairs paralegal, seeking work, my wheelchair is manual",
+    );
     expect(r.result).toBe('unsure');
     expect(r.text).toContain('paralegal');
   });
@@ -187,5 +189,62 @@ describe('T-864 AC 4: the messages of the design, word for word', () => {
       unknown
     >;
     expect(Object.keys(r).sort()).toEqual(['result', 'text']);
+  });
+});
+
+describe('T-864 AC 4: every word of the lists stands alone as at least unsure', () => {
+  it.each([
+    'veteran',
+    'vet',
+    'disabled',
+    'deaf',
+    'blind',
+    'autistic',
+    'diabetes',
+    'asthma',
+    'bipolar',
+    'muslim',
+    'jewish',
+    'christian',
+    'catholic',
+    'sikh',
+    'hindu',
+    'buddhist',
+    'atheist',
+    'transgender',
+    'lesbian',
+    'felon',
+    'convicted',
+    'wheelchair',
+    'visually impaired',
+    'hearing impaired',
+    'alcoholic',
+    'ssdi',
+  ])('%s is never clean on its own line', (word) => {
+    expect(screenStartText(`${word}, warehouse work in austin`).result).not.toBe('clean');
+  });
+
+  it('"I have MS" is not clean, "an MS in computer science" stays', () => {
+    expect(screenStartText('I have MS and want remote work').result).not.toBe('clean');
+    expect(screenStartText('I have an MS in computer science, data engineer').result).toBe('clean');
+  });
+
+  it('a nine-digit number with spaces or dashes is cut whatever word comes before it', () => {
+    for (const t of ['reference 123 45 6789 for data jobs', 'data jobs 123-45-6789']) {
+      const r = screenStartText(t);
+      expect(r.result).toBe('cut');
+      expect(r.text).not.toMatch(/6789/u);
+    }
+  });
+
+  it('job words stay: vet tech, vet assistant, Russian translator, Spanish teacher', () => {
+    for (const t of [
+      "I'm a vet tech",
+      "I'm a vet assistant",
+      "I'm a Russian translator",
+      'Chinese cuisine chef in seattle',
+    ]) {
+      expect(screenStartText(t)).toEqual({ result: 'clean', text: t });
+    }
   });
 });

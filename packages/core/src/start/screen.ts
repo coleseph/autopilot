@@ -12,6 +12,7 @@ import {
   ID_PATTERN,
   JOB_PHRASES,
   SELF_PATTERNS,
+  SSN_SPACED,
   STREET_PATTERN,
   TRIGGERS,
 } from './screen.data.js';
@@ -54,6 +55,7 @@ function cutNumbers(text: string): Cut {
   };
   let out = text
     .replace(ID_PATTERN, mark)
+    .replace(SSN_SPACED, mark)
     .replace(DOB_PATTERN, mark)
     .replace(DOB_INLINE, mark)
     .replace(SSN, mark)

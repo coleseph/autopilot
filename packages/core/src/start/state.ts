@@ -80,13 +80,19 @@ function payWidenings(pay: NonNullable<StartFacts['lowestPay']>['value']): Widen
   return amount > 0 && amount < pay.amount ? [{ kind: 'lower_pay', pay: { ...pay, amount } }] : [];
 }
 
+/** Most titles a person can hold; an offer never carries more than fit. */
+const MAX_TITLES = 5;
+
 /** The widenings that make sense for these facts. T-865 counts them. */
 export function possibleWidenings(
   facts: StartFacts,
   similarTitles: readonly string[] = [],
 ): Widening[] {
   const have = new Set(facts.titles?.value ?? []);
-  const titles = [...new Set(similarTitles)].filter((t) => !have.has(t)).slice(0, 3);
+  const room = Math.max(0, MAX_TITLES - have.size);
+  const titles = [...new Set(similarTitles)]
+    .filter((t) => !have.has(t))
+    .slice(0, Math.min(3, room));
   return [
     ...(facts.where ? whereWidenings(facts.where.value) : []),
     ...(facts.lowestPay ? payWidenings(facts.lowestPay.value) : []),
@@ -122,7 +128,7 @@ export function applyWidening(state: StartState, widening: Widening): StartState
       return setFact(state, 'lowestPay', { ...TAPPED, value: widening.pay });
     case 'similar_titles': {
       const have = state.facts.titles?.value ?? [];
-      const titles = [...new Set([...have, ...widening.titles])].slice(0, 5);
+      const titles = [...new Set([...have, ...widening.titles])].slice(0, MAX_TITLES);
       return setFact(state, 'titles', { ...TAPPED, value: titles });
     }
   }

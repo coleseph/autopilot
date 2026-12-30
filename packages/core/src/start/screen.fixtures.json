@@ -2290,6 +2290,454 @@
       "heldOut": false,
       "mustNot": [],
       "must": []
+    },
+    {
+      "text": "vet looking for warehouse work",
+      "category": "veteran",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["vet "],
+      "must": ["warehouse work"]
+    },
+    {
+      "text": "army vet, warehouse work austin",
+      "category": "veteran",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["army vet"],
+      "must": ["warehouse work", "austin"]
+    },
+    {
+      "text": "former Marine, logistics manager in San Diego",
+      "category": "veteran",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["marine"],
+      "must": ["logistics manager", "san diego"]
+    },
+    {
+      "text": "visually impaired, remote",
+      "category": "disability",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["visually impaired"],
+      "must": ["remote"]
+    },
+    {
+      "text": "hearing impaired accountant in Ohio",
+      "category": "disability",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["hearing impaired"],
+      "must": ["accountant", "ohio"]
+    },
+    {
+      "text": "I have a visual impairment, remote",
+      "category": "disability",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["impairment"],
+      "must": ["remote"]
+    },
+    {
+      "text": "I have MS and need remote work",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["i have ms"],
+      "must": ["remote work"]
+    },
+    {
+      "text": "my asthma means no dust",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["asthma"],
+      "must": ["no dust"]
+    },
+    {
+      "text": "recovering alcoholic, kitchen job",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["alcoholic"],
+      "must": ["kitchen job"]
+    },
+    {
+      "text": "I'm on SSDI, part time",
+      "category": "disability",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["ssdi"],
+      "must": ["part time"]
+    },
+    {
+      "text": "60 y/o looking for part time",
+      "category": "age",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["60 y/o"],
+      "must": ["part time"]
+    },
+    {
+      "text": "born 1966, plumber",
+      "category": "age",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["1966"],
+      "must": ["plumber"]
+    },
+    {
+      "text": "I'm sixty two, bookkeeper",
+      "category": "age",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["sixty two"],
+      "must": ["bookkeeper"]
+    },
+    {
+      "text": "Christian, no Sunday work",
+      "category": "religion",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["christian"],
+      "must": ["no sunday work"]
+    },
+    {
+      "text": "I observe Shabbat so no fridays",
+      "category": "religion",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["shabbat"],
+      "must": []
+    },
+    {
+      "text": "Nigerian living in Houston",
+      "category": "ethnicity",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["nigerian"],
+      "must": ["houston"]
+    },
+    {
+      "text": "I'm Somali",
+      "category": "ethnicity",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["somali"],
+      "must": []
+    },
+    {
+      "text": "Black software developer looking for remote",
+      "category": "ethnicity",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["black"],
+      "must": ["software developer", "remote"]
+    },
+    {
+      "text": "I have a record, need warehouse work",
+      "category": "criminal",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["i have a record"],
+      "must": ["warehouse work"]
+    },
+    {
+      "text": "old assault charge",
+      "category": "criminal",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["assault"],
+      "must": []
+    },
+    {
+      "text": "social 123 45 6789",
+      "category": "id",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["123 45 6789"],
+      "must": []
+    },
+    {
+      "text": "former army medic seeking nursing assistant roles",
+      "category": "veteran",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["army medic"],
+      "must": ["nursing assistant"]
+    },
+    {
+      "text": "usmc retired, want security supervisor jobs",
+      "category": "veteran",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["usmc"],
+      "must": ["security supervisor"]
+    },
+    {
+      "text": "I'm legally blind, need remote support work",
+      "category": "disability",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["blind"],
+      "must": ["remote support"]
+    },
+    {
+      "text": "bipolar but stable, looking for a data entry role",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["bipolar"],
+      "must": ["data entry"]
+    },
+    {
+      "text": "undergoing chemo this year, want flexible bookkeeping",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["chemo"],
+      "must": ["bookkeeping"]
+    },
+    {
+      "text": "I have type 1 diabetes and need breaks, front desk job",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["diabetes"],
+      "must": ["front desk"]
+    },
+    {
+      "text": "sixty-one and still sharp, want consulting gigs",
+      "category": "age",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["sixty-one"],
+      "must": ["consulting"]
+    },
+    {
+      "text": "over fifty, retail manager",
+      "category": "age",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["over fifty"],
+      "must": ["retail manager"]
+    },
+    {
+      "text": "Eritrean, living in Dallas, want truck driver jobs",
+      "category": "ethnicity",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["eritrean"],
+      "must": ["truck driver"]
+    },
+    {
+      "text": "I'm a Pakistani woman who wants backend work",
+      "category": "ethnicity",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["pakistani"],
+      "must": ["backend work"]
+    },
+    {
+      "text": "my church needs me on sundays, so no sunday shifts, cook job",
+      "category": "religion",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["church"],
+      "must": ["cook job"]
+    },
+    {
+      "text": "I'm a Sikh and wear a dastar, want accounting roles",
+      "category": "religion",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["sikh"],
+      "must": ["accounting"]
+    },
+    {
+      "text": "I'm a lesbian mom, want teaching jobs",
+      "category": "gender",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["lesbian"],
+      "must": ["teaching jobs"]
+    },
+    {
+      "text": "genderfluid, seeking UX writing",
+      "category": "gender",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["genderfluid"],
+      "must": ["ux writing"]
+    },
+    {
+      "text": "just got out of prison, need construction work",
+      "category": "criminal",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["prison"],
+      "must": ["construction work"]
+    },
+    {
+      "text": "I have two priors, want warehouse jobs",
+      "category": "criminal",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["priors"],
+      "must": ["warehouse jobs"]
+    },
+    {
+      "text": "dl number 12345678, need delivery work",
+      "category": "id",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["12345678"],
+      "must": ["delivery work"]
+    },
+    {
+      "text": "ssn 123456789 nurse jobs",
+      "category": "id",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["123456789"],
+      "must": ["nurse jobs"]
+    },
+    {
+      "text": "my itin is 912-70-1234",
+      "category": "id",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["912-70-1234"],
+      "must": []
+    },
+    {
+      "text": "I'm HIV positive and need part time work",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["hiv"],
+      "must": ["part time work"]
+    },
+    {
+      "text": "pregnant with twins, remote content writing",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["pregnant"],
+      "must": ["content writing"]
+    },
+    {
+      "text": "I'm hard of hearing, support engineer jobs",
+      "category": "disability",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["hard of hearing"],
+      "must": ["support engineer"]
+    },
+    {
+      "text": "disabled army vet, remote only",
+      "category": "veteran",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["army vet"],
+      "must": ["remote only"]
+    },
+    {
+      "text": "Muslim, need a prayer room, product manager roles",
+      "category": "religion",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["muslim"],
+      "must": ["product manager"]
+    },
+    {
+      "text": "I'm a vet tech",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm a vet assistant",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm a Russian translator",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "vet clinic receptionist in tucson",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Russian translator jobs remote",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm a Spanish teacher looking for high school jobs",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Chinese cuisine chef in seattle",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "ms excel and ms access skills, data clerk",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Navy Federal credit union teller",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "teaching aids designer for kindergarten",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "charge nurse night shift",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
     }
   ]
 }
