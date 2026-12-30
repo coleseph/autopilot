@@ -88,6 +88,8 @@ export * from './enrich-batch.js';
 export * from './review-actions.js';
 export * from './field-mappings.js';
 export * from './enrichment.js';
+export * from './enrichment-write.js';
+export * from './processing-stages.js';
 export * from './geo.js';
 export * from './insights.js';
 export * from './auto-attempts.js';
@@ -259,6 +261,9 @@ export {
 export * from './experience.js';
 export * from './dedupe.js';
 export * from './job-roles.js';
+export * from './role-refresh.js';
+export * from './role-state.js';
+export * from './role-placement.js';
 export * from './job-roles-backfill.js';
 export * from './job-search.js';
 export * from './job-search-query.js';
