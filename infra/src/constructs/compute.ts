@@ -26,6 +26,7 @@ export interface ComputeProps {
     readonly importKey: kms.IKey;
     readonly notify: kms.IKey;
     readonly auditExport: kms.IKey;
+    readonly tokenSigning: { readonly published: readonly kms.IKey[] };
   };
   readonly buckets: {
     readonly documents: s3.IBucket;
@@ -417,6 +418,30 @@ export class Compute extends Construct {
         actions: ['kms:Encrypt'],
         resources: [keys.notify.keyArn],
         conditions: pushContext,
+      }),
+    );
+
+    // Device tokens (T-890): the API alone signs, ES256 over a digest only. Every published key, not
+    // just the current one, because during a rotation's deploy the old tasks still sign with the old.
+    const tokenKeys = keys.tokenSigning.published.map((k) => k.keyArn);
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'DeviceTokenSign',
+        actions: ['kms:Sign'],
+        resources: tokenKeys,
+        conditions: {
+          StringEquals: {
+            'kms:SigningAlgorithm': 'ECDSA_SHA_256',
+            'kms:MessageType': 'DIGEST',
+          },
+        },
+      }),
+    );
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'DeviceTokenPublicKeys',
+        actions: ['kms:GetPublicKey'],
+        resources: tokenKeys,
       }),
     );
 

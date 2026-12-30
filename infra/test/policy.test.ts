@@ -220,13 +220,15 @@ describe('data stores', () => {
     }
   });
 
-  it('every KMS key rotates', () => {
-    const keys = Object.values(platform.findResources('AWS::KMS::Key'));
+  it('every KMS key rotates, except the asymmetric token signing key, which KMS cannot rotate', () => {
+    const all = Object.values(platform.findResources('AWS::KMS::Key')) as {
+      Properties: { EnableKeyRotation?: boolean; KeyUsage?: string };
+    }[];
+    const signing = all.filter((k) => k.Properties.KeyUsage === 'SIGN_VERIFY');
+    expect(signing).toHaveLength(1); // T-890: rotated by hand, see TOKEN_SIGNING
+    const keys = all.filter((k) => !signing.includes(k));
     expect(keys).toHaveLength(10); // break-glass, cache (T-709), notify (T-717), import (T-203) and audit export (CO-20)
-    for (const k of keys)
-      expect(
-        (k as { Properties: { EnableKeyRotation: boolean } }).Properties.EnableKeyRotation,
-      ).toBe(true);
+    for (const k of keys) expect(k.Properties.EnableKeyRotation).toBe(true);
   });
 });
 
@@ -483,7 +485,13 @@ describe('T-005 security acceptance', () => {
           st.Sid === 'TranscribeOutputKey' &&
           c.StringEquals?.['kms:ViaService'] === 'transcribe.us-east-1.amazonaws.com' &&
           JSON.stringify(st.Resource).includes('KeysObjects');
-        expect(scoped || perUser || transcribe, JSON.stringify(st)).toBe(true);
+        // T-890: the asymmetric token signing key. It encrypts nothing, so there is no data behind it
+        // and no encryption context; token-signing.test.ts pins who may use it and how.
+        const tokenSigning =
+          role === 'Api' &&
+          ['kms:Sign', 'kms:GetPublicKey'].includes(st.Action as string) &&
+          /^\{"Fn::GetAtt":\["KeysTokenSigning\w+","Arn"\]\}$/.test(JSON.stringify(st.Resource));
+        expect(scoped || perUser || transcribe || tokenSigning, JSON.stringify(st)).toBe(true);
       }
     },
   );

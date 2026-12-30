@@ -123,6 +123,7 @@ export class ServicesStack extends Stack {
       reviewerFunction: reviewer.functionName,
       dbAuditLogGroup: `/aws/rds/instance/${platform.database.instance.instanceIdentifier}/postgresql`,
       notifyKeyArn: platform.keys.notify.keyArn,
+      tokenSigning: platform.keys.tokenSigning,
       kv: {
         endpoint: `${platform.cache.cache.attrEndpointAddress}:${platform.cache.cache.attrEndpointPort}`,
         cacheName: platform.cache.cacheName,
@@ -228,7 +229,6 @@ export class ServicesStack extends Stack {
       notify: this.inputs.notify !== undefined,
       gmail: this.inputs.gmail !== undefined,
     })) {
-      if (f.notIn === this.cfg.name) continue;
       secrets[f.name] = ecs.Secret.fromSecretsManager(
         this.platform.appSecrets.secrets[f.secret],
         f.name,

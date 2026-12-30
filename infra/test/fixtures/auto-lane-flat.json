@@ -1443,6 +1443,28 @@
               "Sid": "PushSecretSealOnly"
             },
             {
+              "Action": "kms:Sign",
+              "Condition": {
+                "StringEquals": {
+                  "kms:SigningAlgorithm": "ECDSA_SHA_256",
+                  "kms:MessageType": "DIGEST"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "getAtt": ["Keys/TokenSigning1/Resource", "Arn"]
+              },
+              "Sid": "DeviceTokenSign"
+            },
+            {
+              "Action": "kms:GetPublicKey",
+              "Effect": "Allow",
+              "Resource": {
+                "getAtt": ["Keys/TokenSigning1/Resource", "Arn"]
+              },
+              "Sid": "DeviceTokenPublicKeys"
+            },
+            {
               "Action": [
                 "cloudtrail:DeleteTrail",
                 "cloudtrail:PutEventSelectors",
@@ -5868,6 +5890,63 @@
           }
         ]
       }
+    },
+    "Keys/TokenSigning1/Resource": {
+      "type": "AWS::KMS::Key",
+      "properties": {
+        "Description": "Autopilot dev: ES256 device token signing, generation 1",
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition"
+                      },
+                      ":iam::111111111111:root"
+                    ]
+                  ]
+                }
+              },
+              "Resource": "*"
+            },
+            {
+              "Action": "kms:Sign",
+              "Condition": {
+                "ArnNotEquals": {
+                  "aws:PrincipalArn": "arn:aws:iam::111111111111:role/autopilot-dev-api-task"
+                }
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*"
+              },
+              "Resource": "*",
+              "Sid": "DenySignExceptApi"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "KeySpec": "ECC_NIST_P256",
+        "KeyUsage": "SIGN_VERIFY",
+        "PendingWindowInDays": 30,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot"
+          },
+          {
+            "Key": "env",
+            "Value": "dev"
+          }
+        ]
+      }
     }
   },
   "rules": [
@@ -6430,6 +6509,7 @@
     "Observability/MetricFilters/SendRouteClosed0": "AWS::Logs::MetricFilter beec96155e7e697c",
     "Observability/MetricFilters/SendRouteClosed1": "AWS::Logs::MetricFilter 8d190937024a08de",
     "Observability/MetricFilters/SendRouteClosed2": "AWS::Logs::MetricFilter 8f1a566824a0383e",
-    "Observability/send-route-closed/Resource": "AWS::CloudWatch::Alarm e029c3ba1df25ae6"
+    "Observability/send-route-closed/Resource": "AWS::CloudWatch::Alarm e029c3ba1df25ae6",
+    "Keys/TokenSigning1/Alias/Resource": "AWS::KMS::Alias d3fc2fa50cebe235"
   }
 }

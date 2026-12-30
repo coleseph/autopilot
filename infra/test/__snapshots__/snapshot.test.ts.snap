@@ -3237,6 +3237,34 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "Sid": "PushSecretSealOnly",
             },
             {
+              "Action": "kms:Sign",
+              "Condition": {
+                "StringEquals": {
+                  "kms:MessageType": "DIGEST",
+                  "kms:SigningAlgorithm": "ECDSA_SHA_256",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysTokenSigning19FFFE227",
+                  "Arn",
+                ],
+              },
+              "Sid": "DeviceTokenSign",
+            },
+            {
+              "Action": "kms:GetPublicKey",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysTokenSigning19FFFE227",
+                  "Arn",
+                ],
+              },
+              "Sid": "DeviceTokenPublicKeys",
+            },
+            {
               "Action": [
                 "cloudtrail:DeleteTrail",
                 "cloudtrail:PutEventSelectors",
@@ -8119,6 +8147,77 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "TargetKeyId": {
           "Fn::GetAtt": [
             "KeysTelemetry16EF4CBE",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
+    "KeysTokenSigning19FFFE227": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: ES256 device token signing, generation 1",
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+            {
+              "Action": "kms:Sign",
+              "Condition": {
+                "ArnNotEquals": {
+                  "aws:PrincipalArn": "arn:aws:iam::111111111111:role/autopilot-dev-api-task",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": "*",
+              "Sid": "DenySignExceptApi",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "KeySpec": "ECC_NIST_P256",
+        "KeyUsage": "SIGN_VERIFY",
+        "PendingWindowInDays": 30,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "KeysTokenSigning1Alias296E87DA": {
+      "Properties": {
+        "AliasName": "alias/autopilot/dev/token-signing-1",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysTokenSigning19FFFE227",
             "Arn",
           ],
         },
@@ -18367,6 +18466,34 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "Sid": "PushSecretSealOnly",
             },
             {
+              "Action": "kms:Sign",
+              "Condition": {
+                "StringEquals": {
+                  "kms:MessageType": "DIGEST",
+                  "kms:SigningAlgorithm": "ECDSA_SHA_256",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysTokenSigning19FFFE227",
+                  "Arn",
+                ],
+              },
+              "Sid": "DeviceTokenSign",
+            },
+            {
+              "Action": "kms:GetPublicKey",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "KeysTokenSigning19FFFE227",
+                  "Arn",
+                ],
+              },
+              "Sid": "DeviceTokenPublicKeys",
+            },
+            {
               "Action": [
                 "cloudtrail:DeleteTrail",
                 "cloudtrail:PutEventSelectors",
@@ -23188,6 +23315,77 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "TargetKeyId": {
           "Fn::GetAtt": [
             "KeysTelemetry16EF4CBE",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::KMS::Alias",
+    },
+    "KeysTokenSigning19FFFE227": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: ES256 device token signing, generation 1",
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::222222222222:root",
+                    ],
+                  ],
+                },
+              },
+              "Resource": "*",
+            },
+            {
+              "Action": "kms:Sign",
+              "Condition": {
+                "ArnNotEquals": {
+                  "aws:PrincipalArn": "arn:aws:iam::222222222222:role/autopilot-prod-api-task",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": "*",
+              "Sid": "DenySignExceptApi",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "KeySpec": "ECC_NIST_P256",
+        "KeyUsage": "SIGN_VERIFY",
+        "PendingWindowInDays": 30,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::KMS::Key",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "KeysTokenSigning1Alias296E87DA": {
+      "Properties": {
+        "AliasName": "alias/autopilot/prod/token-signing-1",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "KeysTokenSigning19FFFE227",
             "Arn",
           ],
         },

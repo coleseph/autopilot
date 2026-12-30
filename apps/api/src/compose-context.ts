@@ -4,6 +4,7 @@ import type { DataAccessHandle } from '@autopilot/db';
 import type { Fetch } from '@autopilot/inbox';
 import type { Logger as ObsLogger } from '@autopilot/observability';
 import type { S3Client } from '@aws-sdk/client-s3';
+import type { KmsSignClient } from './auth/kms-signer.js';
 import type { BootConfig } from './config.js';
 import type { Logger } from './deps.js';
 
@@ -18,6 +19,8 @@ export class CompositionError extends Error {
 /** Network clients a test may replace; production builds them from the config. */
 export interface ApiClients {
   readonly kms?: KeyManagementService;
+  /** Signs device tokens (T-890); a different port from `kms`, which wraps data keys. */
+  readonly tokenKms?: KmsSignClient;
   readonly s3?: { readonly client: S3Client };
   readonly fetch?: Fetch;
 }

@@ -74,6 +74,11 @@ export interface EnvInputs {
   readonly reviewerFunction: string;
   readonly dbAuditLogGroup: string;
   readonly notifyKeyArn: string;
+  /** T-890: the key that signs device tokens, and the other keys whose tokens are accepted. */
+  readonly tokenSigning: {
+    readonly signingAlias: string;
+    readonly otherPublishedAliases: readonly string[];
+  };
   /**
    * The shared KV store (T-709 cache, wired into the API by T-810): its TLS endpoint, the cache name
    * IAM tokens are minted for, the API's own cache user (limited to `ap:` keys), and the general
@@ -139,6 +144,11 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         KMS_DATA_KEY_ID: i.dataKeyArn,
         KMS_CREDENTIALS_KEY_ID: i.credentialsKeyArn,
         KMS_IMPORT_KEY_ID: i.importKeyArn,
+        // T-890: every deployed environment signs with KMS, so dev and staging prove it before prod.
+        AUTH_SIGNING_KMS_KEY_ID: i.tokenSigning.signingAlias,
+        ...(i.tokenSigning.otherPublishedAliases.length === 0
+          ? {}
+          : { AUTH_SIGNING_KMS_PUBLISHED_KEY_IDS: i.tokenSigning.otherPublishedAliases.join(',') }),
         S3_QUARANTINE_BUCKET: i.quarantineBucket,
         S3_DOCUMENTS_BUCKET: i.documentsBucket,
         // T-810: rate limits, lockout and OAuth state shared by every API task, IAM over TLS.
@@ -335,12 +345,9 @@ function mobileEnv(services: {
 export interface SecretField {
   readonly secret: AppSecretName;
   readonly name: string;
-  /** Skip in these environments (the PEM signer is refused in prod, which signs with KMS). */
-  readonly notIn?: 'prod';
 }
 
-const field = (secret: AppSecretName, name: string, notIn?: 'prod'): SecretField =>
-  notIn === undefined ? { secret, name } : { secret, name, notIn };
+const field = (secret: AppSecretName, name: string): SecretField => ({ secret, name });
 
 export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
   api: [
@@ -351,7 +358,6 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('api-auth-keys', 'AUTH_REFRESH_PEPPER'),
     field('api-auth-keys', 'AUTH_COUNTER_KEY'),
     field('api-auth-keys', 'WORKOS_COOKIE_PASSWORD'),
-    field('api-auth-keys', 'AUTH_SIGNING_KEY_PEM', 'prod'),
     field('contact-keys', 'CONTACT_KEYS'),
     // T-717: K_notify, so the public unsubscribe route can hash tokens; the API boot requires it outside dev.
     field('notify-hmac-key', 'NOTIFY_KEYS'),
