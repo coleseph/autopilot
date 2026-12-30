@@ -55,9 +55,6 @@ export interface Header {
   readonly keyVersion: number;
 }
 
-const ALGS: ReadonlySet<number> = new Set(Object.values(Alg));
-const isAlg = (value: number | undefined): value is AlgId => value !== undefined && ALGS.has(value);
-
 export function encodeHeader(alg: AlgId, keyVersion: number): Uint8Array {
   if (!Number.isInteger(keyVersion) || keyVersion < 1 || keyVersion > 0xffff) {
     throw new CiphertextFormatError(`key version ${keyVersion} out of range`);
@@ -72,7 +69,12 @@ export function decodeHeader(bytes: Uint8Array): Header {
   if (bytes[2] !== FORMAT_V1)
     throw new CiphertextFormatError(`unsupported format version ${String(bytes[2])}`);
   const alg = bytes[3];
-  if (!isAlg(alg)) {
+  if (
+    alg !== Alg.AES_256_GCM_DEK &&
+    alg !== Alg.KMS_DIRECT &&
+    alg !== Alg.AES_256_GCM_STAGING &&
+    alg !== Alg.AES_256_GCM_GUEST
+  ) {
     throw new CiphertextFormatError(`unsupported algorithm ${String(alg)}`);
   }
   return { alg, keyVersion: ((bytes[4] ?? 0) << 8) | (bytes[5] ?? 0) };
