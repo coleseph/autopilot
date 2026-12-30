@@ -7,11 +7,13 @@
  *
  * Scale. CI runs the probe at one tenth: a tenth of the boards of every hiring system
  * with the probe's postings per board (and one 5,000-posting board), a tenth of every shared
- * host budget, and a quarter of the lane slots, for three simulated days with the real cadences,
- * the daily detail sweep and 3% of the postings changing each day. The ratio of work to budget is
- * the probe's, so the day on which the detail queue drains is too. `T821_SIM_SCALE=1` runs the
- * probe's own 9,000 boards against the real budgets and lane settings, and `T821_SIM_DAYS` sets
- * the days (hours of real time; the figures of those runs are in the pull request of T-821).
+ * host budget, and a quarter of the lane slots, for the one simulated day the acceptance criteria
+ * are about, with the real cadences. The ratio of work to budget is the probe's.
+ * `T821_SIM_DAYS` runs more days, with the daily detail sweep and 3% of the postings changing
+ * each day, and from day 3 also checks that the detail queue stays drained; CI does not, because
+ * three days cost four to seven minutes of one integration shard's twenty. `T821_SIM_SCALE=1`
+ * runs the probe's own 9,000 boards against the real budgets and lane settings (hours of real
+ * time). The figures of those runs are in the pull request of T-821.
  *
  * The budget check reads the fake hosts' own log of arrivals, never the limiter's counters.
  */
@@ -45,7 +47,7 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const UA = 'AutopilotBot/0.1 (+https://autopilot.example/bot)';
 const SCALE = Number(process.env['T821_SIM_SCALE'] ?? '0.1');
-const DAYS = Number(process.env['T821_SIM_DAYS'] ?? '3');
+const DAYS = Number(process.env['T821_SIM_DAYS'] ?? '1');
 /** Share of postings whose list entry changes on a day (capacity.ts CHANGED_POSTINGS_PER_DAY). */
 const CHANGED_PERCENT = 3;
 
@@ -329,7 +331,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 cold start on a simulated clo
       expect(n, key).toBeLessThanOrEqual(scaledBudget(key.split('|')[0] as string).perHour);
     expect(arrivals.filter((a) => a.detail).length).toBeGreaterThanOrEqual(details.read);
 
-    // Steady state: once the first load is read, a day's end backlog is under that day's arrivals.
+    // Steady state (runs of three days or more): once the first load is read, a day's end backlog
+    // is under that day's arrivals.
     for (const d of days.filter((x) => x.day >= 3)) {
       expect(d.arrived, `day ${String(d.day)}`).toBeGreaterThan(0);
       expect(d.waiting, `day ${String(d.day)}`).toBeLessThan(d.arrived);
