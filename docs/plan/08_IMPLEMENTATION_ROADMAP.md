@@ -20,9 +20,9 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
 | W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
 | W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 9 / 13 |
-| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 46 | 13 | 4 | 29 | 5 / 32 / 9 / 0 | 5 / 30 |
+| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 49 | 13 | 4 | 32 | 7 / 33 / 9 / 0 | 6 / 32 |
 | W12 — Landing page chat: matches before an account | 12 | 3 | 5 | 4 | 1 / 7 / 4 / 0 | 5 / 5 |
-| **Total** | **215** | **54** | **53** | **108** | 24 / 131 / 57 / 3 | 58 / 104 |
+| **Total** | **218** | **54** | **53** | **111** | 26 / 132 / 57 / 3 | 59 / 106 |
 
 ## Wave gates
 
@@ -2284,6 +2284,42 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Files likely affected:** `tools/ops/**`, `docs/runbooks/job-database.md`, `package.json`
 - **Why this model:** Joins tools that exist; Opus reviews the stages because it is first contact with real hosts at volume.
 - **Unblocks:** T-874
+
+### T-989 — Job titles load by themselves on a new site
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** S · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/runtime`
+- **Delivers:** Closes F-160. The job title list is written only by `pnpm --filter @autopilot/db seed:titles`, run by hand against the database (packages/db/src/seed/titles/cli.ts). No scheduled job, migration or runbook step runs it, so on a fresh site the title search in the first steps finds nothing and a new person cannot say what work they want. Add a scheduled job `titles.seed_catalog` in the general service that loads the curated list through `importTitleCatalog(pool, [])`, in the same way as `intents.seed_catalog` (apps/workers/src/intents/seed.ts). It does nothing when the list is current. The full O*NET import stays an operator command, and the job must not remove titles that command loaded. Add both to the deploy runbook.
+- **Acceptance criteria:** (1) On an empty database one run of the job makes the search for 'staff ml eng' return Staff Machine Learning Engineer first (2) A second run, or two at once, changes no row and leaves imported O*NET titles in place (3) The general service runs the job and the job coverage check knows it (4) The runbook says how to load the full O*NET list and how to tell that the curated list is there
+- **Tests:** Integration test on an empty database, run twice and in parallel | General job list tests
+- **Files likely affected:** `apps/workers/src/titles/*`, `apps/workers/src/runtime/*`, `apps/workers/src/workflows/job-coverage.ts`, `packages/db/src/seed/titles/*`, `docs/runbooks/deploy.md`
+- **Why this model:** Copies a pattern that is already in the repo; Opus reviews because a job writes shared data.
+
+### T-990 — Check our form reader against real forms, without sending anything
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** S · **Priority:** HIGH · **Lane:** A (Apply engine)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `tools/form-census`
+- **Delivers:** Closes F-161. The form reader has only met saved pages that we wrote. Launch condition CO-6 asks for a read-only check against real public pages, and nothing does it and no item owns it. The first real application would be the first time the reader meets a real form. Extend the T-958 census tool, which can only open and close a page, with a reader mode: for a sample of open Greenhouse, Lever and Ashby postings it reads the form with the same schema code the extension and runner use, compares it with the questions the public posting data lists where the system offers them, and reports per system how many forms were read whole, which required questions were missed and which field kinds were unknown. It keeps the census rules: no typing, uploading, clicking or sending, blocked non-GET requests, the crawl budget, robots.txt and a fresh profile. An operator starts the live run with the flag; no test, runner or schedule may.
+- **Acceptance criteria:** (1) The reader mode uses only the read-only driver, and a test proves that it cannot type, upload, click or send (2) On fixtures with a missing required question and an unknown field kind, the report names both (3) The report holds counts, field kinds and question labels, never an answer or a person's data (4) A live run is refused without the operator flag, and the runbook gives the command, the sample size and the result that closes CO-6
+- **Tests:** Fixture run per system with a whole form, a missed question and an unknown kind | Refusal without the flag
+- **Files likely affected:** `tools/form-census/**`, `docs/runbooks/zero-click-pilot.md`, `docs/security/register/launch_gate.py`
+- **Why this model:** Extends a small tool; Opus reviews because the live run opens employers' pages.
+
+### T-991 — Only invited people can sign up, and beta users can invite two others
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/auth`
+- **Delivers:** Closes F-162. docs/design/T-510.md section 8 and the launch gate say that sign-up is invite-only until the gate is green, but nothing reads `PUBLIC_SIGNUP` and the sign-in callback (apps/api/src/routes/auth.ts) creates an account for any verified email. Build section 8: with `PUBLIC_SIGNUP=false` a new account needs an invite code; the setting comes from launch-gate.json at deploy, and a missing or unreadable value means false. A code is single use, expires after 14 days and is stored only as a keyed hash. The code travels in the signed sign-in state, never in a log or an analytics event, and is used up in the same transaction that creates the user. Existing users sign in as before, also when the gate is closed. An operator creates codes on an admin page and can cancel one that is unused. During the beta each user gets two codes to pass on, in Settings, and sees only whether each one was used, not by whom; staff can see who invited whom. cole approved invitations on 2026-12-30 for bringing in beta users only, so the two codes per user disappear when `PUBLIC_SIGNUP=true` and there is no reward. Someone without a code sees one plain sentence and can go back; nothing about them is kept.
+- **Acceptance criteria:** (1) With the gate closed, a new verified email without a valid code gets no user row, session or device record; an expired, used, cancelled or guessed code answers the same way, and tries are rate limited (2) Two sign-ups racing on one code create one account (3) An existing user signs in on web, extension and phone with the gate closed (4) A database read shows no usable code, and no code appears in a log, trace or audit payload (5) A beta user can create two codes and no more, also under concurrent requests, and none once sign-up is public (6) A deploy whose launch gate is not go starts the API with sign-up closed, and so does a missing setting
+- **Tests:** Callback tests for each code state and for existing users | Two-connection race on one code and on the two-code limit | RLS and authorization matrix rows for the new table and routes | Config and infra tests for the setting
+- **Files likely affected:** `apps/api/src/auth/*`, `apps/api/src/routes/auth.ts`, `apps/api/src/config.ts`, `apps/admin/src/**`, `apps/web/src/app/**`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `infra/src/constructs/service-env.ts`, `.github/workflows/deploy.yml`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** The design is settled in T-510 section 8; Opus reviews because it guards account creation.
 
 ### T-835 — Design: events for students, schools and employers
 
