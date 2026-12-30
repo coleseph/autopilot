@@ -55,7 +55,7 @@ LANES = {
   ("T-975", "land #820 (part 1; conflicts with main), then parts 2 to 4"), ("T-970", ""),
   ("T-976", "all six parts, as amended by T-835; can start once part 1 of T-837, the core migration, is on main"), ("T-836", "can start once part 1 of T-837, the core migration, is on main"), ("T-967", ""), ("T-858", ""), ("T-843", ""), ("T-839", ""),
   ("T-974", "all parts of the design"), ("T-977", "all parts of the design")]),
- "L1": ("S", "Landing page and first run", [("T-857", ""), ("T-853", ""), ("T-856", "")]),
+ "L1": ("S", "Landing page and first run", [("T-991", "first: nobody outside may sign up before it is built"), ("T-857", ""), ("T-853", ""), ("T-856", "")]),
 }
 base = lambda t: t.replace("-design", "")
 where = {}
