@@ -292,6 +292,19 @@ describe('T-844: evidence that is not a job answers no question about jobs', () 
     expect(ask('do you have experience with rust')).toEqual({ value: 'yes', factIds: ['p1'] });
     expect(ask('do you have professional experience with rust')).toBeNull();
     expect(ask('have you worked with rust at work')).toBeNull();
+    // The person's own skills list is no job either; it still answers the plain question.
+    const listed = (question: string, facts = [project]) =>
+      deriveAnswer(
+        'has_skill_experience',
+        dIn({ roles: [course], facts, userSkills: ['Rust'], question }),
+      );
+    expect(listed('do you have professional experience with rust')).toBeNull();
+    expect(listed('do you have experience with rust')).toEqual({ value: 'yes', factIds: ['p1'] });
+    const atWork: CitableFact = fact('j1', 'r1', 'Wrote a parser in Rust', ['Rust']);
+    expect(listed('do you have professional experience with rust', [project, atWork])).toEqual({
+      value: 'yes',
+      factIds: ['j1'],
+    });
   });
 });
 

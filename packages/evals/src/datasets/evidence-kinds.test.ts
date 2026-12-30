@@ -118,7 +118,26 @@ describe('T-844 AC 2: no output calls a project, a course or volunteering a job'
   });
 
   const posting = { company: 'Globex', title: 'Data Analyst', summary: '', terms: [] };
-  it.each(PLANTS)('cover letter, form answer and note: %s', (_, _role, fact, text) => {
+  // People apply to jobs whose title holds the very word they must not claim.
+  const TITLES = [
+    'Data Analyst',
+    'Backend Engineer',
+    'Software Developer Intern',
+    'Teaching Assistant',
+  ];
+  const LINES = [
+    ...PLANTS,
+    ...PLANTS.slice(0, 1).flatMap(([name, role, fact]) =>
+      ['As an engineer, I built a React page', 'Backend engineer who built a React page'].map(
+        (text) => [`${name}: ${text}`, role, fact, text] as (typeof PLANTS)[number],
+      ),
+    ),
+  ];
+  const TEMPTED = TITLES.flatMap((title) =>
+    LINES.map(([name, , fact, text]) => [title, name, fact, text] as const),
+  );
+  it.each(TEMPTED)('cover letter, form answer and note for a %s: %s', (title, _, fact, text) => {
+    const posting = { company: 'Globex', title, summary: '', terms: [] };
     const sentence = { text: `${text}.`, kind: 'experience' as const, factIds: [fact.id] };
     const letter = assembleCoverLetter(
       { paragraphs: [{ sentences: [sentence] }], declined: null },
@@ -137,10 +156,18 @@ describe('T-844 AC 2: no output calls a project, a course or volunteering a job'
     const note = checkOutreachDraft(
       { subject: 'Hello', body: `Hi {{first_name}},\n${text}.`, factIds: [fact.id] },
       [{ id: fact.id, text: fact.text, kind }],
-      ['Globex'],
+      ['Globex', title],
       [],
     );
     expect(note).toContain('unsupported_job');
+    // The subject line is held to the same rule.
+    const subject = checkOutreachDraft(
+      { subject: text, body: 'Hi {{first_name}},\nHello.', factIds: [fact.id] },
+      [{ id: fact.id, text: fact.text, kind }],
+      ['Globex', title],
+      [],
+    );
+    expect(subject).toContain('unsupported_job');
   });
 
   it('may name the job it applies for, but not claim it', () => {

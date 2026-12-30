@@ -123,4 +123,42 @@ describe('T-844: evidence that is not a job', () => {
     expect(blocked(['fp', 'job'])).toEqual([]);
     expect(blocked(['intern'])).toEqual([]);
   });
+
+  describe("the posting's own title", () => {
+    const named = ['Backend Engineer', 'Contoso'];
+    const facts = new Map([[PROJECT_FACT.id, PROJECT_FACT]]);
+    const employment = (text: string): boolean =>
+      checkClaim({ text, factIds: [PROJECT_FACT.id] }, facts, {
+        path: 'x',
+        postingTerms: [],
+        bannedPhrases: [],
+        allowedEntities: named,
+      }).some((i) => i.detail === 'employment');
+
+    it.each([
+      'As an engineer, I built a map.',
+      'Engineer who built a map.',
+      'I am a backend engineer who builds maps.',
+      'As a Backend Engineer, I built a map.',
+      'I like the Contoso team. Backend Engineer who built a map.',
+      'Built a map as staff.',
+      'Worked in the web team on a map.',
+      'Built a map for a client.',
+      'Built a map in my career as a coder.',
+      'Built a map during my tenure.',
+      'I was a tutor and built a map.',
+      'Hired to build a map for customers.',
+    ])('supports no claim: %s', (text) => {
+      expect(employment(text)).toBe(true);
+    });
+
+    it.each([
+      'I am applying for the Backend Engineer role.',
+      'I want to bring this map to the Backend Engineer position at Contoso.',
+      'This map is why I write to you about the Backend Engineer opening.',
+      'I would like to build maps for your customers.',
+    ])('may be named as the job applied for: %s', (text) => {
+      expect(employment(text)).toBe(false);
+    });
+  });
 });

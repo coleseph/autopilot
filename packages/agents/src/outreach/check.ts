@@ -104,11 +104,14 @@ export function checkOutreachDraft(
   if (namedTerms(text).some((t) => !evidenceLower.includes(t.toLowerCase()))) {
     problems.push('unsupported_term');
   }
-  // Nothing cited is a job, so the note may not speak of one. The job title they ask about is allowed.
+  // Nothing cited is a job, so the note may not speak of one. Naming the job they ask about is
+  // allowed; its words support no claim.
+  const facts = cited.map((f) => f.text).join('\n');
   if (
     cited.length > 0 &&
     cited.every((f) => f.kind !== undefined) &&
-    employmentWords(text, evidence).length > 0
+    (employmentWords(draft.subject, facts, context, true).length > 0 ||
+      employmentWords(draft.body, facts, context).length > 0)
   ) {
     problems.push('unsupported_job');
   }

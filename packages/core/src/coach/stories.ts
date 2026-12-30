@@ -6,13 +6,8 @@
  * block issue is dropped; a story whose `action` is empty afterwards is dropped (AC 1: a kept story
  * always cites at least one fact).
  */
-import {
-  checkClaim,
-  checkEntities,
-  checkNumbers,
-  employmentWords,
-  type Add,
-} from '../provenance/claims.js';
+import { checkClaim, checkEntities, checkNumbers, type Add } from '../provenance/claims.js';
+import { employmentWords } from '../provenance/employment.js';
 import type {
   CitableFact,
   EvidenceKind,

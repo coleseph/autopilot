@@ -1,3 +1,5 @@
+import { normalizeLoose } from '../experience/normalize.js';
+
 /** Small text helpers shared by the provenance checks. */
 
 /** Linear-time edge trims (an anchored `[...]+$` regex backtracks on long runs). */
@@ -10,4 +12,14 @@ export function trimStart(s: string, drop: (c: string) => boolean): string {
   let start = 0;
   while (start < s.length && drop(s.charAt(start))) start++;
   return s.slice(start);
+}
+
+/** Lowercased word tokens of `s`, hyphenated words kept whole, plus two-word sequences. */
+export function wordTokens(s: string): Set<string> {
+  const words = normalizeLoose(s)
+    .split(/[^\p{L}\p{N}-]+/u)
+    .filter((w) => w !== '');
+  const out = new Set(words);
+  for (let i = 0; i + 1 < words.length; i++) out.add(`${words[i] ?? ''} ${words[i + 1] ?? ''}`);
+  return out;
 }

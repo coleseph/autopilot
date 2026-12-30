@@ -118,7 +118,10 @@ function hasSkill(i: DeriveInput): Derived {
   const subject = skillSubject(i.question);
   if (subject === null) return null;
   const n = normalizeLoose(subject);
-  if (i.userSkills.some((s) => normalizeLoose(s) === n)) {
+  // "Professional experience with X" is a question about jobs: neither a class project nor the
+  // person's own skills list answers it yes.
+  const paidOnly = i.question.split(' ').some((w) => PAID.has(w));
+  if (!paidOnly && i.userSkills.some((s) => normalizeLoose(s) === n)) {
     return {
       value: 'yes',
       factIds: i.facts
@@ -127,8 +130,6 @@ function hasSkill(i: DeriveInput): Derived {
         .map((f) => f.id),
     };
   }
-  // "Professional experience with X" is a question about jobs: a class project never answers it yes.
-  const paidOnly = i.question.split(' ').some((w) => PAID.has(w));
   const support = i.facts.filter(
     (f) => (!paidOnly || isJob(f)) && toolInQuotes(n, [f.text, ...(f.tools ?? [])]),
   );
