@@ -207,10 +207,10 @@ function candidates(state: StartState, c: StartCounts, free: number): Cand[] {
 
 function oracleWiden(state: StartState, c: StartCounts, least: number): unknown {
   const ok = c.widenings.filter((w) => !state.declined.includes(w.offer.kind) && w.adds >= least);
-  const similar = ok.find((w) => w.offer.kind === 'similar_titles');
+  // A similar-titles offer counts only if it leaves room under the stop, like any other offer.
+  const similar = ok.find((w) => w.offer.kind === 'similar_titles' && c.fits + w.adds < COUNT_STOP);
   if (c.fits >= COUNT_STOP) return { nothing: true };
-  if (c.fits === 0 && similar && c.fits + similar.adds < COUNT_STOP)
-    return { widen: similar.offer };
+  if (c.fits === 0 && similar) return { widen: similar.offer };
   const room = ok
     .filter((w) => c.fits + w.adds < COUNT_STOP)
     .sort(
@@ -321,6 +321,25 @@ describe('T-864 AC 2: the picker, properties', () => {
       }),
       { numRuns: 1_000 },
     );
+  });
+
+  it('T-864 AC 2: a similar-titles offer that would pass the stop does not hide a smaller one (seed 1482431610)', () => {
+    // fast-check found this on 12-30: two similar-titles offers, the bigger one past the stop.
+    const s: StartState = { v: 1, facts: {}, asked: [], skipped: [], declined: [] };
+    const titles = ['3f0c8f5e-5d6b-4e0a-9c1a-0d9a6c2f1b11'];
+    const c: StartCounts = {
+      fits: 0,
+      depends: 0,
+      fitsStatingPay: 0,
+      undecided: {},
+      widenings: [
+        { offer: { kind: 'similar_titles', titles }, adds: 10_000 },
+        { offer: { kind: 'similar_titles', titles }, adds: 1 },
+        { offer: { kind: 'add_remote' }, adds: 1 },
+      ],
+    };
+    expect(pickNext(s, c)).toEqual(oracle(s, c));
+    expect(pickNext(s, c)).toEqual({ widen: { kind: 'similar_titles', titles } });
   });
 
   it('never returns a question below the threshold, or more than two questions', async () => {
