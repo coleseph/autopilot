@@ -278,7 +278,7 @@ async function refreshListed(
 ): Promise<BoardOutcome> {
   const connector = deps.registry.forAts(board.ats);
   if (!connector) return { status: 'unsupported' };
-  const client = discoveryClient(deps.fetcher, connector.mode, deps.robots);
+  const client = discoveryClient(deps.fetcher, connector.mode, deps.robots, deps.deadlineAtMs);
   const cadence = (change: ListingChange): Cadence => {
     const intervalS = nextInterval(board.refreshIntervalS ?? MIN_INTERVAL_S, change, {
       hasDemand: board.hasDemand === true,
@@ -324,7 +324,8 @@ async function refreshListed(
         known,
         sweepBucket: sweeping ? sweepBucket : null,
         probe:
-          deps.linkProbe ?? createLinkProbe(discoveryClient(deps.fetcher, 'crawl', deps.robots)),
+          deps.linkProbe ??
+          createLinkProbe(discoveryClient(deps.fetcher, 'crawl', deps.robots, deps.deadlineAtMs)),
         signal,
       },
     );

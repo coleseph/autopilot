@@ -72,3 +72,6 @@ BEGIN
     EXECUTE format('ALTER FUNCTION %s SET app.crawl_demand = ''''', r.fn);
   END LOOP;
 END $$;
+--> statement-breakpoint
+-- The demand check joins profile_titles by title once per claimed board.
+CREATE INDEX "profile_titles_title_idx" ON "profile_titles" USING btree ("title_id");

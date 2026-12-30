@@ -5,6 +5,7 @@
  */
 import { CRAWL_KEY_PREFIX, MemoryKv, hashKeys } from '@autopilot/kv';
 import { describe, expect, it } from 'vitest';
+import { discoveryClient } from '../connector.js';
 import type { Fetcher, FetchResult } from '../fetcher.js';
 import {
   HostBudgetExhausted,
@@ -14,6 +15,7 @@ import {
   type HostBudgetStore,
 } from '../host-budget.js';
 import { HostLimiter, type Clock } from '../politeness.js';
+import { RobotsCache } from '../robots.js';
 
 const HOST = 'boards-api.greenhouse.io';
 const URL_ = `https://${HOST}/v1/boards/acme/jobs`;
@@ -221,5 +223,66 @@ describe('T-823 AC 3: an aborted refresh leaves the line', () => {
     await r.advance(2_000);
     expect(await outcome(r.fetcher({ url: `${URL_}?next` }))).toBe('sent');
     expect(r.sent).toEqual([URL_, `${URL_}?next`]);
+  });
+});
+
+describe('T-823 AC 3: the robots.txt request of a crawl follows the same rules', () => {
+  const PAGE = `https://${HOST}/jobs/1`;
+
+  it('leaves at the deadline during a pause: nothing sent, nothing spent', async () => {
+    const r = rig();
+    const robots = new RobotsCache(r.fetcher, 'AutopilotBot', r.clock);
+    const client = discoveryClient(r.fetcher, 'crawl', robots, START + 90_000);
+    await r.shared.backoff(HOST, 4 * MIN);
+    const got = await outcome(client.fetch({ url: PAGE }));
+    expect(got).toMatchObject({ reason: 'paused', retryAtMs: START + 4 * MIN });
+    expect(r.clock.now()).toBe(START);
+    expect(r.sent).toEqual([]);
+    expect(r.store.hits).toEqual([]);
+  });
+
+  it('leaves when the refresh is aborted while robots.txt waits for the host', async () => {
+    const r = rig();
+    const robots = new RobotsCache(r.fetcher, 'AutopilotBot', r.clock);
+    const client = discoveryClient(r.fetcher, 'crawl', robots);
+    await r.shared.backoff(HOST, 4 * MIN);
+    const stop = new AbortController();
+    const p = outcome(client.fetch({ url: PAGE }, stop.signal));
+    await r.advance(90_000);
+    stop.abort(new Error('board deadline'));
+    expect(await p).toMatchObject({ reason: 'waiting' });
+    await r.advance(4 * MIN);
+    expect(r.sent).toEqual([]);
+    expect(r.store.hits).toEqual([]);
+  });
+
+  it('does not remember an aborted robots.txt request as a refusal', async () => {
+    const v = virtualClock();
+    let hang = true;
+    const sent: string[] = [];
+    const inner: Fetcher = (req, signal) => {
+      sent.push(req.url);
+      if (!hang) return Promise.resolve({ ...ok, status: 404 });
+      return new Promise((_, reject) => {
+        signal?.addEventListener(
+          'abort',
+          () => {
+            reject(new Error('aborted'));
+          },
+          { once: true },
+        );
+      });
+    };
+    const robots = new RobotsCache(inner, 'AutopilotBot', v.clock);
+    const client = discoveryClient(inner, 'crawl', robots);
+    const stop = new AbortController();
+    const p = outcome(client.fetch({ url: PAGE }, stop.signal));
+    await v.settle();
+    stop.abort(new Error('board deadline'));
+    expect(await p).toBeInstanceOf(Error);
+    hang = false;
+    // The next refresh asks robots.txt again and is allowed: the host was never marked as closed.
+    expect(await outcome(client.fetch({ url: PAGE }))).toBe('sent');
+    expect(sent).toEqual([`https://${HOST}/robots.txt`, `https://${HOST}/robots.txt`, PAGE]);
   });
 });

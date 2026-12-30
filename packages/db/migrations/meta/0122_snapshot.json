@@ -1,5 +1,5 @@
 {
-  "id": "c82d2a31-74fc-4d5f-8123-dd4e77230c5e",
+  "id": "020a4241-f0c8-4a9f-8b05-f0cf30f59e81",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2040,6 +2040,21 @@
           "columns": [
             {
               "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "profile_titles_title_idx": {
+          "name": "profile_titles_title_idx",
+          "columns": [
+            {
+              "expression": "title_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
