@@ -855,6 +855,13 @@
       "when": 1798611111724,
       "tag": "0125_t822_quarantine_pay",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1798611112724,
+      "tag": "0126_t821_detail_queue",
+      "breakpoints": true
     }
   ]
 }

@@ -780,6 +780,14 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'one row per host, overwritten; holds no user data' },
   },
   {
+    table: 'posting_detail_queue',
+    register: 'until the detail is read, or its job or board is removed',
+    rule: {
+      kind: 'keep',
+      reason: 'crawl state, removed when the detail is read or with its job; holds no user data',
+    },
+  },
+  {
     table: 'posting_quarantine',
     register: 'until the posting reads again, leaves the listing, or its board is removed',
     rule: {

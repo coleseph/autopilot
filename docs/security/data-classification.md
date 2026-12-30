@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-140 tables, 1505 columns: 5 S3, 86 S2, 818 S1, 596 S0.
+141 tables, 1521 columns: 5 S3, 86 S2, 818 S1, 612 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -161,6 +161,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
 | [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
+| [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
 
 ## 3. Columns by table
 
@@ -2816,4 +2817,29 @@ Postings a board lists but that could not be read. Never holds posting text. Hol
 | `field_path` | S0 |  | a field path of our own schemas; letters, digits, dot, dash, underscore |
 | `first_seen_at` | S0 |  |  |
 | `last_seen_at` | S0 |  |  |
+
+#### posting_detail_queue
+
+Owner **global** · RLS **no** · item T-821 · retention: until the detail is read, or its job or board is removed
+
+Crawl state: which postings still need their form, pay or text read. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `job_id` | S0 |  |  |
+| `board_id` | S0 |  |  |
+| `crawl_lane` | S0 |  | copied from the board |
+| `host_key` | S0 |  | copied from the board |
+| `detail_ref` | S0 |  | the hiring system's own ids of the posting, at most 1 KB; never posting text |
+| `listing_hash` | S0 |  | hash of the list entry the row was queued for |
+| `reason` | S0 |  | new, changed or sweep |
+| `state` | S0 |  | waiting, given_up or gone |
+| `priority` | S0 |  | 0 someone wants it, 1 new, 2 changed, 3 sweep |
+| `queued_at` | S0 |  |  |
+| `claim_at` | S0 |  |  |
+| `unreadable_count` | S0 |  |  |
+| `transit_failures` | S0 |  |  |
+| `lease_seq` | S0 |  | from the sequence posting_detail_lease_seq |
+| `leased_by` | S0 |  | worker id |
+| `lease_until` | S0 |  |  |
 

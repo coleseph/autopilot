@@ -262,6 +262,31 @@ export * from './job-roles.js';
 export * from './job-roles-backfill.js';
 export * from './job-closure.js';
 export * from './pay.js';
+export {
+  DETAIL_GIVE_UP_AFTER,
+  enqueueDetails,
+  formStateOf,
+  postingFormState,
+  type DetailEnqueue,
+  type DetailReason,
+  type DetailRef,
+  type DetailState,
+  type PostingFormState,
+} from './crawl-detail.js';
+export {
+  claimDetailBatch,
+  renewDetailLease,
+  type DetailBatch,
+  type DetailClaim,
+  type DetailItem,
+  type DetailLease,
+} from './crawl-detail-claim.js';
+export {
+  commitDetailBatch,
+  type DetailColumns,
+  type DetailCommitSummary,
+  type DetailResult,
+} from './crawl-detail-commit.js';
 export * from './posting-quarantine.js';
 export * from './match-fanout.js';
 export * from './audit-export.js';
