@@ -69,6 +69,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
   let workflow: ReturnType<typeof registerMatchProfile>;
   let reranking: ReturnType<typeof registerMatchProfile>;
   let lanes: ReturnType<typeof registerMatchProfile>;
+  let consented: ReturnType<typeof registerMatchProfile>;
+  const answer: { current: 'granted' | 'declined' | 'unreadable' } = { current: 'granted' };
   const modelRequests: TransportRequest[] = [];
   const embedder = createEmbedder({
     consent: allowAllConsent(),
@@ -208,6 +210,29 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
         ledger: createMemoryLedger(),
       });
       reranking = registerMatchProfile({ data, embedder, gateway, now: () => NOW }, 'rerank');
+      const consent = {
+        isGranted: () =>
+          answer.current === 'unreadable'
+            ? Promise.reject(new Error('down'))
+            : Promise.resolve(answer.current === 'granted'),
+      };
+      consented = registerMatchProfile(
+        {
+          data,
+          now: () => NOW,
+          embedder: createEmbedder({
+            consent,
+            transport: createReplayEmbeddingTransport(),
+            ledger: createMemoryLedger(),
+          }),
+          gateway: createGateway({
+            consent,
+            transport: scriptedRerank(modelRequests),
+            ledger: createMemoryLedger(),
+          }),
+        },
+        'consent',
+      );
       lanes = registerMatchProfile(
         {
           data,
@@ -359,6 +384,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     expect(after).toBeLessThan(before);
     const ko = (await rows(profileA)).find((m) => m.jobId === jobs['knockout']);
     expect(ko).toMatchObject({ status: 'knocked_out', score: 0 });
+  });
+
+  it('T-924: without AI consent it matches on titles and keywords, calls no model, and goes back to full after a grant', async () => {
+    modelRequests.length = 0;
+    answer.current = 'declined';
+    expect(await run(A, profileA, consented)).toMatchObject({
+      status: 'done',
+      scored: 1,
+      knockedOut: 1,
+      reranked: 0,
+      vectorRecall: false,
+    });
+    expect(modelRequests).toHaveLength(0);
+    answer.current = 'unreadable';
+    await expect(run(A, profileA, consented)).rejects.toThrow(/could not read the AI consent/u);
+    answer.current = 'granted';
+    expect(await run(A, profileA, consented)).toMatchObject({ vectorRecall: true, reranked: 2 });
   });
 
   it('is idempotent, and marks a match filtered when the preferences change', async () => {
