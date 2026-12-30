@@ -10,7 +10,7 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 
 | Round | Items (parallel) | Opus 5.5 | design→impl | Sonnet 5.5 | Decisions that must be answered first |
 |---|---|---|---|---|---|
-| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819, T-820, T-950, T-951, T-952, T-953, T-954, T-955, T-965, T-822, T-824, T-833, T-989, T-990, T-991, T-998, T-835, T-844, T-845, T-847, T-852, T-857, T-861, T-862, T-890, T-891, T-892, T-893, T-864 | 16 | 11 | 33 | D-21, D-23, D-24, D-25, D-26, D-27, D-28, D-29 |
+| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819, T-820, T-950, T-951, T-952, T-953, T-954, T-955, T-965, T-822, T-824, T-833, T-989, T-990, T-991, T-998, T-835, T-844, T-845, T-847, T-852, T-857, T-861, T-862, T-890, T-891, T-892, T-893, T-979, T-980, T-981, T-982, T-864 | 16 | 13 | 35 | D-21, D-23, D-24, D-25, D-26, D-27, D-28, D-29 |
 | 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730, T-810, T-816, T-817, T-956, T-958, T-961, T-966, T-975, T-821, T-823, T-830, T-831, T-740, T-741, T-742, T-837, T-846, T-848, T-849, T-850, T-851, T-853, T-855, T-856, T-894, T-863 | 11 | 11 | 24 | D-25, D-26, D-27, D-28, D-31 |
 | 3 | T-102, T-105, T-110, T-111, T-201, T-705, T-708, T-717, T-718, T-957, T-962, T-963, T-964, T-967, T-968, T-971, T-973, T-825, T-826, T-828, T-829, T-832, T-836, T-838, T-840, T-854, T-865, T-866, T-869 | 5 | 11 | 13 | D-25, D-26, D-27, D-29, D-31, D-32 |
 | 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732, T-959, T-960, T-969, T-972, T-827, T-834, T-992, T-745, T-842, T-860, T-867, T-868 | 7 | 4 | 10 | D-25, D-26, D-27, D-31 |
@@ -25,7 +25,7 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 | 13 | T-510, T-601, T-603, T-993 | 1 | 2 | 1 | — |
 | 14 | T-602 | 0 | 1 | 0 | — |
 
-Peak parallelism is round 1 with 60 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
+Peak parallelism is round 1 with 64 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
 
 ## 2. Round detail
 
@@ -93,6 +93,10 @@ Peak parallelism is round 1 with 60 items. Sizing the runner pool at 6–8 concu
 | T-891 | A first-deploy guide that works in order, with a tested permissions file | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | — | `docs/runbooks/infra.md` | — |
 | T-892 | The deploy workflow passes every setting the stacks read | Sonnet 5.5 (Opus review) | S | — | `.github/workflows/deploy.yml` | — |
 | T-893 | Dependency updates arrive and can land | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | — | `.github/dependabot.yml` | — |
+| T-979 | Score a match with the model once, and again only when it changes | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | — | `apps/workers/match` | — |
+| T-980 | Model budgets that fit the plan and grow with users | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | — | `packages/llm-gateway/budget` | — |
+| T-981 | AWS budgets above the real floor, and fewer idle endpoints | Sonnet 5.5 (Opus review) | S | — | `infra/config` | — |
+| T-982 | Write a cover letter only when the form can take one | Sonnet 5.5 (Opus review) | M | — | `apps/workers/draft` | — |
 | T-864 | The facts a visitor gives, and the rules that pick the next question | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | — | `packages/core/start` | — |
 
 ### Round 2
@@ -412,9 +416,10 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/workers/cover` | T-403 |
 | `apps/workers/dedupe` | T-307 |
 | `apps/workers/discovery` | T-950 |
-| `apps/workers/draft` | T-704 |
+| `apps/workers/draft` | T-704, T-982 |
 | `apps/workers/enrich` | T-306, T-713, T-824 |
 | `apps/workers/gmail` | T-504 |
+| `apps/workers/match` | T-979 |
 | `apps/workers/notify` | T-509, T-717 |
 | `apps/workers/render` | T-402 |
 | `apps/workers/resume` | T-203, T-868 |
@@ -434,6 +439,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `evals` | T-113 |
 | `fixtures/ats` | T-007 |
 | `infra` | T-006 |
+| `infra/config` | T-981 |
 | `infra/observability` | T-112, T-718 |
 | `infra/services` | T-702 |
 | `packages/agents` | T-607 |
@@ -486,6 +492,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `packages/intents/interview-packs` | T-851 |
 | `packages/intents/packs` | T-207 |
 | `packages/llm-gateway` | T-106, T-712 |
+| `packages/llm-gateway/budget` | T-980 |
 | `packages/llm-gateway/routes` | T-866 |
 | `packages/observability` | T-105 |
 | `packages/sources` | T-951 |
