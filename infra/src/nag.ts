@@ -83,15 +83,17 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     ],
     reason: RESOURCE_SCOPED,
   },
-  ...['GmailWorkers', 'Web', 'Admin', 'Scanner'].map((name): Ack => ({
-    path: `Compute/${name}ExecutionRole`,
-    ids: (c) => [
-      res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
-      res(`arn:aws:ecr:${c.region}:${c.account}:repository/autopilot/*`),
-      res(`${c.arnOf(`Compute/${name}Logs`)}:*`),
-    ],
-    reason: RESOURCE_SCOPED,
-  })),
+  ...['GmailWorkers', 'CrawlWorkers', 'Web', 'Admin', 'Scanner', 'EmployerApi', 'EmployerWeb'].map(
+    (name): Ack => ({
+      path: `Compute/${name}ExecutionRole`,
+      ids: (c) => [
+        res('*'), // ecr:GetAuthorizationToken has no resource-level permissions
+        res(`arn:aws:ecr:${c.region}:${c.account}:repository/autopilot/*`),
+        res(`${c.arnOf(`Compute/${name}Logs`)}:*`),
+      ],
+      reason: RESOURCE_SCOPED,
+    }),
+  ),
   {
     path: 'Compute/MigrateExecutionRole',
     ids: (c) => [
@@ -113,8 +115,11 @@ export const ACKNOWLEDGEMENTS: readonly Ack[] = [
     'workersTask',
     'privacy-workersTask',
     'gmail-workersTask',
+    'crawl-workersTask',
     'adminTask',
     'scannerTask',
+    'employer-apiTask',
+    'employer-webTask',
   ].map((path) => ({
     path,
     ids: () => ['AwsSolutions::AwsSolutions-ECS2'],

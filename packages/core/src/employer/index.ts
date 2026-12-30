@@ -1,0 +1,25 @@
+export {
+  checkWorkEmail,
+  FAILURE_SPACING_HOURS,
+  isNewDomain,
+  judgeClaim,
+  LAPSE_AFTER_FAILURES,
+  NEW_DOMAIN_DAYS,
+  type ClaimFacts,
+  type ClaimVerdict,
+  type OnDomain,
+  type RdapFacts,
+  type WorkEmailInput,
+  type WorkEmailResult,
+} from './claim-checks.js';
+export {
+  CLAIM_FLAGS,
+  decideClaim,
+  isFreeMailDomain,
+  isLookAlike,
+  type ClaimCase,
+  type ClaimEvidence,
+  type ClaimFlag,
+  type ClaimOutcome,
+  type LookAlikeOptions,
+} from './verification.js';

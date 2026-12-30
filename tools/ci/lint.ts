@@ -36,8 +36,10 @@ export function lintTargets(cwd: string): string[][] {
       if (statSync(join(cwd, root, name)).isDirectory()) dirs.push(`${root}/${name}`);
     }
   }
-  const rest = ['.', ...ROOTS.flatMap((r) => ['--ignore-pattern', `${r}/**`])];
-  return [...dirs.map((d) => [d]), rest];
+  // tools/ gets its own process: with the rest of the repo it outgrew the 6 GB heap again.
+  const tools = existsSync(join(cwd, 'tools')) ? [['tools']] : [];
+  const rest = ['.', ...[...ROOTS, 'tools'].flatMap((r) => ['--ignore-pattern', `${r}/**`])];
+  return [...dirs.map((d) => [d]), ...tools, rest];
 }
 
 const Budget = z.object({ warnings: z.record(z.string(), z.number().int().nonnegative()) });

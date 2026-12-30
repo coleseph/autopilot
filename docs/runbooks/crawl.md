@@ -1,0 +1,94 @@
+# Crawl workers: scaling, alarms and paused boards (T-950)
+
+The crawl is its own ECS service, `crawl-workers` (`WORKER_ROLE=crawl`, the workers image). It runs
+the lane loops of `apps/workers/src/discovery/lane-loop.ts` and nothing else: no outbox topic, no
+workflow, no scheduled job. The general workers no longer schedule `discovery.crawl`, so **without
+this service no board is refreshed**. `infra/test/crawl-service.test.ts` fails if the service is
+missing while `discovery.crawl` is absent from the schedule catalogue.
+
+## What the service can reach
+
+| Resource                     | Access                                                                                                                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database                     | `autopilot_crawl_login` (migration 0113), a member of `autopilot_worker` and no other group. See "Confinement".                                                         |
+| Valkey                       | the workers' cache user, `crawl:` keys only: the per-host budget every task and lane shares.                                                                            |
+| Secrets                      | `crawl-key-secret` (the budget's key HMAC) and nothing else.                                                                                                            |
+| KMS, S3, Lambda, model, mail | **none.** The task role holds no data-key or credentials-key statement, no bucket and no function, and the environment names none (`infra/test/crawl-service.test.ts`). |
+| Network                      | HTTPS egress (crawled sites), Postgres and Valkey. No ingress.                                                                                                          |
+
+A crawler compromised through a hostile page therefore reaches the shared host budget and whatever
+the `autopilot_worker` group may do in the database.
+
+### Confinement
+
+The database login is separate (its sessions are apart in pgaudit, and a later step can narrow its
+grants) but today it inherits every `autopilot_worker` grant. What keeps the crawl to its own tables
+is **code**: the role composes only the lane loops (`boot-crawl.ts`). Narrowing the login to
+`company_boards`, `crawl_host_holds`, `crawl_board_events` and the job write path is a follow-up,
+done as CO-28 did for Gmail (a narrow group first, then the contract step dropping `autopilot_worker`).
+
+## Scaling
+
+One to ten tasks in prod (dev runs one). Step scaling on `crawl.lane.oldest_due_age_s`, the maximum
+over every lane, sampled each minute by each task:
+
+- **Out, +2 tasks:** the oldest due board has waited over 2 hours (twice the 1-hour minimum refresh
+  interval) for 10 minutes. Cooldown 5 minutes.
+- **In, -1 task:** under 30 minutes for 30 minutes. Cooldown 10 minutes. No report never scales in.
+
+More tasks cannot raise any host's request rate: every task spends the same Valkey budget per host.
+They only finish the boards that are waiting. `WORKER_MAX_SLOTS` is 20, twice the maximum, so a
+rolling deploy can start tasks before old ones stop.
+
+## Alarms
+
+| Alarm (`autopilot-<env>-…`)    | Kind   | Fires when                                                                                               | First look                                                                                                                                                                                                                                              |
+| ------------------------------ | ------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `crawl-backlog-old`            | ticket | a board has been due for over 2 hours, for 30 minutes (scaling had its chance)                           | Is the service at 10 tasks? `crawl.lane.timeouts` per lane: a lane whose hosts hang holds slots until its deadline. `crawl.lane.refreshes` by outcome.                                                                                                  |
+| `crawl-lease-lost-high`        | page   | over 5% of refreshes found their lease taken, for 15 minutes                                             | Leases too short for the lane's real fetch time, or tasks stalling (CPU, event loop). Boards are being refreshed twice. Check task CPU and `crawl.lane.timeouts` before changing `CRAWL_LANES`.                                                         |
+| `crawl-host-paused`            | ticket | more than 50 boards are paused on one host, for 15 minutes                                               | The `crawl.paused_per_host` line names the host. Read that host's answer (bot check or robots.txt) before lifting anything.                                                                                                                             |
+| `crawl-shape-changed-<system>` | ticket | 5 or more boards of one hiring system failed in an hour because most of their postings could not be read | The system changed its response. Its boards keep their jobs and close none. Read one failing board's answer against the connector's schema (`packages/sources/src/ats/<system>.ts`); `posting_quarantine` shows the field path single postings fail on. |
+| `CrawlWorkersDown`             | page   | fewer than one crawl task running for 5 minutes                                                          | ECS service events and the `crawl-workers` log group. No board refreshes meanwhile.                                                                                                                                                                     |
+
+The metrics are metric filters on the crawl log group (`infra/src/constructs/observability.ts`,
+`crawl-metrics.ts`). The budget filters (`CrawlBudgetUnavailable`, `CrawlHostBudgetUsed`) cover this
+group too, because the crawl now writes those lines.
+
+## Lifting a pause
+
+A site's bot check or robots.txt refusal pauses its boards for 7 days, doubling to 30 (T-950 D5).
+**Never work around a challenge.** If the site's answer has changed (the operator confirms the check is
+gone, or robots.txt now allows us), an administrator opens the console's **Paused crawl boards** page
+(`/crawl`), enters the ticket reference and lifts the pause. The action:
+
+- records a `resumed` event on the board (`crawl_board_events`) with the pause it lifted,
+- drops the host's robots or bot-check hold, so the host is tried,
+- writes the audit event `crawl.pause_cleared` (actor `support:<staff id>`, no user, reason
+  `<paused reason>;ticket=<ref>`), at most 20 an hour per administrator.
+
+A site that refuses again is paused again from the first step. Support staff cannot lift a pause.
+
+## Retention
+
+`crawl_board_events` keeps one year. The retention job may delete a row older than a year in scope
+`retention_purge`; every other delete, and every update or truncate, is rejected (migration 0114).
+`crawl_host_holds` rows are overwritten, never deleted.
+
+## Rollout
+
+The infra and the workers image must ship together: the old general workers run `discovery.crawl`
+until the image carrying #816 replaces them, and the new service starts the lane loops. Do not deploy
+an environment between #816 and this part (docs/design/T-950.md section 12).
+
+After the first deploy that carries migration 0106, a contract migration can set `crawl_lane` and
+`host_key` NOT NULL (the trigger already fills them on insert and when a board's address changes).
+The compat gate needs `-- @contract set-not-null company_boards.crawl_lane released-in <deployed commit>`
+for each column, so it waits for that deploy.
+
+Pay columns (T-822): `jobs.pay_min` and `pay_max` (bigint) are the expand step for `comp_min` and
+`comp_max`. Readers take `coalesce(comp, pay)`: a task on the old image still writes only `comp_*`,
+so that column is the fresher one while a deploy rolls or after a rollback, and the new image leaves
+it empty only when the figure does not fit 32 bits or there is none. One case stays: when a task on
+the old image removes a job's pay, readers show the previous figure until a new task refreshes the
+job. This is accepted: it ends by itself. The contract migration that drops `comp_min` and
+`comp_max` waits for the first deploy.

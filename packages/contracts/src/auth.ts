@@ -80,9 +80,15 @@ export type SessionSummary = z.infer<typeof SessionSummary>;
 export const DeviceKind = z.enum(['extension', 'phone']);
 export type DeviceKind = z.infer<typeof DeviceKind>;
 
+/** The phone's operating system, sent once at pairing so the device list can say what it is (T-931). */
+export const MobilePlatform = z.enum(['ios', 'android']);
+export type MobilePlatform = z.infer<typeof MobilePlatform>;
+
 export const DeviceSummary = z.object({
   pairingId: z.uuid(),
   kind: DeviceKind,
+  /** Set for a phone paired with a build that sends it; null for an extension or an older phone; absent in older answers. */
+  platform: MobilePlatform.nullable().optional(),
   deviceLabel: z.string(),
   pairedAt: z.iso.datetime(),
   lastRefreshAt: z.iso.datetime(),

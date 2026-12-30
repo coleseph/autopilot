@@ -25,7 +25,7 @@ export class FakeStripe implements StripePort {
   /** Customers by idempotency key, and every checkout and portal request, for assertions. */
   readonly customers = new Map<string, { id: string; userId: string }>();
   readonly checkouts: CheckoutInput[] = [];
-  readonly portals: { customerId: string; returnUrl: string }[] = [];
+  readonly portals: { customerId: string; returnUrl: string; configurationId?: string }[] = [];
   /** Meter events Stripe accepted (deduped by identifier, as Stripe does). */
   readonly meterEvents: MeterEventInput[] = [];
   /** Highest number of meter calls in flight for one customer at once. */
@@ -100,9 +100,17 @@ export class FakeStripe implements StripePort {
     );
   }
 
-  createPortalSession(customerId: string, returnUrl: string): Promise<string> {
+  createPortalSession(
+    customerId: string,
+    returnUrl: string,
+    configurationId?: string,
+  ): Promise<string> {
     if (this.failWith !== null) return Promise.reject(this.failWith);
-    this.portals.push({ customerId, returnUrl });
+    this.portals.push({
+      customerId,
+      returnUrl,
+      ...(configurationId === undefined ? {} : { configurationId }),
+    });
     return Promise.resolve(
       `https://billing.stripe.com/p/session/test_${String(this.portals.length)}`,
     );

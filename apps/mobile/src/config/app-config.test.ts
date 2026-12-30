@@ -52,3 +52,17 @@ describe('the store build config (T-939 D3, T-911 R9)', () => {
     expect(JSON.stringify(c.plugins)).not.toContain('expo-updates');
   });
 });
+
+describe('T-928 the microphone declaration (D3, D5, section 3)', () => {
+  it('asks only for the practice microphone, with the store text, and never records in the background', () => {
+    const c = configFor({ ...PROD, APP_VERSION: '1.0.0', APP_BUILD_NUMBER: '1000001' });
+    const plugin = c.plugins?.find((p) => Array.isArray(p) && p[0] === 'expo-audio');
+    expect(plugin).toBeDefined();
+    const options = (plugin as [string, Record<string, unknown>])[1];
+    expect(options.microphonePermission).toMatch(/only when you choose to answer a practice/u);
+    expect(options.microphonePermission).toMatch(/deleted within 24 hours/u);
+    expect(options.enableBackgroundRecording).toBe(false);
+    expect(c.ios?.infoPlist?.UIBackgroundModes).toBeUndefined();
+    expect(c.android?.permissions ?? []).not.toContain('FOREGROUND_SERVICE_MICROPHONE');
+  });
+});

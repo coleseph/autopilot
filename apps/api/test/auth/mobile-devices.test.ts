@@ -2,11 +2,19 @@
  * T-901 part 3: phones in the device list, their revoke, and the new-device notice
  * (docs/design/T-901.md sections 2.2, T5 and 8.2).
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { MOBILE_STEP_UP_HEADER, type DeviceSummary } from '@autopilot/contracts';
 import { describe, expect, it } from 'vitest';
 import { errorCode, Jar, makeStack, person, request, signInWithStepUp, type Stack } from './flow';
-import { audits, me, pairPhone, stepUpPhone, type Tokens } from './mobile-flow';
+import {
+  audits,
+  me,
+  newDevice,
+  pairPhone,
+  refreshWith,
+  stepUpPhone,
+  type Tokens,
+} from './mobile-flow';
 
 const b64u = (b: Buffer) => b.toString('base64url');
 
@@ -61,6 +69,42 @@ describe('T-901 phones in the device list', () => {
         [ext, 'extension'],
       ].sort(),
     );
+  });
+
+  it('T-931 AC 2: the list says which platform a phone runs, and keeps saying it after a refresh', async () => {
+    const stack = await makeStack();
+    const who = person();
+    const { tokens, web, device } = await pairPhone(stack, who, undefined, 'android');
+    await signInWithStepUp(stack, web, who);
+    const ext = await pairExtension(stack, web);
+    const platforms = () =>
+      list(stack, web).then((items) => new Map(items.map((d) => [d.pairingId, d.platform])));
+    expect(await platforms()).toEqual(
+      new Map([
+        [pidOf(tokens), 'android'],
+        [ext, null],
+      ]),
+    );
+    expect((await refreshWith(stack, device, tokens.refreshToken)).statusCode).toBe(200);
+    expect((await platforms()).get(pidOf(tokens))).toBe('android');
+  });
+
+  it('T-931 AC 2: a phone paired by an older build, or with an unknown platform, is refused or null', async () => {
+    const stack = await makeStack();
+    const who = person();
+    const { tokens, web } = await pairPhone(stack, who);
+    await signInWithStepUp(stack, web, who);
+    expect((await list(stack, web))[0]).toMatchObject({ pairingId: pidOf(tokens), platform: null });
+    const bad = await request(stack, new Jar(), 'POST', '/v1/auth/mobile/token', {
+      body: {
+        code: 'x'.repeat(20),
+        codeVerifier: 'v'.repeat(43),
+        installationId: randomUUID(),
+        devicePublicJwk: newDevice().jwk,
+        platform: 'windows',
+      },
+    });
+    expect(bad.statusCode).toBe(400);
   });
 
   it('a web revoke of a phone is denied and audited as a phone, and the token stops at once', async () => {

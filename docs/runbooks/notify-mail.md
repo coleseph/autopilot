@@ -13,7 +13,7 @@ What this stands up: an SES sending identity, a configuration set, the bounce an
    pnpm exec cdk deploy Autopilot-dev-mail -c devMailDomain=mail.example.com
    ```
 
-   The mail stack depends on the platform stack (alarm topic, secrets key) and never the reverse, so the platform deploys on its own.
+   The mail stack depends on the platform stack (alarm topic, secrets key) and never the reverse, so the platform deploys on its own. The pipeline never deploys it. After it is up, set the repository variable `AWS_<ENV>_MAIL_DOMAIN` so pipeline deploys of the services stack keep using it (deploy.md, Configuration).
 
 ## 2. DNS (the domain is not in Route 53)
 

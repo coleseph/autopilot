@@ -30,6 +30,16 @@ const chrome: Chrome = {
     '<textarea name="g-recaptcha-response" class="g-recaptcha-response" hidden></textarea>',
   captchaChallenge: () =>
     '<div class="grecaptcha-badge"></div><iframe title="recaptcha challenge expires in two minutes" src="about:blank" width="400" height="580"></iframe><p role="alert">We could not verify that you are human. Please complete the challenge.</p>',
+  passiveCheck: () =>
+    '<div class="grecaptcha-badge" data-style="bottomright" style="position:fixed;right:0;bottom:0;width:256px;height:60px">' +
+    '<div class="grecaptcha-logo"><iframe title="reCAPTCHA" src="about:blank" width="256" height="60"></iframe></div>' +
+    '<div class="grecaptcha-error"></div>' +
+    '<textarea id="g-recaptcha-response" name="g-recaptcha-response" class="g-recaptcha-response" style="display:none"></textarea></div>' +
+    '<div style="visibility:hidden;position:absolute;top:-10000px"><iframe title="recaptcha challenge expires in two minutes" src="about:blank"></iframe></div>',
+  visibleCheck: () =>
+    '<div class="g-recaptcha" data-sitekey="fixture-sitekey"><div style="width:304px;height:78px">' +
+    '<iframe title="reCAPTCHA" src="about:blank" width="304" height="78"></iframe></div>' +
+    '<textarea id="g-recaptcha-response" name="g-recaptcha-response" class="g-recaptcha-response" style="display:none"></textarea></div>',
   emailCodeStep: () =>
     '<div class="_verification_1x2ab_9"><h2>Verify your email</h2><p>Enter the verification code we emailed you to finish applying.</p>' +
     '<label for="security-code">Verification code</label><input id="security-code" name="security_code" type="text" maxlength="8" autocomplete="one-time-code"></div>',

@@ -18,6 +18,7 @@ import {
 import { selectFacts } from '@autopilot/core';
 import type { ApplicationAnswerRow, RaiseFieldItem } from '@autopilot/db';
 import type { Gateway } from '@autopilot/llm-gateway';
+import type { AskedField } from '@autopilot/intents';
 import { composeFreeText } from './compose.js';
 
 export interface PrepField {
@@ -27,6 +28,13 @@ export interface PrepField {
   readonly fits?: DecideInput['fits'];
   /** Normalized question text (lowercase letters, digits, single spaces). */
   readonly normalizedQuestion: string;
+  /**
+   * T-956 ask once: the person's saved answer to this unmapped question, as intents savedAnswerFor
+   * returned it (risk and reach rules applied there). S2: never logged.
+   */
+  readonly saved?: string;
+  /** T-956: the unmapped question as the ask-once store keys it (intents askedFieldOf). */
+  readonly asked?: AskedField;
 }
 
 export interface PrepContext {
@@ -71,6 +79,11 @@ export async function prepareAnswers(
 ): Promise<PrepSummary> {
   const n = { stored: 0, derived: 0, composed: 0, needsYou: 0, skipped: 0 };
   for (const f of args.fields) {
+    if (f.saved !== undefined && f.intent === null) {
+      n.stored++;
+      await deps.save(savedRow(args, f, f.saved));
+      continue;
+    }
     const decision = decideAnswer({
       field: f.field,
       intent: f.intent,
@@ -87,6 +100,28 @@ export async function prepareAnswers(
     if (row.status === 'needs_you') await deps.raise(needsYouItemFor(args, f, row));
   }
   return { fields: args.fields.length, ...n };
+}
+
+/** A row filled from the person's saved answer: their own text, no reference, no facts. */
+function savedRow(
+  args: { readonly userId: string; readonly applicationId: string; readonly trace: TraceOrigin },
+  f: PrepField,
+  value: string,
+): ApplicationAnswerRow {
+  return {
+    trace: args.trace,
+    userId: args.userId,
+    applicationId: args.applicationId,
+    fieldSignature: f.field.signature,
+    intentKey: null,
+    decision: 'stored',
+    status: 'ready',
+    answerRef: null,
+    value,
+    factIds: [],
+    validatorReport: { source: 'question_answer' },
+    promptVersion: null,
+  };
 }
 
 /** The queue item for a needs-you row: the question, its options and any suggestion to start from. */
@@ -107,6 +142,7 @@ export function needsYouItemFor(
     options: f.field.options ?? [],
     suggestedAnswer: row.value,
     suggestedFactIds: row.factIds,
+    ...(f.asked === undefined ? {} : { askedField: f.asked }),
   };
 }
 

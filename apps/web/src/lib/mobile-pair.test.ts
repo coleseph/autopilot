@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { APP_LINK_EXCLUDES, APP_LINK_PATHS } from '@autopilot/app-client/app-links';
 import { completeSignIn, startSignIn } from './auth-flow.js';
 import {
   appleAppSiteAssociation,
@@ -8,6 +9,7 @@ import {
   associationResponse,
   claimedPaths,
   MOBILE_APP_ID_BASE,
+  MOBILE_GMAIL_RETURN_PATH,
   mobileAppId,
 } from './mobile-association.js';
 import {
@@ -277,6 +279,14 @@ describe('T-902 app-link association files', () => {
     expect(variants).toContain(`export const APP_ID_BASE = '${MOBILE_APP_ID_BASE}';`);
   });
 
+  it('T-926: the Gmail return path matches the one the app claims', () => {
+    const variants = readFileSync(
+      join(__dirname, '../../../mobile/src/config/variants.ts'),
+      'utf8',
+    );
+    expect(variants).toContain(`export const GMAIL_RETURN_PATH = '${MOBILE_GMAIL_RETURN_PATH}';`);
+  });
+
   it.each([
     ['dev', `${MOBILE_APP_ID_BASE}.dev`],
     ['staging', `${MOBILE_APP_ID_BASE}.staging`],
@@ -291,6 +301,16 @@ describe('T-902 app-link association files', () => {
             components: [
               { '/': '/m/callback', comment: 'Return to the app after a hand-off' },
               { '/': '/m/callback2', comment: 'Return to the app after a hand-off' },
+              { '/': '/m/gmail-return', comment: 'Return to the app after a hand-off' },
+              ...APP_LINK_EXCLUDES.map((p) => ({
+                '/': p,
+                exclude: true,
+                comment: 'Stays in the browser',
+              })),
+              ...APP_LINK_PATHS.map((p) => ({
+                '/': p,
+                comment: 'Opens the same screen in the app',
+              })),
             ],
           },
         ],
@@ -308,8 +328,11 @@ describe('T-902 app-link association files', () => {
     const paths = claimedPaths({
       MOBILE_REDIRECT_URIS: `${LINK},https://app.autopilot.test/m/*,https://app.autopilot.test/`,
     });
-    expect(paths).toEqual(['/m/callback']);
+    // The sign-in return, plus the Gmail return the phone's connect ends on (T-926).
+    expect(paths).toEqual(['/m/callback', '/m/gmail-return']);
     expect(paths).not.toContain('/m/pair');
+    expect(paths).not.toContain('/m/gmail-start');
+    expect(claimedPaths({ MOBILE_REDIRECT_URIS: 'none' })).toEqual([]);
   });
 
   it('is not served without a team id, a fingerprint, a known environment or a return link', () => {

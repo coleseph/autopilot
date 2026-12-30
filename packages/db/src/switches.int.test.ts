@@ -9,7 +9,9 @@ import { type Database } from './client.js';
 import {
   anySwitchOn,
   getExtensionMinVersion,
+  getMobileMinVersions,
   setExtensionMinVersion,
+  setMobileMinVersion,
   setGlobalSwitch,
 } from './switches.js';
 import { withGlobalReadTx, withOpsTx, withSystemTx, withUserTx } from './tx.js';
@@ -241,6 +243,77 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
     await expect(readMin()).rejects.toThrow('bad extension.min_version');
   });
 
+  it('T-914 AC 3: stores the minimum phone version per platform, only through the definer function', async () => {
+    const set = (platform: 'ios' | 'android', version: string | null) =>
+      withOpsTx(odb, ops, (tx) =>
+        setMobileMinVersion(tx, {
+          platform,
+          version,
+          actor: staff,
+          traceId: testTraceOrigin().traceId,
+        }),
+      );
+    const read = () => withGlobalReadTx(db, (tx) => getMobileMinVersions(tx));
+    expect(await read()).toEqual({ ios: null, android: null });
+    await set('ios', '2.1.0');
+    await set('android', '1.9');
+    expect(await read()).toEqual({ ios: '2.1.0', android: '1.9' });
+    await set('ios', null);
+    expect(await read()).toEqual({ ios: null, android: '1.9' });
+    await expect(set('ios', '2.0; drop')).rejects.toThrow('dotted integers');
+    const rows = await tdb.pool.query(
+      "SELECT actor, target_id FROM audit_events WHERE target_id LIKE 'mobile.min_version.%' ORDER BY created_at, id",
+    );
+    expect(rows.rows).toEqual([
+      { actor: staff, target_id: 'mobile.min_version.ios=2.1.0' },
+      { actor: staff, target_id: 'mobile.min_version.android=1.9' },
+      { actor: staff, target_id: 'mobile.min_version.ios=none' },
+    ]);
+
+    // The function refuses another platform and a bad value; no role writes the row directly.
+    const staffId = staff.slice('support:'.length);
+    const client = await tdb.pool.connect();
+    const state = async (q: string) => {
+      await client.query('SAVEPOINT s');
+      try {
+        await client.query(q);
+        await client.query('RELEASE SAVEPOINT s');
+        return null;
+      } catch (e) {
+        await client.query('ROLLBACK TO SAVEPOINT s');
+        return (e as { message?: string }).message ?? 'error';
+      }
+    };
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE autopilot_ops');
+      expect(
+        await state(
+          "UPDATE feature_flags SET default_value = '\"0.0.1\"' WHERE key = 'mobile.min_version.android'",
+        ),
+      ).toMatch('permission denied');
+      await client.query("SELECT set_config('app.system_scope', 'ops_switch', true)");
+      expect(
+        await state(
+          `SELECT app_set_global_flag('mobile.min_version.web', '"1.0"', '${staffId}', 't')`,
+        ),
+      ).toMatch('unknown global flag');
+      expect(
+        await state(
+          `SELECT app_set_global_flag('mobile.min_version.ios', '"1.x"', '${staffId}', 't')`,
+        ),
+      ).toMatch('dotted version');
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+    // A stored value that is not a version reads as an error, so the API fails closed.
+    await tdb.pool.query(
+      "UPDATE feature_flags SET default_value = '\"latest\"'::jsonb WHERE key = 'mobile.min_version.android'",
+    );
+    await expect(read()).rejects.toThrow('bad mobile.min_version.android');
+  });
+
   it('T-934: the native push kill switch is an allowlisted switch, audited like the others', async () => {
     await withOpsTx(odb, ops, (tx) =>
       setGlobalSwitch(tx, {
@@ -255,5 +328,33 @@ describe.skipIf(DATABASE_URL === undefined)('T-510 CO-8 global switches', () => 
       "SELECT action, target_id FROM audit_events WHERE target_id LIKE 'notify.native_push.kill=%'",
     );
     expect(rows.rows).toEqual([{ action: 'ops.switch', target_id: 'notify.native_push.kill=on' }]);
+  });
+
+  it('T-933: the two purchase link switches are allowlisted and audited, one per platform', async () => {
+    for (const key of ['billing.links.off.ios', 'billing.links.off.android'] as const) {
+      await withOpsTx(odb, ops, (tx) =>
+        setGlobalSwitch(tx, { key, on: true, actor: staff, traceId: testTraceOrigin().traceId }),
+      );
+    }
+    expect(await read(['billing.links.off.ios'])).toBe(true);
+    expect(await read(['billing.links.off.android'])).toBe(true);
+    await withOpsTx(odb, ops, (tx) =>
+      setGlobalSwitch(tx, {
+        key: 'billing.links.off.ios',
+        on: false,
+        actor: staff,
+        traceId: testTraceOrigin().traceId,
+      }),
+    );
+    expect(await read(['billing.links.off.ios'])).toBe(false);
+    expect(await read(['billing.links.off.android'])).toBe(true);
+    const rows = await tdb.pool.query(
+      "SELECT action, target_id FROM audit_events WHERE target_id LIKE 'billing.links.off.%' ORDER BY target_id, created_at, id",
+    );
+    expect(rows.rows).toEqual([
+      { action: 'ops.switch', target_id: 'billing.links.off.android=on' },
+      { action: 'ops.switch', target_id: 'billing.links.off.ios=off' },
+      { action: 'ops.switch', target_id: 'billing.links.off.ios=on' },
+    ]);
   });
 });

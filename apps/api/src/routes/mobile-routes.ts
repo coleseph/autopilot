@@ -7,6 +7,8 @@ import {
   authMobileStepUpComplete,
   authMobileStepUpStart,
   authMobileToken,
+  MOBILE_PLATFORM_HEADER,
+  MOBILE_VERSION_HEADER,
 } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import {
@@ -42,11 +44,23 @@ export function registerMobileRoutes(
       return out;
     },
   });
+  // An outdated phone build gets no new tokens (T-914): it is told to update first.
+  const versionOk = (ctx: { appVersion: string | undefined; appPlatform: string | undefined }) =>
+    s().mobileVersion?.check({
+      [MOBILE_VERSION_HEADER]: ctx.appVersion,
+      [MOBILE_PLATFORM_HEADER]: ctx.appPlatform,
+    }) ?? Promise.resolve();
   defineRoute(app, authMobileToken, {
-    handler: (ctx) => completeMobilePairing(s(), ctx.body, ctx.traceId),
+    handler: async (ctx) => {
+      await versionOk(ctx);
+      return completeMobilePairing(s(), ctx.body, ctx.traceId);
+    },
   });
   defineRoute(app, authMobileRefresh, {
-    handler: (ctx) => refreshMobile(s(), ctx.body.refreshToken, ctx.mobileProof, ctx.traceId),
+    handler: async (ctx) => {
+      await versionOk(ctx);
+      return refreshMobile(s(), ctx.body.refreshToken, ctx.mobileProof, ctx.traceId);
+    },
   });
   // Step-up through the system browser (T-901 section 2.1).
   defineRoute(app, authMobileStepUpStart, {

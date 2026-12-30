@@ -6,6 +6,7 @@ import {
   SECURITY_FAILURE_TEXT,
   SECURITY_NOTICES,
   asStepUpAction,
+  deviceKindLabel,
   hasOtherSessions,
   isSecurityNotice,
   methodLabel,
@@ -89,11 +90,11 @@ function Devices({ data }: { data: SecurityPageData }) {
   const devices = orderDevices(data.devices);
   return (
     <section aria-labelledby="devices-heading">
-      <h2 id="devices-heading">Paired browser extensions</h2>
+      <h2 id="devices-heading">Paired phones and browser extensions</h2>
       {devices.length === 0 ? (
         <EmptyState
           title="No paired devices"
-          description="A browser extension you pair with your account shows up here."
+          description="A phone or browser extension you pair with your account shows up here."
         />
       ) : (
         <ul>
@@ -102,7 +103,8 @@ function Devices({ data }: { data: SecurityPageData }) {
               <Card>
                 <strong>{d.deviceLabel}</strong>
                 <p>
-                  Paired <time dateTime={d.pairedAt}>{when(d.pairedAt)}</time> · last used{' '}
+                  {deviceKindLabel(d)} · Paired{' '}
+                  <time dateTime={d.pairedAt}>{when(d.pairedAt)}</time> · last used{' '}
                   <time dateTime={d.lastRefreshAt}>{when(d.lastRefreshAt)}</time>
                 </p>
                 <form action={revokeDeviceAction}>

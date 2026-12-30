@@ -1,5 +1,5 @@
 /**
- * Worker roles (T-510 G11, ADR-0026, CO-18). One `apps/workers` image runs as three ECS services:
+ * Worker roles (T-510 G11, ADR-0026, CO-18, T-950). One `apps/workers` image runs as four ECS services:
  *
  * - `general`: everything that parses hostile input from the open web (crawled pages, ATS forms,
  *   resumes). Its task role holds no data-key statement and no credentials-key statement, so it can
@@ -10,6 +10,9 @@
  * - `privacy`: data export, export-download cleanup, account deletion and the bulk scheduled jobs
  *   (`SCHEDULED_JOB_ROLES`, CO-13). Its task role (`PrivacyWorkers`) is the only worker role with
  *   `EnvelopeKeysUnwrapOnly`, and opens a Gmail token only to revoke the grant on account deletion.
+ * - `crawl`: the board crawl's lane loops (T-950 §D2). It claims no outbox topic, registers no
+ *   workflow and runs no scheduled job; it reads the open web and writes only the crawl's own tables,
+ *   so, like `general`, its task role holds no data-key and no credentials-key statement.
  *
  * `drainOutboxOnce` claims only the topics it has handlers for, so the handler map is the topic
  * allow-list. `handlersForRole` refuses a map that strays outside the role, and each role uses its
@@ -24,7 +27,7 @@ import {
 import { z } from 'zod';
 import type { OutboxHandlers } from './dispatcher.js';
 
-export const WorkerRole = z.enum(['general', 'privacy', 'gmail']);
+export const WorkerRole = z.enum(['general', 'privacy', 'gmail', 'crawl']);
 export type WorkerRole = z.infer<typeof WorkerRole>;
 
 /** Outbox topics only the privacy service may claim. */
@@ -77,7 +80,7 @@ export class WorkerRoleError extends Error {
 export function workerRoleFromEnv(env: Readonly<Record<string, string | undefined>>): WorkerRole {
   const parsed = WorkerRole.safeParse(env['WORKER_ROLE']);
   if (!parsed.success)
-    throw new WorkerRoleError('WORKER_ROLE must be "general", "privacy" or "gmail"');
+    throw new WorkerRoleError('WORKER_ROLE must be "general", "privacy", "gmail" or "crawl"');
   return parsed.data;
 }
 
@@ -99,7 +102,8 @@ export function handlersForRole(role: WorkerRole, handlers: OutboxHandlers): Out
   const stray = (Object.keys(handlers) as OutboxTopic[]).filter((t) => !topicAllowed(role, t));
   if (stray.length > 0)
     throw new WorkerRoleError(`topics not allowed for the ${role} role: ${stray.join(', ')}`);
-  if (Object.keys(handlers).length === 0)
+  // The crawl role claims no topic at all; every other role must have a handler.
+  if (Object.keys(handlers).length === 0 && role !== 'crawl')
     throw new WorkerRoleError(`no outbox handlers for the ${role} role`);
   return handlers;
 }

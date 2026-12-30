@@ -10,6 +10,12 @@
 import type pg from 'pg';
 
 export const OUTBOX_CHANNEL = 'outbox_ready';
+/** T-950 §D2: a board became due (new boards, "check now"); no payload, like the outbox's. */
+export const CRAWL_CHANNEL = 'crawl_due';
+
+/** The only channels `LISTEN` is ever issued for: the name goes into SQL text, so it is never free text. */
+type ListenChannel = typeof OUTBOX_CHANNEL | typeof CRAWL_CHANNEL;
+const CHANNELS: ReadonlySet<string> = new Set<ListenChannel>([OUTBOX_CHANNEL, CRAWL_CHANNEL]);
 
 export interface OutboxListener {
   /** Whether a LISTEN connection is open right now (for readiness and tests). */
@@ -25,11 +31,17 @@ export interface ListenOptions {
   /** First reconnect delay; doubles up to `maxBackoffMs`. */
   readonly backoffMs?: number;
   readonly maxBackoffMs?: number;
+  /** The channel to LISTEN on; the outbox's by default. Only the two named channels (T-950 part 4). */
+  readonly channel?: typeof OUTBOX_CHANNEL | typeof CRAWL_CHANNEL;
 }
 
 export function listenOutboxOn(pool: pg.Pool, options: ListenOptions): Promise<OutboxListener> {
   const base = options.backoffMs ?? 1000;
   const max = options.maxBackoffMs ?? 30_000;
+  const channel = options.channel ?? OUTBOX_CHANNEL;
+  // Callers outside the type system (plain JS, a cast) cannot reach the SQL text with another name.
+  if (!CHANNELS.has(channel) || !/^[a-z_]{1,63}$/u.test(channel))
+    return Promise.reject(new Error(`unknown listen channel ${channel}`));
   let client: pg.PoolClient | null = null;
   let closed = false;
   // Read through a function: `close` can run while `connect` awaits.
@@ -59,7 +71,7 @@ export function listenOutboxOn(pool: pg.Pool, options: ListenOptions): Promise<O
       c = await pool.connect();
       const held = c;
       held.on('notification', (msg) => {
-        if (msg.channel === OUTBOX_CHANNEL) options.onReady();
+        if (msg.channel === channel) options.onReady();
       });
       held.on('error', (err) => {
         fail(err);
@@ -67,7 +79,7 @@ export function listenOutboxOn(pool: pg.Pool, options: ListenOptions): Promise<O
         drop(held);
         schedule();
       });
-      await held.query(`LISTEN ${OUTBOX_CHANNEL}`);
+      await held.query(`LISTEN ${channel}`);
       if (isClosed()) {
         drop(held);
         return;
@@ -105,7 +117,7 @@ export function listenOutboxOn(pool: pg.Pool, options: ListenOptions): Promise<O
       const c = client;
       client = null;
       if (c !== null) {
-        await c.query(`UNLISTEN ${OUTBOX_CHANNEL}`).catch(() => undefined);
+        await c.query(`UNLISTEN ${channel}`).catch(() => undefined);
         drop(c);
       }
     },

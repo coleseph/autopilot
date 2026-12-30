@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { setup, ID } from '../testing/section-setup.js';
-import { loadSecurity, revokeDevice, revokeOtherSessions, revokeSession } from './index.js';
+import {
+  deviceKindLabel,
+  loadSecurity,
+  revokeDevice,
+  revokeOtherSessions,
+  revokeSession,
+} from './index.js';
+
+describe('Security wording (T-931)', () => {
+  it('names a device by kind and platform', () => {
+    expect(deviceKindLabel({ kind: 'extension', platform: null })).toBe('Browser extension');
+    expect(deviceKindLabel({ kind: 'phone', platform: 'ios' })).toBe('iPhone');
+    expect(deviceKindLabel({ kind: 'phone', platform: 'android' })).toBe('Android phone');
+    expect(deviceKindLabel({ kind: 'phone', platform: null })).toBe('Phone');
+    expect(deviceKindLabel({ kind: 'phone' })).toBe('Phone');
+  });
+});
 
 describe('Security through a Call (T-931)', () => {
   it('loads sessions, devices and the step-up state together', async () => {

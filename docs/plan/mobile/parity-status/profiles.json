@@ -1,0 +1,5 @@
+{
+  "feature": "Profiles",
+  "screen": "apps/mobile/src/profiles/profile-screen.tsx",
+  "test": "apps/mobile/src/profiles/profile.test.tsx"
+}

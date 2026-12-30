@@ -13,6 +13,7 @@ import {
   type NeedsYouAction as DbAction,
   type Tx,
 } from '@autopilot/db';
+import { AskedFieldSchema, saveQuestionAnswer } from '@autopilot/intents';
 import { currentOrigin } from '@autopilot/observability';
 import type { AnswersService } from '../answers/types';
 import type { UserTx } from '../deps';
@@ -54,6 +55,31 @@ function conflict(err: NeedsYouConflictError): AppError {
   }
 }
 
+/**
+ * T-956 ask once: the answer to a plain question, saved through the intents store under the key
+ * the worker stored with the item. A refusal rolls the whole resolve back (the caller's tx).
+ */
+async function saveQuestion(
+  tx: UserTx,
+  userId: string,
+  q: { readonly askedField: unknown; readonly companyId: string },
+  text: string,
+  reuseEverywhere: boolean | undefined,
+): Promise<void> {
+  const field = AskedFieldSchema.safeParse(q.askedField);
+  if (!field.success) throw conflict(new NeedsYouConflictError('cannot_save'));
+  const verdict = await saveQuestionAnswer(db(tx), {
+    userId,
+    field: field.data,
+    intentKey: null,
+    value: text,
+    companyId: q.companyId,
+    reuseEverywhere: reuseEverywhere === true,
+    now: new Date(),
+  });
+  if (verdict.kind !== 'save') throw conflict(new NeedsYouConflictError('cannot_save'));
+}
+
 export function createNeedsYouService(opts: { answers: AnswersService }): NeedsYouService {
   return {
     owns: (tx, _userId, itemId) => needsYouItemExists(db(tx), itemId),
@@ -82,6 +108,8 @@ export function createNeedsYouService(opts: { answers: AnswersService }): NeedsY
         });
         if (out.intentKey !== null && resolution.action === 'answer')
           await opts.answers.put(tx, userId, out.intentKey, resolution.text);
+        if (out.question !== null && resolution.action === 'answer')
+          await saveQuestion(tx, userId, out.question, resolution.text, body.reuseEverywhere);
         return {
           itemId: out.itemId,
           applicationId: out.applicationId,

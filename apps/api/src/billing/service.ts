@@ -6,8 +6,9 @@
  */
 import type { StripePort } from '@autopilot/billing';
 import type { PLAN_CATALOG } from '@autopilot/core';
-import { AppError, type BillingProduct } from '@autopilot/contracts';
+import { AppError, type BillingProduct, type CheckoutInput } from '@autopilot/contracts';
 import {
+  anySwitchOn,
   linkBillingCustomer,
   loadBillingCustomerId,
   loadEntitlements,
@@ -23,6 +24,12 @@ import type { StripeWebhookReceiver } from './webhook';
 import { currentOrigin } from '@autopilot/observability';
 const db = (tx: UserTx): Tx => tx as Tx;
 
+/** The kill switch that hides each app's purchase links (T-933 section 4). */
+const SWITCH_FOR = {
+  ios: 'billing.links.off.ios',
+  android: 'billing.links.off.android',
+} as const;
+
 /** Product → Stripe price lookup key. Typed against the catalog, so an unsold key cannot appear. */
 const PRICE_FOR: Record<BillingProduct, keyof typeof PLAN_CATALOG.priceLookupKeys> = {
   pro_monthly: 'autopilot_pro_monthly',
@@ -33,6 +40,8 @@ export interface BillingCheckoutOptions {
   readonly stripe: StripePort;
   /** WEB_ORIGIN: the only base for success, cancel and return URLs (no open redirect). */
   readonly webOrigin: string;
+  /** STRIPE_PORTAL_CONFIG_MOBILE: the portal configuration the app opens. Unset: the app's portal is unavailable. */
+  readonly portalConfigMobile?: string;
   readonly logger: Logger;
   readonly now?: () => Date;
 }
@@ -82,8 +91,34 @@ function checkoutFlow(o: BillingCheckoutOptions) {
     return sync(userId, 'link billing customer', (tx) => linkBillingCustomer(tx, userId, created));
   }
 
+  /** On, or unreadable, means hidden: a read error is the safe side (T-933 section 4). */
+  async function linksOff(userId: string, client: 'ios' | 'android'): Promise<boolean> {
+    try {
+      return await o.data.withUserTx(userId, (tx) => anySwitchOn(tx, [SWITCH_FOR[client]]));
+    } catch {
+      return true;
+    }
+  }
+  async function requireLinksOn(userId: string, client: 'ios' | 'android'): Promise<void> {
+    if (await linksOff(userId, client)) throw new AppError('forbidden', 'purchase_links_off');
+  }
+  /** One audit row per app link-out: the client and product, never a token. */
+  async function recordLinkOut(userId: string, client: string, product: string): Promise<void> {
+    await sync(userId, 'record billing link-out', (tx) =>
+      writeAudit(tx, {
+        userId,
+        actor: `user:${userId}`,
+        action: 'billing.link_out',
+        target: { type: 'billing_link_out', id: `${client}:${product}` },
+      }),
+    );
+  }
+
   return {
-    async checkout(userId: string, product: BillingProduct) {
+    async checkout(userId: string, input: CheckoutInput) {
+      const { product, client } = input;
+      // The app's links follow the platform switch; checked first so a stale screen cannot link out.
+      if (client !== undefined) await requireLinksOn(userId, client);
       const paid = await o.data.withUserTx(userId, async (tx) => {
         const e = await loadEntitlements(tx, userId);
         const sub = await loadGrantingSubscription(tx, userId, e.stripeSubscriptionId);
@@ -98,15 +133,25 @@ function checkoutFlow(o: BillingCheckoutOptions) {
           customerId,
           userId,
           priceLookupKey: PRICE_FOR[product],
-          successUrl: page('?checkout=success'),
+          successUrl: page(
+            client === undefined ? '?checkout=success' : '?checkout=success&from=app',
+          ),
           cancelUrl: page('?checkout=cancel'),
           idempotencyKey: `autopilot:checkout:${userId}:${String(minute)}`,
         }),
       );
+      if (client !== undefined) await recordLinkOut(userId, client, product);
       return { url };
     },
 
-    async portal(userId: string) {
+    async portal(userId: string, client?: 'ios' | 'android') {
+      if (client !== undefined) {
+        // Manage payment is a link too: the platform switch hides it with the others.
+        await requireLinksOn(userId, client);
+        // The app never falls back to the web configuration, which may allow plan switching.
+        if (o.portalConfigMobile === undefined)
+          throw new AppError('unavailable', 'Billing is not available in the app yet');
+      }
       const customerId = await sync(userId, 'open billing portal', async (tx) => {
         const id = await loadBillingCustomerId(tx, userId);
         if (id !== null) {
@@ -121,11 +166,26 @@ function checkoutFlow(o: BillingCheckoutOptions) {
       });
       if (customerId === null) throw new AppError('conflict', 'This account has no subscription');
       const url = await viaStripe('create_portal', () =>
-        o.stripe.createPortalSession(customerId, page('')),
+        o.stripe.createPortalSession(
+          customerId,
+          page(''),
+          client === undefined ? undefined : o.portalConfigMobile,
+        ),
       );
       return { url };
     },
   };
+}
+
+/** Each platform's links are on only when its switch is off and readable (a read error hides them). */
+async function purchaseLinks(tx: Tx): Promise<{ ios: boolean; android: boolean }> {
+  try {
+    const ios = await anySwitchOn(tx, [SWITCH_FOR.ios]);
+    const android = await anySwitchOn(tx, [SWITCH_FOR.android]);
+    return { ios: !ios, android: !android };
+  } catch {
+    return { ios: false, android: false };
+  }
 }
 
 export function createBillingService(opts: BillingServiceOptions = {}): BillingService {
@@ -140,10 +200,11 @@ export function createBillingService(opts: BillingServiceOptions = {}): BillingS
       if (opts.webhook === undefined) throw new AppError('internal', 'Billing is not configured');
       await opts.webhook(rawBody, signature);
     },
-    checkout: (userId, product) => configured().checkout(userId, product),
-    portal: (userId) => configured().portal(userId),
+    checkout: (userId, input) => configured().checkout(userId, input),
+    portal: (userId, client) => configured().portal(userId, client),
     async get(tx, userId) {
       const t = db(tx);
+      const links = await purchaseLinks(t);
       const e = await loadEntitlements(t, userId);
       const sub = await loadGrantingSubscription(t, userId, e.stripeSubscriptionId);
       return {
@@ -163,6 +224,7 @@ export function createBillingService(opts: BillingServiceOptions = {}): BillingS
                 periodEnd: sub.periodEnd === null ? null : sub.periodEnd.toISOString(),
                 cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
               },
+        purchaseLinks: links,
       };
     },
   };

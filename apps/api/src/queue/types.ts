@@ -1,4 +1,10 @@
-import type { PostingReportReason, QueueItem, QueueSkipReason } from '@autopilot/contracts';
+import type {
+  PostingReportReason,
+  QueueItem,
+  QueueSkipReason,
+  ShelfItem,
+  ShelfKind,
+} from '@autopilot/contracts';
 /** Opaque RLS-scoped transaction handle (deps.UserTx); structural to avoid an import cycle with deps.ts. */
 type UserTx = object;
 
@@ -30,6 +36,10 @@ export interface QueueService {
   list(tx: UserTx, userId: string, profileId: string, limit: number): Promise<QueueView>;
   accept(tx: UserTx, userId: string, matchId: string): Promise<AcceptView>;
   skip(tx: UserTx, userId: string, matchId: string, reason: QueueSkipReason): Promise<void>;
+  /** T-852: kept jobs, or jobs skipped in the last 30 days. */
+  shelf(tx: UserTx, userId: string, profileId: string, kind: ShelfKind): Promise<ShelfItem[]>;
+  save(tx: UserTx, userId: string, matchId: string, saved: boolean): Promise<void>;
+  unskip(tx: UserTx, userId: string, matchId: string): Promise<void>;
   /** True when the user has a match or an application for the posting (CO-16). */
   ownsJob(tx: UserTx, userId: string, jobId: string): Promise<boolean>;
   /**

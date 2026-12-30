@@ -18,13 +18,21 @@
  *   `ops_switch`, for the operator CLIs; the connection's login must be a member of
  *   autopilot_ops (only `autopilot_ops_login` is, migration 0047).
  *
+ * - `withEmployerTx(db, scope, fn)`: one transaction as `autopilot_employer` (T-965) with
+ *   `app.employer_user_id` set, and `app.employer_org_id` only after the database confirmed a live
+ *   membership. The only code that sets the employer settings (lint).
+ *
+ * - `withVerifierTx(db, fn)`: one transaction as `autopilot_verifier` (T-966), the employer
+ *   verification worker. It has no employer or candidate grants and no scope settings; its
+ *   connection's login must be a member of the role (`autopilot_verifier_login`).
+ *
  * Rules: no third-party I/O inside either callback (lint rule
  * `autopilot/no-io-in-db-tx`, plus `assertNotInDbTx()` for I/O helpers), no
  * nesting, and `app.user_id` / `app.system_scope` are set nowhere else (lint).
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { sql } from 'drizzle-orm';
-import type { TraceOrigin } from '@autopilot/contracts';
+import { ORG_ROLES, type OrgRole, type TraceOrigin } from '@autopilot/contracts';
 import type { Database } from './client.js';
 import { auditEvents } from './schema/platform.js';
 import {
@@ -41,7 +49,9 @@ export type DbScope =
   | { readonly kind: 'user'; readonly userId: string }
   | { readonly kind: 'system'; readonly scope: SystemScope; readonly userId: string | null }
   | { readonly kind: 'global_read' }
-  | { readonly kind: 'ops' };
+  | { readonly kind: 'ops' }
+  | { readonly kind: 'employer'; readonly employerUserId: string; readonly orgId: string | null }
+  | { readonly kind: 'verifier' };
 
 export type SystemTxRequest =
   | {
@@ -355,5 +365,102 @@ export async function withOpsTx<T>(
         return fn(tx);
       }),
     ),
+  );
+}
+
+/**
+ * Verifier transaction (T-966 D7): role `autopilot_verifier`. The role reads every domain claim
+ * and writes only the outcome columns, reads `companies` and `company_boards` by column, and
+ * inserts `verification.*` audit rows with no employer user. Nothing else is granted.
+ */
+export async function withVerifierTx<T>(db: Database, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  assertNotNested();
+  return committed(() =>
+    storage.run({ kind: 'verifier' }, () =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL ROLE autopilot_verifier`);
+        return fn(tx);
+      }),
+    ),
+  );
+}
+
+/** The caller is not a live member of the organisation it named (T-965): the API answers 404. */
+export class NotOrgMemberError extends TenantScopeError {
+  constructor() {
+    super('not a member of this organisation');
+    this.name = 'NotOrgMemberError';
+  }
+}
+
+export interface EmployerScope {
+  readonly employerUserId: string;
+  /** The organisation the request acts in; omitted for routes with none yet (sign-in, create, accept). */
+  readonly orgId?: string;
+}
+
+/**
+ * Employer transaction (T-965 D5): role `autopilot_employer`, `app.employer_user_id` set. With an
+ * `orgId`, the membership is checked first through `employer_membership_role`, a definer that takes
+ * the user from the setting, and `app.employer_org_id` is set only when it answers. The policies
+ * check the membership again on every row (app_current_employer_org), so the setting alone opens
+ * nothing. `fn` receives the caller's role in the organisation, or null without one.
+ */
+export async function withEmployerTx<T>(
+  db: Database,
+  scope: EmployerScope,
+  fn: (tx: Tx, role: OrgRole | null) => Promise<T>,
+): Promise<T> {
+  assertUuid(scope.employerUserId, 'employerUserId');
+  if (scope.orgId !== undefined) assertUuid(scope.orgId, 'orgId');
+  assertNotNested();
+  const orgId = scope.orgId ?? null;
+  return committed(() =>
+    storage.run({ kind: 'employer', employerUserId: scope.employerUserId, orgId }, () =>
+      db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT set_config('role', 'autopilot_employer', true), set_config('app.employer_user_id', ${scope.employerUserId}, true)`,
+        );
+        if (orgId === null) return fn(tx, null);
+        const res = await tx.execute<{ role: string | null }>(
+          sql`SELECT employer_membership_role(${orgId}::uuid) AS role`,
+        );
+        const role = res.rows[0]?.role ?? null;
+        if (role === null || !(ORG_ROLES as readonly string[]).includes(role))
+          throw new NotOrgMemberError();
+        await tx.execute(sql`SELECT set_config('app.employer_org_id', ${orgId}, true)`);
+        return fn(tx, role as OrgRole);
+      }),
+    ),
+  );
+}
+
+export interface EmployerSignInInput {
+  /** The employer WorkOS client's user id (D3); never a candidate provider's. */
+  readonly providerSub: string;
+  /** The provider's verified email. The caller refuses an unverified one before calling. */
+  readonly email: string;
+  readonly displayName: string | null;
+  readonly traceId: string;
+}
+
+/**
+ * Signs an employer in (T-965 part 2b): creates or refreshes their employer_users row through the
+ * employer_sign_in definer, as autopilot_employer with no employer setting yet, and audits it.
+ * The id, or null for a disabled account. Its own transaction, never inside another one.
+ */
+export async function employerSignIn(
+  db: Database,
+  input: EmployerSignInInput,
+): Promise<string | null> {
+  assertNotNested();
+  return committed(() =>
+    db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('role', 'autopilot_employer', true)`);
+      const res = await tx.execute<{ id: string | null }>(
+        sql`SELECT employer_sign_in(${input.providerSub}, ${input.email}, ${input.displayName}, ${input.traceId}) AS id`,
+      );
+      return res.rows[0]?.id ?? null;
+    }),
   );
 }

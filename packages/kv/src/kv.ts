@@ -76,6 +76,9 @@ export const CRAWL_KEY_PREFIX = 'crawl:';
 /** Keys of the crawl budget: `crawl:` and an HMAC of the logical key. */
 export const STORED_CRAWL_KEY_RE = /^crawl:[A-Za-z0-9_-]{43}$/;
 
+/** T-965: the employer API's rate limits. Its cache user may touch only `emp:*`, never `ap:*`. */
+export const EMPLOYER_KEY_PREFIX = 'emp:';
+
 /**
  * Wraps a store so every key it sees is `prefix` + HMAC-SHA256(secret, logical key), base64url. A
  * logical key may name a user, a pairing or a hashed code; none of that reaches the store, and

@@ -41,4 +41,26 @@ describe('parseSwitchArgs', () => {
     expect(() => parseSwitchArgs(['min-version', '1.4.0'])).toThrow('usage');
     expect(() => parseSwitchArgs(['min-version', '1.4.0', '--staff', 'bob'])).toThrow('--staff');
   });
+
+  it('T-914: parses mobile-min-version with a platform and a version or none', () => {
+    expect(parseSwitchArgs(['mobile-min-version', 'ios', '2.1.0', '--staff', STAFF])).toEqual({
+      kind: 'mobile-min-version',
+      platform: 'ios',
+      version: '2.1.0',
+      staffId: STAFF,
+    });
+    expect(
+      parseSwitchArgs(['mobile-min-version', 'android', 'none', '--staff', STAFF]),
+    ).toMatchObject({ platform: 'android', version: null });
+    expect(() =>
+      parseSwitchArgs(['mobile-min-version', 'windows', '1.0.0', '--staff', STAFF]),
+    ).toThrow('platform');
+    expect(() =>
+      parseSwitchArgs(['mobile-min-version', 'ios', '1.0.0-rc', '--staff', STAFF]),
+    ).toThrow('version');
+    expect(() => parseSwitchArgs(['mobile-min-version', 'ios', '1.0.0'])).toThrow('usage');
+    expect(() => parseSwitchArgs(['mobile-min-version', 'ios', '1.0.0', '--staff', 'bob'])).toThrow(
+      '--staff',
+    );
+  });
 });

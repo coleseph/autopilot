@@ -18,7 +18,15 @@ type Callback = (err: Error | null, res?: Result) => void;
  * the limiter runs, so failing closed would answer 503 to a signed-in person on every page render
  * during a store outage and recreate the sign-out bug. It falls back to the local share instead.
  */
-export const FAIL_CLOSED_CLASSES: ReadonlySet<string> = new Set(['auth', 'llm']);
+export const FAIL_CLOSED_CLASSES: ReadonlySet<string> = new Set([
+  'auth',
+  'llm',
+  // T-965 D12: employer sign-in, organisation creation and invitations are the fake-employer abuse
+  // surface, so a store outage refuses them rather than letting each task allow its own share.
+  'employer_auth',
+  'employer_org',
+  'employer_invite',
+]);
 
 /** What `child` reads from the merged per-route options: the route and its contract's class. */
 function routeOf(params: unknown): { scope: string; failClosed: boolean } {

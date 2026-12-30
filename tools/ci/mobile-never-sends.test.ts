@@ -2,7 +2,12 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { PackageJson } from './mobile-deps.ts';
-import { checkSendDependencies, checkSources } from './mobile-never-sends.ts';
+import config from '../../apps/mobile/app.config.ts';
+import {
+  checkNoContactsPermission,
+  checkSendDependencies,
+  checkSources,
+} from './mobile-never-sends.ts';
 
 const SRC = 'apps/mobile/src';
 const pkg = JSON.parse(readFileSync('apps/mobile/package.json', 'utf8')) as PackageJson;
@@ -46,5 +51,22 @@ describe('the app never sends a message (T-930 AC 2)', () => {
       { dependencies: { 'expo-sms': 'x' } },
     );
     expect(planted).toHaveLength(3);
+  });
+});
+
+describe('the app never reads the phone contacts (T-930 AC 3)', () => {
+  it('T-930 AC 3: neither the iOS nor the Android manifest asks for contacts', () => {
+    expect(checkNoContactsPermission(config)).toEqual([]);
+  });
+
+  it('T-930 AC 3: fails on a planted contacts permission in either manifest or a plugin', () => {
+    expect(
+      checkNoContactsPermission({ ios: { infoPlist: { NSContactsUsageDescription: 'x' } } }),
+    ).toHaveLength(1);
+    expect(
+      checkNoContactsPermission({ android: { permissions: ['android.permission.READ_CONTACTS'] } }),
+    ).toHaveLength(1);
+    expect(checkNoContactsPermission({ plugins: [['expo-contacts', {}]] })).toHaveLength(1);
+    expect(checkNoContactsPermission({ android: { permissions: ['INTERNET'] } })).toEqual([]);
   });
 });

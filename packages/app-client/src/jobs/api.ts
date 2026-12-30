@@ -8,11 +8,16 @@ import {
   profilesList,
   queueAccept,
   queueList,
+  queueSave,
+  queueShelf,
   queueSkip,
+  queueUnskip,
   type PostingReportReason,
   type Profile,
   type QueueItem,
   type QueueSkipReason,
+  type ShelfItem,
+  type ShelfKind,
 } from '@autopilot/contracts';
 import type { Call } from '../call.js';
 import type { Outcome } from '../outcome.js';
@@ -56,4 +61,23 @@ export function reportJob(
 
 export function skipMatch(call: Call, matchId: string, reason: QueueSkipReason) {
   return call((opts) => callRoute(queueSkip, { params: { matchId }, body: { reason } }, opts));
+}
+
+export function loadShelf(
+  call: Call,
+  profileId: string,
+  kind: ShelfKind,
+): Promise<Outcome<readonly ShelfItem[]>> {
+  return call(
+    async (opts) =>
+      (await callRoute(queueShelf, { params: { profileId }, query: { kind } }, opts)).items,
+  );
+}
+
+export function saveMatch(call: Call, matchId: string, saved: boolean) {
+  return call((opts) => callRoute(queueSave, { params: { matchId }, body: { saved } }, opts));
+}
+
+export function unskipMatch(call: Call, matchId: string) {
+  return call((opts) => callRoute(queueUnskip, { params: { matchId } }, opts));
 }

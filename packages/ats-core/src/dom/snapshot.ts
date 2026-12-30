@@ -46,6 +46,12 @@ export interface SnapshotFrame {
   readonly src: string;
   readonly title: string;
   readonly visible: boolean;
+  /**
+   * class and id tokens of the frame's nearest ancestors (up to six) that mention captcha,
+   * turnstile or challenge, so a frame inside a vendor's corner badge can be told from a widget
+   * (T-954). Absent in older snapshots, which leaves a visible frame interactive.
+   */
+  readonly within?: readonly string[];
 }
 
 export interface SnapshotButton {
@@ -208,6 +214,7 @@ export function captureDomSnapshot(target?: Document): DomSnapshot {
     if (g.tagName === 'FIELDSET') return textOf(g.querySelector(':scope > legend'));
     return '';
   };
+  const tokenField = /^(g-recaptcha|h-captcha|cf-turnstile)-response/i;
   const controls: SnapshotControl[] = [];
   doc.querySelectorAll('input,select,textarea').forEach((node) => {
     const el = node as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -225,6 +232,9 @@ export function captureDomSnapshot(target?: Document): DomSnapshot {
     else if (type === 'radio' && el.name) {
       empty = !doc.querySelector('input[type="radio"][name="' + esc(el.name) + '"]:checked');
     } else if (type === 'checkbox') empty = !(el as HTMLInputElement).checked;
+    else if (tokenField.test(el.name || '') || tokenField.test(el.id || ''))
+      // A bot check's token is never read, not even whether it is set (T-954, ADR-0034).
+      empty = true;
     else empty = el.value === '';
     const options: SnapshotOption[] =
       tag === 'select'
@@ -285,7 +295,14 @@ export function captureDomSnapshot(target?: Document): DomSnapshot {
     } catch {
       src = '';
     }
-    frames.push({ src, title: clip(f.title || '', 200), visible: visible(f) });
+    const within: string[] = [];
+    let up: Element | null = f.parentElement;
+    for (let depth = 0; up && depth < 6; depth++, up = up.parentElement) {
+      for (const t of [up.id, ...Array.from(up.classList)])
+        if (t && /captcha|turnstile|challenge/i.test(t) && within.length < 10)
+          within.push(clip(t, 80));
+    }
+    frames.push({ src, title: clip(f.title || '', 200), visible: visible(f), within });
   });
   const markerSet: string[] = [];
   doc

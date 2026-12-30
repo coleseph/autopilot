@@ -19,6 +19,30 @@ module.exports = {
   forbidden: [
     ...layoutRules,
     {
+      name: 'employer-app-imports-only-employer-contracts',
+      comment:
+        'apps/employer imports packages/contracts only through its employer entry (T-965 D11), so no candidate contract, schema or route reaches the employer bundle.',
+      severity: 'error',
+      from: { path: '(^|/)apps/employer/' },
+      to: { path: `${PKG}contracts/`, pathNot: `${PKG}contracts/src/employer\\.ts$` },
+    },
+    {
+      name: 'employer-api-imports-only-employer-surfaces',
+      comment:
+        'Employer handlers in apps/api (src/employer, server-employer.ts) may import only each other and the shared HTTP plumbing listed here, never a candidate handler or service (T-965 D11).',
+      severity: 'error',
+      from: { path: '(^|/)apps/api/src/(employer/|server-employer)' },
+      to: {
+        path: '(^|/)apps/api/src/',
+        pathNot: [
+          '(^|/)apps/api/src/(employer/|server-employer)',
+          '(^|/)apps/api/src/auth/(cookies|workos|types|fake-provider|subkeys)\\.ts$',
+          '(^|/)apps/api/src/plugins/(error-handler|request-id)\\.ts$',
+          '(^|/)apps/api/src/routing/(rate-limit-store|defineRoute|client)\\.ts$',
+        ],
+      },
+    },
+    {
       name: 'no-package-imports-apps',
       comment: 'Packages never import from apps/*.',
       severity: 'error',

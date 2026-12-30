@@ -13,6 +13,9 @@ T-003 adds the workflows, but only the repository owner can change branch protec
 - Do not allow force pushes or deletions. Include administrators.
 - Secret scanning and push protection stay on (already enabled).
 - Dependabot: `.github/dependabot.yml` covers `github-actions` and `npm`; also enable Dependabot security updates in Settings > Code security.
+- **Landing an update pull request (T-893).** An action update edits `.github/`, so the test lock holds it like any other workflow edit, and Dependabot cannot write the reason. The watchdog does both: add `## Test changes` to the pull request body (which actions moved, from what to what, that each is pinned by commit, and what the release notes say changed), then post the verdict with `Test changes: approved` and re-run the failed job. Dependabot may rewrite the body when it rebases; add the section again. Nothing in the lock is relaxed for these pull requests.
+- **The 7-day waiting period (T-893).** CI refuses a pull request that adds a version under 7 days old to `pnpm-lock.yaml` (`tools/ci/lockfile-age.ts`, `deps` job). Without this, one hand update made every scheduled npm run fail, because Dependabot's cooldown also rejects what is already locked. When adding a package by hand, use `pnpm add <name> --config.minimum-release-age=10080`, or name an older version. A security fix that cannot wait, including a Dependabot security update (they skip the cooldown), goes in `tools/ci/lockfile-age-exceptions.json` as `{"package": "name@version", "reason": "...", "until": "YYYY-MM-DD"}`; the next scheduled run fails until that version is 7 days old.
+- **Failed Dependabot runs** open an issue named `Scheduled run failed: Dependabot <ecosystem>` (`.github/workflows/dependabot-watch.yml`, daily).
 
 ## One-shot equivalent
 

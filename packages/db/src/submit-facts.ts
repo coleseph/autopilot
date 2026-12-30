@@ -4,6 +4,7 @@
  * missing stays at the value that lowers the lane.
  */
 import { sql } from 'drizzle-orm';
+import { roleSentElsewhere } from './role.js';
 import type { Tx } from './tx.js';
 
 export interface SubmitFacts {
@@ -14,6 +15,8 @@ export interface SubmitFacts {
   readonly fitScore: number | null;
   readonly knockoutUnknowns: number;
   readonly riskyIntents: readonly { readonly intent: string; readonly confirmed: boolean }[];
+  /** T-952: another copy of this role was already sent; the send is refused. */
+  readonly roleSent: boolean;
 }
 
 /** null when the application is not the user's (or gone). Locks the application row. */
@@ -49,6 +52,7 @@ export async function loadSubmitFacts(
     fitScore: row.score,
     knockoutUnknowns: (row.reasons ?? []).includes('knockout_unanswered') ? 1 : 0,
     riskyIntents: risky.rows.map((r) => ({ intent: r.intent, confirmed: r.decision === 'stored' })),
+    roleSent: await roleSentElsewhere(tx, applicationId),
   };
 }
 
@@ -60,6 +64,8 @@ export interface AutoApplication {
   /** The stored FormSchema JSON (unparsed), or null when none was recorded. */
   readonly schema: unknown;
   readonly formSchemaId: string | null;
+  /** T-952: another copy of this role was already sent; no form may be opened. */
+  readonly roleSent: boolean;
 }
 
 /** The application, its job's URL and the job's stored form schema; null if not the user's. */
@@ -89,5 +95,6 @@ export async function loadAutoApplication(
         url: r.url,
         schema: r.schema,
         formSchemaId: r.form_schema_id,
+        roleSent: await roleSentElsewhere(tx, applicationId),
       };
 }

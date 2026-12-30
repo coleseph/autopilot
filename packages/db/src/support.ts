@@ -8,6 +8,8 @@ import { sql } from 'drizzle-orm';
 import type { StaffRole, SupportScope } from '@autopilot/contracts';
 import { createDatabase, createPool, type Database } from './client.js';
 import type { PoolAuth } from './pool-auth.js';
+import { crawlSupportTx, type CrawlSupportTx } from './support-crawl.js';
+import { termsStaffTx, type TermsStaffTx } from './support-terms.js';
 
 /** Source columns each scope function reads (table.column). A test checks none is S3 or flagged N, E, K or H. */
 export const SUPPORT_SOURCE_COLUMNS: Record<SupportScope, readonly string[]> = {
@@ -94,7 +96,7 @@ type Row = Record<string, unknown>;
 
 type SupportDbTx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
-export interface SupportTx {
+export interface SupportTx extends CrawlSupportTx {
   /** Rows of a scope view for one user. Throws SQLSTATE 42501 without an active grant for that scope. */
   read(scope: SupportScope, userId: string, grantId: string): Promise<Row[]>;
   listGrants(): Promise<SupportGrantRef[]>;
@@ -223,6 +225,7 @@ function wrap(tx: SupportDbTx): SupportTx {
         deadSince: new Date(r.dead_since),
       }));
     },
+    ...crawlSupportTx(tx),
     async requeueOutbox(id, ticketRef) {
       const res = await tx.execute<{ ok: boolean }>(
         sql`select support_outbox_requeue(${id}::uuid, ${ticketRef}) as ok`,
@@ -278,7 +281,7 @@ export interface StaffListEntry {
 }
 
 /** Staff identity, key and audit functions (design section 5). The acting staff id is passed explicitly where a function checks it. */
-export interface StaffTx {
+export interface StaffTx extends TermsStaffTx {
   /** The active staff member for a verified SSO subject, or null. */
   lookup(authSubject: string): Promise<StaffIdentity | null>;
   keys(staffId: string): Promise<StaffKeyRecord[]>;
@@ -323,6 +326,7 @@ export interface StaffTx {
 
 function wrapStaff(tx: SupportDbTx): StaffTx {
   return {
+    ...termsStaffTx(tx),
     async lookup(authSubject) {
       const res = await tx.execute<{
         staff_id: string;
@@ -449,4 +453,5 @@ export function connectSupport(
 }
 
 export { poolAuthFromEnv } from './pool-auth.js';
+export type { TermsConfirmInput, TermsConfirmationRow, TermsTaskRow } from './support-terms.js';
 export type { Database as SupportDatabase };

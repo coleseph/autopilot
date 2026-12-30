@@ -162,6 +162,17 @@ export const SYSTEM_SCOPES = {
     description: 'Read aggregate operations gauges for the dashboard',
   },
   /**
+   * Send route health (T-959 part 2, D7): reads one window of send counts per hiring system and
+   * route and records the day, through the two definer functions of migration 0109 (gate
+   * app.send_health). They return counts, fit percentiles and an incident kind, never an id or a
+   * row, and the record can only close a route.
+   */
+  send_health: {
+    subject: 'none',
+    description:
+      'Measure automatic sends against hand sends per hiring system, and close a failing one',
+  },
+  /**
    * Audit export (CO-20, TM-OBS-02): copies audit_events and staff_audit_events to the Object Lock
    * store. Reads and moves the cursor only through the app_audit_export_* SECURITY DEFINER
    * functions (gate app.audit_export); the worker never sees a user id (the functions return
@@ -193,6 +204,15 @@ export const SYSTEM_SCOPES = {
   intent_catalog: {
     subject: 'none',
     description: 'Version the question intent catalog and review exemplar candidates',
+  },
+  /**
+   * The weekly terms watcher (T-953 part 2b): calls only terms_watch_last, terms_watch_record and
+   * terms_watch_open_task (SECURITY DEFINER). It reads no row of its own and can reach no register
+   * entry, confirmation or grant.
+   */
+  terms_watch: {
+    subject: 'none',
+    description: 'Record the weekly fetch of each terms page and open review tasks',
   },
   /**
    * Public recipient opt-out (T-604). Calls only app_contact_suppress() (a SECURITY DEFINER

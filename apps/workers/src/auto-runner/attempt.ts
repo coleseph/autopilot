@@ -93,7 +93,7 @@ export function runnerPollDelaysMs(): number[] {
 
 type Launched =
   | { readonly kind: 'launched'; readonly attemptId: string; readonly taskArn: string }
-  | { readonly kind: 'skip'; readonly why: 'not_auto_ready' | 'demoted' }
+  | { readonly kind: 'skip'; readonly why: 'not_auto_ready' | 'demoted' | 'duplicate_applied' }
   | { readonly kind: 'launch_failed' };
 
 type Finished = {
@@ -165,6 +165,24 @@ async function killed(deps: AutoRunnerDeps, userId: string): Promise<boolean> {
   }
 }
 
+/** T-952: another copy of this role already went out. Nothing is launched; the user is told. */
+async function refuseDuplicate(
+  deps: AutoRunnerDeps,
+  ctl: AutoControl,
+  input: AutoInput,
+  n: number,
+): Promise<Launched> {
+  await move(deps, ctl, input, `duplicate_${String(n)}`, 'raise_needs_you', 'lane_policy', (tx) =>
+    raiseApplicationNeedsYou(tx, {
+      userId: input.userId,
+      applicationId: input.applicationId,
+      reason: 'duplicate_applied',
+      workflowId: null,
+    }).then(() => undefined),
+  );
+  return { kind: 'skip', why: 'duplicate_applied' };
+}
+
 async function launchAttempt(
   deps: AutoRunnerDeps,
   ctl: AutoControl,
@@ -177,6 +195,8 @@ async function launchAttempt(
     );
     if (app === null || app.state !== 'auto_ready' || app.lane !== 'auto' || app.url === null)
       return { ok: false as const };
+    // T-952: another copy of this role already went out; refuse before any task or form.
+    if (app.roleSent) return { ok: false as const, duplicate: true as const };
     let host: string;
     try {
       host = new URL(app.url).host;
@@ -188,6 +208,7 @@ async function launchAttempt(
       !(await killed(deps, input.userId));
     return { ok: true as const, host, allowed };
   });
+  if (!state.ok && 'duplicate' in state) return refuseDuplicate(deps, ctl, input, n);
   if (!state.ok) return { kind: 'skip', why: 'not_auto_ready' };
   if (!state.allowed) {
     await move(deps, ctl, input, `demote_policy_${String(n)}`, 'demote_lane', 'lane_policy');

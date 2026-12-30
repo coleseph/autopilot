@@ -13,6 +13,8 @@ const LOGINS = [
   // CO-18: the gmail fleet's own login (migration co18_gmail_login).
   // CO-28 expand: it is also a member of its own narrow group; the contract step drops autopilot_worker.
   ['autopilot_gmail_login', ['autopilot_gmail', 'autopilot_worker']],
+  // T-950 part 4: the crawl fleet's own login (migration 0113); the group is the workers' for now.
+  ['autopilot_crawl_login', 'autopilot_worker'],
   ['autopilot_support_login', 'autopilot_support'],
 ] as const satisfies readonly (readonly [string, string | readonly string[]])[];
 const groupsOf = (g: string | readonly string[]): readonly string[] => [g].flat();
@@ -113,6 +115,7 @@ describe.skipIf(DATABASE_URL === undefined)('service login roles (T-702)', () =>
       expect(cfg[login]).toHaveLength(2);
     }
     expect(cfg['autopilot_gmail_login']).toEqual(['idle_in_transaction_session_timeout=300s']);
+    expect(cfg['autopilot_crawl_login']).toEqual(['idle_in_transaction_session_timeout=300s']);
   });
 
   it('the app login reaches app tables only through its group grants', async () => {

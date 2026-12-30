@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-107 tables, 1186 columns: 5 S3, 79 S2, 672 S1, 430 S0.
+141 tables, 1530 columns: 5 S3, 86 S2, 820 S1, 619 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -41,6 +41,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`question_intents`](#question_intents) | Answers | global | no | S0 | T-205 | versioned; never deleted |
 | [`intent_lexicon`](#intent_lexicon) | Answers | global | no | S0 | T-205 | versioned |
 | [`answers`](#answers) | Answers | user | yes | S3 | T-206 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`field_mapping_confirmations`](#field_mapping_confirmations) | Answers | user | yes | S1 | T-956 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`question_answers`](#question_answers) | Answers | user | yes | S2 | T-956 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_answers`](#application_answers) | Answers | user | yes | S2 | T-404 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`question_observations`](#question_observations) | Answers | user | yes | S1 | T-205 | 18 months, then aggregated |
 | [`title_catalog`](#title_catalog) | Catalog | global | no | S0 | T-201 | versioned |
@@ -49,6 +51,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`seniority_levels`](#seniority_levels) | Catalog | global | no | S0 | T-201 | versioned |
 | [`companies`](#companies) | Discovery | global | no | S1 | T-304 | kept; retired flag |
 | [`company_boards`](#company_boards) | Discovery | global | no | S0 | T-304 | kept; retired flag |
+| [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
+| [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
 | [`jobs`](#jobs) | Discovery | global | no | S0 | T-306 | closed jobs kept 2 years for analytics |
 | [`job_locations`](#job_locations) | Discovery | global | no | S0 | T-306 | with the job |
@@ -64,6 +68,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`posting_report_flags`](#posting_report_flags) | Matching | global | no | S1 | T-301 | with the job |
 | [`applications`](#applications) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_events`](#application_events) | Applying | user | yes | S1 | T-107 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`send_approvals`](#send_approvals) | Applying | user | yes | S1 | T-955 | with the account; the history is send_approval.* rows in audit_events |
+| [`send_approval_profiles`](#send_approval_profiles) | Applying | user | yes | S1 | T-955 | with the approval |
 | [`artifacts`](#artifacts) | Applying | user | yes | S2 | T-411 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_drafts`](#application_drafts) | Applying | user | yes | S2 | T-412 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`application_snapshots`](#application_snapshots) | Applying | user | yes | S3 | T-411 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -124,10 +130,38 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`staff_security_keys`](#staff_security_keys) | Platform | system | no | S2 | T-512 | employment + 1 year |
 | [`staff_enrolments`](#staff_enrolments) | Platform | system | no | S2 | T-512 | 30 days after expiry |
 | [`staff_audit_events`](#staff_audit_events) | Platform | system | no | S1 | T-512 | 3 years |
+| [`submission_terms_confirmations`](#submission_terms_confirmations) | Platform | system | no | S1 | T-953 | kept (proof of what allowed a send) |
+| [`terms_page_snapshots`](#terms_page_snapshots) | Platform | system | no | S0 | T-953 | newest 12 per page |
+| [`terms_review_tasks`](#terms_review_tasks) | Platform | system | no | S1 | T-953 | kept |
 | [`user_audit_salts`](#user_audit_salts) | Platform | system | no | S2 | T-112 | deleted with the user (cascade) |
 | [`audit_export_cursor`](#audit_export_cursor) | Platform | system | no | S0 | T-112 | kept |
 | [`audit_export_days`](#audit_export_days) | Platform | system | no | S0 | T-112 | kept |
 | [`support_access_grants`](#support_access_grants) | Platform | user | yes | S1 | T-512 | 3 years |
+| [`employer_users`](#employer_users) | Employer | system | yes | S2 | T-965 | until the organisation or the employer user is removed |
+| [`employer_orgs`](#employer_orgs) | Employer | system | yes | S1 | T-965 | until the organisation or the employer user is removed |
+| [`employer_memberships`](#employer_memberships) | Employer | system | yes | S1 | T-965 | until the organisation or the employer user is removed |
+| [`employer_invitations`](#employer_invitations) | Employer | system | yes | S2 | T-965 | 7 days pending, then kept with the organisation |
+| [`employer_audit_events`](#employer_audit_events) | Employer | system | yes | S1 | T-965 | 3 years |
+| [`shared_test_copies`](#shared_test_copies) | Employer | system | yes | S1 | T-965 | none (no rows outside tests) |
+| [`employer_jobs`](#employer_jobs) | Employer | system | yes | S1 | T-968 | with the organisation; removed with it, by hand |
+| [`employer_form_drafts`](#employer_form_drafts) | Employer | system | yes | S1 | T-968 | with the organisation; removed with it, by hand |
+| [`employer_form_versions`](#employer_form_versions) | Employer | system | yes | S1 | T-968 | while the job is kept, and while any application points at it |
+| [`employer_self_id_tallies`](#employer_self_id_tallies) | Employer | system | yes | S1 | T-968 | with the job; a candidate's deletion takes their answers back out (T-969) |
+| [`employer_self_id_snapshots`](#employer_self_id_snapshots) | Employer | system | yes | S1 | T-968 | with the job |
+| [`job_roles`](#job_roles) | Discovery | global | no | S0 | T-961 | kept; a merged role stays and points at its survivor |
+| [`job_role_events`](#job_role_events) | Discovery | global | no | S1 | T-961 | kept as long as the role |
+| [`send_routes`](#send_routes) | Platform | system | yes | S1 | T-959 | kept |
+| [`send_pilot_owner`](#send_pilot_owner) | Platform | system | yes | S1 | T-959 | kept |
+| [`send_pilot_census`](#send_pilot_census) | Platform | system | yes | S1 | T-959 | kept |
+| [`send_pilot_runs`](#send_pilot_runs) | Platform | system | yes | S1 | T-959 | kept |
+| [`send_pilot_reviews`](#send_pilot_reviews) | Platform | system | yes | S1 | T-959 | kept |
+| [`deploy_state`](#deploy_state) | Platform | system | yes | S0 | T-959 | kept |
+| [`send_route_health`](#send_route_health) | Platform | system | yes | S1 | T-959 | kept |
+| [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
+| [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
+| [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
+| [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
+| [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 
 ## 3. Columns by table
 
@@ -227,6 +261,7 @@ Owner **user** · RLS **yes** · item T-103 · retention: 90 days after revoke o
 | `revoked_at` | S1 |  |  |
 | `device_public_jwk` | S2 |  | public P-256 JWK of the phone's hardware key (T-901 T2b); a stable device id, so S2; null for the extension |
 | `device_key_thumbprint` | S2 |  | RFC 7638 thumbprint of device_public_jwk; keys the DPoP jti replay set |
+| `platform` | S1 |  | ios \| android, sent at phone pairing so the device list names the phone (T-931); the OS only. Client-asserted: display label only, never used for authorization, rate limits or push routing |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -528,6 +563,37 @@ Viewing or changing an S3 answer writes an audit event (T-206).
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
+#### field_mapping_confirmations
+
+Owner **user** · RLS **yes** · item T-956 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `question_key` | S0 |  | ats-core questionKey: the question on every ATS |
+| `intent_key` | S0 |  | the intent the person confirmed this question asks |
+| `confirmed_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### question_answers
+
+Owner **user** · RLS **yes** · item T-956 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `question_key` | S0 |  | ats-core questionKey: the question on every ATS |
+| `family` | S0 |  | text \| long_text \| single \| multi \| boolean |
+| `value` | S2 | F | the answer to a plain question; never a risky or S3-looking one; never in audit |
+| `company_id` | S1 |  | employer it was given for; a long answer is used again only there |
+| `reuse_everywhere` | S1 |  | the person chose to use a long answer for every employer |
+| `confirmed_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
 #### application_answers
 
 Owner **user** · RLS **yes** · item T-404 · retention: until the user deletes it or the account (crypto-shred, D-16)
@@ -676,8 +742,48 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `last_modified` | S0 |  | HTTP Last-Modified for If-Modified-Since |
 | `detail_refreshed_at` | S0 |  |  |
 | `detail_sweep_seq` | S0 |  |  |
+| `crawl_lane` | S0 |  | ats_feed, company_site, job_board or source_finding (T-950) |
+| `host_key` | S0 |  | the host the board is fetched from, for the shared budget (T-950) |
+| `lease_seq` | S0 |  | numbered lease: a write with an older number is refused (T-950) |
+| `leased_by` | S0 |  | worker id holding the lease |
+| `lease_until` | S0 |  |  |
+| `paused_until` | S0 |  | a bot check or robots.txt refusal pauses the board until this time (T-950) |
+| `paused_reason` | S0 |  | robots_disallowed, bot_check or terms_withdrawn |
+| `pause_count` | S0 |  | consecutive pauses; doubles the next pause, zero after a clean review |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
+
+#### crawl_host_holds
+
+Owner **global** · RLS **no** · item T-950 · retention: overwritten; an expired row is ignored
+
+Steers claims only; the shared host budget in Valkey stays the authority for rates.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `host_key` | S0 |  | the host claims must skip |
+| `until` | S0 |  |  |
+| `reason` | S0 |  | budget_paused, hourly_cap, robots_disallowed or bot_check |
+| `set_by` | S0 |  | worker id |
+| `set_at` | S0 |  |  |
+
+#### crawl_board_events
+
+Owner **global** · RLS **no** · item T-950 · retention: 1 year
+
+Append-only (no UPDATE, DELETE or TRUNCATE). Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `board_id` | S0 |  |  |
+| `kind` | S0 |  | paused or resumed |
+| `reason` | S0 |  |  |
+| `pause_count` | S0 |  |  |
+| `paused_until` | S0 |  |  |
+| `lease_seq` | S0 |  |  |
+| `trace_id` | S0 |  |  |
+| `created_at` | S0 |  |  |
 
 #### job_sources
 
@@ -713,6 +819,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `remote_type` | S0 |  |  |
 | `comp_min` | S0 |  |  |
 | `comp_max` | S0 |  |  |
+| `pay_min` | S0 |  | pay range in whole currency units, bigint (T-822); replaces comp_min |
+| `pay_max` | S0 |  | replaces comp_max |
 | `comp_currency` | S0 |  |  |
 | `description_text` | S0 | U | prompt-injection carrier |
 | `posted_at` | S0 |  |  |
@@ -742,6 +850,9 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `enrich_batch_id` | S0 |  |  |
 | `duplicate_of` | S0 |  | canonical job this posting repeats (T-307) |
 | `repost_count` | S0 |  |  |
+| `role_id` | S0 |  | the role (copy group) this posting belongs to (T-961) |
+| `source_tier` | S0 |  | employer_posted, employer_claimed, company_site or job_board; derived, never typed in (T-961) |
+| `content_changed_at` | S0 |  | when the posting text or facts last changed; a crawl touch never moves it (T-961) |
 | `ghost_reasons` | S0 |  | named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts |
 | `listing_hash` | S0 |  | hash of the list entry behind the stored detail (T-714) |
 | `scam_scored_hash` | S0 |  | content hash the scam score was last computed for (CO-16 part 2) |
@@ -905,6 +1016,8 @@ Owner **user** · RLS **yes** · item T-309 · retention: until job closes + 1 y
 | `weights_version` | S1 |  |  |
 | `status` | S1 |  |  |
 | `skip_reason` | S1 | F |  |
+| `saved_at` | S1 |  |  |
+| `skipped_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -968,6 +1081,7 @@ Owner **user** · RLS **yes** · item T-107 · retention: until the user deletes
 | `submitted_at` | S1 |  |  |
 | `idempotency_key` | S1 |  |  |
 | `approval_inputs` | S1 | H | SHA-256 over the ids and update times of the rows an approval covers (T-708) |
+| `send_after` | S1 |  | earliest time an Auto application may be sent after a daily-limit deferral; set only by the state machine, never earlier (T-956) |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -989,6 +1103,43 @@ Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by acco
 | `reason` | S1 | F |  |
 | `trace_id` | S1 |  |  |
 | `client_key` | S1 |  | random UUID the browser sends with approve, skip and revise (T-708); unique per application |
+| `approval_id` | S1 |  | the send approval that covered this send; set only on start_submit for a covered send (T-955) |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### send_approvals
+
+Owner **user** · RLS **yes** · item T-955 · retention: with the account; the history is send_approval.* rows in audit_events
+
+T-955: no delete grant, withdrawal is an update. Never holds answers or text; audit carries names and counts only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key, unique: one current approval per user |
+| `approval_id` | S1 |  | new on each grant and widening; stored on the send it authorises |
+| `status` | S1 |  | active \| withdrawn |
+| `text_version` | S0 |  | version of the approval text the person accepted (packages/contracts send-approval.generated.ts) |
+| `daily_limit` | S1 |  | 1..20 applications a day across all profiles |
+| `min_fit` | S1 |  | 0..100 minimum fit |
+| `excluded_company_ids` | S1 |  | company ids never to send to; each checked to exist by the route |
+| `answer_groups` | S1 |  | closed enum: contact, history, eligibility, self_id, consents |
+| `granted_at` | S1 |  |  |
+| `changed_at` | S1 |  |  |
+| `withdrawn_at` | S1 |  |  |
+| `granted_client` | S0 |  | web \| ios \| android |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### send_approval_profiles
+
+Owner **user** · RLS **yes** · item T-955 · retention: with the approval
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key; FK to send_approvals and, with profile_id, to profiles(id, user_id) |
+| `profile_id` | S1 |  | a profile the approval covers |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -2051,6 +2202,7 @@ Owner **system** · RLS **no** · item T-512 · retention: employment + 1 year
 | `role` | S0 |  |  |
 | `disabled_at` | S0 |  |  |
 | `session_epoch` | S0 |  | raised to end every session of the member |
+| `terms_confirmer` | S0 |  | T-953: may confirm what a site's terms allow; only an admin sets it |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -2097,6 +2249,65 @@ Owner **system** · RLS **no** · item T-512 · retention: 3 years
 | `action` | S0 |  |  |
 | `detail` | S1 |  | closed-list reasons and hashed identifiers only |
 | `trace_id` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### submission_terms_confirmations
+
+Owner **system** · RLS **no** · item T-953 · retention: kept (proof of what allowed a send)
+
+T-953 D4. Written only by staff_terms_confirm for a staff member who holds terms_confirmer; no migration, seed or fixture inserts a row. Read by the API and workers only through terms_active_confirmations().
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `system` | S0 |  | hiring system, closed list |
+| `employer` | S0 |  | board token or null |
+| `entry_hash` | S0 |  | sha256 of the register entry that was confirmed |
+| `register_version` | S0 |  |  |
+| `capacity` | S0 |  | owner \| counsel |
+| `confirmed_by` | S0 |  | staff id taken from the staff session, never from a request body |
+| `evidence` | S1 |  | a sentence or a counsel memo reference, at most 500 characters; no personal data |
+| `withdrawn_at` | S0 |  |  |
+| `withdrawn_by` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### terms_page_snapshots
+
+Owner **system** · RLS **no** · item T-953 · retention: newest 12 per page
+
+T-953 D5. The weekly watcher's fetches of public terms pages. No personal data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `url` | S0 |  | a register terms URL |
+| `http_status` | S0 |  |  |
+| `text_hash` | S0 |  | sha256 of the normalised page text |
+| `normalised_text` | S0 |  | public terms text, capped at 256 KB |
+| `fetched_at` | S0 |  |  |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### terms_review_tasks
+
+Owner **system** · RLS **no** · item T-953 · retention: kept
+
+T-953 D5. A reason for a person to re-read a terms page. Only staff close one; the watcher never changes an entry or a confirmation.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `url` | S0 |  |  |
+| `kind` | S0 |  | changed \| unreachable \| reread_due |
+| `entries` | S0 |  | register entries the page belongs to |
+| `old_hash` | S0 |  |  |
+| `new_hash` | S0 |  |  |
+| `opened_at` | S0 |  |  |
+| `closed_at` | S0 |  |  |
+| `closed_by` | S0 |  | staff id |
+| `note` | S1 |  | why the task was closed, at most 500 characters |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -2163,4 +2374,481 @@ Owner **user** · RLS **yes** · item T-512 · retention: 3 years
 | `revoked_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+### Employer
+
+#### employer_users
+
+Owner **system** · RLS **yes** · item T-965 · retention: until the organisation or the employer user is removed
+
+One row per employer person. RLS: own row, and the members of the current organisation.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7; no relation to users.id (a person who is also a candidate has two unrelated rows) |
+| `provider_sub` | S2 | N | subject of the separate employer WorkOS AuthKit client (D3) |
+| `email` | S2 | N | verified at the provider, case-folded; invitations match on it |
+| `display_name` | S2 | N |  |
+| `status` | S1 |  | active \| disabled |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_orgs
+
+Owner **system** · RLS **yes** · item T-965 · retention: until the organisation or the employer user is removed
+
+RLS: the current organisation only, through app_current_employer_org().
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `name` | S1 |  | organisation name the employer typed |
+| `verification_status` | S1 |  | unverified \| pending \| verified \| rejected; shared reads need verified (D12, T-966) |
+| `created_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_memberships
+
+Owner **system** · RLS **yes** · item T-965 · retention: until the organisation or the employer user is removed
+
+RLS: the current organisation. app_current_employer_org() requires a live row here.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `org_id` | S1 |  |  |
+| `employer_user_id` | S1 |  |  |
+| `role` | S1 |  | owner \| recruiter \| viewer; the last owner cannot be removed |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_invitations
+
+Owner **system** · RLS **yes** · item T-965 · retention: 7 days pending, then kept with the organisation
+
+One pending invitation per organisation and email; accepted only through employer_accept_invitation.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `email` | S2 | N | invited address, case-folded |
+| `role` | S1 |  |  |
+| `token_hash` | S2 |  | SHA-256 of a 32-byte random token shown once; never readable by the employer role |
+| `expires_at` | S1 |  |  |
+| `accepted_at` | S1 |  |  |
+| `accepted_by` | S1 |  |  |
+| `revoked_at` | S1 |  |  |
+| `invited_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_audit_events
+
+Owner **system** · RLS **yes** · item T-965 · retention: 3 years
+
+Append-only. Written only by the employer definer functions; read by the organisation's members.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `employer_user_id` | S1 |  |  |
+| `action` | S1 |  | closed dotted names, e.g. shared.read |
+| `subject_kind` | S1 |  |  |
+| `subject_id` | S1 |  | id of the subject; never a candidate account id |
+| `trace_id` | S0 |  |  |
+| `created_at` | S1 |  |  |
+
+#### shared_test_copies
+
+Owner **system** · RLS **yes** · item T-965 · retention: none (no rows outside tests)
+
+Stand-in shared table (D9). No role holds a grant; read only through employer_read_shared. T-969 replaces it.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  |  |
+| `org_id` | S1 |  |  |
+| `share_state` | S1 |  | shared \| revoked |
+| `payload` | S1 | F | stand-in for a candidate-shared copy |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### employer_jobs
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the organisation; removed with it, by hand
+
+RLS: the current organisation; owners and recruiters write; status and the live form only through definers (T-968 D14).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `title` | S1 | U | written by the employer; public once listed |
+| `description` | S1 | U | plain text, at most 20,000 characters; public once listed |
+| `place_ids` | S0 |  |  |
+| `remote_policy` | S0 |  | onsite \| hybrid \| remote |
+| `remote_countries` | S0 |  |  |
+| `pay_min` | S0 |  |  |
+| `pay_max` | S0 |  |  |
+| `pay_currency` | S0 |  |  |
+| `pay_period` | S0 |  | hour \| month \| year |
+| `pay_min_annual` | S0 |  | generated: pay_min at 2,080 hours or 12 months a year |
+| `pay_max_annual` | S0 |  | generated: pay_max at 2,080 hours or 12 months a year |
+| `closing_at` | S0 |  |  |
+| `status` | S1 |  | draft \| checking \| listed \| held \| closed; checking and listed need a pay range |
+| `hold_codes` | S1 |  | why the listing checks held the job |
+| `live_form_version_id` | S1 |  |  |
+| `job_id` | S0 |  | the listed jobs row; no foreign key across the T-965 wall |
+| `revision` | S0 |  | bumped on every change to text, places, pay or form |
+| `checked_register_version` | S0 |  |  |
+| `checked_at` | S0 |  |  |
+| `closed_at` | S0 |  |  |
+| `created_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_form_drafts
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the organisation; removed with it, by hand
+
+RLS: the current organisation; owners and recruiters write.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `job_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `draft` | S1 | U | the form being edited, Zod-checked at the API |
+| `updated_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_form_versions
+
+Owner **system** · RLS **yes** · item T-968 · retention: while the job is kept, and while any application points at it
+
+Append-only (D8). Written only by employer_publish_job; read by the organisation and, for live versions, the listing worker.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `job_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `n` | S0 |  |  |
+| `schema` | S1 | U | the compiled FormSchema (ats autopilot, source native) |
+| `self_id_block` | S0 |  | null or a SELF_ID_BLOCKS key |
+| `content_hash` | S0 |  |  |
+| `certifies` | S0 |  | true when a question certifies the application (T-968 condition 3) |
+| `created_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+
+#### employer_self_id_tallies
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the job; a candidate's deletion takes their answers back out (T-969)
+
+Voluntary self-ID kept as per-job tallies only (D7). No role holds a grant; read only through employer_self_id_counts.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `job_id` | S1 |  |  |
+| `block_version` | S0 |  |  |
+| `question` | S0 |  | a SELF_ID_BLOCKS question key |
+| `answer_code` | S1 |  | an answer category; no row is about a person |
+| `answers` | S1 |  | how many candidates gave this answer; read only after suppression |
+
+#### employer_self_id_snapshots
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the job
+
+What employer_self_id_counts shows. No role holds a grant.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  |  |
+| `job_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `answers_counted` | S1 |  | answers on the fullest question when taken; never shown |
+| `cells` | S1 |  | only the cells left after k = 10 and complementary suppression |
+| `taken_at` | S1 |  | at most one a week, after at least 10 new answers |
+
+### Discovery
+
+#### job_roles
+
+Owner **global** · RLS **no** · item T-961 · retention: kept; a merged role stays and points at its survivor
+
+One row per copy group: a stable id that survives merges and a change of root (T-961).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `open` | S0 |  | open while a copy in the top tier is open |
+| `primary_job_id` | S0 |  | the copy search shows |
+| `merged_into` | S0 |  | the surviving role; never a chain |
+| `split_from` | S0 |  | the role a copy left |
+| `created_at` | S0 |  |  |
+| `updated_at` | S0 |  |  |
+
+#### job_role_events
+
+Owner **global** · RLS **no** · item T-961 · retention: kept as long as the role
+
+History of merges, splits and primary changes (T-961). Append-only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `role_id` | S0 |  |  |
+| `kind` | S0 |  | created \| merged \| split \| primary_changed \| closed \| reopened |
+| `other_role_id` | S0 |  |  |
+| `other_job_id` | S0 |  |  |
+| `reason` | S0 |  | a closed code, never posting text |
+| `trace_id` | S1 |  |  |
+| `occurred_at` | S0 |  |  |
+
+### Platform
+
+#### send_routes
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+Who may send automatically per hiring system and route (T-959). Only definer functions read or write it.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `ats` | S0 |  |  |
+| `route` | S0 |  |  |
+| `audience` | S0 |  | nobody \| owner \| everyone |
+| `passive_checks` | S0 |  |  |
+| `closed_reason` | S0 |  |  |
+| `closed_at` | S0 |  | runs and reviews before it do not count toward re-opening |
+| `changed_at` | S0 |  |  |
+| `changed_by` | S1 |  | support:<staff uuid> or system:send_pilot |
+| `trace_id` | S1 |  |  |
+
+#### send_pilot_owner
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+The pilot owner (T-959). Changing it closes every route open to the owner.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `singleton` | S0 |  |  |
+| `pilot_user_id` | S1 |  | the one account a pilot runs on |
+| `set_at` | S0 |  |  |
+| `set_by` | S1 |  |  |
+
+#### send_pilot_census
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+Census evidence (T-959). Append-only; written only by app_record_pilot_census.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `ats` | S0 |  |  |
+| `report_sha256` | S0 |  | hash of the T-958 report file |
+| `sample` | S0 |  |  |
+| `measured_on` | S0 |  |  |
+| `recorded_by` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `recorded_at` | S0 |  |  |
+
+#### send_pilot_runs
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+Watched pilot runs (T-959): ids and verdicts only, no answers. Append-only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `ats` | S0 |  |  |
+| `route` | S0 |  |  |
+| `attempt_id` | S1 |  |  |
+| `pilot_user_id` | S1 |  |  |
+| `verdict` | S0 |  | ok is computed by the definer, never asserted |
+| `check_class` | S0 |  |  |
+| `confirmed_on_page` | S0 |  |  |
+| `confirmed_by_email` | S0 |  |  |
+| `recorded_by` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `recorded_at` | S0 |  |  |
+
+#### send_pilot_reviews
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+Watchdog reviews of a route on a commit (T-959). Append-only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `ats` | S0 |  |  |
+| `route` | S0 |  |  |
+| `commit_sha` | S0 |  |  |
+| `reviewed_on` | S0 |  |  |
+| `recorded_by` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `recorded_at` | S0 |  |  |
+
+#### deploy_state
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+Written only by the migrate task through app_set_deployed_commit.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `singleton` | S0 |  |  |
+| `commit_sha` | S0 |  | the commit the running services were built from |
+| `set_at` | S0 |  |  |
+
+#### send_route_health
+
+Owner **system** · RLS **yes** · item T-959 · retention: kept
+
+Daily send health per system and route (T-959 part 2): aggregate counts only. Append-only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `ats` | S0 |  |  |
+| `route` | S0 |  |  |
+| `ran_on` | S0 |  |  |
+| `window_start` | S0 |  |  |
+| `window_end` | S0 |  |  |
+| `n_auto` | S0 |  |  |
+| `confirmed_auto` | S0 |  |  |
+| `n_hand` | S0 |  |  |
+| `confirmed_hand` | S0 |  |  |
+| `incident` | S0 |  |  |
+| `decision` | S0 |  |  |
+| `reason` | S0 |  |  |
+| `upper_bound` | S0 |  |  |
+| `fit_auto_p25` | S0 |  |  |
+| `fit_auto_p50` | S0 |  |  |
+| `fit_auto_p75` | S0 |  |  |
+| `fit_hand_p25` | S0 |  |  |
+| `fit_hand_p50` | S0 |  |  |
+| `fit_hand_p75` | S0 |  |  |
+| `recorded_by` | S1 |  |  |
+| `trace_id` | S1 |  |  |
+| `recorded_at` | S0 |  |  |
+
+### Employer
+
+#### employer_domain_claims
+
+Owner **system** · RLS **yes** · item T-966 · retention: until the organisation is removed
+
+One organisation's claim on one domain. A partial unique index allows one verified claim per domain. Written by the verifier role (D7).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `domain` | S1 |  | registrable domain, lower case, A-labels; a company's own domain, not personal data |
+| `method` | S1 |  | dns \| file |
+| `token_hash` | S2 |  | SHA-256 of a 32-byte random claim token shown once; never readable by the employer role |
+| `status` | S1 |  | pending \| review \| verified \| rejected \| disputed \| lapsed \| expired |
+| `flags` | S1 |  | free_mail, look_alike, new_domain, no_business_record, already_claimed |
+| `evidence` | S1 |  | booleans and outcome codes only; no e-mail address and no DNS response |
+| `fail_count` | S1 |  |  |
+| `last_checked_at` | S1 |  |  |
+| `verified_at` | S1 |  |  |
+| `expires_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_verification_disputes
+
+Owner **system** · RLS **yes** · item T-966 · retention: until the organisation is removed
+
+Staff-only. The employer role holds no privilege on it; opened when a second organisation claims a verified domain.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `domain` | S1 |  |  |
+| `holder_org_id` | S1 |  |  |
+| `claimant_org_id` | S1 |  |  |
+| `status` | S1 |  | open \| resolved |
+| `resolved_by` | S1 |  | a staff user id; no foreign key, staff is the system side |
+| `reason` | S1 |  | a code from a closed list |
+| `resolved_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+### Discovery
+
+#### company_page_requests
+
+Owner **user** · RLS **yes** · item T-951 · retention: 30 days after it was checked; with the account
+
+T-951: the board it created is a global company_boards row and stays; a worker writes state, reason and decided_at only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `company` | S1 |  | company name the user typed |
+| `url` | S1 |  | careers page address the user typed; fetched only by a worker, never by the API |
+| `state` | S1 |  | pending \| added \| exists \| rejected |
+| `reason` | S1 |  | closed list: limit, invalid_url, aggregator, not_a_board, robots, unreachable, no_jobs |
+| `decided_at` | S1 |  |  |
+| `claimed_at` | S1 |  | when a worker took it; re-claimable after 10 minutes |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### posting_quarantine
+
+Owner **global** · RLS **no** · item T-822 · retention: until the posting reads again, leaves the listing, or its board is removed
+
+Postings a board lists but that could not be read. Never holds posting text. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `board_id` | S0 |  |  |
+| `source_id` | S0 |  |  |
+| `external_id` | S0 |  | the hiring system's own id of the posting |
+| `reason` | S0 |  | entry_unreadable, normalize_failed, record_invalid or no_link |
+| `field_path` | S0 |  | a field path of our own schemas; letters, digits, dot, dash, underscore |
+| `first_seen_at` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+
+#### job_search
+
+Owner **global** · RLS **no** · item T-961 · retention: rebuilt from jobs; deleted when the role closes
+
+One row per open role: a read model of public posting text and facts (T-961 D4).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role_id` | S0 |  |  |
+| `primary_job_id` | S0 |  |  |
+| `company_id` | S0 |  |  |
+| `doc` | S0 | U |  |
+| `title_id` | S0 |  |  |
+| `seniority` | S0 |  |  |
+| `remote_type` | S0 |  |  |
+| `remote_countries` | S0 |  |  |
+| `pay_min_annual` | S0 |  |  |
+| `pay_max_annual` | S0 |  |  |
+| `pay_currency` | S0 |  |  |
+| `place_ids` | S0 |  |  |
+| `countries` | S0 |  |  |
+| `source_tiers` | S0 |  |  |
+| `source_keys` | S0 |  |  |
+| `first_listed_at` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+| `sponsorship` | S0 |  |  |
+| `ghost_score` | S0 |  |  |
+| `content_hash` | S0 |  |  |
+| `refreshed_at` | S0 |  |  |
+| `indexed_seq` | S0 |  |  |
 

@@ -1,0 +1,5 @@
+{
+  "feature": "Prep pack and stories",
+  "screen": "apps/mobile/src/interviews/prep-screen.tsx",
+  "test": "apps/mobile/src/interviews/prep.test.tsx"
+}

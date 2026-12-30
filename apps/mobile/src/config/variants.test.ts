@@ -6,6 +6,7 @@ import {
   VariantConfigError,
 } from './variants';
 import { readRuntimeConfig } from './runtime';
+import { appLinkFilters } from './app-links';
 
 describe('build variants (T-903)', () => {
   it('has separate app ids and names for dev, staging and prod', () => {
@@ -108,20 +109,47 @@ describe('build variants (T-903)', () => {
     ).toBe('https://app.example.test');
   });
 
-  it('T-910: the app claims exactly /m/callback on the web host, and nothing on plain http', () => {
+  it('T-910, T-926: the app claims exactly /m/callback and /m/gmail-return on the web host, and nothing on plain http', () => {
     const claims = returnLinkClaims('https://app.example.test');
     expect(claims.associatedDomains).toEqual(['applinks:app.example.test']);
     expect(claims.intentFilters).toEqual([
       {
         action: 'VIEW',
         autoVerify: true,
-        data: [{ scheme: 'https', host: 'app.example.test', path: '/m/callback' }],
+        data: [
+          { scheme: 'https', host: 'app.example.test', path: '/m/callback' },
+          { scheme: 'https', host: 'app.example.test', path: '/m/gmail-return' },
+        ],
         category: ['BROWSABLE', 'DEFAULT'],
       },
     ]);
     expect(returnLinkClaims('http://localhost:3000')).toEqual({
       associatedDomains: [],
       intentFilters: [],
+    });
+  });
+
+  it('T-915: the app claims the table paths over verified https, and the e2e host over http', () => {
+    const [prod] = appLinkFilters('https://app.example.test', 'prod');
+    expect(prod?.autoVerify).toBe(true);
+    expect(prod?.data).toContainEqual({
+      scheme: 'https',
+      host: 'app.example.test',
+      pathPattern: '/applications/.*',
+    });
+    expect(prod?.data).toContainEqual({
+      scheme: 'https',
+      host: 'app.example.test',
+      path: '/today',
+    });
+    expect(appLinkFilters('http://localhost:3000', 'dev')).toEqual([]);
+    const [e2e] = appLinkFilters('http://10.0.2.2:4310', 'e2e');
+    expect(e2e?.autoVerify).toBeUndefined();
+    expect(e2e?.data[0]).toEqual({
+      scheme: 'http',
+      host: '10.0.2.2',
+      port: '4310',
+      path: '/today',
     });
   });
 

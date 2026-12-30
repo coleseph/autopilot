@@ -149,6 +149,15 @@ class GateTest(unittest.TestCase):
         (self.root / ".github/workflows/deploy.yml").write_text("env:\n  MOBILE_REDIRECT_URIS: x\n", encoding="utf-8")
         self.assertTrue(self.blocking(self.run_mobile(green_register())[1], "G8"))
 
+    def test_a_workflow_line_that_fixes_the_value_to_none_keeps_pairing_off(self):
+        self.mobile_root()
+        wf = self.root / ".github/workflows/deploy.yml"
+        wf.write_text("      CDK_PROD_MOBILE_REDIRECT_URIS: none\n", encoding="utf-8")
+        self.assertEqual(lg.mobile_pairing_on(lg.Ctx(self.root)), [])
+        for value in ("${{ vars.AWS_PROD_MOBILE_REDIRECT_URIS }}", "https://x/m/callback", "none https://x", "nonexistent"):
+            wf.write_text(f"      CDK_PROD_MOBILE_REDIRECT_URIS: {value}\n", encoding="utf-8")
+            self.assertTrue(lg.mobile_pairing_on(lg.Ctx(self.root)), value)
+
     def test_mobile_rows_count_once_the_api_default_changes(self):
         self.mobile_root()
         (self.root / "apps/api/src/compose.ts").write_text("mobileRedirectUris: ['https://x'],\n", encoding="utf-8")

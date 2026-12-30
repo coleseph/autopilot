@@ -8,8 +8,15 @@ import type { Browser, BrowserResult } from '../ports';
 
 export function expoBrowser(open: typeof openAuthSessionAsync = openAuthSessionAsync): Browser {
   return {
-    async openAuthSession(url: string, returnUrl: string): Promise<BrowserResult> {
-      const result = await open(url, returnUrl);
+    async openAuthSession(
+      url: string,
+      returnUrl: string,
+      options?: { readonly ephemeral?: boolean },
+    ): Promise<BrowserResult> {
+      const result =
+        options?.ephemeral === true
+          ? await open(url, returnUrl, { preferEphemeralSession: true })
+          : await open(url, returnUrl);
       // Every other ending (cancel, dismiss, locked, opened) is a user who went back.
       if (result.type === 'success' && 'url' in result) return { type: 'success', url: result.url };
       return { type: 'cancel' };

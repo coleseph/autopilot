@@ -59,8 +59,12 @@ const tags = (): string[] =>
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'prep-'));
   mkdirSync(join(root, 'bin'));
-  for (const stub of ['node', 'pnpm']) {
-    writeFileSync(join(root, 'bin', stub), '#!/bin/sh\nexit 0\n');
+  for (const stub of ['node', 'pnpm', 'python3']) {
+    // Each stub notes how it was called, so a test can see which generators ran.
+    writeFileSync(
+      join(root, 'bin', stub),
+      `#!/bin/sh\necho "${stub} $*" >> "${root}/ran"\nexit 0\n`,
+    );
     chmodSync(join(root, 'bin', stub), 0o755);
   }
   dir = join(root, 'repo');
@@ -129,6 +133,94 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     const r = prep();
     expect(r.status).toBe(1);
     expect(r.err).toContain('src.txt');
+    expect(sh('rev-parse', 'HEAD')).toBe(head);
+    expect(sh('status', '--porcelain')).toBe('');
+  });
+
+  it("takes main's register outputs on a conflict and rebuilds them, without stopping", () => {
+    const out = 'packages/llm-gateway/src/register.generated.ts';
+    put('docs/security/tools/gen.py', '# generator\n');
+    put('packages/llm-gateway/scripts/gen_register.py', '# generator\n');
+    put('tools/privacy/gen-register.py', '# generator\n');
+    put('packages/core/src/privacy/register.generated.ts', 'export const R = 1;\n');
+    put(out, "export const REGISTER_HASH = 'base';\n");
+    save();
+    sh('checkout', '-q', 'main');
+    sh('merge', '-q', 'pr');
+    put(out, "export const REGISTER_HASH = 'main';\n");
+    save();
+    sh('checkout', '-q', 'pr');
+    put(out, "export const REGISTER_HASH = 'mine';\n");
+    save();
+
+    expect(prep()).toMatchObject({ status: 0 });
+    // The stubbed generator leaves main's copy; the real one rebuilds it from the merged register.
+    expect(readFileSync(join(dir, out), 'utf8')).toBe("export const REGISTER_HASH = 'main';\n");
+    const ran = readFileSync(join(root, 'ran'), 'utf8');
+    expect(ran).toContain('python3 -B docs/security/tools/gen.py');
+    expect(ran).toContain('python3 -B packages/llm-gateway/scripts/gen_register.py');
+    expect(ran).toContain('python3 -B tools/privacy/gen-register.py');
+    expect(ran).toContain(
+      'pnpm exec prettier --write packages/core/src/privacy/register.generated.ts',
+    );
+    // Its script is not in this tree, so the observability generator is not run.
+    expect(ran).not.toContain('gen-classification.mjs');
+    expect(sh('status', '--porcelain')).toBe('');
+  });
+
+  it('stops on two edits of one register row and says so by file (T-861 AC 3)', () => {
+    const rows = 'docs/security/register/tables/01_identity.py';
+    put(rows, 'table("users", "S1")\n');
+    save();
+    sh('checkout', '-q', 'main');
+    sh('merge', '-q', 'pr');
+    put(rows, 'table("users", "S2")\n');
+    save();
+    sh('checkout', '-q', 'pr');
+    put(rows, 'table("users", "S3")\n');
+    save();
+    const head = sh('rev-parse', 'HEAD');
+    const r = prep();
+    expect(r.status).toBe(1);
+    expect(r.err).toContain(rows);
+    expect(sh('rev-parse', 'HEAD')).toBe(head);
+    expect(sh('status', '--porcelain')).toBe('');
+  });
+
+  it('rebuilds the infra snapshot when both sides changed it, and only then', () => {
+    const snap = 'infra/test/__snapshots__/snapshot.test.ts.snap';
+    put('infra/test/snapshot.test.ts', '// test\n');
+    put(snap, 'base\n');
+    save();
+    sh('checkout', '-q', 'main');
+    sh('merge', '-q', 'pr');
+    sh('checkout', '-q', 'pr');
+    put(snap, 'mine\n');
+    save();
+    const command = 'pnpm exec vitest run infra/test/snapshot.test.ts -u';
+    const ran = (): string =>
+      existsSync(join(root, 'ran')) ? readFileSync(join(root, 'ran'), 'utf8') : '';
+    expect(prep()).toMatchObject({ status: 0 });
+    expect(ran()).not.toContain(command);
+
+    sh('checkout', '-q', 'main');
+    put(snap, 'theirs\n');
+    save();
+    sh('checkout', '-q', 'pr');
+    expect(prep()).toMatchObject({ status: 0 });
+    expect(ran()).toContain(command);
+  });
+
+  it('puts the branch back when a generator refuses the merged files', () => {
+    put('docs/security/tools/gen.py', '# generator\n');
+    save();
+    const head = sh('rev-parse', 'HEAD');
+    sh('checkout', '-q', 'main');
+    put('src.txt', 'two\n');
+    save();
+    sh('checkout', '-q', 'pr');
+    writeFileSync(join(root, 'bin', 'python3'), '#!/bin/sh\nexit 1\n');
+    expect(prep().status).toBe(1);
     expect(sh('rev-parse', 'HEAD')).toBe(head);
     expect(sh('status', '--porcelain')).toBe('');
   });

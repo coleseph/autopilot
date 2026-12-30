@@ -27,10 +27,17 @@ export const APP_SECRET_NAMES = [
   // T-702: seals the admin console's session cookie (32+ random bytes, base64).
   'admin-session-secret',
   // T-702: JSON `{AUTH_GRANT_KEY, AUTH_CSRF_KEY, AUTH_CONTEXT_KEY, AUTH_REFRESH_PEPPER, AUTH_COUNTER_KEY,
-  // WORKOS_COOKIE_PASSWORD, AUTH_SIGNING_KEY_PEM}` for the API (api-process.md "Known limits").
+  // WORKOS_COOKIE_PASSWORD}` for the API. Never a token signing key: that one stays in KMS (T-890).
   'api-auth-keys',
   // T-604: JSON `{CONTACT_KEYS}`, the platform contact keys (`1:<base64>,2:<base64>`).
   'contact-keys',
+  // T-965 part 5: JSON `{EMPLOYER_WORKOS_API_KEY, EMPLOYER_AUTH_KEY, EMPLOYER_WORKOS_COOKIE_PASSWORD,
+  // KV_KEY_SECRET}` for the employer API only. Every value but the WorkOS API key is its own, never a
+  // copy of an api-auth-keys or kv-key-secret one.
+  'employer-auth-keys',
+  // T-965 part 5: JSON `{EMPLOYER_CLIENT_ASSERTION_KEYS}`, shared by the employer web and API only;
+  // never the candidate web's client-assertion-key (neither web may speak for the other's visitors).
+  'employer-client-assertion-key',
 ] as const;
 export type AppSecretName = (typeof APP_SECRET_NAMES)[number];
 

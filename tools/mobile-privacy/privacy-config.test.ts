@@ -12,7 +12,10 @@ import {
   DEV_CLEARTEXT_HOSTS,
   E2E_CLEARTEXT_HOSTS,
   NSC_RESOURCE,
+  PROVIDER_PATHS_RESOURCE,
+  applyEntitlements,
   networkSecurityConfigXml,
+  providerPathsXml,
 } from '../../apps/mobile/plugins/with-device-privacy/index.ts';
 
 const MOBILE = fileURLToPath(new URL('../../apps/mobile/', import.meta.url));
@@ -145,5 +148,47 @@ describe('T-911 native start-up privacy settings', () => {
     expect(swift).toMatch(/URLCache\.shared = URLCache\([^)]*diskCapacity: 0[,)]/u);
     expect(swift).toMatch(/\.applicationSupportDirectory/u);
     expect(swift).toMatch(/isExcludedFromBackup = true/u);
+  });
+});
+
+// T-911 R1a (f, h): the short-lived user files. The entitlement and the provider paths are file
+// mods, and the native half is source, so both are pinned here; the device run (T-937) checks
+// their effect.
+describe('T-911 R1a transient files, native settings', () => {
+  const dir = `${MOBILE}modules/device-key/`;
+
+  it('makes every app file unreadable while the phone is locked', () => {
+    expect(applyEntitlements({})).toEqual({
+      'com.apple.developer.default-data-protection': 'NSFileProtectionComplete',
+    });
+  });
+
+  it("narrows expo-file-system's FileProvider to cache/transient alone", () => {
+    expect(PROVIDER_PATHS_RESOURCE).toBe('file_system_provider_paths');
+    const paths = [
+      ...providerPathsXml().matchAll(/<([a-z-]+-path) name="[a-z]+" path="([^"]*)"/gu),
+    ];
+    expect(paths.map((m) => [m[1], m[2]])).toEqual([['cache-path', 'transient/']]);
+  });
+
+  it('registers the native module and refuses any URI outside the transient directory', () => {
+    const config = JSON.parse(readFileSync(`${dir}expo-module.config.json`, 'utf8')) as {
+      apple: { modules: string[]; appDelegateSubscribers: string[] };
+      android: { modules: string[] };
+    };
+    expect(config.apple.modules).toContain('TransientFileModule');
+    expect(config.apple.appDelegateSubscribers).toContain('TransientDirAppDelegateSubscriber');
+    expect(config.android.modules).toContain('com.autopilotjobs.devicekey.TransientFileModule');
+    const swift = readFileSync(`${dir}ios/TransientFileModule.swift`, 'utf8');
+    expect(swift).toMatch(/FileProtectionType\.completeUnlessOpen/u);
+    expect(swift).toMatch(/guard path\.hasPrefix\(dir \+ "\/"\)/u);
+    const kotlin = readFileSync(
+      `${dir}android/src/main/java/com/autopilotjobs/devicekey/TransientFileModule.kt`,
+      'utf8',
+    );
+    expect(kotlin).toMatch(/if \(file\.parentFile != dir\) throw TransientFileException\(\)/u);
+    expect(kotlin).toMatch(/revokeUriPermission\(/u);
+    const sub = readFileSync(`${dir}ios/TransientDirAppDelegateSubscriber.swift`, 'utf8');
+    expect(sub).toMatch(/isExcludedFromBackup = true/u);
   });
 });

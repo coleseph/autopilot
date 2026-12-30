@@ -1,6 +1,9 @@
 /** Shared helpers for the board connectors (T-302). */
 import type { TermsFlags } from '@autopilot/contracts';
-import type { DiscoveryClient } from '../core/connector.js';
+import type { z } from 'zod';
+import { entryHash } from '../core/cadence.js';
+import type { DiscoveryClient, RejectedEntry } from '../core/connector.js';
+import { safePath } from '../core/posting-repair.js';
 import type { FetchResult } from '../core/fetcher.js';
 
 export const TERMS_REVIEWED_AT = '2026-12-19';
@@ -141,4 +144,47 @@ export function assertHostLabel(slug: string): string {
     throw new ConnectorError('bad_slug', 'board slug is not a valid host label');
   }
   return slug.toLowerCase();
+}
+
+/** An entry's id under `key`, when it is a usable string or whole number; nothing else is read. */
+function entryId(raw: unknown, key: string): string | undefined {
+  if (raw === null || typeof raw !== 'object') return undefined;
+  const v = (raw as Record<string, unknown>)[key];
+  if (typeof v === 'number' && Number.isSafeInteger(v)) return String(v);
+  return typeof v === 'string' && v !== '' && v.length <= 200 ? v : undefined;
+}
+
+/**
+ * Parses each entry of a listing on its own (T-822): the envelope is parsed strictly by the
+ * caller, and one entry of an unexpected shape is set aside with its id and the path of the first
+ * problem instead of failing the whole board.
+ */
+export function readEntries<T>(
+  entries: readonly unknown[],
+  schema: z.ZodType<T>,
+  idKey: string,
+): { readonly read: T[]; readonly rejected: RejectedEntry[] } {
+  const read: T[] = [];
+  const rejected: RejectedEntry[] = [];
+  for (const raw of entries) {
+    const parsed = schema.safeParse(raw);
+    if (parsed.success) {
+      read.push(parsed.data);
+      continue;
+    }
+    const externalId = entryId(raw, idKey);
+    rejected.push({
+      ...(externalId === undefined ? {} : { externalId }),
+      path: safePath(parsed.error.issues[0]?.path ?? []),
+      hash: entryHash(raw),
+    });
+  }
+  return { read, rejected };
+}
+
+/** `rejected` for a ListResult: absent when every entry was read. */
+export function rejectedPart(rejected: readonly RejectedEntry[]): {
+  rejected?: readonly RejectedEntry[];
+} {
+  return rejected.length === 0 ? {} : { rejected };
 }

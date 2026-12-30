@@ -22,7 +22,7 @@ export const onboardingSteps = pgTable(
     index('onboarding_steps_user_idx').on(t.userId),
     check(
       'onboarding_steps_step_ck',
-      sql`${t.step} in ('titles', 'profile', 'resume', 'fact_review', 'standard_questions', 'title_pack', 'targets', 'autonomy', 'inbox', 'extension', 'first_results')`,
+      sql`${t.step} in ('titles', 'profile', 'resume', 'fact_review', 'standard_questions', 'title_pack', 'targets', 'autonomy', 'send_approval', 'inbox', 'extension', 'first_results')`,
     ),
     check('onboarding_steps_outcome_ck', sql`${t.outcome} in ('done', 'skipped')`),
   ],

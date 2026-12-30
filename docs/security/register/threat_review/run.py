@@ -72,4 +72,18 @@ REVIEW = {
             "DEK-encrypted trace store is not exercised yet.",
         ],
     },
+    "TM-RUN-05": {
+        # Reviewed by the watchdog on #762 (APPROVED at 65028c4e, migration 0102 read in full).
+        "reviewedOn": "2026-12-26", "reviewer": "O2 (signed by the watchdog on #762)", "residual": "Low",
+        "evidence": [
+            "#762 packages/db/src/send-routes.int.test.ts 'has every route at nobody, no owner, no "
+            "deployed commit and no evidence (T-959 AC 1)', 'lets no app, worker or ops role read or "
+            "write the tables directly (T-959 AC 1)', 'refuses with 19 ok runs, or a review before the "
+            "20th run, or on another commit', 'counts nothing recorded before the last close'",
+            "#762 packages/db/src/send-routes.test.ts (grep guard: only the definitions and wrappers "
+            "name a writer; the migration's only DML outside bodies is the seed at nobody); "
+            "send-pilot-runs.int.test.ts 'the send path flags the owner's unclear attempt, and nobody "
+            "else's'; definer-gates.int.test.ts pins app.send_pilot.",
+        ],
+    },
 }

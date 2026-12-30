@@ -1,0 +1,5 @@
+{
+  "feature": "Copy sheet for manual jobs",
+  "screen": "apps/mobile/src/copy-sheet/CopySheetScreen.tsx",
+  "test": "apps/mobile/src/copy-sheet/copy-sheet.test.tsx"
+}

@@ -39,7 +39,15 @@ export type BrowserResult =
 
 /** The system browser auth session: ASWebAuthenticationSession on iOS, Custom Tabs on Android. */
 export interface Browser {
-  openAuthSession(url: string, returnUrl: string): Promise<BrowserResult>;
+  /**
+   * `ephemeral` keeps the session's cookies out of Safari's (iOS `preferEphemeralSession`); Gmail
+   * connect uses it so a flow cookie never outlives its flow (T-926). Custom Tabs have no such switch.
+   */
+  openAuthSession(
+    url: string,
+    returnUrl: string,
+    options?: { readonly ephemeral?: boolean },
+  ): Promise<BrowserResult>;
 }
 
 export interface Crypto {
@@ -76,6 +84,8 @@ export interface SessionPorts {
   readonly log?: (event: string, detail?: string) => void;
   /** Clears server data held in memory (the app-client query cache) on sign-out and wipe. */
   readonly onWipe?: () => void;
+  /** The API answered 426: this build is below the minimum, so the app shows the update page (T-914). */
+  readonly onUpdateRequired?: () => void;
 }
 
 export interface SessionConfig {
@@ -84,6 +94,10 @@ export interface SessionConfig {
   readonly webOrigin: string;
   /** The name the pairing page suggests for this phone. */
   readonly deviceLabel: string;
+  /** What this phone runs; sent once at pairing so the device list can say so (T-931). */
+  readonly platform?: 'ios' | 'android';
+  /** This build's store version, sent on every call so the server can refuse an old build (T-914). */
+  readonly appVersion?: string;
   /** Validate API responses with the contracts' schemas (dev and staging builds). */
   readonly validateResponses?: boolean;
 }

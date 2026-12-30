@@ -77,7 +77,8 @@ export type PreparedAnswer =
   | {
       readonly kind: 'value';
       readonly value: string | readonly string[] | number | boolean;
-      readonly source: 'derived' | 'composed';
+      /** `user_answer`: text the person typed on the needs-you screen (S2, never S3). */
+      readonly source: 'derived' | 'composed' | 'user_answer';
       readonly factIds: readonly string[];
     };
 

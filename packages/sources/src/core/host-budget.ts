@@ -17,7 +17,18 @@
  */
 import { FetchPolicyError } from './net-policy.js';
 import type { Fetcher, FetchRequest, FetchResult } from './fetcher.js';
-import { parseRetryAfter, systemClock, type Clock, type HostLimiter } from './politeness.js';
+import {
+  HostBudgetExhausted,
+  leaveIfLate,
+  parseRetryAfter,
+  systemClock,
+  waitOrLeave,
+  type Clock,
+  type HostLimiter,
+  type WaitOptions,
+} from './politeness.js';
+
+export { HostBudgetExhausted };
 
 /** The subset of the shared KvStore the budget uses (same semantics as `KvStore`). */
 export interface HostBudgetStore {
@@ -38,17 +49,6 @@ export const HOUR_MS = 3_600_000;
 export const MAX_PAUSE_MS = 24 * HOUR_MS;
 /** A start waits for a shared pause at most this long; beyond it the board is deferred. */
 export const DEFAULT_MAX_PAUSE_WAIT_MS = 5 * 60_000;
-
-/** The host is over its hourly cap or paused for long: try again at `retryAtMs`. Not a failure. */
-export class HostBudgetExhausted extends Error {
-  constructor(
-    readonly reason: 'hourly_cap' | 'paused',
-    readonly retryAtMs: number,
-  ) {
-    super(`host budget ${reason}`);
-    this.name = 'HostBudgetExhausted';
-  }
-}
 
 /** The shared store could not be read or written. Nothing is fetched (fail closed). */
 export class HostBudgetUnavailable extends Error {
@@ -112,14 +112,16 @@ export class SharedHostLimiter {
     }
   }
 
-  private async waitForPause(host: string): Promise<void> {
+  private async waitForPause(host: string, opts: WaitOptions): Promise<void> {
     for (;;) {
       const raw = await this.call(() => this.store.get(pauseKey(host)));
       const until = raw === null ? 0 : Number(raw);
       const wait = Number.isFinite(until) ? until - this.clock.now() : 0;
       if (wait <= 0) return;
       if (wait > this.maxPauseWaitMs) throw new HostBudgetExhausted('paused', until);
-      await this.clock.sleep(wait);
+      // T-823: a pause that outlasts the refresh's deadline is a deferral, never a failure.
+      leaveIfLate(until, opts);
+      await waitOrLeave(this.clock.sleep(wait), this.clock, opts.signal);
     }
   }
 
@@ -128,36 +130,44 @@ export class SharedHostLimiter {
     await this.call(() => this.store.get('ready'));
   }
 
-  /** Waits until the shared budget admits one request start for `host`. */
-  async admit(host: string): Promise<void> {
+  /**
+   * Waits until the shared budget admits one request start for `host`. The rate slot is taken
+   * first and the hourly count last, so a caller that leaves while it waits (T-823) spends nothing.
+   */
+  async admit(host: string, opts: WaitOptions = {}): Promise<void> {
     const budget = this.budgetFor(host);
-    await this.waitForPause(host);
-    const now = this.clock.now();
-    const hour = Math.floor(now / HOUR_MS);
-    const used = await this.call(() => this.store.hit(hourKey(host, hour), HOUR_MS));
-    if (used.count > budget.perHour) {
-      throw new HostBudgetExhausted('hourly_cap', (hour + 1) * HOUR_MS);
-    }
+    await this.waitForPause(host, opts);
     for (;;) {
       const t = this.clock.now();
       const window = Math.floor(t / budget.windowMs);
+      const hour = Math.floor(t / HOUR_MS);
       const slot = await this.call(() =>
         this.store.hit(slotKey(host, budget.windowMs, window), budget.windowMs),
       );
       if (slot.count <= budget.perWindow) {
+        const used = await this.call(() => this.store.hit(hourKey(host, hour), HOUR_MS));
+        if (used.count > budget.perHour) {
+          throw new HostBudgetExhausted('hourly_cap', (hour + 1) * HOUR_MS);
+        }
         this.onAdmit(host, used.count, budget.perHour);
         return;
       }
-      await this.clock.sleep((window + 1) * budget.windowMs - t + this.jitterMs());
+      const opens = (window + 1) * budget.windowMs;
+      leaveIfLate(opens, opts);
+      await waitOrLeave(this.clock.sleep(opens - t + this.jitterMs()), this.clock, opts.signal);
     }
   }
 
   /** Runs fn under the local limiter (concurrency, order) and the shared budget. */
-  run<T>(host: string, fn: () => Promise<T>): Promise<T> {
-    return this.local.run(host, async () => {
-      await this.admit(host);
-      return fn();
-    });
+  run<T>(host: string, fn: () => Promise<T>, opts: WaitOptions = {}): Promise<T> {
+    return this.local.run(
+      host,
+      async () => {
+        await this.admit(host, opts);
+        return fn();
+      },
+      opts,
+    );
   }
 
   /**
@@ -198,7 +208,10 @@ export function sharedPoliteFetcher(
     } catch {
       throw new FetchPolicyError('host_not_allowed', 'not a valid absolute URL');
     }
-    const res = await limiter.run(host, () => fetcher(req, signal));
+    const res = await limiter.run(host, () => fetcher(req, signal), {
+      signal,
+      deadlineAtMs: req.deadlineAtMs,
+    });
     if (THROTTLED.has(res.status)) {
       await limiter.backoff(host, parseRetryAfter(res.headers['retry-after'], clock.now()));
     } else if (res.status < 500) {

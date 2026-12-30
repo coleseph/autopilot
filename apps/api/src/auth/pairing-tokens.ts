@@ -6,7 +6,7 @@
  * prefix, code namespace and audit names, so a credential of one kind never works as the other.
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { AppError, type ExtensionTokenPair } from '@autopilot/contracts';
+import { AppError, type ExtensionTokenPair, type MobilePlatform } from '@autopilot/contracts';
 import { keyedHash } from '@autopilot/db';
 import { safeEqual } from './cookies.js';
 import { signJwt, verifyJwt } from './jwt.js';
@@ -137,6 +137,24 @@ async function revokeOnCodeReuse(
   });
 }
 
+/** The install's older pairings, already revoked in the database, stop at once and are audited. */
+async function denyReplaced(
+  s: AuthServices,
+  kind: PairingKind,
+  replaced: readonly string[],
+  who: { userId: string; traceId: string },
+): Promise<void> {
+  for (const old of replaced) {
+    await deny(s, kind, old);
+    await s.audit.record({
+      name: kind.events.replaced,
+      ...who,
+      subjectId: old,
+      outcome: 'ok',
+    });
+  }
+}
+
 /** Step 2 (device): exchange code plus PKCE verifier. The code is single use even when the verifier is wrong. */
 export async function exchangePairingCode(
   s: AuthServices,
@@ -147,6 +165,7 @@ export async function exchangePairingCode(
     traceId: string;
     installationId?: string | undefined;
     deviceKey?: DeviceKey;
+    platform?: MobilePlatform | undefined;
   },
 ): Promise<ExtensionTokenPair> {
   const { traceId } = input;
@@ -161,26 +180,22 @@ export async function exchangePairingCode(
     throw new AppError('invalid_request', 'Pairing failed');
   }
   const refreshToken = newRefreshToken(kind, stored.u);
+  // T-890: signed before anything is written. KMS can fail, and a refused sign-in must leave no
+  // pairing behind and must not have revoked the install's older one.
+  const ids = { pairingId: randomUUID(), familyId: randomUUID() };
+  const signed = await accessToken(s, kind, { userId: stored.u, ...ids });
   // Only here, after the code was taken and the PKCE verifier matched, does the install's older
   // pairing get replaced, inside the same transaction.
-  const { pairingId, familyId, replaced } = await s.pairings.create({
+  const { pairingId, replaced } = await s.pairings.create({
+    ids,
     audience: kind.audience,
-    ...(input.deviceKey ? { deviceKey: input.deviceKey } : {}),
+    ...(input.deviceKey ? { deviceKey: input.deviceKey, platform: input.platform } : {}),
     userId: stored.u,
     deviceLabel: stored.d,
     installationId: input.installationId,
     tokenHash: hashRefresh(s, refreshToken),
   });
-  for (const old of replaced) {
-    await deny(s, kind, old);
-    await s.audit.record({
-      name: kind.events.replaced,
-      userId: stored.u,
-      traceId,
-      subjectId: old,
-      outcome: 'ok',
-    });
-  }
+  await denyReplaced(s, kind, replaced, { userId: stored.u, traceId });
   // Remember which pairing this code made, so a replay (the code leaked) revokes it (T-408).
   await s.kv.set(
     `used:${kind.codeNamespace}:${codeHash}`,
@@ -195,7 +210,7 @@ export async function exchangePairingCode(
     outcome: 'ok',
   });
   return {
-    accessToken: await accessToken(s, kind, { userId: stored.u, pairingId, familyId }),
+    accessToken: signed,
     refreshToken,
     expiresIn: kind.accessTtlS,
   };
@@ -253,6 +268,11 @@ export async function rotatePairingRefresh(
     return unauthenticated();
   };
   if ((await beforeRotate?.({ userId, presentedHash })) === 'unknown') return invalid();
+  // T-890: signed before the rotation is written. If KMS failed after it, the client would still hold
+  // the old refresh token, and its next try would look like a stolen one and revoke the device.
+  const held = await s.pairings.refreshRef({ audience: kind.audience, userId, presentedHash });
+  if (held === null) return invalid();
+  const signed = await accessToken(s, kind, { userId, ...held });
   const next = newRefreshToken(kind, userId);
   const floor = (await s.floors?.())?.pairings ?? null;
   const result = await s.pairings.rotate({
@@ -278,7 +298,7 @@ export async function rotatePairingRefresh(
   }
   await s.audit.record(refreshedEvent(kind, result, userId, traceId));
   return {
-    accessToken: await accessToken(s, kind, result),
+    accessToken: signed,
     refreshToken: next,
     expiresIn: kind.accessTtlS,
   };

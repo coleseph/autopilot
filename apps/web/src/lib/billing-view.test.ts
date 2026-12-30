@@ -18,6 +18,7 @@ const view = (over: object = {}) => ({
     periodEnd: '2027-01-19T00:00:00.000Z',
     cancelAtPeriodEnd: false,
   },
+  purchaseLinks: { ios: true, android: true },
   ...over,
 });
 

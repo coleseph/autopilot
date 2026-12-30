@@ -1,0 +1,5 @@
+{
+  "feature": "Connect Gmail",
+  "screen": "apps/mobile/src/inbox/connect-flow.ts",
+  "test": "apps/mobile/src/inbox/connect-flow.test.ts"
+}

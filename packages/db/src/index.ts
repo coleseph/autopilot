@@ -2,6 +2,8 @@
 export * from './auth-repo.js';
 export {
   createDataAccess,
+  createEmployerDataAccess,
+  type EmployerDataAccess,
   type DataAccessOptions,
   createOpsDataAccess,
   type DataAccess,
@@ -125,7 +127,15 @@ export {
   type OpsTxRequest,
   type SystemTxRequest,
   type Tx,
+  withEmployerTx,
+  withVerifierTx,
+  NotOrgMemberError,
+  type EmployerScope,
+  employerSignIn,
+  type EmployerSignInInput,
 } from './tx.js';
+export * from './employer.js';
+export * from './employer-verifier.js';
 export {
   applyTransition,
   ApplicationNotFoundError,
@@ -159,16 +169,28 @@ export {
   type OutboxLease,
   type OutboxMessage,
 } from './outbox.js';
-export { OUTBOX_CHANNEL, type ListenOptions, type OutboxListener } from './outbox-listen.js';
+export {
+  CRAWL_CHANNEL,
+  OUTBOX_CHANNEL,
+  type ListenOptions,
+  type OutboxListener,
+} from './outbox-listen.js';
+export {
+  laneBacklog,
+  mostPausedHost,
+  nextDueAt,
+  notifyCrawlDue,
+  type LaneBacklog,
+  type PausedHost,
+} from './crawl-lanes.js';
 export {
   BOARD_BACKOFF_MAX_SECONDS,
   BOARD_REFRESH_SECONDS,
-  claimDueBoards,
   DETAIL_SWEEP_BUCKETS,
   ensureJobSources,
+  holdHost,
   loadListingHashes,
   markPostingsSeen,
-  recordBoardCheck,
   upsertDiscoveredJobs,
   type BoardCadence,
   type BoardCheck,
@@ -177,6 +199,28 @@ export {
   type JobSourceDef,
   type SeenPosting,
 } from './discovery.js';
+export {
+  countActiveCompanyPages,
+  countPendingCompanyPages,
+  lockCompanyPages,
+  decideCompanyPage,
+  insertCompanyPage,
+  listCompanyPages,
+  claimCompanyPages,
+  type CompanyPageRow,
+} from './company-pages.js';
+export {
+  claimLeasedBoards,
+  fenceBoard,
+  LeaseLost,
+  recordLeasedBoardCheck,
+  releaseBoardLease,
+  renewBoardLease,
+  withBoardLease,
+  type BoardLease,
+  type LeasedBoard,
+  type LeasedClaim,
+} from './crawl-lease.js';
 export * from './retention.js';
 export {
   boardHealthCounts,
@@ -186,6 +230,7 @@ export {
   RETIRE_AFTER_ERRORS,
   RETIRE_AFTER_GONE,
   upsertBoards,
+  ensureFeedBoards,
   type BoardUpsert,
   type ProbeOutcome,
 } from './registry.js';
@@ -213,7 +258,12 @@ export {
 } from './gmail.js';
 export * from './experience.js';
 export * from './dedupe.js';
+export * from './job-roles.js';
+export * from './job-roles-backfill.js';
+export * from './job-search.js';
 export * from './job-closure.js';
+export * from './pay.js';
+export * from './posting-quarantine.js';
 export * from './match-fanout.js';
 export * from './audit-export.js';
 export * from './ops-snapshot.js';
@@ -242,10 +292,25 @@ export * from './interview-items.js';
 export * from './prep-packs.js';
 export * from './story-bank.js';
 export * from './queue.js';
+export {
+  loadShelf,
+  setMatchSaved,
+  unskipMatch,
+  UNSKIP_DAYS,
+  type PostingFacts,
+  type ShelfKind,
+  type ShelfRow,
+} from './queue-shelf.js';
+export * from './role.js';
 export * from './billing.js';
 export * from './email-fingerprints.js';
 export * from './account-flags.js';
+export * from './terms-confirmations.js';
+export * from './terms-watch.js';
 export * from './ai-consent.js';
+export * from './send-approval.js';
+export * from './question-answers.js';
+export * from './send-facts.js';
 export * from './audio-sweep.js';
 export * from './files-sweep.js';
 export * from './system-checks.js';
@@ -256,6 +321,8 @@ export * from './outreach-crawls.js';
 export * from './agent-run-request.js';
 export * from './application-list.js';
 export * from './switches.js';
+export * from './send-routes.js';
+export * from './route-health.js';
 export * from './not-before.js';
 export * from './llm-budget.js';
 export {

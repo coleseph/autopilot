@@ -31,12 +31,17 @@ async function lint(code: string, filePath: string): Promise<string[]> {
 const SCREEN = 'apps/mobile/src/app/planted.tsx';
 const SELF_ID = 'apps/mobile/src/app/(app)/self-id/planted.tsx';
 const ANSWERS = 'apps/mobile/src/app/(app)/answers/planted.tsx';
+const ANSWERS_SCREENS = 'apps/mobile/src/answers/planted.tsx';
+const ANSWERS_ROUTE = 'apps/mobile/src/app/(tabs)/more/answers/planted.tsx';
+const OVERRIDE_ROW = 'apps/mobile/src/profiles/override-row.tsx';
+const OVERRIDE_ROUTE = 'apps/mobile/src/app/(tabs)/more/profiles/[profileId]/answers.tsx';
 const SECURITY = 'apps/mobile/src/security/planted.ts';
 
 const GUARDED = [
   "import * as S from 'expo-secure-store';",
   "import * as C from 'expo-clipboard';",
   "import { File } from 'expo-file-system';",
+  "import * as D from 'expo-document-picker';",
   "import * as Q from 'expo-sqlite';",
   "import A from '@react-native-async-storage/async-storage';",
   "import { MMKV } from 'react-native-mmkv';",
@@ -64,6 +69,7 @@ describe('T-911 section 5: phone storage and clipboard lint rule', () => {
     "export const c = import('expo-clipboard');",
     "export const a = import('@react-native-async-storage/async-storage');",
     "export const f = require('expo-file-system');",
+    "export const d = import('expo-document-picker');",
     "export const k = require('../../modules/device-key');",
     "export const n = require('expo-file-system/next');",
   ])('refuses the dynamic form %s in a screen', async (code) => {
@@ -86,7 +92,14 @@ describe('T-911 section 5: phone storage and clipboard lint rule', () => {
 
   it('refuses a bare TextInput on the self-ID and answers screens only', async () => {
     const code = "import { TextInput } from 'react-native';\nexport const used = [TextInput];\n";
-    for (const file of [SELF_ID, ANSWERS]) {
+    for (const file of [
+      SELF_ID,
+      ANSWERS,
+      ANSWERS_SCREENS,
+      ANSWERS_ROUTE,
+      OVERRIDE_ROW,
+      OVERRIDE_ROUTE,
+    ]) {
       expect((await lint(code, file)).some((m) => m.startsWith('no-restricted-imports'))).toBe(
         true,
       );

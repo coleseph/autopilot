@@ -60,3 +60,11 @@ export const STEP_UP_ACTIONS = ['revoke_others'] as const;
 export type StepUpAction = (typeof STEP_UP_ACTIONS)[number];
 export const asStepUpAction = (v: string | undefined): StepUpAction | undefined =>
   STEP_UP_ACTIONS.find((a) => a === v);
+
+/** What a paired device is, in words: a phone says its platform when its build sent one (T-931). */
+export function deviceKindLabel(d: Pick<DeviceSummary, 'kind' | 'platform'>): string {
+  if (d.kind === 'extension') return 'Browser extension';
+  if (d.platform === 'ios') return 'iPhone';
+  if (d.platform === 'android') return 'Android phone';
+  return 'Phone';
+}

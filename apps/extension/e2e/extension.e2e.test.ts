@@ -11,6 +11,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { greenhouse } from '@autopilot/ats-adapters';
+import { currentSendApprovalText } from '@autopilot/contracts';
 import type { FillPlan, FormSchema } from '@autopilot/ats-core';
 import { startFixtureServer, type FixtureServer } from '@autopilot/fixtures-ats';
 import { chromium, type BrowserContext, type Worker } from 'playwright';
@@ -106,7 +107,11 @@ let extDir = '';
 let profileDir = '';
 let plan: FillPlan;
 const hits: Hit[] = [];
+/** The fake API's send approval (T-955 part 3): the extension may read it and stop it. */
+let sendingOn = true;
 let filesOrigin = '';
+/** Holds the resume download, so a test can act while the fill is still running. */
+let fileDelayMs = 0;
 let embedder: Server;
 let embedOrigin = '';
 let embedRaw = '';
@@ -136,11 +141,13 @@ beforeAll(async () => {
   const f = await listen((req, _body, res) => {
     hits.push({ method: req.method ?? '', path: req.url ?? '', auth: undefined, body: null });
     if (req.url?.startsWith(`/resume/${FILE_ID}`) === true) {
-      res.writeHead(200, {
-        'content-type': 'application/pdf',
-        'content-length': String(RESUME.length),
-      });
-      res.end(Buffer.from(RESUME));
+      setTimeout(() => {
+        res.writeHead(200, {
+          'content-type': 'application/pdf',
+          'content-length': String(RESUME.length),
+        });
+        res.end(Buffer.from(RESUME));
+      }, fileDelayMs);
       return;
     }
     res.writeHead(404).end();
@@ -158,6 +165,33 @@ beforeAll(async () => {
     };
     if (req.headers.authorization !== `Bearer ${ACCESS}`) {
       json(401, { error: { code: 'unauthenticated', message: 'no', traceId: 't' } });
+      return;
+    }
+    if (path === '/v1/send-approval' && req.method === 'GET') {
+      json(200, {
+        version: 1,
+        text: currentSendApprovalText(),
+        approval: {
+          status: sendingOn ? 'active' : 'withdrawn',
+          textVersion: 1,
+          scope: {
+            profileIds: [READY_OK],
+            dailyLimit: 5,
+            minFit: 50,
+            excludedCompanyIds: [],
+            answerGroups: ['contact'],
+          },
+          grantedAt: '2026-12-25T10:00:00.000Z',
+          changedAt: '2026-12-25T10:00:00.000Z',
+          withdrawnAt: sendingOn ? null : '2026-12-26T10:00:00.000Z',
+        },
+        ask: false,
+      });
+      return;
+    }
+    if (path.startsWith('/v1/send-approval') && req.method === 'DELETE') {
+      sendingOn = false;
+      json(200, { withdrawnAt: '2026-12-26T10:00:00.000Z', alreadySending: 0 });
       return;
     }
     if (path === '/v1/applications/ready') {
@@ -299,6 +333,7 @@ afterEach(async () => {
 
 beforeEach(() => {
   hits.length = 0;
+  fileDelayMs = 0;
   fixtures.store.clear();
 });
 
@@ -370,6 +405,9 @@ describe('unpacked extension on the fixtures (T-408)', () => {
     await page.waitForFunction(
       () => document.querySelector<HTMLInputElement>('input[name="email"]')?.value,
     );
+    // The fill is done once its overlay is drawn: the resume is attached last, after its download
+    // (the system journey's step 6 waits for the same marker).
+    await page.locator('#autopilot-fill-overlay').waitFor({ state: 'attached' });
     // The plan was asked for this page, with the bearer token, and the file through the API.
     const [session] = hitsOf(/fill-session/);
     expect(session?.body).toEqual({ url });
@@ -400,6 +438,33 @@ describe('unpacked extension on the fixtures (T-408)', () => {
     expect(sub?.outcome).toBe('accepted');
     expect(sub?.values.first_name).toBe('Ada');
     expect(sub?.files.resume?.size).toBe(RESUME.length);
+    await page.close();
+  });
+});
+
+describe('a submit while the fill is still running (T-814: system journey step 6 flake)', () => {
+  it('reports the user’s submit made before the fill finished', async () => {
+    await setAutoFill(true);
+    // The resume download is held, so the text fields are filled while the fill is still running.
+    fileDelayMs = 3000;
+    const page = await ctx.newPage();
+    await page.goto(fixtures.applyUrl('greenhouse', 'minimal'));
+    await page.waitForFunction(
+      () => document.querySelector<HTMLInputElement>('input[name="email"]')?.value,
+    );
+    expect(hitsOf(/outcome/)).toEqual([]);
+    // The overlay comes only when the whole plan has run: the system journey waits for it.
+    expect(await page.locator('#autopilot-fill-overlay').count()).toBe(0);
+    // The user attaches a resume of their own and submits before the extension's download is in.
+    await page.locator('input[type="file"][name="resume"]').setInputFiles({
+      name: 'mine.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(RESUME),
+    });
+    await page.locator('form button[type="submit"], form input[type="submit"]').first().click();
+    await waitFor(() => hitsOf(/outcome/).length > 0, 'outcome');
+    expect(hitsOf(/outcome/)[0]?.body).toMatchObject({ outcome: 'submitted' });
+    expect(fixtures.store.list({ variantId: 'minimal' })[0]?.outcome).toBe('accepted');
     await page.close();
   });
 });
@@ -562,6 +627,20 @@ describe('ready to submit on this computer (T-732 part 3)', () => {
     expect(ctx.pages().length).toBe(before);
   });
 
+  it('the side panel reads the sending status and stops it, and never calls anything that turns it on (T-955 part 3)', async () => {
+    sendingOn = true;
+    expect(await panelSend({ type: 'panel.sending' })).toEqual({ sending: 'on' });
+    expect(await panelSend({ type: 'panel.stopSending' })).toEqual({
+      stopped: true,
+      alreadySending: 0,
+    });
+    expect(await panelSend({ type: 'panel.sending' })).toEqual({ sending: 'off' });
+    const sent = hitsOf(/\/v1\/send-approval/);
+    expect(sent.map((h) => h.method)).toEqual(['GET', 'DELETE', 'GET']);
+    expect(sent.every((h) => h.auth === `Bearer ${ACCESS}`)).toBe(true);
+    sendingOn = true;
+  });
+
   it('the side panel shows the ready list first, as text', async () => {
     // A real side panel cannot be opened headlessly, and the background refuses panel messages
     // from a tab. So the built panel page and bundle run in a plain page whose chrome.runtime
@@ -611,6 +690,17 @@ describe('ready to submit on this computer (T-732 part 3)', () => {
     expect(await items.nth(1).locator('b').count()).toBe(0);
     expect(await items.nth(1).innerText()).toContain('Open this one from the web app.');
     expect(await items.nth(1).getByRole('button').count()).toBe(0);
+    // The sending line and its one Stop button (T-955 part 3): on, then off after the click.
+    await expect
+      .poll(() => panel.locator('#sending-status').innerText())
+      .toBe('Automatic sending is on.');
+    await panel.getByRole('button', { name: 'Stop automatic sending' }).click();
+    await expect
+      .poll(() => panel.locator('#sending-status').innerText())
+      .toBe('Automatic sending is off. You review every application.');
+    expect(await panel.getByRole('button', { name: 'Stop automatic sending' }).isHidden()).toBe(
+      true,
+    );
     // The list comes before the current-page actions.
     const first = await panel.evaluate(() => {
       const ready = document.getElementById('ready');

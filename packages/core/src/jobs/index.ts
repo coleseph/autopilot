@@ -7,3 +7,5 @@ export * from './locations.js';
 export * from './seniority.js';
 export * from './title.js';
 export * from './normalize.js';
+export * from './scam.js';
+export * from './sponsorship.js';

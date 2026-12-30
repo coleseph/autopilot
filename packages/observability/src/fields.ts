@@ -44,6 +44,7 @@ export const SAFE_KEYS = [
   'forecastMicros',
   // CO-17: auto.launch_refused. vendor is an AutoVendor or 'none'; hostHash is 16 hex characters
   // of SHA-256 over the normalized host (never the host itself).
+  // T-822: on crawl.board.shape_failed and crawl.postings.*, vendor is the hiring system's key.
   'vendor',
   'hostHash',
   // CO-24: email.reuse, a pair of kinds and a count bucket.

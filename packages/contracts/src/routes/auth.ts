@@ -1,15 +1,16 @@
 import { z } from 'zod';
 import {
   DevicePublicJwk,
+  MobilePlatform,
   DeviceSummary,
   ExtensionTokenPair,
   SessionSummary,
   StepUpMethod,
 } from '../auth';
 import { Id, strict } from '../common';
-import { defineContract, withMobile, type Audience } from '../route';
+import { defineContract, withMobile, type CandidateAudience } from '../route';
 
-const WEB = ['web'] as Audience[];
+const WEB = ['web'] as CandidateAudience[];
 // Every signed-in auth route is `externalIo`: its handler calls the identity provider and writes
 // through the auth stores, which open their own transactions. Run inside the route's user
 // transaction they nested and failed (TenantScopeError; T-728 found it at step-up verify).
@@ -21,7 +22,7 @@ const ok = z.object({ ok: z.literal(true) });
  * The WorkOS SDK builds it from its default host; apps/api/test/auth/asvs-auth.test.ts pins that the
  * real provider still produces it. A custom AuthKit domain is a reviewed change here, never config.
  */
-export const WORKOS_AUTHORIZE_URL = 'https://api.workos.com/user_management/authorize';
+export { WORKOS_AUTHORIZE_URL } from '../workos';
 
 export const authSignIn = defineContract({
   id: 'auth.sign_in',
@@ -74,6 +75,16 @@ export const authMe = defineContract({
       version: z.number().int().min(1),
     }),
     aiAllowed: z.boolean(),
+    /**
+     * The send approval (T-955 D4): `ask` is true when the person has not decided at the current text
+     * version, so web and the app ask once after a version bump. Optional for older servers and fakes.
+     */
+    sendApproval: z
+      .object({
+        ask: z.boolean(),
+        status: z.enum(['none', 'active', 'withdrawn', 'outdated']),
+      })
+      .optional(),
   }),
   auth: { kind: 'authenticated', audiences: ['web', 'extension', 'mobile'] },
   // externalIo (T-103, #493): the auth stores open their own transactions, so no route transaction
@@ -238,6 +249,8 @@ export const authMobileToken = defineContract({
     /** Random id of this app install; a re-pair from it replaces the old pairing. */
     installationId: z.uuid(),
     devicePublicJwk: DevicePublicJwk,
+    /** What this phone runs, for the device list (T-931). Optional so an older build still pairs. */
+    platform: MobilePlatform.optional(),
   }),
   response: ExtensionTokenPair,
   auth: { kind: 'public' },
@@ -255,7 +268,7 @@ export const authMobileRefresh = defineContract({
   rateLimit: 'auth',
 });
 
-const MOBILE = ['mobile'] as Audience[];
+const MOBILE = ['mobile'] as CandidateAudience[];
 
 /**
  * Mobile step-up, step 1 (T-901 section 2.1): the app asks for a single-use ticket bound to its

@@ -18,6 +18,7 @@ import {
   type HostPolicy,
   systemClock,
 } from './politeness.js';
+import { aggregatorSite } from './resolver.js';
 import { RobotsCache } from './robots.js';
 import { nodeHttpsTransport, type Transport } from './transport.js';
 
@@ -59,7 +60,8 @@ export function createDiscoveryRuntime(options: DiscoveryRuntimeOptions): Discov
     userAgent: options.userAgent,
     ...(options.resolve === undefined ? {} : { resolve: options.resolve }),
     ...(options.limits === undefined ? {} : { limits: options.limits }),
-    ...(options.allowHost === undefined ? {} : { allowHost: options.allowHost }),
+    // T-951: checked on every hop, so a redirect cannot lead a crawl to a site we never fetch.
+    allowHost: (host) => aggregatorSite(host) === undefined && (options.allowHost?.(host) ?? true),
   });
   const limiter = new HostLimiter(options.hostPolicy, clock, options.hostOverrides);
   // The budget reads robots' cached Crawl-delay; robots is set below, after the fetcher exists.

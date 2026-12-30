@@ -86,9 +86,13 @@ describe('worker composition (T-701 AC 2)', () => {
       'discovery.enrich',
       'discovery.scam_score',
       'intents.seed_catalog',
+      'job_search.reconcile',
       'match.fanout',
       'notify.ses_events',
       'ops.metrics_snapshot',
+      'send.route_health',
+      'terms.watch',
+      'titles.seed_catalog',
     ]);
     expect(privacy.jobs.sort()).toEqual([
       'privacy.ai_optout_check',
@@ -124,7 +128,6 @@ describe('worker composition (T-701 AC 2)', () => {
     expect(general.composed.fallbacks).toEqual([]);
     expect(privacy.composed.fallbacks).toEqual([]);
     expect([...general.composed.disabled].sort()).toEqual([
-      'discovery.crawl',
       'discovery.enrich_batch',
       'discovery.registry_health',
     ]);

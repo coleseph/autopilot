@@ -74,6 +74,8 @@ export const autoAttemptBundle = defineContract({
 export const AUTO_INTENT_REFUSALS = [
   'kill_switch',
   'lane_not_auto',
+  /** T-955: no send approval covers this send (none, withdrawn, outdated text, or outside its scope). */
+  'approval_not_covered',
   'not_ready',
   'unavailable',
 ] as const;

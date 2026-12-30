@@ -131,10 +131,24 @@ export const BootSchema = ConfigSchema.extend({
   AUTH_CONTEXT_KEY: secret(32),
   AUTH_REFRESH_PEPPER: secret(32),
   AUTH_COUNTER_KEY: secret(32),
-  /** PKCS#8 PEM of the ES256 key that signs extension tokens. Dev without it: ephemeral key. */
+  /**
+   * PKCS#8 PEM of the ES256 key that signs device tokens, refused in prod and beside a KMS key.
+   * Dev without it: ephemeral key.
+   */
   AUTH_SIGNING_KEY_PEM: optional(z.string().includes('PRIVATE KEY')),
-  /** Prod: the KMS asymmetric key (ECC_NIST_P256) that signs extension tokens. */
+  /** The KMS asymmetric key (ECC_NIST_P256) that signs device tokens (T-890). Required in prod. */
   AUTH_SIGNING_KMS_KEY_ID: optional(z.string().min(1)),
+  /**
+   * Other KMS keys whose tokens are accepted, comma-separated: the next key before a rotation and
+   * the last one after it (docs/runbooks/api-process.md).
+   */
+  AUTH_SIGNING_KMS_PUBLISHED_KEY_IDS: optional(
+    z
+      .string()
+      .transform((v) => v.split(',').map((id) => id.trim()))
+      .pipe(z.array(z.string().min(1)).min(1).max(3)),
+  ),
+  /** The key id of the PEM or ephemeral key. A KMS key's id is its own thumbprint. */
   AUTH_SIGNING_KID: z
     .string()
     .regex(/^[A-Za-z0-9._-]{1,64}$/)
@@ -181,6 +195,12 @@ export const BootSchema = ConfigSchema.extend({
   // Stripe group (T-508).
   STRIPE_SECRET_KEY: optional(z.string().regex(/^(rk|sk)_(test|live)_[A-Za-z0-9]{16,}$/)),
   STRIPE_WEBHOOK_SECRETS: optional(WebhookSecrets),
+  /**
+   * T-933: the Stripe Customer Portal configuration the app uses (payment methods, invoices and cancel on,
+   * plan switching off, so the portal sells nothing). Not a secret. Unset: the app's portal answers 503
+   * rather than fall back to the web configuration.
+   */
+  STRIPE_PORTAL_CONFIG_MOBILE: optional(z.string().regex(/^bpc_[A-Za-z0-9]{8,}$/)),
 
   /** Platform contact keys K_contact (T-604). Dev/test without it: an ephemeral key. */
   CONTACT_KEYS: optional(ContactKeys),
@@ -222,14 +242,13 @@ export const GROUPS = {
 } as const satisfies Record<string, readonly Key[]>;
 export type Group = keyof typeof GROUPS;
 
-/** Variables staging and prod cannot run without (beyond the always-required ones). Prod is
- * further refused until the shared KV store (T-709) and the KMS token signer exist. */
+/** Variables staging and prod cannot run without (beyond the always-required ones), the shared
+ * KV store (T-709) among them. The token signer is checked on its own (signerIssues). */
 export const REQUIRED_OUTSIDE_DEV: readonly Key[] = [
   'AWS_REGION',
   'KMS_DATA_KEY_ID',
   ...GROUPS.workos,
   ...GROUPS.storage,
-  'AUTH_SIGNING_KEY_PEM',
   'CONTACT_KEYS',
   'NOTIFY_KEYS',
   'EMAIL_FINGERPRINT_KEYS',
@@ -266,10 +285,7 @@ function kvIssues(cfg: BootConfig, has: (k: Key) => boolean): Issue[] {
 /** What prod must have or must not have, on top of the outside-dev rules. */
 function prodIssues(has: (k: Key) => boolean): Issue[] {
   const issues: Issue[] = [];
-  // Fail closed until the pieces exist (watchdog, T-701): per-task memory for OAuth state,
-  // PKCE and rate limits breaks across tasks and lets limits be bypassed; prod signs tokens
-  // with KMS, never a PEM from the environment.
-  issues.push({ path: 'ENV', message: 'prod needs the shared KV store (T-709)' });
+  // The shared KV store is required by REQUIRED_OUTSIDE_DEV and kvIssues, as in staging.
   if (!has('AUTH_SIGNING_KMS_KEY_ID'))
     issues.push({ path: 'AUTH_SIGNING_KMS_KEY_ID', message: 'is required in prod' });
   if (!has('MOBILE_REDIRECT_URIS'))
@@ -281,6 +297,28 @@ function prodIssues(has: (k: Key) => boolean): Issue[] {
     issues.push({
       path: 'AUTH_SIGNING_KEY_PEM',
       message: 'is dev, test and staging only; prod signs with KMS',
+    });
+  return issues;
+}
+
+/** Outside dev and test one durable token signer, and never two: which one signs must be plain. */
+function signerIssues(env: Config['ENV'], has: (k: Key) => boolean): Issue[] {
+  const issues: Issue[] = [];
+  const kms = has('AUTH_SIGNING_KMS_KEY_ID');
+  const pem = has('AUTH_SIGNING_KEY_PEM');
+  if (env === 'staging' && !kms && !pem)
+    issues.push({
+      path: 'AUTH_SIGNING_KMS_KEY_ID',
+      message: 'is required outside dev and test (staging may use AUTH_SIGNING_KEY_PEM instead)',
+    });
+  if (env !== 'prod' && kms && pem)
+    issues.push({ path: 'AUTH_SIGNING_KEY_PEM', message: 'cannot be set beside a KMS key' });
+  if (kms && !has('AWS_REGION') && isLocal(env))
+    issues.push({ path: 'AWS_REGION', message: 'is required with AUTH_SIGNING_KMS_KEY_ID' });
+  if (!kms && has('AUTH_SIGNING_KMS_PUBLISHED_KEY_IDS'))
+    issues.push({
+      path: 'AUTH_SIGNING_KMS_KEY_ID',
+      message: 'is required with AUTH_SIGNING_KMS_PUBLISHED_KEY_IDS',
     });
   return issues;
 }
@@ -315,10 +353,10 @@ function crossChecks(raw: RawEnv, cfg: BootConfig): Issue[] {
     issues.push({ path: 'AUTH_DEV_USER_FILE', message: 'needs AUTH_DEV_EMAIL' });
   if (has('DEV_OBJECT_DIR') && !has('FIXTURE_NETWORK_ORIGIN'))
     issues.push({ path: 'FIXTURE_NETWORK_ORIGIN', message: 'is required with DEV_OBJECT_DIR' });
+  issues.push(...signerIssues(cfg.ENV, has));
   if (!isLocal(cfg.ENV)) {
     for (const k of REQUIRED_OUTSIDE_DEV)
-      if (!has(k) && !(k === 'AUTH_SIGNING_KEY_PEM' && cfg.ENV === 'prod'))
-        issues.push({ path: k, message: 'is required outside dev and test' });
+      if (!has(k)) issues.push({ path: k, message: 'is required outside dev and test' });
     if (cfg.ENV === 'prod') issues.push(...prodIssues(has));
     if (cfg.AUTH_PROVIDER !== 'workos')
       issues.push({ path: 'AUTH_PROVIDER', message: 'must be workos outside dev and test' });

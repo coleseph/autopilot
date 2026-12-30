@@ -101,4 +101,21 @@ describe('dependency-cruiser boundary rules', () => {
   it('fails when the extension reaches the submit step or server packages (T-408)', () => {
     expect(cruise('bad').out).toContain('extension-never-submits');
   });
+
+  it('fails when the employer app imports candidate contracts or client code (T-965 D11)', () => {
+    const r = cruise('bad');
+    expect(r.out).toContain('employer-app-imports-only-employer-contracts');
+    expect(r.out).toContain('apps/employer/src/e.ts');
+    expect(r.out).toContain('allowed-imports-apps-employer');
+  });
+
+  it('fails when an employer API handler imports a candidate service, and allows the shared plumbing (T-965 D11)', () => {
+    const r = cruise('bad');
+    expect(r.out).toContain('employer-api-imports-only-employer-surfaces');
+    expect(r.out).toContain('apps/api/src/applications/service.ts');
+    expect(r.out).not.toContain(
+      'handler.ts → tools/boundaries/fixtures/bad/apps/api/src/auth/cookies.ts',
+    );
+    expect(cruise('good').status).toBe(0);
+  });
 });

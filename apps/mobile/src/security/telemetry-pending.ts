@@ -5,7 +5,8 @@
  * covers S1 to S3. It lives in the cache directory, which is not backed up (iOS) and Android
  * backups are off (T-911 R8).
  * - one record, overwritten, at most 4 KB, written only after it parses with the contract;
- * - read once: taking it deletes it, whether or not it parses, so a bad file never loops.
+ * - read once: taking it deletes it, whether or not it parses, so a bad file never loops; a file
+ *   that cannot be read at all (the phone is locked) is left for the next launch.
  */
 import { File, Paths } from 'expo-file-system';
 import { AppCrashEvent } from '@autopilot/contracts';
@@ -40,7 +41,9 @@ export function takePendingCrash(file: () => File = pendingFile): Crash | null {
   try {
     text = f.textSync();
   } catch {
-    text = '';
+    // Unreadable, not damaged: under iOS data protection a background launch while the phone is
+    // locked cannot read the file (T-911 R1a f). Keep it for the next launch.
+    return null;
   }
   try {
     f.delete();

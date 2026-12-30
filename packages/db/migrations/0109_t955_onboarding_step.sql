@@ -1,0 +1,3 @@
+-- T-955 part 3: the onboarding step "How should we send applications?" (design section 7). Expand only: the step list check gains one value, so old code still passes it.
+ALTER TABLE "onboarding_steps" DROP CONSTRAINT "onboarding_steps_step_ck";--> statement-breakpoint
+ALTER TABLE "onboarding_steps" ADD CONSTRAINT "onboarding_steps_step_ck" CHECK ("onboarding_steps"."step" in ('titles', 'profile', 'resume', 'fact_review', 'standard_questions', 'title_pack', 'targets', 'autonomy', 'send_approval', 'inbox', 'extension', 'first_results'));

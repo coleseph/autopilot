@@ -29,10 +29,9 @@ describe('crawl store composition (T-703 part 2b)', () => {
     try {
       const wiring = composed.build('general');
       const jobs = Object.keys(roleJobs('general', workerScheduledJobs(wiring)));
-      expect(jobs).toEqual(
-        expect.arrayContaining(['discovery.crawl', 'discovery.registry_health']),
-      );
-      expect(composed.disabled).not.toContain('discovery.crawl');
+      expect(jobs).toEqual(expect.arrayContaining(['discovery.registry_health']));
+      expect(jobs).not.toContain('discovery.crawl');
+      expect(composed.disabled).not.toContain('discovery.registry_health');
       expect(composed.fallbacks).toContain('local-crawl-store');
       // The runtime carries the shared budget, so N tasks share one per-host limit.
       expect(wiring.discovery?.runtime.shared).toBeDefined();

@@ -40,6 +40,7 @@ export const arbeitnowConnector: SourceConnector = {
   },
   async list(_board, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
     const postings: ListResult['postings'][number][] = [];
+    let complete = false;
     for (let page = 1; page <= MAX_PAGES; page += 1) {
       const res = await client.fetch(
         { url: `https://www.arbeitnow.com/api/job-board-api?page=${String(page)}` },
@@ -47,9 +48,12 @@ export const arbeitnowConnector: SourceConnector = {
       );
       const parsed = Page.parse(JSON.parse(res.body.toString('utf8')));
       for (const j of parsed.data) postings.push({ externalId: j.slug, url: j.url, payload: j });
-      if (parsed.links?.next == null) break;
+      if (parsed.links?.next == null) {
+        complete = true;
+        break;
+      }
     }
-    return { notModified: false, postings };
+    return complete ? { notModified: false, postings } : { notModified: false, postings, complete };
   },
   normalize(posting) {
     const j = Job.parse(posting.payload);

@@ -136,7 +136,15 @@ export class PlatformStack extends Stack {
     );
     const gmailSg = this.compute.securityGroups.gmailWorkers;
     if (gmailSg !== undefined) this.database.allowFrom(gmailSg, 'Postgres from gmail workers');
+    this.database.allowFrom(
+      this.compute.securityGroups.crawlWorkers,
+      'Postgres from crawl workers',
+    );
     this.database.allowFrom(this.compute.securityGroups.admin, 'Postgres from the admin console');
+    // T-965 part 5: the employer API connects as the employer login; the employer web never does.
+    const employerApiSg = this.compute.securityGroups.employerApi;
+    if (employerApiSg !== undefined)
+      this.database.allowFrom(employerApiSg, 'Postgres from the employer API');
     this.database.allowFrom(this.compute.migrate.securityGroup, 'Postgres from the migrate task');
     // Only the services that use the database get a route to it: never web or the scanner.
     const { securityGroups: sgs } = this.compute;
@@ -145,6 +153,7 @@ export class PlatformStack extends Stack {
       sgs.workers,
       sgs.privacyWorkers,
       ...(sgs.gmailWorkers === undefined ? [] : [sgs.gmailWorkers]),
+      sgs.crawlWorkers,
       sgs.admin,
       this.compute.migrate.securityGroup,
     ]) {
@@ -170,6 +179,15 @@ export class PlatformStack extends Stack {
     cache.grantConnect(this.compute.taskRoles.api, 'api');
     cache.allowFrom(this.compute.securityGroups.workers, 'Valkey from worker tasks (crawl budget)');
     cache.grantConnect(this.compute.taskRoles.workers, 'workers');
+    // T-950: the crawl fleet takes the same cache user (`crawl:` keys), so every lane of every task
+    // spends one budget per host. It has no other cache access.
+    cache.allowFrom(this.compute.securityGroups.crawlWorkers, 'Valkey from crawl tasks (budget)');
+    cache.grantConnect(this.compute.taskRoles.crawlWorkers, 'workers');
+    const employerApiRole = this.compute.taskRoles.employerApi;
+    if (employerApiSg !== undefined && employerApiRole !== undefined) {
+      cache.allowFrom(employerApiSg, 'Valkey from the employer API (emp: keys only)');
+      cache.grantConnect(employerApiRole, 'employer');
+    }
 
     const resumeSandbox = (this.resumeSandbox = new ResumeSandbox(this, 'ResumeSandbox', {
       config,
@@ -246,6 +264,9 @@ export class PlatformStack extends Stack {
     });
     this.edge.allowTo(this.compute.securityGroups.api, 8080, 'ALB to API');
     this.edge.allowTo(this.compute.securityGroups.web, 3000, 'ALB to web');
+    // T-965 part 5: the employer web is public; the employer API is reached only from it.
+    const employerWebSg = this.compute.securityGroups.employerWeb;
+    if (employerWebSg !== undefined) this.edge.allowTo(employerWebSg, 3100, 'ALB to employer web');
     this.wireServiceNetwork();
 
     new BudgetAlarms(this, 'Budget', { config, key: this.keys.telemetry });
@@ -265,6 +286,7 @@ export class PlatformStack extends Stack {
           ? []
           : [this.compute.logGroups.gmailWorkers]),
       ],
+      crawlLogGroups: [this.compute.logGroups.crawlWorkers],
       loadBalancer: this.edge.loadBalancer,
     });
     this.alarmTopic = observability.topic;
@@ -374,6 +396,13 @@ export class PlatformStack extends Stack {
     // open 3310. The API no longer scans anything and has no route to the scanner.
     workers.addEgressRule(scanner, ec2.Port.tcp(3310), 'workers to clamd');
     scanner.addIngressRule(workers, ec2.Port.tcp(3310), 'clamd from workers');
+    // T-965 part 5: employer web -> employer API (employer-api.autopilot.internal:8090), and nothing
+    // else: no candidate service may call the employer API, and the employer web cannot reach the API.
+    const { employerApi, employerWeb } = this.compute.securityGroups;
+    if (employerApi !== undefined && employerWeb !== undefined) {
+      employerWeb.addEgressRule(employerApi, ec2.Port.tcp(8090), 'Employer web to employer API');
+      employerApi.addIngressRule(employerWeb, ec2.Port.tcp(8090), 'Employer API from employer web');
+    }
   }
 
   /**

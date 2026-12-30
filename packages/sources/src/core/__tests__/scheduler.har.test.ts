@@ -95,7 +95,8 @@ describe('discovery tick against recorded HTTP', () => {
     expect(rt.transport.requests[0]?.headers['if-none-match']).toBe('"rev-1"');
   });
 
-  it('a connector producing an invalid job fails the board, stores nothing and leaks no content', async () => {
+  // T-822: one posting that cannot be stored is set aside; it no longer fails its board (F-47).
+  it('a connector producing one invalid job sets it aside, stores nothing and leaks no content', async () => {
     const rt = runtime();
     const store = memoryStore([board('broken')]);
     const sink = memorySink();
@@ -106,7 +107,9 @@ describe('discovery tick against recorded HTTP', () => {
       ...rt,
     });
     expect(sink.jobs).toHaveLength(0);
-    expect(store.outcomes.get('broken')).toEqual({ status: 'failed', error: 'ZodError' });
+    const outcome = store.outcomes.get('broken');
+    expect(outcome).toMatchObject({ status: 'ok', jobs: 0, quarantined: 1 });
+    expect(JSON.stringify(outcome)).not.toMatch(/http|title|Engineer/iu);
   });
 
   it('crawl-mode connectors obey robots.txt before fetching', async () => {
@@ -118,9 +121,11 @@ describe('discovery tick against recorded HTTP', () => {
       sink: memorySink(),
       ...rt,
     });
+    // T-950 §D5: a refusal pauses the board (it is not a failure); the page is not the site root.
     expect(store.outcomes.get('acme')).toEqual({
-      status: 'failed',
-      error: 'FetchPolicyError:robots_disallowed',
+      status: 'paused',
+      reason: 'robots_disallowed',
+      hostWide: false,
     });
     expect(rt.transport.requests.map((r) => r.url.pathname)).toEqual(['/robots.txt']);
   });

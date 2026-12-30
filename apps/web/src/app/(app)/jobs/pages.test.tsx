@@ -1,0 +1,173 @@
+/**
+ * T-852: the jobs page over a stubbed API: the card's facts and actions, the saved and skipped
+ * lists, the filters' empty state, and what each form action tells the person.
+ */
+import type { QueueItem, ShelfItem } from '@autopilot/contracts';
+import type { ReactNode } from 'react';
+import { renderToReadableStream } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const api = vi.hoisted(() => ({
+  loadProfiles: vi.fn(),
+  loadFeed: vi.fn(),
+  loadShelf: vi.fn(),
+  acceptMatch: vi.fn(),
+  skipMatch: vi.fn(),
+  reportJob: vi.fn(),
+  saveMatch: vi.fn(),
+  unskipMatch: vi.fn(),
+}));
+vi.mock('../../../lib/jobs-api.js', () => api);
+vi.mock('../../../lib/server-api.js', () => ({ serverDeps: () => Promise.resolve({}) }));
+vi.mock('../../../lib/session.js', () => ({ requireSession: () => Promise.resolve() }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+const { default: JobsPage } = await import('./page.js');
+const actions = await import('./actions.js');
+
+const PROFILE = { id: '00000000-0000-4000-8000-000000000001', name: 'Main', isDefault: true };
+const ID = '00000000-0000-4000-8000-000000000002';
+
+const shelfItem = (over: Partial<ShelfItem> = {}): ShelfItem => ({
+  matchId: ID,
+  jobId: ID,
+  title: 'Data Engineer',
+  company: 'Acme',
+  location: 'Austin, TX',
+  workStyle: 'hybrid',
+  pay: { min: 100_000, max: 120_000, currency: 'USD', period: 'year' },
+  workType: null,
+  url: 'https://jobs.example.test/1',
+  reason: 'Skills: strong.',
+  gap: 'Pay: below target.',
+  savedAt: null,
+  fit: 81,
+  ageDays: 2,
+  skippedAt: null,
+  ...over,
+});
+
+const queueItem = (over: Partial<QueueItem> = {}): QueueItem =>
+  ({
+    ...shelfItem(),
+    fit: 81,
+    strength: { score: 70, parts: [] },
+    lane: 'one_tap',
+    laneReasons: [],
+    knockouts: [{ kind: 'clearance', detail: null }],
+    ghostScore: 0.9,
+    ghostReasons: [],
+    ...over,
+  }) as QueueItem;
+
+const html = async (node: ReactNode): Promise<string> => {
+  const stream = await renderToReadableStream(node);
+  await stream.allReady;
+  return await new Response(stream).text();
+};
+const page = async (query: Record<string, string> = {}): Promise<string> =>
+  await html(await JobsPage({ searchParams: Promise.resolve(query) }));
+const feed = (items: QueueItem[]) =>
+  api.loadFeed.mockResolvedValue({
+    ok: true,
+    value: { items, remaining: { day: 3, week: 9 } },
+  });
+
+beforeEach(() => {
+  api.loadProfiles.mockResolvedValue({ ok: true, value: [{ ...PROFILE, archivedAt: null }] });
+  feed([queueItem({ workType: 'full_time' })]);
+});
+
+describe('T-852 AC 1 the jobs page', () => {
+  it('shows the facts, the reason, the gap, the posting link and every action', async () => {
+    const out = await page();
+    for (const text of [
+      'Data Engineer at Acme',
+      'Austin, TX',
+      'Biggest gap',
+      'See the original posting',
+      'Add to my applications',
+      'Save for later',
+      'Report this posting',
+      'This posting says:',
+      'Lowest yearly pay',
+      'Work type',
+    ])
+      expect(out).toContain(text);
+  });
+
+  it('pages a long list and offers to loosen filters that hide everything', async () => {
+    const many = Array.from({ length: 25 }, (_, i) =>
+      queueItem({ matchId: `${ID.slice(0, -2)}${String(i + 10)}`, savedAt: ID }),
+    );
+    feed(many);
+    expect(await page()).toContain('Page 1 of 2');
+    expect(await page({ page: '2' })).toContain('Remove from saved');
+    const none = await page({ pay: '200000' });
+    expect(none).toContain('No jobs pass these filters');
+    expect(none).toContain('Clear the filters');
+    feed([]);
+    expect(await page()).toContain('New matches show up here');
+  });
+
+  it('says why when profiles, the feed or a list cannot load', async () => {
+    api.loadFeed.mockResolvedValue({ ok: false, reason: 'unavailable' });
+    expect(await page()).toContain('Could not load your jobs');
+    api.loadShelf.mockResolvedValue({ ok: false, reason: 'unavailable' });
+    expect(await page({ view: 'saved' })).toContain('Could not load your jobs');
+    api.loadProfiles.mockResolvedValue({ ok: true, value: [] });
+    expect(await page()).toContain('Make a profile to see jobs');
+    api.loadProfiles.mockResolvedValue({ ok: false, reason: 'unavailable' });
+    expect(await page()).toContain('Could not load your profiles');
+  });
+});
+
+describe('T-852 AC 2 the saved and skipped lists', () => {
+  it('offers removing a saved job and applying only while it still matches', async () => {
+    api.loadShelf.mockResolvedValue({ ok: true, value: [shelfItem({ savedAt: ID })] });
+    const saved = await page({ view: 'saved' });
+    expect(saved).toContain('Remove from saved');
+    expect(saved).toContain('Add to my applications');
+    api.loadShelf.mockResolvedValue({ ok: true, value: [shelfItem({ fit: null, url: null })] });
+    const stale = await page({ view: 'saved' });
+    expect(stale).toContain('no longer matches');
+    expect(stale).not.toContain('Add to my applications');
+  });
+
+  it('offers bringing back a skipped job and says when a list is empty', async () => {
+    api.loadShelf.mockResolvedValue({ ok: true, value: [shelfItem()] });
+    expect(await page({ view: 'skipped' })).toContain('Bring back');
+    api.loadShelf.mockResolvedValue({ ok: true, value: [] });
+    expect(await page({ view: 'skipped' })).toContain('Nothing skipped lately');
+    expect(await page({ view: 'saved' })).toContain('Nothing saved yet');
+  });
+});
+
+describe('T-852 AC 2 the card’s actions', () => {
+  const form = (fields: Record<string, string>): FormData => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(fields)) f.set(k, v);
+    return f;
+  };
+  const prev = { ok: true, message: '' };
+  const cases = [
+    ['acceptAction', 'acceptMatch', { matchId: ID }, 'Added to your applications.'],
+    ['skipAction', 'skipMatch', { matchId: ID, reason: 'not_interested' }, 'Skipped.'],
+    ['reportAction', 'reportJob', { jobId: ID, reason: 'scam', note: 'x' }, 'Reported.'],
+    ['saveAction', 'saveMatch', { matchId: ID, saved: 'true' }, 'Saved for later.'],
+    ['saveAction', 'saveMatch', { matchId: ID, saved: 'false' }, 'Removed from saved.'],
+    ['unskipAction', 'unskipMatch', { matchId: ID }, 'Back in your matches.'],
+  ] as const;
+
+  it.each(cases)('%s reports the outcome', async (action, call, fields, message) => {
+    api[call].mockResolvedValue({ ok: true });
+    const done = await actions[action](prev, form(fields));
+    expect(done.ok).toBe(true);
+    expect(done.message).toContain(message);
+    api[call].mockResolvedValue({ ok: false, reason: 'unavailable' });
+    expect((await actions[action](prev, form(fields))).ok).toBe(false);
+    api[call].mockClear();
+    expect((await actions[action](prev, form({}))).ok).toBe(false);
+    expect(api[call]).not.toHaveBeenCalled();
+  });
+});

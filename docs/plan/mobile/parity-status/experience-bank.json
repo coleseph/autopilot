@@ -1,0 +1,5 @@
+{
+  "feature": "Experience bank",
+  "screen": "apps/mobile/src/experience/ExperienceScreen.tsx",
+  "test": "apps/mobile/src/experience/experience.test.tsx"
+}

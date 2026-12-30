@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { RETENTION, loadConfig } from '../src/config.js';
 import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
+import { TOKEN_SIGNING } from '../src/constructs/keys.js';
 import { USER_OBJECT_PREFIXES } from '../src/constructs/storage.js';
 import { APP_SECRET_NAMES } from '../src/constructs/secrets.js';
 import {
@@ -220,13 +221,15 @@ describe('data stores', () => {
     }
   });
 
-  it('every KMS key rotates', () => {
-    const keys = Object.values(platform.findResources('AWS::KMS::Key'));
+  it('every KMS key rotates, except the asymmetric token signing key, which KMS cannot rotate', () => {
+    const all = Object.values(platform.findResources('AWS::KMS::Key')) as {
+      Properties: { EnableKeyRotation?: boolean; KeyUsage?: string };
+    }[];
+    const signing = all.filter((k) => k.Properties.KeyUsage === 'SIGN_VERIFY');
+    expect(signing).toHaveLength(TOKEN_SIGNING.published.length); // T-890: rotated by hand
+    const keys = all.filter((k) => !signing.includes(k));
     expect(keys).toHaveLength(10); // break-glass, cache (T-709), notify (T-717), import (T-203) and audit export (CO-20)
-    for (const k of keys)
-      expect(
-        (k as { Properties: { EnableKeyRotation: boolean } }).Properties.EnableKeyRotation,
-      ).toBe(true);
+    for (const k of keys) expect(k.Properties.EnableKeyRotation).toBe(true);
   });
 });
 
@@ -483,7 +486,16 @@ describe('T-005 security acceptance', () => {
           st.Sid === 'TranscribeOutputKey' &&
           c.StringEquals?.['kms:ViaService'] === 'transcribe.us-east-1.amazonaws.com' &&
           JSON.stringify(st.Resource).includes('KeysObjects');
-        expect(scoped || perUser || transcribe, JSON.stringify(st)).toBe(true);
+        // T-890: the asymmetric token signing key. It encrypts nothing, so there is no data behind it
+        // and no encryption context; token-signing.test.ts pins who may use it and how.
+        const tokenSigning =
+          role === 'Api' &&
+          ['kms:Sign', 'kms:GetPublicKey'].includes(st.Action as string) &&
+          // Every key named must be a signing key; a rotation names two.
+          asArray(st.Resource).every((r) =>
+            /^\{"Fn::GetAtt":\["KeysTokenSigning\w+","Arn"\]\}$/.test(JSON.stringify(r)),
+          );
+        expect(scoped || perUser || transcribe || tokenSigning, JSON.stringify(st)).toBe(true);
       }
     },
   );
@@ -1243,19 +1255,20 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
     expect(access.replace('~crawl:*', '')).toBe(String(api?.AccessString).replace('~ap:*', ''));
   });
 
-  it('accepts 6379 only from the API and worker security groups (never privacy workers)', () => {
+  it('accepts 6379 only from the API, worker and crawl security groups (never privacy workers)', () => {
     const ingress = (
       Object.values(t.findResources('AWS::EC2::SecurityGroupIngress')) as { Properties: Props }[]
     ).filter((r) => r.Properties.FromPort === 6379);
-    expect(ingress).toHaveLength(2);
+    expect(ingress).toHaveLength(3);
     const sources = ingress.map((r) => JSON.stringify(r.Properties.SourceSecurityGroupId)).sort();
     for (const r of ingress) expect(r.Properties.CidrIp).toBeUndefined();
     expect(sources[0]).toMatch(/ComputeApiSg/);
-    expect(sources[1]).toMatch(/ComputeWorkersSg/);
+    expect(sources[1]).toMatch(/ComputeCrawlWorkersSg/);
+    expect(sources[2]).toMatch(/ComputeWorkersSg/);
     expect(sources.join(' ')).not.toMatch(/Privacy/);
   });
 
-  it('the API and worker task roles connect, each as its own cache user alone', () => {
+  it('the API, worker and crawl task roles connect, each as its own cache user alone', () => {
     const policies = Object.entries(t.findResources('AWS::IAM::Policy')) as [
       string,
       { Properties: Props },
@@ -1265,11 +1278,13 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
         .filter((s) => JSON.stringify(s.Action ?? '').includes('elasticache:'))
         .map((s) => ({ id, s: s })),
     );
-    expect(connect).toHaveLength(2);
+    expect(connect).toHaveLength(3);
     const byRole = (re: RegExp) => connect.find((c) => re.test(c.id));
     for (const [role, user, other] of [
       [/ComputeApiTaskRole/, 'autopilot-prod-api', 'autopilot-prod-workers'],
       [/ComputeWorkersTaskRole/, 'autopilot-prod-workers', 'autopilot-prod-api'],
+      // T-950: the crawl fleet spends the same per-host budget as its own `crawl:` cache user.
+      [/ComputeCrawlWorkersTaskRole/, 'autopilot-prod-workers', 'autopilot-prod-api'],
     ] as const) {
       const c = byRole(role);
       expect(c?.s.Action).toBe('elasticache:Connect');
