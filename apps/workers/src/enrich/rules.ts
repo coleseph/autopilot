@@ -144,8 +144,7 @@ export async function runRulesPass(
       for (let i = 0; i < ids.length; i += unit) units.push(ids.slice(i, i + unit));
       return units;
     },
-    process: (ids) =>
-      sys('read jobs by the rules', (tx) => readUnit(tx, ids, demand, memory)),
+    process: (ids) => sys('read jobs by the rules', (tx) => readUnit(tx, ids, demand, memory)),
     split: halves,
     setAside: async (ids) => {
       for (const id of ids) {

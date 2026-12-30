@@ -5,11 +5,7 @@
  * job in one transaction. The pass is paced by the day's budget; nothing else waits for it. No model call happens inside a
  * database transaction, and no posting text is ever logged.
  */
-import {
-  ENRICHMENT_VERSION,
-  validateKnockouts,
-  validateRequirements,
-} from '@autopilot/core';
+import { ENRICHMENT_VERSION, validateKnockouts, validateRequirements } from '@autopilot/core';
 import {
   activeDemandTitleIds,
   applyEnrichment,

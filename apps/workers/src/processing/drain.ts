@@ -65,7 +65,9 @@ export async function drain<U>(o: DrainOptions<U>): Promise<DrainSummary> {
     const worker = async (): Promise<void> => {
       for (let unit = queue.shift(); unit !== undefined && !stopped(); unit = queue.shift()) {
         try {
-          done += await o.process(unit);
+          // Read `done` after the wait: the other claimers add to it meanwhile.
+          const finished = await o.process(unit);
+          done += finished;
           failures = 0;
         } catch (err) {
           failures += 1;

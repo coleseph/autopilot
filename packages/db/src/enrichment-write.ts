@@ -46,7 +46,6 @@ export interface EnrichedJobWrite {
   readonly awaitsModel?: boolean;
 }
 
-
 const json = (rows: readonly unknown[]) => sql`${JSON.stringify(rows)}::jsonb`;
 
 async function replaceLocations(tx: Tx, writes: readonly EnrichedJobWrite[]): Promise<void> {

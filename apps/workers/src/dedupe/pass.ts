@@ -261,7 +261,13 @@ export async function runDedupePass(
   data: DataAccess,
   options: DedupeOptions = {},
 ): Promise<DedupeSummary> {
-  const summary: DedupeSummary = { fingerprinted: 0, duplicates: 0, reposts: 0, setAside: 0, drained: true };
+  const summary: DedupeSummary = {
+    fingerprinted: 0,
+    duplicates: 0,
+    reposts: 0,
+    setAside: 0,
+    drained: true,
+  };
   const sys = <T>(reason: string, fn: (tx: Tx) => Promise<T>) =>
     data.withSystemTx({ scope: 'discovery', reason, trace: currentOrigin() }, fn);
   const aside = new Set<string>();

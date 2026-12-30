@@ -63,8 +63,7 @@ export interface EmbeddingTransport {
   embed(request: EmbeddingRequest): Promise<EmbeddingResponse>;
 }
 
-const estimateTokensOf = (chars: number): number =>
-  Math.ceil(Math.min(chars, EMBED_MAX_CHARS) / 3);
+const estimateTokensOf = (chars: number): number => Math.ceil(Math.min(chars, EMBED_MAX_CHARS) / 3);
 
 export function estimateEmbedTokens(texts: readonly string[]): number {
   return texts.reduce((sum, t) => sum + estimateTokensOf(t.length), 0);
@@ -77,7 +76,10 @@ export function embedBatches<T>(items: readonly T[], chars: (item: T) => number)
   let tokens = 0;
   for (const item of items) {
     const mine = estimateTokensOf(chars(item));
-    if (open.length > 0 && (open.length >= EMBED_BATCH_SIZE || tokens + mine > EMBED_BATCH_TOKENS)) {
+    if (
+      open.length > 0 &&
+      (open.length >= EMBED_BATCH_SIZE || tokens + mine > EMBED_BATCH_TOKENS)
+    ) {
       out.push(open);
       open = [];
       tokens = 0;

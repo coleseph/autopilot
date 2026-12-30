@@ -9,7 +9,7 @@ import {
   sameJob,
 } from './fingerprint.js';
 import { ghostScore } from './ghost.js';
-import { hamming, simhash } from './simhash.js';
+import { hamming, simhash, toHex } from './simhash.js';
 
 /** A small seeded generator so the labelled set is reproducible. */
 function rng(seed: number): () => number {
@@ -88,6 +88,13 @@ describe('simhash and fingerprints', () => {
   it('identical text hashes identically; unrelated text is far away', () => {
     expect(simhash(body(1))).toBe(simhash(body(1)));
     expect(hamming(simhash(body(1)), simhash(body(2)))).toBeGreaterThan(DUPLICATE_MAX_DISTANCE);
+  });
+
+  it('gives the same value as the version that wrote the stored fingerprints', () => {
+    // Values from the BigInt version before T-824: a change here would split every stored group.
+    expect(toHex(simhash(''))).toBe('e3b0c44298fc1c14');
+    expect(toHex(simhash('one two'))).toBe('8ab63e29a4ba14e4');
+    expect(toHex(simhash('Senior Backend Engineer building APIs in Go'))).toBe('fd76aa8a0e685be0');
   });
 
   it('company, title and location keys ignore case, punctuation and legal suffixes', () => {

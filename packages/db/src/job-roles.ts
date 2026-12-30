@@ -41,14 +41,16 @@ export async function createRole(
     VALUES (${input.jobId}, ${input.splitFrom ?? null}) RETURNING id`);
   const id = r.rows[0]?.id;
   if (id === undefined) throw new Error('job_roles insert returned no row');
-  await writeRoleEvents(tx, [{
-    roleId: id,
-    kind: input.splitFrom === undefined || input.splitFrom === null ? 'created' : 'split',
-    otherRoleId: input.splitFrom ?? null,
-    otherJobId: input.jobId,
-    reason: input.reason,
-    traceId: input.traceId,
-  }]);
+  await writeRoleEvents(tx, [
+    {
+      roleId: id,
+      kind: input.splitFrom === undefined || input.splitFrom === null ? 'created' : 'split',
+      otherRoleId: input.splitFrom ?? null,
+      otherJobId: input.jobId,
+      reason: input.reason,
+      traceId: input.traceId,
+    },
+  ]);
   return id;
 }
 

@@ -262,7 +262,7 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
     await upsert([job('c1', 'Data Scientist')]);
     // Stand in for backlog: basic and done, with a title mapped and nothing cached for it.
     await q(
-      `UPDATE jobs SET enrich_level = 'basic', enrich_status = 'done', title_id = $1
+      `UPDATE jobs SET enrich_level = 'basic', enrich_status = 'done', enriched_hash = content_hash, title_id = $1
         WHERE external_id = 'c1'`,
       [titleId],
     );
@@ -287,7 +287,7 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
       await upsert([job(tag, 'Data Scientist')]);
     }
     await q(
-      "UPDATE jobs SET enrich_level = 'basic', enrich_status = 'done', title_id = $1 WHERE external_id IN ('d1','d2','d3')",
+      "UPDATE jobs SET enrich_level = 'basic', enrich_status = 'done', enriched_hash = content_hash, title_id = $1 WHERE external_id IN ('d1','d2','d3')",
       [titleId],
     );
     // Close out anything still open from the test above, without sending a new set.
@@ -314,7 +314,7 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
     await runEnrichBatch({ data, gateway: dbGateway }, { maxItems: 0 });
     expect(await openHolds()).toBe(0);
     await q(
-      "UPDATE jobs SET enrich_level = 'basic', enrich_status = 'done', enrich_batch_id = NULL, title_id = $1 WHERE external_id = 'd1'",
+      "UPDATE jobs SET enrich_level = 'basic', enrich_status = 'done', enriched_hash = content_hash, enrich_batch_id = NULL, title_id = $1 WHERE external_id = 'd1'",
       [titleId],
     );
     const realCreate = batch.create.bind(batch);
@@ -336,7 +336,7 @@ describe.skipIf(DATABASE_URL === undefined)('enrichment batch workflow (T-713 pa
     finishAll();
     await runEnrichBatch({ data, gateway: dbGateway }, { maxItems: 0 });
     await q(
-      "UPDATE jobs SET enrich_level = 'basic', enrich_status = 'done', enrich_batch_id = NULL, title_id = $1 WHERE external_id = 'd2'",
+      "UPDATE jobs SET enrich_level = 'basic', enrich_status = 'done', enriched_hash = content_hash, enrich_batch_id = NULL, title_id = $1 WHERE external_id = 'd2'",
       [titleId],
     );
     const sent = await runEnrichBatch({ data, gateway: dbGateway }, { maxItems: 1 });

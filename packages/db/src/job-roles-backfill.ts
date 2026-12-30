@@ -44,10 +44,7 @@ export async function backfillRolesBatch(
       SELECT j.id, grp.root FROM jobs j JOIN grp ON j.duplicate_of = grp.id
     )
     SELECT grp.id, grp.root FROM grp JOIN jobs j ON j.id = grp.id WHERE j.role_id IS NULL`);
-  await setRoles(
-    tx,
-    new Map(members.rows.map((m) => [m.id, made.get(m.root) as string])),
-  );
+  await setRoles(tx, new Map(members.rows.map((m) => [m.id, made.get(m.root) as string])));
   await refreshRoles(tx, {
     roleIds: [...made.values()],
     reason: 'backfill',

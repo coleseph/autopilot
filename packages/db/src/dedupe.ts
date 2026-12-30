@@ -167,10 +167,7 @@ export async function applyDedupeResults(tx: Tx, results: readonly DedupeResult[
 }
 
 /** Points each job at its new original (an older posting was fingerprinted after newer ones). */
-export async function repointDuplicates(
-  tx: Tx,
-  roots: ReadonlyMap<string, string>,
-): Promise<void> {
+export async function repointDuplicates(tx: Tx, roots: ReadonlyMap<string, string>): Promise<void> {
   const rows = [...roots].filter(([id, root]) => id !== root);
   if (rows.length === 0) return;
   await tx.execute(sql`
