@@ -13,7 +13,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 | G5 | Subprocessor list published | pass | 0 |
 | G6 | Incident response runbook and tabletop | blocking | 1 |
 | G7 | Restore drill under RTO and RPO | blocking | 1 |
-| G8 | Threat model and abuse cases re-reviewed | blocking | 1 |
+| G8 | Threat model and abuse cases re-reviewed | blocking | 2 |
 | G9 | ATS and aggregator terms reviewed | blocking | 15 |
 | G10 | Google CASA and restricted-scope approval | blocking | 2 |
 | G11 | DEK unwrap isolated to a privacy worker role | pass | 0 |
@@ -59,6 +59,7 @@ Generated from `register/launch_gate.py` by `tools/launch_gate.py`; edit the reg
 
 - Residuals: 0 High, 21 Medium, 72 Low. The 'each High has an owner and a date' condition holds trivially while there are no High rows; every Medium is held to the same rule. 27 rows owned only by mobile items are left to the mobile launch gate (T-943) while mobile pairing is off in every deployed environment. The carve-out ends, and G8 counts them, as soon as infra or a deploy workflow sets MOBILE_REDIRECT_URIS or the API's empty default changes.
 - 12 threat(s) or abuse case(s) not re-reviewed
+- TM-TLR-01: packages/evals/src/datasets/tailor-resume.test.ts has no test 'hold 20 golden cases over 5 personas'
 
 ### G9 ATS and aggregator terms reviewed
 

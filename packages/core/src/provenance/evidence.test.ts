@@ -68,6 +68,12 @@ describe('T-844: evidence that is not a job', () => {
     expect(none.map((s) => s.role.id)).toEqual(['role-a', 'role-b']);
   });
 
+  it('offers it when only one of its facts supports a posting term', () => {
+    const facts = [...FACTS, ...own, say('fq2', 'q', 'Drew the legend by hand', 'project')];
+    const got = selectFacts(facts, [OTHER, ROLE_A], ['Postgres']);
+    expect(got.map((s) => s.role.id)).toEqual(['role-a', 'q']);
+  });
+
   it('refuses a header of another kind, in both directions', () => {
     const doc = (role: SourceRole, kind: SourceRole['kind'], factId: string, text: string) => ({
       sections: [
@@ -93,6 +99,9 @@ describe('T-844: evidence that is not a job', () => {
       postingTerms: [],
       bannedPhrases: [],
     };
+    expect(
+      validateTailoredResume(doc(PROJECT, 'education', 'fp', 'Built a map'), ctx).issues,
+    ).toEqual([expect.objectContaining({ code: 'kind_mismatch', severity: 'block' })]);
     const codes = (d: TailoredResume) => validateTailoredResume(d, ctx).issues.map((i) => i.code);
     expect(codes(doc(PROJECT, 'project', 'fp', 'Built a map'))).toEqual([]);
     expect(codes(doc(PROJECT, undefined, 'fp', 'Built a map'))).toEqual(['kind_mismatch']);
@@ -118,8 +127,10 @@ describe('T-844: evidence that is not a job', () => {
         path: 'x',
         postingTerms: [],
         bannedPhrases: [],
-      }).map((i) => i.detail);
-    expect(blocked(['fp'])).toEqual(['employment']);
+      });
+    expect(blocked(['fp'])).toEqual([
+      { code: 'unsupported_claim', severity: 'block', path: 'x', detail: 'employment' },
+    ]);
     expect(blocked(['fp', 'job'])).toEqual([]);
     expect(blocked(['intern'])).toEqual([]);
   });
@@ -150,6 +161,11 @@ describe('T-844: evidence that is not a job', () => {
       'Built a map during my tenure.',
       'I was a tutor and built a map.',
       'Hired to build a map for customers.',
+      'Built a map in a role at a shop.',
+      'Took a role as map builder.',
+      'Built a map at work.',
+      'Built a map full time.',
+      'Built a map part time.',
     ])('supports no claim: %s', (text) => {
       expect(employment(text)).toBe(true);
     });

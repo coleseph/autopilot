@@ -200,12 +200,7 @@ async function draftStories(
   const sentFacts = new Set(items.flatMap((i) => i.facts.map((f) => f.id)));
   const ctx = {
     facts: l.facts.filter((f) => sentFacts.has(f.id)),
-    roles: l.roles.map((r) => ({
-      itemId: r.id,
-      title: r.title,
-      employer: r.employer,
-      kind: r.kind,
-    })),
+    roles: l.roles.map((r) => ({ ...r, itemId: r.id })),
     postingTerms,
     bannedPhrases: l.voice.bannedPhrases,
   };

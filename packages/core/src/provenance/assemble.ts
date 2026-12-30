@@ -14,7 +14,7 @@ import type {
   TailoredResume,
   TailoredSection,
 } from './types.js';
-import { isJob, type EvidenceKind } from './types.js';
+import type { EvidenceKind } from './types.js';
 import { checkClaim } from './claims.js';
 import { dropFailingBullets, isSkillSupported, validateTailoredResume } from './validate.js';
 
@@ -46,7 +46,7 @@ const headerOf = (r: SourceRole): TailoredSection['header'] => ({
   endDate: r.endDate,
   isCurrent: r.isCurrent,
   // Left out for a job, so documents of people with only jobs are what they were before T-844.
-  ...(isJob(r) ? {} : { kind: r.kind }),
+  ...kindLabel(r),
 });
 
 /** The role's selected facts in their own words, keeping only those that pass on their own. */

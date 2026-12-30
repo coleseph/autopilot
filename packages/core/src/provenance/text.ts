@@ -14,11 +14,16 @@ export function trimStart(s: string, drop: (c: string) => boolean): string {
   return s.slice(start);
 }
 
-/** Lowercased word tokens of `s`, hyphenated words kept whole, plus two-word sequences. */
-export function wordTokens(s: string): Set<string> {
-  const words = normalizeLoose(s)
+/** Lowercased words of `s` in order, hyphenated words kept whole. */
+export function wordsOf(s: string): string[] {
+  return normalizeLoose(s)
     .split(/[^\p{L}\p{N}-]+/u)
     .filter((w) => w !== '');
+}
+
+/** The words of `s`, plus two-word sequences. */
+export function wordTokens(s: string): Set<string> {
+  const words = wordsOf(s);
   const out = new Set(words);
   for (let i = 0; i + 1 < words.length; i++) out.add(`${words[i] ?? ''} ${words[i + 1] ?? ''}`);
   return out;

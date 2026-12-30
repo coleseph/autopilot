@@ -101,7 +101,7 @@ function checkTitle(
   if (t.length > STORY_LIMITS.titleChars) add('too_long', 'block', String(t.length));
   checkNumbers(t, [], support, add);
   checkEntities(t, support, [], add);
-  if (!job && employmentWords(t, support).length > 0)
+  if (!job && employmentWords(t, support, []).length > 0)
     add('unsupported_claim', 'block', 'employment');
   const lowerSupport = support.toLowerCase();
   for (const term of terms)

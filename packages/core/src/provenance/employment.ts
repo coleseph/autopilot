@@ -2,8 +2,7 @@
  * Words of employment in a text that rests on no job (T-844). A project, a course or volunteering
  * is good evidence, but it may never be written up as a job somebody held.
  */
-import { normalizeLoose } from '../experience/normalize.js';
-import { wordTokens } from './text.js';
+import { wordTokens, wordsOf } from './text.js';
 
 /**
  * Words that say someone was employed (T-844). A claim that rests only on a project, a course or
@@ -39,19 +38,14 @@ const EMPLOYMENT = new Set([
     'my role',
     'role as',
     'role at',
-    'on staff',
     'at work',
     'full time',
     'part time',
   ],
 ]);
 
-const wordsOf = (s: string): string[] =>
-  normalizeLoose(s)
-    .split(/[^\p{L}\p{N}-]+/u)
-    .filter((w) => w !== '');
-
-const wordSet = (s: string): ReadonlySet<string> => new Set(s.split(' '));
+/** A word list; asking for a word past either end of a sentence answers no. */
+const wordSet = (s: string): ReadonlySet<string | undefined> => new Set(s.split(' '));
 /** What follows a title that names the job applied for: "the Backend Engineer role". */
 const OPENING = wordSet(
   'role roles position positions job jobs opening opportunity vacancy posting listing application team',
@@ -67,60 +61,59 @@ const YOURS = wordSet('company workplace client clients customer customers staff
 function namedAt(words: readonly string[], i: number, named: readonly (readonly string[])[]) {
   return Math.max(
     0,
-    ...named
-      .filter((e) => e.length > 0 && e.every((w, k) => words[i + k] === w))
-      .map((e) => e.length),
+    ...named.filter((e) => e.every((w, k) => words[i + k] === w)).map((e) => e.length),
   );
 }
 
 /**
- * The text without the places where it names the job applied for. A title counts as that only in
- * such a place: "for the Backend Engineer role" is taken out, "as a Backend Engineer" and "Engineer
- * who built" stay in and are checked like any other word. In a `heading` (a subject line) a title at
- * the start, alone or before "at", names the job too.
+ * The words of `text` without the places where it names the job applied for. A title counts as that
+ * only in such a place: "for the Backend Engineer role" is taken out, "as a Backend Engineer" and
+ * "Engineer who built" stay in and are checked like any other word. In a `heading` (a subject line)
+ * a title at the start, alone or before "at", names the job too.
  */
 function withoutNamedJob(text: string, named: readonly string[], heading: boolean): string {
   const entities = named.map(wordsOf);
   // Sentence by sentence, so the end of one never excuses the start of the next.
   return text
-    .split(/[.!?\n]+/u)
-    .map((sentence, n) => sentenceWithoutNamedJob(wordsOf(sentence), entities, heading && n === 0))
-    .join(' . ');
+    .split(/[.!?\n]/u)
+    .flatMap((sentence, n) =>
+      sentenceWithoutNamedJob(wordsOf(sentence), entities, heading && n === 0),
+    )
+    .join(' ');
 }
 
 /** The word before `i`, past an article: "for" in "for the Backend Engineer". */
-function leadOf(words: readonly string[], i: number): string {
-  const before = words[i - 1] ?? '';
-  return ARTICLES.has(before) ? (words[i - 2] ?? '') : before;
+function leadOf(words: readonly string[], i: number): string | undefined {
+  const before = words[i - 1];
+  return ARTICLES.has(before) ? words[i - 2] : before;
 }
 
 /** Whether the title or company at word `i` stands where it names the job applied for. */
 function namesTheJob(words: readonly string[], i: number, length: number, heading: boolean) {
-  const next = words[i + length] ?? '';
+  const next = words[i + length];
   const lead = leadOf(words, i);
   // "In my Backend Engineer role", "as the Backend Engineer": a job held, not one applied for.
   if (HELD.has(lead)) return false;
   if (OPENING.has(next) || TOWARDS.has(lead)) return true;
-  return heading && i === 0 && (next === '' || next === 'at');
+  return heading && i === 0 && (next === undefined || next === 'at');
 }
 
 function sentenceWithoutNamedJob(
   words: readonly string[],
   entities: readonly (readonly string[])[],
   heading: boolean,
-): string {
-  const out: string[] = [];
-  let i = 0;
-  for (const [n, word] of words.entries()) {
-    if (n < i) continue;
-    i = n + 1;
+): string[] {
+  /** The first word after the last title taken out. */
+  let from = 0;
+  return words.filter((word, n) => {
+    if (n < from) return false;
     const length = namedAt(words, n, entities);
     if (length > 0 && namesTheJob(words, n, length, heading)) {
-      i = n + length + (OPENING.has(words[n + length] ?? '') ? 1 : 0);
-      out.push('.');
-    } else if (words[n - 1] !== 'your' || !YOURS.has(word)) out.push(word);
-  }
-  return out.join(' ');
+      from = n + length + (OPENING.has(words[n + length]) ? 1 : 0);
+      return false;
+    }
+    return words[n - 1] !== 'your' || !YOURS.has(word);
+  });
 }
 
 /**
@@ -131,7 +124,7 @@ function sentenceWithoutNamedJob(
 export function employmentWords(
   text: string,
   supportText: string,
-  named: readonly string[] = [],
+  named: readonly string[],
   heading = false,
 ): string[] {
   const support = wordTokens(supportText);
