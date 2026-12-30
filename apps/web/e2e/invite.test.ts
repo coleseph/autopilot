@@ -18,9 +18,9 @@ describe('entering an invite code in a browser (T-991)', () => {
   let base = '';
 
   beforeAll(async () => {
-    // Nothing leaves this machine: the provider's name resolves to a closed port.
+    // Nothing leaves this machine: every address but this one goes to a closed port.
     browser = await chromium.launch({
-      args: ['--host-resolver-rules=MAP api.workos.com 127.0.0.1:1'],
+      proxy: { server: 'http://127.0.0.1:1', bypass: '127.0.0.1' },
     });
     api = createHttpServer((req, res) => {
       res.setHeader('content-type', 'application/json');
