@@ -11,16 +11,12 @@
  *
  * Nothing read here is logged, and no answer value is read at all.
  */
-import { isFixtureHost } from '@autopilot/ats-core';
-import { AppError, type TermsVerdict } from '@autopilot/contracts';
+import { AppError } from '@autopilot/contracts';
 import {
   InvalidTransitionError,
   placeApplication,
-  resolveSubmissionTerms,
   sendStagePlacementInput,
   sendsLeftToday,
-  TERMS_REGISTER,
-  TERMS_REGISTER_VERSION,
   type Placement,
   type SendCoverage,
   type SendStageFacts,
@@ -28,46 +24,16 @@ import {
 } from '@autopilot/core';
 import {
   applyTransition,
-  listActiveTermsConfirmations,
   loadLaneContext,
   loadPlacementFacts,
   type SubmitFacts,
   type Tx,
 } from '@autopilot/db';
+import { sendTermsFor } from '@autopilot/intents';
 import { currentOrigin } from '@autopilot/observability';
-
-/** The register's employer key: a board slug in lower case. Any other slug has no entry. */
-const EMPLOYER_KEY = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 
 function utcDayStart(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-}
-
-/**
- * What the site's terms allow for this send (T-953). Read fresh in the transaction and never
- * cached; an error is one click. The runner aborts on any sign-in page, so no run reaches the
- * form through a login. A loopback fixture is our own test page, not a hiring system with terms;
- * it is a target only where `allowFixtureHosts` is set (the caller refused it otherwise).
- */
-async function termsAt(
-  tx: Tx,
-  target: { readonly ats: string; readonly applyUrl: string },
-  boardSlug: string | null,
-  at: Date,
-): Promise<TermsVerdict> {
-  try {
-    if (isFixtureHost(new URL(target.applyUrl))) return 'auto_allowed';
-    return resolveSubmissionTerms({
-      system: target.ats,
-      employer: boardSlug !== null && EMPLOYER_KEY.test(boardSlug) ? boardSlug : null,
-      candidateLogin: false,
-      today: at.toISOString().slice(0, 10),
-      register: { version: TERMS_REGISTER_VERSION, entries: TERMS_REGISTER },
-      confirmations: await listActiveTermsConfirmations(tx),
-    }).mode;
-  } catch {
-    return 'one_click';
-  }
 }
 
 export interface SendCheckInput {
@@ -85,6 +51,8 @@ export interface SendCheckInput {
   readonly form: SendStageFacts['form'];
   /** ATS kinds with a shipped fill adapter. */
   readonly readyAdapters: ReadonlySet<string>;
+  /** Loopback fixture targets are accepted here (tests and local development only). */
+  readonly allowFixtureHosts: boolean;
 }
 
 export async function placeSend(tx: Tx, input: SendCheckInput): Promise<Placement> {
@@ -107,7 +75,16 @@ export async function placeSend(tx: Tx, input: SendCheckInput): Promise<Placemen
       knockoutUnknowns: facts.knockoutUnknowns,
       autonomy: settings.autonomy,
       routeOpen: input.routeOpen,
-      terms: await termsAt(tx, input.target, more.boardSlug, at),
+      terms: await sendTermsFor(
+        tx,
+        {
+          system: input.target.ats,
+          applyUrl: input.target.applyUrl,
+          boardSlug: more.boardSlug,
+        },
+        at,
+        { allowFixtureHosts: input.allowFixtureHosts },
+      ),
       interactiveCheckDaysAgo: job.daysSinceChallenge,
       cover: input.cover,
       reservedBy: more.reservedBy,

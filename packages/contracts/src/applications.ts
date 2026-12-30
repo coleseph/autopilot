@@ -179,6 +179,11 @@ export const TRANSITION_REASONS = [
   /** T-956: today's sending limit is reached (`defer_send`). */
   'daily_limit',
   /**
+   * T-956 part 4: the draft step found questions only the person can answer. They are asked once
+   * (needs-you field items); when the last one closes the application is placed again.
+   */
+  'answers_needed',
+  /**
    * T-959 AC 3: the health monitor closed automatic sending on this hiring system, so a queued send
    * went back to one click. Placement counts it under the T-956 `rollout` category, not a legal one.
    */

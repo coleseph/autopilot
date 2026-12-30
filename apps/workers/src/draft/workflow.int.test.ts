@@ -6,14 +6,18 @@
  */
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { randomUUID } from 'node:crypto';
+import { SEND_APPROVAL_VERSION } from '@autopilot/contracts';
 import {
   applyTransition,
   gateAutoLaneOnCover,
   loadApplicationDraft,
+  recordFormSchema,
   resolveNeedsYouItem,
+  writeGrant,
   type DataAccess,
 } from '@autopilot/db';
 import {
+  confirmTermsForTest,
   createTestDatabase,
   DATABASE_URL,
   TEST_TERMS_FLAGS,
@@ -23,6 +27,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import type { CoverOutcome } from '../cover/cover.js';
 import type { TailorOutcome } from '../tailor/tailor.js';
+import { registerPrepareAnswers } from '../answers/workflow.js';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
 import type { DraftDeps } from './draft.js';
 import { raiseDeadDraft } from './dead.js';
@@ -38,6 +43,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
   let tdb: TestDatabase;
   let data: DataAccess;
   let workflow: ReturnType<typeof registerDraftWorkflow>;
+  let prepare: ReturnType<typeof registerPrepareAnswers>;
   const user = randomUUID();
   let fact = '';
   let job = '';
@@ -93,13 +99,16 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
 
   const q = async <T extends object>(text: string, values: unknown[] = []) =>
     (await tdb.pool.query<T & Record<string, unknown>>(text, values)).rows;
-  const newApp = async (lane: string, profileId: string | null) =>
-    (
+  /** The lane now follows the person's choice on the profile (T-956), not the stored lane. */
+  const newApp = async (lane: string, profileId: string | null) => {
+    await q('UPDATE profiles SET autonomy = $2 WHERE id = $1', [profileId, lane]);
+    return (
       await q<{ id: string }>(
         "INSERT INTO applications (user_id, job_id, profile_id, state, lane, ats) VALUES ($1, $2, $3, 'queued', $4, 'greenhouse') RETURNING id",
         [user, job, profileId, lane],
       )
     )[0]?.id as string;
+  };
   const head = async (id: string) =>
     (
       await q<{ state: string; lane: string }>(
@@ -124,6 +133,9 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
   const draftOf = (id: string) => data.withUserTx(user, (tx) => loadApplicationDraft(tx, id));
   const run = (applicationId: string, workflowId = `draft-${randomUUID()}`) =>
     workflow.run({ applicationId, userId: user }, { workflowId }) as Promise<DraftWorkflowResult>;
+  /** Placed by the lane policy v2 (T-956 part 4) into `lane`, ending in `state`. */
+  const placed = (lane: string, state: string): DraftWorkflowResult =>
+    ({ kind: 'placed', placement: { kind: 'routed', lane, state } }) as DraftWorkflowResult;
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
@@ -139,10 +151,27 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
         [user, BULLET],
       )
     )[0]?.id as string;
+    // T-956 part 4: the draft step places by the lane policy v2, so the job has a hiring system
+    // whose terms are confirmed and a form we can read (one field, answered from the account).
+    await confirmTermsForTest(tdb, 'greenhouse');
+    await q(
+      "INSERT INTO question_intents (key, version, label, risk_class, sensitivity, answer_type, inheritance_rule) VALUES ('email', 1, 'email', 'standard', 'S2', 'email', 'account_only')",
+    );
+    const company = (
+      await q<{ id: string }>(
+        "INSERT INTO companies (name, normalized_name) VALUES ('Acme', 'acme') RETURNING id",
+      )
+    )[0]?.id;
+    const board = (
+      await q<{ id: string }>(
+        "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'greenhouse', 'acme') RETURNING id",
+        [company],
+      )
+    )[0]?.id;
     job = (
       await q<{ id: string }>(
-        "INSERT INTO jobs (title, terms_flags, content_hash, description_text) VALUES ('Backend Engineer', $1::jsonb, 'h1', 'We need PostgreSQL migrations at scale.') RETURNING id",
-        [JSON.stringify(TEST_TERMS_FLAGS)],
+        "INSERT INTO jobs (title, company_id, board_id, external_id, canonical_url, terms_flags, content_hash, description_text) VALUES ('Backend Engineer', $2, $3, '123', 'https://boards.greenhouse.io/acme/jobs/123', $1::jsonb, 'h1', 'We need PostgreSQL migrations at scale.') RETURNING id",
+        [JSON.stringify(TEST_TERMS_FLAGS), company, board],
       )
     )[0]?.id as string;
     approvedProfile = (
@@ -159,17 +188,68 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
     )[0]?.id as string;
 
     data = await loginDataAccess(tdb, 'worker', { max: 4 });
+    await data.withSystemTx(
+      { scope: 'application_runner', userId: user, reason: 'test', trace: testTraceOrigin() },
+      (tx) =>
+        recordFormSchema(tx, {
+          jobId: job,
+          ats: 'greenhouse',
+          signature: 'form:draft',
+          source: 'api',
+          schema: {
+            version: 1,
+            ats: 'greenhouse',
+            source: 'api',
+            fields: [
+              {
+                key: 'email',
+                signature: 'p:email',
+                label: 'Email',
+                family: 'text',
+                answerType: 'email',
+                options: [],
+                required: true,
+                section: 'standard',
+                sensitivity: 'S1',
+                knownIntent: 'email',
+              },
+            ],
+          },
+        }),
+    );
+    // The person's one-time approval to send (T-955), given through the app.
+    const web = await loginDataAccess(tdb, 'app');
+    await web.withUserTx(user, (tx) =>
+      writeGrant(tx, user, {
+        approvalId: randomUUID(),
+        textVersion: SEND_APPROVAL_VERSION,
+        scope: {
+          profileIds: [approvedProfile, newProfile],
+          dailyLimit: 20,
+          minFit: 0,
+          excludedCompanyIds: [],
+          answerGroups: ['contact'],
+        },
+        client: 'web',
+        at: new Date(),
+      }),
+    );
+    await web.close();
     const deps: DraftDeps = {
       data,
       gateway: {} as never,
+      matcher: { match: () => Promise.resolve({ kind: 'unknown' }) },
       tailor: (_d, r) => {
         tailorCalls.push(r.jobId);
         return script.tailor(r.jobId);
       },
       cover: () => script.cover(),
+      // The pilot switch (T-959) is not under test here: the send route counts as open.
+      routeOpen: () => Promise.resolve(true),
     };
     configureEngine({ systemDatabaseUrl: url, logLevel: 'error' });
     workflow = registerDraftWorkflow(deps);
+    prepare = registerPrepareAnswers(deps);
     await launchEngine();
   }, 60_000);
   afterAll(async () => {
@@ -178,10 +258,10 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
     await tdb.drop();
   });
 
-  it('One-tap: queued to awaiting_review with the validated draft, and answers start (AC 1)', async () => {
+  it('One-tap: queued to awaiting_review with the validated draft, its answers prepared first (AC 1)', async () => {
     script = { tailor: okTailor, cover: okCover };
     const id = await newApp('one_tap', approvedProfile);
-    expect(await run(id)).toEqual({ kind: 'routed', state: 'awaiting_review', lane: 'kept' });
+    expect(await run(id)).toEqual(placed('one_tap', 'awaiting_review'));
     expect(await head(id)).toEqual({ state: 'awaiting_review', lane: 'one_tap' });
     expect(await events(id)).toEqual(['start_draft', 'draft_ready', 'route_to_lane']);
     const d = await draftOf(id);
@@ -191,15 +271,46 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
       [id],
     );
     expect(cited[0]?.ids).toEqual([fact]);
-    expect(await topics(id)).toContain('workflow.prepare_answers');
+    // T-956 part 4: the answers are prepared inside this run, before the placement reads them,
+    // so routing into review starts no second preparation.
+    expect(await topics(id)).not.toContain('workflow.prepare_answers');
+    expect(
+      await q('SELECT status FROM application_answers WHERE application_id = $1', [id]),
+    ).toEqual([{ status: 'ready' }]);
+  });
+
+  it('T-956 part 4: the preparation run places an application that is still drafted, once', async () => {
+    // What the person's answer and the later day queue: `workflow.prepare_answers` for a drafted
+    // application. The run prepares the answers and then places it.
+    const id = await newApp('one_tap', approvedProfile);
+    await data.withUserTx(user, async (tx) => {
+      for (const event of ['start_draft', 'draft_ready'] as const)
+        await applyTransition(tx, {
+          applicationId: id,
+          event,
+          actor: 'system',
+          trace: testTraceOrigin(),
+        });
+    });
+    await q(
+      "INSERT INTO application_drafts (user_id, application_id, resume, cited_fact_ids) VALUES ($1, $2, '{}'::jsonb, ARRAY[$3]::uuid[])",
+      [user, id, fact],
+    );
+    const again = () =>
+      prepare.run({ applicationId: id, userId: user }, { workflowId: `prep-${randomUUID()}` });
+    expect(await again()).toMatchObject({ status: 'prepared' });
+    expect(await head(id)).toEqual({ state: 'awaiting_review', lane: 'one_tap' });
+    // A second run (the person pressing "prepare again" in review) prepares and moves nothing.
+    await again();
+    expect(await events(id)).toEqual(['start_draft', 'draft_ready', 'route_to_lane']);
   });
 
   it('Manual ends in manual_prep; Auto with an approved template hands off to auto_ready', async () => {
     script = { tailor: okTailor, cover: okCover };
     const manual = await newApp('manual', approvedProfile);
-    expect(await run(manual)).toMatchObject({ kind: 'routed', state: 'manual_prep' });
+    expect(await run(manual)).toEqual(placed('manual', 'manual_prep'));
     const auto = await newApp('auto', approvedProfile);
-    expect(await run(auto)).toEqual({ kind: 'routed', state: 'auto_ready', lane: 'kept' });
+    expect(await run(auto)).toEqual(placed('auto', 'auto_ready'));
     // Hand-off only: the state machine wrote workflow.submit; this workflow submits nothing.
     expect(await topics(auto)).toContain('workflow.submit');
   });
@@ -207,7 +318,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
   it('Auto with an unapproved first cover letter goes to the user as One-tap (condition 3)', async () => {
     script = { tailor: okTailor, cover: okCover };
     const id = await newApp('auto', newProfile);
-    expect(await run(id)).toEqual({ kind: 'routed', state: 'awaiting_review', lane: 'demoted' });
+    expect(await run(id)).toEqual(placed('one_tap', 'awaiting_review'));
     expect(await head(id)).toEqual({ state: 'awaiting_review', lane: 'one_tap' });
     expect(await topics(id)).not.toContain('workflow.submit');
     const audit = await q<{ reason: string; actor: string }>(
@@ -238,7 +349,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
       cover: () => Promise.resolve({ kind: 'needs_you', reason: 'compose_failed' }),
     };
     const id = await newApp('auto', newProfile);
-    expect(await run(id)).toEqual({ kind: 'routed', state: 'auto_ready', lane: 'kept' });
+    expect(await run(id)).toEqual(placed('auto', 'auto_ready'));
   });
 
   it('over budget: needs_you with a reason, no draft; the user’s fix starts a new run (AC 3)', async () => {
@@ -274,7 +385,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
     // (The row was inserted already queued, so this is the only workflow.draft for it.)
     expect((await topics(id)).filter((t) => t === 'workflow.draft')).toHaveLength(1);
     script = { tailor: okTailor, cover: okCover };
-    expect(await run(id)).toMatchObject({ kind: 'routed', state: 'awaiting_review' });
+    expect(await run(id)).toEqual(placed('one_tap', 'awaiting_review'));
     expect(await draftOf(id)).not.toBeNull();
   });
 
@@ -307,6 +418,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
 
   it('a requeued dead row racing the user’s retry: exactly one draft runs (T-810 condition 1)', async () => {
     script = { tailor: okTailor, cover: okCover };
+    await q("UPDATE profiles SET autonomy = 'one_tap' WHERE id = $1", [approvedProfile]);
     const id = (
       await q<{ id: string }>(
         "INSERT INTO applications (user_id, job_id, profile_id, state, lane, ats) VALUES ($1, $2, $3, 'matched', 'one_tap', 'greenhouse') RETURNING id",
@@ -367,7 +479,7 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
       start(retryKey as string),
     ]);
     expect(stale).toEqual({ kind: 'ended', at: 'current_run', state: 'superseded' });
-    expect(current).toMatchObject({ kind: 'routed', state: 'awaiting_review' });
+    expect(current).toMatchObject({ kind: 'placed', placement: { state: 'awaiting_review' } });
     expect(tailorCalls.length - before).toBe(1);
     expect((await events(id)).filter((e) => e === 'start_draft')).toHaveLength(1);
   });

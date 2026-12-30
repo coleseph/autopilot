@@ -5,25 +5,19 @@
  * a re-delivered row joins the run already there.
  *
  * Steps: `form_state` (T-821: waits while the job's form is still being read), `start_draft`
- * (queued -> drafting), `draft` (tailor, cover, a save guarded on
- * `drafting`), `draft_ready` (drafting -> drafted), `lane_gate` (Auto with an unapproved first
- * cover letter goes to One-tap) and `route_to_lane`. Every state change goes through
- * `transitionStep`, so `core/state-machine.transition` decides; an application the user withdrew or
- * moved makes a step `not_applicable` and the run ends there with no further write.
+ * (queued -> drafting), `draft` (tailor, cover, a save guarded on `drafting`), `draft_ready`
+ * (drafting -> drafted), `prepare` (the answers, while still drafted) and `place` (T-956 part 4:
+ * the lane policy v2 routes the application to Auto, one click or by hand, asks the person once,
+ * skips it or holds it until the next day; draft/place.ts). State changes go through
+ * `core/state-machine.transition`; an application the user withdrew or moved makes a step
+ * `not_applicable` and the run ends there with no further write.
  *
  * Step outputs are codes and counts only: the resume, the letter and the posting never reach a
- * DBOS table (AC 4). Answers are prepared by `application.prepare_answers`, which the state
- * machine starts on route_to_lane into a review lane. This workflow has no submit path: reaching
- * `auto_ready` only writes `workflow.submit` through the state machine (T-409 consumes it).
+ * DBOS table (AC 4). This workflow has no submit path: reaching `auto_ready` only writes
+ * `workflow.submit` through the state machine (T-409 consumes it).
  */
-import type { ApplicationState, DraftItemReason } from '@autopilot/contracts';
-import {
-  gateAutoLaneOnCover,
-  latestDraftStartEventId,
-  raiseApplicationNeedsYou,
-  type DataAccess,
-  type LaneGateOutcome,
-} from '@autopilot/db';
+import type { DraftItemReason } from '@autopilot/contracts';
+import { latestDraftStartEventId, raiseApplicationNeedsYou, type DataAccess } from '@autopilot/db';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 import { defineWorkflow, type WorkflowDefinition } from '../workflows/define.js';
@@ -31,6 +25,8 @@ import type { OutboxHandler } from '../workflows/dispatcher.js';
 import { step, transitionStep } from '../workflows/steps.js';
 import { draftApplication, type DraftDeps, type DraftNeedsYouReason } from './draft.js';
 import { waitForForm } from './form-wait.js';
+import { prepareApplicationAnswers } from '../answers/flow.js';
+import { placeDrafted, type PlaceOutcome } from './place.js';
 
 import { currentOrigin } from '@autopilot/observability';
 export const DraftWorkflowInput = z.object({
@@ -50,7 +46,8 @@ export const DRAFT_WORKFLOW = 'application.draft';
 const WORKER = 'draft';
 
 export type DraftWorkflowResult =
-  | { readonly kind: 'routed'; readonly state: ApplicationState; readonly lane: LaneGateOutcome }
+  /** Placed by the lane policy: routed to a lane, asked about once, skipped, or held for a day. */
+  | { readonly kind: 'placed'; readonly placement: Exclude<PlaceOutcome, { kind: 'moved' }> }
   /** The application left the path (withdrawn, skipped, moved by the user): nothing more written. */
   | { readonly kind: 'ended'; readonly at: string; readonly state: string }
   /** The draft needs the user: the application is in needs_you and this run is over. */
@@ -117,21 +114,21 @@ export function registerDraftWorkflow(deps: DraftDeps): WorkflowDefinition<Draft
       if (ready.kind === 'not_applicable')
         return { kind: 'ended', at: 'draft_ready', state: ready.state };
 
-      const lane = await step('lane_gate', () => {
-        const ctx = txContext(userId, 'lane_gate');
-        return deps.data.withSystemTx(ctx, (tx) =>
-          gateAutoLaneOnCover(tx, { userId, applicationId, trace: ctx.trace }),
-        );
+      // T-956 part 4: the answers are prepared before the placement, which reads what is still
+      // open for the person. A preparation that could not run (no usable form) is placed as such.
+      await step('prepare', async () => {
+        const out = await prepareApplicationAnswers(deps, {
+          userId,
+          applicationId,
+          trace: currentOrigin(),
+        });
+        return out.status === 'prepared' ? out : { status: out.status, reason: out.reason };
       });
-      if (lane === 'moved') return { kind: 'ended', at: 'lane_gate', state: 'moved' };
-
-      const routed = await transitionStep(deps.data, 'route_to_lane', {
-        ...ids,
-        event: 'route_to_lane',
-      });
-      if (routed.kind === 'not_applicable')
-        return { kind: 'ended', at: 'route_to_lane', state: routed.state };
-      return { kind: 'routed', state: routed.to, lane };
+      const placement = await step('place', () =>
+        placeDrafted(deps, { userId, applicationId, trace: currentOrigin() }),
+      );
+      if (placement.kind === 'moved') return { kind: 'ended', at: 'place', state: 'moved' };
+      return { kind: 'placed', placement };
     },
   );
 }

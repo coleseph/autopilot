@@ -54,12 +54,30 @@ export interface SendStageFacts {
 }
 
 export function sendStagePlacementInput(f: SendStageFacts): LanePolicyInputV2 {
+  return placementInput('submit', f, true);
+}
+
+/**
+ * The same facts at the draft step, where the answers were just prepared: `form.unknownRequiredFields`
+ * counts the questions only the person can answer, and a form that could not be read is not known.
+ */
+export function draftStagePlacementInput(
+  f: SendStageFacts & { readonly formKnown: boolean },
+): LanePolicyInputV2 {
+  return placementInput('draft', f, f.formKnown);
+}
+
+function placementInput(
+  stage: 'draft' | 'submit',
+  f: SendStageFacts,
+  formKnown: boolean,
+): LanePolicyInputV2 {
   return {
-    stage: 'submit',
+    stage,
     ats: { kind: f.ats.kind, adapterReady: f.ats.adapterReady },
     accountRequired: false,
     assessmentRequired: false,
-    form: { known: true, ...f.form },
+    form: { known: formKnown, ...f.form },
     riskyIntents: [...f.riskyIntents],
     knockoutUnknowns: f.knockoutUnknowns,
     autonomy: f.autonomy,
@@ -138,5 +156,45 @@ export function sendStageMove(placement: Placement): SendStageMove {
         : REVIEW;
     default:
       return REVIEW;
+  }
+}
+
+/** What the draft step does with a placement: route by a lane, or move the application. */
+export type DraftStageMove =
+  | { readonly kind: 'route'; readonly lane: Lane }
+  | { readonly kind: 'move'; readonly event: 'defer_send'; readonly reason: 'daily_limit' }
+  | { readonly kind: 'move'; readonly event: 'skip'; readonly reason: SystemSkipReason }
+  | {
+      readonly kind: 'move';
+      readonly event: 'raise_needs_you';
+      readonly reason: 'answers_needed';
+    };
+
+const TO_REVIEW: DraftStageMove = { kind: 'route', lane: 'one_tap' };
+
+/**
+ * `send`, `click` and `manual` route by the placement's lane. `skip` and a wait for the daily limit
+ * move the application as at the send. `ask` asks once when a question is open for the person to
+ * answer; with nothing open to answer (a sensitive answer to confirm, an eligibility question) the
+ * application goes to their review, where those are shown, so an ask is never a dead end. A wait
+ * for any other reason goes to review as well.
+ */
+export function draftStageMove(
+  placement: Placement,
+  facts: { readonly openQuestions: number },
+): DraftStageMove {
+  switch (placement.outcome) {
+    case 'send':
+    case 'click':
+    case 'manual':
+      return { kind: 'route', lane: placement.lane };
+    case 'ask':
+      return facts.openQuestions > 0
+        ? { kind: 'move', event: 'raise_needs_you', reason: 'answers_needed' }
+        : TO_REVIEW;
+    default: {
+      const move = sendStageMove(placement);
+      return move.kind === 'move' && move.event !== 'demote_lane' ? move : TO_REVIEW;
+    }
   }
 }

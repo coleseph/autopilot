@@ -361,6 +361,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
         routeOpen: available,
         form: laneFormFacts(app.schema, ctx, plan),
         readyAdapters: new Set(opts.adapters.map((a) => a.ats)),
+        allowFixtureHosts: opts.allowFixtureHosts === true,
       });
       const move = sendStageMove(placement);
       if (move.kind !== 'send') {

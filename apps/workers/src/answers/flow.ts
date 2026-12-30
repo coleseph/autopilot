@@ -71,7 +71,11 @@ export type PrepareOutcome =
   | ({ readonly status: 'prepared' } & PrepSummary)
   | { readonly status: 'skipped'; readonly reason: PrepareSkipReason };
 
-const READY: ReadonlySet<string> = new Set(PREPARE_STATES);
+/**
+ * T-956 part 4: answers are also prepared while the application is `drafted`, before it is placed,
+ * so the placement knows which questions only the person can answer.
+ */
+const READY: ReadonlySet<string> = new Set([...PREPARE_STATES, 'drafted']);
 
 export async function prepareApplicationAnswers(
   deps: PrepareFlowDeps,
