@@ -16,7 +16,7 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 | 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732, T-959, T-960, T-969, T-972, T-827, T-834, T-992, T-745, T-842, T-860, T-867, T-868 | 7 | 4 | 10 | D-25, D-26, D-27, D-31 |
 | 5 | T-109, T-113, T-204, T-205, T-209, T-210, T-301, T-501, T-509, T-512, T-607, T-970, T-974, T-743, T-870, T-872 | 3 | 5 | 8 | D-27 |
 | 6 | T-203, T-206, T-207, T-302, T-303, T-304, T-305, T-502, T-606, T-976, T-977, T-978, T-858, T-871, T-873, T-874 | 3 | 3 | 10 | D-28 |
-| 7 | T-208, T-306, T-503, T-504, T-605, T-744, T-839, T-841, T-843 | 1 | 2 | 6 | — |
+| 7 | T-208, T-306, T-503, T-504, T-605, T-744, T-839, T-841, T-843 | 1 | 3 | 5 | — |
 | 8 | T-307, T-308, T-401, T-513, T-994, T-859 | 3 | 1 | 2 | — |
 | 9 | T-309, T-402, T-403, T-404, T-995, T-996 | 1 | 1 | 4 | — |
 | 10 | T-310, T-405, T-410, T-411, T-412, T-604, T-997 | 2 | 1 | 4 | — |
@@ -80,7 +80,7 @@ Peak parallelism is round 1 with 60 items. Sizing the runner pool at 6–8 concu
 | T-989 | Job titles load by themselves on a new site | Sonnet 5.5 (Opus review) | S | — | `apps/workers/runtime` | — |
 | T-990 | Check our form reader against real forms, without sending anything | Sonnet 5.5 (Opus review) | S | — | `tools/form-census` | — |
 | T-991 | Only invited people can sign up, and beta users can invite two others | Sonnet 5.5 (Opus review) | M | — | `apps/api/auth` | — |
-| T-998 | Ask once if we should never apply to the current employer | Sonnet 5.5 (Opus review) | S | — | `packages/core/policy` | — |
+| T-998 | Ask once if we should never apply to the current employer | Sonnet 5.5 (Opus review) | M | — | `packages/core/policy` | — |
 | T-835 | Design: events for students, schools and employers | Opus 5.5 | M | — | `docs/design/events` | D-28, D-29 |
 | T-844 | Projects, education and volunteering count as experience | Opus 5.5 | M | — | `packages/db/tailoring` | — |
 | T-845 | Prepare for the interview they will really have | Sonnet 5.5 | M | — | `packages/core/coach` | — |
@@ -257,7 +257,7 @@ Peak parallelism is round 1 with 60 items. Sizing the runner pool at 6–8 concu
 | T-503 | User-owned Apps Script triage (deferred; only if OAuth approval stalls) | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-502, T-501 | `apps/apps-script` | — |
 | T-504 | Gmail OAuth (gmail.modify) integration from day one | Opus 5.5 | L | T-502, T-104, T-103 | `apps/workers/gmail` | — |
 | T-605 | Portfolio / personal site generator | Sonnet 5.5 | M | T-607, T-203 | `apps/workers/site` | — |
-| T-744 | Scan a shop's window sheet, answer first, account last | Sonnet 5.5 (Opus review) | S | T-858, T-863, T-964, T-969, T-991 | `apps/web/apply` | — |
+| T-744 | Scan a shop's window sheet, answer first, account last | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-858, T-863, T-964, T-969, T-991 | `apps/web/apply` | — |
 | T-839 | Group sessions and networking, not only interviews | Sonnet 5.5 (Opus review) | L | T-976, T-836 | `apps/employer/events` | — |
 | T-841 | After the event: follow up, and learn what came of it | Sonnet 5.5 | M | T-976, T-837 | `apps/web/events` | — |
 | T-843 | Run the day: absent reps, access needs and help | Sonnet 5.5 (Opus review) | M | T-976, T-836 | `apps/employer/events` | — |

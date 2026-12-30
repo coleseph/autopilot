@@ -13,10 +13,10 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 ## 2. Counts
 
 - Pure Opus 5.5: **54** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **56** items
-- Pure Sonnet 5.5: **122** items
+- Opus 5.5 design → Sonnet 5.5 implementation: **57** items
+- Pure Sonnet 5.5: **121** items
 - Sonnet work that gets an Opus 5.5 review before merge: **111** items
-- Sonnet writes the code for **178 of 232** items; Opus designs or owns **110**.
+- Sonnet writes the code for **178 of 232** items; Opus designs or owns **111**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 137 Opus 5.5 sessions, 220 Sonnet 5.5 sessions, and 111 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 138 Opus 5.5 sessions, 221 Sonnet 5.5 sessions, and 111 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -269,7 +269,7 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-991 | Only invited people can sign up, and beta users can invite two others | Sonnet 5.5 (Opus review) | M | CRITICAL | The design is settled in T-510 section 8; Opus reviews because it guards account creation. |
 | T-992 | Find civilian job titles from a military job | Sonnet 5.5 (Opus review) | S | MEDIUM | A lookup over public data; Opus reviews the privacy rules. |
 | T-993 | Employers buy seats for people they lay off | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | LOW | Money, entitlements and a privacy promise; Opus designs, Sonnet builds on T-508 and T-991. |
-| T-998 | Ask once if we should never apply to the current employer | Sonnet 5.5 (Opus review) | S | HIGH | One question on finished rules; Opus reviews because it guards the send gate. |
+| T-998 | Ask once if we should never apply to the current employer | Sonnet 5.5 (Opus review) | M | HIGH | The rules are settled here; Opus reviews because it guards the send gate and adds a user table. |
 | T-740 | Ask someone you know before we apply | Sonnet 5.5 (Opus review) | L | HIGH | Fixed screens over the existing queue and gate; Opus reviews the hold and the privacy of names. |
 | T-741 | Start without a resume, from one thing you have done | Sonnet 5.5 (Opus review) | M | HIGH | Fixed screens over the facts and resume code that T-844 widens. |
 | T-742 | A work-search record for people on unemployment benefits | Sonnet 5.5 (Opus review) | M | LOW | A report over data we hold. |
@@ -316,7 +316,7 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 
 | ID | Title | Model | Size | Priority | Why |
 |---|---|---|---|---|---|
-| T-744 | Scan a shop's window sheet, answer first, account last | Sonnet 5.5 (Opus review) | S | MEDIUM | Joins the public job page, the guest store and in-app sending; Opus reviews sign-up and limits. |
+| T-744 | Scan a shop's window sheet, answer first, account last | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | MEDIUM | Free text from someone without an account and a second way past the invite gate: Opus designs, Sonnet builds. |
 | T-997 | From a finished page to applications that carry it | Sonnet 5.5 (Opus review) | M | HIGH | Connects finished parts. |
 | T-864 | The facts a visitor gives, and the rules that pick the next question | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | CRITICAL | Opus settles the contract every other W12 item uses and the S3 line; the rest is pure functions. |
 | T-863 | A safe place for visitors without an account | Opus 5.5 | L | CRITICAL | New trust boundary, new gateway subject and money at risk from anonymous traffic. |

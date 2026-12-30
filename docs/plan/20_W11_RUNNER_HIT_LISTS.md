@@ -40,7 +40,7 @@ cole asked for this on 2026-12-30, so lanes may start sub-agents for it. Items a
 
 ## Why this many runners
 
-What is left adds up to 210 size units (S=1, M=2, L=3, XL=5) in 101 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 40 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
+What is left adds up to 211 size units (S=1, M=2, L=3, XL=5) in 101 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 40 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
 
 - Two builders on the larger models and five on Sonnet is the best split of seven: most of what is left is Sonnet work, and Sonnet costs about a third as much per lane.
 - **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. Fewer lanes and short threads make it last longer.
@@ -137,7 +137,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 19 | T-972 | Read jobs from company websites | all of it | L | MEDIUM | T-950 (O4), T-971, T-821 (O4), T-822 (O4), T-823 (O4) |
 | 20 | T-973 | More hiring systems, each after its terms are read | all of it | L | MEDIUM | T-950 (O4), T-821 (O4), T-822 (O4), T-823 (O4) |
 
-### S10 — Job search and job board, then the phone app (Sonnet 5.5; 21 tasks, load 35)
+### S10 — Job search and job board, then the phone app (Sonnet 5.5; 21 tasks, load 36)
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
@@ -146,7 +146,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 3 | T-914 | Minimum app version and forced update | land #738 (part 2) | S | HIGH | — |
 | 4 | T-939 | Build, signing and store release pipeline | land #661 (refresh both native locks on current main first), then #737 (stacked on it; upload to prod only) | L | HIGH | — |
 | 5 | T-962 | Job board screens | all of it | L | HIGH | T-961, T-894 (S9) |
-| 6 | T-998 | Ask once if we should never apply to the current employer | after #820 is on main, and before the extension sends by itself | S | HIGH | — |
+| 6 | T-998 | Ask once if we should never apply to the current employer | after #820 is on main, and before the extension sends by itself | M | HIGH | — |
 | 7 | T-917 | Jobs feed | all of it | M | CRITICAL | T-852 |
 | 8 | T-924 | Consent to AI data use, on web and mobile | the phone consent screen (`settings/privacy`). Also check the two open T-910 parity rows (sign in, sign out): add the status file if the screen is built, or say what is missing. Same for the open T-905 and T-910 entries in `docs/plan/trace-reasons.json`, which lapse on 12-31 | S | HIGH | — |
 | 9 | T-935 | Notifications on the phone | part 3, the notification settings screen | M | HIGH | — |

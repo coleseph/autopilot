@@ -10,7 +10,7 @@ byid = {i['id']: i for i in I}
 W12 = [i['id'] for i in I if i['wave'] == 12]
 # An item with model OS has two tasks: `T-xxx-design` (Opus) and `T-xxx` (Sonnet).
 LANES = {
- "O7": ("Opus 5.5", ["T-864-design", "T-863", "T-866-design", "T-869", "T-865-design", "T-868-design", "T-870-design", "T-874"]),
+ "O7": ("Opus 5.5", ["T-864-design", "T-863", "T-866-design", "T-869", "T-865-design", "T-868-design", "T-870-design", "T-744-design", "T-874"]),
  "L1": ("Sonnet 5.5", ["T-864", "T-866", "T-865", "T-867", "T-868", "T-872", "T-870", "T-871", "T-873", "T-997", "T-744"]),
 }
 tasks = {t for i in W12 for t in ([i, i + "-design"] if byid[i]['model'] == 'OS' else [i])}
