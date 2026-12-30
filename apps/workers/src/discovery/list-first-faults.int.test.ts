@@ -95,6 +95,40 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 list first: forms that cannot
     expect(await r.formState('2')).toBe('ready');
   });
 
+  it('a posting listed in two places moves its version exactly as a posting in one place does', async () => {
+    // Review of #855: the detail commit hashes the one stored location string, the list step the
+    // listing's. If the two differed, the first read would bump the version with nothing changed.
+    const r = await rig('twoplaces', 2);
+    const two = r.posting(2);
+    if (two === undefined) throw new Error('rig');
+    two.location = 'New York, NY; London, United Kingdom';
+    const versions = async () => (await r.jobs()).map((j) => j.version);
+    await r.refresh();
+    const listed = await versions();
+    expect(listed[1]).toBe(listed[0]);
+    // The first read adds the pay the detail states: one bump each, for that reason alone.
+    expect(await readDetailBatch(r.step())).toMatchObject({ claimed: 2, read: 2 });
+    const read = await versions();
+    expect(read).toEqual(listed.map((v) => v + 1));
+    const hashes = (await r.jobs()).map((j) => j.content_hash);
+    // The list entries change (a new `updated_at`) and the details answer what they did before:
+    // both are read again and nothing moves.
+    for (const n of [1, 2]) {
+      const p = r.posting(n);
+      if (p !== undefined) p.updated = '2026-12-20T00:00:00Z';
+    }
+    await r.refresh();
+    expect(await r.queue()).toMatchObject([{ reason: 'changed' }, { reason: 'changed' }]);
+    expect(await readDetailBatch(r.step())).toMatchObject({ claimed: 2, read: 2 });
+    expect(await versions()).toEqual(read);
+    expect((await r.jobs()).map((j) => j.content_hash)).toEqual(hashes);
+    const stored = await q<{ location: string }>(
+      'SELECT location FROM jobs WHERE board_id = $1 ORDER BY external_id::int',
+      [r.boardId],
+    );
+    expect(stored.rows[1]?.location).toBe('New York, NY; London, United Kingdom');
+  });
+
   it('one posting that always answers an error does not keep the others from being read', async () => {
     const r = await rig('onebad', 10);
     const bad = r.posting(5);

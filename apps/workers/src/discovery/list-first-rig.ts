@@ -18,6 +18,8 @@ export interface Posting {
   updated: string;
   /** Yearly pay in whole dollars, as the detail serves it. */
   pay: number;
+  /** The list entry's location; several places come as one string. Default: one place. */
+  location?: string;
   /** What the detail call answers instead of the posting. */
   detail?:
     | 'gone'
@@ -51,7 +53,7 @@ function server(slug: string, postings: Map<number, Posting>) {
             absolute_url: `https://boards.greenhouse.io/${slug}/jobs/${String(id)}`,
             updated_at: p.updated,
             content: `<p>About the ${p.title} role.</p>`,
-            location: { name: 'Remote - US' },
+            location: { name: p.location ?? 'Remote - US' },
           })),
         }),
       );

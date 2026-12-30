@@ -99,7 +99,11 @@ export interface IosPromoteInput {
 
 const q = encodeURIComponent;
 
-/** The TestFlight build for this exact version and build number, which must have processed. */
+/**
+ * The TestFlight build for this exact version and build number, which must have processed. App Store
+ * Connect exposes no hash of the uploaded binary, so on iOS the build number is the tie to the
+ * attested, signed upload (D10); Android checks Play's stored SHA-256 instead.
+ */
 async function findBuild(ctx: Ctx, input: IosPromoteInput): Promise<Resource> {
   const found = resources(
     await call(

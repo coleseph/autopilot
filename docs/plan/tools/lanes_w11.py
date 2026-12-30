@@ -43,10 +43,10 @@ LANES = {
   ("T-854", ""), ("T-972", ""), ("T-973", "")]),
  "S10": ("S", "Job search and job board, then the phone app", [
   ("T-961", "parts 2 to 4"), ("T-852", ""), ("T-914", "land #738 (part 2)"), ("T-939", "land #661 (refresh both native locks on current main first), then #737 (stacked on it; upload to prod only)"),
-  ("T-962", ""), ("T-917", ""),
+  ("T-962", ""), ("T-998", "after #820 is on main, and before the extension sends by itself"), ("T-917", ""),
   ("T-924", "the phone consent screen (`settings/privacy`). Also check the two open T-910 parity rows (sign in, sign out): add the status file if the screen is built, or say what is missing. Same for the open T-905 and T-910 entries in `docs/plan/trace-reasons.json`, which lapse on 12-31"),
   ("T-935", "part 3, the notification settings screen"), ("T-928", "part 3, the practice screen"), ("T-964", "all four parts of the design"),
-  ("T-963", ""), ("T-855", ""), ("T-992", ""), ("T-938", ""), ("T-960", ""), ("T-925", ""), ("T-937", ""), ("T-942", "")]),
+  ("T-963", ""), ("T-855", ""), ("T-992", ""), ("T-743", ""), ("T-938", ""), ("T-960", ""), ("T-925", ""), ("T-937", ""), ("T-942", ""), ("T-742", "after the launch, not before 2027-03-24")]),
  "S11": ("S", "Interview preparation, and events for candidates", [
   ("T-847", ""), ("T-845", ""), ("T-837", ""), ("T-846", ""), ("T-840", ""), ("T-848", "build, after its design"), ("T-838", ""),
   ("T-849", ""), ("T-851", ""), ("T-850", ""), ("T-842", ""), ("T-841", "")]),
@@ -55,7 +55,7 @@ LANES = {
   ("T-975", "land #820 (part 1; conflicts with main), then parts 2 to 4"), ("T-970", ""),
   ("T-976", "all six parts, as amended by T-835; can start once part 1 of T-837, the core migration, is on main"), ("T-836", "can start once part 1 of T-837, the core migration, is on main"), ("T-967", ""), ("T-858", ""), ("T-843", ""), ("T-839", ""),
   ("T-974", "all parts of the design"), ("T-977", "all parts of the design"), ("T-993", "build, after its design and after the beta")]),
- "L1": ("S", "Landing page and first run", [("T-991", "first: nobody outside may sign up before it is built"), ("T-857", ""), ("T-853", ""), ("T-856", ""), ("T-994", "build, after its design"), ("T-995", ""), ("T-996", "")]),
+ "L1": ("S", "Landing page and first run", [("T-991", "first: nobody outside may sign up before it is built"), ("T-857", ""), ("T-853", ""), ("T-856", ""), ("T-745", "before T-870, the first application"), ("T-741", ""), ("T-740", "before automatic sending opens to users"), ("T-994", "build, after its design"), ("T-995", ""), ("T-996", "")]),
 }
 base = lambda t: t.replace("-design", "")
 where = {}
