@@ -30,9 +30,7 @@ const FORBIDDEN_SITES = /(^|\.)(linkedin|indeed|glassdoor)\.[a-z.]+$/iu;
  * Nothing is fetched here; whether the host is reachable, public and allows crawling is for the
  * worker's safe fetcher.
  */
-export function checkPageUrl(
-  input: string,
-): { url: string } | { reason: 'invalid_url' | 'aggregator' } {
+function checkPageUrl(input: string): { url: string } | { reason: 'invalid_url' | 'aggregator' } {
   let u: URL;
   try {
     u = new URL(input);
