@@ -41,7 +41,7 @@ for lane, (_, tasks) in LANES.items():
         assert t in byid, t
         assert t not in where, f"{t} is listed twice"
         where[t] = (lane, n)
-missing = [i['id'] for i in I if i['wave'] >= 10 and i['id'] not in where and i['id'] not in DONE]
+missing = [i['id'] for i in I if i['wave'] in (10, 11) and i['id'] not in where and i['id'] not in DONE]
 assert not missing, f"not in a lane: {missing}"
 for t, (lane, n) in where.items():
     for d in byid[t]['deps']:
