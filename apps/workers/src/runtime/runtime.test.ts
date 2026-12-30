@@ -117,6 +117,7 @@ const GENERAL_JOBS = [
   'terms.watch',
   'visibility.card_stats',
   'discovery.registry_health',
+  'discovery.rules',
   'discovery.enrich',
   'discovery.enrich_batch',
   'discovery.embed_jobs',

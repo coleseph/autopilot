@@ -5,7 +5,7 @@
  */
 import { normalizeComp } from '@autopilot/core';
 import {
-  applyDedupeResult,
+  applyDedupeResults,
   backfillRolesBatch,
   placeJobInRole,
   reconcileBoardListing,
@@ -256,13 +256,16 @@ describe.skipIf(DATABASE_URL === undefined)('job search rows (T-961 part 2)', ()
         .rows[0]?.at;
     const before = await changedAt(copy);
     await tx(async (t) => {
-      await applyDedupeResult(t, copy, {
-        fingerprint: 'f',
-        duplicateOf: own,
-        repostCount: 0,
-        ghostScore: 0.1,
-        ghostReasons: [],
-      });
+      await applyDedupeResults(t, [
+        {
+          id: copy,
+          fingerprint: 'f',
+          duplicateOf: own,
+          repostCount: 0,
+          ghostScore: 0.1,
+          ghostReasons: [],
+        },
+      ]);
       await placeJobInRole(t, {
         jobId: copy,
         previousDuplicateOf: own,
@@ -281,7 +284,7 @@ describe.skipIf(DATABASE_URL === undefined)('job search rows (T-961 part 2)', ()
     const other = await job({ title: 'Repointed Engineer' });
     const root = await job({ title: 'Repointed Engineer' });
     const was = await changedAt(other);
-    await tx((t) => repointDuplicates(t, [other], root));
+    await tx((t) => repointDuplicates(t, new Map([[other, root]])));
     expect((await changedAt(other))?.getTime()).toBeGreaterThan(was?.getTime() ?? 0);
   });
 

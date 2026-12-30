@@ -83,6 +83,7 @@ import {
   WorkerCompositionError,
   type WorkerCtx,
 } from './boot-context.js';
+import { outboxErrorCode } from '../workflows/dispatcher.js';
 import type { WorkerWiring } from './compose.js';
 import { workerGroupEnabled } from './config.js';
 
@@ -489,6 +490,14 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     ...(ctx.cfg.ENRICH_BATCH === '1' ? { enrichBatch: { data, gateway } } : {}),
     embed: { data, embedder },
     dedupe: true,
+    onJobsSetAside: (stage, count, error) => {
+      ctx.log.warn('jobs set aside', {
+        event: 'processing.set_aside',
+        component: stage,
+        count,
+        errorCode: outboxErrorCode(error),
+      });
+    },
     onSearchReconciled: (fixed) => {
       ctx.log.warn('job search rows repaired', {
         event: METRIC_EVENTS.jobSearchReconcileFixed,

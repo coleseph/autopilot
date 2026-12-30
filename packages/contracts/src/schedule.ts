@@ -140,7 +140,18 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 30 * MINUTE_MS,
     item: 'T-304',
   },
-  /** T-306: normalizes and enriches newly discovered jobs (model calls via the gateway). */
+  /**
+   * T-824: reads title, level, place, work type and pay of every stored job by fixed rules, until
+   * none waits. The first step after the crawl, so it runs every few seconds. No model, no budget.
+   */
+  'discovery.rules': {
+    role: 'general',
+    everyMs: 15_000,
+    timeoutMs: 10 * MINUTE_MS,
+    staleAfterMs: 15 * MINUTE_MS,
+    item: 'T-824',
+  },
+  /** T-306: model enrichment of the jobs somebody targets, paced by the day's budget. */
   'discovery.enrich': {
     role: 'general',
     everyMs: 5 * MINUTE_MS,
@@ -157,18 +168,20 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 10 * MINUTE_MS,
     item: 'T-713',
   },
-  /** T-308: embeds enriched jobs that have no current embedding. */
+  /** T-308, T-824: embeds open jobs that have no current embedding, until none is left. */
   'discovery.embed_jobs': {
     role: 'general',
-    everyMs: 5 * MINUTE_MS,
-    timeoutMs: 4 * MINUTE_MS,
+    everyMs: 2 * MINUTE_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    staleAfterMs: 15 * MINUTE_MS,
     item: 'T-308',
   },
-  /** T-307: dedupe, freshness and ghost-job heuristics. */
+  /** T-307, T-824: duplicates, ghost score, role and search row, until no job waits. */
   'discovery.dedupe': {
     role: 'general',
-    everyMs: HOUR_MS,
-    timeoutMs: 10 * MINUTE_MS,
+    everyMs: 30_000,
+    timeoutMs: 15 * MINUTE_MS,
+    staleAfterMs: 20 * MINUTE_MS,
     item: 'T-307',
   },
   /** CO-16 part 2: scores new and edited postings for scam signals; a flagged posting leaves every feed. */

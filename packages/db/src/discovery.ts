@@ -8,6 +8,7 @@ import { TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
 import { storedDescription, upsertHashes } from '@autopilot/core';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
 import { listColumns, WHOLE_POSTING } from './job-upsert-columns.js';
 import { int4OrNull } from './pay.js';
@@ -481,7 +482,7 @@ export async function upsertDiscoveredJobs(
              r.comp_max, r.pay_min, r.pay_max, r.comp_currency, r.description_text, r.posted_at, now(), now(),
              r.terms_flags, r.normalized_title, r.description_hash, r.content_hash, 1, 'pending',
              r.listing_hash, now()
-        FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS r(
+        FROM jsonb_to_recordset(${jsonRows(chunk)}::jsonb) AS r(
                external_id text, canonical_url text, title text, location text, remote_type text,
                comp_min integer, comp_max integer, pay_min bigint, pay_max bigint,
                comp_currency text, description_text text,

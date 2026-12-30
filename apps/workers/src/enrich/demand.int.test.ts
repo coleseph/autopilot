@@ -30,7 +30,7 @@ import {
 } from '@autopilot/llm-gateway';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
-import { runEnrichPass } from './pass.js';
+import { readThenEnrich as runEnrichPass } from './test-steps.js';
 import { upgradeForProfile } from './upgrade.js';
 
 import { testTraceOrigin } from '@autopilot/contracts/testing';
@@ -207,7 +207,7 @@ describe.skipIf(DATABASE_URL === undefined)('demand-driven enrichment (T-713)', 
   it('enriches an in-demand job fully and an other job basic with no model call', async () => {
     await upsert([job('in', 'Backend Engineer'), job('out', 'Data Scientist')]);
     const s = await runEnrichPass({ data, gateway });
-    expect(s).toMatchObject({ claimed: 2, enriched: 2, basic: 1, modelCalls: 2 });
+    expect(s).toMatchObject({ claimed: 1, enriched: 1, basic: 0, modelCalls: 2 });
     expect(t.calls).toBe(2);
     expect(await level('in')).toMatchObject({ enrich_level: 'full', enrich_status: 'done', n: 1 });
     expect(await level('out')).toMatchObject({
