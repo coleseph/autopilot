@@ -6,8 +6,20 @@
  * block issue is dropped; a story whose `action` is empty afterwards is dropped (AC 1: a kept story
  * always cites at least one fact).
  */
-import { checkClaim, checkEntities, checkNumbers, type Add } from '../provenance/claims.js';
-import type { CitableFact, ProvenanceIssue, VoiceRules } from '../provenance/types.js';
+import {
+  checkClaim,
+  checkEntities,
+  checkNumbers,
+  employmentWords,
+  type Add,
+} from '../provenance/claims.js';
+import type {
+  CitableFact,
+  EvidenceKind,
+  ProvenanceIssue,
+  VoiceRules,
+} from '../provenance/types.js';
+import { isJob } from '../provenance/types.js';
 import { isCompetency, type Competency } from './competencies.js';
 
 export const STAR_PARTS = ['situation', 'task', 'action', 'result'] as const;
@@ -32,6 +44,8 @@ export interface StoryRole {
   readonly itemId: string;
   readonly title: string;
   readonly employer: string | null;
+  /** Absent means a job (T-844). */
+  readonly kind?: EvidenceKind | undefined;
 }
 
 export interface StoryCheckContext {
@@ -64,7 +78,13 @@ export interface StoryCheckResult {
 
 export const STORY_LIMITS = { titleChars: 80, stories: 12 } as const;
 
-const ROLE_FACT = (itemId: string): string => `role:${itemId}`;
+/** The entry's own title and place, as a fact a sentence may lean on. */
+const roleFactOf = (role: StoryRole): CitableFact => ({
+  id: `role:${role.itemId}`,
+  itemId: role.itemId,
+  text: [role.title, role.employer ?? ''].join(' ').trim(),
+  kind: role.kind,
+});
 
 const blocks = (issues: readonly ProvenanceIssue[]): boolean =>
   issues.some((i) => i.severity === 'block');
@@ -75,6 +95,7 @@ function checkTitle(
   support: string,
   path: string,
   terms: readonly string[],
+  job: boolean,
 ): ProvenanceIssue[] {
   const issues: ProvenanceIssue[] = [];
   const add: Add = (code, severity, detail) => {
@@ -85,6 +106,8 @@ function checkTitle(
   if (t.length > STORY_LIMITS.titleChars) add('too_long', 'block', String(t.length));
   checkNumbers(t, [], support, add);
   checkEntities(t, support, [], add);
+  if (!job && employmentWords(t, support).length > 0)
+    add('unsupported_claim', 'block', 'employment');
   const lowerSupport = support.toLowerCase();
   for (const term of terms)
     if (t.toLowerCase().includes(term.toLowerCase()) && !lowerSupport.includes(term.toLowerCase()))
@@ -105,11 +128,7 @@ function checkStory(
     issues.push({ code: 'unknown_role', severity: 'block', path: base });
     return null;
   }
-  const roleFact: CitableFact = {
-    id: ROLE_FACT(role.itemId),
-    itemId: role.itemId,
-    text: [role.title, role.employer ?? ''].join(' ').trim(),
-  };
+  const roleFact = roleFactOf(role);
   const withRole = new Map(facts).set(roleFact.id, roleFact);
   const kept: Record<StarPart, StorySentence[]> = {
     situation: [],
@@ -142,7 +161,13 @@ function checkStory(
   }
   const factIds = [...new Set(STAR_PARTS.flatMap((p) => kept[p].flatMap((s) => s.factIds)))].sort();
   const support = [roleFact.text, ...factIds.map((id) => facts.get(id)?.text ?? '')].join('\n');
-  const titleIssues = checkTitle(story.title, support, `${base}.title`, ctx.postingTerms);
+  const titleIssues = checkTitle(
+    story.title,
+    support,
+    `${base}.title`,
+    ctx.postingTerms,
+    isJob(role),
+  );
   issues.push(...titleIssues);
   const title = blocks(titleIssues)
     ? role.title.slice(0, STORY_LIMITS.titleChars)

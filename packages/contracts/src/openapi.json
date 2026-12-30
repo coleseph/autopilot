@@ -1185,7 +1185,11 @@
                                       { "type": "null" }
                                     ]
                                   },
-                                  "isCurrent": { "type": "boolean" }
+                                  "isCurrent": { "type": "boolean" },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": ["role", "project", "education", "volunteer"]
+                                  }
                                 },
                                 "required": [
                                   "title",
@@ -1258,7 +1262,11 @@
                               "itemId": { "type": "string", "minLength": 1, "maxLength": 64 },
                               "text": { "type": "string" },
                               "metricValue": { "type": ["number", "null"] },
-                              "tools": { "type": "array", "items": { "type": "string" } }
+                              "tools": { "type": "array", "items": { "type": "string" } },
+                              "kind": {
+                                "type": "string",
+                                "enum": ["role", "project", "education", "volunteer"]
+                              }
                             },
                             "required": ["id", "itemId", "text", "metricValue", "tools"],
                             "additionalProperties": false
@@ -1274,7 +1282,11 @@
                               "employer": { "type": ["string", "null"] },
                               "startDate": { "type": ["string", "null"] },
                               "endDate": { "type": ["string", "null"] },
-                              "isCurrent": { "type": "boolean" }
+                              "isCurrent": { "type": "boolean" },
+                              "kind": {
+                                "type": "string",
+                                "enum": ["role", "project", "education", "volunteer"]
+                              }
                             },
                             "required": [
                               "id",
@@ -1450,7 +1462,11 @@
                                     { "type": "null" }
                                   ]
                                 },
-                                "isCurrent": { "type": "boolean" }
+                                "isCurrent": { "type": "boolean" },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["role", "project", "education", "volunteer"]
+                                }
                               },
                               "required": ["title", "employer", "startDate", "endDate", "isCurrent"]
                             },
@@ -2426,7 +2442,10 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
-                          "kind": { "type": "string", "enum": ["role", "education", "volunteer"] },
+                          "kind": {
+                            "type": "string",
+                            "enum": ["role", "education", "volunteer", "project"]
+                          },
                           "origin": { "type": "string", "enum": ["resume", "user"] },
                           "employer": { "type": ["string", "null"] },
                           "title": { "type": "string" },
@@ -3044,7 +3063,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "kind": { "type": "string", "enum": ["role", "education", "volunteer"] },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["role", "education", "volunteer", "project"]
+                  },
                   "employer": {
                     "anyOf": [
                       { "type": "string", "minLength": 1, "maxLength": 200 },
@@ -3121,7 +3143,10 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "kind": { "type": "string", "enum": ["role", "education", "volunteer"] },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["role", "education", "volunteer", "project"]
+                    },
                     "origin": { "type": "string", "enum": ["resume", "user"] },
                     "employer": { "type": ["string", "null"] },
                     "title": { "type": "string" },
@@ -3277,7 +3302,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "kind": { "type": "string", "enum": ["role", "education", "volunteer"] },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["role", "education", "volunteer", "project"]
+                  },
                   "employer": {
                     "anyOf": [
                       { "type": "string", "minLength": 1, "maxLength": 200 },
@@ -3353,7 +3381,10 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "kind": { "type": "string", "enum": ["role", "education", "volunteer"] },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["role", "education", "volunteer", "project"]
+                    },
                     "origin": { "type": "string", "enum": ["resume", "user"] },
                     "employer": { "type": ["string", "null"] },
                     "title": { "type": "string" },

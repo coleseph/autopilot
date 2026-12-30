@@ -7,7 +7,13 @@ import { contentWords, numbersIn, toolInQuotes } from '../experience/faithfulnes
 import { normalizeLoose } from '../experience/normalize.js';
 import { findBannedPhrases } from '../voice/banned.js';
 import { trimEnd, trimStart } from './text.js';
-import type { CitableFact, Claim, ProvenanceIssue, VoiceRules } from './types.js';
+import {
+  isJob,
+  type CitableFact,
+  type Claim,
+  type ProvenanceIssue,
+  type VoiceRules,
+} from './types.js';
 
 export const MAX_CLAIM_CHARS = 400;
 
@@ -106,6 +112,63 @@ export function claimGroupsIn(s: string): Set<string> {
 function claimedNumbers(text: string): number[] {
   // Split rather than strip, so the pieces are scanned separately and nothing is rejoined.
   return text.split(/(?<![\p{L}\p{N}])one(?![\p{L}\p{N}])/iu).flatMap((part) => numbersIn(part));
+}
+
+/**
+ * Words that say someone was employed (T-844). A claim that rests only on a project, a course or
+ * volunteering may not use one unless a cited fact does: "worked as a developer" over a class
+ * project invents a job. Job titles count too ("Backend engineer who built ..."). Checked as whole
+ * words and two-word sequences.
+ */
+const EMPLOYMENT = new Set([
+  ...(
+    'employed employee employer employers employment job jobs position positions intern interns interned ' +
+    'internship internships contractor contracting freelance freelancer freelanced freelancing colleague ' +
+    'colleagues coworker coworkers co-worker co-workers boss payroll salary salaried full-time part-time ' +
+    'joined professional professionally ' +
+    'engineer developer programmer manager analyst administrator consultant specialist technician designer ' +
+    'architect scientist assistant associate executive'
+  ).split(' '),
+  ...[
+    'worked at',
+    'worked for',
+    'worked as',
+    'working at',
+    'working for',
+    'working as',
+    'work at',
+    'work as',
+    'work experience',
+    'industry experience',
+    'of experience',
+    'experience as',
+    'years experience',
+    'my role',
+    'role as',
+    'role at',
+    'on staff',
+    'at work',
+    'full time',
+    'part time',
+  ],
+]);
+
+/** The words in `text` that claim employment and that `supportText` does not hold. */
+export function employmentWords(text: string, supportText: string): string[] {
+  const support = wordTokens(supportText);
+  return [...wordTokens(text)].filter((t) => EMPLOYMENT.has(t) && !support.has(t));
+}
+
+/** Blocks a claim of employment when nothing cited comes from a job. */
+function checkEmployment(
+  text: string,
+  cited: readonly CitableFact[],
+  supportText: string,
+  add: Add,
+): void {
+  if (cited.some(isJob)) return;
+  if (employmentWords(text, supportText).length > 0)
+    add('unsupported_claim', 'block', 'employment');
 }
 
 export interface ClaimCheckOptions {
@@ -415,6 +478,9 @@ export function checkClaim(
   );
   checkAllowedEntityUse(text, supportText, opts.allowedEntities ?? [], add);
   checkCurrency(text, supportText, add);
+  // The posting's own title may be named ("for the Backend Engineer role"); claiming to have held
+  // it is what checkAllowedEntityUse refuses.
+  checkEmployment(text, cited, [supportText, ...(opts.allowedEntities ?? [])].join('\n'), add);
   for (const p of findBannedPhrases(text, opts.bannedPhrases)) add('banned_phrase', 'block', p);
   checkVoice(text, opts.voice, add);
   return issues;

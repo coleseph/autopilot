@@ -4,7 +4,7 @@
  * choosing (and possibly inventing) on its own. The model can only cite facts in this selection.
  */
 import { toolInQuotes } from '../experience/faithfulness.js';
-import type { CitableFact, SourceRole } from './types.js';
+import { isJob, type CitableFact, type SourceRole } from './types.js';
 
 export interface SelectionOptions {
   /** Most roles to include, most recent first. */
@@ -54,6 +54,31 @@ export function looksLikeInstruction(fact: CitableFact): boolean {
   return [fact.text, ...(fact.tools ?? [])].some((t) => INSTRUCTION.test(t.slice(0, 2_000)));
 }
 
+interface Ranked extends SelectedRole {
+  /** The best fact's score, and whether any fact supports a posting term. */
+  readonly best: number;
+  readonly relevant: boolean;
+}
+
+function rank(role: SourceRole, facts: readonly CitableFact[], terms: readonly string[]): Ranked {
+  const scored = facts.map((f) => ({ f, s: scoreFact(f, terms) }));
+  scored.sort((a, b) => b.s.score - a.s.score || (a.f.id < b.f.id ? -1 : a.f.id > b.f.id ? 1 : 0));
+  return {
+    role,
+    facts: scored.map((x) => x.f),
+    best: scored[0]?.s.score ?? 0,
+    relevant: scored.some((x) => x.s.matchedTerms.length > 0),
+  };
+}
+
+const newestFirst = (a: SourceRole, b: SourceRole): number =>
+  recency(b) < recency(a) ? -1 : recency(b) > recency(a) ? 1 : a.id < b.id ? -1 : 1;
+
+/**
+ * Jobs first, newest first, as before T-844. Projects, courses and volunteering follow, best match
+ * for the posting first. For someone with a job on file they are offered only when they support a
+ * posting term, so an experienced person's resume does not fill up with old coursework.
+ */
 export function selectFacts(
   facts: readonly CitableFact[],
   roles: readonly SourceRole[],
@@ -69,18 +94,15 @@ export function selectFacts(
     list.push(f);
     byItem.set(f.itemId, list);
   }
-  const ordered = [...roles]
-    .filter((r) => (byItem.get(r.id)?.length ?? 0) > 0)
-    .sort((a, b) =>
-      recency(b) < recency(a) ? -1 : recency(b) > recency(a) ? 1 : a.id < b.id ? -1 : 1,
-    )
-    .slice(0, maxRoles);
-  return ordered.map((role) => {
-    const scored = (byItem.get(role.id) ?? []).map((f) => ({
-      f,
-      s: scoreFact(f, postingTerms).score,
-    }));
-    scored.sort((a, b) => b.s - a.s || (a.f.id < b.f.id ? -1 : a.f.id > b.f.id ? 1 : 0));
-    return { role, facts: scored.slice(0, maxFacts).map((x) => x.f) };
+  const ranked = roles.flatMap((r) => {
+    const own = byItem.get(r.id) ?? [];
+    return own.length === 0 ? [] : [rank(r, own, postingTerms)];
   });
+  const jobs = ranked.filter((x) => isJob(x.role)).sort((a, b) => newestFirst(a.role, b.role));
+  const others = ranked
+    .filter((x) => !isJob(x.role) && (jobs.length === 0 || x.relevant))
+    .sort((a, b) => b.best - a.best || newestFirst(a.role, b.role));
+  return [...jobs, ...others]
+    .slice(0, maxRoles)
+    .map(({ role, facts: own }) => ({ role, facts: own.slice(0, maxFacts) }));
 }

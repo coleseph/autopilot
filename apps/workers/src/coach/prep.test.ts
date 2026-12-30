@@ -34,6 +34,10 @@ describe('yearsFromRoles', () => {
   });
   it('is null without dates', () => {
     expect(yearsFromRoles([role(null, null)], now)).toBeNull();
+    // T-844: a course adds no years of work.
+    const course = { ...role('2015-01-01', '2019-01-01'), kind: 'education' as const };
+    expect(yearsFromRoles([course], now)).toBeNull();
+    expect(yearsFromRoles([course, role('2020-01-01', '2022-01-02')], now)).toBe(2);
   });
 });
 

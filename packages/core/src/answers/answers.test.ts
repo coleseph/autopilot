@@ -269,6 +269,32 @@ const FACTS: CitableFact[] = [
   fact('f1', 'r1', 'Reduced p95 latency by 40% by moving hot reads to a Redis cache', ['Redis']),
   fact('f2', 'r2', 'Built a billing pipeline on Kafka consumers', ['Kafka']),
 ];
+describe('T-844: evidence that is not a job answers no question about jobs', () => {
+  const course = role({ id: 'edu', kind: 'education', isCurrent: true, employer: 'College' });
+  const project: CitableFact = {
+    ...fact('p1', 'proj', 'Built a tracker in Rust', ['Rust']),
+    kind: 'project',
+  };
+
+  it.each(['years_experience', 'current_employer', 'current_title', 'currently_employed'] as const)(
+    '%s stays open for someone with no job',
+    (rule) => {
+      expect(deriveAnswer(rule, dIn({ roles: [course], facts: [project] }))).toBeNull();
+    },
+  );
+
+  it('answers a skill question from a project, but not one about professional use', () => {
+    const ask = (question: string) =>
+      deriveAnswer(
+        'has_skill_experience',
+        dIn({ roles: [course], facts: [project], userSkills: [], question }),
+      );
+    expect(ask('do you have experience with rust')).toEqual({ value: 'yes', factIds: ['p1'] });
+    expect(ask('do you have professional experience with rust')).toBeNull();
+    expect(ask('have you worked with rust at work')).toBeNull();
+  });
+});
+
 const ctx = (over: Partial<ComposeCheckContext> = {}): ComposeCheckContext => ({
   facts: FACTS,
   posting: {

@@ -262,7 +262,14 @@ describe('experience bank (T-721)', () => {
     const context = await signedIn();
     const page = await context.newPage();
     await page.goto(`${webBase}/experience`);
-    await page.getByRole('heading', { level: 2, name: 'Add a role or school' }).waitFor();
+    await page.getByRole('heading', { level: 2, name: 'Add a role, project or school' }).waitFor();
+
+    // T-844: prompts for someone with little paid work, closed for someone who has a job on file.
+    const ideas = page.getByRole('list', { name: 'What counts as experience' });
+    expect(await ideas.isVisible()).toBe(false);
+    await page.getByText('Not much paid work yet? Here is what counts').click();
+    await ideas.getByText('Projects:').waitFor();
+    expect(await axe(page)).toEqual([]);
 
     await page.locator('#new-item-title').focus();
     await page.keyboard.press('Enter');
@@ -278,6 +285,12 @@ describe('experience bank (T-721)', () => {
       title: 'Staff engineer',
       start: { date: '2024-02-01', precision: 'month' },
     });
+
+    await page.locator('#new-item-title').fill('Campus bus tracker');
+    await page.locator('#new-item-kind').selectOption({ label: 'Project' });
+    await page.getByRole('button', { name: 'Add to my experience' }).click();
+    await page.getByText('Added.').waitFor();
+    expect(bodies.at(-1)).toMatchObject({ title: 'Campus bus tracker', kind: 'project' });
 
     await page.locator('#new-fact-other').fill('Led the migration to Postgres');
     await page.getByRole('button', { name: 'Add fact' }).last().click();

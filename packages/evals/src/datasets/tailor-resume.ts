@@ -1,6 +1,6 @@
 /**
  * tailorResume eval cases (T-401). Five invented people, each tailored to four invented postings,
- * give 20 golden cases. Every person, employer and company is made up (Example, Contoso, Northwind
+ * give 20 golden cases; a new graduate and a career changer add 8 more (T-844). Every person, employer and company is made up (Example, Contoso, Northwind
  * style names); no real user data.
  *
  * The ideal output is built by rule, not written by hand: for each selected role, the facts in
@@ -34,9 +34,11 @@ interface FactSeed {
 }
 interface RoleSeed {
   title: string;
-  employer: string;
-  start: string;
+  employer: string | null;
+  start: string | null;
   end: string | null;
+  /** Not a job (T-844). */
+  kind?: 'project' | 'education' | 'volunteer';
   facts: FactSeed[];
 }
 interface Persona {
@@ -350,6 +352,128 @@ const PERSONAS: Persona[] = [
       },
     ],
   },
+  {
+    // No job at all: two projects, a degree and a club (T-844).
+    key: 'graduate',
+    skills: ['Python', 'React', 'SQL', 'Figma'],
+    roles: [
+      {
+        title: 'Campus Bus Tracker',
+        employer: null,
+        start: null,
+        end: null,
+        kind: 'project',
+        facts: [
+          {
+            text: 'Built a React page that shows the next campus bus, used by 200 students',
+            tools: ['React'],
+            metric: 200,
+          },
+          { text: 'Wrote the Python script that reads the bus feed', tools: ['Python'] },
+          { text: 'Asked 15 students which stops they needed first', metric: 15 },
+        ],
+      },
+      {
+        title: 'Recipe Finder',
+        employer: null,
+        start: null,
+        end: null,
+        kind: 'project',
+        facts: [
+          { text: 'Designed the search screens in Figma', tools: ['Figma'] },
+          { text: 'Stored 900 recipes in a SQL database', tools: ['SQL'], metric: 900 },
+        ],
+      },
+      {
+        title: 'BSc Computer Science',
+        employer: 'Lakeshore College',
+        start: '2022-09-01',
+        end: '2026-06-01',
+        kind: 'education',
+        facts: [
+          { text: 'Finished a thesis on caching web pages' },
+          { text: 'Took a course in databases and SQL', tools: ['SQL'] },
+        ],
+      },
+      {
+        title: 'Treasurer, Chess Club',
+        employer: 'Lakeshore College',
+        start: '2023-09-01',
+        end: '2025-06-01',
+        kind: 'volunteer',
+        facts: [{ text: 'Kept the accounts of a club with 60 members', metric: 60 }],
+      },
+    ],
+    postings: [
+      { title: 'Junior Frontend Engineer', company: 'Example Travel', terms: ['React', 'CSS'] },
+      { title: 'Data Analyst', company: 'Proseware', terms: ['SQL', 'Python', 'Tableau'] },
+      { title: 'Product Design Intern', company: 'Relecloud', terms: ['Figma'] },
+      { title: 'Graduate Engineer', company: 'Fabrikam Cloud', terms: ['Go', 'Kubernetes'] },
+    ],
+  },
+  {
+    // Jobs in another field; the evidence for the new one is a course, a project and volunteering.
+    key: 'changer',
+    skills: ['Excel', 'Python', 'SQL'],
+    roles: [
+      {
+        title: 'Restaurant Manager',
+        employer: 'Fourth Coffee',
+        start: '2018-03-01',
+        end: null,
+        facts: [
+          { text: 'Managed the weekly schedule for 22 staff', metric: 22 },
+          { text: 'Built the Excel sheet that tracks stock and waste', tools: ['Excel'] },
+        ],
+      },
+      {
+        title: 'Rental Price Study',
+        employer: null,
+        start: null,
+        end: null,
+        kind: 'project',
+        facts: [
+          {
+            text: 'Compared 4,000 rental listings in Python to find the cheapest streets',
+            tools: ['Python'],
+            metric: 4000,
+          },
+        ],
+      },
+      {
+        title: 'Data Analysis Certificate',
+        employer: 'Lakeshore College',
+        start: '2025-01-01',
+        end: '2025-09-01',
+        kind: 'education',
+        facts: [
+          {
+            text: 'Completed 6 graded SQL and Python assignments',
+            tools: ['SQL', 'Python'],
+            metric: 6,
+          },
+        ],
+      },
+      {
+        title: 'Data helper',
+        employer: 'City Food Bank',
+        start: '2025-02-01',
+        end: null,
+        kind: 'volunteer',
+        facts: [{ text: 'Cleaned the donor list in SQL', tools: ['SQL'] }],
+      },
+    ],
+    postings: [
+      {
+        title: 'Junior Data Analyst',
+        company: 'Example Health',
+        terms: ['SQL', 'Python', 'Excel'],
+      },
+      { title: 'Operations Analyst', company: 'Tailspin Data', terms: ['Excel', 'SQL'] },
+      { title: 'Shift Lead', company: 'Wingtip Retail', terms: ['scheduling'] },
+      { title: 'Data Engineer', company: 'Litware Health', terms: ['Airflow', 'Python'] },
+    ],
+  },
 ];
 
 export interface TailorCase {
@@ -376,7 +500,8 @@ function buildPersona(p: Persona, base: number): { roles: SourceRole[]; facts: C
       employer: r.employer,
       startDate: r.start,
       endDate: r.end,
-      isCurrent: r.end === null,
+      isCurrent: r.kind === undefined && r.end === null,
+      ...(r.kind === undefined ? {} : { kind: r.kind }),
     });
     r.facts.forEach((f, j) => {
       facts.push({
@@ -385,6 +510,7 @@ function buildPersona(p: Persona, base: number): { roles: SourceRole[]; facts: C
         text: f.text,
         tools: f.tools ?? [],
         metricValue: f.metric ?? null,
+        ...(r.kind === undefined ? {} : { kind: r.kind }),
       });
     });
   });

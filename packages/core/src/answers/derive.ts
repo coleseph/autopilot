@@ -2,11 +2,12 @@
  * Deterministic answers derived from the user's verified roles, facts and skills (T-404 section
  * 4.4). Pure. A derived value carries the ids of the facts it came from. Where the data is
  * ambiguous or missing the result is `null`, which becomes a needs-you item: never a guessed "no".
- * Callers pass only roles (not internships or education) and only citable facts (T-401).
+ * Callers pass only citable facts (T-401). Only jobs count towards years, employer, title and being
+ * employed; projects, courses and volunteering (T-844) never do.
  */
 import { normalizeLoose } from '../experience/normalize.js';
 import { toolInQuotes } from '../experience/faithfulness.js';
-import type { CitableFact, SourceRole } from '../provenance/types.js';
+import { isJob, type CitableFact, type SourceRole } from '../provenance/types.js';
 import type { DeriveRule } from './types.js';
 
 export interface DeriveInput {
@@ -109,6 +110,10 @@ export function skillSubject(normalized: string): string | null {
   return null;
 }
 
+const PAID = new Set(
+  'professional professionally commercial industry paid work workplace job'.split(' '),
+);
+
 function hasSkill(i: DeriveInput): Derived {
   const subject = skillSubject(i.question);
   if (subject === null) return null;
@@ -122,14 +127,19 @@ function hasSkill(i: DeriveInput): Derived {
         .map((f) => f.id),
     };
   }
-  const support = i.facts.filter((f) => toolInQuotes(n, [f.text, ...(f.tools ?? [])]));
+  // "Professional experience with X" is a question about jobs: a class project never answers it yes.
+  const paidOnly = i.question.split(' ').some((w) => PAID.has(w));
+  const support = i.facts.filter(
+    (f) => (!paidOnly || isJob(f)) && toolInQuotes(n, [f.text, ...(f.tools ?? [])]),
+  );
   // Never an automatic "no": a skill the facts don't show goes to the user.
   return support.length === 0
     ? null
     : { value: 'yes', factIds: support.slice(0, 2).map((f) => f.id) };
 }
 
-export function deriveAnswer(rule: DeriveRule, input: DeriveInput): Derived {
+export function deriveAnswer(rule: DeriveRule, all: DeriveInput): Derived {
+  const input: DeriveInput = { ...all, roles: all.roles.filter(isJob) };
   switch (rule) {
     case 'years_experience':
       return yearsExperience(input);

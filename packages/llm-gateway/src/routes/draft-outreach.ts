@@ -10,6 +10,7 @@
 import * as z from 'zod/v4';
 import { loadPrompt } from '../prompts.js';
 import { defineLlmRoute } from '../route.js';
+import { evidenceKind } from './evidence-kind.js';
 
 export const OUTREACH_LIMITS = {
   facts: 6,
@@ -65,6 +66,7 @@ export const draftOutreach = defineLlmRoute({
           z.strictObject({
             id: z.uuid(),
             text: z.string().min(1).max(OUTREACH_LIMITS.factChars),
+            kind: evidenceKind(),
           }),
         )
         .min(2)

@@ -82,7 +82,7 @@ export function createFact(
 type DatePoint = { date: string; precision: 'year' | 'month' };
 export interface ItemBody {
   title?: string;
-  kind?: 'role' | 'education' | 'volunteer';
+  kind?: 'role' | 'education' | 'volunteer' | 'project';
   employer?: string | null;
   location?: string | null;
   start?: DatePoint | null;

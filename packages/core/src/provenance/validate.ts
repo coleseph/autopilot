@@ -78,6 +78,10 @@ export function validateTailoredResume(
   };
 }
 
+/** A project or course shown as a job (or the other way round) is a false claim by itself. */
+const sameKind = (h: TailoredSection['header'], role: SourceRole): boolean =>
+  (h.kind ?? 'role') === (role.kind ?? 'role');
+
 /** Header fields are copied from the stored role; any difference beyond case and spacing blocks. */
 function checkHeader(
   s: TailoredSection,
@@ -94,6 +98,7 @@ function checkHeader(
   if (!same(h.title, role.title)) out.push({ code: 'title_mismatch', severity: 'block', path });
   if (!same(h.employer, role.employer))
     out.push({ code: 'employer_mismatch', severity: 'block', path });
+  if (!sameKind(h, role)) out.push({ code: 'kind_mismatch', severity: 'block', path });
   if (h.startDate !== role.startDate) {
     out.push({ code: 'date_mismatch', severity: 'block', path, detail: 'start' });
   }
