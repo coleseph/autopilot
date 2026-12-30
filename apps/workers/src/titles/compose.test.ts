@@ -20,7 +20,9 @@ describe('the composed title job', () => {
       kms: new LocalKms(),
     });
     try {
-      await workerScheduledJobs(composed.build('general'))['titles.seed_catalog']?.run();
+      await workerScheduledJobs(composed.build('general'))['titles.seed_catalog']?.run(
+        new AbortController().signal,
+      );
       // No second argument: the curated list only, never an O*NET directory.
       expect(imports.mock.calls.map((c) => c.length)).toEqual([1]);
     } finally {

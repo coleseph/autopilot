@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { DomSnapshot } from '../../packages/ats-core/src/dom/snapshot.js';
+import { postingDataPolicy, systemPolicy } from './census.js';
 import { main } from './cli.js';
 import { runReader, type ReaderDeps } from './reader.js';
 
@@ -45,6 +46,7 @@ const deps = (snap: DomSnapshot, asked: string[] = []): ReaderDeps => ({
   robots: { isAllowed: () => Promise.resolve(true) },
   limiter: { run: (_h, fn) => fn() },
   today: '2026-12-30',
+  dataPolicy: { allows: () => true },
   http: (url) => {
     asked.push(url);
     return Promise.resolve({ status: 404, json: {} });
@@ -75,13 +77,60 @@ describe('T-990 reader mode', () => {
     expect(report.systems.lever).toMatchObject({ interactiveCheck: 1, forms: 0 });
   });
 
+  it('T-990 AC 2: a form the parser cannot read is counted as unread, never as whole', async () => {
+    const nameless = { name: '', id: '', label: '', selector: 'div > input' };
+    const lost = snapshot([control('x', '', { ...nameless, type: 'range' })]);
+    // A field the schema refuses, so the parser throws.
+    const broken = snapshot([control('y', 'Y', { selector: '' })]);
+    for (const snap of [lost, broken]) {
+      const report = await runReader(
+        { ...none, lever: ['https://jobs.lever.co/acme/1'] },
+        deps(snap),
+      );
+      expect(report.systems.lever).toMatchObject({ forms: 1, unread: 1, readWhole: 0, noForm: 0 });
+      expect(Object.keys(report.systems.lever.unknownKinds)).toHaveLength(1);
+    }
+  });
+
+  it('T-990 AC 1: posting data is asked for only at a host on the list', async () => {
+    const asked: string[] = [];
+    const at = 'https://boards.greenhouse.io/acme/jobs/1';
+    const report = await runReader(
+      { ...none, greenhouse: [at] },
+      { ...deps(snapshot([control('first_name', 'First Name')]), asked), dataPolicy: systemPolicy },
+    );
+    expect(asked).toEqual([]);
+    expect(report.systems.greenhouse).toMatchObject({ compared: 0, compareRefused: 1 });
+    const ok = (host: string): boolean =>
+      postingDataPolicy.allows('greenhouse', new URL(`https://${host}/v1/boards/a`));
+    expect([ok('boards-api.greenhouse.io'), ok('evil.example')]).toEqual([true, false]);
+  });
+
+  it('T-990 AC 3: a label one employer wrote is counted and not named', async () => {
+    const snap = snapshot([
+      control('name', 'Full name'),
+      control('q', 'Why Acme?', { type: 'range' }),
+    ]);
+    const withheld: string[] = [];
+    const run = (...employers: string[]) =>
+      runReader(
+        { ...none, lever: employers.map((e) => `https://jobs.lever.co/${e}/1`) },
+        { ...deps(snap), withheld: (_s, text) => withheld.push(text) },
+      );
+    expect((await run('acme', 'acme')).systems.lever.missedRequired).toEqual({
+      '(single employer)': 2,
+    });
+    expect(withheld).toEqual(['Why Acme?']);
+    expect((await run('acme', 'beta')).systems.lever.missedRequired).toEqual({ 'Why Acme?': 2 });
+  });
+
   it('T-990 AC 3: the report holds labels and kinds, no value, URL or employer', async () => {
     const snap = snapshot([
       control('name', 'Full name'),
       control('q', 'Years of experience', { type: 'range', optionValue: 'secret-value' }),
     ]);
     const report = await runReader(
-      { ...none, lever: ['https://jobs.lever.co/acme/1'] },
+      { ...none, lever: ['https://jobs.lever.co/acme/1', 'https://jobs.lever.co/beta/1'] },
       deps(snap),
     );
     const text = JSON.stringify(report);
@@ -101,5 +150,7 @@ describe('T-990 reader mode', () => {
     expect(runbook).toContain('--read-forms');
     expect(runbook).toContain('CO-6');
     expect(runbook).toContain('50 postings per system');
+    expect(runbook).toContain('unread');
+    expect(runbook).toContain('`compared` is at least 30');
   });
 });

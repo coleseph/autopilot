@@ -55,7 +55,7 @@ beforeAll(async () => {
       return;
     }
     res.setHeader('content-type', 'text/html');
-    res.end(form(path.endsWith('/3') ? ODD : WHOLE));
+    res.end(form(path.endsWith('3') ? ODD : WHOLE));
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   origin = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
@@ -70,13 +70,21 @@ const loopbackOnly: CensusPolicy = { allows: (_system, url) => url.hostname === 
 
 describe('T-990 reader mode on fixtures', () => {
   it('T-990 AC 2: a whole form, a missed required question and an unknown kind, per system', async () => {
-    const at = (system: CensusSystem, job: number) =>
-      `${origin}/${system}/acme/jobs/${String(job)}`;
+    const at = (system: CensusSystem, job: number, employer = 'acme') =>
+      system === 'greenhouse'
+        ? `${origin}/${system}/${employer}/jobs/${String(job)}`
+        : `${origin}/${system}/${employer}/00000000-0000-4000-8000-00000000000${String(job)}`;
     const report = await runReader(
       {
-        greenhouse: [at('greenhouse', 1), at('greenhouse', 2), at('greenhouse', 3)],
-        lever: [at('lever', 1), at('lever', 3)],
-        ashby: [at('ashby', 1), at('ashby', 3)],
+        greenhouse: [
+          at('greenhouse', 1),
+          at('greenhouse', 2),
+          at('greenhouse', 3),
+          at('greenhouse', 2, 'beta'),
+          at('greenhouse', 3, 'beta'),
+        ],
+        lever: [at('lever', 1), at('lever', 3), at('lever', 3, 'beta')],
+        ashby: [at('ashby', 1), at('ashby', 3), at('ashby', 3, 'beta')],
       },
       {
         page: createReadOnlyPage(browser, {
@@ -88,6 +96,7 @@ describe('T-990 reader mode on fixtures', () => {
         robots: { isAllowed: () => Promise.resolve(true) },
         limiter: { run: <T>(_h: string, fn: () => Promise<T>) => fn() },
         today: '2026-12-30',
+        dataPolicy: loopbackOnly,
         http: async (url) => {
           const res = await fetch(url);
           return { status: res.status, json: await res.json() };
@@ -95,14 +104,14 @@ describe('T-990 reader mode on fixtures', () => {
       },
     );
     const gh = report.systems.greenhouse;
-    expect(gh).toMatchObject({ sampled: 3, forms: 3, compared: 3, readWhole: 1 });
-    expect(gh.missedRequired['Why this role?']).toBe(1);
-    expect(gh.missedRequired['Portfolio link']).toBe(1);
-    expect(gh.unknownKinds['input:range']).toBe(1);
+    expect(gh).toMatchObject({ sampled: 5, forms: 5, compared: 5, readWhole: 1 });
+    expect(gh.missedRequired['Why this role?']).toBe(2);
+    expect(gh.missedRequired['Portfolio link']).toBe(2);
+    expect(gh.unknownKinds['input:range']).toBe(2);
     for (const system of ['lever', 'ashby'] as const) {
-      expect(report.systems[system]).toMatchObject({ forms: 2, compared: 0, readWhole: 1 });
-      expect(report.systems[system].unknownKinds['input:range']).toBe(1);
-      expect(report.systems[system].missedRequired['Portfolio link']).toBe(1);
+      expect(report.systems[system]).toMatchObject({ forms: 3, compared: 0, readWhole: 1 });
+      expect(report.systems[system].unknownKinds['input:range']).toBe(2);
+      expect(report.systems[system].missedRequired['Portfolio link']).toBe(2);
     }
   }, 60_000);
 });

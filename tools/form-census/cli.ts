@@ -23,12 +23,14 @@ import {
   DEFAULT_MIN_INTERVAL_MS,
   DEFAULT_PER_SYSTEM,
   SYSTEMS,
+  postingDataPolicy,
   runCensus,
+  type CensusDeps,
   systemPolicy,
   sampleSpread,
   type CensusSystem,
 } from './census.js';
-import { DEFAULT_READ_PER_SYSTEM, runReader } from './reader.js';
+import { DEFAULT_READ_PER_SYSTEM, runReader, type ReaderDeps } from './reader.js';
 
 const Postings = z.object({
   greenhouse: z.array(z.string()).default([]),
@@ -49,6 +51,23 @@ function postingFetcher(fetcher: ReturnType<typeof createSafeFetcher>): JsonFetc
       status: res.status,
       json: res.status === 200 ? JSON.parse(res.body.toString('utf8')) : null,
     };
+  };
+}
+
+function readerDeps(deps: CensusDeps, userAgent: string): ReaderDeps {
+  // Its own fetcher, so that a redirect cannot leave the posting data hosts either.
+  const data = createSafeFetcher({
+    transport: nodeHttpsTransport(),
+    userAgent,
+    allowHost: (host) => postingDataPolicy.allows('greenhouse', new URL(`https://${host}`)),
+  });
+  return {
+    ...deps,
+    http: postingFetcher(data),
+    dataPolicy: postingDataPolicy,
+    withheld: (system, text) => {
+      console.error(`${system}: not named in the report (one employer): ${text}`);
+    },
   };
 }
 
@@ -100,7 +119,7 @@ export async function main(args: readonly string[]): Promise<number> {
       },
     };
     const report = readForms
-      ? await runReader(sample, { ...deps, http: postingFetcher(fetcher) })
+      ? await runReader(sample, readerDeps(deps, userAgent))
       : await runCensus(sample, deps);
     writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
     console.error(`form-census: wrote ${out}`);

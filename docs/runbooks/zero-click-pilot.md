@@ -75,12 +75,17 @@ pnpm tsx tools/form-census/cli.ts --live --read-forms --contact-origin https://<
   --urls postings.json --out docs/pilot/form-reading-YYYY-MM-DD.json
 ```
 
-The report holds, per system, `forms`, `readWhole`, `compared`, `missedRequired` (question labels) and
-`unknownKinds` (such as `input:range`): counts, kinds and labels, never a value, URL or employer.
+The report holds, per system, `forms`, `unread`, `readWhole`, `compared`, `compareRefused`,
+`compareFailed`, `missedRequired` (question labels) and `unknownKinds` (such as `input:range`):
+counts, kinds and labels, never a value, URL or employer. A label that only one employer's forms
+carried is counted as `(single employer)`, because it may hold that employer's name. The tool prints
+those labels on the terminal only: read them there, and do not paste them into the repository.
 
 **CO-6 closes** when, for each of the three systems, at least 40 forms were read, at least 95% of them
-were read whole, and every label in `missedRequired` and kind in `unknownKinds` has a fix or an issue
-that says why it stays a needs-you question. Commit the report with the change that closes it.
+were read whole (a form in `unread` is one the parser could not read at all, and is never whole), for
+Greenhouse `compared` is at least 30, and every label (named or withheld), every kind in
+`unknownKinds` and every unread form has a fix or an issue that says why it stays a needs-you
+question. Commit the report with the change that closes it.
 
 ## Tests
 

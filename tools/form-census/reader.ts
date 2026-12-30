@@ -8,20 +8,29 @@
  * where the system publishes its questions (Greenhouse), compared with them.
  *
  * The report holds counts, field kinds and question labels only: never an answer, a value, a URL,
- * an employer or a job.
+ * an employer or a job. Employers write their own name into questions, so a label is named only when
+ * two or more employers' forms carried it.
  */
 import { z } from 'zod';
 import { ashby, greenhouse, lever } from '../../packages/ats-adapters/src/index.js';
 import type { AtsAdapter, JsonFetcher } from '../../packages/ats-core/src/adapter.js';
 import type { DomSnapshot, SnapshotControl } from '../../packages/ats-core/src/dom/snapshot.js';
 import type { FormField, FormSchema } from '../../packages/ats-core/src/form/schema.js';
-import { SYSTEMS, hasForm, readForm, type CensusDeps, type CensusSystem } from './census.js';
+import {
+  SYSTEMS,
+  hasForm,
+  readForm,
+  type CensusDeps,
+  type CensusPolicy,
+  type CensusSystem,
+} from './census.js';
 
 const ADAPTERS: Readonly<Record<CensusSystem, AtsAdapter>> = { greenhouse, lever, ashby };
 
 /** A sample large enough to see the common field kinds, small enough to run in minutes per system. */
 export const DEFAULT_READ_PER_SYSTEM = 50;
 const MAX_LABEL = 200;
+const SINGLE_EMPLOYER = '(single employer)';
 
 /** Controls a person never answers in a form, and the bot check's own fields. */
 const SKIPPED_TYPES = new Set(['hidden', 'submit', 'button', 'reset', 'image', 'password']);
@@ -39,12 +48,18 @@ export const SystemReading = z
     noForm: Count,
     /** An interactive bot check or a sign-in wall: counted and left, never read or waited out. */
     interactiveCheck: Count,
-    /** Forms read with the adapter's parser: the base of everything below. */
+    /** Pages with a form: the base of everything below. */
     forms: Count,
+    /** Forms the parser could not read at all (it threw, or found no field). Never read whole. */
+    unread: Count,
     /** Forms with no unknown field kind and no required question missed. */
     readWhole: Count,
     /** Forms that could be compared with the system's own list of questions. */
     compared: Count,
+    /** The system's list was asked for and not had: robots.txt or the host list said no. */
+    compareRefused: Count,
+    /** The same, for any other reason (network, status, unreadable answer). */
+    compareFailed: Count,
     /** Required questions the reader did not find, by label. */
     missedRequired: Counts,
     /** Controls the reader cannot fill, by kind (`input:range`). */
@@ -65,6 +80,10 @@ export type ReaderReport = z.infer<typeof ReaderReport>;
 export interface ReaderDeps extends CensusDeps {
   /** GET for the system's public posting data; robots.txt and the host limiter are applied here. */
   readonly http: JsonFetcher;
+  /** Where posting data may be asked for. */
+  readonly dataPolicy: CensusPolicy;
+  /** Told the labels the report withholds, so an operator can see them. Never written to the report. */
+  readonly withheld?: (system: CensusSystem, label: string) => void;
 }
 
 const emptyReading = (): SystemReading => ({
@@ -75,8 +94,11 @@ const emptyReading = (): SystemReading => ({
   noForm: 0,
   interactiveCheck: 0,
   forms: 0,
+  unread: 0,
   readWhole: 0,
   compared: 0,
+  compareRefused: 0,
+  compareFailed: 0,
   missedRequired: {},
   unknownKinds: {},
 });
@@ -131,15 +153,51 @@ function missingFrom(posting: FormSchema, parsed: FormSchema): FormField[] {
   );
 }
 
+/** The system's own list of questions, when it publishes one, and why it was not had otherwise. */
 async function postingData(
   system: CensusSystem,
   url: URL,
-  http: JsonFetcher,
+  deps: ReaderDeps,
+  t: SystemReading,
 ): Promise<FormSchema | null> {
   const adapter = ADAPTERS[system];
   const match = adapter.detect(url);
   if (match === null) return null;
-  return adapter.fetchSchema(match, http).catch(() => null);
+  const request = { asked: false, refused: false };
+  const http: JsonFetcher = async (target) => {
+    request.asked = true;
+    const api = new URL(target);
+    if (!deps.dataPolicy.allows(system, api) || !(await deps.robots.isAllowed(api))) {
+      request.refused = true;
+      throw new Error('the posting data address is not allowed');
+    }
+    return deps.limiter.run(api.host, () => deps.http(target));
+  };
+  const schema = await adapter.fetchSchema(match, http).catch(() => null);
+  if (schema === null && request.asked) {
+    if (request.refused) t.compareRefused += 1;
+    else t.compareFailed += 1;
+  }
+  return schema;
+}
+
+/** Required questions missed, per label, with the employers whose forms missed them. */
+type Missed = Map<string, string[]>;
+
+function parse(system: CensusSystem, snap: DomSnapshot): FormSchema | null {
+  try {
+    const parsed = ADAPTERS[system].parseForm(snap);
+    return parsed.fields.length === 0 ? null : parsed;
+  } catch {
+    return null;
+  }
+}
+
+/** A form the parser could not read: counted, never whole, with the kinds of what is on it. */
+function addUnread(t: SystemReading, snap: DomSnapshot): void {
+  t.forms += 1;
+  t.unread += 1;
+  for (const c of snap.controls.filter(answerable)) bump(t.unknownKinds, kindOf(c));
 }
 
 /** Reads one parsed form into the system's tally. */
@@ -148,6 +206,7 @@ function addForm(
   snap: DomSnapshot,
   parsed: FormSchema,
   posting: FormSchema | null,
+  missedBy: { readonly missed: Missed; readonly employer: string },
 ): void {
   t.forms += 1;
   const unknown = unfillable(snap, parsed);
@@ -159,14 +218,33 @@ function addForm(
     t.compared += 1;
     for (const f of missingFrom(posting, parsed)) missed.add(label(f.label));
   }
-  for (const m of missed) bump(t.missedRequired, m === '' ? '(no label)' : m);
+  for (const m of missed) {
+    const key = m === '' ? '(no label)' : m;
+    missedBy.missed.set(key, [...(missedBy.missed.get(key) ?? []), missedBy.employer]);
+  }
   if (unknown.length === 0 && missed.size === 0) t.readWhole += 1;
+}
+
+/** A label carried by one employer only may hold its name: it is counted, not named. */
+function nameLabels(
+  system: CensusSystem,
+  t: SystemReading,
+  missed: Missed,
+  deps: ReaderDeps,
+): void {
+  for (const [text, employers] of missed) {
+    const named = new Set(employers).size > 1;
+    if (!named) deps.withheld?.(system, text);
+    const key = named ? text : SINGLE_EMPLOYER;
+    t.missedRequired[key] = (t.missedRequired[key] ?? 0) + employers.length;
+  }
 }
 
 async function readOne(
   system: CensusSystem,
   raw: string,
   t: SystemReading,
+  missed: Missed,
   deps: ReaderDeps,
 ): Promise<string> {
   let url: URL;
@@ -200,23 +278,16 @@ async function readOne(
     t.noForm += 1;
     return 'no_form';
   }
-  const http: JsonFetcher = async (target) => {
-    const api = new URL(target);
-    if (!(await deps.robots.isAllowed(api))) throw new Error('robots refused the posting data');
-    return deps.limiter.run(api.host, () => deps.http(target));
-  };
-  let parsed: FormSchema;
-  try {
-    parsed = ADAPTERS[system].parseForm(snap);
-  } catch {
-    t.failed += 1;
-    return 'failed';
+  const parsed = parse(system, snap);
+  if (parsed === null) {
+    addUnread(t, snap);
+    return 'unread';
   }
-  if (parsed.fields.length === 0) {
-    t.noForm += 1;
-    return 'no_form';
-  }
-  addForm(t, snap, parsed, await postingData(system, url, http));
+  const employer = ADAPTERS[system].detect(url)?.board ?? url.pathname.split('/')[1] ?? '';
+  addForm(t, snap, parsed, await postingData(system, url, deps, t), {
+    missed,
+    employer: employer.toLowerCase(),
+  });
   return 'read';
 }
 
@@ -228,11 +299,13 @@ export async function runReader(
   const systems: Partial<Record<CensusSystem, SystemReading>> = {};
   for (const system of SYSTEMS) {
     const t = emptyReading();
+    const missed: Missed = new Map();
     for (const raw of postings[system]) {
       t.sampled += 1;
-      const outcome = await readOne(system, raw, t, deps);
+      const outcome = await readOne(system, raw, t, missed, deps);
       deps.progress?.(system, outcome);
     }
+    nameLabels(system, t, missed, deps);
     systems[system] = t;
   }
   return ReaderReport.parse({ version: 1, generatedOn: deps.today, systems });
