@@ -74,13 +74,6 @@
     },
     {
       "file": "apps/api/src/routing/defineRoute.ts",
-      "mutator": "ConditionalExpression",
-      "original": "typeof csrf === 'string'",
-      "reason": "Equivalent under Node: the HTTP parser joins a repeated custom header into one string, so these headers are never arrays when they reach the route.",
-      "replacement": "true"
-    },
-    {
-      "file": "apps/api/src/routing/defineRoute.ts",
       "mutator": "StringLiteral",
       "original": "'audit failed'",
       "reason": "Log message text only: the test logger records the fields (traceId, err), which are asserted; the message string is not part of any contract.",

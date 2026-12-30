@@ -9,6 +9,8 @@ export const COOKIE = {
   state: '__Host-ap_state',
   /** T-510 CO-21: a random device id, kept across sign-out (design D7). */
   device: '__Host-ap_device',
+  /** T-863: a visitor without an account. The only copy of the token that opens what they said. */
+  start: '__Host-ap_start',
 } as const;
 
 export interface CookieOptions {

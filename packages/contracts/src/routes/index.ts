@@ -152,6 +152,7 @@ import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { preferencesGet, preferencesPut } from './preferences';
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
+import { startClear, startFacts, startGet } from './start';
 import {
   sendApprovalGet,
   sendApprovalGrant,
@@ -278,6 +279,9 @@ export const routes = {
   'notifications.nativePushStatus': notificationsNativePushStatus,
   'companyPages.list': companyPagesList,
   'companyPages.create': companyPagesCreate,
+  'start.get': startGet,
+  'start.facts': startFacts,
+  'start.clear': startClear,
   'aiConsent.get': aiConsentGet,
   'aiConsent.put': aiConsentPut,
   'aiConsent.withdraw': aiConsentWithdraw,

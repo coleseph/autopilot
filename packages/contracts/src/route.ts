@@ -25,6 +25,11 @@ export type RateClass =
   | 'csp'
   | 'client_events'
   | 'company_pages'
+  // T-863 D9: visitors without an account, per address. `start` reads and saves facts, `start_message`
+  // is for messages, `start_clear` keeps "Clear everything" working when `start` is used up.
+  | 'start'
+  | 'start_message'
+  | 'start_clear'
   // T-965 D12: employer organisation creation (per user), invitations (per organisation) and
   // employer sign-in or invitation accept (per user or address).
   | 'employer_org'
@@ -39,6 +44,9 @@ export type AuthPolicy =
   | { kind: 'authenticated'; audiences: CandidateAudience[] }
   | { kind: 'owner'; audiences: CandidateAudience[]; resource: ResourceKind; idParam: string }
   | { kind: 'system'; reason: string }
+  // T-863 D9: a visitor without an account. The handler gets the visitor (`ctx.guest`), and never a
+  // user, a user's transaction or the other cookies, also when the caller is signed in.
+  | { kind: 'guest' }
   // T-965 D2: employer routes. `employer_authenticated` is for the few routes with no organisation
   // yet (sign-in, create an organisation, accept an invitation); every other employer route names
   // the organisation roles it admits.
@@ -49,7 +57,7 @@ const CANDIDATE_AUDIENCES: readonly string[] = ['web', 'extension', 'mobile'];
 const CANDIDATE_KINDS: readonly string[] = ['authenticated', 'owner'];
 const EMPLOYER_KINDS: readonly string[] = ['employer_authenticated', 'org_member'];
 
-/** Which side of the wall a policy is on: `null` for public and system routes, which have no audience. */
+/** Which side of the wall a policy is on: `null` for public, system and guest routes, which have no audience. */
 export function policySide(policy: AuthPolicy): 'candidate' | 'employer' | null {
   if (CANDIDATE_KINDS.includes(policy.kind)) return 'candidate';
   if (EMPLOYER_KINDS.includes(policy.kind)) return 'employer';
@@ -101,6 +109,15 @@ export function withMobile(policy: AuthPolicy): AuthPolicy {
     throw new Error('withMobile: the policy must allow web and not yet mobile');
   return { ...policy, audiences: [...policy.audiences, 'mobile'] };
 }
+
+/** Rate classes that a guest route must use, and that no other route may (T-863 D9). */
+export const GUEST_RATE_CLASSES: readonly (RateClass | undefined)[] = [
+  'start',
+  'start_message',
+  'start_clear',
+];
+/** Every guest route lives here. */
+export const GUEST_PATH = '/v1/start';
 
 export interface RouteContract {
   id: string;
