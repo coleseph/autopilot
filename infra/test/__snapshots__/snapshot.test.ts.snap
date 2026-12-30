@@ -10366,6 +10366,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilitytermstaskoverdueEA372AE6",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "Observabilitycrawlhostbudgethigh1878DEEB",
                   "Arn",
                 ],
@@ -10828,7 +10835,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/a48243a9393bd563b054b7876e22c8ef8f289293907846b1ea2ae55c225c720c.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/9ffc408155cb50ec360edd37aa465ab4578d7dc42018b9fbcccdb4c5924cfa6d.json",
             ],
           ],
         },
@@ -12205,6 +12212,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         ],
         "Threshold": 0.8,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitytermstaskoverdueEA372AE6": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A terms review task has been open for 14 days; an operator must close it in the admin console",
+        "AlarmName": "autopilot-dev-terms-task-overdue",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "TermsTaskOverdue",
+        "Namespace": "Autopilot/Workers",
+        "Period": 86400,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -26758,6 +26795,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilitytermstaskoverdueEA372AE6",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "Observabilitycrawlhostbudgethigh1878DEEB",
                   "Arn",
                 ],
@@ -27220,7 +27264,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/549c78643a539515f169c4d25e08aee7e863479755dccaa7781a451bf7f55ae1.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/34bb0c2095f397e26d5b1121b78374cdce6d6ee420984376fa1855c66a8a1cde.json",
             ],
           ],
         },
@@ -28597,6 +28641,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         ],
         "Threshold": 0.8,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitytermstaskoverdueEA372AE6": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "A terms review task has been open for 14 days; an operator must close it in the admin console",
+        "AlarmName": "autopilot-prod-terms-task-overdue",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "TermsTaskOverdue",
+        "Namespace": "Autopilot/Workers",
+        "Period": 86400,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",

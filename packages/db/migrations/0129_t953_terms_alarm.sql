@@ -43,6 +43,8 @@ CREATE OR REPLACE FUNCTION terms_watch_last(p_url text) RETURNS TABLE (last_hash
   SET app.employer_org_id = ''
   SET app.employer_sign_in = ''
   SET app.send_pilot = ''
+  SET app.send_health = ''
+  SET app.crawl_demand = ''
 AS $$
 #variable_conflict use_column
 DECLARE
@@ -91,6 +93,8 @@ CREATE OR REPLACE FUNCTION terms_watch_record(p_url text, p_status integer, p_te
   SET app.employer_org_id = ''
   SET app.employer_sign_in = ''
   SET app.send_pilot = ''
+  SET app.send_health = ''
+  SET app.crawl_demand = ''
 AS $$
 BEGIN
   IF p_url IS NULL OR length(p_url) > 500 OR p_url !~ '^https://[a-z0-9][a-z0-9.-]*(/[^ ]*)?$' OR NOT terms_watch_host_ok(p_url) OR p_fetched_at IS NULL
@@ -139,6 +143,8 @@ CREATE OR REPLACE FUNCTION terms_watch_open_task(p_url text, p_kind text, p_entr
   SET app.employer_org_id = ''
   SET app.employer_sign_in = ''
   SET app.send_pilot = ''
+  SET app.send_health = ''
+  SET app.crawl_demand = ''
 AS $$
 DECLARE
   v_id uuid;
@@ -189,6 +195,8 @@ CREATE FUNCTION terms_watch_overdue(p_now timestamptz, p_days integer) RETURNS T
   SET app.employer_org_id = ''
   SET app.employer_sign_in = ''
   SET app.send_pilot = ''
+  SET app.send_health = ''
+  SET app.crawl_demand = ''
 AS $$
 #variable_conflict use_column
 BEGIN
