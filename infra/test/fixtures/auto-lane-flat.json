@@ -1443,6 +1443,28 @@
               "Sid": "PushSecretSealOnly"
             },
             {
+              "Action": "kms:Sign",
+              "Condition": {
+                "StringEquals": {
+                  "kms:SigningAlgorithm": "ECDSA_SHA_256",
+                  "kms:MessageType": "DIGEST"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "getAtt": ["Keys/TokenSigning1/Resource", "Arn"]
+              },
+              "Sid": "DeviceTokenSign"
+            },
+            {
+              "Action": "kms:GetPublicKey",
+              "Effect": "Allow",
+              "Resource": {
+                "getAtt": ["Keys/TokenSigning1/Resource", "Arn"]
+              },
+              "Sid": "DeviceTokenPublicKeys"
+            },
+            {
               "Action": [
                 "cloudtrail:DeleteTrail",
                 "cloudtrail:PutEventSelectors",
@@ -5045,6 +5067,63 @@
         ]
       }
     },
+    "Keys/TokenSigning1/Resource": {
+      "type": "AWS::KMS::Key",
+      "properties": {
+        "Description": "Autopilot dev: ES256 device token signing, generation 1",
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition"
+                      },
+                      ":iam::111111111111:root"
+                    ]
+                  ]
+                }
+              },
+              "Resource": "*"
+            },
+            {
+              "Action": "kms:Sign",
+              "Condition": {
+                "ArnNotEquals": {
+                  "aws:PrincipalArn": "arn:aws:iam::111111111111:role/autopilot-dev-api-task"
+                }
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*"
+              },
+              "Resource": "*",
+              "Sid": "DenySignExceptApi"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "KeySpec": "ECC_NIST_P256",
+        "KeyUsage": "SIGN_VERIFY",
+        "PendingWindowInDays": 30,
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot"
+          },
+          {
+            "Key": "env",
+            "Value": "dev"
+          }
+        ]
+      }
+    },
     "LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole/DefaultPolicy/Resource": {
       "type": "AWS::IAM::Policy",
       "properties": {
@@ -6294,6 +6373,7 @@
     "Keys/Objects/Alias/Resource": "AWS::KMS::Alias c258f7b111773cb9",
     "Keys/Secrets/Alias/Resource": "AWS::KMS::Alias c14c4fffddb5b386",
     "Keys/Telemetry/Alias/Resource": "AWS::KMS::Alias 8f1eb720f0a76dab",
+    "Keys/TokenSigning1/Alias/Resource": "AWS::KMS::Alias d3fc2fa50cebe235",
     "LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/Resource": "AWS::Lambda::Function 209ee7b23c999dcc",
     "MigrateTask/Resource": "AWS::ECS::TaskDefinition a8ef81e1b4a6c089",
     "Network/FlowLogs/Resource": "AWS::Logs::LogGroup 1b61041dc1265427",

@@ -62,6 +62,7 @@ import {
 } from './experience';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
+import { authJwks } from './jwks';
 import {
   gmailActivity,
   gmailConnectComplete,
@@ -205,6 +206,7 @@ export const routes = {
   'files.download': filesDownload,
   'health.live': healthLive,
   'health.ready': healthReady,
+  'auth.jwks': authJwks,
   'inbox.gmail_status': gmailStatus,
   'inbox.gmail_connect_start': gmailConnectStart,
   'inbox.gmail_connect_complete': gmailConnectComplete,

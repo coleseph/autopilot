@@ -3828,6 +3828,52 @@
         "x-autopilot-auth": { "kind": "public" }
       }
     },
+    "/.well-known/jwks.json": {
+      "get": {
+        "operationId": "auth.jwks",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kty": { "type": "string", "const": "EC" },
+                          "crv": { "type": "string", "const": "P-256" },
+                          "x": { "type": "string" },
+                          "y": { "type": "string" },
+                          "kid": { "type": "string" },
+                          "alg": { "type": "string", "const": "ES256" },
+                          "use": { "type": "string", "const": "sig" }
+                        },
+                        "required": ["kty", "crv", "x", "y", "kid", "alg", "use"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["keys"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        },
+        "security": [],
+        "x-autopilot-auth": { "kind": "public" }
+      }
+    },
     "/v1/inbox/gmail": {
       "get": {
         "operationId": "inbox.gmail_status",

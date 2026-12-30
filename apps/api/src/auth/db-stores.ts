@@ -7,6 +7,7 @@ import {
   createPairing,
   enqueueOutbox,
   findRefreshDeviceKey,
+  findRefreshRef,
   recordSignInDevice,
   insertUser,
   isPairingActive,
@@ -95,6 +96,7 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
           deviceLabel: input.deviceLabel,
           installationId: input.installationId,
           tokenHash: asHmac(input.tokenHash),
+          ids: input.ids,
           now: at,
           absoluteMs: REFRESH_LIMITS_MS[audience].absoluteMs,
         });
@@ -128,6 +130,10 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
         )
         .catch(lockConflictIsTransient);
     },
+    refreshRef: (input) =>
+      access.withUserTx(input.userId, (tx) =>
+        findRefreshRef(tx, asHmac(input.presentedHash), input.audience),
+      ),
     deviceKey: (input) =>
       access.withUserTx(input.userId, (tx) =>
         findRefreshDeviceKey(tx, asHmac(input.presentedHash), 'mobile'),

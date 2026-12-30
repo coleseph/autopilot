@@ -2,15 +2,45 @@ import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import { Construct } from 'constructs';
+import { taskRoleName } from '../org-guardrails.js';
+
+/**
+ * The token signing keys (T-890). KMS does not rotate asymmetric keys, so a rotation is three
+ * reviewed changes of this constant, each deployed before the next
+ * (docs/runbooks/api-process.md, "Rotate the token signing key"):
+ *
+ * 1. publish the next generation: `{ signing: 1, published: [1, 2] }`
+ * 2. sign with it: `{ signing: 2, published: [1, 2] }`
+ * 3. once the last old token has expired, drop the old one: `{ signing: 2, published: [2] }`
+ */
+export const TOKEN_SIGNING: TokenSigningGenerations = { signing: 1, published: [1] };
+
+export interface TokenSigningGenerations {
+  /** The generation that signs; it must be published. */
+  readonly signing: number;
+  /** Every generation whose tokens the API accepts. */
+  readonly published: readonly number[];
+}
+
+/**
+ * The name the API uses for a generation's key. An alias and not the key's ARN: an ARN would be a
+ * cross-stack export, and CloudFormation refuses to drop one (step 3) while the services stack,
+ * which deploys after this one, still imports it.
+ */
+const tokenSigningAlias = (envName: string, generation: number): string =>
+  `alias/autopilot/${envName}/token-signing-${String(generation)}`;
 
 export interface KeysProps {
   readonly envName: string;
   readonly retainData: boolean;
+  /** Only a test of a rotation passes its own. */
+  readonly tokenSigning?: TokenSigningGenerations;
 }
 
 /**
  * One customer-managed key per data class so a grant on one never opens
- * another (doc 05 §3). All rotate yearly. Per-user envelope keys (T-104) are
+ * another (doc 05 §3). All rotate yearly, except the asymmetric token signing keys, which KMS cannot
+ * rotate (`TOKEN_SIGNING`). Per-user envelope keys (T-104) are
  * wrapped by `data`.
  */
 export class Keys extends Construct {
@@ -52,6 +82,15 @@ export class Keys extends Construct {
    * verifier role may decrypt; any other caller pages (AuditExportKeyOtherWriter and AuditExportKeyOtherReader).
    */
   public readonly auditExport: kms.Key;
+  /**
+   * The ES256 keys that sign device tokens (T-890, T-103 section 4): one signs, and every published
+   * one is accepted. Only the API task role may sign.
+   */
+  public readonly tokenSigning: {
+    readonly published: readonly kms.Key[];
+    readonly signingAlias: string;
+    readonly otherPublishedAliases: readonly string[];
+  };
 
   constructor(scope: Construct, id: string, props: KeysProps) {
     super(scope, id);
@@ -74,6 +113,8 @@ export class Keys extends Construct {
     this.importKey = make('Import', 'per-import resume staging keys');
     this.notify = make('Notify', 'web push subscription secrets');
     this.auditExport = make('AuditExport', 'audit export (Object Lock) objects');
+
+    this.tokenSigning = this.makeTokenSigning(props, removalPolicy);
 
     const { region, account } = Stack.of(this);
     this.telemetry.addToResourcePolicy(
@@ -120,5 +161,44 @@ export class Keys extends Construct {
         },
       }),
     );
+  }
+  private makeTokenSigning(props: KeysProps, removalPolicy: RemovalPolicy): Keys['tokenSigning'] {
+    const { signing, published } = props.tokenSigning ?? TOKEN_SIGNING;
+    if (!published.includes(signing))
+      throw new Error('the token signing generation must be published');
+    const make = (generation: number): kms.Key => {
+      const key = new kms.Key(this, `TokenSigning${String(generation)}`, {
+        alias: tokenSigningAlias(props.envName, generation),
+        description: `Autopilot ${props.envName}: ES256 device token signing, generation ${String(generation)}`,
+        keySpec: kms.KeySpec.ECC_NIST_P256,
+        keyUsage: kms.KeyUsage.SIGN_VERIFY,
+        pendingWindow: Duration.days(30),
+        removalPolicy,
+      });
+      // The second control beside IAM: whatever a role's own policy or a grant says, no other
+      // principal in the account, root and the deploy role included, can sign a token.
+      key.addToResourcePolicy(
+        new iam.PolicyStatement({
+          sid: 'DenySignExceptApi',
+          effect: iam.Effect.DENY,
+          principals: [new iam.AnyPrincipal()],
+          actions: ['kms:Sign'],
+          resources: ['*'],
+          conditions: {
+            ArnNotEquals: {
+              'aws:PrincipalArn': `arn:aws:iam::${Stack.of(this).account}:role/${taskRoleName(props.envName, 'api')}`,
+            },
+          },
+        }),
+      );
+      return key;
+    };
+    return {
+      published: published.map(make),
+      signingAlias: tokenSigningAlias(props.envName, signing),
+      otherPublishedAliases: published
+        .filter((g) => g !== signing)
+        .map((g) => tokenSigningAlias(props.envName, g)),
+    };
   }
 }
