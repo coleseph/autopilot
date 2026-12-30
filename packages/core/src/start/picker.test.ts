@@ -206,18 +206,20 @@ function candidates(state: StartState, c: StartCounts, free: number): Cand[] {
 }
 
 function oracleWiden(state: StartState, c: StartCounts, least: number): unknown {
-  const ok = c.widenings.filter((w) => !state.declined.includes(w.offer.kind) && w.adds >= least);
-  const similar = ok.find((w) => w.offer.kind === 'similar_titles');
   if (c.fits >= COUNT_STOP) return { nothing: true };
-  if (c.fits === 0 && similar && c.fits + similar.adds < COUNT_STOP)
-    return { widen: similar.offer };
-  const room = ok
-    .filter((w) => c.fits + w.adds < COUNT_STOP)
-    .sort(
-      (x, y) =>
-        y.adds - x.adds ||
-        WIDENING_KINDS.indexOf(x.offer.kind) - WIDENING_KINDS.indexOf(y.offer.kind),
-    );
+  // An offer that would reach the stop is out before anything is preferred, also when the drawn
+  // counts hold two offers of one kind and only the first is too large.
+  const ok = c.widenings.filter(
+    (w) =>
+      !state.declined.includes(w.offer.kind) && w.adds >= least && c.fits + w.adds < COUNT_STOP,
+  );
+  const similar = ok.find((w) => w.offer.kind === 'similar_titles');
+  if (c.fits === 0 && similar) return { widen: similar.offer };
+  const room = [...ok].sort(
+    (x, y) =>
+      y.adds - x.adds ||
+      WIDENING_KINDS.indexOf(x.offer.kind) - WIDENING_KINDS.indexOf(y.offer.kind),
+  );
   return room[0] ? { widen: room[0].offer } : { nothing: true };
 }
 
@@ -314,6 +316,20 @@ const arbState: fc.Arbitrary<StartState> = fc
   }));
 
 describe('T-864 AC 2: the picker, properties', () => {
+  it('an offer too large to use never hides a usable one of the same kind', () => {
+    const c = counts({
+      fits: 0,
+      depends: 0,
+      widenings: [
+        { offer: widening('add_remote'), adds: 1 },
+        { offer: widening('similar_titles'), adds: COUNT_STOP },
+        { offer: widening('similar_titles'), adds: 1 },
+      ],
+    });
+    expect(pickNext(EMPTY_START_STATE, c)).toEqual({ widen: widening('similar_titles') });
+    expect(oracle(EMPTY_START_STATE, c)).toEqual({ widen: widening('similar_titles') });
+  });
+
   it('equals a plain search over all allowed sets, stopped values included', async () => {
     await fc.assert(
       fc.property(arbState, arbCounts, (s, c) => {
