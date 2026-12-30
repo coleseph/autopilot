@@ -27,7 +27,7 @@ export interface TokenSigningGenerations {
  * cross-stack export, and CloudFormation refuses to drop one (step 3) while the services stack,
  * which deploys after this one, still imports it.
  */
-export const tokenSigningAlias = (envName: string, generation: number): string =>
+const tokenSigningAlias = (envName: string, generation: number): string =>
   `alias/autopilot/${envName}/token-signing-${String(generation)}`;
 
 export interface KeysProps {

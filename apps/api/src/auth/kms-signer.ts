@@ -19,7 +19,7 @@ import { GetPublicKeyCommand, SignCommand, type KMSClient } from '@aws-sdk/clien
 import type { TokenSigner, TokenVerifierKeys } from './jwt.js';
 
 /** How long one KMS call may take, retries included. */
-export const KMS_CALL_TIMEOUT_MS = 3_000;
+const KMS_CALL_TIMEOUT_MS = 3_000;
 
 export type KmsSignClient = Pick<KMSClient, 'send'>;
 
@@ -39,7 +39,7 @@ export class TokenKeyError extends Error {
   }
 }
 
-export interface PublicJwk {
+interface PublicJwk {
   readonly kty: 'EC';
   readonly crv: 'P-256';
   readonly x: string;
