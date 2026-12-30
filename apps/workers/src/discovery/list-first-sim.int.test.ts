@@ -11,7 +11,8 @@
  * are about, with the real cadences. The ratio of work to budget is the probe's.
  * `T821_SIM_DAYS` runs more days, with the daily detail sweep and 3% of the postings changing
  * each day, and from day 3 also checks that the detail queue stays drained; CI does not, because
- * three days cost four to seven minutes of one integration shard's twenty. `T821_SIM_SCALE=1`
+ * three days cost four to seven minutes of one integration shard's twenty. The nightly-load
+ * workflow runs the three days every night. `T821_SIM_SCALE=1`
  * runs the probe's own 9,000 boards against the real budgets and lane settings (hours of real
  * time). The figures of those runs are in the pull request of T-821.
  *
