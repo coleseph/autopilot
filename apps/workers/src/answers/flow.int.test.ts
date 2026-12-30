@@ -285,6 +285,32 @@ describe.skipIf(DATABASE_URL === undefined)('T-408 answer preparation (real Post
     expect(await q('SELECT 1 FROM application_answers WHERE user_id = $1', [B])).toHaveLength(0);
   });
 
+  it('T-821 AC 4: answers are not prepared while the form is still being read, and are once it is', async () => {
+    const id = await newApp(A, 'one_tap');
+    const prepare = () =>
+      prepareApplicationAnswers(
+        { data, gateway, matcher },
+        { userId: A, applicationId: id, trace: testTraceOrigin() },
+      );
+    await q(
+      `INSERT INTO posting_detail_queue (job_id, board_id, crawl_lane, host_key, detail_ref,
+                                         listing_hash, reason, priority, queued_at, claim_at, lease_seq)
+       SELECT j.id, j.board_id, 'ats_feed', 'boards-api.greenhouse.io', '{"v":1,"slug":"acme","id":"123"}',
+              'h', 'changed', 2, now(), now(), nextval('posting_detail_lease_seq')
+         FROM jobs j WHERE j.id = $1`,
+      [job],
+    );
+    try {
+      expect(await prepare()).toEqual({ status: 'skipped', reason: 'form_being_read' });
+      expect(
+        await q('SELECT 1 FROM application_answers WHERE application_id = $1', [id]),
+      ).toHaveLength(0);
+    } finally {
+      await q('DELETE FROM posting_detail_queue WHERE job_id = $1', [job]);
+    }
+    expect((await prepare()).status).toBe('prepared');
+  });
+
   it('a repeated request with nothing changed queues nothing', async () => {
     const id = await newApp(A, 'one_tap');
     const ask = (user: string, app: string) =>

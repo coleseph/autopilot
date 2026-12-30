@@ -18,6 +18,7 @@ import type {
   RejectedEntry,
   SourceConnector,
 } from '../core/connector.js';
+import type { DetailRef, PostingDetail } from '../core/detail.js';
 import {
   assertSlug,
   defined,
@@ -85,6 +86,32 @@ function locationText(loc: z.infer<typeof Location>): string | undefined {
   return parts.length === 0 ? undefined : parts.join(', ').slice(0, 300);
 }
 
+/** The posting's text from the detail's sections; undefined when it has none. */
+function descriptionOf(detail: z.infer<typeof Detail>): string | undefined {
+  const s = detail.jobAd?.sections;
+  const html = [s?.jobDescription?.text, s?.qualifications?.text, s?.additionalInformation?.text]
+    .filter((x): x is string => typeof x === 'string' && x !== '')
+    .join('\n');
+  return html === '' ? undefined : htmlToText(html);
+}
+
+/** One detail call; null on a 404 or a 410. */
+async function getDetail(
+  ref: DetailRef,
+  client: DiscoveryClient,
+  signal: AbortSignal | undefined,
+): Promise<z.infer<typeof Detail> | null> {
+  const res = await client.fetch(
+    {
+      url: `${HOST}/v1/companies/${assertSlug(ref.slug)}/postings/${encodeURIComponent(ref.id)}`,
+      accept: 'application/json',
+    },
+    signal,
+  );
+  if (res.status === 404 || res.status === 410) return null;
+  return Detail.parse(jsonBody(res, 'smartrecruiters detail'));
+}
+
 export const smartrecruitersConnector: SourceConnector = {
   ats: 'smartrecruiters',
   mode: 'api',
@@ -132,25 +159,26 @@ export const smartrecruitersConnector: SourceConnector = {
 
   async fetchDetail(posting, client, signal) {
     const { company, item } = payload(posting);
-    const res = await client.fetch(
-      {
-        url: `${HOST}/v1/companies/${assertSlug(company)}/postings/${encodeURIComponent(item.id)}`,
-        accept: 'application/json',
-      },
-      signal,
-    );
-    if (res.status === 404) return posting; // closed since the list call
-    const detail = Detail.parse(jsonBody(res, 'smartrecruiters detail'));
+    const detail = await getDetail({ v: 1, slug: company, id: item.id }, client, signal);
+    if (detail === null) return posting; // closed since the list call
     return { ...posting, payload: { company, item, detail } satisfies Payload };
+  },
+
+  detail: {
+    adds: ['text'],
+    ref(posting): DetailRef {
+      const { company, item } = payload(posting);
+      return { v: 1, slug: assertSlug(company), id: item.id };
+    },
+    async fetch(ref, client, signal): Promise<PostingDetail | 'gone'> {
+      const detail = await getDetail(ref, client, signal);
+      return detail === null ? 'gone' : { text: { description: descriptionOf(detail) } };
+    },
   },
 
   normalize(posting): NormalizedJob {
     const { item, detail } = payload(posting);
     const loc = detail?.location ?? item.location;
-    const s = detail?.jobAd?.sections;
-    const html = [s?.jobDescription?.text, s?.qualifications?.text, s?.additionalInformation?.text]
-      .filter((x): x is string => typeof x === 'string' && x !== '')
-      .join('\n');
     return defined({
       externalId: item.id,
       canonicalUrl: posting.url,
@@ -158,7 +186,7 @@ export const smartrecruitersConnector: SourceConnector = {
       title: item.name,
       location: locationText(loc),
       remoteType: loc?.remote === true ? 'remote' : loc?.hybrid === true ? 'hybrid' : undefined,
-      descriptionText: html === '' ? undefined : htmlToText(html),
+      descriptionText: detail === undefined ? undefined : descriptionOf(detail),
       postedAt: parseDate(item.releasedDate),
     });
   },

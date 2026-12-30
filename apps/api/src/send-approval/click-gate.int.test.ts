@@ -437,6 +437,52 @@ describe.skipIf(DATABASE_URL === undefined)(
         });
       });
 
+      it('T-821 AC 4: nothing is sent while the crawl has not read the form of the listing now stored, and the #781 rule still holds', async () => {
+        await grant();
+        const { appId, token } = await setup();
+        await post('bundle', token);
+        const job =
+          (await q<{ job_id: string }>('SELECT job_id FROM applications WHERE id = $1', [appId]))[0]
+            ?.job_id ?? '';
+        const refused = { allowed: false, reason: 'approval_not_covered' };
+        const row = (reason: string, state: string) =>
+          q(
+            `INSERT INTO posting_detail_queue (job_id, board_id, crawl_lane, host_key, detail_ref,
+                                               listing_hash, reason, state, priority, queued_at, claim_at, lease_seq)
+             SELECT j.id, j.board_id, 'ats_feed', 'boards-api.greenhouse.io', '{"v":1,"slug":"a","id":"1"}',
+                    'h', $2, $3, 1, now(), now(), nextval('posting_detail_lease_seq')
+               FROM jobs j WHERE j.id = $1
+             ON CONFLICT (job_id) DO UPDATE SET reason = EXCLUDED.reason, state = EXCLUDED.state`,
+            [job, reason, state],
+          );
+        // Still being read (new or changed), given up, or answered 404: the stored form is not used.
+        for (const [reason, state] of [
+          ['new', 'waiting'],
+          ['changed', 'waiting'],
+          ['changed', 'given_up'],
+          ['new', 'gone'],
+        ] as const) {
+          await row(reason, state);
+          expect((await post('submit-intent', token)).json()).toEqual(refused);
+          expect(await stateOf(appId)).toBe('auto_ready');
+        }
+        // A sweep of a form that was read before blocks nothing; neither does no row at all.
+        await row('sweep', 'waiting');
+        await q('DELETE FROM posting_detail_queue WHERE job_id = $1', [job]);
+        // #781: a job with no form stored is still one unmapped field, which nothing covers.
+        const kept = (
+          await q<{ form_schema_id: string }>('SELECT form_schema_id FROM jobs WHERE id = $1', [
+            job,
+          ])
+        )[0]?.form_schema_id;
+        await q('UPDATE jobs SET form_schema_id = NULL WHERE id = $1', [job]);
+        expect((await post('submit-intent', token)).json()).toEqual(refused);
+        await q('UPDATE jobs SET form_schema_id = $1 WHERE id = $2', [kept, job]);
+        expect((await post('submit-intent', token)).json<{ allowed: boolean }>().allowed).toBe(
+          true,
+        );
+      });
+
       it('T-955 AC 2: a withdrawal reports the send already past its click and queues the step for the rest (D9, D10, condition 7)', async () => {
         await grant();
         const past = await click();

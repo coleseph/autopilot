@@ -57,7 +57,13 @@ export interface PrepareFlowDeps {
   readonly now?: () => Date;
 }
 
-export type PrepareSkipReason = 'not_found' | 'not_ready' | 'no_schema' | 'schema_invalid';
+export type PrepareSkipReason =
+  | 'not_found'
+  | 'not_ready'
+  /** T-821 D8: the crawl is still reading this job's form (or its last read ended without one). */
+  | 'form_being_read'
+  | 'no_schema'
+  | 'schema_invalid';
 
 export type PrepareOutcome =
   | ({ readonly status: 'prepared' } & PrepSummary)
@@ -98,6 +104,7 @@ async function load(
     const app = await loadPrepApplication(tx, req.userId, req.applicationId);
     if (app === null) return { skip: 'not_found' };
     if (!READY.has(app.state)) return { skip: 'not_ready' };
+    if (app.formBeingRead) return { skip: 'form_being_read' };
     if (app.schema === null) return { skip: 'no_schema' };
     const parsed = FormSchemaSchema.safeParse(app.schema);
     if (!parsed.success) return { skip: 'schema_invalid' };

@@ -20,6 +20,7 @@ import {
   type BoardStore,
   type UnchangedPosting,
 } from '../scheduler.js';
+import type { DetailWant } from '../posting-collect.js';
 import { fakeTransport, tableResolver, UA } from './fakes.js';
 
 describe('nextInterval (T-714 §3.2)', () => {
@@ -170,7 +171,11 @@ function harness() {
     hostPolicy: { maxConcurrent: 4, minIntervalMs: 0 },
   });
   const stored = new Map<string, string>();
-  const sunk: { jobs: JobRecord[]; unchanged: UnchangedPosting[] } = { jobs: [], unchanged: [] };
+  const sunk: { jobs: JobRecord[]; unchanged: UnchangedPosting[]; wants: DetailWant[] } = {
+    jobs: [],
+    unchanged: [],
+    wants: [],
+  };
   const store: BoardStore = {
     claimDue: () => Promise.resolve([]),
     record: () => Promise.resolve(),
@@ -187,9 +192,11 @@ function harness() {
         _b: BoardRef,
         jobs: readonly JobRecord[],
         unchanged?: readonly UnchangedPosting[],
+        listing?: { readonly details?: readonly DetailWant[] },
       ) => {
         sunk.jobs = [...jobs];
         sunk.unchanged = [...(unchanged ?? [])];
+        sunk.wants = [...(listing?.details ?? [])];
         for (const j of jobs)
           if (j.listingHash !== undefined) stored.set(j.externalId, j.listingHash);
         return Promise.resolve();
@@ -222,8 +229,8 @@ function harness() {
 }
 
 describe('refreshBoard: one request for an unchanged board (T-714 AC 2)', () => {
-  it('first refresh fetches every detail and stores the validators and listing hash', async () => {
-    const { server, deps, board } = harness();
+  it('first refresh stores from the list, queues every detail and stores the validators and listing hash', async () => {
+    const { server, deps, sunk, board } = harness();
     const o = await refreshBoard(deps, board());
     expect(o).toMatchObject({
       status: 'ok',
@@ -235,7 +242,11 @@ describe('refreshBoard: one request for an unchanged board (T-714 AC 2)', () => 
       next: { intervalS: MIN_INTERVAL_S, dueInS: MIN_INTERVAL_S },
     });
     expect(server.lists()).toBe(1);
-    expect(server.details()).toBe(3);
+    // T-821: the list step makes no detail call, whatever the board's size.
+    expect(server.details()).toBe(0);
+    expect(sunk.wants.map((w) => [w.externalId, w.reason, w.ref])).toEqual(
+      ['101', '102', '103'].map((id) => [id, 'new', { v: 1, slug: 'acme', id }]),
+    );
   });
 
   it('a 304 to If-None-Match costs exactly one request and no detail call', async () => {
@@ -269,11 +280,11 @@ describe('refreshBoard: one request for an unchanged board (T-714 AC 2)', () => 
     sunk.jobs = [];
     const o = await refreshBoard(deps, known);
     expect(o).toMatchObject({ status: 'not_modified', etag: '"gh-2"' });
-    expect(server.details()).toBe(3); // only the first refresh's
+    expect(server.details()).toBe(0);
     expect(sunk.jobs).toEqual([]);
   });
 
-  it('one changed posting costs exactly one detail call; the rest are only marked seen', async () => {
+  it('one changed posting queues exactly one detail; the rest are only marked seen', async () => {
     const { server, deps, sunk, board, after } = harness();
     const known = after(board(), await refreshBoard(deps, board()));
     server.bump(2);
@@ -282,22 +293,24 @@ describe('refreshBoard: one request for an unchanged board (T-714 AC 2)', () => 
     const o = await refreshBoard(deps, known);
     expect(o).toMatchObject({ status: 'ok', jobs: 1, unchanged: 2, details: 1 });
     expect(o.status === 'ok' && o.next.intervalS).toBe(MIN_INTERVAL_S);
-    expect(server.details()).toBe(4);
+    expect(server.details()).toBe(0);
+    expect(sunk.wants.map((w) => [w.externalId, w.reason])).toEqual([['102', 'changed']]);
     expect(sunk.jobs.map((j) => j.externalId)).toEqual(['102']);
     expect(sunk.unchanged.map((u) => u.externalId).sort()).toEqual(['101', '103']);
   });
 
-  it('a new posting is fetched; a known one is not', async () => {
+  it('a new posting is queued for its detail; a known one is not', async () => {
     const { server, deps, sunk, board, after } = harness();
     const known = after(board(), await refreshBoard(deps, board()));
     server.bump(3);
     server.state.jobs.push({ id: 104, updated: '2026-12-19T09:00:00Z' });
     await refreshBoard(deps, known);
     expect(sunk.jobs.map((j) => j.externalId)).toEqual(['104']);
-    expect(server.details()).toBe(4);
+    expect(sunk.wants.map((w) => [w.externalId, w.reason])).toEqual([['104', 'new']]);
+    expect(server.details()).toBe(0);
   });
 
-  it('the sweep lists without validators and refetches only its bucket (T-714 §4)', async () => {
+  it('the sweep lists without validators and queues only its bucket (T-714 §4)', async () => {
     const { server, deps, sunk, board, after } = harness();
     const known = after(board(), await refreshBoard(deps, board()));
     const bucket = sweepBucketOf('102');
@@ -308,7 +321,11 @@ describe('refreshBoard: one request for an unchanged board (T-714 AC 2)', () => 
     const list = server.transport.requests.filter((r) => r.url.pathname === '/v1/boards/acme/jobs');
     expect(list.at(-1)?.headers['if-none-match']).toBeUndefined();
     expect(o).toMatchObject({ status: 'ok', swept: true, details: inBucket.length });
-    expect(sunk.jobs.map((j) => j.externalId).sort()).toEqual(inBucket.sort());
+    // A swept posting is unchanged: it is marked seen and its detail queued, never stored again.
+    expect(sunk.jobs).toEqual([]);
+    expect(sunk.wants.map((w) => w.reason)).toEqual(inBucket.map(() => 'sweep'));
+    expect(sunk.wants.map((w) => w.externalId).sort()).toEqual(inBucket.sort());
+    expect(server.details()).toBe(0);
     // Unchanged listing: the interval still grows.
     expect(o.status === 'ok' && o.next.intervalS).toBe(5_400);
   });
