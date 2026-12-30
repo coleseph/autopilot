@@ -111,3 +111,17 @@ export async function mappingConfirmationRows(
     .from(fieldMappingConfirmations)
     .where(inArray(fieldMappingConfirmations.questionKey, [...questionKeys]));
 }
+
+/**
+ * Whether any saved answer is tied to this company (T-894: a company is removed only when none is,
+ * because the foreign key cascades). Row security applies, so the worker sees none of other
+ * people's rows; the caller keeps that in mind.
+ */
+export async function companyHasAnswers(tx: Tx, companyId: string): Promise<boolean> {
+  const r = await tx
+    .select({ id: questionAnswers.id })
+    .from(questionAnswers)
+    .where(eq(questionAnswers.companyId, companyId))
+    .limit(1);
+  return r.length > 0;
+}

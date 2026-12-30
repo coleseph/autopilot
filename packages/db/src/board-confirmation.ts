@@ -4,6 +4,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { notifyCrawlDue } from './crawl-lanes.js';
+import { companyHasAnswers } from './question-answers.js';
 import type { Tx } from './tx.js';
 
 export async function boardsOnCompany(tx: Tx, companyId: string): Promise<number> {
@@ -19,6 +20,7 @@ export async function boardsOnCompany(tx: Tx, companyId: string): Promise<number
 export async function dropUnusedCompany(tx: Tx, companyId: string): Promise<void> {
   // The worker cannot read other people's rows (row security), so the foreign keys are the last
   // check for contacts and crawls: a refused delete inside this savepoint keeps the company.
+  if (await companyHasAnswers(tx, companyId)) return;
   try {
     await tx.transaction(async (sp) => {
       await sp.execute(sql`
@@ -27,7 +29,6 @@ export async function dropUnusedCompany(tx: Tx, companyId: string): Promise<void
           AND NOT EXISTS (SELECT 1 FROM jobs x WHERE x.company_id = c.id)
           AND NOT EXISTS (SELECT 1 FROM contacts x WHERE x.company_id = c.id)
           AND NOT EXISTS (SELECT 1 FROM outreach_crawls x WHERE x.company_id = c.id)
-          AND NOT EXISTS (SELECT 1 FROM question_answers x WHERE x.company_id = c.id)
           AND NOT EXISTS (SELECT 1 FROM profile_preferences x WHERE c.id = ANY(x.excluded_company_ids))
           AND NOT EXISTS (SELECT 1 FROM send_approvals x WHERE c.id = ANY(x.excluded_company_ids))`);
     });
