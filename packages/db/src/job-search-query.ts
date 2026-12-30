@@ -75,7 +75,12 @@ function sortSpec(input: RoleSearchInput): SortSpec {
         nullable: false,
       };
     case 'pay':
-      return { expr: sql`s.pay_max_annual`, cast: 'bigint', nullable: true };
+      // One currency only: the others sort with the unstated ones, never above dollars.
+      return {
+        expr: sql`(CASE WHEN s.pay_currency = ${input.payCurrency ?? 'USD'} THEN coalesce(s.pay_max_annual, s.pay_min_annual) END)`,
+        cast: 'bigint',
+        nullable: true,
+      };
     case 'for_me':
       return { expr: sql`fit.score`, cast: 'float8', nullable: true };
     case 'newest':
@@ -97,7 +102,7 @@ function filters(input: RoleSearchInput): SQL[] {
   }
   if (input.minPay !== undefined) {
     w.push(
-      sql`s.pay_max_annual >= ${input.minPay} AND s.pay_currency = ${input.payCurrency ?? 'USD'}`,
+      sql`coalesce(s.pay_max_annual, s.pay_min_annual) >= ${input.minPay} AND s.pay_currency = ${input.payCurrency ?? 'USD'}`,
     );
   }
   if (input.seniority?.length) w.push(sql`s.seniority = ANY(${textArray(input.seniority)})`);

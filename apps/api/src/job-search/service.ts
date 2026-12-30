@@ -46,7 +46,7 @@ function canonical(q: JobSearchQuery, sort: SearchSort) {
     remote: sorted(q.remote) ?? null,
     remoteCountry: sorted(q.remoteCountry) ?? null,
     minPay: q.minPay ?? null,
-    payCurrency: q.minPay === undefined ? null : (q.payCurrency ?? 'USD'),
+    payCurrency: q.minPay === undefined && sort !== 'pay' ? null : (q.payCurrency ?? 'USD'),
     seniority: sorted(q.seniority) ?? null,
     company: sorted(q.company) ?? null,
     tier: sorted(q.tier) ?? null,
@@ -54,6 +54,16 @@ function canonical(q: JobSearchQuery, sort: SearchSort) {
     sponsorship: q.sponsorship ?? null,
     hideGhost: q.hideGhost === true,
   };
+}
+
+/** Filters that only make sense together. */
+function checkFilters(q: JobSearchQuery): void {
+  if (q.radiusKm !== undefined && q.place === undefined) {
+    throw new AppError('invalid_request', 'A radius needs a place');
+  }
+  if (q.remoteCountry !== undefined && !(q.remote ?? []).includes('remote')) {
+    throw new AppError('invalid_request', 'A remote country needs the remote filter');
+  }
 }
 
 const BAD_CURSOR = 'The cursor is not valid for this search';
@@ -81,7 +91,8 @@ function toInput(
     ...(at.placeIds === undefined ? {} : { placeIds: at.placeIds }),
     ...(q.remote === undefined ? {} : { remote: q.remote }),
     ...(q.remoteCountry === undefined ? {} : { remoteCountries: q.remoteCountry }),
-    ...(q.minPay === undefined ? {} : { minPay: q.minPay, payCurrency: q.payCurrency ?? 'USD' }),
+    ...(q.minPay === undefined ? {} : { minPay: q.minPay }),
+    ...(q.minPay === undefined && at.sort !== 'pay' ? {} : { payCurrency: q.payCurrency ?? 'USD' }),
     ...(q.seniority === undefined ? {} : { seniority: q.seniority }),
     ...(q.company === undefined ? {} : { companyIds: q.company }),
     ...(q.tier === undefined ? {} : { tiers: q.tier }),
@@ -124,9 +135,7 @@ async function runSearch(
   q: JobSearchQuery,
   caller: JobSearchCaller,
 ): Promise<JobSearchResult> {
-  if (q.radiusKm !== undefined && q.place === undefined) {
-    throw new AppError('invalid_request', 'A radius needs a place');
-  }
+  checkFilters(q);
   // Relevance needs a text query; browsing is newest first.
   const asked = q.sort ?? (q.q === undefined ? 'newest' : 'relevant');
   const sort: SearchSort = asked === 'relevant' && q.q === undefined ? 'newest' : asked;

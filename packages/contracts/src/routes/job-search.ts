@@ -37,7 +37,14 @@ const list = <T extends z.ZodType>(item: T, max: number) =>
  * without the other).
  */
 export const JobSearchFilters = {
-  q: z.string().trim().min(1).max(JOB_SEARCH_MAX_QUERY_CHARS).optional(),
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(JOB_SEARCH_MAX_QUERY_CHARS)
+    // A control character (a null byte reaches Postgres as an error) is not search text.
+    .refine((t) => !Array.from(t).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127))
+    .optional(),
   title: list(Id, 10),
   place: Id.optional(),
   radiusKm: z.coerce.number().int().min(RADIUS_KM.min).max(RADIUS_KM.max).optional(),
