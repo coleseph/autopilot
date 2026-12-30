@@ -29,7 +29,7 @@ const NEGATION = /\b(?:no|not|never|neither|nor|cannot|unable|without|unless|exc
 
 /** A single line break ends a sentence only before a capital letter, a digit or a bullet. */
 const sentences = (text: string): string[] =>
-  text.split(/(?<=[.!?;])\s+|\n(?=\s*(?:[\p{Lu}\d•*-]))|\n\s*\n|•/u);
+  text.split(/(?<=[.!?;])\s|\n(?=[^\S\n]*[\p{Lu}\d•*-])|\n[^\S\n]*\n|•/u);
 /** Words that make an offer uncertain or narrow. */
 const HEDGE = /\b(?:if|whether|only|few|rarely|may|might|limited)\b/i;
 
@@ -39,7 +39,7 @@ function statementOf(sentence: string): SponsorshipStatement {
   if (NEGATION.test(sentence)) {
     return aboutVisas && /sponsor/i.test(sentence) ? 'stated_no' : 'unknown';
   }
-  if (/\?\s*$/.test(sentence) || HEDGE.test(sentence)) return 'unknown';
+  if (sentence.trimEnd().endsWith('?') || HEDGE.test(sentence)) return 'unknown';
   return aboutVisas && OFFER.some((r) => r.test(sentence)) ? 'stated_yes' : 'unknown';
 }
 
