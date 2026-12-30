@@ -128,16 +128,6 @@
     "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 2 (the withdraw and read definers refuse a withdrawn copy) names it in a test title and replaces this entry",
     "until": "2027-01-02"
   },
-  "T-961 AC 2": {
-    "kind": "later-part",
-    "reason": "T-961 builds in four parts after its design; part 4 (counts and the benchmark) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
-  "T-961 AC 5": {
-    "kind": "later-part",
-    "reason": "T-961 builds in four parts after its design; part 4 (the escaping table across the consumers) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-835 AC 1": {
     "kind": "design-only",
     "reason": "The design names every table (section 8), route (section 10), role (3.3) and state (section 2) with the matrix in 3.4; the matrix test is built with T-836"
