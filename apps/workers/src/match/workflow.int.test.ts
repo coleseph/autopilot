@@ -339,7 +339,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
         scope: {
           profileIds: [profileA],
           dailyLimit: 5,
-          minFit: 0,
+          minFit: 100,
           excludedCompanyIds: [],
           answerGroups: ['contact'],
         },
@@ -351,6 +351,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     await run(A, profileA, lanes);
     byJob = await lanesOf();
     expect(byJob.get(good)).toMatchObject({ lane: 'auto', lane_reasons: [] });
+    // The approval asks for a fit of 100, so the placer (placer.int.test.ts) reserves nothing here.
+    expect(await run(A, profileA, lanes)).toMatchObject({ status: 'done', placed: 0 });
+    expect((await q('SELECT 1 FROM applications WHERE user_id = $1', [A])).rowCount).toBe(0);
 
     // A check only the person can pass stopped a run on that board three days ago.
     const app = await one(

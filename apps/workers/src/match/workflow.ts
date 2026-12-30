@@ -48,6 +48,7 @@ import { z } from 'zod';
 import { sendRouteOpen } from '../draft/place.js';
 import { upgradeForProfile } from '../enrich/upgrade.js';
 import { decideLanes, type LaneSettings } from './lanes.js';
+import { placeMatches } from './placer.js';
 import { defineWorkflow } from '../workflows/define.js';
 import { step } from '../workflows/steps.js';
 
@@ -92,6 +93,8 @@ export type MatchProfileOutcome =
       filtered: number;
       reranked: number;
       vectorRecall: boolean;
+      /** T-956: applications the placer reserved in this run (0 without the person's approval). */
+      placed: number;
     };
 
 /** What the profile's query vector is built from: catalog titles, then skill names. S1 only. */
@@ -311,12 +314,18 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
       if (counts === null) return { status: 'skipped' };
       const { top, ...rest } = counts;
       const reranked = await rerank(input, top);
+      // T-956 part 4: with the final scores stored, the placer reserves what is provisionally
+      // Auto for a person whose approval names this profile. Counts only.
+      const placed = await step('place', () =>
+        placeMatches(deps.data, { ...input, now: now(), trace: currentOrigin() }),
+      );
       return {
         status: 'done',
         candidates: r.jobIds.length,
         ...rest,
         reranked,
         vectorRecall: r.vectorRecall,
+        placed: placed.status === 'placed' ? placed.reserved : 0,
       };
     },
   );
