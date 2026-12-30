@@ -164,7 +164,7 @@ Peak parallelism is round 1 with 52 items. Sizing the runner pool at 6–8 concu
 | T-838 | Walk into the event prepared | Sonnet 5.5 (Opus review) | M | T-835, T-837, T-846 | `apps/web/events` | — |
 | T-840 | In-person fairs: check in, share and remember | Sonnet 5.5 (Opus review) | M | T-835, T-837 | `apps/web/events` | D-29 |
 | T-854 | A path for students and new graduates | Sonnet 5.5 (Opus review) | M | T-830 | `packages/core/early-career` | — |
-| T-865 | True counts: jobs that fit, and jobs that depend on an answer | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-864, T-961 | `packages/db/jobs` | D-32 |
+| T-865 | True counts: jobs that fit, and jobs that depend on an answer | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-863, T-864, T-961 | `packages/db/jobs` | D-32 |
 | T-866 | Read what the visitor typed into facts | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-863, T-864 | `packages/llm-gateway/routes` | D-31 |
 | T-869 | Sign-up keeps everything the visitor said | Opus 5.5 | M | T-863, T-864 | `apps/api/auth` | — |
 

@@ -41,7 +41,7 @@ One schema, `StartFacts`, in `packages/contracts`. Each fact has a value, where 
 
 **Citizenship is asked narrowly.** The US Department of Justice says employers may generally ask about the right to work and the need for sponsorship, and recommends against asking for citizenship status itself ([IER FAQ](https://www.justice.gov/crt/frequently-asked-questions-faqs)). We are not the employer, but the same care applies: ask about sponsorship in general, and about "US person" status or clearance only when postings the person would otherwise match require it, and say how many. Counsel to confirm the wording.
 
-**What people volunteer.** Someone may type "I'm a disabled veteran" in the first box. A deterministic screen (`redactForModel` and new free-text rules for S3 wording) runs before anything is stored or sent. The S3 words are dropped, and the reply says: "I left out one personal detail. Employers sometimes ask for it, and you can answer privately later." The screen cannot catch every wording, so the box's hint asks only for the work, the place and the pay.
+**What people volunteer.** Someone may type "I'm a disabled veteran" in the first box. A deterministic screen (`redactForModel` and new free-text rules for S3 wording) runs before anything is stored or sent. The S3 words are dropped, and the reply says: "I left out one personal detail. Employers sometimes ask for it, and you can answer privately later." The screen cannot catch every wording: T-864 allows it to miss 2% of its labelled set, and those words would reach the model. T-863 records that as an accepted risk, and the box's hint asks only for the work, the place and the pay.
 
 ## 3. How a message becomes facts
 
@@ -75,10 +75,10 @@ This is the first time that a person we do not know can store something and caus
 
 - **A guest is not a user.** `guest_starts` is a separate table with its own database role. Nothing in `users` exists until sign-up. No other process can read it except the claim step.
 - **Contents.** The confirmed facts, sealed, and at most one resume file and its summary. Raw messages are read and dropped, never stored or logged.
-- **Lifetime.** Deleted 24 hours after the last action, on "Clear everything", or when claimed. The key is destroyed with the row, so backups cannot be read.
+- **Lifetime.** Deleted 24 hours after the last action, on "Clear everything", or when claimed. The guest's key lives only in the shared key store (T-709) with a 24 hour expiry, never in the database, in any wrapped form. So a database backup, which can go back 35 days, holds only sealed text without its key. The key store takes no snapshots of these keys; if it loses one, the guest starts over. A restored database drops every guest row and file before it serves traffic, as a step of `docs/runbooks/restore.md`.
 - **The cookie** is random, `HttpOnly`, `Secure`, `SameSite=Lax` and holds no data. It is set when the first message is sent, not on arrival.
 - **Consent** (D-31). The line under the box names the provider and says that sending lets it read the message; the resume button has its own line. The version shown is recorded with the guest. After sign-up the full AI question (T-924) is asked once, because it covers more. The phone app keeps its explicit question first.
-- **Limits.** Per guest: 20 messages, 12 model calls, one resume read. Per signed client address (T-802): 10 new guests an hour. For everyone together: a daily guest budget in dollars, separate from the users' budget. Past any limit the page works by rules only and says so. The guest budget fails closed.
+- **Limits.** Per guest: 20 messages, 12 model calls, one resume read, 60 counts and 25 different jobs shown. A count is any request that recounts, whether it came from a message, a tapped answer, the panel or the form. Per signed client address (T-802) and hour: 30 new guests with model calls, 600 counts and 250 different jobs shown. For everyone together: a daily guest budget in dollars, separate from the users' budget. Past a message or model limit the page works by rules only. Past the job limit it shows counts and no more sample jobs. Past the count limit it keeps the last count and offers sign-up. It says so each time. Many people can share one address (a campus, a career fair, a phone network), so nobody is refused: the next visitor from a full address still gets answers, by rules only. The numbers are configuration; T-863 sets the first ones and T-874 tests them. The guest budget fails closed.
 - **No CAPTCHA.** It would load a third party's script, which the page's security policy bans, and add a barrier.
 - **What a signed-out person sees** (D-32). Counts, and at most five jobs per search, as facts only, from the public projection of T-964. No paging and no descriptions. This narrows T-964's "no signed-out search", which was there to stop copying of the job database.
 
@@ -86,7 +86,8 @@ This is the first time that a person we do not know can store something and caus
 
 ## 6. Creating the profile
 
-- **Claim** (T-869). Sign-up runs in the same browser. The callback moves the guest facts into a new profile in one transaction and deletes the guest. The claim is tied to the cookie and to that sign-in, and works once.
+- **Claim** (T-869). Sign-up runs in the same browser. After the person has seen and kept what will be saved, the guest facts move into a new profile in one transaction and the guest is deleted. The claim is tied to the cookie and to that sign-in, and works once.
+- **Nothing is used unseen.** A shared computer can hold someone else's guest. After sign-up, a new account also sees what will be saved, resume name included, and can discard it before anything is written or read further.
 - **An existing account** never has anything overwritten. The person is shown the new facts and picks "Make a new profile" or "Discard".
 - **Facts keep their origin.** Eligibility answers (sponsorship, US person, clearance) become saved answers only after the person confirms them on one summary card, because they are later sent to employers. Resume facts start unverified, as today.
 - **Steps already answered are done.** Titles, profile, targets and resume are ticked by the server from what was claimed.
@@ -115,7 +116,7 @@ One server-side check, `canStart`, sits between step 4 of section 7 and the pipe
 | T-852 (job card) | The sample jobs use its view model in a signed-out variant |
 | T-961 (search) | T-865 needs its parts 2 and 3, and adds two columns to the search row: needs a US person, needs a clearance |
 | T-964 (public pages) | T-865 reads its projection rules; sample jobs link to its pages once they exist |
-| T-925 (phone onboarding) | T-873 brings the same conversation to the app |
+| T-925 (phone onboarding) | Unchanged: it builds the whole first run on the phone, step by step, and is what the store listing and phone launch gate (T-942, T-943) wait for. T-873 comes after it and puts the conversation in front, on T-925's screens. The phone launch does not wait for T-873 |
 | T-834 (full database) | The page opens to the public only when there are jobs to count (section 10) |
 
 `/` for a signed-in person stays Today. The proxy sends a visitor with no session cookie to the new page under the same address.

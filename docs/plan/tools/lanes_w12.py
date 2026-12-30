@@ -16,10 +16,12 @@ LANES = {
 tasks = {t for i in W12 for t in ([i, i + "-design"] if byid[i]['model'] == 'OS' else [i])}
 listed = [t for _, l in LANES.values() for t in l]
 assert sorted(listed) == sorted(tasks), set(listed) ^ tasks
+# Waits on items of the mobile plan, which tools/items.py does not hold.
+MOBILE = {"T-873": ["T-925"]}
 def waits(t):
     i = byid[t.replace('-design', '')]
     if t.endswith('-design'): return [d + "-design" if d + "-design" in tasks else d for d in i['deps']]
-    return ([i['id'] + '-design'] if i['model'] == 'OS' else []) + i['deps']
+    return ([i['id'] + '-design'] if i['model'] == 'OS' else []) + i['deps'] + MOBILE.get(t, [])
 for lane, (model, l) in LANES.items():
     for n, t in enumerate(l):
         assert ('Opus' in model) == (t.endswith('-design') or byid[t]['model'] == 'O'), t

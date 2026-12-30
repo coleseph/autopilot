@@ -6798,12 +6798,14 @@
   ],
   "hot": "packages/db/guest",
   "title": "A safe place for visitors without an account",
-  "delivers": "The first time that a person we do not know can store something and cause a model call (doc 21 section 5). A `guest_starts` table and its own database role, sealed facts with a key per guest, a random cookie set on the first message, and deletion after 24 idle hours, on request and on claim. A guest subject for the LLM gateway beside the user subject: its own consent port that reads the notice version recorded with the guest, its own caps per guest and a separate daily budget for all guests that fails closed to rules only. A `guest` route policy in contracts with its own rate classes keyed on the signed client address (T-802). Threat model, abuse cases, data register and retention rows in the same item. Design note first (docs/design/T-863.md).",
+  "delivers": "The first time that a person we do not know can store something and cause a model call (doc 21 section 5). A `guest_starts` table and its own database role, sealed facts with a key per guest, a random cookie set on the first message, and deletion after 24 idle hours, on request and on claim. The guest key is kept only in the shared key store with an expiry, never in the database. Limits per guest and per address for messages, model calls, counts and different jobs shown, with the first numbers from doc 21 section 5, chosen for shared addresses such as a campus or career fair, and what the next visitor gets past each. The design records the share of S3 wording the T-864 screen may miss as an accepted risk. A guest subject for the LLM gateway beside the user subject: its own consent port that reads the notice version recorded with the guest, its own caps per guest and a separate daily budget for all guests that fails closed to rules only. A `guest` route policy in contracts with its own rate classes keyed on the signed client address (T-802). Threat model, abuse cases, data register and retention rows in the same item. Design note first (docs/design/T-863.md).",
   "acc": [
    "The guest role can read and write only its own table, the user roles cannot read it, and one guest cannot read another's row (database tests)",
    "A gateway call for a guest without a recorded current notice version is refused before the cache, the budget and the transport",
    "When the daily guest budget or a guest's cap is spent, no further model call is made for guests, users are unaffected, and the route answers with a rules-only flag",
    "A guest row, its key and its file are gone within one hour of 24 idle hours, and at once on request",
+   "No form of the guest key is in the database, and a restored database drops every guest row and file before it serves traffic (restore test)",
+   "Past the count limit or the job limit, for a guest or an address, the route returns no new count or no new jobs, whichever way the request was made (message, answer, panel or form)",
    "No message text reaches a log, trace, audit row or table (scan test with planted markers)"
   ],
   "tests": [
@@ -6818,8 +6820,10 @@
    "packages/db/migrations/*",
    "packages/contracts/src/route.ts",
    "packages/llm-gateway/src/*",
+   "packages/kv/src/*",
    "apps/api/src/start/*",
-   "docs/security/register/*"
+   "docs/security/register/*",
+   "docs/runbooks/restore.md"
   ],
   "why": "New trust boundary, new gateway subject and money at risk from anonymous traffic.",
   "round": 2
@@ -6833,6 +6837,7 @@
   "size": "L",
   "pri": "CRITICAL",
   "deps": [
+   "T-863",
    "T-864",
    "T-961"
   ],
@@ -6846,7 +6851,7 @@
    "On a seeded set, both numbers equal a brute-force count using the same rules, for 200 generated fact sets",
    "p95 is under 500 ms with 500,000 open roles on the benchmark machine, with no sequential scan on the search table",
    "Answering a question moves every undecided role it settles to fits or out, and never changes a role it does not concern (property test)",
-   "A signed-out caller gets at most five roles per search, no cursor and no description text",
+   "A signed-out caller gets at most five roles per search, no cursor and no description text, and every count and every role shown is charged to the limits of T-863",
    "Duplicates, closed and flagged roles are never counted"
   ],
   "tests": [
@@ -6998,11 +7003,11 @@
   "dec": [],
   "hot": "apps/api/auth",
   "title": "Sign-up keeps everything the visitor said",
-  "delivers": "Doc 21 section 6. 'Continue with Google' or 'Continue with email' starts the existing sign-in; the callback claims the guest in one transaction: creates the profile, titles, targets and answers, moves the resume, ticks the onboarding steps those facts finish, and deletes the guest. The claim is bound to the guest cookie and to this sign-in, and works once. For an account that already has a profile, nothing is written until the person picks a new profile or discards. Sponsorship, US person and clearance become saved answers only after the person confirms them. The full resume import starts when the AI question has been answered. Audited. Design note first (docs/design/T-869.md).",
+  "delivers": "Doc 21 section 6. 'Continue with Google' or 'Continue with email' starts the existing sign-in; the guest is then claimed in one transaction: creates the profile, titles, targets and answers, moves the resume, ticks the onboarding steps those facts finish, and deletes the guest. The claim is bound to the guest cookie and to this sign-in, and works once. Every person, with a new account too, first sees what will be saved and can discard it, because someone else may have used the same browser. For an account that already has a profile, nothing is written until the person picks a new profile or discards. Sponsorship, US person and clearance become saved answers only after the person confirms them. The full resume import starts when the AI question has been answered. Audited. Design note first (docs/design/T-869.md).",
   "acc": [
    "After sign-up every confirmed fact is in the profile, and no onboarding step asks for it again",
    "A claim with another browser's cookie, a second claim, and a claim after expiry write nothing and still sign the person in",
-   "An attacker who plants their own guest cookie in someone's browser cannot add anything to that person's existing account without the person choosing it",
+   "Facts or a resume from a guest cookie that someone else planted are never written to an account, new or existing, before the person has seen them and chosen to keep them",
    "A failure at any point leaves either the guest or the profile complete, never half of each (fault injection)",
    "An eligibility answer that was not confirmed is never available to a form fill"
   ],
@@ -7143,11 +7148,12 @@
   "dec": [],
   "hot": "apps/mobile/onboarding",
   "title": "The same start in the phone app",
-  "delivers": "The conversation on the phone, on the shared client code of T-867 and T-870, as the first thing a new person sees after sign-in, in place of the step list planned in T-925. The app asks the AI question before the first message (Apple guideline 5.1.2) and starts signed in; a person who began on the website finds their facts there. Accessible with VoiceOver and TalkBack. Agree the split with T-925 first: this item has the conversation, T-925 has the settings screens behind it.",
+  "delivers": "The conversation on the phone, on the shared client code of T-867 and T-870, as the first thing a new person sees after sign-in, in front of the screens that T-925 has built. The app asks the AI question before the first message (Apple guideline 5.1.2) and starts signed in; a person who began on the website finds their facts there. Accessible with VoiceOver and TalkBack. The split with T-925: T-925 builds the full step-by-step first run and lands first; this item adds the conversation, opens T-925's screens for each card, and leaves the step list as the way to resume. T-942 and T-943 wait for T-925 and not for this item.",
   "acc": [
    "A new person in the app gets a count after the AI question and one message",
    "A start begun on the web and claimed there goes on in the app at the same card",
    "Self-ID cards follow the phone's S3 screen rules (T-911)",
+   "Every acceptance test of T-925 still passes",
    "Parity rows are done"
   ],
   "tests": [
@@ -7183,7 +7189,7 @@
   "delivers": "Proves the wave and opens the page (doc 21 section 10). Full journeys against the fixtures: a stranger with a resume, one without, a student, a person who needs sponsorship, a person who says no to AI, a person with an account already, and a screen reader user. An abuse rehearsal: scripted visitors from many addresses, hostile messages, attempts to copy the job list, planted cookies. A runbook to turn `start_chat` on and off. The wording for counsel (consent line, software notice, eligibility questions) goes in docs/legal/review.json.",
   "acc": [
    "Each journey passes in the system test within its step budget, and the first reaches 'Autopilot is on' with no fact typed twice",
-   "In the rehearsal guest spending never passes the daily budget, signed-in people see no slowdown beyond their route budgets, and no visitor collects more than five roles per search or passes the address limits",
+   "In the rehearsal guest spending never passes the daily budget, signed-in people see no slowdown beyond their route budgets, and scripted visitors who change facts by message, answer, panel and form stay inside the count and job limits of T-863, per guest and per address",
    "Counts shown on the page equal the search results the same person gets after sign-up, on the same data",
    "The flag cannot be turned on in prod while a condition in doc 21 section 10 is unmet (test)"
   ],
