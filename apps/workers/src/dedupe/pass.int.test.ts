@@ -159,6 +159,28 @@ describe.skipIf(DATABASE_URL === undefined)('dedupe pass (T-307)', () => {
     expect((await row(target as string)).duplicate_of).toBeNull();
   });
 
+  it('T-824: an original read again after its text changed is never made a copy of itself', async () => {
+    // Both arrive in one listing, so they were first seen at the same moment.
+    const both = { firstSeen: '2026-12-03T00:00:00Z', title: 'Kernel Engineer' };
+    const ids = [await job({ ...both, text: TEXT(400) }), await job({ ...both, text: TEXT(400) })];
+    await runDedupePass(data);
+    const rows = await Promise.all(ids.map(row));
+    const at = rows.findIndex((r) => r.duplicate_of === null);
+    const original = ids[at] as string;
+    const copy = ids[1 - at] as string;
+    expect((await row(copy)).duplicate_of).toBe(original);
+
+    // What the crawl writes when the text of a stored posting changes.
+    await q('UPDATE jobs SET description_text = $2, dedupe_fingerprint = NULL WHERE id = $1', [
+      original,
+      `${TEXT(400)} Apply soon.`,
+    ]);
+    expect(await runDedupePass(data)).toMatchObject({ fingerprinted: 1, setAside: 0 });
+    expect(await row(original)).toMatchObject({ duplicate_of: null });
+    expect((await row(original)).dedupe_fingerprint).not.toBeNull();
+    expect((await row(copy)).duplicate_of).toBe(original);
+  });
+
   it('counts a republished posting and raises its ghost score', async () => {
     const first = await job({
       text: TEXT(300),
