@@ -11,7 +11,7 @@ you record evidence, so the committed report is reproducible; the deploy step re
 real date (`launch_gate.py --decide`).
 """
 
-AS_OF = "2026-12-19"
+AS_OF = "2026-12-30"
 
 # Restore drill targets (G7). Chosen on the O3 decision card under cole's standing rule.
 RTO_MINUTES = 240
@@ -840,7 +840,10 @@ CARRYOVERS = [
     {"id": "CO-3", "sourcePr": None, "status": "open", "fixPr": None,
      "summary": "WorkOS tested on a real staging tenant (docs/runbooks/auth-staging.md)."},
     {"id": "CO-4", "sourcePr": None, "status": "open", "fixPr": None,
-     "summary": "Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required)."},
+     "summary": "Branch protection applied per docs/runbooks/branch-protection.md (ci-ok and CodeQL required). "
+                "Applied by cole on 2026-12-25; read back from the GitHub API on 2026-12-30: ci-ok and the CodeQL "
+                "job are required for everyone. Left for cole: also require the code-scanning result named CodeQL "
+                "(app 57789), the check that fails on a new alert. Until then only the merge queue checks it."},
     {"id": "CO-5", "sourcePr": None, "status": "open", "fixPr": None,
      "summary": "T-308: 500k-job recall benchmark run on a larger box."},
     {"id": "CO-6", "sourcePr": None, "status": "open", "fixPr": None,
@@ -908,7 +911,7 @@ CARRYOVERS = [
      "summary": "Derive the audit sink and lockout counter keys from AUTH_COUNTER_KEY with their own HKDF "
                 "labels. The new-device hash already uses HKDF info autopilot/device/v1 "
                 "(apps/api/src/auth/devices.ts)."},
-    {"id": "CO-26", "sourcePr": 450, "status": "open", "fixPr": None, "owner": "O3", "dueOn": "public-beta",
+    {"id": "CO-26", "sourcePr": 450, "status": "done", "fixPr": 463, "owner": "O3", "dueOn": "public-beta",
      "summary": "TM-DSC-02 / CO-16 part 2: posting-report flags count only established accounts, by the same "
                 "definition as the k >= 5 promotion rule."},
     {"id": "CO-27", "sourcePr": 468, "status": "done", "fixPr": 486, "owner": "S2", "dueOn": "public-beta",
