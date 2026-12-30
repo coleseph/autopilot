@@ -185,7 +185,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 10 | T-850 | Compare offers and prepare to negotiate | all of it | M | MEDIUM | T-844 (O7) |
 | 11 | T-842 | Events on the phone | all of it | M | MEDIUM | T-837, T-838, T-840 |
 | 12 | T-841 | After the event: follow up, and learn what came of it | all of it | M | HIGH | T-976 (S12), T-837 |
-| 13 | T-748 | Three people worth a note this week | all of it | M | LOW | — |
+| 13 | T-748 | Three people worth a note this week | all of it | M | LOW | T-998 (S10) |
 | 14 | T-747 | Post to LinkedIn with one press | build, after its design; the LinkedIn app needs the final name | L | MEDIUM | T-747-design (O7) |
 | 15 | T-751 | Write to recruiters and employees we found, switched off until cleared | build, after its design; ends with the switch off | L | LOW | T-750 (L1), T-748, T-751-design (O7) |
 

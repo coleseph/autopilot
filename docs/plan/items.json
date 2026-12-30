@@ -6232,12 +6232,12 @@
   "dec": [],
   "hot": "apps/web/portfolio",
   "title": "A blog on the portfolio page that keeps going",
-  "delivers": "Closes F-176. cole approved this on 2026-12-30: posts go online by themselves, a day after the person is told, unless they stop it. The person picks topics from their public facts and how often (weekly, every two weeks, monthly), or chooses that every post waits for a yes. The content agent (T-606) writes the post; today it only makes a draft to copy or export. Every sentence comes from a confirmed fact marked public or from what the person told us for this post, with the source list beside it. A post about the current job always waits for a yes, and when the current employer is not known (T-998) every post waits. With no new facts, skip the week or ask for one sentence; never repeat or invent. The person can stop, change, publish now, take down and pause, on the web and the phone. No post says that they are looking for a job, and the setup says who can read it. Posts follow the page's own choice of who can find it and its takedown path (T-994); the first post waits for the same staff look as a first page. This is an exception to ADR-0015 for the person's own page only, so a new ADR comes first. LinkedIn is not part of this item. Opus writes the ADR and docs/design/T-746.md (the standing approval, what counts as about the current job, abuse limits). Screens: page 12 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), notes in design/p12-reach.",
+  "delivers": "Closes F-176. cole approved this on 2026-12-30: posts go online by themselves, a day after the person is told, unless they stop it. The person picks topics from their public facts and how often (weekly, every two weeks, monthly), or chooses that every post waits for a yes. The content agent (T-606) writes the post; today it only makes a draft to copy or export. Every sentence cites a confirmed fact marked public, with the source list beside it. What the person tells us for a post first becomes such a fact: they confirm it and mark it public, and the sentence then cites it. A post about the current job always waits for a yes, and when the current employer is not known (T-998) every post waits. With no new facts, skip the week or ask for one sentence; never repeat or invent. The person can stop, change, publish now, take down and pause, on the web and the phone. No post says that they are looking for a job, and the setup says who can read it. Posts follow the page's own choice of who can find it and its takedown path (T-994); the first post waits for the same staff look as a first page. ADR-0039 allows this for the person's own page only. LinkedIn is not part of this item. Opus writes docs/design/T-746.md (the standing approval, what counts as about the current job, abuse limits). Screens: page 12 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), notes in design/p12-reach.",
   "acc": [
    "A post goes online 24 hours after the notice was sent and not before, and one stopped, changed or paused in that time does not go online by itself (clock test)",
    "If the notice was not delivered, the post waits",
    "A post that uses a fact of the current job never goes online without its own yes, and with no known employer no post does (planted facts)",
-   "Every sentence carries fact ids or the person's own words, and a number or name found in neither stops the post",
+   "Every sentence carries the ids of confirmed public facts and passes the provenance validator; a sentence without one, or a number or name not in its facts, stops the post",
    "With no unused public facts nothing is published, and the person is asked once",
    "Making a fact private takes down or holds every post that uses it, and deleting the account removes all posts",
    "The kill switch for content and a staff takedown stop publishing at once"
@@ -6250,7 +6250,6 @@
   ],
   "files": [
    "docs/design/T-746.md",
-   "docs/adr/*",
    "packages/agents/src/content/*",
    "apps/workers/src/site/*",
    "apps/api/src/**",
@@ -6406,16 +6405,17 @@
   "size": "M",
   "pri": "LOW",
   "deps": [
-   "T-604"
+   "T-604",
+   "T-998"
   ],
   "dec": [],
   "hot": "packages/agents/outreach",
   "title": "Three people worth a note this week",
-  "delivers": "Closes F-178 with T-751. cole approved this on 2026-12-30 with the LinkedIn answer: we suggest and write, the person sends. Once a week, up to three people the person does not know yet, each with the reason (a job on their list, a shared topic, an open event) and where we found them. They come only from sources the outreach agent (T-604) already may use, company pages and public GitHub organisations, and from events in our own app; never from LinkedIn, and we never look for private addresses. A short first note built from the person's facts can be edited and copied; the person sends it where they like and presses 'I sent it'. We never contact these people. 'Not this person' is final, opt-outs hold, nobody at the current employer (T-998) is suggested, and fewer than three good ones means fewer than three. Uses the run, caps and suppression list that exist. Screens: page 12 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), 'Three people this week'.",
+  "delivers": "Closes F-178 with T-751. cole approved this on 2026-12-30 with the LinkedIn answer: we suggest and write, the person sends. Once a week, up to three people the person does not know yet, each with the reason (a job on their list, a shared topic, an open event) and where we found them. They come only from sources the outreach agent (T-604) already may use, company pages and public GitHub organisations, and from events in our own app; never from LinkedIn, and we never look for private addresses. A short first note built from the person's facts can be edited and copied; the person sends it where they like and presses 'I sent it'. We never contact these people. 'Not this person' is final, opt-outs hold, nobody at the current employer (T-998) is suggested, nobody at all while that employer is unknown, and fewer than three good ones means fewer than three. Uses the run, caps and suppression list that exist. Screens: page 12 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), 'Three people this week'.",
   "acc": [
    "No LinkedIn, Indeed or Glassdoor host is fetched, and no message leaves the product (egress test)",
    "Every suggestion shows its source and reason, and one without both is not shown",
-   "A person who opted out, was refused, was suggested before or works at the current employer never appears",
+   "A person who opted out, was refused, was suggested before or works at the current employer never appears, and with no answer about the employer nobody does",
    "The note uses only confirmed facts and passes the provenance check",
    "Works on web and phone, with a parity row"
   ],
@@ -6451,7 +6451,7 @@
   "dec": [],
   "hot": "packages/agents",
   "title": "Send a person's own message from their Gmail under one approval",
-  "delivers": "Closes F-179 with T-750. ADR-0039 (cole, 2026-12-30): emails to people the person knows may go out without a press for each. This item builds the sending side in `packages/agents`, which refuses the `gmail_send` channel today. One versioned approval with an end date (three months to start) covers fixed words, a list of people the person typed in, when each is written to, and a weekly limit. Turning it on and any change to it needs a step-up, sends the person an email with a way to stop everything, and holds sending for 24 hours; stopping never needs a step-up. The words are the person's own with only first name, company, job and link filled in; no model text, and links go only to the job. Every message can be stopped for ten minutes, names the sender and ends with a line on how to get no more, without our product's name. Kept from T-607: one message per person in 30 days (the ones before and after the same application count as one), the opt-out list `contact_suppressions`, the kill switch, an audit event for each send. An answer in the thread of our own message ends everything for that person, and an unclear answer counts as a stop; this is disclosed. Sending pauses by itself after returned emails or stop requests. Only for people who connected the inbox, because without reading we cannot see an answer; everybody else sends each message themselves, as today. Google must accept the changed scope text, disclosure, privacy policy and demo video before the first real send, since our CASA text says that nothing is sent, and a lawyer confirms the wording; until both, the channel stays off outside cole's own account. If Google refuses, messages stay drafts. Opus writes docs/design/T-749.md and re-reviews AB-02, AB-14 and TM-AGT-01; Sonnet builds.",
+  "delivers": "Closes F-179 with T-750. ADR-0039 (cole, 2026-12-30): emails to people the person knows may go out without a press for each. This item builds the sending side in `packages/agents`, which refuses the `gmail_send` channel today. One versioned approval with an end date (three months to start) covers fixed words, a list of people the person typed in, when each is written to, and a weekly limit. Turning it on and any change to it needs a step-up, sends the person an email with a way to stop everything, and holds sending for 24 hours; stopping never needs a step-up. The words are the person's own with only first name, company, job and link filled in; no model text, and links go only to the job. Every message can be stopped for ten minutes, names the sender and ends with a line on how to get no more, without our product's name. Kept from T-607: one message per person in 30 days, also when the first was about the same application, the opt-out list `contact_suppressions`, the kill switch, an audit event for each send. An answer in the thread of our own message ends everything for that person, and an unclear answer counts as a stop; this is disclosed. Sending pauses by itself after returned emails or stop requests. Only for people who connected the inbox, because without reading we cannot see an answer; everybody else sends each message themselves, as today. Google must accept the changed scope text, disclosure, privacy policy and demo video before the first real send, since our CASA text says that nothing is sent, and a lawyer confirms the wording; until both, the channel stays off for everyone, cole's own account included. If Google refuses, messages stay drafts. Opus writes docs/design/T-749.md and re-reviews AB-02, AB-14 and TM-AGT-01; Sonnet builds.",
   "acc": [
    "No message goes out without a current approval that covers its exact words, person, address, trigger and limit; a changed or expired one refuses (test for each)",
    "A session without step-up can neither turn it on nor change it, but can always stop it, and nothing is sent in the 24 hours after a change (clock test)",
@@ -6460,7 +6460,7 @@
    "An answer, a stop request or a returned email ends sending to that person before the next message, and an unreadable mailbox pauses everything",
    "A crash or retry never sends twice, and an unclear result is not repeated",
    "The kill switch stops messages in their ten minutes, tests and staging never send, and no address, name or text is in a log, event or model call",
-   "The channel cannot be turned on for others while the review and lawyer record is missing (boot test)"
+   "The channel cannot be turned on for anyone, cole included, while the record of Google's acceptance or the lawyer's is missing (boot test)"
   ],
   "tests": [
    "Fake Gmail contract and crash tests",
@@ -6496,7 +6496,7 @@
   "dec": [],
   "hot": "apps/web/agents",
   "title": "Tell people you know before or after you apply",
-  "delivers": "Closes F-179 with T-749. The setup and the daily view for automatic messages. Setup is three screens: people (typed or pasted, how you know them, and before I apply, after I applied, both or never), words with a preview for each person, limits with the separate yes for sending. Before applying: the message goes out and the application waits for up to three days in the hold of T-740, then is sent or asks, as the person chose; when the 30 days or a limit blocks the message, the application goes out as usual and Today says so. After applying: only once the application is confirmed, never on our own click. For future jobs: 'tell me when something opens', once per person ever, only when nothing at that company fits today. After an answer the application waits for the person, also when they chose 'apply for me', and one email goes out before the posting closes that names nobody. Somebody met once or twice starts as never. One person per company and job. Nobody at the current employer is written to, even if applying there is allowed. The contacts and page 10 words that promise we never send change only for people who turned this on. Someone who refuses reading Gmail gets each message on Today to send by hand. Screens: page 12 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), notes in design/p12-reach.",
+  "delivers": "Closes F-179 with T-749. The setup and the daily view for automatic messages. Setup is three screens: people (typed or pasted, how you know them, and before I apply, after I applied, both or never; with both, the one after applying is left out when that person got one in the last 30 days), words with a preview for each person, limits with the separate yes for sending. Before applying: the message goes out and the application waits for up to three days in the hold of T-740, then is sent or asks, as the person chose; when the 30 days or a limit blocks the message, the application goes out as usual and Today says so. After applying: only once the application is confirmed, never on our own click. For future jobs: 'tell me when something opens', once per person ever, only when nothing at that company fits today. After an answer the application waits for the person, also when they chose 'apply for me', and one email goes out before the posting closes that names nobody. Somebody met once or twice starts as never. One person per company and job. Nobody at the current employer is written to, even if applying there is allowed. The contacts and page 10 words that promise we never send change only for people who turned this on. Someone who refuses reading Gmail gets each message on Today to send by hand. Screens: page 12 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), notes in design/p12-reach.",
   "acc": [
    "From setup to a sent message before applying, an answer, and the person's own choice in one browser test with a fake mailbox, by keyboard too",
    "The message after applying goes out only for a confirmed application, and never for one with an unclear result",
@@ -6513,7 +6513,7 @@
   ],
   "files": [
    "apps/web/src/app/(app)/agents/**",
-   "apps/web/src/app/(app)/today/**",
+   "apps/web/src/app/(app)/page.tsx",
    "packages/core/src/queue/*",
    "apps/api/src/agents/*",
    "packages/app-client/src/**",

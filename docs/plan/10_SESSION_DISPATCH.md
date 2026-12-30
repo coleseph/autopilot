@@ -311,7 +311,7 @@ Peak parallelism is round 1 with 60 items. Sizing the runner pool at 6–8 concu
 | T-409 | Auto lane cloud runner (off by default) | Opus 5.5 | L | T-405, T-310, T-006 | `apps/workers/auto-runner` | — |
 | T-505 | Applications pipeline dashboard | Sonnet 5.5 | M | T-411, T-110 | `apps/web/applications` | — |
 | T-507 | Outcome analytics and strategy recommendations | Opus 5.5 design → Sonnet 5.5 impl | L | T-411, T-502 | `packages/core/insights` | — |
-| T-748 | Three people worth a note this week | Sonnet 5.5 (Opus review) | M | T-604 | `packages/agents/outreach` | — |
+| T-748 | Three people worth a note this week | Sonnet 5.5 (Opus review) | M | T-604, T-998 | `packages/agents/outreach` | — |
 | T-749 | Send a person's own message from their Gmail under one approval | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-604, T-998, T-740 | `packages/agents` | — |
 
 ### Round 12
