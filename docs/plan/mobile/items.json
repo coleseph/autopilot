@@ -831,7 +831,7 @@
   "dec": [],
   "hot": "apps/mobile/src/app/onboarding",
   "title": "First-run onboarding on the phone",
-  "delivers": "The resumable stepper from web, with each step opening its native screen and returning. Someone can start on the phone and finish on the web, or the other way round. The Gmail step opens Inbox; the extension step explains that submitting needs Chrome on a computer and offers to email the link. Asks for AI consent (T-924). Notification permission is asked in context, not here.",
+  "delivers": "The resumable stepper from web, with each step opening its native screen and returning. Someone can start on the phone and finish on the web, or the other way round. The Gmail step opens Inbox; the extension step explains that submitting needs Chrome on a computer and offers to email the link. Asks for AI consent (T-924). Notification permission is asked in context, not here. T-873 later puts the landing page chat in front of these screens; the split is in doc 21 section 9.",
   "acc": [
    "Stopping at any step and reopening on either client continues at the same step",
    "A new account can be completed on the phone alone up to its first matched jobs"
