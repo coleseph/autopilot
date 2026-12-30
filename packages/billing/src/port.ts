@@ -39,8 +39,15 @@ export interface StripePort {
   createCustomer(userId: string, idempotencyKey: string): Promise<string>;
   /** A subscription Checkout Session for the price with this lookup key; returns its URL. */
   createCheckoutSession(input: CheckoutInput): Promise<string>;
-  /** A Customer Portal session; returns its URL. */
-  createPortalSession(customerId: string, returnUrl: string): Promise<string>;
+  /**
+   * A Customer Portal session; returns its URL. `configurationId` picks a portal configuration
+   * (T-933: the app's has plan switching off); omitted, Stripe uses the account's default.
+   */
+  createPortalSession(
+    customerId: string,
+    returnUrl: string,
+    configurationId?: string,
+  ): Promise<string>;
   /**
    * Send one meter event. Stripe dedupes by `identifier`; the idempotency key makes a network retry
    * safe. Stripe allows one call at a time per customer and meter, so callers serialize them.

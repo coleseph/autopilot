@@ -1,0 +1,5 @@
+{
+  "feature": "Interview queue",
+  "screen": "apps/mobile/src/interviews/queue-screen.tsx",
+  "test": "apps/mobile/src/interviews/queue.test.tsx"
+}

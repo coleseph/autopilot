@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./agents": "./src/agents/index.ts",
+    "./app-links": "./src/app-links.ts",
     "./answers": "./src/answers/index.ts",
     "./applications": "./src/applications/index.ts",
     "./billing": "./src/billing/index.ts",
@@ -25,6 +26,7 @@
     "./privacy": "./src/privacy/index.ts",
     "./review": "./src/review/index.ts",
     "./security": "./src/security/index.ts",
+    "./send-approval": "./src/send-approval/index.ts",
     "./support": "./src/support/index.ts",
     "./testing": "./src/testing/index.ts",
     "./today": "./src/today/index.ts"

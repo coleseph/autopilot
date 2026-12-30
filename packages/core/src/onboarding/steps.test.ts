@@ -21,7 +21,7 @@ describe('onboarding stepper (T-208)', () => {
     expect(v.complete).toBe(false);
     expect(v.steps.map((s) => s.status)).toEqual([
       'current',
-      ...Array.from({ length: 11 }, () => 'upcoming'),
+      ...Array.from({ length: 12 }, () => 'upcoming'),
     ]);
   });
 

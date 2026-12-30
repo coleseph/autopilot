@@ -89,6 +89,13 @@ export function approvalFor(
   if (usable.length === 0)
     return { ok: false, why: `the ${name} review has no "Test changes: approved" line` };
   if (usable.some((v) => v.sha !== undefined && same(v.sha))) return { ok: true };
+  // An approval of this very change that left the line out is a missing line, not an edit.
+  const bare = since.findLast((v) => v.sha !== undefined && same(v.sha));
+  if (bare?.sha !== undefined)
+    return {
+      ok: false,
+      why: `the ${name} approval at ${bare.sha} has no "Test changes: approved" line`,
+    };
   return { ok: false, why: `the change was edited after the ${name} approval` };
 }
 

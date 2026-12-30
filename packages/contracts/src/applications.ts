@@ -5,6 +5,7 @@
  * outbox and the DBOS system tables never hold S2/S3 values.
  */
 import { z } from 'zod';
+import { AtsKindSchema } from './sources.js';
 
 export const APPLICATION_STATES = [
   'discovered',
@@ -67,6 +68,18 @@ export const APPLICATION_EVENTS = [
   /** The Auto runner clicked submit and then met a challenge (T-409 section 12): hand to the user. */
   'submit_interrupted',
   'resolve_needs_you',
+  /**
+   * T-956: today's sending limit is reached, so an Auto application waits for a later day. The
+   * state stays as it is (`drafted` or `auto_ready`); `applications.send_after` moves to the next
+   * UTC midnight and never earlier. System actors only, reason `daily_limit`.
+   */
+  'defer_send',
+  /**
+   * T-956 condition 3: the person takes back an application the system skipped (weak match,
+   * excluded company, duplicate role, scam flag). It goes to their own review as One-tap, never back
+   * into automatic placement. The database half allows it only when the latest event is that skip.
+   */
+  'undo_system_skip',
   'withdraw',
   'acknowledge',
   'assessment_received',
@@ -156,6 +169,20 @@ export const TRANSITION_REASONS = [
   'answers_changed',
   /** T-704: the draft workflow could not write a validated draft; the needs-you item names why. */
   'draft_failed',
+  /** T-955 D9: the person withdrew their send approval, so a queued send went back to review. */
+  'send_approval_withdrawn',
+  /** T-956: why the system skipped a drafted or Auto application (with `job_closed`). */
+  'weak_match',
+  'company_excluded',
+  'duplicate_applied',
+  'scam_flag',
+  /** T-956: today's sending limit is reached (`defer_send`). */
+  'daily_limit',
+  /**
+   * T-959 AC 3: the health monitor closed automatic sending on this hiring system, so a queued send
+   * went back to one click. Placement counts it under the T-956 `rollout` category, not a legal one.
+   */
+  'send_route_closed',
 ] as const;
 /** Reasons a user may give when skipping from review (T-708). */
 export const SKIP_REASONS = [
@@ -167,6 +194,22 @@ export const SKIP_REASONS = [
   'skip_other',
 ] as const satisfies readonly (typeof TRANSITION_REASONS)[number][];
 export type SkipReason = (typeof SKIP_REASONS)[number];
+/**
+ * T-956: the only reasons the system may skip a drafted or Auto application for (design section 6).
+ * A user skip keeps the T-708 reasons; these never come from a user.
+ */
+export const SYSTEM_SKIP_REASONS = [
+  'weak_match',
+  'company_excluded',
+  'duplicate_applied',
+  'scam_flag',
+  'job_closed',
+] as const satisfies readonly (typeof TRANSITION_REASONS)[number][];
+export type SystemSkipReason = (typeof SYSTEM_SKIP_REASONS)[number];
+/** System skips a person may take back with `undo_system_skip`: a closed job has nothing to apply to. */
+export const UNDOABLE_SYSTEM_SKIP_REASONS = SYSTEM_SKIP_REASONS.filter(
+  (r): r is Exclude<SystemSkipReason, 'job_closed'> => r !== 'job_closed',
+);
 export const SkipReasonSchema = z.enum(SKIP_REASONS);
 export type TransitionReason = (typeof TRANSITION_REASONS)[number];
 export const TransitionReasonSchema = z.enum(TRANSITION_REASONS);
@@ -410,6 +453,30 @@ export const OUTBOX_PAYLOADS = {
       toState: ApplicationStateSchema,
       /** T-728: the move came from this employer email; the notice offers its undo. */
       emailEventId: UUID.optional(),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
+  /**
+   * T-955 D9: the person withdrew their send approval. The worker moves every `auto_ready` application of
+   * this user back to review with `demote_lane` through `transition()`. Ids only.
+   */
+  'send_approval.withdrawn': z
+    .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  /**
+   * T-959 D9: automatic sending on this hiring system was closed. Queued by the close definer, one
+   * row per user with a queued automatic send there. The worker moves those applications to one
+   * click through `transition()` and queues the notice. Ids and enums only.
+   */
+  'send_route.closed': z
+    .object({ userId: UUID, ats: AtsKindSchema, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  /** T-959 D9: the notice for `send_route.closed`. A count only, never a job or company. */
+  'notify.send_route_paused': z
+    .object({
+      userId: UUID,
+      ats: AtsKindSchema,
+      count: z.int().min(1).max(10_000),
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),

@@ -60,6 +60,10 @@ const full: WorkerWiring = {
   retentionPurge: true,
   closedJobSweep: true,
   intentSeed: true,
+  termsWatch: {
+    fetcher: () => Promise.reject(new Error('unused')),
+    log: { info: vi.fn(), warn: vi.fn() },
+  },
   practiceAudio: {
     store: {
       deleteEverywhere: () => Promise.resolve(),
@@ -86,6 +90,7 @@ const full: WorkerWiring = {
   dedupe: true,
   matchFanout: { data, userLimitMicros: 1 },
   opsSnapshot: { data },
+  routeHealth: { data, log: {} as NonNullable<WorkerWiring['routeHealth']>['log'] },
   auditExport: {
     data,
     sink: { put: () => Promise.resolve() },
@@ -106,7 +111,7 @@ const GENERAL_JOBS = [
   'discovery.closed_job_sweep',
   'notify.ses_events',
   'intents.seed_catalog',
-  'discovery.crawl',
+  'terms.watch',
   'discovery.registry_health',
   'discovery.enrich',
   'discovery.enrich_batch',
@@ -115,6 +120,7 @@ const GENERAL_JOBS = [
   'discovery.scam_score',
   'match.fanout',
   'ops.metrics_snapshot',
+  'send.route_health',
   'audit.export',
   'audit.export_reconcile',
   'billing.reconcile',

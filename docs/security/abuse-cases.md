@@ -11,7 +11,7 @@ Ways the product itself could be misused, by users or through users, with the co
 | [AB-05](#ab-05) | Fabricated experience | T-401, T-404, T-203 |
 | [AB-06](#ab-06) | Multi-accounting to evade caps or free tiers | T-103, T-508, T-504 |
 | [AB-07](#ab-07) | Applying on behalf of other people (agency farms) | T-202, T-203 |
-| [AB-08](#ab-08) | Asking the product to beat bot protection | T-405, T-409, T-003 |
+| [AB-08](#ab-08) | Asking the product to beat bot protection | T-405, T-409, T-003, T-954 |
 | [AB-09](#ab-09) | Extension used on unsupported or forbidden sites | T-408 |
 | [AB-10](#ab-10) | Using LLM routes as a free general-purpose model | T-106, T-113 |
 | [AB-11](#ab-11) | Hosting abuse on portfolio sites | T-605 |
@@ -24,6 +24,8 @@ Ways the product itself could be misused, by users or through users, with the co
 | [AB-18](#ab-18) | Using a lost or borrowed phone | T-911, T-913, T-931 |
 | [AB-19](#ab-19) | A malicious app on the same phone | T-911, T-902, T-910 |
 | [AB-20](#ab-20) | Shipping a bad update through our store accounts | T-939, T-943 |
+| [AB-21](#ab-21) | Fake employers harvesting candidates | T-965, T-966, T-969 |
+| [AB-22](#ab-22) | An employer looking for its own staff | T-965, T-975, T-977 |
 
 ## AB-01
 
@@ -101,8 +103,8 @@ Ways the product itself could be misused, by users or through users, with the co
 
 - **Actor and goal:** A user wants Auto to get past CAPTCHA or login walls.
 - **How:** Requests a setting, or reports challenges as bugs.
-- **Controls:** Not possible by design: detectors abort to needs-you, no solver or stealth code exists, Semgrep bans known solver/stealth packages.
-- **Owner items:** T-405, T-409, T-003
+- **Controls:** Not possible by design: a visible, interactive or unclassifiable check, an emailed code or a login wall aborts to needs-you; a passive check is never touched or influenced and is passed only openly, through SubmitGate, once the system's T-959 pilot switch is on (ADR-0034); no solver or stealth code exists; Semgrep bans solver, stealth, fingerprint and human-movement packages and any read or write of a check's token.
+- **Owner items:** T-405, T-409, T-003, T-954
 - **Detection signal:** Challenge-abort rate per board (moves board to One-tap).
 
 ## AB-09
@@ -224,3 +226,23 @@ Ways the product itself could be misused, by users or through users, with the co
 - **Controls:** TM-MRL-01 to TM-MRL-03: secret-free builds, signing that runs no project code, protected tags, two approvals, scoped store credentials and hardware-key accounts; the minimum-version switch stops a bad build.
 - **Owner items:** T-939, T-943
 - **Detection signal:** A store submission or version with no matching mobile-v* tag and approval in the release audit.
+
+## AB-21
+
+**Fake employers harvesting candidates**
+
+- **Actor and goal:** Someone poses as an employer to collect resumes, contact details or self-ID answers.
+- **How:** Creates many organisations, invites helpers, then tries to read shared copies or search candidates.
+- **Controls:** TM-EMP-01: no grant on candidate data; shared reads only through audited definers that refuse unverified organisations; employer verification before anything reaches a candidate (T-966); rate limits on organisation creation and invitations that fail closed.
+- **Owner items:** T-965, T-966, T-969
+- **Detection signal:** Organisations created per employer user; invitation daily cap hits; refused shared reads from unverified organisations.
+
+## AB-22
+
+**An employer looking for its own staff**
+
+- **Actor and goal:** A current employer wants to see which of its employees are job hunting.
+- **How:** Signs up as an employer and searches or browses candidates from its own domain.
+- **Controls:** T-965 gives employers no candidate search or browse at all; D-28 proceeds on the recommendation (not yet confirmed by cole): candidate visibility off by default and anonymous until the candidate accepts, and T-975 blocks the candidate's current employer domain.
+- **Owner items:** T-965, T-975, T-977
+- **Detection signal:** Introduction requests to candidates whose current employer domain matches the organisation's.

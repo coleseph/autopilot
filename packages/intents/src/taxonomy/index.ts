@@ -34,3 +34,16 @@ export function isRisky(key: string): boolean {
   // Unknown keys are treated as risky: fail closed.
   return BY_KEY.get(key)?.risk !== 'standard';
 }
+
+/** The taxonomy file each intent came from, for the send approval's answer groups (T-955, answer-groups.ts). */
+export const TAXONOMY_PARTS = {
+  identity: IDENTITY,
+  eligibility: ELIGIBILITY,
+  eeo: EEO,
+  compensation: COMPENSATION,
+  logistics: LOGISTICS,
+  perCompany: PER_COMPANY,
+  experience: EXPERIENCE,
+  freeText: FREE_TEXT,
+  attestations: ATTESTATIONS,
+} as const;

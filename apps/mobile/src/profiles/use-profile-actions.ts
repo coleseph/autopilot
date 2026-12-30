@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   NOTICE_TEXT,
   createProfile,
@@ -27,6 +27,8 @@ const ARCHIVE_CONFIRM = {
 /** Create and the three row actions (T-921 D3). The list reloads after every answer. */
 export function useProfileActions(reload: () => void) {
   const [notice, setNotice] = useState<string | null>(null);
+  // One confirm dialog at a time: a second tap while one is open is ignored.
+  const asking = useRef(false);
   const [serverErrors, setServerErrors] = useState<Readonly<Record<string, string>>>({});
   const create = useWrite(async (call, input: NewProfile) => {
     const out = await createProfile(call, input);
@@ -54,7 +56,14 @@ export function useProfileActions(reload: () => void) {
   const onAction = useCallback(
     (action: RowAction, id: string): void => {
       const go = async (): Promise<void> => {
-        if (action === 'archive' && !(await ConfirmDialog(ARCHIVE_CONFIRM))) return;
+        if (action === 'archive') {
+          if (asking.current) return;
+          asking.current = true;
+          const confirmed = await ConfirmDialog(ARCHIVE_CONFIRM).finally(() => {
+            asking.current = false;
+          });
+          if (!confirmed) return;
+        }
         const out = await row.run({ action, id });
         if (out === undefined) return;
         setNotice(out.ok ? (NOTICE_TEXT[NOTICE_FOR[action]] ?? null) : failureText(out.reason));

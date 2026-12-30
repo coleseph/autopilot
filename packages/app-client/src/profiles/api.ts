@@ -92,7 +92,8 @@ export function loadProfile(call: Call, profileId: string): Promise<Outcome<Prof
 
 export interface ProfileSettings {
   readonly name: string;
-  readonly autonomy: 'manual' | 'one_tap' | null;
+  /** Left out when the person did not change it (a profile on `auto` keeps it; only web sets that). */
+  readonly autonomy?: 'manual' | 'one_tap' | null;
   readonly dailyCap: number | null;
   readonly weeklyCap: number | null;
   readonly fitThreshold: number | null;

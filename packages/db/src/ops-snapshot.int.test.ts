@@ -90,13 +90,13 @@ describe.skipIf(DATABASE_URL === undefined)('ops snapshot (T-718 D5)', () => {
     await q(
       `INSERT INTO job_runs (name, due_at, last_ok_at, created_at) VALUES
          ('match.fanout', now(), now() - interval '600 seconds', now() - interval '1 day'),
-         ('discovery.crawl', now(), NULL, now() - interval '300 seconds')`,
+         ('discovery.registry_health', now(), NULL, now() - interval '300 seconds')`,
     );
     const ages = (await snapshot()).lastOkAgeByJob;
-    expect(Object.keys(ages).sort()).toEqual(['discovery.crawl', 'match.fanout']);
+    expect(Object.keys(ages).sort()).toEqual(['discovery.registry_health', 'match.fanout']);
     expect(ages['match.fanout']).toBeGreaterThanOrEqual(599);
     expect(ages['match.fanout']).toBeLessThan(700);
-    expect(ages['discovery.crawl']).toBeGreaterThanOrEqual(299);
+    expect(ages['discovery.registry_health']).toBeGreaterThanOrEqual(299);
   });
 
   it('keys its maps by the catalog passed in, never by values read from rows (condition 2)', async () => {

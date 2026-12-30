@@ -15,6 +15,7 @@ export const ONBOARDING_STEPS = [
   'title_pack',
   'targets',
   'autonomy',
+  'send_approval',
   'inbox',
   'extension',
   'first_results',
@@ -49,6 +50,9 @@ export const STEP_SPECS: readonly StepSpec[] = [
   { id: 'title_pack', label: 'Questions for your kind of role', specStep: 5, skippable: true },
   { id: 'targets', label: 'Set your targets', specStep: 6, skippable: false },
   { id: 'autonomy', label: 'Autonomy and pace', specStep: 7, skippable: false },
+  // Either choice finishes the step (T-955 D14): "Show me each one first" is simply no approval,
+  // so the outcome is recorded here and the approval itself lives in send_approvals.
+  { id: 'send_approval', label: 'How should we send applications?', specStep: 7, skippable: false },
   // Declining Gmail is allowed: the filter-file fallback applies (D-04).
   { id: 'inbox', label: 'Connect your inbox', specStep: 8, skippable: true },
   { id: 'extension', label: 'Install the extension', specStep: 9, skippable: true },

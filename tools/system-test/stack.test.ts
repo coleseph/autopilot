@@ -58,6 +58,25 @@ describe('systemSpecs (T-728)', () => {
       expect(env(name).GOOGLE_OAUTH_CLIENT_ID).toBe('fixture-client-id.apps.fixture.test');
   });
 
+  it('T-950 adds a crawl worker: role crawl on its own port, the general login, started after general', () => {
+    const crawl = specs.find((s) => s.name === 'crawl');
+    expect(crawl?.env.WORKER_ROLE).toBe('crawl');
+    expect(crawl?.env.HEALTH_PORT).toBe('8094');
+    expect(crawl?.ready).toBe('http://127.0.0.1:8094/readyz');
+    expect(crawl?.stage).toBe(2);
+    expect(env('crawl').SCHEDULE_SCALE).toBe('600');
+    expect(env('crawl').FIXTURE_NETWORK_ORIGIN).toBe(env('general').FIXTURE_NETWORK_ORIGIN);
+    const withLogins = systemSpecs({
+      databaseUrl: 'postgres://x@127.0.0.1/y',
+      logins: { general: 'postgres://worker@127.0.0.1/y' },
+      fixtureOrigin: 'http://127.0.0.1:4100',
+      objectDir: '/tmp/objects',
+    });
+    expect(withLogins.find((s) => s.name === 'crawl')?.env.DATABASE_URL).toBe(
+      'postgres://worker@127.0.0.1/y',
+    );
+  });
+
   it('adds a gmail worker (CO-18): role gmail on its own port, started after general', () => {
     const gmail = specs.find((s) => s.name === 'gmail');
     expect(gmail?.env.WORKER_ROLE).toBe('gmail');

@@ -30,7 +30,7 @@ export class RouteRegistrationError extends Error {
   }
 }
 
-const RATE_LIMITS = {
+export const RATE_LIMITS = {
   default: { max: 300, timeWindow: '1 minute' },
   auth: { max: 10, timeWindow: '1 minute' },
   /** Session lookup (T-801): once per page render and server action, still per user. */
@@ -47,6 +47,12 @@ const RATE_LIMITS = {
   csp: { max: 30, timeWindow: '1 minute' },
   /** Phone crash and health batches (T-936 D6): a flush a minute, more after a crash restart. Per user. */
   client_events: { max: 6, timeWindow: '1 minute' },
+  /** T-965 D12, employer process only: organisations an employer user creates. Per user. */
+  employer_org: { max: 5, timeWindow: '1 hour' },
+  /** T-965 D12, employer process only: invitations sent, per organisation. */
+  employer_invite: { max: 50, timeWindow: '1 day' },
+  /** T-965 D12, employer process only: sign-in and invitation accept. */
+  employer_auth: { max: 10, timeWindow: '1 minute' },
 } as const;
 
 type Shape<S> = S extends z.ZodType ? z.output<S> : undefined;

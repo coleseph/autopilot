@@ -5,7 +5,6 @@
 import { Pressable, View } from 'react-native';
 import {
   TODAY_COPY,
-  buildToday,
   moreLine,
   type TodaySection,
   type TodayView,
@@ -107,5 +106,3 @@ export function QueueSections({
     </>
   );
 }
-
-export { buildToday };

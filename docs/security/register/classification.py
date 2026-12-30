@@ -174,6 +174,19 @@ table("answers", "Answers", "user", "T-206", KEEP, U(
     ("source", "S1", "", "user | pack | composed; risky intents must be user"),
     ("fact_ids", "S1"), ("confirmed_at", "S1")),
     note="Viewing or changing an S3 answer writes an audit event (T-206).")
+table("field_mapping_confirmations", "Answers", "user", "T-956", KEEP, U(
+    ("question_key", "S0", "", "ats-core questionKey: the question on every ATS"),
+    ("intent_key", "S0", "", "the intent the person confirmed this question asks"),
+    ("confirmed_at", "S1")),
+    analytics=False)
+table("question_answers", "Answers", "user", "T-956", KEEP, U(
+    ("question_key", "S0", "", "ats-core questionKey: the question on every ATS"),
+    ("family", "S0", "", "text | long_text | single | multi | boolean"),
+    ("value", "S2", "F", "the answer to a plain question; never a risky or S3-looking one; never in audit"),
+    ("company_id", "S1", "", "employer it was given for; a long answer is used again only there"),
+    ("reuse_everywhere", "S1", "", "the person chose to use a long answer for every employer"),
+    ("confirmed_at", "S1")),
+    analytics=False)
 table("application_answers", "Answers", "user", "T-404", KEEP, U(
     ("application_id", "S1"), ("field_signature", "S0", "", "hash of the form field; unique per application"),
     ("intent_key", "S0", "", "null for unknown questions"),
@@ -214,7 +227,24 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("refresh_interval_s", "S0", "", "adaptive cadence, 1 h to 24 h (T-714)"), ("due_at", "S0"),
     ("listing_hash", "S0", "", "hash of the last listing (T-714)"), ("last_changed_at", "S0"),
     ("last_modified", "S0", "", "HTTP Last-Modified for If-Modified-Since"),
-    ("detail_refreshed_at", "S0"), ("detail_sweep_seq", "S0")))
+    ("detail_refreshed_at", "S0"), ("detail_sweep_seq", "S0"),
+    ("crawl_lane", "S0", "", "ats_feed, company_site, job_board or source_finding (T-950)"),
+    ("host_key", "S0", "", "the host the board is fetched from, for the shared budget (T-950)"),
+    ("lease_seq", "S0", "", "numbered lease: a write with an older number is refused (T-950)"),
+    ("leased_by", "S0", "", "worker id holding the lease"), ("lease_until", "S0"),
+    ("paused_until", "S0", "", "a bot check or robots.txt refusal pauses the board until this time (T-950)"),
+    ("paused_reason", "S0", "", "robots_disallowed, bot_check or terms_withdrawn"),
+    ("pause_count", "S0", "", "consecutive pauses; doubles the next pause, zero after a clean review")))
+table("crawl_host_holds", "Discovery", "global", "T-950", "overwritten; an expired row is ignored", [
+    ("host_key", "S0", "", "the host claims must skip"), ("until", "S0"),
+    ("reason", "S0", "", "budget_paused, hourly_cap, robots_disallowed or bot_check"),
+    ("set_by", "S0", "", "worker id"), ("set_at", "S0")],
+    note="Steers claims only; the shared host budget in Valkey stays the authority for rates.")
+table("crawl_board_events", "Discovery", "global", "T-950", "1 year", [
+    ("id", "S0", "", "uuid v7"), ("board_id", "S0"), ("kind", "S0", "", "paused or resumed"),
+    ("reason", "S0"), ("pause_count", "S0"), ("paused_until", "S0"), ("lease_seq", "S0"),
+    ("trace_id", "S0"), ("created_at", "S0")],
+    note="Append-only (no UPDATE, DELETE or TRUNCATE). Holds no user data.")
 table("job_sources", "Discovery", "global", "T-301", "kept", G(
     ("key", "S0"), ("name", "S0"), ("terms_flags", "S0", "", "attribution, call limits, commercial use"),
     ("licence_note", "S0"), ("enabled", "S0")))
@@ -232,6 +262,8 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("description_hash", "S0"), ("enrich_status", "S0"), ("enrich_attempts", "S0"),
     ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0"), ("enrich_level", "S0"), ("enrich_batch_id", "S0"),
     ("duplicate_of", "S0", "", "canonical job this posting repeats (T-307)"), ("repost_count", "S0"),
+    ("role_id", "S0", "", "the role (copy group) this posting belongs to (T-961)"),
+    ("source_tier", "S0", "", "employer_posted, employer_claimed, company_site or job_board; derived, never typed in (T-961)"),
     ("ghost_reasons", "S0", "", "named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts"),
     ("listing_hash", "S0", "", "hash of the list entry behind the stored detail (T-714)"),
     ("scam_scored_hash", "S0", "", "content hash the scam score was last computed for (CO-16 part 2)")))
@@ -291,12 +323,34 @@ table("applications", "Applying", "user", "T-107", KEEP, U(
     ("state", "S1", "", "written only by core/state-machine (DB trigger)"), ("state_changed_at", "S1"),
     ("lane", "S1"), ("ats", "S0"), ("external_application_id", "S1"), ("submitted_at", "S1"),
     ("idempotency_key", "S1"),
-    ("approval_inputs", "S1", "H", "SHA-256 over the ids and update times of the rows an approval covers (T-708)")))
+    ("approval_inputs", "S1", "H", "SHA-256 over the ids and update times of the rows an approval covers (T-708)"),
+    ("send_after", "S1", "", "earliest time an Auto application may be sent after a daily-limit deferral; set only by the state machine, never earlier (T-956)")))
 table("application_events", "Applying", "user", "T-107", KEEP, U(
     ("application_id", "S1"), ("from_state", "S1"), ("to_state", "S1"), ("event", "S1"),
     ("actor", "S1", "", "user | system | worker:<name> | agent:<name>"), ("reason", "S1", "F"), ("trace_id", "S1"),
-    ("client_key", "S1", "", "random UUID the browser sends with approve, skip and revise (T-708); unique per application")),
+    ("client_key", "S1", "", "random UUID the browser sends with approve, skip and revise (T-708); unique per application"),
+    ("approval_id", "S1", "", "the send approval that covered this send; set only on start_submit for a covered send (T-955)")),
     note="Append-only: UPDATE and DELETE rejected by trigger (T-101); removed only by account deletion.")
+table("send_approvals", "Applying", "user", "T-955", "with the account; the history is send_approval.* rows in audit_events", [
+    ("id", "S0", "", "uuid v7"),
+    ("user_id", "S1", "", "RLS key, unique: one current approval per user"),
+    ("approval_id", "S1", "", "new on each grant and widening; stored on the send it authorises"),
+    ("status", "S1", "", "active | withdrawn"),
+    ("text_version", "S0", "", "version of the approval text the person accepted (packages/contracts send-approval.generated.ts)"),
+    ("daily_limit", "S1", "", "1..20 applications a day across all profiles"),
+    ("min_fit", "S1", "", "0..100 minimum fit"),
+    ("excluded_company_ids", "S1", "", "company ids never to send to; each checked to exist by the route"),
+    ("answer_groups", "S1", "", "closed enum: contact, history, eligibility, self_id, consents"),
+    ("granted_at", "S1"), ("changed_at", "S1"), ("withdrawn_at", "S1"),
+    ("granted_client", "S0", "", "web | ios | android"),
+    ("created_at", "S1"), ("updated_at", "S1")],
+    analytics=False, note="T-955: no delete grant, withdrawal is an update. Never holds answers or text; audit carries names and counts only.")
+table("send_approval_profiles", "Applying", "user", "T-955", "with the approval", [
+    ("id", "S0", "", "uuid v7"),
+    ("user_id", "S1", "", "RLS key; FK to send_approvals and, with profile_id, to profiles(id, user_id)"),
+    ("profile_id", "S1", "", "a profile the approval covers"),
+    ("created_at", "S1"), ("updated_at", "S1")],
+    analytics=False)
 table("artifacts", "Applying", "user", "T-411", KEEP, U(
     ("application_id", "S1"), ("kind", "S1", "", "resume | cover_letter"),
     ("file_id", "S2", "P"), ("content_sha256", "S1"), ("fact_ids", "S1"), ("prompt_version", "S1"),
@@ -591,7 +645,8 @@ table("email_soft_bounces", "Platform", "system", "T-717", "7 days (pruned on wr
     ("key_version", "S0")), rls=True)
 table("staff_users", "Platform", "system", "T-512", "employment + 1 year", G(
     ("auth_subject", "S2"), ("email", "S2"), ("role", "S0"), ("disabled_at", "S0"),
-    ("session_epoch", "S0", "", "raised to end every session of the member")))
+    ("session_epoch", "S0", "", "raised to end every session of the member"),
+    ("terms_confirmer", "S0", "", "T-953: may confirm what a site's terms allow; only an admin sets it")))
 table("staff_security_keys", "Platform", "system", "T-512", "employment + 1 year", G(
     ("staff_user_id", "S0"), ("credential_id", "S2"), ("public_key", "S2"), ("aaguid", "S0"),
     ("sign_count", "S0"), ("transports", "S0"), ("revoked_at", "S0")))
@@ -601,6 +656,22 @@ table("staff_enrolments", "Platform", "system", "T-512", "30 days after expiry",
 table("staff_audit_events", "Platform", "system", "T-512", "3 years", G(
     ("staff_user_id", "S0"), ("action", "S0"), ("detail", "S1", "", "closed-list reasons and hashed identifiers only"),
     ("trace_id", "S0")))
+table("submission_terms_confirmations", "Platform", "system", "T-953", "kept (proof of what allowed a send)", G(
+    ("system", "S0", "", "hiring system, closed list"), ("employer", "S0", "", "board token or null"),
+    ("entry_hash", "S0", "", "sha256 of the register entry that was confirmed"), ("register_version", "S0"),
+    ("capacity", "S0", "", "owner | counsel"), ("confirmed_by", "S0", "", "staff id taken from the staff session, never from a request body"),
+    ("evidence", "S1", "", "a sentence or a counsel memo reference, at most 500 characters; no personal data"),
+    ("withdrawn_at", "S0"), ("withdrawn_by", "S0")),
+    note="T-953 D4. Written only by staff_terms_confirm for a staff member who holds terms_confirmer; no migration, seed or fixture inserts a row. Read by the API and workers only through terms_active_confirmations().")
+table("terms_page_snapshots", "Platform", "system", "T-953", "newest 12 per page", G(
+    ("url", "S0", "", "a register terms URL"), ("http_status", "S0"), ("text_hash", "S0", "", "sha256 of the normalised page text"),
+    ("normalised_text", "S0", "", "public terms text, capped at 256 KB"), ("fetched_at", "S0")),
+    note="T-953 D5. The weekly watcher's fetches of public terms pages. No personal data.")
+table("terms_review_tasks", "Platform", "system", "T-953", "kept", G(
+    ("url", "S0"), ("kind", "S0", "", "changed | unreachable | reread_due"), ("entries", "S0", "", "register entries the page belongs to"),
+    ("old_hash", "S0"), ("new_hash", "S0"), ("opened_at", "S0"), ("closed_at", "S0"), ("closed_by", "S0", "", "staff id"),
+    ("note", "S1", "", "why the task was closed, at most 500 characters")),
+    note="T-953 D5. A reason for a person to re-read a terms page. Only staff close one; the watcher never changes an entry or a confirmation.")
 table("user_audit_salts", "Platform", "system", "T-112", "deleted with the user (cascade)", G(
     ("user_id", "S1", "", "FK users, ON DELETE CASCADE; no end-user policy: only the export definer functions read this table"),
     ("salt", "S2", "N", "random 32 bytes; keys the audit-export pseudonym; no role but the export definer functions can read it")),
@@ -615,3 +686,142 @@ table("audit_export_days", "Platform", "system", "T-112", "kept", G(
 table("support_access_grants", "Platform", "user", "T-512", "3 years", U(
     ("staff_user_id", "S1"), ("scope", "S1", "", "never includes S3 tables"), ("scopes", "S1"),
     ("ticket_ref", "S1"), ("reason", "S1", "F"), ("expires_at", "S1"), ("revoked_at", "S1")))
+
+# ---------------------------------------------------------------- Employer (T-965, ADR-0035)
+# Employer-side tables. No user_id and no key to any candidate table (T-965 D3); the employer role
+# (autopilot_employer) holds the only grants, scoped by organisation (packages/db table-owners.ts).
+EMPLOYER_KEEP = "until the organisation or the employer user is removed"
+table("employer_users", "Employer", "system", "T-965", EMPLOYER_KEEP, [
+    ("id", "S1", "", "uuid v7; no relation to users.id (a person who is also a candidate has two unrelated rows)"),
+    ("provider_sub", "S2", "N", "subject of the separate employer WorkOS AuthKit client (D3)"),
+    ("email", "S2", "N", "verified at the provider, case-folded; invitations match on it"),
+    ("display_name", "S2", "N"),
+    ("status", "S1", "", "active | disabled"),
+    ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="One row per employer person. RLS: own row, and the members of the current organisation.")
+table("employer_orgs", "Employer", "system", "T-965", EMPLOYER_KEEP, [
+    ("id", "S1"), ("name", "S1", "", "organisation name the employer typed"),
+    ("verification_status", "S1", "", "unverified | pending | verified | rejected; shared reads need verified (D12, T-966)"),
+    ("created_by", "S1"), ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="RLS: the current organisation only, through app_current_employer_org().")
+table("employer_memberships", "Employer", "system", "T-965", EMPLOYER_KEEP, [
+    ("org_id", "S1"), ("employer_user_id", "S1"), ("role", "S1", "", "owner | recruiter | viewer; the last owner cannot be removed"),
+    ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="RLS: the current organisation. app_current_employer_org() requires a live row here.")
+table("employer_invitations", "Employer", "system", "T-965", "7 days pending, then kept with the organisation", [
+    ("id", "S1"), ("org_id", "S1"), ("email", "S2", "N", "invited address, case-folded"),
+    ("role", "S1"), ("token_hash", "S2", "", "SHA-256 of a 32-byte random token shown once; never readable by the employer role"),
+    ("expires_at", "S1"), ("accepted_at", "S1"), ("accepted_by", "S1"), ("revoked_at", "S1"), ("invited_by", "S1"),
+    ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="One pending invitation per organisation and email; accepted only through employer_accept_invitation.")
+table("employer_audit_events", "Employer", "system", "T-965", "3 years", [
+    ("id", "S1"), ("org_id", "S1"), ("employer_user_id", "S1"), ("action", "S1", "", "closed dotted names, e.g. shared.read"),
+    ("subject_kind", "S1"), ("subject_id", "S1", "", "id of the subject; never a candidate account id"),
+    ("trace_id", "S0"), ("created_at", "S1")],
+    rls=True, note="Append-only. Written only by the employer definer functions; read by the organisation's members.")
+table("shared_test_copies", "Employer", "system", "T-965", "none (no rows outside tests)", [
+    ("id", "S0"), ("org_id", "S1"), ("share_state", "S1", "", "shared | revoked"),
+    ("payload", "S1", "F", "stand-in for a candidate-shared copy"), ("created_at", "S0"), ("updated_at", "S0")],
+    rls=True, note="Stand-in shared table (D9). No role holds a grant; read only through employer_read_shared. T-969 replaces it.")
+EMPLOYER_JOB_KEEP = "with the organisation; removed with it, by hand"
+table("employer_jobs", "Employer", "system", "T-968", EMPLOYER_JOB_KEEP, [
+    ("id", "S1"), ("org_id", "S1"),
+    ("title", "S1", "U", "written by the employer; public once listed"),
+    ("description", "S1", "U", "plain text, at most 20,000 characters; public once listed"),
+    ("place_ids", "S0"), ("remote_policy", "S0", "", "onsite | hybrid | remote"), ("remote_countries", "S0"),
+    ("pay_min", "S0"), ("pay_max", "S0"), ("pay_currency", "S0"), ("pay_period", "S0", "", "hour | month | year"),
+    ("pay_min_annual", "S0", "", "generated: pay_min at 2,080 hours or 12 months a year"),
+    ("pay_max_annual", "S0", "", "generated: pay_max at 2,080 hours or 12 months a year"),
+    ("closing_at", "S0"), ("status", "S1", "", "draft | checking | listed | held | closed; checking and listed need a pay range"),
+    ("hold_codes", "S1", "", "why the listing checks held the job"), ("live_form_version_id", "S1"),
+    ("job_id", "S0", "", "the listed jobs row; no foreign key across the T-965 wall"),
+    ("revision", "S0", "", "bumped on every change to text, places, pay or form"),
+    ("checked_register_version", "S0"), ("checked_at", "S0"), ("closed_at", "S0"),
+    ("created_by", "S1"), ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="RLS: the current organisation; owners and recruiters write; status and the live form only through definers (T-968 D14).")
+table("employer_form_drafts", "Employer", "system", "T-968", EMPLOYER_JOB_KEEP, [
+    ("job_id", "S1"), ("org_id", "S1"), ("draft", "S1", "U", "the form being edited, Zod-checked at the API"),
+    ("updated_by", "S1"), ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="RLS: the current organisation; owners and recruiters write.")
+table("employer_form_versions", "Employer", "system", "T-968", "while the job is kept, and while any application points at it", [
+    ("id", "S1"), ("job_id", "S1"), ("org_id", "S1"), ("n", "S0"),
+    ("schema", "S1", "U", "the compiled FormSchema (ats autopilot, source native)"),
+    ("self_id_block", "S0", "", "null or a SELF_ID_BLOCKS key"), ("content_hash", "S0"),
+    ("certifies", "S0", "", "true when a question certifies the application (T-968 condition 3)"),
+    ("created_by", "S1"), ("created_at", "S1")],
+    rls=True, note="Append-only (D8). Written only by employer_publish_job; read by the organisation and, for live versions, the listing worker.")
+table("employer_self_id_tallies", "Employer", "system", "T-968", "with the job; a candidate's deletion takes their answers back out (T-969)", [
+    ("job_id", "S1"), ("block_version", "S0"), ("question", "S0", "", "a SELF_ID_BLOCKS question key"),
+    ("answer_code", "S1", "", "an answer category; no row is about a person"),
+    ("answers", "S1", "", "how many candidates gave this answer; read only after suppression")],
+    rls=True, note="Voluntary self-ID kept as per-job tallies only (D7). No role holds a grant; read only through employer_self_id_counts.")
+table("employer_self_id_snapshots", "Employer", "system", "T-968", "with the job", [
+    ("id", "S0"), ("job_id", "S1"), ("org_id", "S1"),
+    ("answers_counted", "S1", "", "answers on the fullest question when taken; never shown"),
+    ("cells", "S1", "", "only the cells left after k = 10 and complementary suppression"),
+    ("taken_at", "S1", "", "at most one a week, after at least 10 new answers")],
+    rls=True, note="What employer_self_id_counts shows. No role holds a grant.")
+table("job_roles", "Discovery", "global", "T-961", "kept; a merged role stays and points at its survivor", G(
+    ("open", "S0", "", "open while a copy in the top tier is open"), ("primary_job_id", "S0", "", "the copy search shows"),
+    ("merged_into", "S0", "", "the surviving role; never a chain"), ("split_from", "S0", "", "the role a copy left")),
+    note="One row per copy group: a stable id that survives merges and a change of root (T-961).")
+table("job_role_events", "Discovery", "global", "T-961", "kept as long as the role", [
+    ("id", "S0", "", "uuid v7"), ("role_id", "S0"),
+    ("kind", "S0", "", "created | merged | split | primary_changed | closed | reopened"),
+    ("other_role_id", "S0"), ("other_job_id", "S0"), ("reason", "S0", "", "a closed code, never posting text"),
+    ("trace_id", "S1"), ("occurred_at", "S0")],
+    note="History of merges, splits and primary changes (T-961). Append-only.")
+table("send_routes", "Platform", "system", "T-959", "kept", [
+    ("ats", "S0"), ("route", "S0"), ("audience", "S0", "", "nobody | owner | everyone"), ("passive_checks", "S0"),
+    ("closed_reason", "S0"), ("closed_at", "S0", "", "runs and reviews before it do not count toward re-opening"),
+    ("changed_at", "S0"), ("changed_by", "S1", "", "support:<staff uuid> or system:send_pilot"), ("trace_id", "S1")],
+    rls=True, note="Who may send automatically per hiring system and route (T-959). Only definer functions read or write it.")
+table("send_pilot_owner", "Platform", "system", "T-959", "kept", [
+    ("singleton", "S0"), ("pilot_user_id", "S1", "", "the one account a pilot runs on"), ("set_at", "S0"), ("set_by", "S1")],
+    rls=True, note="The pilot owner (T-959). Changing it closes every route open to the owner.")
+table("send_pilot_census", "Platform", "system", "T-959", "kept", [
+    ("id", "S0", "", "uuid v7"), ("ats", "S0"), ("report_sha256", "S0", "", "hash of the T-958 report file"), ("sample", "S0"),
+    ("measured_on", "S0"), ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
+    rls=True, note="Census evidence (T-959). Append-only; written only by app_record_pilot_census.")
+table("send_pilot_runs", "Platform", "system", "T-959", "kept", [
+    ("id", "S0", "", "uuid v7"), ("ats", "S0"), ("route", "S0"), ("attempt_id", "S1"), ("pilot_user_id", "S1"),
+    ("verdict", "S0", "", "ok is computed by the definer, never asserted"), ("check_class", "S0"),
+    ("confirmed_on_page", "S0"), ("confirmed_by_email", "S0"), ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
+    rls=True, note="Watched pilot runs (T-959): ids and verdicts only, no answers. Append-only.")
+table("send_pilot_reviews", "Platform", "system", "T-959", "kept", [
+    ("id", "S0", "", "uuid v7"), ("ats", "S0"), ("route", "S0"), ("commit_sha", "S0"), ("reviewed_on", "S0"),
+    ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
+    rls=True, note="Watchdog reviews of a route on a commit (T-959). Append-only.")
+table("deploy_state", "Platform", "system", "T-959", "kept", [
+    ("singleton", "S0"), ("commit_sha", "S0", "", "the commit the running services were built from"), ("set_at", "S0")],
+    rls=True, note="Written only by the migrate task through app_set_deployed_commit.")
+table("send_route_health", "Platform", "system", "T-959", "kept", [
+    ("id", "S0", "", "uuid v7"), ("ats", "S0"), ("route", "S0"), ("ran_on", "S0"),
+    ("window_start", "S0"), ("window_end", "S0"), ("n_auto", "S0"), ("confirmed_auto", "S0"),
+    ("n_hand", "S0"), ("confirmed_hand", "S0"), ("incident", "S0"), ("decision", "S0"), ("reason", "S0"),
+    ("upper_bound", "S0"), ("fit_auto_p25", "S0"), ("fit_auto_p50", "S0"), ("fit_auto_p75", "S0"),
+    ("fit_hand_p25", "S0"), ("fit_hand_p50", "S0"), ("fit_hand_p75", "S0"),
+    ("recorded_by", "S1"), ("trace_id", "S1"), ("recorded_at", "S0")],
+    rls=True, note="Daily send health per system and route (T-959 part 2): aggregate counts only. Append-only.")
+
+
+
+# ---------------------------------------------------------------- Employer verification (T-966, #744)
+table("employer_domain_claims", "Employer", "system", "T-966", "until the organisation is removed", [
+    ("id", "S1"), ("org_id", "S1"),
+    ("domain", "S1", "", "registrable domain, lower case, A-labels; a company's own domain, not personal data"),
+    ("method", "S1", "", "dns | file"),
+    ("token_hash", "S2", "", "SHA-256 of a 32-byte random claim token shown once; never readable by the employer role"),
+    ("status", "S1", "", "pending | review | verified | rejected | disputed | lapsed | expired"),
+    ("flags", "S1", "", "free_mail, look_alike, new_domain, no_business_record, already_claimed"),
+    ("evidence", "S1", "", "booleans and outcome codes only; no e-mail address and no DNS response"),
+    ("fail_count", "S1"), ("last_checked_at", "S1"), ("verified_at", "S1"), ("expires_at", "S1"),
+    ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="One organisation's claim on one domain. A partial unique index allows one verified claim per domain. Written by the verifier role (D7).")
+table("employer_verification_disputes", "Employer", "system", "T-966", "until the organisation is removed", [
+    ("id", "S1"), ("domain", "S1"), ("holder_org_id", "S1"), ("claimant_org_id", "S1"),
+    ("status", "S1", "", "open | resolved"),
+    ("resolved_by", "S1", "", "a staff user id; no foreign key, staff is the system side"),
+    ("reason", "S1", "", "a code from a closed list"),
+    ("resolved_at", "S1"), ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="Staff-only. The employer role holds no privilege on it; opened when a second organisation claims a verified domain.")

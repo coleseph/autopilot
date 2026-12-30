@@ -13,4 +13,6 @@ export const fakeAnswers: readonly [RegExp, unknown][] = [
   [/^GET \/v1\/notifications\/vapid-public-key$/u, { publicKey: 'vapid-public' }],
   [/^POST \/v1\/notifications\/push$/u, { id: '018f0000-0000-7000-8000-0000000000a1' }],
   [/^POST \/v1\/notifications\/push\/remove$/u, { removed: true }],
+  [/^PUT \/v1\/notifications\/push\/native$/u, { ok: true }],
+  [/^DELETE \/v1\/notifications\/push\/native$/u, { ok: true }],
 ];

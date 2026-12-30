@@ -28,10 +28,38 @@ export const DATA_COPY = {
     'Get a copy of what we hold about you. The archive is ready within a day and is deleted after a few days.',
   exportLabel: 'Request an export',
   downloadLater: 'To download a ready export, open Settings, Your data on the website for now.',
+  saveLabel: 'Save the export',
+  saveNote:
+    'You pick where it goes. Once saved, that copy is yours to keep or delete; the app keeps none.',
+  saved: 'Your export was saved where you picked.',
+  saveCancelled: 'Nothing was saved.',
+  saveFailed: 'The export could not be saved. Nothing was left on this phone. Try again.',
   deleteHeading: 'Delete your account',
   deleteIntro:
     'Deleting your account removes your profile, answers, resumes and applications after a 7-day grace period. You can cancel any time before it ends.',
   deleteLabel: 'Delete my account',
   cancelLabel: 'Cancel deletion',
   loadFailed: 'Could not load your data settings',
+} as const;
+
+/** Settings > Billing (T-933). Shared plan and limit wording comes from app-client. */
+export const BILLING_COPY = {
+  title: 'Billing',
+  intro: 'Your plan and what it includes.',
+  upgradeLabel: 'Upgrade to Pro',
+  manageLabel: 'Manage payment and plan',
+  paymentFailed: 'Your last payment did not go through. Open Manage payment to update your card.',
+} as const;
+
+/** Settings > Sending on the phone (T-955 part 3): the status and the one stop button. The full page comes later. */
+export const SENDING_COPY = {
+  title: 'Sending',
+  intro: 'Whether we send applications for you, or show you each one first.',
+  stopLabel: 'Stop automatic sending',
+  stopped:
+    'Automatic sending is off. Applications waiting to be sent are back in your review list.',
+  stoppedWithSending:
+    'Automatic sending is off. An application that was already being sent will finish.',
+  onWeb:
+    'To turn automatic sending on, or to change its limits, use Settings, Sending on the website. Stopping always works from here.',
 } as const;

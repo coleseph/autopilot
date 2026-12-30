@@ -250,6 +250,8 @@ describe('T-931 Settings hub', () => {
   it('lists only the settings pages this app has, from the same list web uses', () => {
     expect(hubPages().map((p) => p.href)).toEqual([
       '/settings/security',
+      '/settings/billing',
+      '/settings/sending',
       '/settings/data',
       '/settings/support',
     ]);

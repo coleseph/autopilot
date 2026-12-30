@@ -90,6 +90,7 @@ export const smartrecruitersConnector: SourceConnector = {
   async list(board: BoardRef, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
     const company = assertSlug(board.slug);
     const postings: RawPosting[] = [];
+    let complete = false;
     for (let page = 0; page < SMARTRECRUITERS_MAX_PAGES; page++) {
       const offset = page * PAGE;
       const res = await client.fetch(
@@ -107,9 +108,12 @@ export const smartrecruitersConnector: SourceConnector = {
           payload: { company, item } satisfies Payload,
         });
       }
-      if (body.content.length === 0 || offset + body.content.length >= body.totalFound) break;
+      if (body.content.length === 0 || offset + body.content.length >= body.totalFound) {
+        complete = true;
+        break;
+      }
     }
-    return { notModified: false, postings };
+    return complete ? { notModified: false, postings } : { notModified: false, postings, complete };
   },
 
   async fetchDetail(posting, client, signal) {

@@ -119,4 +119,17 @@ describe('worker roles (T-510 G11, ADR-0026)', () => {
   it('gives each role its own DBOS executor id', () => {
     expect(new Set(ROLES.map(executorIdFor)).size).toBe(ROLES.length);
   });
+
+  it('T-950 the crawl role claims no topic, registers no workflow and runs no scheduled job', () => {
+    expect(ROLES).toContain('crawl');
+    expect(workerRoleFromEnv({ WORKER_ROLE: 'crawl' })).toBe('crawl');
+    for (const topic of OUTBOX_TOPICS) expect(topicAllowed('crawl', topic), topic).toBe(false);
+    for (const name of ['application.ghost_timer', 'account.deletion', 'gmail.sync'])
+      expect(workflowAllowed('crawl', name), name).toBe(false);
+    for (const job of SCHEDULED_JOB_NAMES) expect(jobAllowed('crawl', job), job).toBe(false);
+    expect(handlersForRole('crawl', {})).toEqual({});
+    // Every other role still needs a handler, and the crawl role takes none.
+    expect(() => handlersForRole('general', {})).toThrow(WorkerRoleError);
+    expect(() => handlersForRole('crawl', { 'gmail.sync': noop })).toThrow(/gmail\.sync/);
+  });
 });

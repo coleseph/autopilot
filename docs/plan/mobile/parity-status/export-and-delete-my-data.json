@@ -1,0 +1,5 @@
+{
+  "feature": "Export and delete my data",
+  "screen": "apps/mobile/src/app/(tabs)/more/settings/data.tsx",
+  "test": "apps/mobile/src/settings/data.test.tsx"
+}

@@ -108,6 +108,7 @@ exports[`synth snapshots > Autopilot-dev-ci 1`] = `
                 "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/admin",
                 "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/api",
                 "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/clamav",
+                "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/employer",
                 "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/runner",
                 "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/web",
                 "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/workers",
@@ -9906,6 +9907,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilitysendrouteclosedF5629F58",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityllmbudgetsettlefailedB2AED952",
                   "Arn",
                 ],
@@ -10225,7 +10233,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/091b907035c07dac23b991a9f09b73fe0dda015d97b83217739562ba547c7ec7.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/05ece006a9c72ecc31fc233b73279d6ee766b4b6f2b151e07e6be3fd82e64a57.json",
             ],
           ],
         },
@@ -11141,6 +11149,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
+    "ObservabilitysendrouteclosedF5629F58": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The route health monitor closed automatic sending on a hiring system (T-959; docs/design/T-959.md D9)",
+        "AlarmName": "autopilot-dev-send-route-closed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SendRouteClosed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
     "ObservabilityspendforecasthighextractKnockoutsDF8DE71B": {
       "Properties": {
         "AlarmActions": [
@@ -11461,6 +11499,41 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           "LifecyclePolicyText": "{"rules":[{"rulePriority":1,"description":"Expire untagged images after 7 days","selection":{"tagStatus":"untagged","countType":"sinceImagePushed","countNumber":7,"countUnit":"days"},"action":{"type":"expire"}},{"rulePriority":2,"description":"Keep the last 30 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":30},"action":{"type":"expire"}}]}",
         },
         "RepositoryName": "autopilot/clamav",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::ECR::Repository",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "RegistryemployerCA0A1662": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "EmptyOnDelete": true,
+        "EncryptionConfiguration": {
+          "EncryptionType": "KMS",
+          "KmsKey": {
+            "Fn::GetAtt": [
+              "KeysObjectsE671E940",
+              "Arn",
+            ],
+          },
+        },
+        "ImageScanningConfiguration": {
+          "ScanOnPush": true,
+        },
+        "ImageTagMutability": "IMMUTABLE",
+        "LifecyclePolicy": {
+          "LifecyclePolicyText": "{"rules":[{"rulePriority":1,"description":"Expire untagged images after 7 days","selection":{"tagStatus":"untagged","countType":"sinceImagePushed","countNumber":7,"countUnit":"days"},"action":{"type":"expire"}},{"rulePriority":2,"description":"Keep the last 30 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":30},"action":{"type":"expire"}}]}",
+        },
+        "RepositoryName": "autopilot/employer",
         "Tags": [
           {
             "Key": "app",
@@ -11977,6 +12050,58 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           ],
         },
         "Name": "autopilot/dev/email-fingerprint-key",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "SecretsemployerauthkeysAE2C5418": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: employer-auth-keys (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/dev/employer-auth-keys",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "Secretsemployerclientassertionkey316FB10C": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "Description": "Autopilot dev: employer-client-assertion-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/dev/employer-client-assertion-key",
         "Tags": [
           {
             "Key": "app",
@@ -15096,6 +15221,7 @@ exports[`synth snapshots > Autopilot-prod-ci 1`] = `
                 "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/admin",
                 "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/api",
                 "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/clamav",
+                "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/employer",
                 "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/runner",
                 "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/web",
                 "arn:aws:ecr:us-east-1:222222222222:repository/autopilot/workers",
@@ -25215,6 +25341,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilitysendrouteclosedF5629F58",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityllmbudgetsettlefailedB2AED952",
                   "Arn",
                 ],
@@ -25534,7 +25667,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/66ee2671da6f0f264133dbdd581b96992a56a5ce282a01d0c539ba55f0ff47fe.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/f69d4c897270a54838082467a0c868193457adcd196244336b8d7fb6473a5d50.json",
             ],
           ],
         },
@@ -26450,6 +26583,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
       },
       "Type": "AWS::CloudWatch::Alarm",
     },
+    "ObservabilitysendrouteclosedF5629F58": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The route health monitor closed automatic sending on a hiring system (T-959; docs/design/T-959.md D9)",
+        "AlarmName": "autopilot-prod-send-route-closed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SendRouteClosed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
     "ObservabilityspendforecasthighextractKnockoutsDF8DE71B": {
       "Properties": {
         "AlarmActions": [
@@ -26770,6 +26933,41 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           "LifecyclePolicyText": "{"rules":[{"rulePriority":1,"description":"Expire untagged images after 7 days","selection":{"tagStatus":"untagged","countType":"sinceImagePushed","countNumber":7,"countUnit":"days"},"action":{"type":"expire"}},{"rulePriority":2,"description":"Keep the last 30 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":30},"action":{"type":"expire"}}]}",
         },
         "RepositoryName": "autopilot/clamav",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::ECR::Repository",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "RegistryemployerCA0A1662": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "EmptyOnDelete": false,
+        "EncryptionConfiguration": {
+          "EncryptionType": "KMS",
+          "KmsKey": {
+            "Fn::GetAtt": [
+              "KeysObjectsE671E940",
+              "Arn",
+            ],
+          },
+        },
+        "ImageScanningConfiguration": {
+          "ScanOnPush": true,
+        },
+        "ImageTagMutability": "IMMUTABLE",
+        "LifecyclePolicy": {
+          "LifecyclePolicyText": "{"rules":[{"rulePriority":1,"description":"Expire untagged images after 7 days","selection":{"tagStatus":"untagged","countType":"sinceImagePushed","countNumber":7,"countUnit":"days"},"action":{"type":"expire"}},{"rulePriority":2,"description":"Keep the last 30 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":30},"action":{"type":"expire"}}]}",
+        },
+        "RepositoryName": "autopilot/employer",
         "Tags": [
           {
             "Key": "app",
@@ -27291,6 +27489,58 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           ],
         },
         "Name": "autopilot/prod/email-fingerprint-key",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "SecretsemployerauthkeysAE2C5418": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: employer-auth-keys (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/prod/employer-auth-keys",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+      },
+      "Type": "AWS::SecretsManager::Secret",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "Secretsemployerclientassertionkey316FB10C": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "Description": "Autopilot prod: employer-client-assertion-key (set out of band)",
+        "GenerateSecretString": {},
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "KeysSecretsC2A8CD45",
+            "Arn",
+          ],
+        },
+        "Name": "autopilot/prod/employer-client-assertion-key",
         "Tags": [
           {
             "Key": "app",

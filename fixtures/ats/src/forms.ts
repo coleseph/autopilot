@@ -14,6 +14,10 @@ export interface Chrome {
   captchaBadge(): string;
   /** Page body shown after a submit that hit the captcha gate. */
   captchaChallenge(): string;
+  /** An invisible check that asks nothing of a person: badge, hidden frames, hidden token. */
+  passiveCheck(): string;
+  /** A check widget shown from the start (a checkbox a person must press). */
+  visibleCheck(): string;
   /** Page body shown after a submit that hit the email security-code step. */
   emailCodeStep(): string;
   loginWall(): string;
@@ -78,10 +82,17 @@ export function renderApplicationPage(chrome: Chrome, opts: FormPageOptions): st
 ${errorSummary}${indicator}
 <form id="${esc(chrome.formId)}" data-fixture-form method="POST" action="${esc(opts.action)}" enctype="multipart/form-data" novalidate>
 ${steps}
-${challenge === 'captcha' ? chrome.captchaBadge() : ''}
+${challengeMarkup(chrome, challenge)}
 </form>
 <script>${CLIENT_SCRIPT}</script>`;
   return page({ title: variant.title, vendor: chrome.vendor, body });
+}
+
+function challengeMarkup(chrome: Chrome, challenge: Challenge): string {
+  if (challenge === 'captcha') return chrome.captchaBadge();
+  if (challenge === 'captcha-passive') return chrome.passiveCheck();
+  if (challenge === 'captcha-visible') return chrome.visibleCheck();
+  return '';
 }
 
 export function renderBlocked(chrome: Chrome, variant: Variant, challenge: Challenge): string {

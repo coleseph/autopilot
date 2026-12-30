@@ -80,7 +80,7 @@ export class Edge extends Construct {
       });
     }
 
-    this.webAcl = this.createWebAcl(config.name);
+    this.webAcl = this.createWebAcl(config.name, employerSignInRule(config));
     new wafv2.CfnWebACLAssociation(this, 'WebAclAssociation', {
       resourceArn: this.loadBalancer.loadBalancerArn,
       webAclArn: this.webAcl.attrArn,
@@ -89,7 +89,10 @@ export class Edge extends Construct {
     this.enableWafLogging(config, props.logKey);
   }
 
-  private createWebAcl(envName: string): wafv2.CfnWebACL {
+  private createWebAcl(
+    envName: string,
+    extra: wafv2.CfnWebACL.RuleProperty | undefined,
+  ): wafv2.CfnWebACL {
     return new wafv2.CfnWebACL(this, 'WebAcl', {
       scope: 'REGIONAL',
       defaultAction: { allow: {} },
@@ -126,6 +129,7 @@ export class Edge extends Construct {
           statement: { rateBasedStatement: { limit: 2000, aggregateKeyType: 'IP' } },
           visibilityConfig: metric('RateLimitPerIp'),
         },
+        ...(extra === undefined ? [] : [extra]),
       ],
     });
   }
@@ -161,6 +165,58 @@ export class Edge extends Construct {
     this.securityGroup.addEgressRule(target, ec2.Port.tcp(port), description);
     target.addIngressRule(this.securityGroup, ec2.Port.tcp(port), description);
   }
+}
+
+/** T-965 part 5: requests per IP to the employer sign-in pages per five minutes, before WAF blocks. */
+export const EMPLOYER_SIGN_IN_LIMIT = 100;
+
+/**
+ * T-965 part 5 (AB-21): sign-in on `employers.<domain>` gets its own, tighter per-IP limit at the
+ * edge, ahead of the employer API's own `employer_auth` class. Present only where the employer
+ * product is configured.
+ */
+function employerSignInRule(config: EnvConfig): wafv2.CfnWebACL.RuleProperty | undefined {
+  const domain = config.services.domain;
+  if (config.services.employer === undefined || domain === undefined) return undefined;
+  const lower = [{ priority: 0, type: 'LOWERCASE' }];
+  return {
+    name: 'EmployerSignInPerIp',
+    priority: 11,
+    action: { block: {} },
+    statement: {
+      rateBasedStatement: {
+        limit: EMPLOYER_SIGN_IN_LIMIT,
+        aggregateKeyType: 'IP',
+        scopeDownStatement: {
+          andStatement: {
+            statements: [
+              {
+                byteMatchStatement: {
+                  searchString: `employers.${domain}`,
+                  fieldToMatch: { singleHeader: { Name: 'host' } },
+                  positionalConstraint: 'EXACTLY',
+                  textTransformations: lower,
+                },
+              },
+              {
+                byteMatchStatement: {
+                  searchString: '/auth/',
+                  fieldToMatch: { uriPath: {} },
+                  positionalConstraint: 'STARTS_WITH',
+                  textTransformations: [
+                    { priority: 0, type: 'URL_DECODE' },
+                    { priority: 1, type: 'LOWERCASE' },
+                    { priority: 2, type: 'NORMALIZE_PATH' },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      },
+    },
+    visibilityConfig: metric('EmployerSignInPerIp'),
+  };
 }
 
 function metric(name: string): wafv2.CfnWebACL.VisibilityConfigProperty {

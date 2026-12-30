@@ -99,6 +99,8 @@
   "selfId.get",
   "selfId.put",
   "selfId.status",
+  "sendApproval.get",
+  "sendApproval.withdraw",
   "stories.edit",
   "stories.hide",
   "support.activity",

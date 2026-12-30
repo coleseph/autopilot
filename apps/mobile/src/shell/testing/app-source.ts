@@ -13,7 +13,7 @@ import {
   testPorts,
 } from '../../session/testing/ports';
 import { CONFIG } from '../../session/testing/setup';
-import type { AppSource, LockSignal } from '../app-data';
+import type { AppSource, LockPort } from '../app-data';
 
 type SessionSource = Extract<AppSource, { kind: 'session' }>;
 
@@ -27,7 +27,17 @@ export interface SourceRig {
 
 function lockSignal() {
   const listeners = new Set<(locked: boolean) => void>();
-  const signal: LockSignal = {
+  let locked = false;
+  const emit = (next: boolean) => {
+    locked = next;
+    for (const l of listeners) l(next);
+  };
+  const signal: LockPort = {
+    isLocked: () => locked,
+    unlock: () => {
+      emit(false);
+      return Promise.resolve(true);
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => {
@@ -35,12 +45,7 @@ function lockSignal() {
       };
     },
   };
-  return {
-    signal,
-    set: (locked: boolean) => {
-      for (const l of listeners) l(locked);
-    },
-  };
+  return { signal, set: emit };
 }
 
 function urlOf(input: string | URL | Request): URL {

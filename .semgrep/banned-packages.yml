@@ -1,6 +1,8 @@
 rules:
   - id: autopilot.banned-packages
-    message: CAPTCHA-solver and stealth packages are banned (project brief hard rule, AB-08).
+    message: >-
+      CAPTCHA-solver, stealth, fingerprint and human-movement packages are banned (project brief
+      hard rule, AB-08, ADR-0034: nothing may influence a bot check's score).
     severity: ERROR
     languages: [typescript, javascript]
     patterns:
@@ -27,4 +29,4 @@ rules:
               import('$MOD')
       - metavariable-regex:
           metavariable: $MOD
-          regex: ^(puppeteer-extra-plugin-stealth|playwright-extra|puppeteer-extra-plugin-recaptcha|2captcha|@2captcha/.*|anti-captcha|capsolver.*|capmonster.*|undetected-.*)$
+          regex: ^(puppeteer-extra-plugin-stealth|playwright-extra|puppeteer-extra-plugin-recaptcha|2captcha|@2captcha/.*|anti-captcha|capsolver.*|capmonster.*|undetected-.*|puppeteer-extra(-plugin-.*)?|@extra/.*|nopecha.*|.*captcha-solver.*|playwright-stealth|puppeteer-real-browser|rebrowser-.*|patchright.*|camoufox.*|fingerprint-(injector|generator|suite)|ghost-cursor.*)$

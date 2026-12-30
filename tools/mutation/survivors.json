@@ -264,6 +264,13 @@
       "original": "RANK[a] <= RANK[b]",
       "reason": "Equivalent: when RANK[a] equals RANK[b] then a and b are the same lane, so returning either is identical.",
       "replacement": "RANK[a] < RANK[b]"
+    },
+    {
+      "file": "packages/core/src/policy/placement.ts",
+      "mutator": "StringLiteral",
+      "original": "''",
+      "reason": "Equivalent: atsName maps a missing ATS to a string no ATS Set holds; any other string not in those Sets (the mutant's) gives the same lookups, and the name is shown only for kinds in MANUAL_ONLY_ATS, which are never null.",
+      "replacement": "\"Stryker was here!\""
     }
   ],
   "provenance": [
@@ -800,13 +807,6 @@
       "original": "reason !== null",
       "reason": "Equivalent: every edge into needs_you requires a reason (checked before effects are built), so reason is never null here.",
       "replacement": "true"
-    },
-    {
-      "file": "packages/core/src/state-machine/transition.ts",
-      "mutator": "ConditionalExpression",
-      "original": "reason === null",
-      "reason": "Equivalent: these Sets hold strings only, so Set.has(null) is false and the `reason !== null` / `reason === null` guard never changes the outcome.",
-      "replacement": "false"
     },
     {
       "file": "packages/core/src/state-machine/transition.ts",

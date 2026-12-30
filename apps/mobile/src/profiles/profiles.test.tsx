@@ -117,6 +117,16 @@ describe('profiles list (T-921 D3)', () => {
   });
 });
 
+describe('archive confirm (T-921 D3)', () => {
+  it('a second tap while the dialog is open does not open another', async () => {
+    await open([profile({})]);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await userEvent.press(screen.getByText('Archive'));
+    await userEvent.press(screen.getByText('Archive'));
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('create a profile (T-921 D3)', () => {
   it('sends the typed fields, says it was created and clears the form', async () => {
     mockApi.create.mockImplementation(() => Promise.resolve(ok(profile({}))));

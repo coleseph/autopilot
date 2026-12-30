@@ -105,6 +105,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'global reference data' },
   },
   {
+    table: 'field_mapping_confirmations',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'question_answers',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
     table: 'answers',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
@@ -167,6 +177,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'jobs',
     register: 'closed jobs kept 2 years for analytics',
     rule: { kind: 'age', column: 'closed_at', duration: { amount: 2, unit: 'years' } },
+  },
+  {
+    table: 'job_roles',
+    register: 'kept; a merged role stays and points at its survivor',
+    rule: { kind: 'keep', reason: 'global reference data; a merged role keeps old links working' },
+  },
+  {
+    table: 'job_role_events',
+    register: 'kept as long as the role',
+    rule: { kind: 'keep', reason: 'append-only role history, no user data' },
   },
   {
     table: 'job_locations',
@@ -390,6 +410,24 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'send_approvals',
+    register: 'with the account; the history is send_approval.* rows in audit_events',
+    rule: {
+      kind: 'on_event',
+      event:
+        'account deletion removes the row through the users foreign key (cascade); withdrawal is an update, never a delete',
+    },
+  },
+  {
+    table: 'send_approval_profiles',
+    register: 'with the approval',
+    rule: {
+      kind: 'on_event',
+      event:
+        'removed with its approval or its profile (cascade); replaced whole when the approval is granted or narrowed',
+    },
+  },
+  {
     table: 'account_flags',
     register: 'with the user',
     rule: {
@@ -492,6 +530,25 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'audit_export_days',
     register: 'kept',
     rule: { kind: 'keep', reason: 'per-day exported counts for the reconciliation; no user data' },
+  },
+  {
+    table: 'submission_terms_confirmations',
+    register: 'kept (proof of what allowed a send)',
+    rule: { kind: 'keep', reason: 'proof of which confirmation allowed a send; no user data' },
+  },
+  {
+    table: 'terms_page_snapshots',
+    register: 'newest 12 per page',
+    rule: {
+      kind: 'keep',
+      reason:
+        'the weekly watcher keeps the newest 12 fetches of each terms page; public text, no user data',
+    },
+  },
+  {
+    table: 'terms_review_tasks',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'a record of each re-read; no user data' },
   },
   {
     table: 'llm_batches',
@@ -623,5 +680,156 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     table: 'support_access_grants',
     register: '3 years',
     rule: { kind: 'age', column: 'created_at', duration: { amount: 3, unit: 'years' } },
+  },
+  {
+    table: 'employer_users',
+    register: 'until the organisation or the employer user is removed',
+    rule: {
+      kind: 'keep',
+      reason: 'removed with the organisation or employer user, by hand',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_orgs',
+    register: 'until the organisation or the employer user is removed',
+    rule: {
+      kind: 'keep',
+      reason: 'removed with the organisation or employer user, by hand',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_memberships',
+    register: 'until the organisation or the employer user is removed',
+    rule: {
+      kind: 'keep',
+      reason: 'removed with the organisation or employer user, by hand',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_invitations',
+    register: '7 days pending, then kept with the organisation',
+    rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
+  },
+  {
+    table: 'employer_domain_claims',
+    register: 'until the organisation is removed',
+    rule: { kind: 'keep', reason: 'removed with the organisation, by hand', manual: true },
+  },
+  {
+    table: 'employer_verification_disputes',
+    register: 'until the organisation is removed',
+    rule: { kind: 'keep', reason: 'removed with the organisation, by hand', manual: true },
+  },
+  {
+    table: 'employer_audit_events',
+    register: '3 years',
+    rule: {
+      kind: 'keep',
+      reason: '3 years; the purge needs the employer worker role, added with T-965 part 2',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_jobs',
+    register: 'with the organisation; removed with it, by hand',
+    rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
+  },
+  {
+    table: 'employer_form_drafts',
+    register: 'with the organisation; removed with it, by hand',
+    rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
+  },
+  {
+    table: 'employer_form_versions',
+    register: 'while the job is kept, and while any application points at it',
+    rule: {
+      kind: 'keep',
+      reason: 'append-only; kept while its job or any application that answered it is kept',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_self_id_tallies',
+    register: "with the job; a candidate's deletion takes their answers back out (T-969)",
+    rule: {
+      kind: 'keep',
+      reason: 'counters only, no row about a person; removed with the job (T-969 decrements them)',
+    },
+  },
+  {
+    table: 'employer_self_id_snapshots',
+    register: 'with the job',
+    rule: { kind: 'keep', reason: 'suppressed counts only; removed with the job' },
+  },
+  {
+    table: 'shared_test_copies',
+    register: 'none (no rows outside tests)',
+    rule: { kind: 'keep', reason: 'test stand-in; no rows outside tests (T-969 replaces it)' },
+  },
+  {
+    table: 'crawl_host_holds',
+    register: 'overwritten; an expired row is ignored',
+    rule: { kind: 'keep', reason: 'one row per host, overwritten; holds no user data' },
+  },
+  {
+    table: 'crawl_board_events',
+    register: '1 year',
+    rule: {
+      kind: 'keep',
+      reason:
+        'append-only, no user data; the 1-year purge needs a retention exception on the append-only trigger (T-950 part 4)',
+      manual: true,
+    },
+  },
+  {
+    table: 'send_routes',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'one row per hiring system and route; no user data' },
+  },
+  {
+    table: 'send_pilot_owner',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'one row naming the pilot account an operator chose' },
+  },
+  {
+    table: 'send_pilot_census',
+    register: 'kept',
+    rule: {
+      kind: 'keep',
+      reason: 'append-only operator evidence for opening a route (T-959); no user data',
+    },
+  },
+  {
+    table: 'send_pilot_runs',
+    register: 'kept',
+    rule: {
+      kind: 'keep',
+      reason:
+        'append-only operator evidence for opening a route (T-959): attempt ids and verdicts, no answers',
+    },
+  },
+  {
+    table: 'send_pilot_reviews',
+    register: 'kept',
+    rule: {
+      kind: 'keep',
+      reason: 'append-only operator evidence for opening a route (T-959); no user data',
+    },
+  },
+  {
+    table: 'deploy_state',
+    register: 'kept',
+    rule: { kind: 'keep', reason: 'one row naming the deployed commit' },
+  },
+  {
+    table: 'send_route_health',
+    register: 'kept',
+    rule: {
+      kind: 'keep',
+      reason: 'append-only daily counts behind each automatic-send close (T-959); no user data',
+    },
   },
 ];

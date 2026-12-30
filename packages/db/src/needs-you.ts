@@ -12,6 +12,14 @@ import { InvalidTransitionError } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { saveApplicationAnswer } from './application-answers.js';
 import { applyTransition } from './applications.js';
+import {
+  NeedsYouConflictError,
+  savableQuestion,
+  type SavableQuestion,
+} from './needs-you-question.js';
+import { offersReuseChoice, optionsOf } from './needs-you-context.js';
+
+export { NeedsYouConflictError };
 import { enqueueOutbox } from './outbox.js';
 import type { Tx } from './tx.js';
 
@@ -35,6 +43,8 @@ export interface RaiseFieldItem {
   readonly options: readonly string[];
   readonly suggestedAnswer: string | null;
   readonly suggestedFactIds: readonly string[];
+  /** T-956: an unmapped question's key input (intents askedFieldOf); S1, never an answer. */
+  readonly askedField?: unknown;
 }
 
 interface IntentFlags {
@@ -77,6 +87,7 @@ export async function raiseFieldNeedsYou(tx: Tx, item: RaiseFieldItem): Promise<
   const context = {
     options: item.options.slice(0, MAX_OPTIONS),
     normalizedQuestion: item.normalizedQuestion,
+    ...(item.askedField === undefined ? {} : { askedField: item.askedField }),
   };
   const res = await tx.execute<{ id: string }>(sql`
     INSERT INTO needs_you_items
@@ -137,6 +148,8 @@ export interface NeedsYouView {
   readonly job: { readonly title: string; readonly company: string | null } | null;
   /** The answer may go to the answer bank: a known intent that is not S3 and not asked per company. */
   readonly canSave: boolean;
+  /** T-956: "use for every employer" may be offered with a saved answer (offersReuseChoice). */
+  readonly reuseChoice: boolean;
   /** An S3 question: answered on the self-ID screen (encrypted), never typed here. */
   readonly sensitive: boolean;
   readonly createdAt: Date;
@@ -148,7 +161,7 @@ type ViewRow = {
   kind: NeedsYouKind;
   reason: string | null;
   question_text: string | null;
-  context: { options?: unknown } | null;
+  context: { options?: unknown; askedField?: unknown } | null;
   intent_key: string | null;
   suggested_answer: string | null;
   suggested_fact_ids: string[] | null;
@@ -172,11 +185,6 @@ const VIEW_SELECT = sql`
       SELECT id, sensitivity FROM question_intents
        WHERE key = n.intent_key ORDER BY version DESC NULLS LAST LIMIT 1
     ) qi ON true`;
-
-function optionsOf(context: ViewRow['context']): string[] {
-  const raw = context?.options;
-  return Array.isArray(raw) ? raw.filter((o): o is string => typeof o === 'string') : [];
-}
 
 async function factsById(tx: Tx, ids: readonly string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
@@ -208,12 +216,15 @@ async function toViews(tx: Tx, rows: readonly ViewRow[]): Promise<NeedsYouView[]
             }),
           },
     job: r.job_title === null ? null : { title: r.job_title, company: r.company_name },
+    // A mapped answer saves to the bank; a plain question to the ask-once store (T-956).
     canSave:
       r.kind === 'field' &&
-      r.intent_id !== null &&
-      r.sensitivity !== 'S3' &&
-      r.reason !== 'per_company',
+      r.reason !== 'per_company' &&
+      (r.intent_id !== null
+        ? r.sensitivity !== 'S3'
+        : r.intent_key === null && r.context?.askedField !== undefined),
     sensitive: r.kind === 'field' && r.sensitivity === 'S3',
+    reuseChoice: offersReuseChoice(r.kind, r.reason, r.intent_key, r.context),
     createdAt: new Date(r.created_at),
   }));
 }
@@ -249,16 +260,6 @@ export type NeedsYouAction =
 
 export type SettleOutcome = 'waiting' | 'resuming' | 'resumed' | 'withdrawn' | 'none';
 
-export class NeedsYouConflictError extends Error {
-  constructor(
-    readonly code:
-      'not_found' | 'already_resolved' | 'wrong_kind' | 'cannot_save' | 'sensitive_answer',
-  ) {
-    super(`needs-you item ${code}`);
-    this.name = 'NeedsYouConflictError';
-  }
-}
-
 type LockedItem = {
   id: string;
   user_id: string;
@@ -268,7 +269,7 @@ type LockedItem = {
   field_signature: string | null;
   intent_key: string | null;
   question_text: string | null;
-  context: { normalizedQuestion?: unknown } | null;
+  context: { normalizedQuestion?: unknown; askedField?: unknown } | null;
   resolved_at: Date | null;
 };
 
@@ -286,6 +287,8 @@ export interface ResolveResult {
   readonly outcome: SettleOutcome;
   /** Set when the answer may be saved to the bank (the caller writes `answers`). */
   readonly intentKey: string | null;
+  /** T-956: a saved answer to a plain question; the caller writes it via the intents store. */
+  readonly question: SavableQuestion | null;
 }
 
 /**
@@ -304,6 +307,7 @@ export async function resolveNeedsYouItem(tx: Tx, input: ResolveInput): Promise<
   const r = input.resolution;
   let kind: NeedsYouResolutionKind;
   let stored: string | null = null;
+  let question: ResolveResult['question'] = null;
   // An S3 answer (EEO, disability, veteran, ...) is stored only on the self-ID screen, encrypted,
   // and filled by reference: never as text here (application_answers.value is S2).
   const sensitive = item.kind === 'field' && (await intentFlags(tx, item.intent_key))?.s3 === true;
@@ -312,7 +316,13 @@ export async function resolveNeedsYouItem(tx: Tx, input: ResolveInput): Promise<
       throw new NeedsYouConflictError('wrong_kind');
     if (sensitive) throw new NeedsYouConflictError('sensitive_answer');
     kind = r.save ? 'answered_saved' : 'answered_once';
-    if (r.save) await recordObservation(tx, item);
+    if (r.save && item.intent_key === null) {
+      question = await savableQuestion(tx, {
+        applicationId: item.application_id,
+        reason: item.reason,
+        askedField: item.context?.askedField,
+      });
+    } else if (r.save) await recordObservation(tx, item);
     await saveApplicationAnswer(tx, {
       userId: item.user_id,
       applicationId: item.application_id,
@@ -358,6 +368,7 @@ export async function resolveNeedsYouItem(tx: Tx, input: ResolveInput): Promise<
     kind,
     outcome,
     intentKey: kind === 'answered_saved' ? item.intent_key : null,
+    question,
   };
 }
 

@@ -46,6 +46,11 @@ export interface IntentDef {
   readonly reuse: Reuse;
   readonly exemplars: readonly string[];
   readonly lexicon: IntentLexicon;
+  /**
+   * The person certifies something about this application as a whole (T-955 D11). A form that requires
+   * such a field is never covered by a send approval: it always takes one click.
+   */
+  readonly certifies?: 'application';
 }
 
 export type MatchMethod = 'lexicon' | 'embedding' | 'model';

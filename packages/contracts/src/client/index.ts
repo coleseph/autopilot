@@ -348,6 +348,16 @@ export function createClient(opts: ClientOptions) {
       status: (...a: ArgsTuple<R['selfId.status']>) =>
         callRoute(routes['selfId.status'], a[0], opts),
     },
+    sendApproval: {
+      get: (...a: ArgsTuple<R['sendApproval.get']>) =>
+        callRoute(routes['sendApproval.get'], a[0], opts),
+      grant: (...a: ArgsTuple<R['sendApproval.grant']>) =>
+        callRoute(routes['sendApproval.grant'], a[0], opts),
+      narrow: (...a: ArgsTuple<R['sendApproval.narrow']>) =>
+        callRoute(routes['sendApproval.narrow'], a[0], opts),
+      withdraw: (...a: ArgsTuple<R['sendApproval.withdraw']>) =>
+        callRoute(routes['sendApproval.withdraw'], a[0], opts),
+    },
     stories: {
       edit: (...a: ArgsTuple<R['stories.edit']>) => callRoute(routes['stories.edit'], a[0], opts),
       hide: (...a: ArgsTuple<R['stories.hide']>) => callRoute(routes['stories.hide'], a[0], opts),

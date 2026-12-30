@@ -27,7 +27,8 @@ export {
 } from './seeker-facts.js';
 
 /**
- * Open, fully enriched jobs mapped to one of `titleIds`, newest first. Each title reads its own top
+ * Open, fully enriched jobs mapped to one of `titleIds`, newest first. A later copy of a posting
+ * (`duplicate_of` set, T-952) is never a candidate: the role is matched once, through its first copy. Each title reads its own top
  * `limit` straight off `jobs_title_recall_full_idx` (already in order), and the per-title heads are
  * merged: the work is titles x limit rows, not every job of every title (T-715).
  */
@@ -47,7 +48,7 @@ export async function titleCandidates(
     CROSS JOIN LATERAL (
       SELECT j2.id, j2.last_seen_at FROM jobs j2
       WHERE j2.title_id = t.title_id AND j2.closed_at IS NULL AND j2.enrich_level = 'full'
-        AND ${notAutoFlagged('j2')}
+        AND j2.duplicate_of IS NULL AND ${notAutoFlagged('j2')}
       ORDER BY last_seen_at DESC NULLS LAST, id
       LIMIT ${limit}
     ) j
@@ -175,12 +176,41 @@ async function removeClosedMatches(tx: Tx, userId: string, profileId: string): P
   // closed jobs are never recalled, so never re-added. A match an application points to is kept:
   // applications.match_id has no cascade, and the history stays. The delete is scoped to this
   // user and profile, so it touches nothing when the ownership check fails.
+  // T-952, in the same statement (the T-714 budget stays at one): a match on a job that is now a
+  // copy of another posting folds into the original. The user's skip moves to the original's
+  // match (or the match itself moves there when the original has none); a copy with an
+  // application stays as history, and the application hides the role from the queue.
   const own = await tx.execute<{ own: boolean; removed: number }>(sql`
     WITH removed AS (
       DELETE FROM matches m USING jobs j
        WHERE m.profile_id = ${profileId} AND m.user_id = ${userId}
          AND j.id = m.job_id AND j.closed_at IS NOT NULL
          AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.match_id = m.id)
+      RETURNING 1),
+    copies AS (
+      SELECT m.id, m.status, m.skip_reason, j.duplicate_of AS root,
+             EXISTS (SELECT 1 FROM matches r WHERE r.profile_id = m.profile_id
+                       AND r.user_id = m.user_id AND r.job_id = j.duplicate_of) AS has_root,
+             EXISTS (SELECT 1 FROM applications a WHERE a.match_id = m.id) AS applied,
+             -- Two copies with no match on the original: one moves, the other folds into it.
+             row_number() OVER (
+               PARTITION BY j.duplicate_of, EXISTS (SELECT 1 FROM applications a WHERE a.match_id = m.id)
+               ORDER BY (m.status = 'skipped') DESC, m.id) AS rn
+        FROM matches m JOIN jobs j ON j.id = m.job_id
+       WHERE m.profile_id = ${profileId} AND m.user_id = ${userId} AND j.duplicate_of IS NOT NULL),
+    carried AS (
+      UPDATE matches r SET status = 'skipped', skip_reason = c.skip_reason, updated_at = now()
+        FROM copies c
+       WHERE c.status = 'skipped' AND c.has_root AND r.job_id = c.root
+         AND r.profile_id = ${profileId} AND r.user_id = ${userId} AND r.status = 'scored'
+      RETURNING 1),
+    moved AS (
+      UPDATE matches m SET job_id = c.root, updated_at = now()
+        FROM copies c WHERE m.id = c.id AND NOT c.has_root AND NOT c.applied AND c.rn = 1
+      RETURNING 1),
+    folded AS (
+      DELETE FROM matches m USING copies c
+       WHERE m.id = c.id AND NOT c.applied AND (c.has_root OR c.rn > 1)
       RETURNING 1)
     SELECT EXISTS (SELECT 1 FROM profiles WHERE id = ${profileId} AND user_id = ${userId}) AS own,
            (SELECT count(*)::int FROM removed) AS removed`);
@@ -235,6 +265,8 @@ export async function saveMatches(
                job_id uuid, score double precision, components jsonb, explanation text,
                weights_version text, status text, lane text, lane_reasons text[],
                policy_version text)
+        -- T-952: only the first copy of a posting is matched.
+        WHERE NOT EXISTS (SELECT 1 FROM jobs d WHERE d.id = r.job_id AND d.duplicate_of IS NOT NULL)
       ON CONFLICT (profile_id, job_id) DO UPDATE SET
         score = EXCLUDED.score, components = EXCLUDED.components,
         explanation = EXCLUDED.explanation, weights_version = EXCLUDED.weights_version,

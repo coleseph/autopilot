@@ -1,0 +1,5 @@
+{
+  "feature": "Support access",
+  "screen": "apps/mobile/src/app/(tabs)/more/settings/support.tsx",
+  "test": "apps/mobile/src/settings/settings.test.tsx"
+}

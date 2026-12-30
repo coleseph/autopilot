@@ -222,3 +222,111 @@ describe('trustOf', () => {
     expect(trustOf(f(), null, m({}))).toBe('suggested');
   });
 });
+
+describe('T-410: an answer typed on the needs-you screen fills the form', () => {
+  // resolveNeedsYou stores it as decision stored, no ref, the text as value, source needs_you.
+  const typed = row({
+    fieldSignature: 'gh:source',
+    intentKey: null,
+    decision: 'stored',
+    source: 'needs_you',
+    value: 'A friend at the company',
+  });
+
+  it('becomes a typed value, not a missing reference', () => {
+    const ctx = fillContextFromAnswers(schema, [typed], {
+      mappings: new Map(),
+      refs: new Map(),
+      files: new Map(),
+    });
+    expect(ctx.answers.get('gh:source')?.prepared).toEqual({
+      kind: 'value',
+      value: 'A friend at the company',
+      source: 'user_answer',
+      factIds: [],
+    });
+    const plan = buildFillPlan(schema, ctx);
+    expect(plan.ops).toEqual([
+      expect.objectContaining({
+        signature: 'gh:source',
+        kind: 'type',
+        value: 'A friend at the company',
+        source: 'user_answer',
+        sensitivity: 'S2',
+      }),
+    ]);
+  });
+
+  it('never fills an S3 field from typed text', () => {
+    const ctx = fillContextFromAnswers(
+      schema,
+      [{ ...typed, fieldSignature: 'gh:eeo-1', intentKey: 'eeo_gender', value: 'Female' }],
+      { mappings: new Map(), refs: new Map(), files: new Map() },
+    );
+    const plan = buildFillPlan(schema, ctx);
+    expect(plan.ops).toEqual([]);
+    expect(plan.needsYou.find((n) => n.signature === 'gh:eeo-1')).toMatchObject({
+      reason: 's3_not_exact',
+    });
+  });
+
+  it('never fills typed text for an S3 intent, even on a field the form calls S1', () => {
+    const mis = { ...typed, intentKey: 'eeo_race', value: 'Prefer to self-describe' };
+    const isS3Intent = (k: string) => k.startsWith('eeo_');
+    const ctx = fillContextFromAnswers(schema, [mis], {
+      mappings: new Map(),
+      refs: new Map(),
+      files: new Map(),
+      isS3Intent,
+    });
+    expect(ctx.answers.get('gh:source')?.prepared).toEqual({
+      kind: 'needs_you',
+      reason: 's3_not_exact',
+    });
+    expect(buildFillPlan(schema, ctx).ops).toEqual([]);
+  });
+
+  it('without an S3 test, typed text for any mapped intent is refused; an unmapped one fills', () => {
+    const none = { mappings: new Map(), refs: new Map(), files: new Map() };
+    const mapped = fillContextFromAnswers(schema, [{ ...typed, intentKey: 'how_heard' }], none);
+    expect(mapped.answers.get('gh:source')?.prepared).toMatchObject({ kind: 'needs_you' });
+    const plain = fillContextFromAnswers(schema, [typed], none);
+    expect(plain.answers.get('gh:source')?.prepared).toMatchObject({ kind: 'value' });
+    const allowed = fillContextFromAnswers(schema, [{ ...typed, intentKey: 'how_heard' }], {
+      ...none,
+      isS3Intent: () => false,
+    });
+    expect(allowed.answers.get('gh:source')?.prepared).toMatchObject({ kind: 'value' });
+  });
+
+  it('a stored row with neither a reference nor typed text still needs the person', () => {
+    const ctx = fillContextFromAnswers(schema, [{ ...typed, value: null }], {
+      mappings: new Map(),
+      refs: new Map(),
+      files: new Map(),
+    });
+    expect(ctx.answers.get('gh:source')?.prepared).toEqual({
+      kind: 'needs_you',
+      reason: 'ref_missing',
+    });
+  });
+});
+
+describe('T-956 AC 4: a saved answer to the same question fills like typed text', () => {
+  it('a question_answer row is a user_answer value, S2', () => {
+    const ctx = fillContextFromAnswers(
+      schema,
+      [row({ fieldSignature: 'gh:source', source: 'question_answer', value: 'Green' })],
+      { mappings: new Map(), refs: new Map(), files: new Map() },
+    );
+    expect(ctx.answers.get('gh:source')?.prepared).toEqual({
+      kind: 'value',
+      value: 'Green',
+      source: 'user_answer',
+      factIds: [],
+    });
+    expect(buildFillPlan(schema, ctx).ops).toEqual([
+      expect.objectContaining({ signature: 'gh:source', sensitivity: 'S2', value: 'Green' }),
+    ]);
+  });
+});

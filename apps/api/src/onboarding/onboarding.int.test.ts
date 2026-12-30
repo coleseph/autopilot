@@ -118,6 +118,7 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
     );
     await record(a, 'targets', 'done');
     await record(a, 'autonomy', 'done');
+    await record(a, 'send_approval', 'done');
     await record(a, 'inbox', 'skipped');
     expect((await get(a)).complete).toBe(false);
     await record(a, 'extension', 'skipped');
@@ -150,6 +151,55 @@ describe.skipIf(DATABASE_URL === undefined)('onboarding service (T-208)', () => 
     const view = await get(c);
     expect(view.steps.find((s) => s.id === 'ai_consent')?.status).toBe('done');
     expect(view.currentStep).toBe('profile');
+  });
+
+  it('finishes the sending step with either choice and never pushes a past account back to it (T-955)', async () => {
+    const d = randomUUID();
+    await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [
+      d,
+      `wos_${d}`,
+      `${d}@example.test`,
+    ]);
+    for (const step of ['titles', 'profile', 'resume', 'inbox'])
+      await q('INSERT INTO onboarding_steps (user_id, step, outcome) VALUES ($1,$2,$3)', [
+        d,
+        step,
+        'done',
+      ]);
+    const view = await get(d);
+    expect(view.steps.find((s) => s.id === 'send_approval')?.status).toBe('done');
+    expect(view.currentStep).toBe('fact_review');
+    // Choosing to review everything has no approval behind it: the step is simply recorded.
+    const f = randomUUID();
+    await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1,$2,$3)', [
+      f,
+      `wos_${f}`,
+      `${f}@example.test`,
+    ]);
+    for (const step of [
+      'titles',
+      'profile',
+      'resume',
+      'fact_review',
+      'standard_questions',
+      'title_pack',
+      'targets',
+    ])
+      await q('INSERT INTO onboarding_steps (user_id, step, outcome) VALUES ($1,$2,$3)', [
+        f,
+        step,
+        'done',
+      ]);
+    await q('INSERT INTO onboarding_steps (user_id, step, outcome) VALUES ($1,$2,$3)', [
+      f,
+      'autonomy',
+      'done',
+    ]);
+    expect((await get(f)).currentStep).toBe('send_approval');
+    await expect(record(f, 'send_approval', 'skipped')).rejects.toMatchObject({
+      message: 'not_skippable',
+    });
+    expect((await record(f, 'send_approval', 'done')).currentStep).toBe('inbox');
   });
 
   it('keeps each user separate', async () => {

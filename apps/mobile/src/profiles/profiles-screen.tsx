@@ -12,7 +12,7 @@ import { ProfileCardRow } from './profile-card';
 import { useProfileActions } from './use-profile-actions';
 
 /** Your profiles: create, duplicate, make default and archive, as on web (T-921 D3). */
-export function ProfilesScreen() {
+export function ProfilesScreen({ onOpen }: { readonly onOpen?: (id: string) => void }) {
   const { colors } = useTheme();
   const [archived, setArchived] = useState(false);
   const query = useQuery(keyOf('profiles.list', { archived }), (call) =>
@@ -60,6 +60,7 @@ export function ProfilesScreen() {
             old={state.old ? state.fetchedAt : null}
             retry={query.refresh}
             actions={actions}
+            onOpen={onOpen}
           />
         ) : null}
       </ScrollView>
@@ -77,11 +78,13 @@ function ProfileList({
   old,
   retry,
   actions,
+  onOpen,
 }: {
   readonly profiles: readonly Profile[];
   readonly old: number | null;
   readonly retry: () => void;
   readonly actions: ReturnType<typeof useProfileActions>;
+  readonly onOpen: ((id: string) => void) | undefined;
 }) {
   return (
     <>
@@ -98,6 +101,7 @@ function ProfileList({
             key={p.id}
             profile={p}
             onAction={actions.onAction}
+            onOpen={onOpen}
             disabled={actions.busy}
           />
         ))

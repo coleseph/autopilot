@@ -1,0 +1,33 @@
+# The copy sheet through the real native app (T-920, layer L4): open it from Home, copy one prepared
+# answer, and check the fake API saw the sheet once and no hidden answer was read.
+# Run with the `copysheet.basic` scenario (tools/mobile-test/flows/run-android.sh picks it).
+appId: com.autopilotjobs.app.e2e
+---
+- runFlow: setup.yaml
+- assertVisible:
+    id: home-title
+- tapOn:
+    id: home-copysheet-link
+- extendedWaitUntil:
+    visible:
+      id: copysheet-ready
+    timeout: 10000
+- tapOn:
+    id: copy-018f0015-0000-7000-8000-000000000002
+- extendedWaitUntil:
+    visible:
+      id: copy-notice
+    timeout: 10000
+- runScript:
+    file: ../scripts/assert-calls.js
+    env:
+      CONTROL: ${CONTROL}
+      CONTRACT: applications.copySheet
+      COUNT: '1'
+- runScript:
+    file: ../scripts/assert-calls.js
+    env:
+      CONTROL: ${CONTROL}
+      CONTRACT: applications.copySheetField
+      COUNT: '0'
+- runFlow: teardown.yaml

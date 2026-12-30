@@ -16,15 +16,24 @@ describe('split lint targets', () => {
     const t = lintTargets(ROOT);
     expect(t).toContainEqual(['apps/api']);
     expect(t).toContainEqual(['packages/core']);
+    expect(t).toContainEqual(['tools']);
     expect(t.at(-1)).toEqual([
       '.',
       '--ignore-pattern',
       'apps/**',
       '--ignore-pattern',
       'packages/**',
+      '--ignore-pattern',
+      'tools/**',
     ]);
     const dirs = t.slice(0, -1).map((x) => x[0]);
     expect(new Set(dirs).size).toBe(dirs.length);
+    // Every top-level directory is linted once: by its own run, or by the final run's `.`.
+    const own = new Set(dirs.map((d) => d?.split('/')[0]));
+    const ignored = new Set(
+      (t.at(-1) ?? []).filter((a) => a.endsWith('/**')).map((a) => a.slice(0, -3)),
+    );
+    expect(own).toEqual(ignored);
   });
 });
 

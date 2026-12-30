@@ -66,6 +66,28 @@ export const SCREENS = [
     scenario: 'interviews.prep',
     ready: 'prep-ready',
   },
+  { screen: 'answers', route: '/more/answers', scenario: 'answers.basic', ready: 'answers-ready' },
+  { screen: 'answers', route: '/more/answers', scenario: 'answers.empty', ready: 'answers-ready' },
+  {
+    screen: 'self-id',
+    route: '/more/answers/selfid',
+    scenario: 'selfid.basic',
+    ready: 'self-id-ready',
+  },
+  { screen: 'voice', route: '/more/answers/voice', scenario: 'voice.basic', ready: 'voice-ready' },
   { screen: 'today', route: '/today', scenario: 'today.basic', ready: 'today-ready' },
   { screen: 'today', route: '/today', scenario: 'today.empty', ready: 'today-ready' },
+  {
+    screen: 'copysheet',
+    route: '/applications/018f0015-0000-7000-8000-000000000001/copy',
+    scenario: 'copysheet.basic',
+    ready: 'copysheet-ready',
+  },
+  {
+    screen: 'copysheet-reveal',
+    route:
+      '/applications/018f0015-0000-7000-8000-000000000001/copy/018f0015-0000-7000-8000-000000000004',
+    scenario: 'copysheet.basic',
+    ready: 'reveal-ready',
+  },
 ] as const;

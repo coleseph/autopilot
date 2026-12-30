@@ -19,6 +19,7 @@ import { fakeAnswers as privacy } from './privacy.js';
 import { fakeAnswers as profiles } from './profiles.js';
 import { fakeAnswers as review } from './review.js';
 import { fakeAnswers as security } from './security.js';
+import { fakeAnswers as sendApproval } from './send-approval.js';
 import { fakeAnswers as support } from './support.js';
 import { fakeAnswers as today } from './today.js';
 
@@ -42,6 +43,7 @@ export const allFakeAnswers: readonly [RegExp, unknown][] = [
   ...profiles,
   ...review,
   ...security,
+  ...sendApproval,
   ...support,
   ...today,
 ];

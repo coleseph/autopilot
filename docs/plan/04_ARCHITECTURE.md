@@ -33,8 +33,9 @@ Every app and package, with what it may import. The table is generated from `too
 
 | Unit | Purpose | May import (workspace packages) |
 |---|---|---|
-| `apps/admin` | Support console: audited, ticketed staff actions with no standing data access (T-512) | `ats-core`, `config`, `contracts`, `db`, `observability` |
+| `apps/admin` | Support console: audited, ticketed staff actions with no standing data access (T-512) | `ats-core`, `config`, `contracts`, `core`, `db`, `observability` |
 | `apps/api` | Fastify API: routes, services, repositories; the only writer of user data | `agents`, `ats-adapters`, `ats-core`, `billing`, `config`, `contracts`, `core`, `crypto`, `db`, `documents`, `files`, `inbox`, `intents`, `kv`, `observability` |
+| `apps/employer` | Next.js employer app on its own origin: renders and forwards to the employer API; no candidate code (T-965 D1, D11) | `contracts`, `core`, `ui` |
 | `apps/extension` | MV3 browser extension: content scripts per ATS and the review panel; never submits | `ats-adapters`, `ats-core`, `contracts` |
 | `apps/mobile` | Expo (React Native) phone app: a viewing and approving companion, never submits an application (T-903) | `app-client`, `contracts`, `core` |
 | `apps/runner` | Headless-browser runner for the Auto lane (off by default) and the soak harness | `ats-adapters`, `ats-core`, `contracts` |
@@ -54,7 +55,7 @@ Every app and package, with what it may import. The table is generated from `too
 | `packages/evals` | Offline evaluation harness and golden sets for the model routes | `agents`, `core`, `llm-gateway`, `observability` |
 | `packages/files` | Upload handling: type sniffing, scanning and bounded text extraction | `ats-core` |
 | `packages/inbox` | Email triage: classifier, rules, linking to applications and undo | `contracts`, `crypto`, `db`, `llm-gateway`, `observability` |
-| `packages/intents` | Question Intent Library: taxonomy, lexicon and matcher | `contracts`, `core`, `db`, `llm-gateway`, `observability` |
+| `packages/intents` | Question Intent Library: taxonomy, lexicon and matcher | `ats-core`, `contracts`, `core`, `db`, `llm-gateway`, `observability` |
 | `packages/kv` | Shared key-value store (Valkey) for auth state and rate limits, fail-closed | `contracts` |
 | `packages/llm-gateway` | The only path to any model: routing, prompts, caching, budgets, ledger, replay | `db`, `observability` |
 | `packages/observability` | OpenTelemetry setup, the redacting logger and the audit writer | `contracts`, `core`, `db` |
@@ -111,6 +112,8 @@ Rules: transitions only through `core/state-machine.transition(app, event, actor
 
 ## 5. Lanes policy engine (cole's three categories)
 
+> ADR-0033 changes the default to zero clicks. This section describes the code until T-956 merges and updates it.
+
 `core/policy/lane.ts` is a pure function: `classify(input) → { lane: 'auto' | 'one_tap' | 'manual', reasons: Reason[], policyVersion }`.
 
 Inputs: ATS type and adapter support level, FormSchema completeness, every required field's mapping confidence, set of risky intents present and whether each has a user-confirmed answer, challenge history for the board (captcha, email code, login wall), user's autonomy setting for the profile, Auto daily cap remaining, fit score vs threshold, account-required flag.
@@ -118,6 +121,8 @@ Inputs: ATS type and adapter support level, FormSchema completeness, every requi
 Order of evaluation (first failing rule decides): account required or unsupported ATS → Manual; unknown required field or risky intent without answer → Manual (with needs-you items so it can move up later); Auto not enabled / ATS not allowlisted / any confidence < 0.95 / challenge seen in 30 days / cap reached / fit below threshold → One-tap; else Auto. Every reason is user-visible ("Moved to One-tap: this board asked for an email code last week").
 
 ## 6. ATS adapter framework
+
+> ADR-0034 separates invisible checks from visible ones (T-954), and T-957 gives the extension one guarded submit path. Until each merges, this section stands as written.
 
 ```ts
 interface AtsAdapter {
@@ -130,7 +135,7 @@ interface AtsAdapter {
   submit(driver: BrowserDriver, gate: SubmitGate): Promise<SubmitResult>
 }
 ```
-`BrowserDriver` has two implementations: the extension's content script (user's browser) and Playwright (Auto runner). `plan` is pure and shared, so the same FillPlan is unit-tested once and executed by either runtime. `SubmitGate` enforces autonomy: in One-tap the extension never clicks submit; in Auto the runner submits only if the gate re-checks the lane policy at submit time and no challenge is present. Challenge detectors (reCAPTCHA iframe/badge, hCaptcha, Turnstile, email-code prompt, login wall) abort to needs-you; nothing ever interacts with a challenge.
+`BrowserDriver` has two implementations: the extension's content script (user's browser) and Playwright (Auto runner). `plan` is pure and shared, so the same FillPlan is unit-tested once and executed by either runtime. `SubmitGate` enforces autonomy: in One-tap the extension never clicks submit; in Auto the runner submits only if the gate re-checks the lane policy at submit time and no challenge is present. Challenge detectors (reCAPTCHA iframe/badge, hCaptcha, Turnstile, email-code prompt, login wall) give every check a class (T-954, ADR-0034): `passive` when a known vendor's check leaves only a badge, hidden frames and a hidden token field, and `interactive` for a visible widget or puzzle, an emailed code, a login wall, an unknown vendor or anything uncertain. An interactive check aborts to needs-you before or after the click, with no second click. A passive check is passed only when SubmitGate gets the class and the system's T-959 switch is on (closed by default), and it is never touched: no code reads, sets, waits on or replays its token or changes the user agent, fingerprint, timing or pointer movement to influence a score.
 
 Field mapping: each field gets a signature (ATS + normalized label + type + options hash). `field_mappings` caches signature → intent with confidence, so an LLM is consulted once per new field shape globally, not per application.
 

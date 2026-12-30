@@ -18,6 +18,7 @@ import { registerOutbox } from './routes/outbox.js';
 import { registerSessions } from './routes/sessions.js';
 import { registerSignin } from './routes/signin.js';
 import { registerStaff } from './routes/staff.js';
+import { registerTerms } from './routes/terms.js';
 
 export type { AdminDeps } from './routes/env.js';
 export { enrolmentCodeHash, hashEnrolmentCode, newEnrolmentCode } from './enrolment.js';
@@ -96,5 +97,6 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
   registerOutbox(app, env);
   registerBreakglass(app, env);
   registerStaff(app, env);
+  registerTerms(app, env);
   return app;
 }

@@ -100,6 +100,22 @@ export const METRIC_EVENTS = {
   emailReuse: 'email.reuse',
   /** T-714: the shared crawl budget did not answer; discovery fetches nothing (fail closed). */
   crawlBudgetUnavailable: 'crawl.budget_unavailable',
+  /** T-950 §D3: a refresh found its board's lease taken over and wrote nothing (alarm in part 4). */
+  crawlLeaseLost: 'crawl.lease_lost',
+  /** T-950 §D5: a board was paused by a bot check or a robots.txt refusal (`lane`, `reason`). */
+  crawlPaused: 'crawl.paused',
+  /** T-950 §D5: a paused board answered cleanly at its review and resumed (`lane`). */
+  crawlResumed: 'crawl.resumed',
+  /** T-950 §D6: boards due now in a lane (`lane`, `count`), sampled once a minute per crawl task. */
+  crawlLaneDueBacklog: 'crawl.lane.due_backlog',
+  /** T-950 §D6: seconds the oldest due board of a lane has waited (`lane`, `ageSeconds`); drives scaling. */
+  crawlLaneOldestDueAge: 'crawl.lane.oldest_due_age_s',
+  /** T-950 §D6: one finished refresh in a lane (`lane`, `outcome`, `durationMs`). */
+  crawlLaneRefreshes: 'crawl.lane.refreshes',
+  /** T-950 §D6: a refresh ended at its lane's deadline (`lane`). */
+  crawlLaneTimeouts: 'crawl.lane.timeouts',
+  /** T-950 §D6: a refresh found its lease taken over (`lane`); the page alarm in part 4 divides by refreshes. */
+  crawlLaneLeaseLost: 'crawl.lane.lease_lost',
   /** T-714 §6.4: a host's use of its hourly cap (`ratio`, 0..1) by `hostClass`, after each start. */
   crawlHostBudgetUsed: 'crawl.host.budget_used',
   /** T-713 section 6: open jobs waiting for the model, per pass; `level` is pending or basic. */
@@ -112,6 +128,8 @@ export const METRIC_EVENTS = {
   auditExportFailed: 'audit.export.failed',
   /** CO-20: per stream, the number of UTC days on which the table holds more audit rows than were exported. */
   auditExportGap: 'audit.export.gap',
+  /** T-959 D9: the health monitor closed automatic sending on one hiring system and route (`route`). */
+  sendRouteClosed: 'send.route_closed',
 } as const;
 
 /** CO-20: alarm when the audit export is this many seconds past its 15 minute window (3 runs missed). */

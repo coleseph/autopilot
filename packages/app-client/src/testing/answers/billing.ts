@@ -2,6 +2,7 @@
 const BILLING = {
   plan: 'pro',
   catalogVersion: 1,
+  purchaseLinks: { ios: true, android: true },
   entitlements: { dailyCap: 10, weeklyCap: 40, voiceMinutesMonth: 60, agentDraftsWeek: 20 },
   subscription: {
     status: 'active',

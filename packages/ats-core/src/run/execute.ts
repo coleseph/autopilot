@@ -11,7 +11,7 @@
  * - Multi-step forms advance only through the adapter's "next" button, after the visible
  *   fields of the current step are filled.
  */
-import { detectChallenges, type Challenge } from '../dom/challenges.js';
+import { detectChallenges, stoppingChallenges, type Challenge } from '../dom/challenges.js';
 import type { DomSnapshot } from '../dom/snapshot.js';
 import type { BrowserDriver, UploadFile } from '../driver/types.js';
 import type { FormField, FormSchema } from '../form/schema.js';
@@ -33,6 +33,11 @@ export interface ExecuteDeps {
   /** Take masked screenshots at start and end (Playwright only). */
   readonly screenshots?: boolean;
   readonly onScreenshot?: (label: string, bytes: Uint8Array) => void;
+  /**
+   * Go on past a passive bot check without touching it (T-954, ADR-0034). Only the system's
+   * T-959 switch may set this; absent or false, every check stops the fill as before.
+   */
+  readonly passiveChecksOpen?: boolean;
 }
 
 export interface FillIssue {
@@ -175,7 +180,10 @@ async function fillVisible(
     if (outcome === 'filled') filled.push(signature);
     else issues.push({ signature, label: op.label, reason: outcome });
     // A challenge can appear in reaction to input (e.g. after the email field): stop at once.
-    const appeared = detectChallenges(await driver.snapshot());
+    const appeared = stoppingChallenges(
+      detectChallenges(await driver.snapshot()),
+      deps.passiveChecksOpen,
+    );
     if (appeared.length > 0) return appeared;
   }
   return [];
@@ -207,7 +215,7 @@ export async function executeFillPlan(
 
   for (let step = 0; step < maxSteps; step++) {
     const snap = await driver.snapshot();
-    const challenges = detectChallenges(snap);
+    const challenges = stoppingChallenges(detectChallenges(snap), deps.passiveChecksOpen);
     if (challenges.length > 0) return stopForChallenge(challenges, filled, trace);
     const live = spec.parseForm(snap);
     if (step === 0) await shoot('before', live);
@@ -251,10 +259,11 @@ export async function advanceToLastStep(
   driver: BrowserDriver,
   spec: PageSpec,
   maxSteps = 10,
+  passiveChecksOpen = false,
 ): Promise<DomSnapshot> {
   let snap = await driver.snapshot();
   for (let i = 0; i < maxSteps; i++) {
-    if (detectChallenges(snap).length) return snap;
+    if (stoppingChallenges(detectChallenges(snap), passiveChecksOpen).length) return snap;
     const next = spec.nextStep(snap);
     if (next === null) return snap;
     await driver.click(next);

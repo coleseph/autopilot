@@ -9,7 +9,7 @@ import type { StepUp, StepUpAction } from '../session/step-up/controller';
 import { StepUpContext } from '../session/step-up/prompt';
 import { show } from '../ui/test-support';
 import { DATA_COPY } from './copy';
-import { DataScreen } from './data-screen';
+import { DataScreen, type ExportSaver } from './data-screen';
 import { hubPages } from './hub-screen';
 
 const EXPORT_ID = '018f0000-0000-7000-8000-0000000000e1';
@@ -28,6 +28,20 @@ const READY = {
   expiresAt: '2026-12-31T09:00:00.000Z',
 };
 const QUEUED = { ...READY, status: 'queued', expiresAt: null };
+const LINK = 'https://exports.s3.amazonaws.com/a.zip?X-Amz-Signature=x';
+
+/** A saver that records the link it was given and answers as told. */
+function fakeSaver(answer: 'saved' | 'cancelled' | 'throws', available = true) {
+  const links: string[] = [];
+  const saver: ExportSaver = {
+    available,
+    save: (url) => {
+      links.push(url);
+      return answer === 'throws' ? Promise.reject(new Error('disk')) : Promise.resolve(answer);
+    },
+  };
+  return { saver, links };
+}
 
 const reply = (status: number, body: unknown) =>
   Promise.resolve(
@@ -75,6 +89,9 @@ function rig(start: Start = {}) {
       if (key === 'DELETE /v1/privacy/deletion') {
         deletion = CANCELLED;
         return reply(200, deletion);
+      }
+      if (key === `POST /v1/privacy/exports/${EXPORT_ID}/download`) {
+        return reply(200, { url: LINK, expiresAt: '2026-12-25T10:10:00.000Z' });
       }
       if (key === 'POST /v1/privacy/exports') {
         if (start.exportLimited === true) return apiError(429, 'rate_limited');
@@ -217,5 +234,38 @@ describe('T-932 states', () => {
 
   it('the settings hub links to Your data', () => {
     expect(hubPages().map((p) => p.href)).toContain('/settings/data');
+  });
+});
+
+describe('T-932 AC 2: saving a ready export', () => {
+  it('T-932 AC 2: the link is fetched behind step-up and handed straight to the saver', async () => {
+    const r = rig({ export: READY });
+    const f = fakeSaver('saved');
+    await show(r.wrap(<DataScreen saver={f.saver} />));
+    // The screen says the saved copy is the person's before any picker opens (R1a).
+    expect(await screen.findByText(DATA_COPY.saveNote)).toBeTruthy();
+    expect(screen.queryByText(DATA_COPY.downloadLater)).toBeNull();
+    await userEvent.press(screen.getByRole('button', { name: DATA_COPY.saveLabel }));
+    expect(await screen.findByText(DATA_COPY.saved)).toBeTruthy();
+    expect(r.granted).toEqual([`POST /v1/privacy/exports/${EXPORT_ID}/download`]);
+    expect(r.labels).toEqual([DATA_COPY.saveLabel]);
+    expect(f.links).toEqual([LINK]);
+  });
+
+  it.each([
+    ['cancelled', DATA_COPY.saveCancelled],
+    ['throws', DATA_COPY.saveFailed],
+  ] as const)('a %s save says so', async (answer, text) => {
+    const r = rig({ export: READY });
+    await show(r.wrap(<DataScreen saver={fakeSaver(answer).saver} />));
+    await userEvent.press(await screen.findByRole('button', { name: DATA_COPY.saveLabel }));
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it('a build without the native picker points to the website instead', async () => {
+    const r = rig({ export: READY });
+    await show(r.wrap(<DataScreen saver={fakeSaver('saved', false).saver} />));
+    expect(await screen.findByText(DATA_COPY.downloadLater)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: DATA_COPY.saveLabel })).toBeNull();
   });
 });

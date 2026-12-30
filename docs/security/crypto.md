@@ -64,6 +64,9 @@ Ciphertext envelope v1 (`packages/crypto/src/format.ts`): `'A' 'P' | 0x01 | alg 
 | RDS storage and snapshots | AES-256 | RDS | Data CMK | T-006 |
 | Shared KV keys (`ap:` prefix) | HMAC-SHA-256 | node:crypto | `kv-key-secret` (Secrets Manager, 32 bytes) | T-709 |
 | Crawl budget keys (`crawl:` prefix) | HMAC-SHA-256 | node:crypto | `crawl-key-secret` (Secrets Manager, 32 bytes, workers only) | T-714 |
+| Employer rate-limit keys (`emp:` prefix) | HMAC-SHA-256 | node:crypto | `employer-auth-keys` `KV_KEY_SECRET` (Secrets Manager, 32 bytes, employer API only, never the `kv-key-secret` value) | T-965 |
+| Employer session, context and CSRF keys | HKDF-SHA-256 subkeys, HMAC-SHA-256 | node:crypto | `employer-auth-keys` `EMPLOYER_AUTH_KEY` (employer API only) | T-965 |
+| Employer visitor address (`X-AP-Client` from the employer web) | HMAC-SHA-256, 30 s window | node:crypto | `employer-client-assertion-key` (employer web and employer API only, never the candidate `client-assertion-key`) | T-965 |
 | Shared KV storage | AES-256 | ElastiCache | Cache CMK | T-709 |
 | Shared KV auth | SigV4 IAM token (15 min), TLS 1.2+ | @smithy/signature-v4 | API task role | T-709 |
 | TLS in transit | TLS 1.2+ (ALB policy, RDS `rds.force_ssl`) | AWS | ACM | T-006 |

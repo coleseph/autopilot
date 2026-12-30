@@ -7,10 +7,13 @@
 import {
   callRoute,
   notificationsGetPrefs,
+  notificationsRegisterNativePush,
+  notificationsRemoveNativePush,
   notificationsSetPrefs,
   notificationsSubscribePush,
   notificationsUnsubscribePush,
   notificationsVapidKey,
+  type NativePushRegisterInput,
   type NotificationPrefsViewValue,
   type PushSubscribeInput,
   type SetNotificationPrefsInput,
@@ -53,6 +56,28 @@ export function subscribePush(call: Call, body: PushSubscribeInput): Promise<Out
 export function unsubscribePush(call: Call, endpoint: string): Promise<Outcome<true>> {
   return call(async (opts) => {
     await callRoute(notificationsUnsubscribePush, { body: { endpoint } }, opts);
+    return true as const;
+  });
+}
+
+/**
+ * The phone's APNs or FCM token (T-934, T-935). The token is S2: it goes in the body and nowhere
+ * else, and the pairing comes from the bearer token. Idempotent on the server (PUT).
+ */
+export function registerNativePush(
+  call: Call,
+  body: NativePushRegisterInput,
+): Promise<Outcome<true>> {
+  return call(async (opts) => {
+    await callRoute(notificationsRegisterNativePush, { body }, opts);
+    return true as const;
+  });
+}
+
+/** Removes this phone's token, for sign-out. */
+export function removeNativePush(call: Call): Promise<Outcome<true>> {
+  return call(async (opts) => {
+    await callRoute(notificationsRemoveNativePush, undefined, opts);
     return true as const;
   });
 }

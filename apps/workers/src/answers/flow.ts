@@ -31,8 +31,15 @@ import {
   type DataAccess,
   type IntentResolverRow,
   type TailoringInputs,
+  type Tx,
 } from '@autopilot/db';
-import { intentByKey } from '@autopilot/intents';
+import {
+  askedFieldOf,
+  confirmedMappings,
+  intentByKey,
+  keyOf,
+  savedAnswerFor,
+} from '@autopilot/intents';
 import type { Gateway } from '@autopilot/llm-gateway';
 import { withSpan } from '@autopilot/observability';
 import {
@@ -78,6 +85,7 @@ type Loaded =
   | { readonly skip: PrepareSkipReason }
   | {
       readonly schema: FormSchema;
+      readonly companyId: string | null;
       readonly inputs: TailoringInputs;
       readonly resolver: Map<string, IntentResolverRow>;
     };
@@ -97,6 +105,7 @@ async function load(
     if (inputs === null) return { skip: 'not_found' };
     return {
       schema: parsed.data,
+      companyId: app.companyId,
       inputs,
       resolver: await loadResolverInputs(tx, req.userId, app.profileId),
     };
@@ -113,8 +122,11 @@ async function run(
     userId: req.userId,
     trace: req.trace,
   });
-  const intents = await resolveFieldIntents({ store, matcher: deps.matcher }, loaded.schema);
-  const fields = prepFields(loaded.schema, intents, loaded.resolver);
+  const matched = await resolveFieldIntents({ store, matcher: deps.matcher }, loaded.schema);
+  const { intents, saved } = await deps.data.withUserTx(req.userId, (tx) =>
+    askedOnce(tx, loaded.schema, matched, loaded.companyId),
+  );
+  const fields = prepFields(loaded.schema, intents, loaded.resolver, saved);
   const summary = await prepareAnswers(
     {
       gateway: deps.gateway,
@@ -134,11 +146,51 @@ async function run(
   return { status: 'prepared', ...summary };
 }
 
+/**
+ * T-956 ask once, in the owner's transaction (RLS):
+ * - a question the person said asks a given intent takes that intent, unless the vendor's field name
+ *   or a reviewed mapping already fixes it (exact). A confirmed mapping is trusted, never exact, so
+ *   it never unlocks an S3 answer (the S3 rule in prepFields);
+ * - a question still without an intent takes the person's saved answer, when savedAnswerFor gives
+ *   one for this employer (the risk and reach rules live there).
+ */
+export async function askedOnce(
+  tx: Tx,
+  schema: FormSchema,
+  matched: readonly FieldIntent[],
+  companyId: string | null,
+): Promise<{ intents: FieldIntent[]; saved: Map<string, string> }> {
+  // A field the form marks S3 is never keyed: no saved answer, no confirmed mapping (S3 rule).
+  const asked = new Map(
+    schema.fields
+      .filter((f) => f.sensitivity !== 'S3')
+      .map((f) => [f.signature, askedFieldOf(schema, f)]),
+  );
+  const confirmed = await confirmedMappings(tx, [...asked.values()]);
+  const intents = matched.map((fi): FieldIntent => {
+    const field = asked.get(fi.signature);
+    if (fi.exact || field === undefined) return fi;
+    const intentKey = confirmed.get(keyOf(field));
+    if (intentKey === undefined) return fi;
+    return { ...fi, intentKey, method: 'confirmed', confidence: 1, exact: false, trust: 'trusted' };
+  });
+  const saved = new Map<string, string>();
+  if (companyId === null) return { intents, saved };
+  for (const fi of intents) {
+    const field = asked.get(fi.signature);
+    if (fi.intentKey !== null || field === undefined) continue;
+    const value = await savedAnswerFor(tx, field, companyId);
+    if (value !== null) saved.set(fi.signature, value);
+  }
+  return { intents, saved };
+}
+
 /** One PrepField per supported form field, with the S3 rule applied to its resolver input. */
 export function prepFields(
   schema: FormSchema,
   intents: readonly FieldIntent[],
   resolver: ReadonlyMap<string, IntentResolverRow>,
+  saved: ReadonlyMap<string, string> = new Map(),
 ): PrepField[] {
   const bySignature = new Map(intents.map((i) => [i.signature, i]));
   return schema.fields.map((field) => {
@@ -146,8 +198,19 @@ export function prepFields(
     const normalizedQuestion = normalizeLabel(shape.questionText);
     const fi = bySignature.get(field.signature);
     const row = fi?.intentKey == null ? undefined : resolver.get(fi.intentKey);
-    if (fi === undefined || row === undefined)
-      return { field: shape, intent: null, resolver: {}, normalizedQuestion };
+    if (fi === undefined || row === undefined) {
+      // S3 form fields get no ask-once key, so their answers are never saved as S2 text.
+      const keyed = field.sensitivity !== 'S3';
+      const answer = keyed && fi?.intentKey == null ? saved.get(field.signature) : undefined;
+      return {
+        field: shape,
+        intent: null,
+        resolver: {},
+        normalizedQuestion,
+        ...(keyed ? { asked: askedFieldOf(schema, field) } : {}),
+        ...(answer === undefined ? {} : { saved: answer }),
+      };
+    }
     // An intent missing from the taxonomy is asked every time (fail closed).
     const reuse = intentByKey(row.info.key)?.reuse ?? 'per_company';
     const { info, ...refs } = row;

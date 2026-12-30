@@ -1,6 +1,7 @@
 /** T-902: the app-link association routes, the callback page and the sign-in callback route. */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { APP_LINK_EXCLUDES, APP_LINK_PATHS } from '@autopilot/app-client/app-links';
 
 const mocks = vi.hoisted(() => ({ completeSignIn: vi.fn() }));
 vi.mock('../../lib/auth-flow.js', () => ({ completeSignIn: mocks.completeSignIn }));
@@ -39,6 +40,8 @@ describe('T-902 association routes', () => {
     expect(ios.applinks.details[0]?.components).toEqual([
       { '/': '/m/callback', comment: 'Return to the app after a hand-off' },
       { '/': '/m/gmail-return', comment: 'Return to the app after a hand-off' },
+      ...APP_LINK_EXCLUDES.map((p) => ({ '/': p, exclude: true, comment: 'Stays in the browser' })),
+      ...APP_LINK_PATHS.map((p) => ({ '/': p, comment: 'Opens the same screen in the app' })),
     ]);
     const android = (await assetlinks.GET().json()) as {
       target: { sha256_cert_fingerprints: string[] };

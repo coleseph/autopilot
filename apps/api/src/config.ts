@@ -181,6 +181,12 @@ export const BootSchema = ConfigSchema.extend({
   // Stripe group (T-508).
   STRIPE_SECRET_KEY: optional(z.string().regex(/^(rk|sk)_(test|live)_[A-Za-z0-9]{16,}$/)),
   STRIPE_WEBHOOK_SECRETS: optional(WebhookSecrets),
+  /**
+   * T-933: the Stripe Customer Portal configuration the app uses (payment methods, invoices and cancel on,
+   * plan switching off, so the portal sells nothing). Not a secret. Unset: the app's portal answers 503
+   * rather than fall back to the web configuration.
+   */
+  STRIPE_PORTAL_CONFIG_MOBILE: optional(z.string().regex(/^bpc_[A-Za-z0-9]{8,}$/)),
 
   /** Platform contact keys K_contact (T-604). Dev/test without it: an ephemeral key. */
   CONTACT_KEYS: optional(ContactKeys),

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { setup } from '../testing/section-setup.js';
-import { loadNotificationSettings, savePrefs, subscribePush, unsubscribePush } from './index.js';
+import {
+  loadNotificationSettings,
+  registerNativePush,
+  removeNativePush,
+  savePrefs,
+  subscribePush,
+  unsubscribePush,
+} from './index.js';
 
 /** An all-zero key of n bytes in base64url, built at run time so no key-shaped literal sits in the source. */
 const b64url = (n: number): string => 'A'.repeat(Math.ceil((n * 8) / 6));
@@ -39,6 +46,21 @@ describe('Notification settings through a Call (T-905)', () => {
       'PUT /v1/notifications/prefs',
       'POST /v1/notifications/push',
       'POST /v1/notifications/push/remove',
+    ]);
+  });
+});
+
+describe('Native push registration through a Call (T-935)', () => {
+  it('T-935 part 2: registers this phone token and removes it again', async () => {
+    const { api, call } = setup();
+    const token = 'ab'.repeat(32);
+    expect(await registerNativePush(call, { provider: 'apns', token, apnsEnv: 'sandbox' })).toEqual(
+      { ok: true, value: true },
+    );
+    expect(await removeNativePush(call)).toEqual({ ok: true, value: true });
+    expect(api.seen).toEqual([
+      'PUT /v1/notifications/push/native',
+      'DELETE /v1/notifications/push/native',
     ]);
   });
 });

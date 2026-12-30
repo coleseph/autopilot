@@ -85,6 +85,7 @@ import { createNotifyService } from './notify/service.js';
 import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createAiConsentService } from './ai-consent/service.js';
+import { createSendApprovalService } from './send-approval/service.js';
 import { createCatalogService } from './catalog/service.js';
 import { createPrivacyService } from './privacy/service.js';
 import { createSessionRevoker } from './privacy/session-revoker.js';
@@ -390,6 +391,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     profiles: createProfilesService({ emailReuse }),
     preferences: createPreferencesService(),
     aiConsent,
+    sendApproval: createSendApprovalService(),
     catalog: createCatalogService(),
     support: createSupportService(),
     notifications: createNotificationsService({

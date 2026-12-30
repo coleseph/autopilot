@@ -172,6 +172,7 @@ async function gateSection(): Promise<string[]> {
       info: (event, fields) => lines.push(`info ${event} ${j(fields)}`),
     };
     const gate = createSubmitGate({
+      approvalCheck: () => Promise.resolve({ covered: true }),
       deployment,
       logger,
       laneRecheck: () =>

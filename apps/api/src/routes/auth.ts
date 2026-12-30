@@ -268,11 +268,19 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         t !== undefined && Math.floor(s().now() / 1000) - t <= STEP_UP_MAX_AGE_S;
       // AI consent (T-924 D6): one indexed read of the user's own row, in its own short transaction
       // (the route is externalIo, so no request transaction is open and nothing nests).
-      const consent =
+      const [consent, sending] =
         p === null
-          ? { ask: true, answer: null, version: AI_CONSENT_VERSION, allowed: false }
-          : await app.autopilot.db.withUserTx(p.userId, (tx) =>
-              app.autopilot.aiConsent.status(tx, p.userId),
+          ? [
+              { ask: true, answer: null, version: AI_CONSENT_VERSION, allowed: false },
+              { ask: true, status: 'none' as const },
+            ]
+          : await app.autopilot.db.withUserTx(
+              p.userId,
+              async (tx) =>
+                [
+                  await app.autopilot.aiConsent.status(tx, p.userId),
+                  await app.autopilot.sendApproval.status(tx, p.userId),
+                ] as const,
             );
       return {
         userId: p?.userId ?? '',
@@ -282,6 +290,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         ...(p?.displayName === undefined ? {} : { displayName: p.displayName }),
         aiConsent: { ask: consent.ask, answer: consent.answer, version: consent.version },
         aiAllowed: consent.allowed,
+        sendApproval: sending,
       };
     },
   });

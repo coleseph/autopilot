@@ -2,6 +2,8 @@
 
 Autopilot should feel like a personal digital recruiter: it hunts, prepares, applies where it safely can, tells you what needs you, and coaches you once you're interviewing.
 
+The ten kinds of people we design for, their stories and where their journeys break today are in [doc 19](./19_AUDIT_3_FINDINGS.md) sections 4 to 6; T-853 changes the order of section 1 below, and T-859 moves the personas here with a journey test for each.
+
 ## 1. First-login journey (resumable; progress saved after every step)
 
 1. **Pick your titles.** Search-as-you-type over the title catalog (O*NET + modern overlay), grouped by title family, with "people with this title also target" suggestions. Multi-select. Choose seniority per title (Intern → Principal / Director+), IC vs manager track.

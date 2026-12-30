@@ -32,7 +32,9 @@ export interface SubmitResult {
 /**
  * Single place where a posted form becomes a recorded Submission. Order mirrors the real sites:
  * field validation first, then the challenge gate. The fixture never accepts a challenge answer, so
- * challenge variants can only ever end in `blocked_challenge`.
+ * challenge variants can only ever end in `blocked_challenge`. The one exception is
+ * `captcha-passive`: like a real invisible check that scored the visit well, it never asks
+ * anything and the post goes through (T-954).
  */
 export function processSubmission(ctx: SubmitContext): SubmitResult {
   const values: Record<string, FieldValue> = {};
@@ -56,7 +58,7 @@ export function processSubmission(ctx: SubmitContext): SubmitResult {
   const outcome: Outcome =
     Object.keys(errors).length > 0
       ? 'rejected_validation'
-      : ctx.challenge === 'none'
+      : ctx.challenge === 'none' || ctx.challenge === 'captcha-passive'
         ? 'accepted'
         : 'blocked_challenge';
   const named: Errors = {};

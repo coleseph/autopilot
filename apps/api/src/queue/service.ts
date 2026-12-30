@@ -27,7 +27,7 @@ import {
 } from '@autopilot/core';
 import {
   applicationForMatch,
-  hasApplicationForJob,
+  hasApplicationForRole,
   loadEntitlements,
   loadProfileSettings,
   loadQueueCandidates,
@@ -152,8 +152,8 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
       // classifies again with the form, and SubmitGate again at submit time.
       // Never trust a stored Auto here: only the draft stage and SubmitGate may grant it.
       const lane = match.lane === 'auto' ? 'one_tap' : (match.lane ?? 'manual');
-      // One application per posting across profiles; checked under the cap lock.
-      if (await hasApplicationForJob(t, userId, match.jobId))
+      // One application per role (every copy of a posting) across profiles; checked under the cap lock.
+      if (await hasApplicationForRole(t, userId, match.jobId))
         throw new AppError('conflict', 'You already have an application for this job');
 
       await assertCompanyCooldown(
