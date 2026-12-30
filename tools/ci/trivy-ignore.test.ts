@@ -22,8 +22,9 @@ const entries = text
 
 describe('.trivyignore.yaml', () => {
   it('lists findings, and each one has a purl, a statement and an expiry', () => {
-    expect(text).toMatch(/^vulnerabilities:$/mu);
-    expect(entries.length).toBeGreaterThan(0);
+    // An empty list is written `[]`, so a list that lost its entries to a typo does not pass.
+    expect(text).toMatch(/^vulnerabilities:( \[\]$|\n {2}- id: )/mu);
+    expect(entries.length === 0).toBe(/^vulnerabilities: \[\]$/mu.test(text));
     for (const { id, block } of entries) {
       expect(id, 'entry id').toMatch(/^CVE-\d{4}-\d{4,}$/u);
       expect(block, `${id} purls`).toMatch(/^ {4}purls:\n {6}- pkg:deb\/debian\/[a-z0-9.+-]+$/mu);
