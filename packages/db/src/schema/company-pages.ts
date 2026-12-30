@@ -1,6 +1,6 @@
 /** Domain: discovery (doc 04 section 3), user-added careers pages (T-951). Classes from docs/security/register/classification.py. */
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { TZ, pk, timestamps } from './columns.js';
 import { companyBoards } from './discovery.js';
 import { users } from './identity.js';
@@ -57,6 +57,7 @@ export const companyPageRequests = pgTable(
 export const userBoards = pgTable(
   'user_boards',
   {
+    id: pk(), // S1
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }), // S1
@@ -66,7 +67,7 @@ export const userBoards = pgTable(
     createdAt: timestamp('created_at', TZ).notNull().defaultNow(), // S1
   },
   (t) => [
-    primaryKey({ columns: [t.userId, t.boardId] }),
+    unique('user_boards_user_id_board_id_key').on(t.userId, t.boardId),
     index('user_boards_board_idx').on(t.boardId),
   ],
 );

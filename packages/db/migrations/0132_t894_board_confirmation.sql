@@ -14,10 +14,11 @@ COMMENT ON COLUMN "company_boards"."confirmed_via" IS 'class=S0 flags=';--> stat
 COMMENT ON COLUMN "company_boards"."confirm_checked_at" IS 'class=S0 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "company_boards"."confirm_blocked_at" IS 'class=S0 flags=';--> statement-breakpoint
 CREATE TABLE "user_boards" (
+	"id" uuid PRIMARY KEY DEFAULT uuid_generate_v7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"board_id" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "user_boards_user_id_board_id_pk" PRIMARY KEY("user_id","board_id")
+	CONSTRAINT "user_boards_user_id_board_id_key" UNIQUE("user_id","board_id")
 );
 --> statement-breakpoint
 ALTER TABLE "user_boards" ADD CONSTRAINT "user_boards_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -34,6 +35,7 @@ CREATE POLICY "user_boards_discovery_insert" ON "user_boards" FOR INSERT TO auto
 GRANT SELECT ON "user_boards" TO autopilot_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON "user_boards" TO autopilot_worker;--> statement-breakpoint
 COMMENT ON TABLE "user_boards" IS 'owner=user item=T-894';--> statement-breakpoint
+COMMENT ON COLUMN "user_boards"."id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "user_boards"."user_id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "user_boards"."board_id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "user_boards"."created_at" IS 'class=S1 flags=';
