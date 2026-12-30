@@ -1,0 +1,3 @@
+# Job search read model (T-961 D4)
+table("job_search", "Discovery", "global", "T-961", "rebuilt from jobs; deleted when the role closes", [("role_id", "S0"), ("primary_job_id", "S0"), ("company_id", "S0"), ("doc", "S0", "U"), ("title_id", "S0"), ("seniority", "S0"), ("remote_type", "S0"), ("remote_countries", "S0"), ("pay_min_annual", "S0"), ("pay_max_annual", "S0"), ("pay_currency", "S0"), ("place_ids", "S0"), ("countries", "S0"), ("source_tiers", "S0"), ("source_keys", "S0"), ("first_listed_at", "S0"), ("last_seen_at", "S0"), ("sponsorship", "S0"), ("ghost_score", "S0"), ("content_hash", "S0"), ("refreshed_at", "S0"), ("indexed_seq", "S0")],
+    note="One row per open role: a read model of public posting text and facts (T-961 D4).")

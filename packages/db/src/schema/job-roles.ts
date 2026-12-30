@@ -2,9 +2,14 @@
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
+  customType,
+  doublePrecision,
   index,
+  integer,
+  pgSequence,
   pgTable,
   text,
   timestamp,
@@ -58,5 +63,66 @@ export const jobRoleEvents = pgTable(
       'job_role_events_kind_ck',
       sql`${t.kind} in ('created', 'merged', 'split', 'primary_changed', 'closed', 'reopened')`,
     ),
+  ],
+);
+
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
+export const jobSearchSeq = pgSequence('job_search_seq');
+
+const emptyUuids = sql`'{}'`;
+
+/** job_search (global, T-961 D4). One row per open role: a read model, rebuilt from jobs. */
+export const jobSearch = pgTable(
+  'job_search',
+  {
+    roleId: uuid('role_id')
+      .primaryKey()
+      .references((): AnyPgColumn => jobRoles.id, { onDelete: 'cascade' }), // S0
+    primaryJobId: uuid('primary_job_id')
+      .notNull()
+      .references((): AnyPgColumn => jobs.id, { onDelete: 'cascade' }), // S0
+    companyId: uuid('company_id'), // S0
+    doc: tsvector('doc').notNull(), // S0 U
+    titleId: uuid('title_id'), // S0
+    seniority: text('seniority'), // S0
+    remoteType: text('remote_type'), // S0
+    remoteCountries: text('remote_countries').array().default(emptyUuids).notNull(), // S0
+    payMinAnnual: integer('pay_min_annual'), // S0
+    payMaxAnnual: integer('pay_max_annual'), // S0
+    payCurrency: text('pay_currency'), // S0
+    placeIds: uuid('place_ids').array().default(emptyUuids).notNull(), // S0
+    countries: text('countries').array().default(emptyUuids).notNull(), // S0
+    sourceTiers: text('source_tiers').array().default(emptyUuids).notNull(), // S0
+    sourceKeys: text('source_keys').array().default(emptyUuids).notNull(), // S0
+    firstListedAt: timestamp('first_listed_at', TZ).notNull(), // S0
+    lastSeenAt: timestamp('last_seen_at', TZ), // S0
+    sponsorship: text('sponsorship').notNull(), // S0
+    ghostScore: doublePrecision('ghost_score'), // S0
+    contentHash: text('content_hash').notNull(), // S0
+    refreshedAt: timestamp('refreshed_at', TZ).defaultNow().notNull(), // S0
+    indexedSeq: bigint('indexed_seq', { mode: 'number' })
+      .default(sql`nextval('job_search_seq')`)
+      .notNull(), // S0
+  },
+  (t) => [
+    check(
+      'job_search_remote_type_ck',
+      sql`${t.remoteType} is null or ${t.remoteType} in ('onsite', 'hybrid', 'remote')`,
+    ),
+    check(
+      'job_search_sponsorship_ck',
+      sql`${t.sponsorship} in ('stated_yes', 'stated_no', 'unknown')`,
+    ),
+    index('job_search_doc_idx').using('gin', t.doc),
+    index('job_search_place_ids_idx').using('gin', t.placeIds),
+    index('job_search_source_tiers_idx').using('gin', t.sourceTiers),
+    index('job_search_countries_idx').using('gin', t.countries),
+    index('job_search_listed_idx').on(t.firstListedAt.desc(), t.roleId),
+    index('job_search_pay_idx').on(t.payMinAnnual),
+    index('job_search_seniority_idx').on(t.seniority),
+    index('job_search_company_idx').on(t.companyId),
+    index('job_search_title_idx').on(t.titleId),
+    index('job_search_primary_job_idx').on(t.primaryJobId),
   ],
 );

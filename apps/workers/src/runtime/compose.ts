@@ -33,7 +33,12 @@ import {
   type ReviewBroker,
   type ScheduleSummary,
 } from '../breakglass/index.js';
-import { runDedupePass, runRoleBackfill, runScamPass } from '../dedupe/index.js';
+import {
+  runDedupePass,
+  runRoleBackfill,
+  runScamPass,
+  runSearchReconcile,
+} from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
 import { runAuditExport, runAuditExportReconcile, type AuditExportDeps } from '../audit/export.js';
 import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
@@ -218,6 +223,8 @@ export interface WorkerWiring {
   readonly embed?: EmbedDeps;
   /** Dedupe and freshness pass (T-307); database only. */
   readonly dedupe?: boolean;
+  /** T-961: called with the number of search rows the reconcile job had to repair. */
+  readonly onSearchReconciled?: (fixed: number) => void;
   /**
    * Match fan-out (T-705): enqueues match runs for edited profiles and new jobs. Only with the
    * match workflow in the same role, so the rows it writes have a consumer.
@@ -496,6 +503,12 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'discovery.scam_score': {
             run: async () => {
               await runScamPass(w.data);
+            },
+          },
+          'job_search.reconcile': {
+            run: async () => {
+              const fixed = await runSearchReconcile(w.data);
+              if (fixed > 0) w.onSearchReconciled?.(fixed);
             },
           },
         }

@@ -204,9 +204,14 @@ export const jobs = pgTable(
     roleId: uuid('role_id'), // S0 (FK to job_roles in migration 0109; not declared here, which would make the schema files a cycle)
     /** T-961 D3: where the posting came from. Derived by the workers, never typed in. */
     sourceTier: text('source_tier'), // S0
+    /** T-961 D4: when the posting's text or facts last changed; a crawl touch never moves it. */
+    contentChangedAt: timestamp('content_changed_at', TZ), // S0
     ...timestamps(),
   },
   (t) => [
+    index('jobs_content_changed_idx')
+      .on(t.contentChangedAt)
+      .where(sql`role_id is not null`),
     index('jobs_role_id_idx').on(t.roleId),
     check(
       'jobs_source_tier_ck',

@@ -17,6 +17,7 @@ import {
 import {
   activeDemandTitleIds,
   applyEnrichment,
+  refreshRolesOfJobs,
   claimPendingJobs,
   getEnrichments,
   insertEnrichment,
@@ -451,7 +452,7 @@ async function claimAndEnrich(
     const seniority = norm.seniority ?? modelSeniority;
     const wrote = await sys(data, 'write enrichment', async (tx) => {
       const stored = shared === null ? null : await insertEnrichment(tx, shared);
-      return applyEnrichment(tx, {
+      const applied = await applyEnrichment(tx, {
         jobId: job.id,
         contentHash: job.contentHash,
         titleId: p.title?.titleId ?? null,
@@ -466,6 +467,14 @@ async function claimAndEnrich(
         enrichment: stored,
         route: deps.combinedRoute === true ? COMBINED_ROUTE_NAMES : ROUTE_NAMES,
       });
+      // T-961 D4: new requirements, knockouts or title change what search shows.
+      if (applied)
+        await refreshRolesOfJobs(tx, {
+          jobIds: [job.id],
+          reason: 'enrichment',
+          traceId: currentOrigin().traceId,
+        });
+      return applied;
     });
     if (wrote) {
       totals.enriched += 1;

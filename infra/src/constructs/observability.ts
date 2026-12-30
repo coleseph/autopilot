@@ -306,6 +306,13 @@ export class Observability extends Construct {
       { workersOnly: true, crawl: 'also' },
     );
     filter(
+      'JobSearchReconcileFixed',
+      metricFilterPattern(METRIC_EVENTS.jobSearchReconcileFixed),
+      NS.workers,
+      'JobSearchReconcileFixed',
+      { metricValue: '$.count', workersOnly: true },
+    );
+    filter(
       'CrawlHostBudgetUsed',
       metricFilterPattern(METRIC_EVENTS.crawlHostBudgetUsed),
       NS.workers,
@@ -627,6 +634,22 @@ export class Observability extends Construct {
         threshold: 1,
         description:
           'The route health monitor closed automatic sending on a hiring system (T-959; docs/design/T-959.md D9)',
+      },
+    );
+
+    // T-961 D4: a path that changes what a role shows did not refresh its search row.
+    alarm(
+      'job-search-reconcile-fixed',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'JobSearchReconcileFixed',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: 1,
+        description:
+          'The search reconcile job had to repair rows: a writer is missing its refresh (T-961)',
       },
     );
 

@@ -120,6 +120,7 @@ const GENERAL_JOBS = [
   'discovery.embed_jobs',
   'discovery.dedupe',
   'discovery.scam_score',
+  'job_search.reconcile',
   'match.fanout',
   'ops.metrics_snapshot',
   'send.route_health',
