@@ -51,6 +51,16 @@ describe('Play rollout steps (T-939, AC 2)', () => {
     expect(nextRelease('resume', '7', at('halted', 0.2))).toEqual(at('inProgress', 0.2));
   });
 
+  it('never silently replaces another version that is still rolling out', () => {
+    expect(() => nextRelease('start', '8', at('inProgress', 0.2))).toThrow(
+      /version code 7 is still rolling out; complete or halt it first/u,
+    );
+    // A halted release is replaced by its fix (runbook: halt, then fix forward), as is a finished one.
+    const fresh = { versionCodes: ['8'], status: 'inProgress', userFraction: 0.01 };
+    expect(nextRelease('start', '8', at('halted', 0.2))).toEqual(fresh);
+    expect(nextRelease('start', '8', at('completed'))).toEqual(fresh);
+  });
+
   it('refuses steps that do not follow from the current state', () => {
     expect(() => nextRelease('start', '7', at('inProgress', 0.01))).toThrow(
       /already in production/u,
