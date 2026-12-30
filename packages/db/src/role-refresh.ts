@@ -16,6 +16,7 @@ import {
   type AuthorityTier,
   type RoleEvent,
 } from './role-state.js';
+import { lastSeenJ } from './last-seen.js';
 import type { Tx } from './tx.js';
 
 export interface RefreshInput {
@@ -145,7 +146,7 @@ async function tieredCopies(
   roleIds: readonly string[],
 ): Promise<Map<string, { row: CopyRow; tier: AuthorityTier }[]>> {
   const rows = await tx.execute<CopyRow>(sql`
-    SELECT j.id, j.role_id, j.source_tier, j.closed_at, j.last_seen_at, app_crawl_lane(b.ats) AS lane,
+    SELECT j.id, j.role_id, j.source_tier, j.closed_at, ${lastSeenJ} AS last_seen_at, app_crawl_lane(b.ats) AS lane,
            b.company_id AS board_company_id, j.company_id
       FROM jobs j LEFT JOIN company_boards b ON b.id = j.board_id
      WHERE j.role_id = ANY(${idArray(roleIds)}) ORDER BY j.id`);

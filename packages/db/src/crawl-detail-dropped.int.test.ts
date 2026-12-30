@@ -132,7 +132,11 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 details dropped unread (real 
               first_missing_at = now() - interval '7 hours'
         WHERE external_id IN ('job-1', 'job-2')`,
     );
-    const r = await sys((tx) => reconcileBoardListing(tx, boardId));
+    const r = await sys((tx) =>
+      reconcileBoardListing(tx, boardId, [
+        { sourceId, externalIds: all.slice(2).map((n) => `job-${String(n)}`) },
+      ]),
+    );
     expect(r.closedJobIds).toHaveLength(2);
     expect(await queued()).toBe(0);
     // Job 1 waited for its detail: the next listing must queue it again. Job 2 had none waiting.

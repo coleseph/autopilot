@@ -7,6 +7,7 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("last_checked_at", "S0"), ("etag", "S0"), ("failure_count", "S0"), ("retired_at", "S0"),
     ("discovered_via", "S0"),
     ("listing_held_at", "S0", "", "set when a listing would have closed over half the board's jobs"),
+    ("listed_at", "S0", "", "the last complete listing; the last-seen time of every open job on it (T-826)"),
     ("refresh_interval_s", "S0", "", "adaptive cadence, 1 h to 24 h (T-714)"), ("due_at", "S0"),
     ("listing_hash", "S0", "", "hash of the last listing (T-714)"), ("last_changed_at", "S0"),
     ("last_modified", "S0", "", "HTTP Last-Modified for If-Modified-Since"),
