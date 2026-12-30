@@ -20,9 +20,9 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
 | W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
 | W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 9 / 13 |
-| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 46 | 13 | 4 | 29 | 5 / 32 / 9 / 0 | 5 / 30 |
+| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 48 | 13 | 4 | 31 | 7 / 32 / 9 / 0 | 5 / 32 |
 | W12 — Landing page chat: matches before an account | 12 | 3 | 5 | 4 | 1 / 7 / 4 / 0 | 5 / 5 |
-| **Total** | **215** | **54** | **53** | **108** | 24 / 131 / 57 / 3 | 58 / 104 |
+| **Total** | **217** | **54** | **53** | **110** | 26 / 131 / 57 / 3 | 58 / 106 |
 
 ## Wave gates
 
@@ -2284,6 +2284,30 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Files likely affected:** `tools/ops/**`, `docs/runbooks/job-database.md`, `package.json`
 - **Why this model:** Joins tools that exist; Opus reviews the stages because it is first contact with real hosts at volume.
 - **Unblocks:** T-874
+
+### T-989 — Job titles load by themselves on a new site
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** S · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/runtime`
+- **Delivers:** Closes F-160. The job title list is written only by `pnpm --filter @autopilot/db seed:titles`, run by hand against the database (packages/db/src/seed/titles/cli.ts). No scheduled job, migration or runbook step runs it, so on a fresh site the title search in the first steps finds nothing and a new person cannot say what work they want. Add a scheduled job `titles.seed_catalog` in the general service that loads the curated list through `importTitleCatalog(pool, [])`, in the same way as `intents.seed_catalog` (apps/workers/src/intents/seed.ts). It does nothing when the list is current. The full O*NET import stays an operator command, and the job must not remove titles that command loaded. Add both to the deploy runbook.
+- **Acceptance criteria:** (1) On an empty database one run of the job makes the search for 'staff ml eng' return Staff Machine Learning Engineer first (2) A second run, or two at once, changes no row and leaves imported O*NET titles in place (3) The general service runs the job and the job coverage check knows it (4) The runbook says how to load the full O*NET list and how to tell that the curated list is there
+- **Tests:** Integration test on an empty database, run twice and in parallel | General job list tests
+- **Files likely affected:** `apps/workers/src/titles/*`, `apps/workers/src/runtime/*`, `apps/workers/src/workflows/job-coverage.ts`, `packages/db/src/seed/titles/*`, `docs/runbooks/deploy.md`
+- **Why this model:** Copies a pattern that is already in the repo; Opus reviews because a job writes shared data.
+
+### T-990 — Check our form reader against real forms, without sending anything
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** S · **Priority:** HIGH · **Lane:** A (Apply engine)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `tools/form-census`
+- **Delivers:** Closes F-161. The form reader has only met saved pages that we wrote. Launch condition CO-6 asks for a read-only check against real public pages, and nothing does it and no item owns it. The first real application would be the first time the reader meets a real form. Extend the T-958 census tool, which can only open and close a page, with a reader mode: for a sample of open Greenhouse, Lever and Ashby postings it reads the form with the same schema code the extension and runner use, compares it with the questions the public posting data lists where the system offers them, and reports per system how many forms were read whole, which required questions were missed and which field kinds were unknown. It keeps the census rules: no typing, uploading, clicking or sending, blocked non-GET requests, the crawl budget, robots.txt and a fresh profile. An operator starts the live run with the flag; no test, runner or schedule may.
+- **Acceptance criteria:** (1) The reader mode uses only the read-only driver, and a test proves that it cannot type, upload, click or send (2) On fixtures with a missing required question and an unknown field kind, the report names both (3) The report holds counts, field kinds and question labels, never an answer or a person's data (4) A live run is refused without the operator flag, and the runbook gives the command, the sample size and the result that closes CO-6
+- **Tests:** Fixture run per system with a whole form, a missed question and an unknown kind | Refusal without the flag
+- **Files likely affected:** `tools/form-census/**`, `docs/runbooks/zero-click-pilot.md`, `docs/security/register/launch_gate.py`
+- **Why this model:** Extends a small tool; Opus reviews because the live run opens employers' pages.
 
 ### T-835 — Design: events for students, schools and employers
 

@@ -1,0 +1,79 @@
+# Discovery (public, integrity matters)
+table("companies", "Discovery", "global", "T-304", "kept; retired flag", G(
+    ("name", "S0"), ("normalized_name", "S0"), ("domain", "S0"), ("size_band", "S0"), ("industry", "S0"),
+    ("added_by_user_id", "S1", "", "never exposed to other users or in public APIs")))
+table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
+    ("company_id", "S0"), ("ats", "S0"), ("slug", "S0"), ("url", "S0"), ("health", "S0"),
+    ("last_checked_at", "S0"), ("etag", "S0"), ("failure_count", "S0"), ("retired_at", "S0"),
+    ("discovered_via", "S0"),
+    ("listing_held_at", "S0", "", "set when a listing would have closed over half the board's jobs"),
+    ("refresh_interval_s", "S0", "", "adaptive cadence, 1 h to 24 h (T-714)"), ("due_at", "S0"),
+    ("listing_hash", "S0", "", "hash of the last listing (T-714)"), ("last_changed_at", "S0"),
+    ("last_modified", "S0", "", "HTTP Last-Modified for If-Modified-Since"),
+    ("detail_refreshed_at", "S0"), ("detail_sweep_seq", "S0"),
+    ("crawl_lane", "S0", "", "ats_feed, company_site, job_board or source_finding (T-950)"),
+    ("host_key", "S0", "", "the host the board is fetched from, for the shared budget (T-950)"),
+    ("lease_seq", "S0", "", "numbered lease: a write with an older number is refused (T-950)"),
+    ("leased_by", "S0", "", "worker id holding the lease"), ("lease_until", "S0"),
+    ("paused_until", "S0", "", "a bot check or robots.txt refusal pauses the board until this time (T-950)"),
+    ("paused_reason", "S0", "", "robots_disallowed, bot_check or terms_withdrawn"),
+    ("pause_count", "S0", "", "consecutive pauses; doubles the next pause, zero after a clean review")))
+table("crawl_host_holds", "Discovery", "global", "T-950", "overwritten; an expired row is ignored", [
+    ("host_key", "S0", "", "the host claims must skip"), ("until", "S0"),
+    ("reason", "S0", "", "budget_paused, hourly_cap, robots_disallowed or bot_check"),
+    ("set_by", "S0", "", "worker id"), ("set_at", "S0")],
+    note="Steers claims only; the shared host budget in Valkey stays the authority for rates.")
+table("crawl_board_events", "Discovery", "global", "T-950", "1 year", [
+    ("id", "S0", "", "uuid v7"), ("board_id", "S0"), ("kind", "S0", "", "paused or resumed"),
+    ("reason", "S0"), ("pause_count", "S0"), ("paused_until", "S0"), ("lease_seq", "S0"),
+    ("trace_id", "S0"), ("created_at", "S0")],
+    note="Append-only (no UPDATE, DELETE or TRUNCATE). Holds no user data.")
+table("job_sources", "Discovery", "global", "T-301", "kept", G(
+    ("key", "S0"), ("name", "S0"), ("terms_flags", "S0", "", "attribution, call limits, commercial use"),
+    ("licence_note", "S0"), ("enabled", "S0")))
+table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for analytics", G(
+    ("source_id", "S0"), ("company_id", "S0"), ("board_id", "S0"), ("external_id", "S0"),
+    ("canonical_url", "S0", "U"), ("title", "S0", "U"), ("title_id", "S0"), ("seniority", "S0"),
+    ("location", "S0", "U"), ("remote_type", "S0"), ("comp_min", "S0"), ("comp_max", "S0"),
+    ("comp_currency", "S0"), ("description_text", "S0", "U", "prompt-injection carrier"),
+    ("posted_at", "S0"), ("first_seen_at", "S0"), ("last_seen_at", "S0"), ("closed_at", "S0"),
+    ("missing_count", "S0", "", "consecutive complete listings without the job"), ("first_missing_at", "S0"),
+    ("content_hash", "S0"), ("version", "S0"), ("terms_flags", "S0"), ("ghost_score", "S0"),
+    ("dedupe_fingerprint", "S0"), ("form_schema_id", "S0"),
+    ("normalized_title", "S0", "U", "derived from the posting title"), ("title_match_score", "S0"),
+    ("seniority_source", "S0"), ("comp_period", "S0"), ("comp_source", "S0"),
+    ("description_hash", "S0"), ("enrich_status", "S0"), ("enrich_attempts", "S0"),
+    ("enriched_hash", "S0"), ("enriched_at", "S0"), ("enrich_claimed_at", "S0"), ("enrich_level", "S0"), ("enrich_batch_id", "S0"),
+    ("duplicate_of", "S0", "", "canonical job this posting repeats (T-307)"), ("repost_count", "S0"),
+    ("role_id", "S0", "", "the role (copy group) this posting belongs to (T-961)"),
+    ("source_tier", "S0", "", "employer_posted, employer_claimed, company_site or job_board; derived, never typed in (T-961)"),
+    ("ghost_reasons", "S0", "", "named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts"),
+    ("listing_hash", "S0", "", "hash of the list entry behind the stored detail (T-714)"),
+    ("scam_scored_hash", "S0", "", "content hash the scam score was last computed for (CO-16 part 2)")))
+table("job_locations", "Discovery", "global", "T-306", "with the job", G(
+    ("job_id", "S0"), ("raw", "S0", "U"), ("city", "S0"), ("region", "S0"), ("country", "S0"),
+    ("geo_place_id", "S0"), ("lat", "S0"), ("lon", "S0"), ("kind", "S0")))
+table("geo_places", "Discovery", "global", "T-306", "versioned; GeoNames cities15000 (CC BY 4.0)", G(
+    ("name", "S0"), ("ascii_name", "S0"), ("region", "S0"), ("country", "S0"), ("lat", "S0"),
+    ("lon", "S0"), ("population", "S0"), ("alt_names", "S0")))
+table("job_enrichments", "Discovery", "global", "T-306",
+      "unreferenced rows deleted after 90 days (T-307 sweep)", G(
+    ("content_hash", "S0"), ("enrichment_version", "S0"),
+    ("requirements", "S0", "U", "model output derived from untrusted posting text"),
+    ("knockouts", "S0", "U", "model output derived from untrusted posting text"),
+    ("model_seniority", "S0"), ("prompt_versions", "S0"), ("cost_usd_micros", "S0")))
+table("job_raw", "Discovery", "global", "T-301", "90 days", G(
+    ("job_id", "S0"), ("payload_sha256", "S0"), ("object_key", "S0", "PU"), ("fetched_at", "S0"),
+    ("http_status", "S0"), ("etag", "S0")))
+table("job_requirements", "Discovery", "global", "T-306", "with the job", G(
+    ("job_id", "S0"), ("kind", "S0"), ("text", "S0", "U"), ("importance", "S0"), ("route", "S0"),
+    ("prompt_version", "S0"), ("required", "S0"), ("years", "S0"), ("content_hash", "S0")))
+table("job_knockouts", "Discovery", "global", "T-306", "with the job", G(
+    ("job_id", "S0"), ("kind", "S0", "", "citizenship | clearance | licence | on_site | no_sponsorship | other"),
+    ("text", "S0", "U"), ("confidence", "S0"), ("quote_start", "S0"), ("quote_end", "S0"),
+    ("detail", "S0", "U"), ("content_hash", "S0")))
+table("job_embeddings", "Discovery", "global", "T-308", "with the job", G(
+    ("job_id", "S0"), ("model", "S0"), ("vector", "S0"), ("content_hash", "S0")))
+table("saved_links", "Discovery", "user", "T-408", KEEP, U(
+    ("url", "S1", "UF", "saved from any site; resolved without fetching LinkedIn (D-11)"),
+    ("title", "S1", "UF"), ("resolved_job_id", "S0"), ("resolution_status", "S1")))

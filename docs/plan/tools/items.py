@@ -1236,6 +1236,21 @@ item(id="T-834", wave=11, lane="D", model="S", review=True, size="M", pri="HIGH"
  tests=["Bootstrap test on the simulated internet","Kill and resume at each stage"],
  files=["tools/ops/**","docs/runbooks/job-database.md","package.json"],
  why="Joins tools that exist; Opus reviews the stages because it is first contact with real hosts at volume.")
+# --- Product specialist, run of 2026-12-30 (what stops the first real application)
+item(id="T-989", wave=11, lane="D", model="S", review=True, size="S", pri="HIGH", deps=[], dec=[], hot="apps/workers/runtime",
+ title="Job titles load by themselves on a new site",
+ delivers="Closes F-160. The job title list is written only by `pnpm --filter @autopilot/db seed:titles`, run by hand against the database (packages/db/src/seed/titles/cli.ts). No scheduled job, migration or runbook step runs it, so on a fresh site the title search in the first steps finds nothing and a new person cannot say what work they want. Add a scheduled job `titles.seed_catalog` in the general service that loads the curated list through `importTitleCatalog(pool, [])`, in the same way as `intents.seed_catalog` (apps/workers/src/intents/seed.ts). It does nothing when the list is current. The full O*NET import stays an operator command, and the job must not remove titles that command loaded. Add both to the deploy runbook.",
+ acc=["On an empty database one run of the job makes the search for 'staff ml eng' return Staff Machine Learning Engineer first","A second run, or two at once, changes no row and leaves imported O*NET titles in place","The general service runs the job and the job coverage check knows it","The runbook says how to load the full O*NET list and how to tell that the curated list is there"],
+ tests=["Integration test on an empty database, run twice and in parallel","General job list tests"],
+ files=["apps/workers/src/titles/*","apps/workers/src/runtime/*","apps/workers/src/workflows/job-coverage.ts","packages/db/src/seed/titles/*","docs/runbooks/deploy.md"],
+ why="Copies a pattern that is already in the repo; Opus reviews because a job writes shared data.")
+item(id="T-990", wave=11, lane="A", model="S", review=True, size="S", pri="HIGH", deps=[], dec=[], hot="tools/form-census",
+ title="Check our form reader against real forms, without sending anything",
+ delivers="Closes F-161. The form reader has only met saved pages that we wrote. Launch condition CO-6 asks for a read-only check against real public pages, and nothing does it and no item owns it. The first real application would be the first time the reader meets a real form. Extend the T-958 census tool, which can only open and close a page, with a reader mode: for a sample of open Greenhouse, Lever and Ashby postings it reads the form with the same schema code the extension and runner use, compares it with the questions the public posting data lists where the system offers them, and reports per system how many forms were read whole, which required questions were missed and which field kinds were unknown. It keeps the census rules: no typing, uploading, clicking or sending, blocked non-GET requests, the crawl budget, robots.txt and a fresh profile. An operator starts the live run with the flag; no test, runner or schedule may.",
+ acc=["The reader mode uses only the read-only driver, and a test proves that it cannot type, upload, click or send","On fixtures with a missing required question and an unknown field kind, the report names both","The report holds counts, field kinds and question labels, never an answer or a person's data","A live run is refused without the operator flag, and the runbook gives the command, the sample size and the result that closes CO-6"],
+ tests=["Fixture run per system with a whole form, a missed question and an unknown kind","Refusal without the flag"],
+ files=["tools/form-census/**","docs/runbooks/zero-click-pilot.md","docs/security/register/launch_gate.py"],
+ why="Extends a small tool; Opus reviews because the live run opens employers' pages.")
 # --- Lane 2: job fairs and networking
 item(id="T-835", wave=11, lane="C", model="O", review=True, size="M", pri="HIGH", deps=[], dec=["D-28","D-29"], hot="docs/design/events",
  title="Design: events for students, schools and employers",
