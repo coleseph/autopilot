@@ -27,14 +27,19 @@ const PERSON =
   /\bsponsor\s+(?:the\s+|a\s+|an\s+)?(?:right\s+|qualified\s+)?(?:person|candidates?)\b/i;
 const NEGATION = /\b(?:no|not|never|neither|nor|cannot|unable|without|unless|except)\b|n['’]t\b/i;
 
-const sentences = (text: string): string[] => text.split(/[.!?;\n•]+(?=\s|$)|\n/u);
+/** A single line break ends a sentence only before a capital letter, a digit or a bullet. */
+const sentences = (text: string): string[] =>
+  text.split(/(?<=[.!?;])\s+|\n(?=\s*(?:[\p{Lu}\d•*-]))|\n\s*\n|•/u);
+/** Words that make an offer uncertain or narrow. */
+const HEDGE = /\b(?:if|whether|only|few|rarely|may|might|limited)\b/i;
 
-/** A sentence offers sponsorship only if it is about visas or people, and negates nothing. */
+/** A sentence offers sponsorship only if it is about visas or people, negates and hedges nothing. */
 function statementOf(sentence: string): SponsorshipStatement {
   const aboutVisas = VISA.test(sentence) || PERSON.test(sentence);
   if (NEGATION.test(sentence)) {
     return aboutVisas && /sponsor/i.test(sentence) ? 'stated_no' : 'unknown';
   }
+  if (/\?\s*$/.test(sentence) || HEDGE.test(sentence)) return 'unknown';
   return aboutVisas && OFFER.some((r) => r.test(sentence)) ? 'stated_yes' : 'unknown';
 }
 

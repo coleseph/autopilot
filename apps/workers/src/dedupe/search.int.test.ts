@@ -3,6 +3,7 @@
  * job leaves it in the same transaction (AC 3), a crawl touch rewrites nothing, and the reconcile
  * job repairs what a writer missed.
  */
+import { normalizeComp } from '@autopilot/core';
 import {
   applyDedupeResult,
   backfillRolesBatch,
@@ -45,6 +46,8 @@ describe.skipIf(DATABASE_URL === undefined)('job search rows (T-961 part 2)', ()
   const tx = <T>(fn: (t: Tx) => Promise<T>) =>
     data.withSystemTx({ scope: 'discovery', reason: 'test', trace: currentOrigin() }, fn);
 
+  /** Pay as enrichment writes it: annual figures, `period` only saying how they were stated. */
+  const comp = normalizeComp(undefined, 'Pay: $50 - $60 per hour');
   const job = async (o: {
     title: string;
     board?: string;
@@ -56,7 +59,7 @@ describe.skipIf(DATABASE_URL === undefined)('job search rows (T-961 part 2)', ()
                          description_text, remote_type, comp_min, comp_max, comp_currency,
                          comp_period, comp_source, first_seen_at, last_seen_at, posted_at,
                          terms_flags, duplicate_of, content_changed_at)
-       VALUES ($1, $2, $3, $4, lower($4), 'Austin, TX', $5, 'onsite', 50, 60, 'USD', 'hour', 'ats',
+       VALUES ($1, $2, $3, $4, lower($4), 'Austin, TX', $5, 'onsite', $8, $9, 'USD', $10, 'ats',
                now() - interval '2 days', now(), now() - interval '2 days', $6::jsonb, $7, now())
        RETURNING id`,
       [
@@ -67,6 +70,9 @@ describe.skipIf(DATABASE_URL === undefined)('job search rows (T-961 part 2)', ()
         o.description ?? 'We build robots. Visa sponsorship available.',
         JSON.stringify(TEST_TERMS_FLAGS),
         o.duplicateOf ?? null,
+        comp?.min,
+        comp?.max,
+        comp?.period,
       ],
     );
   const roleOf = (jobId: string) => id('SELECT role_id AS id FROM jobs WHERE id = $1', [jobId]);

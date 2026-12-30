@@ -12,7 +12,6 @@ import { textArray, uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
 const DESCRIPTION_CHARS = 8_000;
-const PER_YEAR: Readonly<Record<string, number>> = { year: 1, month: 12, hour: 2080 };
 
 interface CopyRow extends Record<string, unknown> {
   id: string;
@@ -40,7 +39,6 @@ interface PrimaryRow extends Record<string, unknown> {
   comp_min: number | null;
   comp_max: number | null;
   comp_currency: string | null;
-  comp_period: string | null;
   comp_source: string | null;
   skills: string[] | null;
   refuses_sponsorship: boolean;
@@ -73,9 +71,6 @@ export interface SearchRow {
 const distinct = (values: readonly (string | null | undefined)[]): string[] =>
   [...new Set(values.filter((v): v is string => typeof v === 'string' && v !== ''))].sort();
 
-const annual = (v: number | null, period: string | null): number | null =>
-  v === null ? null : v * (PER_YEAR[period ?? 'year'] ?? 1);
-
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 
@@ -89,12 +84,15 @@ const latest = (values: readonly (string | null)[]): string | null => {
   return times.length === 0 ? null : new Date(Math.max(...times)).toISOString();
 };
 
-/** Only pay the posting stated (never a model guess) is shown and filtered on. */
+/**
+ * Only pay the posting stated (never a model guess) is shown and filtered on. The stored figures are
+ * already yearly (`normalizeComp`); `comp_period` only says how the posting wrote them.
+ */
 function statedPay(p: PrimaryRow) {
   const stated = p.comp_source === 'ats' || p.comp_source === 'text';
   return {
-    payMin: stated ? annual(p.comp_min, p.comp_period) : null,
-    payMax: stated ? annual(p.comp_max, p.comp_period) : null,
+    payMin: stated ? p.comp_min : null,
+    payMax: stated ? p.comp_max : null,
     payCurrency: stated ? p.comp_currency : null,
   };
 }
@@ -150,7 +148,7 @@ async function loadRow(tx: Tx, roleId: string, primaryJobId: string) {
            (SELECT array_agg(l.country) FROM job_locations l
              WHERE l.job_id = j.id AND l.kind = 'remote') AS remote_countries,
            ${sql.raw(paySql('min', 'j'))} AS comp_min,
-           ${sql.raw(paySql('max', 'j'))} AS comp_max, j.comp_currency, j.comp_period, j.comp_source,
+           ${sql.raw(paySql('max', 'j'))} AS comp_max, j.comp_currency, j.comp_source,
            (SELECT array_agg(r.text ORDER BY r.text) FROM job_requirements r
              WHERE r.job_id = j.id AND r.kind = 'skill') AS skills,
            EXISTS (SELECT 1 FROM job_knockouts k

@@ -42,8 +42,27 @@ describe('T-961 sponsorshipStatement', () => {
     'We will sponsor your conference travel.',
     'We do sponsor local meetups.',
     'Executive sponsorship is provided.',
+    'Is visa sponsorship available? No.',
+    'Do you offer visa sponsorship? Unfortunately, no.',
+    'Visa sponsorship available?\nNo',
+    'We are unable at this time to\noffer visa sponsorship.',
+    'If visa sponsorship is available, we will say so.',
+    'Ask us whether visa sponsorship is available.',
+    'Few roles offer visa sponsorship.',
+    'Our clients rarely offer visa sponsorship.',
+    'Visa sponsorship is offered only to current employees.',
+    'Visa sponsorship may be available.',
+    'Limited visa sponsorship is offered.',
   ])('%s is never read as an offer', (text) => {
     expect(sponsorshipStatement(text, false)).not.toBe('stated_yes');
+  });
+
+  it('keeps an offer that stands on its own line or wraps mid sentence', () => {
+    for (const text of [
+      'About us\nVisa sponsorship available\n- Remote',
+      'We offer visa\nsponsorship.',
+    ])
+      expect(sponsorshipStatement(text, false)).toBe('stated_yes');
   });
 
   it('a refusal wins over an offer, a knockout wins over text, and silence is unknown', () => {
