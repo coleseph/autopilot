@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '91bc05d96584918c3017a49aba49009ddee3bed6c84955aa86caea0430bc194b';
+export const REGISTER_HASH = '386eabe8663f42444dcb8f26c7644f9e380a700180c74b0db0fc705c1297d3b5';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -647,6 +647,15 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'interview_items.thank_you_sent_at': { cls: 'S1', flags: '' },
   'interview_items.updated_at': { cls: 'S1', flags: '' },
   'interview_items.user_id': { cls: 'S1', flags: '' },
+  'invites.cancelled_at': { cls: 'S1', flags: '' },
+  'invites.code_hash': { cls: 'S2', flags: 'H' },
+  'invites.created_at': { cls: 'S1', flags: '' },
+  'invites.created_by': { cls: 'S1', flags: '' },
+  'invites.expires_at': { cls: 'S1', flags: '' },
+  'invites.id': { cls: 'S1', flags: '' },
+  'invites.staff_id': { cls: 'S1', flags: '' },
+  'invites.used_at': { cls: 'S1', flags: '' },
+  'invites.used_by': { cls: 'S1', flags: '' },
   'job_embeddings.content_hash': { cls: 'S0', flags: '' },
   'job_embeddings.created_at': { cls: 'S0', flags: '' },
   'job_embeddings.id': { cls: 'S0', flags: '' },

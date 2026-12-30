@@ -179,6 +179,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'age', column: 'closed_at', duration: { amount: 2, unit: 'years' } },
   },
   {
+    table: 'invites',
+    register: 'kept; deleting either account unlinks the pair',
+    rule: { kind: 'keep', reason: 'a used code stays used; the foreign keys null both accounts' },
+  },
+  {
     table: 'job_roles',
     register: 'kept; a merged role stays and points at its survivor',
     rule: { kind: 'keep', reason: 'global reference data; a merged role keeps old links working' },

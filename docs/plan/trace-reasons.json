@@ -169,5 +169,10 @@
   "T-835 AC 3": {
     "kind": "design-only",
     "reason": "Section 11 gives the build parts of T-976 and T-836 to T-843, and section 12 says nothing is left open; the reviewers check it"
+  },
+  "T-991 AC 5": {
+    "kind": "later-part",
+    "reason": "T-991 builds in three parts; part 2 (two codes for each beta user, in Settings) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
   }
 }

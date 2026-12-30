@@ -3,7 +3,7 @@
  * handlers only carry them between the browser and the API. The WorkOS redirect URI must be this
  * app's `/auth/callback`, so the host-only cookies the API sets land on the web origin.
  */
-import { authCallback, authSignIn, WORKOS_AUTHORIZE_URL } from '@autopilot/contracts';
+import { authCallback, authInvite, authSignIn, WORKOS_AUTHORIZE_URL } from '@autopilot/contracts';
 import { forwardedCookies } from './api-session.js';
 import { signerFor } from './client-assertion.js';
 import { consumePending, PENDING_COOKIE, pendingCookie, resumeLocation } from './mobile-pair.js';
@@ -23,6 +23,7 @@ export const DESTINATIONS = {
   link_pending: '/',
   step_up_complete: '/',
   totp_required: '/?step_up=totp',
+  invite_required: '/login?reason=invite',
 } as const;
 
 /** Redirect with the API's Set-Cookie headers carried over unchanged. */
@@ -91,6 +92,33 @@ export async function startSignIn(request: Request, deps: AuthFlowDeps): Promise
 }
 
 /**
+ * `POST /auth/invite` (T-991): hands the typed code to the API, which keeps only its hash in a
+ * cookie, then starts the sign-in. The code is in the request body, never in an address or a log.
+ */
+export async function enterInvite(request: Request, deps: AuthFlowDeps): Promise<Response> {
+  if (deps.apiOrigin === undefined) return failed(request, 'unavailable');
+  const code = (await request.formData()).get('code');
+  if (typeof code !== 'string' || code.trim() === '' || code.length > 64)
+    return failed(request, 'invite');
+  const doFetch = deps.fetch ?? fetch;
+  try {
+    const res = await doFetch(`${deps.apiOrigin}${authInvite.path}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: forwardedCookies(request.headers.get('cookie') ?? ''),
+        ...signerFor(request.headers)('POST', authInvite.path),
+      },
+      body: JSON.stringify({ code }),
+    });
+    if (!res.ok) return failed(request, 'unavailable');
+    return redirect('/auth/login', request, res.headers.getSetCookie());
+  } catch {
+    return failed(request, 'unavailable');
+  }
+}
+
+/**
  * `GET /auth/callback`: WorkOS sends the browser here with `code` and `state`. They go to the API
  * together with the state cookie; the API's session cookies come back and are set on this origin.
  * No error detail from the API is ever put in the URL.
@@ -124,9 +152,10 @@ export async function completeSignIn(request: Request, deps: AuthFlowDeps): Prom
     if (!res.ok) return failed(request, 'failed', cookies);
     const parsed = authCallback.response.safeParse(await res.json());
     if (!parsed.success) return failed(request, 'failed', cookies);
-    // Back to the hand-off page, unless the account link must be confirmed first.
-    if (handoff !== null && parsed.data.status !== 'link_pending')
-      return redirect(resumeLocation(handoff), request, cookies);
+    // Back to the hand-off page, unless the account link must be confirmed first or there is no
+    // account (T-991).
+    const stays = ['link_pending', 'invite_required'].includes(parsed.data.status);
+    if (handoff !== null && !stays) return redirect(resumeLocation(handoff), request, cookies);
     return redirect(DESTINATIONS[parsed.data.status], request, cookies);
   } catch {
     return failed(request, 'unavailable');

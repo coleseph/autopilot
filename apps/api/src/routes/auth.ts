@@ -33,7 +33,7 @@ import {
 } from '../auth/devices.js';
 import { decideLink } from '../auth/linking.js';
 import { endReplacedHandoffSession } from '../auth/mobile-handoff.js';
-import type { AuthServices } from '../auth/services.js';
+import { InviteRequired, type AuthServices } from '../auth/services.js';
 import {
   mintGrantCookie,
   startChallenge,
@@ -45,6 +45,7 @@ import type { Principal } from '../deps';
 import { requireStepUp } from '../routing/authz';
 import { defineRoute } from '../routing/defineRoute';
 import { registerExtensionRoutes } from './extension-routes.js';
+import { refuseUninvited, registerInviteRoute } from './invite-routes.js';
 import { mobileActor, registerMobileRoutes } from './mobile-routes.js';
 import { registerSessionRoutes } from './session-routes.js';
 
@@ -56,6 +57,8 @@ interface SignInState {
   readonly mf?: true;
   /** A hand-off session this step-up re-auth replaces; revoked once the new one is set (T-902). */
   readonly ms?: string;
+  /** T-991: the keyed hash, as hex, of the invitation entered before this sign-in. */
+  readonly i?: string;
   readonly exp: number;
 }
 
@@ -129,8 +132,13 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       if (ctx.query.stepUp && !ctx.principal) {
         throw new AppError('unauthenticated', 'Authentication required');
       }
+      const invite = verifyPayload<{ h: string; exp: number }>(
+        svc.secrets.contextKey,
+        ctx.cookies[COOKIE.invite],
+      );
       const state: SignInState = {
         n: randomBytes(18).toString('base64url'),
+        ...(invite && invite.exp >= Math.floor(svc.now() / 1000) ? { i: invite.h } : {}),
         ...(ctx.query.stepUp && ctx.principal ? { su: ctx.principal.userId } : {}),
         // Only a hand-off that found no session marks the new one, and a step-up re-auth inside such
         // a session keeps the mark. A session the user already had is never ended (T-901 2.3).
@@ -155,6 +163,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       });
     },
   });
+
+  registerInviteRoute(app, s);
 
   defineRoute(app, authCallback, {
     handler: async (ctx) => {
@@ -202,10 +212,18 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       if (state.su !== undefined && userId !== state.su) return failure('step_up_wrong_user');
       // D3: only the callback that creates the user row is a sign-up; zero known devices is not.
       const signUp = userId === null;
-      userId ??= await svc.identities.createUser({
-        providerUserId: result.user.id,
-        email: result.user.email,
-      });
+      try {
+        userId ??= await svc.identities.createUser({
+          providerUserId: result.user.id,
+          email: result.user.email,
+          inviteHash: state.i === undefined ? undefined : Buffer.from(state.i, 'hex'),
+        });
+      } catch (err) {
+        if (!(err instanceof InviteRequired)) throw err;
+        await refuseUninvited(svc, ctx, result.session.sid);
+        return { status: 'invite_required' as const };
+      }
+      if (signUp) ctx.clearCookie(COOKIE.invite);
       // CO-24: the verified email may have changed at the provider; keep its fingerprint current.
       await svc.emailReuse?.account(userId, result.user.email);
       const sid = result.session.sid;

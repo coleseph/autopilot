@@ -12,12 +12,15 @@ export const SUBKEY_INFO = {
   lockout: 'autopilot/lockout/v1',
   /** `audit_events.ip_hash` (T-103 section 8). */
   auditIp: 'autopilot/audit-ip/v1',
+  /** `invites.code_hash` (T-991). */
+  invite: 'autopilot/invite/v1',
 } as const;
 
 export interface CounterSubkeys {
   readonly device: Buffer;
   readonly lockout: Buffer;
   readonly auditIp: Buffer;
+  readonly invite: Buffer;
 }
 
 /** `HKDF-SHA256(AUTH_COUNTER_KEY, salt = empty, info = label)`, 32 bytes each. */
@@ -25,10 +28,18 @@ export function deriveSubkey(counterKey: string, info: string): Buffer {
   return Buffer.from(hkdfSync('sha256', counterKey, Buffer.alloc(0), info, 32));
 }
 
+/** The subkeys that are part of the auth module's secrets, under their names there. */
+export const authSecretKeys = (k: CounterSubkeys) => ({
+  lockoutKey: k.lockout,
+  deviceKey: k.device,
+  inviteKey: k.invite,
+});
+
 export function deriveCounterSubkeys(counterKey: string): CounterSubkeys {
   return {
     device: deriveSubkey(counterKey, SUBKEY_INFO.device),
     lockout: deriveSubkey(counterKey, SUBKEY_INFO.lockout),
     auditIp: deriveSubkey(counterKey, SUBKEY_INFO.auditIp),
+    invite: deriveSubkey(counterKey, SUBKEY_INFO.invite),
   };
 }

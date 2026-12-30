@@ -1,4 +1,4 @@
-import { Button, Card } from '@autopilot/ui';
+import { Button, Card, Input } from '@autopilot/ui';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'Sign in' };
@@ -6,6 +6,8 @@ export const metadata: Metadata = { title: 'Sign in' };
 const NOTICES: Readonly<Record<string, string>> = {
   link_pending: 'Confirm or decline linking your Google account before continuing.',
   unavailable: 'Sign-in is unavailable right now. Try again in a minute.',
+  invite:
+    'Autopilot is invite-only for now. Enter a working invite code to create an account. Nothing about you was kept.',
 };
 
 export default async function LoginPage({
@@ -13,7 +15,8 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ reason?: string }>;
 }) {
-  const notice = NOTICES[(await searchParams).reason ?? ''];
+  const reason = (await searchParams).reason ?? '';
+  const notice = NOTICES[reason];
   return (
     <main id="main" className="ap-shell__main">
       <Card>
@@ -23,6 +26,16 @@ export default async function LoginPage({
         <Button asChild>
           <a href="/auth/login">Continue</a>
         </Button>
+        <details open={reason === 'invite'}>
+          <summary>New here with an invite code?</summary>
+          <form method="post" action="/auth/invite">
+            <label>
+              Invite code{' '}
+              <Input name="code" required maxLength={64} autoComplete="off" spellCheck={false} />
+            </label>
+            <Button type="submit">Create my account</Button>
+          </form>
+        </details>
       </Card>
     </main>
   );
