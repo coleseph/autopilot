@@ -1,5 +1,5 @@
 {
-  "id": "3c4521cf-c6db-4597-bbcf-ae84ad33055c",
+  "id": "8404aec8-5d09-49b8-b857-ab642ce8e65f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6686,6 +6686,13 @@
       "name": "user_boards",
       "schema": "",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
         "user_id": {
           "name": "user_id",
           "type": "uuid",
@@ -6751,16 +6758,17 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "user_boards_user_id_board_id_pk": {
-          "name": "user_boards_user_id_board_id_pk",
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "user_boards_user_id_board_id_key": {
+          "name": "user_boards_user_id_board_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "user_id",
             "board_id"
           ]
         }
       },
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
