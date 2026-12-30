@@ -20,9 +20,9 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
 | W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
 | W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 9 / 13 |
-| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 49 | 13 | 5 | 31 | 7 / 33 / 9 / 0 | 5 / 33 |
+| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 50 | 13 | 5 | 32 | 7 / 34 / 9 / 0 | 6 / 33 |
 | W12 — Landing page chat: matches before an account | 12 | 3 | 5 | 4 | 1 / 7 / 4 / 0 | 5 / 5 |
-| **Total** | **218** | **54** | **54** | **110** | 26 / 132 / 57 / 3 | 58 / 107 |
+| **Total** | **219** | **54** | **54** | **111** | 26 / 133 / 57 / 3 | 59 / 107 |
 
 ## Wave gates
 
@@ -2308,6 +2308,18 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Fixture run per system with a whole form, a missed question and an unknown kind | Refusal without the flag
 - **Files likely affected:** `tools/form-census/**`, `docs/runbooks/zero-click-pilot.md`, `docs/security/register/launch_gate.py`
 - **Why this model:** Extends a small tool; Opus reviews because the live run opens employers' pages.
+
+### T-991 — Only invited people can sign up, and beta users can invite two others
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** CRITICAL · **Lane:** S (Security)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/auth`
+- **Delivers:** Closes F-162. docs/design/T-510.md section 8 and the launch gate say that sign-up is invite-only until the gate is green, but nothing reads `PUBLIC_SIGNUP` and the sign-in callback (apps/api/src/routes/auth.ts) creates an account for any verified email. Build section 8: with `PUBLIC_SIGNUP=false` a new account needs an invite code; the setting comes from launch-gate.json at deploy, and a missing or unreadable value means false. A code is single use, expires after 14 days and is stored only as a keyed hash. The code travels in the signed sign-in state, never in a log or an analytics event, and is used up in the same transaction that creates the user. Existing users sign in as before, also when the gate is closed. An operator creates codes on an admin page and can cancel one that is unused. During the beta each user gets two codes to pass on, in Settings, and sees only whether each one was used, not by whom; staff can see who invited whom. cole approved invitations on 2026-12-30 for bringing in beta users only, so the two codes per user disappear when `PUBLIC_SIGNUP=true` and there is no reward. Someone without a code sees one plain sentence and can go back; nothing about them is kept.
+- **Acceptance criteria:** (1) With the gate closed, a new verified email without a valid code gets no user row, session or device record; an expired, used, cancelled or guessed code answers the same way, and tries are rate limited (2) Two sign-ups racing on one code create one account (3) An existing user signs in on web, extension and phone with the gate closed (4) A database read shows no usable code, and no code appears in a log, trace or audit payload (5) A beta user can create two codes and no more, also under concurrent requests, and none once sign-up is public (6) A deploy whose launch gate is not go starts the API with sign-up closed, and so does a missing setting
+- **Tests:** Callback tests for each code state and for existing users | Two-connection race on one code and on the two-code limit | RLS and authorization matrix rows for the new table and routes | Config and infra tests for the setting
+- **Files likely affected:** `apps/api/src/auth/*`, `apps/api/src/routes/auth.ts`, `apps/api/src/config.ts`, `apps/admin/src/**`, `apps/web/src/app/**`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `infra/src/constructs/service-env.ts`, `.github/workflows/deploy.yml`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** The design is settled in T-510 section 8; Opus reviews because it guards account creation.
 
 ### T-835 — Design: events for students, schools and employers
 

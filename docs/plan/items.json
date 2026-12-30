@@ -5870,6 +5870,48 @@
   "round": 1
  },
  {
+  "id": "T-991",
+  "wave": 11,
+  "lane": "S",
+  "model": "S",
+  "review": true,
+  "size": "M",
+  "pri": "CRITICAL",
+  "deps": [],
+  "dec": [],
+  "hot": "apps/api/auth",
+  "title": "Only invited people can sign up, and beta users can invite two others",
+  "delivers": "Closes F-162. docs/design/T-510.md section 8 and the launch gate say that sign-up is invite-only until the gate is green, but nothing reads `PUBLIC_SIGNUP` and the sign-in callback (apps/api/src/routes/auth.ts) creates an account for any verified email. Build section 8: with `PUBLIC_SIGNUP=false` a new account needs an invite code; the setting comes from launch-gate.json at deploy, and a missing or unreadable value means false. A code is single use, expires after 14 days and is stored only as a keyed hash. The code travels in the signed sign-in state, never in a log or an analytics event, and is used up in the same transaction that creates the user. Existing users sign in as before, also when the gate is closed. An operator creates codes on an admin page and can cancel one that is unused. During the beta each user gets two codes to pass on, in Settings, and sees only whether each one was used, not by whom; staff can see who invited whom. cole approved invitations on 2026-12-30 for bringing in beta users only, so the two codes per user disappear when `PUBLIC_SIGNUP=true` and there is no reward. Someone without a code sees one plain sentence and can go back; nothing about them is kept.",
+  "acc": [
+   "With the gate closed, a new verified email without a valid code gets no user row, session or device record; an expired, used, cancelled or guessed code answers the same way, and tries are rate limited",
+   "Two sign-ups racing on one code create one account",
+   "An existing user signs in on web, extension and phone with the gate closed",
+   "A database read shows no usable code, and no code appears in a log, trace or audit payload",
+   "A beta user can create two codes and no more, also under concurrent requests, and none once sign-up is public",
+   "A deploy whose launch gate is not go starts the API with sign-up closed, and so does a missing setting"
+  ],
+  "tests": [
+   "Callback tests for each code state and for existing users",
+   "Two-connection race on one code and on the two-code limit",
+   "RLS and authorization matrix rows for the new table and routes",
+   "Config and infra tests for the setting"
+  ],
+  "files": [
+   "apps/api/src/auth/*",
+   "apps/api/src/routes/auth.ts",
+   "apps/api/src/config.ts",
+   "apps/admin/src/**",
+   "apps/web/src/app/**",
+   "packages/db/src/schema/*",
+   "packages/db/migrations/*",
+   "infra/src/constructs/service-env.ts",
+   ".github/workflows/deploy.yml",
+   "docs/plan/mobile/tools/parity.py"
+  ],
+  "why": "The design is settled in T-510 section 8; Opus reviews because it guards account creation.",
+  "round": 1
+ },
+ {
   "id": "T-835",
   "wave": 11,
   "lane": "C",

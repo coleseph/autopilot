@@ -40,7 +40,7 @@ cole asked for this on 2026-12-30, so lanes may start sub-agents for it. Items a
 
 ## Why this many runners
 
-What is left adds up to 182 size units (S=1, M=2, L=3, XL=5) in 87 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 39 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
+What is left adds up to 184 size units (S=1, M=2, L=3, XL=5) in 88 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 39 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
 
 - Two builders on the larger models and five on Sonnet is the best split of seven: most of what is left is Sonnet work, and Sonnet costs about a third as much per lane.
 - **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. Fewer lanes and short threads make it last longer.
@@ -191,15 +191,16 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 11 | T-974 | Deliver applications into an employer's own hiring system | all parts of the design | L | HIGH | T-967, T-969 (O7) |
 | 12 | T-977 | Employers search for people who are looking | all parts of the design | L | MEDIUM | T-970, T-975 |
 
-### L1 — Landing page and first run (Sonnet 5.5; 3 tasks, load 7)
+### L1 — Landing page and first run (Sonnet 5.5; 4 tasks, load 9)
 
 Doc 22 lists the W12 items for this lane. Where it changes T-857 or T-853, doc 22 wins.
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
-| 1 | T-857 | A front door for each kind of visitor | all of it | M | HIGH | — |
-| 2 | T-853 | Onboarding that shows jobs in five minutes | all of it | L | HIGH | T-852 (S10) |
-| 3 | T-856 | Help for career changers and people who need work soon | all of it | M | MEDIUM | T-844 (O7) |
+| 1 | T-991 | Only invited people can sign up, and beta users can invite two others | first: nobody outside may sign up before it is built | M | CRITICAL | — |
+| 2 | T-857 | A front door for each kind of visitor | all of it | M | HIGH | — |
+| 3 | T-853 | Onboarding that shows jobs in five minutes | all of it | L | HIGH | T-852 (S10) |
+| 4 | T-856 | Help for career changers and people who need work soon | all of it | M | MEDIUM | T-844 (O7) |
 
 ## Paste-ready start prompts
 
