@@ -20,7 +20,6 @@ export const UNINDEXED_FK_ALLOWLIST: Readonly<Record<string, string>> = {
   'question_observations.intent_id': 'question_intents is a reference catalog, never deleted',
   'field_mappings.intent_id': 'question_intents is a reference catalog, never deleted',
   'profile_titles.seniority_level_id': 'seniority_levels is a reference catalog, never deleted',
-  'profile_titles.title_id': 'title_catalog is a reference catalog, never deleted',
   'outcome_facts.title_family_id': 'title_families is a reference catalog, never deleted',
   'support_access_grants.staff_user_id': 'staff_users holds a handful of rows',
   'staff_enrolments.staff_user_id': 'staff_users holds a handful of rows',
