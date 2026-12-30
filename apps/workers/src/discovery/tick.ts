@@ -13,6 +13,7 @@ import {
   loadListingHashes,
   markPostingsSeen,
   reconcileBoardListing,
+  refreshRolesAfterListing,
   recordLeasedBoardCheck,
   recordPostingFormSchema,
   renewBoardLease,
@@ -390,8 +391,16 @@ export async function writeListing(
   // hours apart, and a mass close (over max(5, half the board)) is held until a later listing confirms it. An empty list is
   // treated as an outage, not as "every job closed". Failed, blocked and not-modified listings
   // never reach this sink at all, and a listing cut short at a page cap closes nothing.
-  if (write.complete && jobs.length + unchanged.length + (write.quarantined?.length ?? 0) > 0)
-    await reconcileBoardListing(tx, boardId);
+  const closed =
+    write.complete && jobs.length + unchanged.length + (write.quarantined?.length ?? 0) > 0
+      ? (await reconcileBoardListing(tx, boardId)).closedJobIds
+      : [];
+  // T-961 D4: in the same transaction, so a closed job leaves search within this crawl cycle.
+  await refreshRolesAfterListing(tx, {
+    boardId,
+    closedJobIds: closed,
+    traceId: currentOrigin().traceId,
+  });
 }
 
 /** The unfenced sink, for a store without leases. The crawl commits through `dbBoardStore`. */

@@ -328,7 +328,7 @@ export async function applyEnrichment(tx: Tx, w: EnrichedJobWrite): Promise<bool
       comp_currency = ${w.comp?.currency ?? null}, comp_period = ${w.comp?.period ?? null},
       comp_source = ${w.comp?.source ?? null},
       enrich_status = 'done', enrich_level = ${w.level}, enriched_hash = ${w.contentHash}, enriched_at = now(),
-      enrich_claimed_at = NULL
+      enrich_claimed_at = NULL, content_changed_at = now()
     WHERE id = ${w.jobId}`);
 
   await replaceLocations(tx, w);

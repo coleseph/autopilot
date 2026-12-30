@@ -49,6 +49,7 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("duplicate_of", "S0", "", "canonical job this posting repeats (T-307)"), ("repost_count", "S0"),
     ("role_id", "S0", "", "the role (copy group) this posting belongs to (T-961)"),
     ("source_tier", "S0", "", "employer_posted, employer_claimed, company_site or job_board; derived, never typed in (T-961)"),
+    ("content_changed_at", "S0", "", "when the posting text or facts last changed; a crawl touch never moves it (T-961)"),
     ("ghost_reasons", "S0", "", "named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts"),
     ("listing_hash", "S0", "", "hash of the list entry behind the stored detail (T-714)"),
     ("scam_scored_hash", "S0", "", "content hash the scam score was last computed for (CO-16 part 2)")))

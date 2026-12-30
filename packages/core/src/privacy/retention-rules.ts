@@ -184,6 +184,14 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'global reference data; a merged role keeps old links working' },
   },
   {
+    table: 'job_search',
+    register: 'rebuilt from jobs; deleted when the role closes',
+    rule: {
+      kind: 'keep',
+      reason: 'global read model; the writer deletes a closed role\u2019s row',
+    },
+  },
+  {
     table: 'job_role_events',
     register: 'kept as long as the role',
     rule: { kind: 'keep', reason: 'append-only role history, no user data' },

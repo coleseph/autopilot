@@ -1,5 +1,5 @@
 {
-  "id": "1466b925-4818-49b9-8f57-a85c049417b7",
+  "id": "e2d776e3-7404-410a-bc11-25e58f9638ce",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5936,6 +5936,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "content_changed_at": {
+          "name": "content_changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5952,6 +5958,22 @@
         }
       },
       "indexes": {
+        "jobs_content_changed_idx": {
+          "name": "jobs_content_changed_idx",
+          "columns": [
+            {
+              "expression": "content_changed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "role_id is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "jobs_role_id_idx": {
           "name": "jobs_role_id_idx",
           "columns": [
@@ -7431,6 +7453,351 @@
         "job_roles_merged_closed_ck": {
           "name": "job_roles_merged_closed_ck",
           "value": "\"job_roles\".\"merged_into\" is null or not \"job_roles\".\"open\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.job_search": {
+      "name": "job_search",
+      "schema": "",
+      "columns": {
+        "role_id": {
+          "name": "role_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "primary_job_id": {
+          "name": "primary_job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "doc": {
+          "name": "doc",
+          "type": "tsvector",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title_id": {
+          "name": "title_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seniority": {
+          "name": "seniority",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remote_type": {
+          "name": "remote_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remote_countries": {
+          "name": "remote_countries",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "pay_min_annual": {
+          "name": "pay_min_annual",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pay_max_annual": {
+          "name": "pay_max_annual",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pay_currency": {
+          "name": "pay_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "place_ids": {
+          "name": "place_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "countries": {
+          "name": "countries",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "source_tiers": {
+          "name": "source_tiers",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "source_keys": {
+          "name": "source_keys",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "first_listed_at": {
+          "name": "first_listed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sponsorship": {
+          "name": "sponsorship",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ghost_score": {
+          "name": "ghost_score",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refreshed_at": {
+          "name": "refreshed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "indexed_seq": {
+          "name": "indexed_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "nextval('job_search_seq')"
+        }
+      },
+      "indexes": {
+        "job_search_doc_idx": {
+          "name": "job_search_doc_idx",
+          "columns": [
+            {
+              "expression": "doc",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "job_search_place_ids_idx": {
+          "name": "job_search_place_ids_idx",
+          "columns": [
+            {
+              "expression": "place_ids",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "job_search_source_tiers_idx": {
+          "name": "job_search_source_tiers_idx",
+          "columns": [
+            {
+              "expression": "source_tiers",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "job_search_countries_idx": {
+          "name": "job_search_countries_idx",
+          "columns": [
+            {
+              "expression": "countries",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "job_search_listed_idx": {
+          "name": "job_search_listed_idx",
+          "columns": [
+            {
+              "expression": "first_listed_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "role_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "job_search_pay_idx": {
+          "name": "job_search_pay_idx",
+          "columns": [
+            {
+              "expression": "pay_min_annual",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "job_search_seniority_idx": {
+          "name": "job_search_seniority_idx",
+          "columns": [
+            {
+              "expression": "seniority",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "job_search_company_idx": {
+          "name": "job_search_company_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "job_search_title_idx": {
+          "name": "job_search_title_idx",
+          "columns": [
+            {
+              "expression": "title_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "job_search_primary_job_idx": {
+          "name": "job_search_primary_job_idx",
+          "columns": [
+            {
+              "expression": "primary_job_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "job_search_role_id_job_roles_id_fk": {
+          "name": "job_search_role_id_job_roles_id_fk",
+          "tableFrom": "job_search",
+          "tableTo": "job_roles",
+          "columnsFrom": [
+            "role_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "job_search_primary_job_id_jobs_id_fk": {
+          "name": "job_search_primary_job_id_jobs_id_fk",
+          "tableFrom": "job_search",
+          "tableTo": "jobs",
+          "columnsFrom": [
+            "primary_job_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "job_search_remote_type_ck": {
+          "name": "job_search_remote_type_ck",
+          "value": "\"job_search\".\"remote_type\" is null or \"job_search\".\"remote_type\" in ('onsite', 'hybrid', 'remote')"
+        },
+        "job_search_sponsorship_ck": {
+          "name": "job_search_sponsorship_ck",
+          "value": "\"job_search\".\"sponsorship\" in ('stated_yes', 'stated_no', 'unknown')"
         }
       },
       "isRLSEnabled": false
@@ -20075,7 +20442,18 @@
   },
   "enums": {},
   "schemas": {},
-  "sequences": {},
+  "sequences": {
+    "public.job_search_seq": {
+      "name": "job_search_seq",
+      "schema": "public",
+      "increment": "1",
+      "startWith": "1",
+      "minValue": "1",
+      "maxValue": "9223372036854775807",
+      "cache": "1",
+      "cycle": false
+    }
+  },
   "roles": {},
   "policies": {},
   "views": {},

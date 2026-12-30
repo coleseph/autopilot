@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'ea6dbe7b2e68f27b941c3862c81b7f0e0b92b0896e1d259463de20146c903c3a';
+export const REGISTER_HASH = 'db28c65fffe16bd54b16869a05503e07ea338da2a2089ed3855238c40b81139e';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2345,6 +2345,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'source_tier',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'content_changed_at',
         cls: 'S0',
         flags: '',
       },
@@ -8522,6 +8527,123 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'job_search',
+    owner: 'global',
+    retention: 'rebuilt from jobs; deleted when the role closes',
+    columns: [
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'primary_job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'doc',
+        cls: 'S0',
+        flags: 'U',
+      },
+      {
+        name: 'title_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'seniority',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_type',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_countries',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_min_annual',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_max_annual',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_currency',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'place_ids',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'countries',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'source_tiers',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'source_keys',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'first_listed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'sponsorship',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ghost_score',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'content_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'refreshed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'indexed_seq',
         cls: 'S0',
         flags: '',
       },

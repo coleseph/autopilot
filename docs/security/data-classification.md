@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-141 tables, 1523 columns: 5 S3, 86 S2, 820 S1, 612 S0.
+142 tables, 1546 columns: 5 S3, 86 S2, 820 S1, 635 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -161,6 +161,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
 | [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
+| [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
 
 ## 3. Columns by table
@@ -852,6 +853,7 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `repost_count` | S0 |  |  |
 | `role_id` | S0 |  | the role (copy group) this posting belongs to (T-961) |
 | `source_tier` | S0 |  | employer_posted, employer_claimed, company_site or job_board; derived, never typed in (T-961) |
+| `content_changed_at` | S0 |  | when the posting text or facts last changed; a crawl touch never moves it (T-961) |
 | `ghost_reasons` | S0 |  | named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts |
 | `listing_hash` | S0 |  | hash of the list entry behind the stored detail (T-714) |
 | `scam_scored_hash` | S0 |  | content hash the scam score was last computed for (CO-16 part 2) |
@@ -2819,6 +2821,37 @@ Postings a board lists but that could not be read. Never holds posting text. Hol
 | `field_path` | S0 |  | a field path of our own schemas; letters, digits, dot, dash, underscore |
 | `first_seen_at` | S0 |  |  |
 | `last_seen_at` | S0 |  |  |
+
+#### job_search
+
+Owner **global** · RLS **no** · item T-961 · retention: rebuilt from jobs; deleted when the role closes
+
+One row per open role: a read model of public posting text and facts (T-961 D4).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role_id` | S0 |  |  |
+| `primary_job_id` | S0 |  |  |
+| `company_id` | S0 |  |  |
+| `doc` | S0 | U |  |
+| `title_id` | S0 |  |  |
+| `seniority` | S0 |  |  |
+| `remote_type` | S0 |  |  |
+| `remote_countries` | S0 |  |  |
+| `pay_min_annual` | S0 |  |  |
+| `pay_max_annual` | S0 |  |  |
+| `pay_currency` | S0 |  |  |
+| `place_ids` | S0 |  |  |
+| `countries` | S0 |  |  |
+| `source_tiers` | S0 |  |  |
+| `source_keys` | S0 |  |  |
+| `first_listed_at` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+| `sponsorship` | S0 |  |  |
+| `ghost_score` | S0 |  |  |
+| `content_hash` | S0 |  |  |
+| `refreshed_at` | S0 |  |  |
+| `indexed_seq` | S0 |  |  |
 
 #### posting_detail_queue
 

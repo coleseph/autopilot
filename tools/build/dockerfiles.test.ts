@@ -29,7 +29,7 @@ describe('service Dockerfiles (T-702)', () => {
     const froms = lines(app).filter((l) => l.startsWith('FROM '));
     expect(froms).toHaveLength(2);
     for (const f of froms) expect(f).toMatch(/^FROM \S+@sha256:[0-9a-f]{64}( AS \w+)?$/u);
-    expect(froms[1]).toContain('gcr.io/distroless/nodejs22-debian12:nonroot@');
+    expect(froms[1]).toContain('gcr.io/distroless/nodejs22-debian13:nonroot@');
   });
 
   it.each(APPS)('%s: runs as 65532, starts with an exec-form CMD, owns files as root', (app) => {

@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'a7fac8c1f42e7963578519c1d1448010046ccec905767b003a3e6aa594d4e5c0';
+export const REGISTER_HASH = '0bcfc9fb01a90969e5755172e63fd8fa68bdb37ce164d4736a66b980b0501ac6';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -733,6 +733,28 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'job_runs.locked_until': { cls: 'S0', flags: '' },
   'job_runs.name': { cls: 'S0', flags: '' },
   'job_runs.updated_at': { cls: 'S0', flags: '' },
+  'job_search.company_id': { cls: 'S0', flags: '' },
+  'job_search.content_hash': { cls: 'S0', flags: '' },
+  'job_search.countries': { cls: 'S0', flags: '' },
+  'job_search.doc': { cls: 'S0', flags: 'U' },
+  'job_search.first_listed_at': { cls: 'S0', flags: '' },
+  'job_search.ghost_score': { cls: 'S0', flags: '' },
+  'job_search.indexed_seq': { cls: 'S0', flags: '' },
+  'job_search.last_seen_at': { cls: 'S0', flags: '' },
+  'job_search.pay_currency': { cls: 'S0', flags: '' },
+  'job_search.pay_max_annual': { cls: 'S0', flags: '' },
+  'job_search.pay_min_annual': { cls: 'S0', flags: '' },
+  'job_search.place_ids': { cls: 'S0', flags: '' },
+  'job_search.primary_job_id': { cls: 'S0', flags: '' },
+  'job_search.refreshed_at': { cls: 'S0', flags: '' },
+  'job_search.remote_countries': { cls: 'S0', flags: '' },
+  'job_search.remote_type': { cls: 'S0', flags: '' },
+  'job_search.role_id': { cls: 'S0', flags: '' },
+  'job_search.seniority': { cls: 'S0', flags: '' },
+  'job_search.source_keys': { cls: 'S0', flags: '' },
+  'job_search.source_tiers': { cls: 'S0', flags: '' },
+  'job_search.sponsorship': { cls: 'S0', flags: '' },
+  'job_search.title_id': { cls: 'S0', flags: '' },
   'job_sources.created_at': { cls: 'S0', flags: '' },
   'job_sources.enabled': { cls: 'S0', flags: '' },
   'job_sources.id': { cls: 'S0', flags: '' },
@@ -750,6 +772,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.comp_period': { cls: 'S0', flags: '' },
   'jobs.comp_source': { cls: 'S0', flags: '' },
   'jobs.company_id': { cls: 'S0', flags: '' },
+  'jobs.content_changed_at': { cls: 'S0', flags: '' },
   'jobs.content_hash': { cls: 'S0', flags: '' },
   'jobs.created_at': { cls: 'S0', flags: '' },
   'jobs.dedupe_fingerprint': { cls: 'S0', flags: '' },

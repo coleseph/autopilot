@@ -150,6 +150,8 @@ export const METRIC_EVENTS = {
   crawlPausedPerHost: 'crawl.paused_per_host',
   /** T-714 §6.4: a host's use of its hourly cap (`ratio`, 0..1) by `hostClass`, after each start. */
   crawlHostBudgetUsed: 'crawl.host.budget_used',
+  /** T-961 D4: search rows the reconcile job repaired (`count`); a writer is missing its call. */
+  jobSearchReconcileFixed: 'job_search.reconcile_fixed',
   /** T-713 section 6: open jobs waiting for the model, per pass; `level` is pending or basic. */
   enrichBacklog: 'enrich.backlog',
   /** T-713 section 6: a route's forecast daily spend (`forecastMicros`) and its share of the limit (`ratio`). */
