@@ -77,6 +77,11 @@ Every alarm name is `autopilot-<env>-<id>`. Its description links to the line be
 - `workflow-failures`: 10 or more workflow runs failed in 15 minutes. Dashboard row 3 shows which
   outcome; the worker logs name the workflow. A recovered run counts again, so a crash loop shows
   here too.
+- `start-guest-pot-empty` (ticket): the daily model budget for visitors without an account is spent, so
+  the start chat reads messages by rules only until midnight UTC. People with accounts are not affected.
+  Look at `start.model_refused` by outcome: many `address` refusals beside it point to a script, a rise
+  in visitors without them to real use. `START_GUEST_DAILY_MICROS` raises the budget; 0 turns the model
+  off for visitors.
 - `llm-refusals-high`: 50 or more model calls were refused for budget in an hour, so users are
   hitting their daily caps. Check whether one route or one user is the cause before raising a
   limit (`DEFAULT_LIMITS` in packages/llm-gateway).

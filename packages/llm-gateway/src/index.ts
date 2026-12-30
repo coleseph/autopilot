@@ -51,6 +51,22 @@ export {
   type LedgerRow,
   type LedgerStore,
 } from './ledger.js';
+export type {
+  GuestBudgetDecision,
+  GuestBudgetPort,
+  GuestCallKind,
+  GuestNoticePort,
+  GuestPorts,
+  GuestSubject,
+} from './guest.js';
+export {
+  GuestLimits,
+  createDbGuestPot,
+  createGuestBudget,
+  createGuestPorts,
+  type GuestPot,
+} from './guest-budget.js';
+export { GUEST_WORDS, guestWordsField, selectGuestWords, type GuestWords } from './guest-words.js';
 export { resolveMode, type GatewayMode, type ModeEnv } from './mode.js';
 export {
   DEFAULT_BREAKER,

@@ -165,14 +165,9 @@
     "kind": "design-only",
     "reason": "Section 11 gives the build parts of T-976 and T-836 to T-843, and section 12 says nothing is left open; the reviewers check it"
   },
-  "T-863 AC 2": {
-    "kind": "later-part",
-    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 2 (the model gateway) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-863 AC 3": {
     "kind": "later-part",
-    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 2 (the daily pot) and part 3 (the rules-only answer) names this criterion in a test title and removes this entry",
+    "reason": "T-863 is built in three parts; part 2 names this criterion for the pot and the caps in the gateway; part 3 adds the route's rules-only answer and removes this entry",
     "until": "2027-01-06"
   },
   "T-863 AC 6": {
@@ -197,7 +192,7 @@
   },
   "T-863 AC 9": {
     "kind": "later-part",
-    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 1 names this criterion for the audit trail of the sweep; part 3 adds the marker scan over logs, traces and tables, and removes this entry",
+    "reason": "T-863 is built in three parts; parts 1 and 2 name this criterion for the audit trail and the model ledger; part 3 adds the marker scan over logs, traces and tables, and removes this entry",
     "until": "2027-01-06"
   },
   "T-991 AC 7": {
