@@ -19,7 +19,7 @@ export interface EmployerOrgRow {
   readonly id: string;
   readonly name: string;
   readonly role: OrgRole;
-  readonly verificationStatus: 'unverified' | 'pending' | 'verified' | 'rejected';
+  readonly verificationStatus: 'unverified' | 'pending' | 'verified' | 'rejected' | 'lapsed';
 }
 
 export interface EmployerMemberRow {
@@ -60,6 +60,30 @@ export async function employerMe(tx: Tx): Promise<EmployerMeRow | null> {
          WHERE id = app_current_employer_user() AND status = 'active'`,
   );
   return rows[0] ?? null;
+}
+
+/** The organisation is not verified, or its verification lapsed (T-966 D6): the API answers 403 `org_unverified`. */
+export class OrgUnverifiedError extends Error {
+  readonly code = 'org_unverified';
+  constructor(readonly status: string) {
+    super(`the organisation is ${status}, not verified`);
+    this.name = 'OrgUnverifiedError';
+  }
+}
+
+/**
+ * The gate every route that publishes, receives or invites passes through (T-966 D6, build
+ * condition 6 on #744). It reads `verification_status` live, in the request's own transaction and
+ * never from a cache, so a lapse the verifier committed refuses the very next request. The
+ * organisation is the one `withEmployerTx` confirmed a membership for.
+ */
+export async function requireVerifiedOrg(tx: Tx): Promise<void> {
+  const rows = await rowsOf<{ status: string }>(
+    tx,
+    sql`SELECT verification_status AS status FROM employer_orgs WHERE id = app_current_employer_org()`,
+  );
+  const status = rows[0]?.status ?? 'unverified';
+  if (status !== 'verified') throw new OrgUnverifiedError(status);
 }
 
 /** The organisation picker: the caller's own memberships (employer_orgs_of). */

@@ -1,4 +1,18 @@
 export {
+  checkWorkEmail,
+  FAILURE_SPACING_HOURS,
+  isNewDomain,
+  judgeClaim,
+  LAPSE_AFTER_FAILURES,
+  NEW_DOMAIN_DAYS,
+  type ClaimFacts,
+  type ClaimVerdict,
+  type OnDomain,
+  type RdapFacts,
+  type WorkEmailInput,
+  type WorkEmailResult,
+} from './claim-checks.js';
+export {
   CLAIM_FLAGS,
   decideClaim,
   isFreeMailDomain,

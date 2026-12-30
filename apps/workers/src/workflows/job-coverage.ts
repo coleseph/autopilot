@@ -53,6 +53,11 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
   },
   runDrainLoop: { reason: 'the outbox drain loop itself, started by startWorker', owner: 'T-711' },
   runWorkerProcess: { reason: 'the process entry point', owner: 'T-701' },
+  runVerifierTick: {
+    reason:
+      'the employer verification tick connects as its own database login (autopilot_verifier_login), so it needs a verifier worker role and service before any schedule can run it (T-966 part 2b)',
+    owner: 'T-966',
+  },
   runRoleBackfill: {
     reason: 'runs in the discovery.dedupe task, after the pass and under its per-root locks',
     owner: 'T-961',

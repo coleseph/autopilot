@@ -733,6 +733,38 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'employer_jobs',
+    register: 'with the organisation; removed with it, by hand',
+    rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
+  },
+  {
+    table: 'employer_form_drafts',
+    register: 'with the organisation; removed with it, by hand',
+    rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
+  },
+  {
+    table: 'employer_form_versions',
+    register: 'while the job is kept, and while any application points at it',
+    rule: {
+      kind: 'keep',
+      reason: 'append-only; kept while its job or any application that answered it is kept',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_self_id_tallies',
+    register: "with the job; a candidate's deletion takes their answers back out (T-969)",
+    rule: {
+      kind: 'keep',
+      reason: 'counters only, no row about a person; removed with the job (T-969 decrements them)',
+    },
+  },
+  {
+    table: 'employer_self_id_snapshots',
+    register: 'with the job',
+    rule: { kind: 'keep', reason: 'suppressed counts only; removed with the job' },
+  },
+  {
     table: 'shared_test_copies',
     register: 'none (no rows outside tests)',
     rule: { kind: 'keep', reason: 'test stand-in; no rows outside tests (T-969 replaces it)' },

@@ -96,24 +96,9 @@
     "reason": "Part 3 adds question_answers and the ask-once key; this PR only places new or unconfirmed questions as ask",
     "until": "2027-01-01"
   },
-  "T-959 AC 3": {
-    "kind": "later-part",
-    "reason": "T-959 part 2a closes a system on a seeded drop (the route goes to nobody, the day is recorded and audited); the close's other effects, moving queued auto_ready applications to one click, revoking T-957 permits, the SendRouteClosed metric and alarm, and the send_route_paused notice, are part 2b, whose test names this criterion and replaces this entry",
-    "until": "2027-01-02"
-  },
   "T-968 AC 2": {
     "kind": "later-part",
     "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); parts 3 and 4 (the publish route refuses a blocked question, and the listing worker's embedding pass catches rewordings; part 1 only adds the register and its save-path test) names it in a test title and replaces this entry",
-    "until": "2027-01-02"
-  },
-  "T-968 AC 3": {
-    "kind": "later-part",
-    "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); part 2 (the immutable employer_form_versions table) and part 3 (publishing a new version) names it in a test title and replaces this entry",
-    "until": "2027-01-02"
-  },
-  "T-968 AC 4": {
-    "kind": "later-part",
-    "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); part 2 (the database CHECK) and part 3 (the publish route answers 422) names it in a test title and replaces this entry",
     "until": "2027-01-02"
   },
   "T-968 AC 5": {
@@ -158,12 +143,12 @@
   },
   "T-966 AC 1": {
     "kind": "later-part",
-    "reason": "T-966 is built in four parts (part 1 is the claim rules, tables and verifier role); part 3 builds the routes and requireVerifiedOrg, names this criterion in an API test title and removes this entry",
+    "reason": "T-966 is built in four parts (part 1 is the claim rules, tables and verifier role; part 2 the verifier worker and the requireVerifiedOrg gate); part 3 builds the routes and the route-table test, names this criterion in an API test title and removes this entry",
     "until": "2026-12-31"
   },
   "T-966 AC 4": {
     "kind": "later-part",
-    "reason": "T-966 is built in four parts (part 1 is the claim rules, tables and verifier role); part 2 builds the verifier worker, the re-checks and the lapse path, names this criterion in a test title and removes this entry",
+    "reason": "T-966 is built in four parts. Part 2 names this criterion for the lapse, the restore and the live refusal at requireVerifiedOrg; part 3 adds the refusal on the apply route, the notice to candidates with an open application (the outbox definer and its FUNCTION_ALLOWLIST change, which need the candidate-to-job link), and removes this entry",
     "until": "2026-12-31"
   }
 }

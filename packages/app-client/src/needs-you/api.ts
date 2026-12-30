@@ -27,6 +27,8 @@ export interface ResolveInput {
   readonly action: NeedsYouAction;
   readonly text?: string;
   readonly save?: boolean;
+  /** T-956: with `save`, a long answer to a plain question is used at every employer. */
+  readonly reuseEverywhere?: boolean;
 }
 
 export function resolveNeedsYou(
@@ -45,6 +47,9 @@ export function resolveNeedsYou(
               action: input.action,
               ...(input.text === undefined ? {} : { text: input.text }),
               ...(input.save === undefined ? {} : { save: input.save }),
+              ...(input.save === true && input.reuseEverywhere === true
+                ? { reuseEverywhere: true }
+                : {}),
             },
           },
           opts,

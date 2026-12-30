@@ -1,0 +1,151 @@
+"""Hit lists for all remaining work: W11, unfinished W10 and unfinished W9. Writes 20_W11_RUNNER_HIT_LISTS.md.
+usage: python3 -B lanes_w11.py [--sim]   (--sim also prints when each task would start and end)
+
+The lanes are chosen by hand, one subject per lane, because most of this work continues half-built items.
+The script refuses to write when an item is missing or listed twice, when a lane's model does not match an
+item's, or when a lane puts an item before something it depends on in the same lane."""
+import os, sys, json
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+from items import I
+PHONE = json.load(open(os.path.join(HERE, '..', 'mobile', 'items.json')))
+byid = {i['id']: i for i in I + PHONE}
+SIZE = {"S": 1, "M": 2, "L": 3, "XL": 5}
+# On main in full, checked against the pull requests on 2026-12-30. Anything else a task depends on shows as "waits on".
+DONE = {i['id'] for i in I if i['wave'] < 10} | {"T-952", "T-953", "T-954", "T-955", "T-956", "T-958", "T-959", "T-965"}
+# Left out on purpose, with the reason; shown in the doc.
+PARKED = {"T-933": "parts 1b (Google transaction reports) and 2b (the native link module), parked on 12-26 so that W10 goes first. Links to buy on Android stay switched off until 1b is on main, and Google's enrolment needs cole. The phone launch (T-943) does not need them"}
+DONE |= {i['id'] for i in PHONE} - set(PARKED) - {"T-914", "T-917", "T-925", "T-924", "T-928", "T-935", "T-937", "T-938", "T-939", "T-941", "T-942", "T-943"}
+# Phone screens wait for the web change they copy; the mobile blocks do not list it.
+EXTRA = {"T-917": ["T-852"], "T-925": ["T-853", "T-924"], "T-943": ["T-924", "T-925", "T-928", "T-935"]}
+# What is left of a half-built item, in size units (S=1, M=2, L=3, XL=5).
+LEFT = {"T-950": 1, "T-951": 1, "T-966": 1, "T-961": 2, "T-968": 2, "T-969": 2, "T-914": 1, "T-939": 1, "T-924": 1, "T-928": 1, "T-935": 1}
+# (task, what is left). An empty note means the whole item. L1 and O7 also take the W12 items (doc 22).
+LANES = {
+ "O4": ("O", "Crawler first, then extension sending and exit gates", [
+  ("T-950", "land #822 (part 4; conflicts with main). Part 5 waits for the first deploy"),
+  ("T-822", ""), ("T-823", ""), ("T-821", ""), ("T-832", ""), ("T-826", ""), ("T-831", ""),
+  ("T-957", "all three parts of the design"), ("T-827", ""), ("T-978", ""), ("T-859", "")]),
+ "O7": ("O", "Merge path, job processing, designs, landing page (Opus part), phone gates", [
+  ("T-861", ""), ("T-824", ""), ("T-835", ""), ("T-844", ""), ("T-969", "parts 2 to 4 of the design"),
+  ("T-828-design", "`docs/design/T-828.md` only"), ("T-848-design", "`docs/design/T-848.md` only"), ("T-941", ""), ("T-943", "")]),
+ "S9": ("S", "Crawler: sources, growth and health", [
+  ("T-833", "all of it, and the `nightly-flake` run, cut off by its 30 minute limit since 12-27"),
+  ("T-951", "land #819 (conflicts with main; needs a fresh review)"), ("T-830", ""), ("T-829", ""), ("T-825", ""),
+  ("T-828", "build, after its design"), ("T-834", ""), ("T-971", "all four parts of the design"), ("T-862", ""), ("T-860", ""),
+  ("T-854", ""), ("T-972", ""), ("T-973", "")]),
+ "S10": ("S", "Job search and job board, then the phone app", [
+  ("T-961", "parts 2 to 4"), ("T-852", ""), ("T-914", "land #738 (part 2)"), ("T-939", "land #661, then #737 (stacked on it)"),
+  ("T-962", ""), ("T-917", ""),
+  ("T-924", "the phone consent screen (`settings/privacy`). Also check the two open T-910 parity rows (sign in, sign out): add the status file if the screen is built, or say what is missing"),
+  ("T-935", "part 3, the notification settings screen"), ("T-928", "part 3, the practice screen"), ("T-964", "all four parts of the design"),
+  ("T-963", ""), ("T-855", ""), ("T-938", ""), ("T-960", ""), ("T-925", ""), ("T-937", ""), ("T-942", "")]),
+ "S11": ("S", "Interview preparation, and events for candidates", [
+  ("T-847", ""), ("T-845", ""), ("T-837", ""), ("T-846", ""), ("T-840", ""), ("T-848", "build, after its design"), ("T-838", ""),
+  ("T-849", ""), ("T-851", ""), ("T-850", ""), ("T-842", ""), ("T-841", "")]),
+ "S12": ("S", "Employers, visibility, and events for hosts", [
+  ("T-966", "the rest of part 2 (2b), then parts 3 and 4"), ("T-968", "parts 3 to 5"),
+  ("T-975", "land #820 (part 1; conflicts with main), then parts 2 to 4"), ("T-970", ""),
+  ("T-976", "all six parts, as amended by T-835"), ("T-836", ""), ("T-967", ""), ("T-858", ""), ("T-843", ""), ("T-839", ""),
+  ("T-974", "all parts of the design"), ("T-977", "all parts of the design")]),
+ "L1": ("S", "Landing page and first run", [("T-857", ""), ("T-853", ""), ("T-856", "")]),
+}
+base = lambda t: t.replace("-design", "")
+where = {}
+for lane, (m, _, tasks) in LANES.items():
+    for n, (t, _) in enumerate(tasks):
+        assert base(t) in byid, t
+        assert t not in where, f"{t} is listed twice"
+        where[t] = (lane, n)
+        need = byid[t]['model'] if t in byid else None
+        # T-950 and T-969 have their design; Opus finishes them (T-969's design asks for it, T-950 is the base of O4's list).
+        assert need is None or (need == "O") == (m == "O") or t in ("T-950", "T-969"), f"{t} needs {need}, {lane} runs {m}"
+missing = [i['id'] for i in I if i['wave'] in (10, 11) and i['id'] not in where and i['id'] not in DONE]
+missing += [i['id'] for i in PHONE if i['id'] not in where and i['id'] not in DONE and i['id'] not in PARKED]
+assert not missing, f"not in a lane: {missing}"
+def waits(t):
+    if t.endswith("-design"): return []
+    return [d for d in dict.fromkeys(byid[t]['deps'] + EXTRA.get(t, []) + ([t + "-design"] if t + "-design" in where else [])) if d not in DONE and d not in PARKED]
+for t, (lane, n) in where.items():
+    for d in waits(t):
+        assert d in where, (t, d)
+        assert where[d][0] != lane or where[d][1] < n, f"{lane}: {t} comes before {d}"
+units = lambda t: 1 if t.endswith("-design") else LEFT.get(t, SIZE[byid[t]['size']])
+def simulate():
+    """Each lane takes the first ready task on its own list. Returns the finish time and the starts."""
+    left = {k: [t for t, _ in LANES[k][2]] for k in LANES}
+    free, done, start, now = {k: 0 for k in LANES}, {}, {}, 0
+    while any(left.values()):
+        for k in left:
+            if free[k] > now: continue
+            t = next((t for t in left[k] if all(done.get(d, 1e9) <= now for d in waits(t))), None)
+            if t: left[k].remove(t); start[t] = now; free[k] = done[t] = now + units(t)
+        now += 1
+        assert now < 500, left
+    return max(done.values()), start
+finish, start = simulate()
+chain = {}
+def longest(t):
+    if t not in chain: chain[t] = units(t) + max([longest(u) for u in where if t in waits(u)], default=0)
+    return chain[t]
+floor_ = max(map(longest, where))
+path, t = [], max(where, key=longest)
+while t: path.append(t); t = max([u for u in where if t in waits(u)], key=longest, default=None)
+total = sum(map(units, where)); nl = len(LANES)
+MODEL = {"O": "Opus 5.5", "S": "Sonnet 5.5"}
+o = ["# 20 — Runner hit lists (W11, and what is left of W9 and W10)\n",
+ "Generated by `tools/lanes_w11.py`; do not edit by hand. Covers every W11 item (doc 19 has the findings) and the W9 and W10 items that are not finished. The W12 items (landing page and first run) are listed in doc 22 and belong to lanes L1 (Sonnet) and O7 (Opus). These lists replace the ones in docs 11, 13, 15 and 18 and in the mobile dispatch.\n",
+ f"**Runners.** On 2026-12-30 cole moved the build from Fable back to Opus 5.5 and Sonnet 5.5, and set the total at 12 to 13 runners so that four specialist agents (Quality, Security and infrastructure, Architect, Product) have room. So: **{nl} builders** (Opus: O4 and O7; Sonnet: S9 to S12 and L1), **2 Opus reviewers** (W2, W3) and the 4 specialists. No Fable lane had pushed any work. The numbers continue the old ones so that no name means two lanes.\n",
+ "The protocol and merge rule in doc 11 and `docs/runbooks/merge-queue.md` apply, with these changes:\n",
+ "- **W2** gives the first verdict on every pull request that needs one: `Watchdog Opus review: APPROVED at <sha>`, the text the queue reads, with the line `Test changes: approved` when the test lock holds something. **W3** gives the second verdict on odd-numbered ones (`Second Opus review: APPROVED at <sha>`) and watches the lanes: every 20 minutes it looks at what changed, nudges a lane that is silent for 45 minutes once, then asks the coordinator to restart it, and posts one status line. Nobody reviews their own work, and a request for changes is lifted only by the reviewer who made it.",
+ "- **Keep threads short.** Most of a long thread's cost is reading its own history again. A builder that has landed about five tasks, and W2 and W3 once a day, write their state to project memory and ask the coordinator for a fresh thread with the same start prompt.",
+ "- **New product features are cole's call.** Build what the item block says. An idea that adds or removes a feature or a product area, or changes a main screen or flow in a big way, goes to the coordinator for cole's approval before it becomes an item. Small fixes to screens are fine.",
+ "- A `T-xxx-design` task writes only `docs/design/T-xxx.md`; the build waits until it is on main. T-835 is the design for T-836 to T-843, so those need no design of their own. Other W10 items have their design already, and its review conditions bind.",
+ "- An L or XL item without a design starts with a short `docs/design/T-xxx.md` in its own pull request, unless its block says otherwise.",
+ "- **Do not wait idle.** When nothing on your list is ready, take the first ready task on another list of the same model that nobody has started. Claim it with a draft pull request titled `T-xxx: ...` before you write code; the lowest pull request number wins.",
+ "- If a Sonnet lane fails the same acceptance check twice, it posts `ESCALATE T-xxx` and W3 passes the task to an Opus lane.\n",
+ "## Why this many runners\n",
+ f"What is left adds up to {total} size units (S=1, M=2, L=3, XL=5) in {len(where)} tasks, without W12. The longest chain that has to be built one after the other is {floor_} units: {' → '.join(path)}. With these {nl} lanes, each keeping to its own list, the plan simulates to {finish} units (`lanes_w11.py`). A version with 13 builders came to 21. The simulation counts building time only; it leaves out W12, reviews and CI waits.\n",
+ "- Two Opus and five Sonnet builders is the best split of seven: most of what is left is Sonnet work, and Sonnet costs about a third as much per lane.",
+ "- **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. Fewer lanes and short threads make it last longer.",
+ "- **When the allowance is nearly used up,** stop lanes in this order: S11, L1, S12, S10, O7. Keep O4, S9, W2 and W3 to the end: the crawler comes first.\n",
+ "## Order at a glance\n",
+ "- **First, before anything adds more boards:** T-833, T-822, T-823, T-821, then T-832 as proof. T-971 to T-973 wait for T-821 to T-823.",
+ "- **First in the merge path:** T-861, so the other lanes stop colliding on generated files.",
+ "- **First in events:** the T-835 design. T-976 is built only after it.",
+ "- **Exit gates:** T-832 for the crawler, T-978 for W10, T-943 for the phone app, T-859 for this wave.",
+ "- **Needs cole:** the first AWS deploy (`docs/runbooks/infra.md`). Until then no real job is loaded; every item here is built and proven against the rehearsal. The draft #562 (CO-28) also waits for it.\n",
+ "## Parked\n",
+ *[f"- **{t}** {byid[t]['title']}: {why}." for t, why in PARKED.items()], "",
+ "## Files that several lanes touch\n",
+ "Before editing one of these, look for an open pull request on it. If there is one, take another ready task first.\n",
+ "| Files | Lanes | Order |", "|---|---|---|",
+ "| `packages/sources/src/core`, `packages/sources/src/ats` | O4, S9 | T-822, T-823, T-821, then T-830 and T-825, then T-973 |",
+ "| `packages/db/src/schema/discovery.ts`, `packages/db/src/discovery.ts` | O4, S9 | T-822, T-821, T-826, T-827; T-830 between two of them |",
+ "| `apps/web/src/app/(app)/events` | S11, S12 | T-837, T-840, then T-976 part 4 |",
+ "| `packages/core/src/coach` | O7, S11 | T-844, then T-846 |",
+ "| `packages/core/src/delivery`, `apps/api/src/employer` | O7, S12 | T-968, T-969, then T-970 |",
+ "| `apps/web/src/app/(app)/onboarding`, `apps/web/src/app/(public)` | L1, S9, S10 | L1 leads; T-854 after T-853; T-964 adds its own routes |\n",
+ "## Hit lists\n"]
+for lane, (m, subject, tasks) in LANES.items():
+    o += [f"\n### {lane} — {subject} ({MODEL[m]}, {len(tasks)} tasks, load {sum(units(t) for t, _ in tasks)})\n"]
+    if lane == "L1": o += ["Doc 22 lists the W12 items for this lane. Where it changes T-857 or T-853, doc 22 wins.\n"]
+    if lane == "O7": o += ["Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come right after T-824, because L1 waits for them. Skip them until doc 22 is on main.\n"]
+    o += ["| # | Task | Title | What is left | Size | Priority | Waits on |", "|---|---|---|---|---|---|---|"]
+    for n, (t, note) in enumerate(tasks, 1):
+        it = byid[base(t)]; w = [f"{d} ({where[d][0]})" if where[d][0] != lane else d for d in waits(t)]
+        title = ("DESIGN: " if t != base(t) else "") + it['title']
+        o.append(f"| {n} | {t} | {title} | {note or 'all of it'} | {'S' if t != base(t) else it['size']} | {it['pri']} | {', '.join(w) or '—'} |")
+PROMPT = "You are build lane {LANE} ({MODEL}) on Autopilot (repo coleseph/autopilot). Read CLAUDE.md, then docs/plan/20_W11_RUNNER_HIT_LISTS.md (your list and the rules above it), the runner protocol and merge rule in docs/plan/11_RUNNER_HIT_LISTS.md, docs/runbooks/merge-queue.md, and project memory for your items. Work your list from top to bottom; when a task waits on another lane, take your next ready one and come back. For each task read its block in docs/plan/08_IMPLEMENTATION_ROADMAP.md (T-9xx phone items: docs/plan/mobile/04_ROADMAP.md; W12 items: doc 22), its findings in docs/plan/19_AUDIT_3_FINDINGS.md, its docs/design file with the review conditions, and the code. The code is the truth: if it contradicts the block, say so and stop on that task. Write the failing test first for every bug. Land each pull request with `pnpm merge:prep --queue` and go on to the next task without waiting for anyone."
+REVIEW = {
+ "W2": ("O", "Review runner PRs as W2", "You are reviewer W2 on Autopilot (repo coleseph/autopilot), on Opus 5.5. You review and write no feature code. Read CLAUDE.md, docs/plan/20_W11_RUNNER_HIT_LISTS.md, the merge rule in docs/plan/11_RUNNER_HIT_LISTS.md, docs/runbooks/merge-queue.md, docs/plan/09_MODEL_EXECUTION_PLAN.md section 3, and project memory watchdog-review-rules.md and merge-queue.md. Give the first verdict on every pull request that is marked for Opus review in doc 08, touches an invariant carrier or is held by the test lock, at each new head, oldest first: a comment that starts `Watchdog Opus review: APPROVED at <sha>` or `Watchdog Opus review: changes requested at <sha>` with reasons. #819, #820 and #822 need a fresh review once their lanes push. Check for new ones every 15 minutes with a scheduled reminder. Judge each one on its diff, its item block and its design file. Once a day write open conditions to project memory and ask the coordinator for a fresh thread with this prompt."),
+ "W3": ("O", "Review runner PRs as second reviewer", "You are reviewer W3 on Autopilot (repo coleseph/autopilot), on Opus 5.5. You review and watch the lanes; you write no feature code. Read CLAUDE.md, docs/plan/20_W11_RUNNER_HIT_LISTS.md, the merge rule and watchdog section in docs/plan/11_RUNNER_HIT_LISTS.md, docs/runbooks/merge-queue.md, docs/plan/09_MODEL_EXECUTION_PLAN.md section 3, and project memory watchdog-review-rules.md, merge-queue.md and runner-watchdog.md. Every 20 minutes, with a scheduled reminder: (1) give the second verdict on each new head of every odd-numbered pull request (`Second Opus review: APPROVED at <sha>` or `Second Opus review: changes requested at <sha>` with reasons), judged on its diff, item block and design file; (2) look at what changed in the lanes' threads and pull requests, nudge a lane that is silent for 45 minutes once, then ask the coordinator to restart it, and pass escalated tasks to an Opus lane; (3) post one status line: runners active, items merged, items left. Once a day write open conditions to project memory and ask the coordinator for a fresh thread with this prompt."),
+}
+o += ["\n## Paste-ready start prompts\n", "Builders (fill in the lane and its model):\n", "```text", PROMPT, "```\n"]
+for k, (_, _, p) in REVIEW.items(): o += [f"{k}:\n", "```text", p, "```\n"]
+open(os.path.join(HERE, '..', '20_W11_RUNNER_HIT_LISTS.md'), 'w').write("\n".join(o))
+print(f"{len(where)} tasks, {total} units, longest chain {floor_}, simulated finish {finish}")
+if "--sim" in sys.argv:
+    for lane, (_, _, tasks) in LANES.items(): print(lane, ' '.join(f"{t}@{start[t]}-{start[t]+units(t)}" for t, _ in tasks))
+if "--prompts" in sys.argv:
+    for lane, (m, _, _) in LANES.items(): print(f"\n## Run build lane {lane} (model: {MODEL[m].split()[0].lower()})\n\n" + PROMPT.replace("{LANE}", lane).replace("{MODEL}", MODEL[m]))
+    for _, (m, title, p) in REVIEW.items(): print(f"\n## {title} (model: {MODEL[m].split()[0].lower()})\n\n" + p)

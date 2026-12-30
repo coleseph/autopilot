@@ -10351,6 +10351,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilitysendrouteclosedF5629F58",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityllmbudgetsettlefailedB2AED952",
                   "Arn",
                 ],
@@ -10673,7 +10680,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/4444f2127a3f5cce321a230dc9043128657818a0b112560e834392d2b911cd76.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/50f0631f9d0b1216a8f217ffe5ce0d0c843fce50afb110e85a230238efa1eac4.json",
             ],
           ],
         },
@@ -11688,6 +11695,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
         "MetricName": "SchedulerStale",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitysendrouteclosedF5629F58": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The route health monitor closed automatic sending on a hiring system (T-959; docs/design/T-959.md D9)",
+        "AlarmName": "autopilot-dev-send-route-closed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SendRouteClosed",
         "Namespace": "Autopilot/Workers",
         "Period": 300,
         "Statistic": "Sum",
@@ -26312,6 +26349,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilitysendrouteclosedF5629F58",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityllmbudgetsettlefailedB2AED952",
                   "Arn",
                 ],
@@ -26634,7 +26678,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/29976281bd2c4bbb63977fed10a4ac66487c4465e57464c297e8981a1de53c06.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/e258f34ea2d621b0881cd1a929aa62e614c116e2ff7a43778fd2697e699ecf8b.json",
             ],
           ],
         },
@@ -27649,6 +27693,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "EvaluationPeriods": 1,
         "MetricName": "SchedulerStale",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitysendrouteclosedF5629F58": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The route health monitor closed automatic sending on a hiring system (T-959; docs/design/T-959.md D9)",
+        "AlarmName": "autopilot-prod-send-route-closed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "SendRouteClosed",
         "Namespace": "Autopilot/Workers",
         "Period": 300,
         "Statistic": "Sum",

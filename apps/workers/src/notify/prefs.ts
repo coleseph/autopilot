@@ -42,6 +42,7 @@ export const DEFAULT_CHANNELS: Record<Kind, Record<Channel, boolean>> = {
   billing_blocked: { email: true, push: false },
   ready_on_computer: { email: false, push: true },
   new_sign_in: { email: true, push: false },
+  send_route_paused: { email: true, push: false },
 };
 export const DEFAULT_QUIET: QuietHours = { enabled: true, start: '22:00', end: '07:00' };
 export const DEFAULT_TIMEZONE = 'UTC';
