@@ -13,7 +13,7 @@ if os.path.exists(_sec):
 byid={i['id']:i for i in I}
 for i in I:
     for d in i['deps']: assert d in byid,(i['id'],d)
-WAVES={0:"W0 — Foundations and guardrails",1:"W1 — Platform primitives",2:"W2 — Profile, onboarding and answers",3:"W3 — Discovery and matching",4:"W4 — Tailoring and applying",5:"W5 — Inbox, tracking, insights, billing and launch gate",6:"W6 — Interview coach and agents",7:"W7 — Audit 1 remediation: make it run, then make it scale",8:"W8 — Audit 2 remediation: prove it, trace it, keep it fast",10:"W10 — Job board, zero-click applying and employers",11:"W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys"}  # W9 is the mobile plan (docs/plan/mobile)
+WAVES={0:"W0 — Foundations and guardrails",1:"W1 — Platform primitives",2:"W2 — Profile, onboarding and answers",3:"W3 — Discovery and matching",4:"W4 — Tailoring and applying",5:"W5 — Inbox, tracking, insights, billing and launch gate",6:"W6 — Interview coach and agents",7:"W7 — Audit 1 remediation: make it run, then make it scale",8:"W8 — Audit 2 remediation: prove it, trace it, keep it fast",10:"W10 — Job board, zero-click applying and employers",11:"W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys",12:"W12 — Landing page chat: matches before an account"}  # W9 is the mobile plan (docs/plan/mobile)
 MODEL={"O":"Opus 5.5","OS":"Opus 5.5 design → Sonnet 5.5 impl","S":"Sonnet 5.5"}
 LANE={"P":"Platform","S":"Security","D":"Data & discovery","A":"Apply engine","U":"User-facing UI","I":"Inbox & insights","C":"Coach & agents"}
 # layers
@@ -41,7 +41,7 @@ def model_label(i):
 # ---------- 08 roadmap ----------
 o=[]
 o.append("# 08 — Implementation roadmap\n")
-o.append("Waves W0–W8, W10 and W11 (W9 is the [mobile plan](./mobile/00_README.md)), each item a `T-xxx` block. Every item names its model (doc 09 explains why), its lane, what it depends on, which open decisions block it, the hot file group it shares with other items (doc 10 collision rules), and its acceptance criteria and tests (the definition of done with doc 06 §6).\n")
+o.append("Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), each item a `T-xxx` block. Every item names its model (doc 09 explains why), its lane, what it depends on, which open decisions block it, the hot file group it shares with other items (doc 10 collision rules), and its acceptance criteria and tests (the definition of done with doc 06 §6).\n")
 o.append("**Reading protocol for a coding session.** (1) repo `CLAUDE.md`; (2) your item block here; (3) the ADRs it cites; (4) the architecture section it touches in doc 04 and the security rules in doc 05; (5) the actual code. The code is the truth; if it contradicts the block, stop and report rather than improvise.\n")
 o.append("**Security acceptance** lines come from the T-005 register (`docs/security/register/item_security.py`) and are part of the definition of done. `TM-*` ids are threats in `docs/security/threat-model.md`; `AB-*` ids are abuse cases in `docs/security/abuse-cases.md`.\n")
 cnt=collections.Counter(i['model'] for i in I)
@@ -64,7 +64,8 @@ gates={0:"Repo, CI security gates, cloud session setup, fixtures and the real-em
 7:"Findings in doc 12 closed: every process starts from environment variables and is deployed, discovery to review runs unattended and is proven by the full-stack system test (T-728), auth state and limits are shared across tasks, failures are visible, every navigation section has a real screen, and capacity numbers exist.",
 8:"Findings in doc 14 closed: an active user stays signed in and limits key on the real visitor, coverage is measured and ratcheted, browser and system tests gate every merge, each acceptance criterion points at a test, one trace id follows an action through every process, and the web tier is observable.",
 10:"Every job is searchable once, applications in cole's pilot are confirmed by employers at the rate of sends by hand before any system opens to others, a verified employer can post a job and receive an application in the app, and T-978 passes.",
-11:"Findings in doc 19 closed: the full-size crawl rehearsal (T-832) goes from an empty database to 300,000 searchable jobs and keeps them fresh for a week, a school and an employer can run an event end to end, preparation covers every kind of interview, and each persona finishes their journey in the system test (T-859)."}
+11:"Findings in doc 19 closed: the full-size crawl rehearsal (T-832) goes from an empty database to 300,000 searchable jobs and keeps them fresh for a week, a school and an employer can run an event end to end, preparation covers every kind of interview, and each persona finishes their journey in the system test (T-859).",
+12:"A visitor with no account describes a job, sees true counts, answers two questions, signs up without typing anything twice and turns on automatic applying in one conversation; the abuse rehearsal stays inside the guest budget, and T-874 passes."}
 for w in WAVES: o.append(f"- **{WAVES[w]}:** {gates[w]}")
 o.append(f"\n**Critical path** (size-weighted): {' → '.join(crit[1])}.\n")
 for w in WAVES:
