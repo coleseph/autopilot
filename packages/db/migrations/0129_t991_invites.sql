@@ -40,7 +40,7 @@ CREATE FUNCTION app_invite_redeem(p_code_hash bytea) RETURNS boolean
   SET app.push_token_claim = '' SET app.send_pilot = ''
   SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
   SET app.crawl_demand = ''
-  SET app.invite_redeem = ''
+  SET app.invite_redeem = '' SET app.detail_request = ''
 AS $$
 DECLARE
   v_count integer;
