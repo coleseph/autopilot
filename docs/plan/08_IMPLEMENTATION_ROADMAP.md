@@ -20,9 +20,9 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
 | W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
 | W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 9 / 13 |
-| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 49 | 13 | 4 | 32 | 7 / 33 / 9 / 0 | 6 / 32 |
+| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 50 | 13 | 5 | 32 | 7 / 34 / 9 / 0 | 6 / 33 |
 | W12 — Landing page chat: matches before an account | 12 | 3 | 5 | 4 | 1 / 7 / 4 / 0 | 5 / 5 |
-| **Total** | **218** | **54** | **53** | **111** | 26 / 132 / 57 / 3 | 59 / 106 |
+| **Total** | **219** | **54** | **54** | **111** | 26 / 133 / 57 / 3 | 59 / 107 |
 
 ## Wave gates
 
@@ -1757,7 +1757,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Integration tests per reader with recorded responses | SSRF cases for the add-a-page route
 - **Files likely affected:** `apps/workers/src/discovery/*`, `packages/sources/src/aggregators/*`, `packages/sources/src/registry/*`, `apps/api/src/**`, `apps/web/src/**`, `docs/plan/mobile/tools/parity.py`
 - **Why this model:** Wiring of tested parts; Opus review because the route fetches user-supplied URLs.
-- **Unblocks:** T-967, T-971, T-834
+- **Unblocks:** T-967, T-971, T-834, T-894
 
 ### T-952 — A user is matched to a job once, however often it is posted
 
@@ -1892,11 +1892,11 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 ### T-962 — Job board screens
 
 - **Model:** Sonnet 5.5 · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
-- **Depends on:** T-961
+- **Depends on:** T-961, T-894
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/jobs`
 - **Delivers:** A Jobs section: search box, filters kept in the URL, results with pay, location, age, where it was posted and whether it can be sent automatically, and a job page with the details, the company's other roles, the user's fit with reasons, and Apply, Save, Hide and Report. Apply enters the same pipeline as the queue. It works before a user has finished their profile, with a prompt for what applying still needs.
-- **Acceptance criteria:** (1) A new user can search and open a job before finishing onboarding (2) A shared URL restores the same search (3) Apply on a job already applied to, or on its duplicate, says so and does not apply again (4) Works at 390px and passes axe; parity rows added
+- **Acceptance criteria:** (1) A new user can search and open a job before finishing onboarding (2) A shared URL restores the same search (3) Apply on a job already applied to, or on its duplicate, says so and does not apply again (4) Works at 390px and passes axe; parity rows added (5) A job of an unconfirmed user-added board shows only to the people who added it, never under a name a user typed (T-894)
 - **Tests:** Browser tests | Component tests
 - **Files likely affected:** `apps/web/src/**`, `packages/app-client/**`, `docs/plan/mobile/tools/parity.py`
 - **Why this model:** Screens against a finished API.
@@ -1917,11 +1917,11 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 ### T-964 — Public job and company pages
 
 - **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
-- **Depends on:** T-961
+- **Depends on:** T-961, T-894
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/public`
 - **Delivers:** Pages anyone can open without an account, which is how people and employers find the board. Until a lawyer clears more, a crawled job shows facts, a short summary we write from the facts, and a link to the original, never the full description; a job the employer posted or claimed shows in full. Structured JobPosting data goes only on jobs the employer posted or claimed. Closed jobs say closed. A company page lists its open roles and carries 'Is this your company?'. Opus sets the indexing, caching, scraping-limit and takedown rules, using the existing takedown runbook.
-- **Acceptance criteria:** (1) A crawled job's full description never appears in public HTML, structured data or API output (test) (2) Public pages read through a role that can see no user table (3) A takedown request hides a job or company from pages, search and the sitemap within one hour (4) A closed job is out of the sitemap and marked closed
+- **Acceptance criteria:** (1) A crawled job's full description never appears in public HTML, structured data or API output (test) (2) Public pages read through a role that can see no user table (3) A takedown request hides a job or company from pages, search and the sitemap within one hour (4) A closed job is out of the sitemap and marked closed (5) No page, sitemap or API output shows a company or job of an unconfirmed user-added board (T-894)
 - **Tests:** Browser tests signed out | Database role test
 - **Files likely affected:** `docs/design/T-964.md`, `apps/web/src/app/**`, `apps/api/src/**`, `docs/runbooks/site-takedown.md`
 - **Why this model:** First signed-out surface over the catalogue; Opus sets exposure rules, Sonnet builds pages.
@@ -2719,6 +2719,19 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** tools/merge/test-lock.test.ts cases for update pull requests | tools/ci/osv-sla.test.ts stays unchanged
 - **Files likely affected:** `.github/dependabot.yml`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `osv-scanner.toml`, `.trivyignore.yaml`, `tools/merge/test-lock.ts`, `docs/runbooks/branch-protection.md`
 - **Why this model:** Opus decides the waiting period and the test lock rule; Sonnet makes the updates.
+
+### T-894 — A company a user adds cannot borrow another company's name
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** S (Security)
+- **Depends on:** T-951
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/db/registry`
+- **Delivers:** Closes F-125 (raised in the second review of #819). When a user adds a careers page, the company name is the text they typed. `upsertBoards` (packages/db/src/registry.ts) writes it to the shared `companies` table, and when the normalized name already exists it attaches the new board to that company. The queue, drafts, application list and outreach read the name through the job's company, so everyone matched to such a job sees the typed name, and a stranger's board can appear as a real employer. People would then prepare and send applications, resume included, to it. Take the company name from the board's own data, or from its slug where the board states none, and keep the typed text only in the user's own request row. Never attach a board to an existing company by name alone: that needs a link from the company's known domain to the board, or a staff decision. Until a board is confirmed that way, its jobs show only to the person who added it. Say what happens to a second person who adds the same board, and correct rows written before the change.
+- **Acceptance criteria:** (1) Typed text never reaches `companies` or any other user's screen, email, export or model input (test with two users) (2) Adding a board under the name of an existing company does not attach it to that company, and its jobs do not count, dedupe or filter as that company's (3) The jobs of an unconfirmed user-added board show only to the people who added it, in the queue, search, public pages and the landing page counts and sample jobs (T-865) (4) A board linked from the company's known domain is confirmed without staff, and a staff decision is audited
+- **Tests:** Integration tests with two users on real Postgres | Unit tests for the name taken from each reader's data
+- **Files likely affected:** `docs/design/T-894.md`, `packages/db/src/registry.ts`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `packages/sources/src/registry/*`, `apps/workers/src/registry/*`
+- **Why this model:** Opus sets the confirmation and visibility rule, which decides whom a resume can reach; Sonnet builds it.
+- **Unblocks:** T-962, T-964
 
 
 ---
