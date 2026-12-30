@@ -116,7 +116,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 part 2: system moves in the d
     await tdb.drop();
   });
 
-  it('defer_send keeps the state, waits until the next UTC midnight and sends nothing', async () => {
+  it('defer_send keeps the state, waits until the next UTC midnight and sends nothing before then', async () => {
     for (const s of ['auto_ready', 'drafted'] as const) {
       const id = await ready(s);
       const before = await topics(id);
@@ -128,7 +128,36 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 part 2: system moves in the d
       expect(r?.state).toBe(s);
       expect(r?.lane).toBe('auto');
       expect(r?.send_after?.toISOString()).toBe((await nextUtcMidnight()).toISOString());
-      expect(await topics(id)).toEqual(before);
+      // T-956 AC 3 (later day): a waiting Auto send gets one submit that can not be claimed before
+      // its day; a drafted one is routed again by the draft step, so nothing is queued for it.
+      const queued = await tdb.pool.query<{
+        topic: string;
+        status: string;
+        at_day: boolean;
+        lane: string;
+        user_id: string;
+      }>(
+        `SELECT o.topic, o.status, o.available_at = a.send_after AS at_day, o.payload->>'lane' AS lane, o.user_id
+           FROM outbox o JOIN applications a ON a.id = (o.payload->>'applicationId')::uuid
+          WHERE a.id = $1 AND o.available_at > now()`,
+        [id],
+      );
+      expect(queued.rows).toEqual(
+        s === 'auto_ready'
+          ? [
+              {
+                topic: 'workflow.submit',
+                status: 'pending',
+                at_day: true,
+                lane: 'auto',
+                user_id: user,
+              },
+            ]
+          : [],
+      );
+      expect(await topics(id)).toEqual(
+        s === 'auto_ready' ? [...before, 'workflow.submit'] : before,
+      );
       const ev = await tdb.pool.query<{ from_state: string; to_state: string; reason: string }>(
         "SELECT from_state, to_state, reason FROM application_events WHERE application_id = $1 AND event = 'defer_send'",
         [id],

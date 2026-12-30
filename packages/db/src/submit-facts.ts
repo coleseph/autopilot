@@ -72,6 +72,12 @@ export interface AutoApplication {
   readonly formBeingRead: boolean;
   /** T-952: another copy of this role was already sent; no form may be opened. */
   readonly roleSent: boolean;
+  /**
+   * T-956: `defer_send` set a time that has not come yet (`send_after` is later than the database
+   * clock). Nothing is launched, served or sent while this holds. A `send_after` in the past, or
+   * none, says nothing about the application: only this comparison does.
+   */
+  readonly waiting: boolean;
 }
 
 /** The application, its job's URL and the job's stored form schema; null if not the user's. */
@@ -87,9 +93,11 @@ export async function loadAutoApplication(
     schema: unknown;
     form_schema_id: string | null;
     form_reading: boolean;
+    waiting: boolean;
   }>(sql`
     SELECT a.state, a.lane, j.canonical_url AS url, fs.schema, fs.id AS form_schema_id,
-           NOT (${FORM_USABLE_J}) AS form_reading
+           NOT (${FORM_USABLE_J}) AS form_reading,
+           coalesce(a.send_after > now(), false) AS waiting
       FROM applications a
       JOIN jobs j ON j.id = a.job_id
       LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id AND ${FORM_USABLE_J}
@@ -104,6 +112,7 @@ export async function loadAutoApplication(
         schema: r.schema,
         formSchemaId: r.form_schema_id,
         formBeingRead: r.form_reading,
+        waiting: r.waiting,
         roleSent: await roleSentElsewhere(tx, applicationId),
       };
 }
