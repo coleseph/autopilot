@@ -14,6 +14,7 @@
  * Call inside withSystemTx(scope 'discovery').
  */
 import { sql } from 'drizzle-orm';
+import { jsonRows } from './json-rows.js';
 import { clockAt } from './discovery.js';
 import { uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
@@ -81,7 +82,7 @@ export async function enqueueDetails(
        queued_at, claim_at, lease_seq)
     SELECT j.id, b.id, b.crawl_lane, b.host_key, e.ref, e.listing_hash, e.reason, e.priority,
            ${at}, ${at}, nextval('posting_detail_lease_seq')
-      FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
+      FROM jsonb_to_recordset(${jsonRows(rows)}::jsonb)
              AS e(external_id text, listing_hash text, ref jsonb, reason text, priority smallint)
       JOIN jobs j ON j.source_id = ${input.sourceId} AND j.external_id = e.external_id
                  AND j.board_id = ${input.boardId}

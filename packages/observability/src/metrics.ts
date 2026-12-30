@@ -78,6 +78,8 @@ export const METRIC_ATTRIBUTES = Object.freeze({
   latency_class: oneOf(['standard', 'llm']),
   /** T-817: what the web server was doing when a request failed. */
   web_kind: oneOf(['render', 'action', 'route', 'proxy'], 'other'),
+  /** T-824: a step a stored job goes through (PROCESSING_STAGES in packages/db). */
+  stage: oneOf(['rules', 'roles', 'embed', 'model']),
   /** T-936: the phone's platform, release, screen and crash kind (closed lists; other releases are `other`). */
   platform: oneOf(CLIENT_PLATFORMS),
   app_version: oneOf(MOBILE_APP_RELEASES, 'other'),
