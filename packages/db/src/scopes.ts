@@ -206,6 +206,14 @@ export const SYSTEM_SCOPES = {
     description: 'Version the question intent catalog and review exemplar candidates',
   },
   /**
+   * The 15-minute refresh of shared_candidate_card_stats (T-975): calls only
+   * app_visibility_refresh_stats (SECURITY DEFINER). It reads no candidate row and no card.
+   */
+  visibility_stats: {
+    subject: 'none',
+    description: 'Refresh the counts of shared candidate cards',
+  },
+  /**
    * The weekly terms watcher (T-953 part 2b): calls only terms_watch_last, terms_watch_record and
    * terms_watch_open_task (SECURITY DEFINER). It reads no row of its own and can reach no register
    * entry, confirmation or grant.

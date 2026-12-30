@@ -7,13 +7,17 @@ import {
   JOB_SEARCH_MAX_DEPTH,
   JOB_SEARCH_PAGE,
   RADIUS_KM,
+  JobSearchCounts as JobSearchCountsSchema,
   type JobSearchCaller,
+  type JobSearchCounts,
+  type JobSearchFilterInput,
   type JobSearchPort,
   type JobSearchQuery,
   type JobSearchResult,
   type RoleDetail,
 } from '@autopilot/contracts';
 import {
+  countFacets,
   currentSearchSeq,
   hydrateRoles,
   placesWithin,
@@ -23,6 +27,7 @@ import {
   type SearchSort,
   type Tx,
 } from '@autopilot/db';
+import { KvUnavailableError, type KvStore } from '@autopilot/kv';
 import { decodeCursor, encodeCursor, filterHash } from './cursor.js';
 
 export interface JobSearchKeys {
@@ -36,7 +41,7 @@ const sorted = <T extends string>(xs: readonly T[] | undefined): T[] | undefined
   xs === undefined || xs.length === 0 ? undefined : [...new Set(xs)].sort();
 
 /** The search with its filters in one fixed shape: same search, same hash. */
-function canonical(q: JobSearchQuery, sort: SearchSort) {
+function canonical(q: JobSearchFilterInput, sort: SearchSort) {
   return {
     q: q.q ?? null,
     sort,
@@ -70,13 +75,13 @@ const BAD_CURSOR = 'The cursor is not valid for this search';
 
 /** The query the database sees: only the filters that were given, nothing else. */
 function toInput(
-  q: JobSearchQuery,
+  q: JobSearchFilterInput,
   at: {
     sort: SearchSort;
     userId: string;
     now: Date;
     limit: number;
-    asOf: number;
+    asOf: number | undefined;
     placeIds: string[] | undefined;
     after: RoleSearchInput['after'];
   },
@@ -85,7 +90,7 @@ function toInput(
     sort: at.sort,
     now: at.now,
     limit: at.limit,
-    asOf: at.asOf,
+    ...(at.asOf === undefined ? {} : { asOf: at.asOf }),
     ...(q.q === undefined ? {} : { q: q.q }),
     ...(q.title === undefined ? {} : { titleIds: q.title }),
     ...(at.placeIds === undefined ? {} : { placeIds: at.placeIds }),
@@ -122,7 +127,7 @@ function position(
 const db = (c: JobSearchCaller): Tx => c.tx as Tx;
 
 /** The gazetteer places inside the chosen radius; undefined when the search has no place. */
-async function radiusPlaces(q: JobSearchQuery, caller: JobSearchCaller) {
+async function radiusPlaces(q: JobSearchFilterInput, caller: JobSearchCaller) {
   if (q.place === undefined) return undefined;
   const within = await placesWithin(db(caller), q.place, q.radiusKm ?? RADIUS_KM.default);
   if (within === null) throw new AppError('invalid_request', 'Unknown place');
@@ -201,12 +206,58 @@ async function roleDetail(roleId: string, caller: JobSearchCaller): Promise<Role
   };
 }
 
+/** Counts are not personal, so one cached answer serves everyone for 60 seconds (D8). */
+const COUNTS_TTL_SECONDS = 60;
+
+async function runCounts(
+  keys: JobSearchKeys,
+  now: Date,
+  kv: KvStore | undefined,
+  f: JobSearchFilterInput,
+  caller: JobSearchCaller,
+): Promise<JobSearchCounts> {
+  if (f.radiusKm !== undefined && f.place === undefined) {
+    throw new AppError('invalid_request', 'A radius needs a place');
+  }
+  // The key is a keyed hash: `q` is S1, so a plain hash of it would be a dictionary target.
+  const key = `jobsearch:counts:${filterHash({ kind: 'counts', ...canonical(f, 'newest') }, keys.filter)}`;
+  try {
+    const hit = kv === undefined ? null : await kv.get(key);
+    const parsed = hit === null ? null : JobSearchCountsSchema.safeParse(JSON.parse(hit));
+    if (parsed?.success) return parsed.data;
+  } catch {
+    // A store outage or a bad entry is a miss: counting is only slower.
+  }
+  const placeIds = await radiusPlaces(f, caller);
+  const facets = await countFacets(
+    db(caller),
+    toInput(f, {
+      sort: 'newest',
+      userId: caller.userId,
+      now,
+      limit: 1,
+      asOf: undefined,
+      placeIds,
+      after: undefined,
+    }),
+  );
+  const out: JobSearchCounts = { facets };
+  try {
+    await kv?.set(key, JSON.stringify(out), COUNTS_TTL_SECONDS);
+  } catch (e) {
+    if (!(e instanceof KvUnavailableError)) throw e;
+  }
+  return out;
+}
+
 export function createJobSearchService(
   keys: JobSearchKeys,
   now: () => Date = () => new Date(),
+  kv?: KvStore,
 ): JobSearchPort {
   return {
     search: (q, caller) => runSearch(keys, now(), q, caller),
     role: (roleId, caller) => roleDetail(roleId, caller),
+    counts: (f, caller) => runCounts(keys, now(), kv, f, caller),
   };
 }

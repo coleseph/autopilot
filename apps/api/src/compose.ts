@@ -389,7 +389,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     preferences: createPreferencesService(),
     aiConsent,
     ...{ companyPages: createCompanyPagesService(), sendApproval: createSendApprovalService() },
-    ...{ ...catalogAndSearch(ctx.cfg.AUTH_COUNTER_KEY), support: createSupportService() },
+    ...{ ...catalogAndSearch(ctx.cfg.AUTH_COUNTER_KEY, kv), support: createSupportService() },
     notifications: createNotificationsService({
       db,
       notifyHmacKeys: notifyKeys,

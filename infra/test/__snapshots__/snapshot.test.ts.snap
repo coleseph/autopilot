@@ -6760,7 +6760,10 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
         "Description": "Autopilot Postgres: TLS required, statement logging for DDL",
         "Family": "postgres16",
         "Parameters": {
+          "log_error_verbosity": "terse",
           "log_min_duration_statement": "1000",
+          "log_parameter_max_length": "0",
+          "log_parameter_max_length_on_error": "0",
           "log_statement": "ddl",
           "pgaudit.log": "ddl,role",
           "rds.force_ssl": "1",
@@ -23024,7 +23027,10 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
         "Description": "Autopilot Postgres: TLS required, statement logging for DDL",
         "Family": "postgres16",
         "Parameters": {
+          "log_error_verbosity": "terse",
           "log_min_duration_statement": "1000",
+          "log_parameter_max_length": "0",
+          "log_parameter_max_length_on_error": "0",
           "log_statement": "ddl",
           "pgaudit.log": "ddl,role",
           "rds.force_ssl": "1",

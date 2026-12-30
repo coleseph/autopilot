@@ -27,7 +27,7 @@ row("Needs you: answer an item", [], a("", "resolveNeedsYouAction"), "needsYou.r
 row("Jobs feed by profile and lane", ["jobs"], a("jobs", "acceptAction skipAction reportAction saveAction unskipAction"),
     "profiles.list queue.list queue.accept queue.skip queue.shelf queue.save queue.unskip postings.report",
     "T-917")
-row("Search all jobs", [], [], "jobs.search roles.get", "T-917",
+row("Search all jobs", [], [], "jobs.search jobs.searchCounts roles.get", "T-917",
     "The phone searches and opens a role with its jobs feed; the web screens are T-962 (T-961 part 3 is the API)")
 row("Add a company careers page", ["jobs/companies"], a("jobs/companies", "addCompanyPageAction"), "", "web-only",
     "Adding a page stays on web for now; the phone shows the jobs it brings (T-951)")

@@ -61,6 +61,7 @@
   "interviews.schedule",
   "interviews.thankYou",
   "jobs.search",
+  "jobs.searchCounts",
   "needsYou.list",
   "needsYou.resolve",
   "notifications.getPrefs",

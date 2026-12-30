@@ -105,7 +105,7 @@ describe('tokens, secrets and fork reach (T-939, AC 3)', () => {
   });
 
   it('gives the OIDC token only to attest and the environment-gated sign jobs, never to a build', () => {
-    const allowed = new Set(['attest', 'sign-upload-android', 'sign-upload-ios']);
+    const allowed = new Set(['attest', 'sign-upload-android', 'sign-upload-ios', 'upload-symbols']);
     for (const [name, body] of [...jobs(build), ...jobs(release)]) {
       if (allowed.has(name)) continue;
       expect(body, name).not.toMatch(/id-token: write|attestations: write/u);
@@ -324,5 +324,56 @@ describe('symbols leave CI only as a 1-day artifact the build attests (T-936, T-
     expect(release).toContain(
       "subject-path: 'unsigned/*/*.aab, unsigned/*/*.xcarchive.zip, symbols/*/*.tar.gz'",
     );
+  });
+
+  it('uploads them in their own job, per AWS account environment, on a tag push only', () => {
+    const up = jobs(release).get('upload-symbols') ?? '';
+    expect(up).toMatch(/\n {4}needs: \[build, attest\]\n/u);
+    expect(up).toContain("if: ${{ github.event_name == 'push' }}");
+    expect(up).toMatch(/\n {8}env: \[dev, prod\]\n/u);
+    // The environment name is pinned: the role trust names exactly this one (infra/src/names.ts).
+    expect(up).toMatch(/\n {4}environment: mobile-release-\$\{\{ matrix\.env \}\}\n/u);
+    expect(up).toMatch(
+      /\n {4}permissions:\n {6}contents: read\n {6}id-token: write\n {6}attestations: read\n {4}[a-z]/u,
+    );
+  });
+
+  it('holds no secret and assumes only the symbols role, never the deploy role', () => {
+    const up = jobs(release).get('upload-symbols') ?? '';
+    expect(up).not.toMatch(/secrets\./u);
+    expect(up).toMatch(/uses: aws-actions\/configure-aws-credentials@[0-9a-f]{40}/u);
+    expect(up).toContain(
+      'role-to-assume: arn:aws:iam::${{ vars.MOBILE_SYMBOLS_AWS_ACCOUNT }}:role/autopilot-${{ matrix.env }}-mobile-symbols',
+    );
+    expect(up).not.toMatch(/github-deploy|aws-access-key-id|aws-secret-access-key/u);
+    // No project code runs where the role is: only the checks and the AWS CLI.
+    const code = up.replace(/^\s*#.*$/gmu, '');
+    expect(code).not.toMatch(/pnpm|npm |npx|\.\/\.github\/actions|gradlew|pod install|\bexpo\b/u);
+    expect(up).toContain('sparse-checkout: tools/ci');
+  });
+
+  it('checks the environment and the attestation before the role, and puts only under symbols/<buildId>/', () => {
+    const up = jobs(release).get('upload-symbols') ?? '';
+    const env = up.indexOf('bash tools/ci/mobile-env-check.sh "mobile-release-$ENV_NAME"');
+    const verify = up.indexOf('gh attestation verify');
+    const stage = up.indexOf('bash tools/ci/mobile-symbols-stage.sh');
+    const role = up.indexOf('configure-aws-credentials@');
+    const put = up.indexOf('aws s3 cp');
+    expect(env).toBeGreaterThan(0);
+    expect(verify).toBeGreaterThan(env);
+    expect(stage).toBeGreaterThan(verify);
+    expect(role).toBeGreaterThan(stage);
+    expect(put).toBeGreaterThan(role);
+    expect(up).toContain('--signer-workflow "$REPO/.github/workflows/mobile-release.yml"');
+    expect(up).toContain('--source-ref "refs/tags/$TAG"');
+    expect(up).toContain('--deny-self-hosted-runners');
+    expect(up).toContain(
+      '"s3://autopilot-$ENV_NAME-mobile-symbols-$AWS_ACCOUNT/symbols/$BUILD_ID/"',
+    );
+    expect(up).toContain('egress-policy: block');
+    // Both release environments are checked before anything is built.
+    const verifyJob = jobs(build).get('verify') ?? '';
+    for (const e of ['mobile-release-dev', 'mobile-release-prod'])
+      expect(verifyJob).toContain(`bash tools/ci/mobile-env-check.sh ${e}`);
   });
 });
