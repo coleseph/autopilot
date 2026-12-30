@@ -141,7 +141,7 @@ Then the pipeline starts for the rest and the page moves to Today. The closing m
 
 ## 8. The paywall, later
 
-One server-side check, `canStart`, sits between step 6 of section 7 and the pipeline (T-871). It is built with the plan rules that exist (T-508) and is **off**. When cole sets a price (ADR-0018), turning it on is configuration. It sits there because the person has then seen their matches and knows what they would pay for, and because it costs us little until then. The matches, the resume check and the profile stay free. No countdowns, no price first shown after payment details, and an existing free plan's limits are never lowered without notice.
+One server-side check, `canStart`, sits between step 6 of section 7 and the pipeline (T-871). It is built with the plan rules that exist (T-508) and is **off**. When cole sets a price (ADR-0018), turning it on is configuration. It sits there because the person has then seen their matches and knows what they would pay for, and because it costs us little until then: one finished application (section 7) is prepared before the check, and its cost belongs to the free part. The matches, the resume check and the profile stay free. No countdowns, no price first shown after payment details, and an existing free plan's limits are never lowered without notice.
 
 ## 9. How this fits what is already planned
 
