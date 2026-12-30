@@ -14,7 +14,7 @@ byid={i['id']:i for i in I}
 for i in I:
     for d in i['deps']: assert d in byid,(i['id'],d)
 WAVES={0:"W0 — Foundations and guardrails",1:"W1 — Platform primitives",2:"W2 — Profile, onboarding and answers",3:"W3 — Discovery and matching",4:"W4 — Tailoring and applying",5:"W5 — Inbox, tracking, insights, billing and launch gate",6:"W6 — Interview coach and agents",7:"W7 — Audit 1 remediation: make it run, then make it scale",8:"W8 — Audit 2 remediation: prove it, trace it, keep it fast",10:"W10 — Job board, zero-click applying and employers",11:"W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys"}  # W9 is the mobile plan (docs/plan/mobile)
-MODEL={"O":"Opus 5.5","OS":"Opus 5.5 design → Sonnet 5.5 impl","S":"Sonnet 5.5","F":"Fable 5.2"}
+MODEL={"O":"Opus 5.5","OS":"Opus 5.5 design → Sonnet 5.5 impl","S":"Sonnet 5.5"}
 LANE={"P":"Platform","S":"Security","D":"Data & discovery","A":"Apply engine","U":"User-facing UI","I":"Inbox & insights","C":"Coach & agents"}
 # layers
 layer={}
@@ -36,7 +36,7 @@ def cp(x):
 crit=max((cp(i['id']) for i in I))
 def model_label(i):
     m=MODEL[i['model']]
-    if i['review'] and i['model']!='O': m+=" (second-lane review)" if i['model']=='F' else " (Opus review)"
+    if i['review'] and i['model']!='O': m+=" (Opus review)"
     return m
 # ---------- 08 roadmap ----------
 o=[]
@@ -46,13 +46,13 @@ o.append("**Reading protocol for a coding session.** (1) repo `CLAUDE.md`; (2) y
 o.append("**Security acceptance** lines come from the T-005 register (`docs/security/register/item_security.py`) and are part of the definition of done. `TM-*` ids are threats in `docs/security/threat-model.md`; `AB-*` ids are abuse cases in `docs/security/abuse-cases.md`.\n")
 cnt=collections.Counter(i['model'] for i in I)
 o.append("## Summary\n")
-o.append("| Wave | Items | Opus 5.5 | Opus design → Sonnet impl | Sonnet 5.5 | Fable 5.2 | S / M / L / XL | Critical / High |")
-o.append("|---|---|---|---|---|---|---|---|")
+o.append("| Wave | Items | Opus 5.5 | Opus design → Sonnet impl | Sonnet 5.5 | S / M / L / XL | Critical / High |")
+o.append("|---|---|---|---|---|---|---|")
 for w in WAVES:
     its=[i for i in I if i['wave']==w]; c=collections.Counter(i['model'] for i in its); s=collections.Counter(i['size'] for i in its); p=collections.Counter(i['pri'] for i in its)
-    o.append(f"| {WAVES[w]} | {len(its)} | {c['O']} | {c['OS']} | {c['S']} | {c['F']} | {s['S']} / {s['M']} / {s['L']} / {s['XL']} | {p['CRITICAL']} / {p['HIGH']} |")
+    o.append(f"| {WAVES[w]} | {len(its)} | {c['O']} | {c['OS']} | {c['S']} | {s['S']} / {s['M']} / {s['L']} / {s['XL']} | {p['CRITICAL']} / {p['HIGH']} |")
 s=collections.Counter(i['size'] for i in I); p=collections.Counter(i['pri'] for i in I)
-o.append(f"| **Total** | **{len(I)}** | **{cnt['O']}** | **{cnt['OS']}** | **{cnt['S']}** | **{cnt['F']}** | {s['S']} / {s['M']} / {s['L']} / {s['XL']} | {p['CRITICAL']} / {p['HIGH']} |\n")
+o.append(f"| **Total** | **{len(I)}** | **{cnt['O']}** | **{cnt['OS']}** | **{cnt['S']}** | {s['S']} / {s['M']} / {s['L']} / {s['XL']} | {p['CRITICAL']} / {p['HIGH']} |\n")
 o.append("## Wave gates\n")
 gates={0:"Repo, CI security gates, cloud session setup, fixtures and the real-employer guard exist; ADRs accepted. Nothing else merges until T-002, T-003 and T-008 are in.",
 1:"A request can authenticate, read and write its own data only (RLS proven), encrypt S3-class fields, call a model only through the gateway with budgets and replay, and move an application through the state machine durably.",
@@ -86,8 +86,8 @@ for w in WAVES:
 open(OUT+'08_IMPLEMENTATION_ROADMAP.md','w').write("\n".join(o))
 # ---------- 09 model plan ----------
 o=[]
-o.append("# 09 — Model execution plan (Opus 5.5, Sonnet 5.5, and Fable 5.2 for W11)\n")
-o.append("Waves W0 to W10 are built by two models: **Claude Opus 5.5** ($4 / $20 per million input/output tokens) and **Claude Sonnet 5.5** ($2 / $10). Opus costs twice as much per token, so it is used where its stronger reasoning prevents expensive or silent mistakes, and Sonnet does everything that is well specified. Prices from the Claude API model table (cached 2026-11-03). On 2026-12-28 cole asked for **Fable** runners for the audit 3 work, so W11 items are labelled Fable 5.2 (doc 20).\n")
+o.append("# 09 — Model execution plan (Opus 5.5 vs Sonnet 5.5)\n")
+o.append("Only two models build Autopilot: **Claude Opus 5.5** ($4 / $20 per million input/output tokens) and **Claude Sonnet 5.5** ($2 / $10). Opus costs twice as much per token, so it is used where its stronger reasoning prevents expensive or silent mistakes, and Sonnet does everything that is well specified. Prices from the Claude API model table (cached 2026-11-03).\n")
 o.append("## 1. Assignment principle\n")
 o.append("Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk, never by file count**.\n")
 o.append("- **Opus 5.5** owns cross-cutting architecture, the data model and RLS, encryption and keys, the LLM gateway, the state machine and durable workflows, the lane policy, the provenance validator, the ATS adapter framework, unattended submission, the email classifier's safety envelope, the Gmail restricted-scope integration, agent guardrails and the launch gate. A mistake in any of these is either silent (a missed RLS policy returns zero rows, not an error) or wide (every application, every user).")
@@ -97,8 +97,7 @@ o.append("## 2. Counts\n")
 o.append(f"- Pure Opus 5.5: **{cnt['O']}** items")
 o.append(f"- Opus 5.5 design → Sonnet 5.5 implementation: **{cnt['OS']}** items")
 o.append(f"- Pure Sonnet 5.5: **{cnt['S']}** items")
-o.append(f"- Fable 5.2 (W11): **{cnt['F']}** items")
-rv=sum(1 for i in I if i['review'] and i['model'] not in ('O','F'))
+rv=sum(1 for i in I if i['review'] and i['model']!='O')
 o.append(f"- Sonnet work that gets an Opus 5.5 review before merge: **{rv}** items")
 o.append(f"- Sonnet writes the code for **{cnt['S']+cnt['OS']} of {len(I)}** items; Opus designs or owns **{cnt['O']+cnt['OS']}**.\n")
 o.append("## 3. Standing Opus review rule\n")
@@ -113,15 +112,14 @@ o.append("6. **One item per session.** Small sessions keep context short; a sess
 o.append("7. **Escalate, don't thrash.** If a Sonnet session fails the same acceptance check twice, it stops and files a note for an Opus session instead of looping.\n")
 o.append("## 5. Session estimate\n")
 SES={"S":1,"M":1,"L":2,"XL":3}
-op=0; so=0; rvn=0; fa=0
+op=0; so=0; rvn=0
 for i in I:
     n=SES[i['size']]
     if i['model']=='O': op+=n
-    elif i['model']=='F': fa+=n
     elif i['model']=='OS': op+=1; so+=n
     else: so+=n
-    if i['review'] and i['model'] not in ('O','F'): rvn+=1
-o.append(f"Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about {op} Opus 5.5 sessions, {so} Sonnet 5.5 sessions, {fa} Fable 5.2 sessions, and {rvn} short Opus 5.5 reviews.** [Estimate]\n")
+    if i['review'] and i['model']!='O': rvn+=1
+o.append(f"Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about {op} Opus 5.5 sessions, {so} Sonnet 5.5 sessions, and {rvn} short Opus 5.5 reviews.** [Estimate]\n")
 o.append("## 6. Per-item assignment\n")
 for w in WAVES:
     o.append(f"\n### {WAVES[w]}\n")
@@ -138,12 +136,12 @@ o.append("## 0. Before round 1\n")
 o.append("All product and platform decisions were answered on 2026-12-19 (doc 03) and recorded as ADRs in docs/adr by T-001, including the two engineering picks it owned: WorkOS AuthKit for auth (ADR-0006) and Amazon Transcribe for speech-to-text (ADR-0019, D-21). No item is blocked by an open decision. Round 1 starts as soon as the private repo `coleseph/autopilot` exists and is attached: T-001 (ADRs), T-002 (scaffold), T-005 (threat model) and T-007 (fixtures).\n")
 maxl=max(layer.values())
 o.append("## 1. Rounds\n")
-o.append("| Round | Items (parallel) | Opus 5.5 | design→impl | Sonnet 5.5 | Fable 5.2 | Decisions that must be answered first |")
-o.append("|---|---|---|---|---|---|---|")
+o.append("| Round | Items (parallel) | Opus 5.5 | design→impl | Sonnet 5.5 | Decisions that must be answered first |")
+o.append("|---|---|---|---|---|---|")
 for r in range(1,maxl+1):
     its=[i for i in I if layer[i['id']]==r]; c=collections.Counter(i['model'] for i in its)
     decs=sorted(set(d for i in its for d in i['dec']))
-    o.append(f"| {r} | {', '.join(i['id'] for i in its)} | {c['O']} | {c['OS']} | {c['S']} | {c['F']} | {', '.join(decs) or '—'} |")
+    o.append(f"| {r} | {', '.join(i['id'] for i in its)} | {c['O']} | {c['OS']} | {c['S']} | {', '.join(decs) or '—'} |")
 o.append(f"\nPeak parallelism is round {max(range(1,maxl+1),key=lambda r:sum(1 for i in I if layer[i['id']]==r))} with {max(sum(1 for i in I if layer[i['id']]==r) for r in range(1,maxl+1))} items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.\n")
 o.append("## 2. Round detail\n")
 for r in range(1,maxl+1):

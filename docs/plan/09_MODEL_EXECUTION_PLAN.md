@@ -1,6 +1,6 @@
-# 09 — Model execution plan (Opus 5.5, Sonnet 5.5, and Fable 5.2 for W11)
+# 09 — Model execution plan (Opus 5.5 vs Sonnet 5.5)
 
-Waves W0 to W10 are built by two models: **Claude Opus 5.5** ($4 / $20 per million input/output tokens) and **Claude Sonnet 5.5** ($2 / $10). Opus costs twice as much per token, so it is used where its stronger reasoning prevents expensive or silent mistakes, and Sonnet does everything that is well specified. Prices from the Claude API model table (cached 2026-11-03). On 2026-12-28 cole asked for **Fable** runners for the audit 3 work, so W11 items are labelled Fable 5.2 (doc 20).
+Only two models build Autopilot: **Claude Opus 5.5** ($4 / $20 per million input/output tokens) and **Claude Sonnet 5.5** ($2 / $10). Opus costs twice as much per token, so it is used where its stronger reasoning prevents expensive or silent mistakes, and Sonnet does everything that is well specified. Prices from the Claude API model table (cached 2026-11-03).
 
 ## 1. Assignment principle
 
@@ -12,12 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **38** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **44** items
-- Pure Sonnet 5.5: **75** items
-- Fable 5.2 (W11): **42** items
-- Sonnet work that gets an Opus 5.5 review before merge: **68** items
-- Sonnet writes the code for **119 of 199** items; Opus designs or owns **82**.
+- Pure Opus 5.5: **50** items
+- Opus 5.5 design → Sonnet 5.5 implementation: **46** items
+- Pure Sonnet 5.5: **103** items
+- Sonnet work that gets an Opus 5.5 review before merge: **84** items
+- Sonnet writes the code for **149 of 199** items; Opus designs or owns **96**.
 
 ## 3. Standing Opus review rule
 
@@ -35,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 104 Opus 5.5 sessions, 147 Sonnet 5.5 sessions, 51 Fable 5.2 sessions, and 68 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 122 Opus 5.5 sessions, 182 Sonnet 5.5 sessions, and 84 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -251,45 +250,45 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 
 | ID | Title | Model | Size | Priority | Why |
 |---|---|---|---|---|---|
-| T-821 | Store postings from the board's list first, fetch details afterwards | Fable 5.2 (second-lane review) | L | CRITICAL | Changes the unit of work of the whole crawler; the fencing and closure rules from T-950 have to survive it. |
-| T-822 | One bad posting never blocks a board | Fable 5.2 (second-lane review) | M | CRITICAL | A silent, permanent loss of whole employers; needs care about when partial data may close jobs. |
-| T-823 | Fair turns between hiring systems, and waiting is not failing | Fable 5.2 (second-lane review) | M | CRITICAL | Scheduling fairness under a shared rate limit; subtle failure modes. |
-| T-824 | Processing keeps up with 300,000 jobs | Fable 5.2 (second-lane review) | L | HIGH | Throughput redesign of three pipelines with correctness constraints from T-306 and T-961. |
-| T-825 | Read very large boards | Fable 5.2 | M | HIGH | Streaming under a safety cap in the fetch layer every connector shares. |
-| T-826 | Write only what changed | Fable 5.2 (second-lane review) | M | HIGH | Touches the hottest table and the closure rules. |
-| T-827 | Keep the job table small: archive closed jobs | Fable 5.2 (second-lane review) | M | HIGH | Irreversible deletes on shared data. |
-| T-828 | Show how complete and fresh the job database is | Fable 5.2 (second-lane review) | L | HIGH | Defines what 'the database is good' means; every later crawler decision reads these numbers. |
-| T-829 | Keep the list of boards alive | Fable 5.2 | M | HIGH | Wrong retirement closes real jobs. |
-| T-830 | Keep every location, hourly pay and work type | Fable 5.2 | M | MEDIUM | Many small mapping rules over six connectors with a schema change. |
-| T-831 | Matching finds the right jobs among 500,000 | Fable 5.2 (second-lane review) | M | HIGH | Index and query design that needs measuring, not guessing. |
-| T-832 | A crawl rehearsal at full size, every night | Fable 5.2 | L | CRITICAL | The exit gate of the crawler lane; needs judgement about realistic load. |
-| T-833 | Repair the nightly load run | Fable 5.2 | S | CRITICAL | Small, but it restores the only measurement of the API at size. |
-| T-834 | From an empty database to a full one with one command | Fable 5.2 | M | HIGH | First contact with real hosts at volume; needs safe stages. |
-| T-835 | Design: events for students, schools and employers | Fable 5.2 (second-lane review) | M | HIGH | One model for eight items; a wrong shape here is paid for in every one of them. |
-| T-836 | Schools and employers run their own events | Fable 5.2 (second-lane review) | L | HIGH | A new kind of tenant with its own data boundary. |
-| T-837 | Find an event, register, and be there on time | Fable 5.2 (second-lane review) | M | HIGH | Booking rules with real concurrency behind a simple page. |
-| T-838 | Walk into the event prepared | Fable 5.2 | M | HIGH | Combines matching, coach and events; generated text about a person. |
-| T-839 | Group sessions and networking, not only interviews | Fable 5.2 (second-lane review) | L | MEDIUM | Safety rules for conversations between strangers. |
-| T-840 | In-person fairs: check in, share and remember | Fable 5.2 (second-lane review) | M | HIGH | Consent by scan and offline sync are easy to get subtly wrong. |
-| T-841 | After the event: follow up, and learn what came of it | Fable 5.2 | M | HIGH | Joins events, outreach drafts and tracking. |
-| T-842 | Events on the phone | Fable 5.2 | M | MEDIUM | Known patterns; the live alert needs care. |
-| T-843 | Run the day: absent reps, access needs and help | Fable 5.2 (second-lane review) | M | MEDIUM | Live recovery rules and sensitive requests. |
-| T-844 | Projects, education and volunteering count as experience | Fable 5.2 (second-lane review) | M | HIGH | Touches the provenance line at the centre of the product's honesty promise. |
-| T-845 | Prepare for the interview they will really have | Fable 5.2 | M | HIGH | Content structure plus a clear line on what the coach will not do. |
-| T-846 | Introduce yourself: the 30-second, 90-second and why-us answers | Fable 5.2 | M | HIGH | Generated first-person claims. |
-| T-847 | Every interview is linked, on the calendar and in the right time zone | Fable 5.2 (second-lane review) | M | HIGH | Parses untrusted email content and drives reminders people rely on. |
-| T-848 | A full mock interview | Fable 5.2 (second-lane review) | L | HIGH | Long-running conversation with cost, fairness and recovery rules. |
-| T-849 | After the interview: debrief, thank you, next round | Fable 5.2 | M | MEDIUM | Extends built screens and drafts. |
-| T-850 | Compare offers and prepare to negotiate | Fable 5.2 | M | MEDIUM | Money figures people act on. |
-| T-851 | Interview questions for beginners, career changers and any field | Fable 5.2 | M | MEDIUM | Mostly content with a coverage rule. |
-| T-852 | A job card people can decide from | Fable 5.2 | M | HIGH | The most used screen; small API and data changes. |
-| T-853 | Onboarding that shows jobs in five minutes | Fable 5.2 | L | HIGH | Reorders a flow with legal consent steps in it. |
-| T-854 | A path for students and new graduates | Fable 5.2 | M | HIGH | Cross-cutting persona support with a data-sensitivity line. |
-| T-855 | Honest signals for people who need sponsorship | Fable 5.2 | M | MEDIUM | Public data with a real cost of false matches. |
-| T-856 | Help for career changers and people who need work soon | Fable 5.2 | M | MEDIUM | Uses existing scoring with new explanations. |
-| T-857 | A front door for each kind of visitor | Fable 5.2 | M | HIGH | Copy must stay true to the product; the rest is known patterns. |
-| T-858 | An employer's first hour, for a recruiter and for a shop owner | Fable 5.2 | M | HIGH | Joins four employer items into one journey. |
-| T-859 | Exit gate: each persona finishes their journey | Fable 5.2 | L | HIGH | The wave's exit gate; decides what good looks like for each person. |
-| T-860 | One work queue for operators | Fable 5.2 (second-lane review) | M | MEDIUM | Staff access is security-sensitive. |
-| T-861 | Generated files stop blocking merges | Fable 5.2 (second-lane review) | M | HIGH | Changes the merge path that every lane depends on. |
-| T-862 | The plan tells the truth about half-built items | Fable 5.2 | S | MEDIUM | Small tool change every runner relies on. |
+| T-821 | Store postings from the board's list first, fetch details afterwards | Opus 5.5 | L | CRITICAL | Changes the unit of work of the whole crawler; the fencing and closure rules from T-950 have to survive it. |
+| T-822 | One bad posting never blocks a board | Opus 5.5 | M | CRITICAL | A silent, permanent loss of whole employers; needs care about when partial data may close jobs. |
+| T-823 | Fair turns between hiring systems, and waiting is not failing | Opus 5.5 | M | CRITICAL | Scheduling fairness under a shared rate limit; subtle failure modes. |
+| T-824 | Processing keeps up with 300,000 jobs | Opus 5.5 | L | HIGH | Throughput redesign of three pipelines with correctness constraints from T-306 and T-961. |
+| T-825 | Read very large boards | Sonnet 5.5 (Opus review) | M | HIGH | The block fixes the approach; Opus reviews the diff because every connector shares this fetch layer. |
+| T-826 | Write only what changed | Opus 5.5 | M | HIGH | Touches the hottest table and the closure rules. |
+| T-827 | Keep the job table small: archive closed jobs | Opus 5.5 | M | HIGH | Irreversible deletes on shared data. |
+| T-828 | Show how complete and fresh the job database is | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | Opus sets the four measures every later crawler decision reads; Sonnet builds the ledger and the page. |
+| T-829 | Keep the list of boards alive | Sonnet 5.5 (Opus review) | M | HIGH | Clear rules in the block; Opus reviews the diff because a wrong retirement closes real jobs. |
+| T-830 | Keep every location, hourly pay and work type | Sonnet 5.5 | M | MEDIUM | Many small mapping rules over six connectors with a schema change. |
+| T-831 | Matching finds the right jobs among 500,000 | Opus 5.5 | M | HIGH | Index and query design that needs measuring, not guessing. |
+| T-832 | A crawl rehearsal at full size, every night | Opus 5.5 | L | CRITICAL | The exit gate of the crawler lane; needs judgement about realistic load. |
+| T-833 | Repair the nightly load and flake runs | Sonnet 5.5 | S | CRITICAL | Small, but it restores the only measurement of the API at size. |
+| T-834 | From an empty database to a full one with one command | Sonnet 5.5 (Opus review) | M | HIGH | Joins tools that exist; Opus reviews the stages because it is first contact with real hosts at volume. |
+| T-835 | Design: events for students, schools and employers | Opus 5.5 | M | HIGH | One model for eight items; a wrong shape here is paid for in every one of them. |
+| T-836 | Schools and employers run their own events | Sonnet 5.5 (Opus review) | L | HIGH | Built to the Opus design in T-835; Opus reviews the new tenant boundary. |
+| T-837 | Find an event, register, and be there on time | Sonnet 5.5 (Opus review) | M | HIGH | Built to the Opus design in T-835; Opus reviews the booking rules under load. |
+| T-838 | Walk into the event prepared | Sonnet 5.5 (Opus review) | M | HIGH | Joins built parts of matching, coach and events; Opus reviews because it writes text about a person. |
+| T-839 | Group sessions and networking, not only interviews | Sonnet 5.5 (Opus review) | L | MEDIUM | Built to the Opus design in T-835; Opus reviews the safety rules for talks between strangers. |
+| T-840 | In-person fairs: check in, share and remember | Sonnet 5.5 (Opus review) | M | HIGH | Built to the Opus design in T-835; Opus reviews consent by scan and offline sync. |
+| T-841 | After the event: follow up, and learn what came of it | Sonnet 5.5 | M | HIGH | Joins events, outreach drafts and tracking. |
+| T-842 | Events on the phone | Sonnet 5.5 | M | MEDIUM | Known patterns; the live alert needs care. |
+| T-843 | Run the day: absent reps, access needs and help | Sonnet 5.5 (Opus review) | M | MEDIUM | Built to the Opus design in T-835; Opus reviews the recovery rules and sensitive requests. |
+| T-844 | Projects, education and volunteering count as experience | Opus 5.5 | M | HIGH | Touches the provenance line at the centre of the product's honesty promise. |
+| T-845 | Prepare for the interview they will really have | Sonnet 5.5 | M | HIGH | Content structure plus a clear line on what the coach will not do. |
+| T-846 | Introduce yourself: the 30-second, 90-second and why-us answers | Sonnet 5.5 (Opus review) | M | HIGH | Follows the prep pack pattern; Opus reviews because it writes first-person claims. |
+| T-847 | Every interview is linked, on the calendar and in the right time zone | Sonnet 5.5 (Opus review) | M | HIGH | Bounded parsing with a table of cases; Opus reviews because the input is untrusted email. |
+| T-848 | A full mock interview | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | Opus sets the cost, fairness and recovery rules of a long conversation; Sonnet builds it. |
+| T-849 | After the interview: debrief, thank you, next round | Sonnet 5.5 | M | MEDIUM | Extends built screens and drafts. |
+| T-850 | Compare offers and prepare to negotiate | Sonnet 5.5 | M | MEDIUM | Money figures people act on. |
+| T-851 | Interview questions for beginners, career changers and any field | Sonnet 5.5 | M | MEDIUM | Mostly content with a coverage rule. |
+| T-852 | A job card people can decide from | Sonnet 5.5 | M | HIGH | The most used screen; small API and data changes. |
+| T-853 | Onboarding that shows jobs in five minutes | Sonnet 5.5 (Opus review) | L | HIGH | Reorders built steps; Opus reviews because legal consent steps are among them. |
+| T-854 | A path for students and new graduates | Sonnet 5.5 (Opus review) | M | HIGH | Known patterns across several screens; Opus reviews the data-sensitivity line. |
+| T-855 | Honest signals for people who need sponsorship | Sonnet 5.5 | M | MEDIUM | Public data with a real cost of false matches. |
+| T-856 | Help for career changers and people who need work soon | Sonnet 5.5 | M | MEDIUM | Uses existing scoring with new explanations. |
+| T-857 | A front door for each kind of visitor | Sonnet 5.5 | M | HIGH | Copy must stay true to the product; the rest is known patterns. |
+| T-858 | An employer's first hour, for a recruiter and for a shop owner | Sonnet 5.5 | M | HIGH | Joins four employer items into one journey. |
+| T-859 | Exit gate: each persona finishes their journey | Opus 5.5 | L | HIGH | The wave's exit gate; decides what good looks like for each person. |
+| T-860 | One work queue for operators | Sonnet 5.5 (Opus review) | M | MEDIUM | Follows the operator console patterns; Opus reviews staff access. |
+| T-861 | Generated files stop blocking merges | Opus 5.5 | M | HIGH | Changes the merge path that every lane depends on. |
+| T-862 | The plan tells the truth about half-built items | Sonnet 5.5 | S | MEDIUM | Small tool change every runner relies on. |

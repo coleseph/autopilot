@@ -5037,7 +5037,10 @@
   "pri": "HIGH",
   "deps": [
    "T-950",
-   "T-951"
+   "T-951",
+   "T-821",
+   "T-822",
+   "T-823"
   ],
   "dec": [],
   "hot": "apps/workers/source-finder",
@@ -5061,7 +5064,7 @@
    "docs/policies/crawler-policy.md"
   ],
   "why": "Opus sets the budgets and identity rule; Sonnet writes the finders.",
-  "round": 2
+  "round": 3
  },
  {
   "id": "T-972",
@@ -5073,7 +5076,10 @@
   "pri": "MEDIUM",
   "deps": [
    "T-950",
-   "T-971"
+   "T-971",
+   "T-821",
+   "T-822",
+   "T-823"
   ],
   "dec": [],
   "hot": "packages/sources/sites",
@@ -5096,7 +5102,7 @@
    "apps/workers/src/discovery/*"
   ],
   "why": "Bounded by recorded fixtures; Opus review because hostile pages reach a model.",
-  "round": 3
+  "round": 4
  },
  {
   "id": "T-973",
@@ -5107,7 +5113,10 @@
   "size": "L",
   "pri": "MEDIUM",
   "deps": [
-   "T-950"
+   "T-950",
+   "T-821",
+   "T-822",
+   "T-823"
   ],
   "dec": [],
   "hot": "packages/sources/ats",
@@ -5128,7 +5137,7 @@
    "docs/policies/crawler-policy.md"
   ],
   "why": "Same shape as six existing connectors; Opus reviews each terms note.",
-  "round": 2
+  "round": 3
  },
  {
   "id": "T-974",
@@ -5214,7 +5223,8 @@
   "pri": "MEDIUM",
   "deps": [
    "T-970",
-   "T-975"
+   "T-975",
+   "T-835"
   ],
   "dec": [
    "D-28"
@@ -5318,17 +5328,18 @@
   "id": "T-821",
   "wave": 11,
   "lane": "D",
-  "model": "F",
+  "model": "O",
   "review": true,
   "size": "L",
   "pri": "CRITICAL",
   "deps": [
-   "T-950"
+   "T-950",
+   "T-822"
   ],
   "dec": [],
   "hot": "packages/sources/core",
   "title": "Store postings from the board's list first, fetch details afterwards",
-  "delivers": "Closes F-46. Today a board is saved only when every posting's detail call has finished inside one 90 second lease, so large Greenhouse boards never save anything. Split a refresh in two. The list step reads the board once and commits every posting the list already describes (Greenhouse returns full text with `content=true`), in the same fenced transaction that closes missing ones. The detail step is a separate, resumable queue: one row per posting that still needs its form, pay or text, claimed in small batches with a lease, committed one batch at a time, ordered by demand and age, and sharing the host budget with lists. Lists always go first when a host is short of budget. A posting whose detail is waiting is searchable and says what is missing; nothing may send an application from it until the form is read. Short design note first (docs/design/T-821.md): queue table, claim order, how a changed listing cancels a waiting detail, what each reader does with a missing detail.",
+  "delivers": "Closes F-46. Today a board is saved only when every posting's detail call has finished inside one refresh deadline (90 seconds; the lease is 120), so large Greenhouse boards never save anything. Split a refresh in two. The list step reads the board once and commits every posting the list already describes (Greenhouse returns full text with `content=true`), in the same fenced transaction that closes missing ones. The detail step is a separate, resumable queue: one row per posting that still needs its form, pay or text, claimed in small batches with a lease, committed one batch at a time, ordered by demand and age, and sharing the host budget with lists. Lists always go first when a host is short of budget. A posting whose detail is waiting is searchable and says what is missing; nothing may send an application from it until the form is read. Short design note first (docs/design/T-821.md): queue table, claim order, how a changed listing cancels a waiting detail, what each reader does with a missing detail.",
   "acc": [
    "The cold-start probe from doc 19 (9,000 boards, real posting counts, 3 workers, simulated clock) stores every open posting of at least 95% of healthy boards within 24 simulated hours, Greenhouse included, and no board fails because of its size",
    "A worker stopped in the middle of a board loses at most one detail batch, and the next claim continues from there",
@@ -5355,7 +5366,7 @@
   "id": "T-822",
   "wave": 11,
   "lane": "D",
-  "model": "F",
+  "model": "O",
   "review": true,
   "size": "M",
   "pri": "CRITICAL",
@@ -5388,7 +5399,7 @@
   "id": "T-823",
   "wave": 11,
   "lane": "D",
-  "model": "F",
+  "model": "O",
   "review": true,
   "size": "M",
   "pri": "CRITICAL",
@@ -5398,7 +5409,7 @@
   "dec": [],
   "hot": "packages/sources/core",
   "title": "Fair turns between hiring systems, and waiting is not failing",
-  "delivers": "Closes F-49. The 16 slots of a lane are shared by every host, so the busiest one takes them all and the others are never read. Give each host its own share of a lane's slots, sized from its request budget, and claim boards per host. A refresh that would have to wait for budget longer than its remaining lease gives the board back unharmed with a due time, no failure count and no backoff. The limiter's waiting line honours the abort signal, so an abandoned refresh leaves it and spends nothing. `hasDemand` in claimBoards is hard-coded false: pass the real value (an active profile's title, a saved search or an application at that employer) so demanded boards get the 6 hour cadence.",
+  "delivers": "Closes F-49. The 16 slots of a lane are shared by every host, so the busiest one takes them all and the others are never read. Give each host its own share of a lane's slots, sized from its request budget, and claim boards per host. A refresh that would have to wait for budget longer than the time left before its deadline gives the board back unharmed with a due time, no failure count and no backoff. The limiter's waiting line honours the abort signal, so an abandoned refresh leaves it and spends nothing. `hasDemand` in claimBoards is hard-coded false: pass the real value (an active profile's title, a saved search or an application at that employer) so demanded boards get the 6 hour cadence.",
   "acc": [
    "With one host saturated, every other host's boards are claimed within one minute of being due (simulated clock)",
    "A host pause of 1 to 5 minutes adds no failure to any board",
@@ -5423,7 +5434,7 @@
   "id": "T-824",
   "wave": 11,
   "lane": "D",
-  "model": "F",
+  "model": "O",
   "review": true,
   "size": "L",
   "pri": "HIGH",
@@ -5444,7 +5455,7 @@
    "Concurrent worker test"
   ],
   "files": [
-   "apps/workers/src/discovery/dedupe*",
+   "apps/workers/src/dedupe/*",
    "apps/workers/src/enrich/*",
    "packages/db/src/*",
    "infra/src/constructs/observability.ts"
@@ -5456,8 +5467,8 @@
   "id": "T-825",
   "wave": 11,
   "lane": "D",
-  "model": "F",
-  "review": false,
+  "model": "S",
+  "review": true,
   "size": "M",
   "pri": "HIGH",
   "deps": [
@@ -5482,14 +5493,14 @@
    "packages/sources/src/core/*",
    "packages/sources/src/ats/*"
   ],
-  "why": "Streaming under a safety cap in the fetch layer every connector shares.",
+  "why": "The block fixes the approach; Opus reviews the diff because every connector shares this fetch layer.",
   "round": 3
  },
  {
   "id": "T-826",
   "wave": 11,
   "lane": "D",
-  "model": "F",
+  "model": "O",
   "review": true,
   "size": "M",
   "pri": "HIGH",
@@ -5521,7 +5532,7 @@
   "id": "T-827",
   "wave": 11,
   "lane": "D",
-  "model": "F",
+  "model": "O",
   "review": true,
   "size": "M",
   "pri": "HIGH",
@@ -5556,7 +5567,7 @@
   "id": "T-828",
   "wave": 11,
   "lane": "D",
-  "model": "F",
+  "model": "OS",
   "review": true,
   "size": "L",
   "pri": "HIGH",
@@ -5586,15 +5597,15 @@
    "packages/db/migrations/*",
    "infra/src/constructs/observability.ts"
   ],
-  "why": "Defines what 'the database is good' means; every later crawler decision reads these numbers.",
+  "why": "Opus sets the four measures every later crawler decision reads; Sonnet builds the ledger and the page.",
   "round": 3
  },
  {
   "id": "T-829",
   "wave": 11,
   "lane": "D",
-  "model": "F",
-  "review": false,
+  "model": "S",
+  "review": true,
   "size": "M",
   "pri": "HIGH",
   "deps": [
@@ -5620,14 +5631,14 @@
    "packages/sources/src/registry/*",
    "apps/workers/src/discovery/*"
   ],
-  "why": "Wrong retirement closes real jobs.",
+  "why": "Clear rules in the block; Opus reviews the diff because a wrong retirement closes real jobs.",
   "round": 3
  },
  {
   "id": "T-830",
   "wave": 11,
   "lane": "D",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "M",
   "pri": "MEDIUM",
@@ -5661,7 +5672,7 @@
   "id": "T-831",
   "wave": 11,
   "lane": "D",
-  "model": "F",
+  "model": "O",
   "review": true,
   "size": "M",
   "pri": "HIGH",
@@ -5694,14 +5705,15 @@
   "id": "T-832",
   "wave": 11,
   "lane": "D",
-  "model": "F",
+  "model": "O",
   "review": false,
   "size": "L",
   "pri": "CRITICAL",
   "deps": [
    "T-821",
    "T-822",
-   "T-823"
+   "T-823",
+   "T-824"
   ],
   "dec": [],
   "hot": "tools/crawl-sim",
@@ -5709,7 +5721,7 @@
   "delivers": "Closes F-59. Every crawler test used one posting per board and no detail calls, which is why the cold-start failure went unseen, and the capacity document reports 74 times headroom from arithmetic. Turn the audit's probe into a permanent rehearsal: a fake internet of 10,000 boards with real size, error, latency and change distributions, run on the simulated clock through the real worker code and a real database, from an empty table to 300,000 searchable jobs and then through 7 days of upkeep with additions, removals, outages, pauses and restarts. It prints coverage, freshness, requests per host, rows written and database size, and fails on the targets in doc 19 section 3. A small version runs in the merge gate. Replace the capacity document's table with its output.",
   "acc": [
    "The rehearsal turns red on main as it was at the audit commit (proven once, output kept in the PR)",
-   "The nightly run ends with at least 95% of listed postings stored and searchable, 95% of boards checked inside their cadence and no host over budget",
+   "The nightly run ends with at least 95% of listed postings stored and searchable (each has its role from T-961 part 1 and its rule-based fields; the job_search read model is not needed), 95% of boards checked inside their cadence and no host over budget",
    "The merge-gate version runs in under 3 minutes and covers all connectors with at least 20 postings a board",
    "The capacity document is generated from the last recorded run"
   ],
@@ -5729,18 +5741,19 @@
   "id": "T-833",
   "wave": 11,
   "lane": "P",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "S",
   "pri": "CRITICAL",
   "deps": [],
   "dec": [],
   "hot": "apps/api/load",
-  "title": "Repair the nightly load run",
-  "delivers": "Closes F-60 and issue #681. The nightly load job has been red since the trace work: `outboxThroughput` in apps/api/load/harness.ts calls `currentOrigin()` outside any trace and throws, after the route budgets have already passed. Give the harness a system trace. A job that stays red hides the next real regression, so also run the harness at a tiny size in the merge gate to prove that it starts and finishes, and make the nightly issue name the failing step.",
+  "title": "Repair the nightly load and flake runs",
+  "delivers": "Closes F-60 and issue #681. The nightly load job has been red since the trace work: `outboxThroughput` in apps/api/load/harness.ts calls `currentOrigin()` outside any trace and throws, after the route budgets have already passed. Give the harness a system trace. A job that stays red hides the next real regression, so also run the harness at a tiny size in the merge gate to prove that it starts and finishes, and make the nightly issue name the failing step. The nightly-flake run has also been cut off by its 30 minute limit on 12-27, 12-28 and 12-29, inside an integration shard: find out why it grew, then split or bound it. Raising the limit is not the fix on its own.",
   "acc": [
    "The nightly load workflow is green on main and issue #681 is closed by it",
-   "A harness that throws fails the pull request that broke it"
+   "A harness that throws fails the pull request that broke it",
+   "The nightly-flake run finishes inside its limit three nights in a row and reports its result"
   ],
   "tests": [
    "Tiny harness run in CI"
@@ -5748,6 +5761,7 @@
   "files": [
    "apps/api/load/harness.ts",
    ".github/workflows/nightly-load.yml",
+   ".github/workflows/nightly-flake.yml",
    ".github/workflows/ci.yml"
   ],
   "why": "Small, but it restores the only measurement of the API at size.",
@@ -5757,8 +5771,8 @@
   "id": "T-834",
   "wave": 11,
   "lane": "D",
-  "model": "F",
-  "review": false,
+  "model": "S",
+  "review": true,
   "size": "M",
   "pri": "HIGH",
   "deps": [
@@ -5784,14 +5798,14 @@
    "docs/runbooks/job-database.md",
    "package.json"
   ],
-  "why": "First contact with real hosts at volume; needs safe stages.",
+  "why": "Joins tools that exist; Opus reviews the stages because it is first contact with real hosts at volume.",
   "round": 4
  },
  {
   "id": "T-835",
   "wave": 11,
   "lane": "C",
-  "model": "F",
+  "model": "O",
   "review": true,
   "size": "M",
   "pri": "HIGH",
@@ -5822,7 +5836,7 @@
   "id": "T-836",
   "wave": 11,
   "lane": "C",
-  "model": "F",
+  "model": "S",
   "review": true,
   "size": "L",
   "pri": "HIGH",
@@ -5853,14 +5867,14 @@
    "packages/db/migrations/*",
    "packages/contracts/src/*"
   ],
-  "why": "A new kind of tenant with its own data boundary.",
+  "why": "Built to the Opus design in T-835; Opus reviews the new tenant boundary.",
   "round": 3
  },
  {
   "id": "T-837",
   "wave": 11,
   "lane": "U",
-  "model": "F",
+  "model": "S",
   "review": true,
   "size": "M",
   "pri": "HIGH",
@@ -5888,19 +5902,20 @@
    "packages/core/src/events/*",
    "packages/db/migrations/*"
   ],
-  "why": "Booking rules with real concurrency behind a simple page.",
+  "why": "Built to the Opus design in T-835; Opus reviews the booking rules under load.",
   "round": 2
  },
  {
   "id": "T-838",
   "wave": 11,
   "lane": "C",
-  "model": "F",
-  "review": false,
+  "model": "S",
+  "review": true,
   "size": "M",
   "pri": "HIGH",
   "deps": [
    "T-835",
+   "T-837",
    "T-846"
   ],
   "dec": [],
@@ -5923,14 +5938,14 @@
    "packages/core/src/coach/*",
    "apps/workers/src/coach/*"
   ],
-  "why": "Combines matching, coach and events; generated text about a person.",
+  "why": "Joins built parts of matching, coach and events; Opus reviews because it writes text about a person.",
   "round": 3
  },
  {
   "id": "T-839",
   "wave": 11,
   "lane": "C",
-  "model": "F",
+  "model": "S",
   "review": true,
   "size": "L",
   "pri": "MEDIUM",
@@ -5959,19 +5974,20 @@
    "apps/api/src/events/**",
    "packages/core/src/events/*"
   ],
-  "why": "Safety rules for conversations between strangers.",
+  "why": "Built to the Opus design in T-835; Opus reviews the safety rules for talks between strangers.",
   "round": 7
  },
  {
   "id": "T-840",
   "wave": 11,
   "lane": "C",
-  "model": "F",
+  "model": "S",
   "review": true,
   "size": "M",
   "pri": "HIGH",
   "deps": [
-   "T-835"
+   "T-835",
+   "T-837"
   ],
   "dec": [
    "D-29"
@@ -5995,14 +6011,14 @@
    "apps/employer/src/**",
    "apps/api/src/events/**"
   ],
-  "why": "Consent by scan and offline sync are easy to get subtly wrong.",
-  "round": 2
+  "why": "Built to the Opus design in T-835; Opus reviews consent by scan and offline sync.",
+  "round": 3
  },
  {
   "id": "T-841",
   "wave": 11,
   "lane": "C",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "M",
   "pri": "HIGH",
@@ -6038,7 +6054,7 @@
   "id": "T-842",
   "wave": 11,
   "lane": "U",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "M",
   "pri": "MEDIUM",
@@ -6072,7 +6088,7 @@
   "id": "T-843",
   "wave": 11,
   "lane": "C",
-  "model": "F",
+  "model": "S",
   "review": true,
   "size": "M",
   "pri": "MEDIUM",
@@ -6100,14 +6116,14 @@
    "packages/core/src/events/*",
    "docs/runbooks/events.md"
   ],
-  "why": "Live recovery rules and sensitive requests.",
+  "why": "Built to the Opus design in T-835; Opus reviews the recovery rules and sensitive requests.",
   "round": 7
  },
  {
   "id": "T-844",
   "wave": 11,
   "lane": "C",
-  "model": "F",
+  "model": "O",
   "review": true,
   "size": "M",
   "pri": "HIGH",
@@ -6140,7 +6156,7 @@
   "id": "T-845",
   "wave": 11,
   "lane": "C",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "M",
   "pri": "HIGH",
@@ -6172,8 +6188,8 @@
   "id": "T-846",
   "wave": 11,
   "lane": "C",
-  "model": "F",
-  "review": false,
+  "model": "S",
+  "review": true,
   "size": "M",
   "pri": "HIGH",
   "deps": [
@@ -6198,14 +6214,14 @@
    "packages/llm-gateway/src/routes/*",
    "apps/web/src/app/(app)/interviews/**"
   ],
-  "why": "Generated first-person claims.",
+  "why": "Follows the prep pack pattern; Opus reviews because it writes first-person claims.",
   "round": 2
  },
  {
   "id": "T-847",
   "wave": 11,
   "lane": "C",
-  "model": "F",
+  "model": "S",
   "review": true,
   "size": "M",
   "pri": "HIGH",
@@ -6232,14 +6248,14 @@
    "apps/web/src/app/(app)/interviews/**",
    "apps/mobile/src/interviews/**"
   ],
-  "why": "Parses untrusted email content and drives reminders people rely on.",
+  "why": "Bounded parsing with a table of cases; Opus reviews because the input is untrusted email.",
   "round": 1
  },
  {
   "id": "T-848",
   "wave": 11,
   "lane": "C",
-  "model": "F",
+  "model": "OS",
   "review": true,
   "size": "L",
   "pri": "HIGH",
@@ -6267,14 +6283,14 @@
    "packages/core/src/coach/practice/*",
    "packages/llm-gateway/src/routes/*"
   ],
-  "why": "Long-running conversation with cost, fairness and recovery rules.",
+  "why": "Opus sets the cost, fairness and recovery rules of a long conversation; Sonnet builds it.",
   "round": 2
  },
  {
   "id": "T-849",
   "wave": 11,
   "lane": "C",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "M",
   "pri": "MEDIUM",
@@ -6307,7 +6323,7 @@
   "id": "T-850",
   "wave": 11,
   "lane": "C",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "M",
   "pri": "MEDIUM",
@@ -6340,7 +6356,7 @@
   "id": "T-851",
   "wave": 11,
   "lane": "C",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "M",
   "pri": "MEDIUM",
@@ -6373,7 +6389,7 @@
   "id": "T-852",
   "wave": 11,
   "lane": "U",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "M",
   "pri": "HIGH",
@@ -6406,8 +6422,8 @@
   "id": "T-853",
   "wave": 11,
   "lane": "U",
-  "model": "F",
-  "review": false,
+  "model": "S",
+  "review": true,
   "size": "L",
   "pri": "HIGH",
   "deps": [
@@ -6432,15 +6448,15 @@
    "packages/core/src/onboarding/steps.ts",
    "apps/api/src/onboarding/*"
   ],
-  "why": "Reorders a flow with legal consent steps in it.",
+  "why": "Reorders built steps; Opus reviews because legal consent steps are among them.",
   "round": 2
  },
  {
   "id": "T-854",
   "wave": 11,
   "lane": "U",
-  "model": "F",
-  "review": false,
+  "model": "S",
+  "review": true,
   "size": "M",
   "pri": "HIGH",
   "deps": [
@@ -6467,14 +6483,14 @@
    "apps/web/src/app/(app)/profiles/**",
    "packages/db/migrations/*"
   ],
-  "why": "Cross-cutting persona support with a data-sensitivity line.",
+  "why": "Known patterns across several screens; Opus reviews the data-sensitivity line.",
   "round": 3
  },
  {
   "id": "T-855",
   "wave": 11,
   "lane": "U",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "M",
   "pri": "MEDIUM",
@@ -6507,7 +6523,7 @@
   "id": "T-856",
   "wave": 11,
   "lane": "U",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "M",
   "pri": "MEDIUM",
@@ -6540,7 +6556,7 @@
   "id": "T-857",
   "wave": 11,
   "lane": "U",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "M",
   "pri": "HIGH",
@@ -6572,7 +6588,7 @@
   "id": "T-858",
   "wave": 11,
   "lane": "U",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "M",
   "pri": "HIGH",
@@ -6608,7 +6624,7 @@
   "id": "T-859",
   "wave": 11,
   "lane": "U",
-  "model": "F",
+  "model": "O",
   "review": false,
   "size": "L",
   "pri": "HIGH",
@@ -6645,7 +6661,7 @@
   "id": "T-860",
   "wave": 11,
   "lane": "S",
-  "model": "F",
+  "model": "S",
   "review": true,
   "size": "M",
   "pri": "MEDIUM",
@@ -6671,14 +6687,14 @@
    "apps/admin/src/routes/*",
    "packages/db/src/*"
   ],
-  "why": "Staff access is security-sensitive.",
+  "why": "Follows the operator console patterns; Opus reviews staff access.",
   "round": 4
  },
  {
   "id": "T-861",
   "wave": 11,
   "lane": "P",
-  "model": "F",
+  "model": "O",
   "review": true,
   "size": "M",
   "pri": "HIGH",
@@ -6708,7 +6724,7 @@
   "id": "T-862",
   "wave": 11,
   "lane": "P",
-  "model": "F",
+  "model": "S",
   "review": false,
   "size": "S",
   "pri": "MEDIUM",
