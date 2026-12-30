@@ -6,6 +6,7 @@
  * that name instead of the label, so the API schema and the hosted page always agree on them.
  * Pure and synchronous: it runs in the extension content script as well as on the server.
  */
+import { sha256Hex } from '@autopilot/core';
 import type { FieldFamily, FormHost } from './schema.js';
 
 export const SIGNATURE_VERSION = 'v1';
@@ -83,9 +84,16 @@ function normalizeWhole(text: string): string {
   return s.replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-/** Two FNV-1a passes (forward and reversed): 64 bits, so distinct long labels do not meet. */
+/** The first 16 hex of SHA-256 (64 bits): unlike FNV, no one can craft a long label to meet another. */
 function wideDigest(text: string): string {
-  return fnv1a(text) + fnv1a(Array.from(text).reverse().join(''));
+  return sha256Hex(text).slice(0, 16);
+}
+
+/** Vendor-fixed names are short; a longer one keeps its head and a digest, so the key stays bounded. */
+const SYSTEM_NAME_MAX = 80;
+function boundedName(name: string): string {
+  const n = name.toLowerCase();
+  return n.length <= SYSTEM_NAME_MAX ? n : `${n.slice(0, SYSTEM_NAME_MAX - 17)}~${wideDigest(n)}`;
 }
 
 /**
@@ -106,7 +114,7 @@ export function questionKey(
       : `${label.slice(0, QUESTION_KEY_TEXT - 18).trimEnd()}~${wideDigest(label)}`;
   const key =
     input.systemName !== undefined
-      ? `@${input.ats ?? 'any'}.${input.systemName.toLowerCase()}`
+      ? `@${input.ats ?? 'any'}.${boundedName(input.systemName)}`
       : text;
   const options =
     input.family === 'single' || input.family === 'multi'

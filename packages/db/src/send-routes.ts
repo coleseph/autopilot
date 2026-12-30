@@ -3,7 +3,9 @@
  *
  * - `sendRouteAllows` is the send path's reader. It runs in the caller's user transaction, with no
  *   cache. It answers for the signed-in user only, and a missing row answers no. A throw goes to
- *   the caller, which must treat it as closed (`routeAnswerOrClosed`).
+ *   the caller, which must treat it as closed (`routeAnswerOrClosed`). An open route that has had
+ *   no daily health row (and no change of its own) for 48 hours also answers no: a hold, not a
+ *   close, which the next good row lifts (migration 0110, T-959 part 2b).
  * - Every write goes through a migrator-owned definer (migration 0102). Opening a route to
  *   everyone is refused unless the pilot record is complete in that same call. Run the writers
  *   inside `withOpsTx` (role `autopilot_ops`, scope `ops_switch`), with the operator taken from the

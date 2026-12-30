@@ -128,12 +128,14 @@ export {
   type SystemTxRequest,
   type Tx,
   withEmployerTx,
+  withVerifierTx,
   NotOrgMemberError,
   type EmployerScope,
   employerSignIn,
   type EmployerSignInInput,
 } from './tx.js';
 export * from './employer.js';
+export * from './employer-verifier.js';
 export {
   applyTransition,
   ApplicationNotFoundError,

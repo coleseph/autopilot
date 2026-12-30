@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-132 tables, 1419 columns: 5 S3, 85 S2, 765 S1, 564 S0.
+139 tables, 1495 columns: 5 S3, 86 S2, 818 S1, 586 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -144,6 +144,11 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_invitations`](#employer_invitations) | Employer | system | yes | S2 | T-965 | 7 days pending, then kept with the organisation |
 | [`employer_audit_events`](#employer_audit_events) | Employer | system | yes | S1 | T-965 | 3 years |
 | [`shared_test_copies`](#shared_test_copies) | Employer | system | yes | S1 | T-965 | none (no rows outside tests) |
+| [`employer_jobs`](#employer_jobs) | Employer | system | yes | S1 | T-968 | with the organisation; removed with it, by hand |
+| [`employer_form_drafts`](#employer_form_drafts) | Employer | system | yes | S1 | T-968 | with the organisation; removed with it, by hand |
+| [`employer_form_versions`](#employer_form_versions) | Employer | system | yes | S1 | T-968 | while the job is kept, and while any application points at it |
+| [`employer_self_id_tallies`](#employer_self_id_tallies) | Employer | system | yes | S1 | T-968 | with the job; a candidate's deletion takes their answers back out (T-969) |
+| [`employer_self_id_snapshots`](#employer_self_id_snapshots) | Employer | system | yes | S1 | T-968 | with the job |
 | [`job_roles`](#job_roles) | Discovery | global | no | S0 | T-961 | kept; a merged role stays and points at its survivor |
 | [`job_role_events`](#job_role_events) | Discovery | global | no | S1 | T-961 | kept as long as the role |
 | [`send_routes`](#send_routes) | Platform | system | yes | S1 | T-959 | kept |
@@ -153,6 +158,8 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`send_pilot_reviews`](#send_pilot_reviews) | Platform | system | yes | S1 | T-959 | kept |
 | [`deploy_state`](#deploy_state) | Platform | system | yes | S0 | T-959 | kept |
 | [`send_route_health`](#send_route_health) | Platform | system | yes | S1 | T-959 | kept |
+| [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
+| [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
 
 ## 3. Columns by table
 
@@ -2480,6 +2487,103 @@ Stand-in shared table (D9). No role holds a grant; read only through employer_re
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
+#### employer_jobs
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the organisation; removed with it, by hand
+
+RLS: the current organisation; owners and recruiters write; status and the live form only through definers (T-968 D14).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `title` | S1 | U | written by the employer; public once listed |
+| `description` | S1 | U | plain text, at most 20,000 characters; public once listed |
+| `place_ids` | S0 |  |  |
+| `remote_policy` | S0 |  | onsite \| hybrid \| remote |
+| `remote_countries` | S0 |  |  |
+| `pay_min` | S0 |  |  |
+| `pay_max` | S0 |  |  |
+| `pay_currency` | S0 |  |  |
+| `pay_period` | S0 |  | hour \| month \| year |
+| `pay_min_annual` | S0 |  | generated: pay_min at 2,080 hours or 12 months a year |
+| `pay_max_annual` | S0 |  | generated: pay_max at 2,080 hours or 12 months a year |
+| `closing_at` | S0 |  |  |
+| `status` | S1 |  | draft \| checking \| listed \| held \| closed; checking and listed need a pay range |
+| `hold_codes` | S1 |  | why the listing checks held the job |
+| `live_form_version_id` | S1 |  |  |
+| `job_id` | S0 |  | the listed jobs row; no foreign key across the T-965 wall |
+| `revision` | S0 |  | bumped on every change to text, places, pay or form |
+| `checked_register_version` | S0 |  |  |
+| `checked_at` | S0 |  |  |
+| `closed_at` | S0 |  |  |
+| `created_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_form_drafts
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the organisation; removed with it, by hand
+
+RLS: the current organisation; owners and recruiters write.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `job_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `draft` | S1 | U | the form being edited, Zod-checked at the API |
+| `updated_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_form_versions
+
+Owner **system** · RLS **yes** · item T-968 · retention: while the job is kept, and while any application points at it
+
+Append-only (D8). Written only by employer_publish_job; read by the organisation and, for live versions, the listing worker.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `job_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `n` | S0 |  |  |
+| `schema` | S1 | U | the compiled FormSchema (ats autopilot, source native) |
+| `self_id_block` | S0 |  | null or a SELF_ID_BLOCKS key |
+| `content_hash` | S0 |  |  |
+| `certifies` | S0 |  | true when a question certifies the application (T-968 condition 3) |
+| `created_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+
+#### employer_self_id_tallies
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the job; a candidate's deletion takes their answers back out (T-969)
+
+Voluntary self-ID kept as per-job tallies only (D7). No role holds a grant; read only through employer_self_id_counts.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `job_id` | S1 |  |  |
+| `block_version` | S0 |  |  |
+| `question` | S0 |  | a SELF_ID_BLOCKS question key |
+| `answer_code` | S1 |  | an answer category; no row is about a person |
+| `answers` | S1 |  | how many candidates gave this answer; read only after suppression |
+
+#### employer_self_id_snapshots
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the job
+
+What employer_self_id_counts shows. No role holds a grant.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  |  |
+| `job_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `answers_counted` | S1 |  | answers on the fullest question when taken; never shown |
+| `cells` | S1 |  | only the cells left after k = 10 and complementary suppression |
+| `taken_at` | S1 |  | at most one a week, after at least 10 new answers |
+
 ### Discovery
 
 #### job_roles
@@ -2646,4 +2750,48 @@ Daily send health per system and route (T-959 part 2): aggregate counts only. Ap
 | `recorded_by` | S1 |  |  |
 | `trace_id` | S1 |  |  |
 | `recorded_at` | S0 |  |  |
+
+### Employer
+
+#### employer_domain_claims
+
+Owner **system** · RLS **yes** · item T-966 · retention: until the organisation is removed
+
+One organisation's claim on one domain. A partial unique index allows one verified claim per domain. Written by the verifier role (D7).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `domain` | S1 |  | registrable domain, lower case, A-labels; a company's own domain, not personal data |
+| `method` | S1 |  | dns \| file |
+| `token_hash` | S2 |  | SHA-256 of a 32-byte random claim token shown once; never readable by the employer role |
+| `status` | S1 |  | pending \| review \| verified \| rejected \| disputed \| lapsed \| expired |
+| `flags` | S1 |  | free_mail, look_alike, new_domain, no_business_record, already_claimed |
+| `evidence` | S1 |  | booleans and outcome codes only; no e-mail address and no DNS response |
+| `fail_count` | S1 |  |  |
+| `last_checked_at` | S1 |  |  |
+| `verified_at` | S1 |  |  |
+| `expires_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_verification_disputes
+
+Owner **system** · RLS **yes** · item T-966 · retention: until the organisation is removed
+
+Staff-only. The employer role holds no privilege on it; opened when a second organisation claims a verified domain.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `domain` | S1 |  |  |
+| `holder_org_id` | S1 |  |  |
+| `claimant_org_id` | S1 |  |  |
+| `status` | S1 |  | open \| resolved |
+| `resolved_by` | S1 |  | a staff user id; no foreign key, staff is the system side |
+| `reason` | S1 |  | a code from a closed list |
+| `resolved_at` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 

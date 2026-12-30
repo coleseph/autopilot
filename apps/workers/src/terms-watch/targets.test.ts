@@ -1,3 +1,4 @@
+import { rdapHosts } from '../employer-verification/rdap.js';
 import { TERMS_REGISTER } from '@autopilot/core';
 import { describe, expect, it } from 'vitest';
 import { entryKey, TERMS_WATCH_HOSTS, termsWatchHosts, termsWatchTargets } from './targets.js';
@@ -40,6 +41,8 @@ describe('terms watcher targets (T-953)', () => {
       'api.stripe.com',
       'api.workos.com',
       '*.amazonaws.com',
+      // T-966: the RDAP servers of the employer verifier, by name, from its checked-in bootstrap.
+      ...rdapHosts(),
     ]);
   });
 

@@ -55,6 +55,10 @@ export const TODAY_COPY = {
     saveLegend: 'Use this answer',
     save: 'Save to my answers for future applications',
     once: 'For this application only',
+    /** T-956: where a saved long answer to a plain question is used. */
+    reachLegend: 'Where to use a long answer (short answers are used everywhere)',
+    reachHere: 'Only for this employer',
+    reachEverywhere: 'For every employer',
     fieldFallback: 'A question on the form',
   },
   done: 'I have done it',

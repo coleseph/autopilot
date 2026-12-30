@@ -12,6 +12,7 @@ export const VERIFICATION_LABEL = {
   pending: 'Verification pending',
   verified: 'Verified',
   rejected: 'Verification refused',
+  lapsed: 'Verification lapsed',
 } as const;
 
 /** A plain-language result for a refused call; never the API's own text. */

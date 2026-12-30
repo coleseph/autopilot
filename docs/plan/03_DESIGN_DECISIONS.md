@@ -166,6 +166,10 @@ Tokens are kept only in `chrome.storage.session`, so closing the browser unpairs
 - **Status: PROPOSED 2026-12-25 — proceeding on the recommendation under D-22; cole can change it before T-975 merges.**
 Options: (a) **off by default, anonymous until the candidate accepts, renewed every 60 days** (recommended: a visible job search can cost someone their job); (b) on by default with an opt-out (larger pool at once, and the design that made Triplebyte withdraw its public profiles in 2020). Blocks T-975, T-976 and T-977.
 
+### D-29 — Who can host an event
+- **Status: PROPOSED 2026-12-28 — proceeding on the recommendation under D-22; cole can change it before T-836 merges.**
+Options: (a) **Autopilot staff, verified schools and student organisations, and verified employers** (recommended: 94% of career centres hold fairs in person and run them themselves, so a product only staff can host reaches few students; a school sees attendance totals and only what each student chooses to share); (b) staff only, as in the T-976 design (less to build and to check, but every event needs us). In-person events are in scope under (a). Blocks T-835, T-836 and T-840.
+
 ## D. Setup questions for cole (not design, but blocking)
 
 ### D-17 — Local storage

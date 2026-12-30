@@ -719,6 +719,16 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
   },
   {
+    table: 'employer_domain_claims',
+    register: 'until the organisation is removed',
+    rule: { kind: 'keep', reason: 'removed with the organisation, by hand', manual: true },
+  },
+  {
+    table: 'employer_verification_disputes',
+    register: 'until the organisation is removed',
+    rule: { kind: 'keep', reason: 'removed with the organisation, by hand', manual: true },
+  },
+  {
     table: 'employer_audit_events',
     register: '3 years',
     rule: {
@@ -726,6 +736,38 @@ export const RETENTION_RULES: readonly TableRetention[] = [
       reason: '3 years; the purge needs the employer worker role, added with T-965 part 2',
       manual: true,
     },
+  },
+  {
+    table: 'employer_jobs',
+    register: 'with the organisation; removed with it, by hand',
+    rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
+  },
+  {
+    table: 'employer_form_drafts',
+    register: 'with the organisation; removed with it, by hand',
+    rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
+  },
+  {
+    table: 'employer_form_versions',
+    register: 'while the job is kept, and while any application points at it',
+    rule: {
+      kind: 'keep',
+      reason: 'append-only; kept while its job or any application that answered it is kept',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_self_id_tallies',
+    register: "with the job; a candidate's deletion takes their answers back out (T-969)",
+    rule: {
+      kind: 'keep',
+      reason: 'counters only, no row about a person; removed with the job (T-969 decrements them)',
+    },
+  },
+  {
+    table: 'employer_self_id_snapshots',
+    register: 'with the job',
+    rule: { kind: 'keep', reason: 'suppressed counts only; removed with the job' },
   },
   {
     table: 'shared_test_copies',

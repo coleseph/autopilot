@@ -70,6 +70,12 @@ export const KIND_INFO: Readonly<Record<NotificationKind, KindInfo>> = {
     web: '/settings',
     channel: 'account',
   },
+  send_route_paused: {
+    title: 'Automatic sending is paused',
+    body: 'Some applications need one click from you.',
+    web: '/applications',
+    channel: 'account',
+  },
 };
 
 /** The screen a tap opens. An unknown kind or a missing payload opens Today. */

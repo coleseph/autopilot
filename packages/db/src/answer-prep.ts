@@ -22,6 +22,8 @@ export interface PrepApplication {
   readonly state: string;
   readonly profileId: string | null;
   readonly jobId: string;
+  /** The job's employer, or null for a job with no company (no saved answer is reused there). */
+  readonly companyId: string | null;
   /** The job's stored FormSchema JSON (unparsed), or null when none was recorded. */
   readonly schema: unknown;
 }
@@ -37,16 +39,24 @@ export async function loadPrepApplication(
     state: string;
     profile_id: string | null;
     job_id: string;
+    company_id: string | null;
     schema: unknown;
   }>(sql`
-    SELECT a.id, a.state, a.profile_id, a.job_id, fs.schema
+    SELECT a.id, a.state, a.profile_id, a.job_id, j.company_id, fs.schema
       FROM applications a
       JOIN jobs j ON j.id = a.job_id
       LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id
      WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
   const r = res.rows[0];
   if (r === undefined) return null;
-  return { id: r.id, state: r.state, profileId: r.profile_id, jobId: r.job_id, schema: r.schema };
+  return {
+    id: r.id,
+    state: r.state,
+    profileId: r.profile_id,
+    jobId: r.job_id,
+    companyId: r.company_id,
+    schema: r.schema,
+  };
 }
 
 /** What the T-202 resolver needs for one intent, as references only. */

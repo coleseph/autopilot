@@ -13,6 +13,8 @@ const ROOT = join(import.meta.dirname, '..', '..', '..');
 const MIGRATION = 'packages/db/migrations/0107_t959_send_routes.sql';
 /** Part 2: the health record, whose definer closes a route (narrow only). */
 const HEALTH_MIGRATION = 'packages/db/migrations/0117_t959_route_health.sql';
+/** Part 2b: the 48-hour hold and the record's own bound check (redefines two functions). */
+const HOLD_MIGRATION = 'packages/db/migrations/0119_t959_route_hold.sql';
 
 /** The writers, by their SQL and TypeScript names. */
 const WRITERS =
@@ -31,10 +33,14 @@ const ALLOWED = new Set([
   'docs/security/register/classification.py',
   // T-959 part 2: the health monitor may close a route, never open one.
   HEALTH_MIGRATION,
+  HOLD_MIGRATION,
   'packages/db/src/route-health.ts',
   'packages/db/src/route-health.int.test.ts',
+  'packages/db/src/route-hold.int.test.ts',
+  'packages/db/src/__tests__/route-health-world.ts',
   'apps/workers/src/send/route-health.ts',
   'apps/workers/src/send/route-health.int.test.ts',
+  'apps/workers/src/send/route-closed.int.test.ts',
 ]);
 
 const SKIP_DIRS = new Set([
@@ -88,12 +94,17 @@ describe('T-959: only a staff session writes the pilot (review condition 2)', ()
     expect(top).not.toMatch(/SELECT\s+app_(set_send|close_send|record_pilot|set_deployed)/i);
   });
 
-  it('the health migration writes nothing outside its function bodies', () => {
-    const top = outsideBodies(readFileSync(join(ROOT, HEALTH_MIGRATION), 'utf8'));
-    expect(top.match(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?\w+"?[^;]*;/gi) ?? []).toEqual([]);
-    expect(top).not.toMatch(
-      /SELECT\s+app_(set_send|close_send|record_pilot|record_route|set_deployed)/i,
-    );
+  it('the health migrations write nothing outside their function bodies', () => {
+    for (const file of [HEALTH_MIGRATION, HOLD_MIGRATION]) {
+      const top = outsideBodies(readFileSync(join(ROOT, file), 'utf8'));
+      expect(
+        top.match(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?\w+"?[^;]*;/gi) ?? [],
+        file,
+      ).toEqual([]);
+      expect(top, file).not.toMatch(
+        /SELECT\s+app_(set_send|close_send|record_pilot|record_route|set_deployed)/i,
+      );
+    }
   });
 
   it('the pattern catches a planted seed', () => {
