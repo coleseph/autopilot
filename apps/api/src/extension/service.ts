@@ -35,8 +35,9 @@ import {
   roleSentElsewhere,
   saveLink,
   type Tx,
+  usableFormSchemaId,
 } from '@autopilot/db';
-import { applications, jobs } from '@autopilot/db';
+import { applications } from '@autopilot/db';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { and, eq } from 'drizzle-orm';
 import type { UserTx } from '../deps';
@@ -274,9 +275,8 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
       return opts.db.withUserTx(userId, async (t) => {
         const tx = db(t);
         const [row] = await tx
-          .select({ state: applications.state, formSchemaId: jobs.formSchemaId })
+          .select({ state: applications.state, jobId: applications.jobId })
           .from(applications)
-          .leftJoin(jobs, eq(jobs.id, applications.jobId))
           .where(and(eq(applications.id, applicationId), eq(applications.userId, userId)));
         if (row === undefined) throw new AppError('not_found', 'Not found');
         if (input.outcome !== 'submitted' || key === null) {
@@ -290,7 +290,10 @@ export function createExtensionService(opts: ExtensionServiceOptions): Extension
             { path: 'state', code: row.state },
           ]);
         }
-        return recordObservedSubmit(tx, userId, applicationId, row.formSchemaId, key);
+        // T-821: a stored form that may not be used (its posting changed and the new form is not
+        // read yet, or never will be) was not the form of this submit: the snapshot names none.
+        const formSchemaId = row.jobId === null ? null : await usableFormSchemaId(tx, row.jobId);
+        return recordObservedSubmit(tx, userId, applicationId, formSchemaId, key);
       });
     },
 

@@ -8,6 +8,7 @@
 import { TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
 import { z } from 'zod';
 import type { FormSchema } from '../ats/form-schema.js';
+import type { DetailAdds, DetailRef, FormDetail, PostingDetail } from './detail.js';
 import type { Fetcher, FetchRequest, FetchResult } from './fetcher.js';
 import { CrawlChallengeError, crawlChallengeOf } from './challenge.js';
 import { FetchPolicyError } from './net-policy.js';
@@ -99,6 +100,11 @@ export interface SourceConnector {
     client: DiscoveryClient,
     signal?: AbortSignal,
   ): Promise<RawPosting>;
+  /**
+   * T-821 D7: the detail call as its own unit of work. A connector that has one is stored from its
+   * list entry first, and its postings' details are read afterwards from the queue.
+   */
+  readonly detail?: ConnectorDetail;
   /** Pure: no I/O. */
   normalize(posting: RawPosting, board: BoardRef): NormalizedJob;
   /**
@@ -116,10 +122,19 @@ export interface SourceConnector {
   formDetail?(posting: RawPosting): FormDetail | null;
 }
 
-/** A vendor form payload as the vendor API returned it (S0: public question text, no answers). */
-export interface FormDetail {
-  readonly ats: string;
-  readonly json: unknown;
+export type { FormDetail };
+
+/** T-821 D7: a connector's detail call as its own unit of work (see detail.ts). */
+export interface ConnectorDetail {
+  readonly adds: readonly DetailAdds[];
+  /** Pure: no I/O. */
+  ref(posting: RawPosting, board: BoardRef): DetailRef;
+  /** `gone` on a 404 or 410: the posting closed between the list and the detail. */
+  fetch(
+    ref: DetailRef,
+    client: DiscoveryClient,
+    signal?: AbortSignal,
+  ): Promise<PostingDetail | 'gone'>;
 }
 
 const httpsUrl = z.url({ protocol: /^https$/ }).max(2048);
@@ -145,6 +160,11 @@ export const NormalizedJobSchema = z
 export type NormalizedJob = z.infer<typeof NormalizedJobSchema>;
 
 export interface JobRecord extends NormalizedJob {
+  /**
+   * T-821: set on a record built from the list entry of a connector with a detail: the columns the
+   * detail owns. The store keeps those columns on a posting it already has.
+   */
+  readonly detailAdds?: readonly DetailAdds[];
   readonly sourceKey: string;
   readonly boardId: string;
   readonly termsFlags: TermsFlags;
