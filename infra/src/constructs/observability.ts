@@ -9,6 +9,7 @@ import * as sns from 'aws-cdk-lib/aws-sns';
 import * as subs from 'aws-cdk-lib/aws-sns-subscriptions';
 import { Construct } from 'constructs';
 import {
+  CRAWL_SHAPE_VENDORS,
   CRAWL_BUDGET_USED_ALARM_RATIO,
   EMAIL_REUSE_ALARM_PER_HOUR,
   AUDIT_EXPORT_LAG_ALARM_SECONDS,
@@ -27,7 +28,7 @@ import {
   SLO,
 } from '@autopilot/observability/alert-rules';
 import type { EnvConfig } from '../config.js';
-import { CRAWL_ALARMS, crawlMetric } from './crawl-metrics.js';
+import { CRAWL_ALARMS, crawlMetric, crawlShapeFailedMetric } from './crawl-metrics.js';
 import { mobileHealthWidgets } from './mobile-health-widgets.js';
 import { emfMetric, SloAlarms } from './slo-alarms.js';
 
@@ -346,6 +347,14 @@ export class Observability extends Construct {
       'CrawlPausedPerHost',
       { metricValue: '$.count', crawl: 'only' },
     );
+    // T-822: a board whose listing was mostly unreadable, counted under its hiring system.
+    filter(
+      'CrawlBoardShapeFailed',
+      metricFilterPattern(METRIC_EVENTS.crawlBoardShapeFailed),
+      NS.workers,
+      'CrawlBoardShapeFailed',
+      { dimensions: { Vendor: '$.vendor' }, crawl: 'only' },
+    );
     filter(
       'EnrichBacklog',
       metricFilterPattern(METRIC_EVENTS.enrichBacklog),
@@ -504,6 +513,21 @@ export class Observability extends Construct {
         'Ticket: over 50 boards are paused on one host (a bot check or a robots rule). Find the host in the ' +
         'crawl.paused_per_host log line and read docs/runbooks/crawl.md before clearing any pause',
     });
+    // T-822: one alarm per hiring system, never one per board. Its boards store nothing new and
+    // close nothing while their listings are unreadable, so this is a ticket for the connector.
+    for (const vendor of CRAWL_SHAPE_VENDORS) {
+      alarm(
+        `crawl-shape-changed-${vendor}`,
+        crawlShapeFailedMetric(vendor, Duration.minutes(CRAWL_ALARMS.shapeFailedMinutes)),
+        {
+          threshold: CRAWL_ALARMS.shapeFailedBoards,
+          description:
+            `Ticket: ${String(CRAWL_ALARMS.shapeFailedBoards)} or more ${vendor} boards failed in an hour because most of ` +
+            'their postings could not be read: the hiring system changed its response. Its boards keep ' +
+            'their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md',
+        },
+      );
+    }
 
     // T-713 section 6: a route's forecast spend is over 80% of its daily limit for 3 passes. The
     // pass runs about every 15 minutes, so three 15-minute periods are three passes.

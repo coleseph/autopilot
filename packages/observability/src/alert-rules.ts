@@ -116,6 +116,12 @@ export const METRIC_EVENTS = {
   crawlLaneTimeouts: 'crawl.lane.timeouts',
   /** T-950 §D6: a refresh found its lease taken over (`lane`); the page alarm in part 4 divides by refreshes. */
   crawlLaneLeaseLost: 'crawl.lane.lease_lost',
+  /** T-822: most of a board's listing was unreadable: the hiring system (`vendor`) changed its shape. */
+  crawlBoardShapeFailed: 'crawl.board.shape_failed',
+  /** T-822: postings of one refresh set aside because they could not be read (`vendor`, `count`). */
+  crawlPostingsSetAside: 'crawl.postings.set_aside',
+  /** T-822: postings of one refresh stored after a harmless repair (`vendor`, `count`). */
+  crawlPostingsRepaired: 'crawl.postings.repaired',
   /** T-950 part 4: a backlog gauge sample failed and will be retried; the lanes keep running. */
   crawlLaneGaugeFailed: 'crawl.lane.gauge_failed',
   /** T-950 part 4: the most boards paused on one host (`count`, `host`); more than 50 is a ticket. */
@@ -323,3 +329,17 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'mobile.crashes': [['crash_kind', 'platform']],
   'mobile.cold_start': [['platform']],
 };
+
+/**
+ * T-822: the hiring systems whose boards the crawl reads, as the `vendor` of
+ * `crawl.board.shape_failed`. Infra builds one alarm for each (never one per board), and
+ * apps/workers pins the list to the registered board connectors.
+ */
+export const CRAWL_SHAPE_VENDORS = [
+  'greenhouse',
+  'lever',
+  'ashby',
+  'smartrecruiters',
+  'recruitee',
+  'workable',
+] as const;

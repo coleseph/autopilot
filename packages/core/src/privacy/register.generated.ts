@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '624994942286677306dd0660375ee3b3286a647a146703baddf149f504a10189';
+export const REGISTER_HASH = '14a1b7dcd255ace4d54d3ee9a1f522ac7fe8ce3d613b70867468a38c48124505';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2180,6 +2180,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'comp_max',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_min',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_max',
         cls: 'S0',
         flags: '',
       },
@@ -8466,6 +8476,53 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'updated_at',
         cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'posting_quarantine',
+    owner: 'global',
+    retention: 'until the posting reads again, leaves the listing, or its board is removed',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'source_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'external_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'field_path',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'first_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_seen_at',
+        cls: 'S0',
         flags: '',
       },
     ],

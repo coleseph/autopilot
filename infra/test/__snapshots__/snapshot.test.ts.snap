@@ -10394,6 +10394,48 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilitycrawlshapechangedgreenhouseFDB0C342",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitycrawlshapechangedleverFFC87361",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitycrawlshapechangedashbyBB6A61F7",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitycrawlshapechangedsmartrecruiters6E8553BE",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitycrawlshapechangedrecruiteeA9C618CB",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitycrawlshapechangedworkableCA00BC1D",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityspendforecasthighextractRequirementsA248E21B",
                   "Arn",
                 ],
@@ -10779,7 +10821,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/50f0631f9d0b1216a8f217ffe5ce0d0c843fce50afb110e85a230238efa1eac4.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/3713de822aa65f5adb7c61819f20af27ca3dc22204e2ba3e6458ef7b751572ee.json",
             ],
           ],
         },
@@ -11275,6 +11317,222 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
             "ReturnData": false,
           },
         ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitycrawlshapechangedashbyBB6A61F7": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more ashby boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-dev-crawl-shape-changed-ashby",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "ashby",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitycrawlshapechangedgreenhouseFDB0C342": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more greenhouse boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-dev-crawl-shape-changed-greenhouse",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "greenhouse",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitycrawlshapechangedleverFFC87361": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more lever boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-dev-crawl-shape-changed-lever",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "lever",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitycrawlshapechangedrecruiteeA9C618CB": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more recruitee boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-dev-crawl-shape-changed-recruitee",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "recruitee",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitycrawlshapechangedsmartrecruiters6E8553BE": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more smartrecruiters boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-dev-crawl-shape-changed-smartrecruiters",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "smartrecruiters",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitycrawlshapechangedworkableCA00BC1D": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more workable boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-dev-crawl-shape-changed-workable",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "workable",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
         "Tags": [
           {
             "Key": "app",
@@ -26491,6 +26749,48 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilitycrawlshapechangedgreenhouseFDB0C342",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitycrawlshapechangedleverFFC87361",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitycrawlshapechangedashbyBB6A61F7",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitycrawlshapechangedsmartrecruiters6E8553BE",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitycrawlshapechangedrecruiteeA9C618CB",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "ObservabilitycrawlshapechangedworkableCA00BC1D",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityspendforecasthighextractRequirementsA248E21B",
                   "Arn",
                 ],
@@ -26876,7 +27176,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/e258f34ea2d621b0881cd1a929aa62e614c116e2ff7a43778fd2697e699ecf8b.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/1f3095655d756dd042e250d6300e6fc0c5e0115ddb0ef01115a6f00a572f2751.json",
             ],
           ],
         },
@@ -27372,6 +27672,222 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
             "ReturnData": false,
           },
         ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitycrawlshapechangedashbyBB6A61F7": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more ashby boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-prod-crawl-shape-changed-ashby",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "ashby",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitycrawlshapechangedgreenhouseFDB0C342": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more greenhouse boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-prod-crawl-shape-changed-greenhouse",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "greenhouse",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitycrawlshapechangedleverFFC87361": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more lever boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-prod-crawl-shape-changed-lever",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "lever",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitycrawlshapechangedrecruiteeA9C618CB": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more recruitee boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-prod-crawl-shape-changed-recruitee",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "recruitee",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitycrawlshapechangedsmartrecruiters6E8553BE": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more smartrecruiters boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-prod-crawl-shape-changed-smartrecruiters",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "smartrecruiters",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitycrawlshapechangedworkableCA00BC1D": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: 5 or more workable boards failed in an hour because most of their postings could not be read: the hiring system changed its response. Its boards keep their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-prod-crawl-shape-changed-workable",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "Vendor",
+            "Value": "workable",
+          },
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlBoardShapeFailed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Sum",
         "Tags": [
           {
             "Key": "app",

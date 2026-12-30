@@ -68,13 +68,16 @@ MOBILE_PAIRING_SUFFIXES = {".ts", ".js", ".mjs", ".cjs", ".json", ".yml", ".yaml
 # (prod boot needs an explicit choice). Pairing stays provably off while no context source gives that value
 # anything but `none`: the lookup in infra/src/config.ts is the only other line allowed to name it.
 MOBILE_PAIRING_PASSTHROUGH = re.compile(r"^\s*:\s*\{\s*MOBILE_REDIRECT_URIS:\s*services\.mobileRedirectUris\s*\}\),?\s*$")
+# T-892: the deploy workflow states the value for every environment; only the literal `none` is off.
+MOBILE_PAIRING_OFF_ENV = re.compile(r"^\s*CDK_(DEV|STAGING|PROD)_MOBILE_REDIRECT_URIS:\s*none\s*$")
 MOBILE_CONTEXT_LOOKUP = "lookup(`${name}MobileRedirectUris`)"
 MOBILE_CONTEXT_OFF = re.compile(r"MobileRedirectUris[\"']?\s*[:=]\s*[\"']?none[\"']?(\s|,|$)")
 
 
 def mobile_pairing_line(rel, line):
     """Why one line of infra or a deploy workflow may turn mobile pairing on, or None."""
-    if "MOBILE_REDIRECT_URIS" in line and not MOBILE_PAIRING_PASSTHROUGH.match(line):
+    if ("MOBILE_REDIRECT_URIS" in line and not MOBILE_PAIRING_PASSTHROUGH.match(line)
+            and not MOBILE_PAIRING_OFF_ENV.match(line)):
         return f"{rel} sets MOBILE_REDIRECT_URIS for a deployed service"
     if "MobileRedirectUris" in line and MOBILE_CONTEXT_LOOKUP not in line and not MOBILE_CONTEXT_OFF.search(line):
         return f"{rel} gives the MobileRedirectUris context a value other than none"

@@ -42,12 +42,13 @@ rolling deploy can start tasks before old ones stop.
 
 ## Alarms
 
-| Alarm (`autopilot-<env>-…`) | Kind   | Fires when                                                                     | First look                                                                                                                                                                                      |
-| --------------------------- | ------ | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `crawl-backlog-old`         | ticket | a board has been due for over 2 hours, for 30 minutes (scaling had its chance) | Is the service at 10 tasks? `crawl.lane.timeouts` per lane: a lane whose hosts hang holds slots until its deadline. `crawl.lane.refreshes` by outcome.                                          |
-| `crawl-lease-lost-high`     | page   | over 5% of refreshes found their lease taken, for 15 minutes                   | Leases too short for the lane's real fetch time, or tasks stalling (CPU, event loop). Boards are being refreshed twice. Check task CPU and `crawl.lane.timeouts` before changing `CRAWL_LANES`. |
-| `crawl-host-paused`         | ticket | more than 50 boards are paused on one host, for 15 minutes                     | The `crawl.paused_per_host` line names the host. Read that host's answer (bot check or robots.txt) before lifting anything.                                                                     |
-| `CrawlWorkersDown`          | page   | fewer than one crawl task running for 5 minutes                                | ECS service events and the `crawl-workers` log group. No board refreshes meanwhile.                                                                                                             |
+| Alarm (`autopilot-<env>-…`)    | Kind   | Fires when                                                                                               | First look                                                                                                                                                                                                                                              |
+| ------------------------------ | ------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `crawl-backlog-old`            | ticket | a board has been due for over 2 hours, for 30 minutes (scaling had its chance)                           | Is the service at 10 tasks? `crawl.lane.timeouts` per lane: a lane whose hosts hang holds slots until its deadline. `crawl.lane.refreshes` by outcome.                                                                                                  |
+| `crawl-lease-lost-high`        | page   | over 5% of refreshes found their lease taken, for 15 minutes                                             | Leases too short for the lane's real fetch time, or tasks stalling (CPU, event loop). Boards are being refreshed twice. Check task CPU and `crawl.lane.timeouts` before changing `CRAWL_LANES`.                                                         |
+| `crawl-host-paused`            | ticket | more than 50 boards are paused on one host, for 15 minutes                                               | The `crawl.paused_per_host` line names the host. Read that host's answer (bot check or robots.txt) before lifting anything.                                                                                                                             |
+| `crawl-shape-changed-<system>` | ticket | 5 or more boards of one hiring system failed in an hour because most of their postings could not be read | The system changed its response. Its boards keep their jobs and close none. Read one failing board's answer against the connector's schema (`packages/sources/src/ats/<system>.ts`); `posting_quarantine` shows the field path single postings fail on. |
+| `CrawlWorkersDown`             | page   | fewer than one crawl task running for 5 minutes                                                          | ECS service events and the `crawl-workers` log group. No board refreshes meanwhile.                                                                                                                                                                     |
 
 The metrics are metric filters on the crawl log group (`infra/src/constructs/observability.ts`,
 `crawl-metrics.ts`). The budget filters (`CrawlBudgetUnavailable`, `CrawlHostBudgetUsed`) cover this
@@ -83,3 +84,11 @@ After the first deploy that carries migration 0106, a contract migration can set
 `host_key` NOT NULL (the trigger already fills them on insert and when a board's address changes).
 The compat gate needs `-- @contract set-not-null company_boards.crawl_lane released-in <deployed commit>`
 for each column, so it waits for that deploy.
+
+Pay columns (T-822): `jobs.pay_min` and `pay_max` (bigint) are the expand step for `comp_min` and
+`comp_max`. Readers take `coalesce(comp, pay)`: a task on the old image still writes only `comp_*`,
+so that column is the fresher one while a deploy rolls or after a rollback, and the new image leaves
+it empty only when the figure does not fit 32 bits or there is none. One case stays: when a task on
+the old image removes a job's pay, readers show the previous figure until a new task refreshes the
+job. This is accepted: it ends by itself. The contract migration that drops `comp_min` and
+`comp_max` waits for the first deploy.

@@ -1,4 +1,8 @@
 {
+  "T-891 AC 3": {
+    "kind": "manual",
+    "reason": "The order of the first deploy and who does each step is a runbook (docs/runbooks/infra.md); only a first deploy into an empty account can show that it works"
+  },
   "T-833 AC 1": {
     "kind": "manual",
     "reason": "Only the scheduled nightly-load run on main can show this; the fix itself is in T-880 (#836)"

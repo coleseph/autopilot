@@ -27,6 +27,14 @@ import { llmBatches } from './platform.js';
 const termsFlagsCheck = (col: AnyPgColumn) =>
   sql`jsonb_typeof(${col}) = 'object' and ${col} ?& array['v', 'source', 'access', 'automatedApply', 'attributionRequired', 'rawRetentionDays', 'reviewedAt']`;
 
+const JS_SAFE_MAX = sql.raw('9007199254740991');
+/** T-822: a pay figure is a whole number a JavaScript reader holds exactly. */
+const payRangeCheck = (t: { payMin: AnyPgColumn; payMax: AnyPgColumn }) =>
+  check(
+    'jobs_pay_range_ck',
+    sql`(${t.payMin} is null or ${t.payMin} between 0 and ${JS_SAFE_MAX}) and (${t.payMax} is null or ${t.payMax} between 0 and ${JS_SAFE_MAX})`,
+  );
+
 /** job_sources (global, T-301). Retention: kept. */
 export const jobSources = pgTable(
   'job_sources',
@@ -147,6 +155,10 @@ export const jobs = pgTable(
     remoteType: text('remote_type'), // S0
     compMin: integer('comp_min'), // S0
     compMax: integer('comp_max'), // S0
+    // T-822 (F-48): the pay range in whole currency units, wide enough for any currency. The two
+    // 32-bit columns above stay until the release that reads these is live everywhere (contract).
+    payMin: bigint('pay_min', { mode: 'number' }), // S0
+    payMax: bigint('pay_max', { mode: 'number' }), // S0
     compCurrency: text('comp_currency'), // S0
     descriptionText: text('description_text'), // S0 U
     postedAt: timestamp('posted_at', TZ), // S0
@@ -212,6 +224,7 @@ export const jobs = pgTable(
     ),
     check('jobs_enrich_level_ck', sql`${t.enrichLevel} in ('none', 'basic', 'full')`),
     check('jobs_seniority_source_ck', sql`${t.senioritySource} in ('title', 'model', 'none')`),
+    payRangeCheck(t),
     check('jobs_comp_period_ck', sql`${t.compPeriod} in ('year', 'month', 'hour')`),
     check('jobs_comp_source_ck', sql`${t.compSource} in ('ats', 'text')`),
     index('jobs_enrich_batch_idx')

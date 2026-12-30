@@ -1,5 +1,5 @@
 {
-  "id": "afeefca5-7ebc-465c-ae45-8cfdc961e54a",
+  "id": "b8a2923c-81af-49e4-85b8-50c13206ac8a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5700,6 +5700,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "pay_min": {
+          "name": "pay_min",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pay_max": {
+          "name": "pay_max",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "comp_currency": {
           "name": "comp_currency",
           "type": "text",
@@ -6316,6 +6328,10 @@
           "name": "jobs_seniority_source_ck",
           "value": "\"jobs\".\"seniority_source\" in ('title', 'model', 'none')"
         },
+        "jobs_pay_range_ck": {
+          "name": "jobs_pay_range_ck",
+          "value": "(\"jobs\".\"pay_min\" is null or \"jobs\".\"pay_min\" between 0 and 9007199254740991) and (\"jobs\".\"pay_max\" is null or \"jobs\".\"pay_max\" between 0 and 9007199254740991)"
+        },
         "jobs_comp_period_ck": {
           "name": "jobs_comp_period_ck",
           "value": "\"jobs\".\"comp_period\" in ('year', 'month', 'hour')"
@@ -6766,6 +6782,154 @@
         "crawl_host_holds_reason_known": {
           "name": "crawl_host_holds_reason_known",
           "value": "\"crawl_host_holds\".\"reason\" IN ('budget_paused', 'hourly_cap', 'robots_disallowed', 'bot_check')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.posting_quarantine": {
+      "name": "posting_quarantine",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "board_id": {
+          "name": "board_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_id": {
+          "name": "external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field_path": {
+          "name": "field_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "first_seen_at": {
+          "name": "first_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "posting_quarantine_posting_key": {
+          "name": "posting_quarantine_posting_key",
+          "columns": [
+            {
+              "expression": "board_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "posting_quarantine_source_idx": {
+          "name": "posting_quarantine_source_idx",
+          "columns": [
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "posting_quarantine_board_id_company_boards_id_fk": {
+          "name": "posting_quarantine_board_id_company_boards_id_fk",
+          "tableFrom": "posting_quarantine",
+          "tableTo": "company_boards",
+          "columnsFrom": [
+            "board_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "posting_quarantine_source_id_job_sources_id_fk": {
+          "name": "posting_quarantine_source_id_job_sources_id_fk",
+          "tableFrom": "posting_quarantine",
+          "tableTo": "job_sources",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "posting_quarantine_reason_known": {
+          "name": "posting_quarantine_reason_known",
+          "value": "\"posting_quarantine\".\"reason\" IN ('entry_unreadable', 'normalize_failed', 'record_invalid', 'no_link')"
+        },
+        "posting_quarantine_external_id_len": {
+          "name": "posting_quarantine_external_id_len",
+          "value": "char_length(\"posting_quarantine\".\"external_id\") BETWEEN 1 AND 200"
+        },
+        "posting_quarantine_field_path_safe": {
+          "name": "posting_quarantine_field_path_safe",
+          "value": "\"posting_quarantine\".\"field_path\" ~ '^[A-Za-z0-9_.-]{0,200}$'"
         }
       },
       "isRLSEnabled": false

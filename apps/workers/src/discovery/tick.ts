@@ -45,6 +45,7 @@ import {
   type UnchangedPosting,
 } from '@autopilot/sources';
 import { createHash, randomUUID } from 'node:crypto';
+import { listingPart, writeQuarantine } from './quarantine.js';
 
 import { currentOrigin, NoActiveSpanError, withSystemTrace } from '@autopilot/observability';
 
@@ -409,11 +410,12 @@ export async function writeListing(
   for (const [key, seen] of seenBySource) {
     await markPostingsSeen(tx, { sourceId: sourceId(key), seen });
   }
+  await writeQuarantine(tx, { boardId, sourceId, write });
   // Closed detection (T-706): a job is closed only after two complete listings without it, six
   // hours apart, and a mass close (over max(5, half the board)) is held until a later listing confirms it. An empty list is
   // treated as an outage, not as "every job closed". Failed, blocked and not-modified listings
   // never reach this sink at all, and a listing cut short at a page cap closes nothing.
-  if (write.complete && jobs.length + unchanged.length > 0)
+  if (write.complete && jobs.length + unchanged.length + (write.quarantined?.length ?? 0) > 0)
     await reconcileBoardListing(tx, boardId);
 }
 
@@ -425,7 +427,7 @@ export function dbJobSink(data: DataAccess, sourceIds: ReadonlyMap<string, strin
         writeListing(tx, board.id, sourceIds, {
           jobs,
           unchanged,
-          complete: listing?.complete ?? true,
+          ...listingPart(listing),
         }),
       ),
   };
