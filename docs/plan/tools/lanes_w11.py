@@ -11,32 +11,36 @@ PHONE = json.load(open(os.path.join(HERE, '..', 'mobile', 'items.json')))
 byid = {i['id']: i for i in I + PHONE}
 SIZE = {"S": 1, "M": 2, "L": 3, "XL": 5}
 # On main in full, checked against the pull requests on 2026-12-30. Anything else a task depends on shows as "waits on".
-DONE = {i['id'] for i in I if i['wave'] < 10} | {"T-952", "T-953", "T-954", "T-955", "T-956", "T-958", "T-959", "T-965"}
+DONE = {i['id'] for i in I if i['wave'] < 10} | {"T-952", "T-954", "T-955", "T-958", "T-965"}
 # Left out on purpose, with the reason; shown in the doc.
 PARKED = {"T-933": "parts 1b (Google transaction reports) and 2b (the native link module), parked on 12-26 so that W10 goes first. Links to buy on Android stay switched off until 1b is on main, and Google's enrolment needs cole. The phone launch (T-943) does not need them"}
 DONE |= {i['id'] for i in PHONE} - set(PARKED) - {"T-914", "T-917", "T-925", "T-924", "T-928", "T-935", "T-937", "T-938", "T-939", "T-941", "T-942", "T-943"}
 # Phone screens wait for the web change they copy; the mobile blocks do not list it.
 EXTRA = {"T-917": ["T-852"], "T-925": ["T-853", "T-924"], "T-943": ["T-924", "T-925", "T-928", "T-935"]}
+# Half-built, but nothing waits for the part that is left (T-953 part 2d is an alarm; T-957 already calls T-959's switch).
+TAIL = {"T-953", "T-959"}
 # What is left of a half-built item, in size units (S=1, M=2, L=3, XL=5).
-LEFT = {"T-950": 1, "T-951": 1, "T-966": 1, "T-961": 2, "T-968": 2, "T-969": 2, "T-914": 1, "T-939": 1, "T-924": 1, "T-928": 1, "T-935": 1}
+LEFT = {"T-950": 1, "T-953": 1, "T-956": 3, "T-959": 1, "T-951": 1, "T-966": 1, "T-961": 2, "T-968": 2, "T-969": 2, "T-914": 1, "T-939": 1, "T-924": 1, "T-928": 1, "T-935": 1}
 # (task, what is left). An empty note means the whole item. L1 and O7 also take the W12 items (doc 22).
 LANES = {
  "O4": ("F", "Crawler first, then extension sending and exit gates", [
   ("T-950", "land #822 (part 4; conflicts with main). Part 5 waits for the first deploy"),
-  ("T-822", ""), ("T-823", ""), ("T-821", ""), ("T-832", ""), ("T-826", ""), ("T-831", ""),
-  ("T-957", "all three parts of the design"), ("T-827", ""), ("T-978", ""), ("T-859", "")]),
+  ("T-822", ""), ("T-823", ""), ("T-821", ""), ("T-832", ""),
+  ("T-956", "the rest of part 3b (the confirm-mapping action and the `answers_needed` item), then parts 4 and 5 (project memory ask-once-build.md)"),
+  ("T-826", ""), ("T-831", ""),
+  ("T-957", "all three parts of the design"), ("T-959", "part 3: the pilot runbook, `gate.ts routes`, the admin read views and an alarm for a hold that lasts past a day (project memory send-routes-pilot.md)"), ("T-827", ""), ("T-978", ""), ("T-859", "")]),
  "O7": ("O", "Merge path, job processing, designs, landing page (Opus part), phone gates", [
   ("T-861", ""), ("T-824", ""), ("T-835", ""), ("T-844", ""), ("T-969", "parts 2 to 4 of the design"),
   ("T-828-design", "`docs/design/T-828.md` only"), ("T-848-design", "`docs/design/T-848.md` only"), ("T-941", ""), ("T-943", "")]),
  "S9": ("S", "Crawler: sources, growth and health", [
   ("T-833", "all of it, and the `nightly-flake` run, cut off by its 30 minute limit since 12-27"),
   ("T-951", "land #819 (conflicts with main; needs a fresh review)"), ("T-830", ""), ("T-829", ""), ("T-825", ""),
-  ("T-828", "build, after its design"), ("T-834", ""), ("T-971", "all four parts of the design"), ("T-862", ""), ("T-860", ""),
+  ("T-828", "build, after its design"), ("T-834", ""), ("T-971", "all four parts of the design"), ("T-862", ""), ("T-953", "part 2d: the 14-day open-task alarm and the host check on the watcher's writers"), ("T-860", ""),
   ("T-854", ""), ("T-972", ""), ("T-973", "")]),
  "S10": ("S", "Job search and job board, then the phone app", [
-  ("T-961", "parts 2 to 4"), ("T-852", ""), ("T-914", "land #738 (part 2)"), ("T-939", "land #661, then #737 (stacked on it)"),
+  ("T-961", "parts 2 to 4"), ("T-852", ""), ("T-914", "land #738 (part 2)"), ("T-939", "land #661 (refresh both native locks on current main first), then #737 (stacked on it; upload to prod only)"),
   ("T-962", ""), ("T-917", ""),
-  ("T-924", "the phone consent screen (`settings/privacy`). Also check the two open T-910 parity rows (sign in, sign out): add the status file if the screen is built, or say what is missing"),
+  ("T-924", "the phone consent screen (`settings/privacy`). Also check the two open T-910 parity rows (sign in, sign out): add the status file if the screen is built, or say what is missing. Same for the open T-905 and T-910 entries in `docs/plan/trace-reasons.json`, which lapse on 12-31"),
   ("T-935", "part 3, the notification settings screen"), ("T-928", "part 3, the practice screen"), ("T-964", "all four parts of the design"),
   ("T-963", ""), ("T-855", ""), ("T-938", ""), ("T-960", ""), ("T-925", ""), ("T-937", ""), ("T-942", "")]),
  "S11": ("S", "Interview preparation, and events for candidates", [
@@ -64,7 +68,7 @@ missing += [i['id'] for i in PHONE if i['id'] not in where and i['id'] not in DO
 assert not missing, f"not in a lane: {missing}"
 def waits(t):
     if t.endswith("-design"): return []
-    return [d for d in dict.fromkeys(byid[t]['deps'] + EXTRA.get(t, []) + ([t + "-design"] if t + "-design" in where else [])) if d not in DONE and d not in PARKED]
+    return [d for d in dict.fromkeys(byid[t]['deps'] + EXTRA.get(t, []) + ([t + "-design"] if t + "-design" in where else [])) if d not in DONE | TAIL and d not in PARKED]
 for t, (lane, n) in where.items():
     for d in waits(t):
         assert d in where, (t, d)
@@ -126,7 +130,7 @@ o = ["# 20 — Runner hit lists (W11, and what is left of W9 and W10)\n",
  "- **The brief** names the files, the contract, the tests that must pass and what not to touch, and asks for a reply under 200 words. It always lists the paths of doc 09 section 3 as off limits, tests inside them included, and repeats that nothing is written to GitHub. One sub-agent at a time in a lane, and a sub-agent starts none of its own. Before it commits, the lane checks the changed paths against that list, reads the diff and runs the tests; it answers for the code.",
  "- **Check that it pays.** After five tasks the lane adds one line to project memory: parts handed over, parts it had to redo. When more than one in four was redone, stop handing over that kind of part.\n",
  "## Why this many runners\n",
- f"What is left adds up to {total} size units (S=1, M=2, L=3, XL=5) in {len(where)} tasks, without W12. The longest chain that has to be built one after the other is {floor_} units: {' → '.join(path)}. With these {nl} lanes, each keeping to its own list, the plan simulates to {finish} units (`lanes_w11.py`). A version with 13 builders came to 21. The simulation counts building time only; it leaves out W12, reviews and CI waits.\n",
+ f"What is left adds up to {total} size units (S=1, M=2, L=3, XL=5) in {len(where)} tasks, without W12. The longest chain that has to be built one after the other is {floor_} units: {' → '.join(path)}. With these {nl} lanes, each keeping to its own list, the plan simulates to {finish} units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.\n",
  "- Two builders on the larger models and five on Sonnet is the best split of seven: most of what is left is Sonnet work, and Sonnet costs about a third as much per lane.",
  "- **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. Fewer lanes and short threads make it last longer.",
  "- **When the allowance is nearly used up,** stop lanes in this order: S11, L1, S12, S10, O7. Keep O4, S9, W2 and W3 to the end: the crawler comes first.\n",
@@ -135,6 +139,7 @@ o = ["# 20 — Runner hit lists (W11, and what is left of W9 and W10)\n",
  "- **First in the merge path:** T-861, so the other lanes stop colliding on generated files.",
  "- **First in events:** the T-835 design. T-976 is built only after it.",
  "- **Exit gates:** T-832 for the crawler, T-978 for W10, T-943 for the phone app, T-859 for this wave.",
+ "- **Before anything sends by itself:** T-956, because T-957 and T-969 both call its last check.",
  "- **Needs cole:** the first AWS deploy (`docs/runbooks/infra.md`). Until then no real job is loaded; every item here is built and proven against the rehearsal. The draft #562 (CO-28) also waits for it.\n",
  "## Parked\n",
  *[f"- **{t}** {byid[t]['title']}: {why}." for t, why in PARKED.items()], "",
