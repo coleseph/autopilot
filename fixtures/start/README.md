@@ -16,3 +16,5 @@ Invented messages with the facts a person would take from them. `docs/design/T-8
 | `places`      | `region/city`, in lower case                                                                                                        |
 | `modes`       | only when the message says something about it. Absent with a place present: whatever default the reader takes is not scored         |
 | `extraTitles` | everyday titles that the repository's overlay does not hold. The eval adds them to the lexicon, because the real catalogue has them |
+
+**How `ask` is scored when the message also has facts** ("accountant in Springfield", `ask: where`): the facts in `after` count as in any other message. The asked thing is one more label. It is found when the reader offers a choice of that kind, and it is not a returned fact, so it does not count towards Right. A reader that picks one instead has returned a wrong fact.
