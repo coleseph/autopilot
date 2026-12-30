@@ -5,6 +5,7 @@
  * consumer (D10).
  */
 import { sql } from 'drizzle-orm';
+import { linkOnSourceHost } from './job-link-host.js';
 import { uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
@@ -45,7 +46,7 @@ const tierRank = (t: string) => {
   return i < 0 ? TIER_ORDER.length : i;
 };
 
-/** Only https links are kept as links (D10); the host check for crawled copies is the crawler's. */
+/** Only https links are kept as links (D10); crawled copies also go through linkOnSourceHost. */
 export function httpsOrNull(url: string | null): string | null {
   if (url === null) return null;
   try {
@@ -81,6 +82,15 @@ interface CopyRow extends Record<string, unknown> {
   last_seen_at: string | null;
   location: string | null;
   first_seen_at: string | null;
+  board_id: string | null;
+  board_ats: string | null;
+  board_url: string | null;
+}
+
+/** https only (D10); a crawled copy's link must also be on its source's host. */
+function linkOf(c: CopyRow): string | null {
+  if (c.board_id === null) return httpsOrNull(c.url);
+  return linkOnSourceHost(c.url, { ats: c.board_ats, url: c.board_url });
 }
 
 function viewOf(h: HeadRow, copies: readonly CopyRow[]): RoleView {
@@ -116,7 +126,7 @@ function viewOf(h: HeadRow, copies: readonly CopyRow[]): RoleView {
         ? (c.tier as RolePostingView['tier'])
         : 'job_board',
       sourceName: c.source_name,
-      url: httpsOrNull(c.url),
+      url: linkOf(c),
       lastSeenAt: iso(c.last_seen_at),
     })),
   };
@@ -141,8 +151,10 @@ export async function hydrateRoles(
     WHERE s.role_id = ANY(${uuidArray(roleIds)})`);
   const copies = await tx.execute<CopyRow>(sql`
     SELECT j.role_id, j.source_tier AS tier, so.name AS source_name, j.canonical_url AS url,
-           j.last_seen_at::text AS last_seen_at, j.location, j.first_seen_at::text AS first_seen_at
+           j.last_seen_at::text AS last_seen_at, j.location, j.first_seen_at::text AS first_seen_at,
+           j.board_id, b.ats AS board_ats, b.url AS board_url
     FROM jobs j LEFT JOIN job_sources so ON so.id = j.source_id
+    LEFT JOIN company_boards b ON b.id = j.board_id
     WHERE j.role_id = ANY(${uuidArray(roleIds)}) AND j.closed_at IS NULL`);
   const byRole = new Map<string, CopyRow[]>();
   for (const c of copies.rows) byRole.set(c.role_id, [...(byRole.get(c.role_id) ?? []), c]);

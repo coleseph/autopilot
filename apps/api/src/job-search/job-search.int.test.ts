@@ -145,7 +145,7 @@ describe.skipIf(DATABASE_URL === undefined)('job search (T-961 part 3)', () => {
   });
 
   it('T-961 AC 1: a role is one result and lists every place it was posted', async () => {
-    const own = await job({ title: 'Zyx Welder', url: 'https://acme.example/careers/zyx' });
+    const own = await job({ title: 'Zyx Welder', url: 'https://boards.greenhouse.io/acme/jobs/1' });
     await job({
       title: 'Zyx Welder',
       board: museBoard,
@@ -161,7 +161,7 @@ describe.skipIf(DATABASE_URL === undefined)('job search (T-961 part 3)', () => {
     expect(role?.postings).toHaveLength(3);
     expect(role?.postings[0]).toMatchObject({
       tier: 'company_site',
-      url: 'https://acme.example/careers/zyx',
+      url: 'https://boards.greenhouse.io/acme/jobs/1',
     });
     // An address that is not https is shown as text, never as a link (D10).
     expect(role?.postings.map((p) => p.url)).toContain(null);
@@ -169,6 +169,27 @@ describe.skipIf(DATABASE_URL === undefined)('job search (T-961 part 3)', () => {
     expect(role?.pay).toMatchObject({ min: 100_000, max: 100_000, source: 'ats' });
     // The earliest listing, so the repost does not look new.
     expect(Date.now() - Date.parse(role?.firstListedAt ?? '')).toBeGreaterThan(2 * 86_400_000);
+  });
+
+  it('T-961 AC 5: a crawled copy whose link is on another https host is shown as text', async () => {
+    const own = await job({ title: 'Lnk Rigger', url: 'https://boards.greenhouse.io/acme/jobs/2' });
+    await job({
+      title: 'Lnk Rigger',
+      duplicateOf: own,
+      daysAgo: 1,
+      url: 'https://evil.example/phish',
+    });
+    await job({
+      title: 'Lnk Rigger',
+      duplicateOf: own,
+      daysAgo: 1,
+      url: 'https://boards.greenhouse.io.evil.example/x',
+    });
+    await backfill();
+    const role = (await search(A, { q: 'lnk rigger' })).results[0];
+    const links = role?.postings.map((p) => p.url) ?? [];
+    expect(links.filter((u) => u !== null)).toEqual(['https://boards.greenhouse.io/acme/jobs/2']);
+    expect(links).toHaveLength(3);
   });
 
   it('T-961 AC 1: a merged role id resolves to its survivor', async () => {
