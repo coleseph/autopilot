@@ -344,11 +344,18 @@ def baseline_regressions(base: dict, head: dict) -> list[str]:
 
 
 def owner_items_vs(ref: str) -> frozenset[str]:
-    """Items that have a commit on this branch since REF (subject `T-xxx: ...`)."""
+    """Items that have a commit on this branch since REF (subject `T-xxx: ...` or `T-xxx, T-yyy: ...`)."""
     done = subprocess.run(
         ["git", "log", "--format=%s", f"{ref}..HEAD"], cwd=ROOT, capture_output=True, text=True
     )
-    return frozenset(re.findall(r"^(T-\d+):", done.stdout, re.M)) if done.returncode == 0 else frozenset()
+    if done.returncode != 0:
+        return frozenset()
+    owned: set[str] = set()
+    for s in done.stdout.splitlines():
+        m = status.SUBJECT.match(s)
+        if m and s[m.end() :].startswith(":"):
+            owned.update(i for i, design in status.subject_ids(s) if not design)
+    return frozenset(owned)
 
 
 def reasons_changed_vs(ref: str) -> bool:
