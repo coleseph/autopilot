@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-138 tables, 1485 columns: 5 S3, 86 S2, 808 S1, 586 S0.
+139 tables, 1495 columns: 5 S3, 86 S2, 808 S1, 596 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -53,6 +53,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`company_boards`](#company_boards) | Discovery | global | no | S0 | T-304 | kept; retired flag |
 | [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
 | [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
+| [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
 | [`jobs`](#jobs) | Discovery | global | no | S0 | T-306 | closed jobs kept 2 years for analytics |
 | [`job_locations`](#job_locations) | Discovery | global | no | S0 | T-306 | with the job |
@@ -782,6 +783,23 @@ Append-only (no UPDATE, DELETE or TRUNCATE). Holds no user data.
 | `trace_id` | S0 |  |  |
 | `created_at` | S0 |  |  |
 
+#### posting_quarantine
+
+Owner **global** · RLS **no** · item T-822 · retention: until the posting reads again, leaves the listing, or its board is removed
+
+Postings a board lists but that could not be read. Never holds posting text. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `board_id` | S0 |  |  |
+| `source_id` | S0 |  |  |
+| `external_id` | S0 |  | the hiring system's own id of the posting |
+| `reason` | S0 |  | entry_unreadable, normalize_failed, record_invalid or no_link |
+| `field_path` | S0 |  | a field path of our own schemas; letters, digits, dot, dash, underscore |
+| `first_seen_at` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+
 #### job_sources
 
 Owner **global** · RLS **no** · item T-301 · retention: kept
@@ -816,6 +834,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `remote_type` | S0 |  |  |
 | `comp_min` | S0 |  |  |
 | `comp_max` | S0 |  |  |
+| `pay_min` | S0 |  | pay range in whole currency units, bigint (T-822); replaces comp_min |
+| `pay_max` | S0 |  | replaces comp_max |
 | `comp_currency` | S0 |  |  |
 | `description_text` | S0 | U | prompt-injection carrier |
 | `posted_at` | S0 |  |  |

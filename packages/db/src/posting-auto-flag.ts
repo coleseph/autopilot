@@ -86,7 +86,8 @@ export async function listScamCandidates(tx: Tx, limit: number): Promise<ScamCan
     content_hash: string;
   }>(sql`
     SELECT j.id, j.title, j.description_text, j.canonical_url, c.domain, b.ats, j.seniority,
-           j.comp_min, j.comp_max, j.comp_period, j.comp_currency, j.content_hash
+           coalesce(j.pay_min, j.comp_min)::float8 AS comp_min,
+           coalesce(j.pay_max, j.comp_max)::float8 AS comp_max, j.comp_period, j.comp_currency, j.content_hash
     FROM jobs j
     LEFT JOIN companies c ON c.id = j.company_id
     LEFT JOIN company_boards b ON b.id = j.board_id

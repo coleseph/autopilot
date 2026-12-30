@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '98c8ff6b855fb2c50f0cd332f6c792030ae93239c69c23735f8481616f70c53d';
+export const REGISTER_HASH = '9bc0a34972860b6ccaff199af1068449e496d41a81ba7b5e426c43263e5b2acf';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2067,6 +2067,53 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'posting_quarantine',
+    owner: 'global',
+    retention: 'until the posting reads again, leaves the listing, or its board is removed',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'source_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'external_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'field_path',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'first_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'job_sources',
     owner: 'global',
     retention: 'kept',
@@ -2180,6 +2227,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'comp_max',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_min',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_max',
         cls: 'S0',
         flags: '',
       },

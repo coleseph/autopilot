@@ -12,8 +12,8 @@ import {
   LeaseLost,
   loadListingHashes,
   markPostingsSeen,
-  markListedPresent,
   reconcileBoardListing,
+  recordQuarantine,
   recordLeasedBoardCheck,
   recordPostingFormSchema,
   releaseBoardLease,
@@ -37,6 +37,7 @@ import {
   type DiscoveryRuntime,
   type JobRecord,
   type JobSink,
+  type QuarantinedPosting,
   type RecordedOutcome,
   type RefreshWrite,
   type TickSummary,
@@ -408,14 +409,28 @@ export async function writeListing(
   for (const [key, seen] of seenBySource) {
     await markPostingsSeen(tx, { sourceId: sourceId(key), seen });
   }
-  // T-822: a posting the listing names but that could not be read is still on the board, so an
-  // open job it stands for is seen now and is never closed by the check below.
-  const asideBySource = new Map<string, string[]>();
+  // T-822: a posting the listing names but that could not be read is still on the board: it gets
+  // a quarantine row, and an open job it stands for is seen now, so the check below never closes
+  // it. A posting that reads again, or that a complete listing no longer names, loses its row.
+  const asideBySource = new Map<string, QuarantinedPosting[]>();
   for (const q of quarantined) {
-    asideBySource.set(q.sourceKey, [...(asideBySource.get(q.sourceKey) ?? []), q.externalId]);
+    asideBySource.set(q.sourceKey, [...(asideBySource.get(q.sourceKey) ?? []), q]);
   }
-  for (const [key, externalIds] of asideBySource) {
-    await markListedPresent(tx, { sourceId: sourceId(key), externalIds });
+  for (const key of new Set([
+    ...bySource.keys(),
+    ...seenBySource.keys(),
+    ...asideBySource.keys(),
+  ])) {
+    await recordQuarantine(tx, {
+      boardId,
+      sourceId: sourceId(key),
+      aside: asideBySource.get(key) ?? [],
+      readIds: [
+        ...(bySource.get(key) ?? []).map((j) => j.externalId),
+        ...(seenBySource.get(key) ?? []).map((u) => u.externalId),
+      ],
+      complete: write.complete,
+    });
   }
   // Closed detection (T-706): a job is closed only after two complete listings without it, six
   // hours apart, and a mass close (over max(5, half the board)) is held until a later listing confirms it. An empty list is

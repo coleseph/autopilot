@@ -407,6 +407,20 @@ export async function markPostingsSeen(
   return r.rowCount ?? 0;
 }
 
+const INT4_MAX = 2_147_483_647;
+/**
+ * T-822 (F-48): what the 32-bit `comp_min` / `comp_max` hold while they still exist (the expand
+ * step): the figure when it fits, else NULL. `pay_min` / `pay_max` always hold it.
+ */
+export const int4OrNull = (v: number | null | undefined): number | null =>
+  v !== null && v !== undefined && Number.isInteger(v) && v >= 0 && v <= INT4_MAX ? v : null;
+/**
+ * The pay range as a reader takes it: the bigint column, or the 32-bit one for a row an older
+ * release wrote. float8 so the driver returns a number (every stored figure is below 2^53).
+ */
+export const PAY_MIN = sql.raw('coalesce(pay_min, comp_min)::float8');
+export const PAY_MAX = sql.raw('coalesce(pay_max, comp_max)::float8');
+
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex');
 
 /** One row per posting for the bulk upsert: a posting listed twice keeps its last entry. */
@@ -434,8 +448,11 @@ function discoveredRows(jobs: readonly DiscoveredJob[]) {
       title: job.title,
       location: job.location ?? null,
       remote_type: job.remoteType ?? null,
-      comp_min: job.compMin ?? null,
-      comp_max: job.compMax ?? null,
+      // T-822: the bigint columns always carry the pay; the 32-bit ones only a figure that fits.
+      pay_min: job.compMin ?? null,
+      pay_max: job.compMax ?? null,
+      comp_min: int4OrNull(job.compMin),
+      comp_max: int4OrNull(job.compMax),
       comp_currency: job.compCurrency ?? null,
       description_text: description,
       posted_at: job.postedAt?.toISOString() ?? null,
@@ -469,25 +486,27 @@ export async function upsertDiscoveredJobs(
   for (const chunk of chunks(rows)) {
     await tx.execute(sql`
       INSERT INTO jobs (source_id, board_id, company_id, external_id, canonical_url, title,
-                        location, remote_type, comp_min, comp_max, comp_currency,
-                        description_text, posted_at, first_seen_at, last_seen_at, terms_flags,
+                        location, remote_type, comp_min, comp_max, pay_min, pay_max,
+                        comp_currency, description_text, posted_at, first_seen_at, last_seen_at, terms_flags,
                         normalized_title, description_hash, content_hash, version, enrich_status,
                         listing_hash)
       SELECT ${input.sourceId}::uuid, ${input.boardId}::uuid,
              (SELECT company_id FROM company_boards WHERE id = ${input.boardId}),
              r.external_id, r.canonical_url, r.title, r.location, r.remote_type, r.comp_min,
-             r.comp_max, r.comp_currency, r.description_text, r.posted_at, now(), now(),
+             r.comp_max, r.pay_min, r.pay_max, r.comp_currency, r.description_text, r.posted_at, now(), now(),
              r.terms_flags, r.normalized_title, r.description_hash, r.content_hash, 1, 'pending',
              r.listing_hash
         FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS r(
                external_id text, canonical_url text, title text, location text, remote_type text,
-               comp_min integer, comp_max integer, comp_currency text, description_text text,
+               comp_min integer, comp_max integer, pay_min bigint, pay_max bigint,
+               comp_currency text, description_text text,
                posted_at timestamptz, terms_flags jsonb, normalized_title text,
                description_hash text, content_hash text, listing_hash text)
       ON CONFLICT (source_id, external_id) DO UPDATE SET
         canonical_url = EXCLUDED.canonical_url, title = EXCLUDED.title,
         location = EXCLUDED.location, remote_type = EXCLUDED.remote_type,
         comp_min = EXCLUDED.comp_min, comp_max = EXCLUDED.comp_max,
+        pay_min = EXCLUDED.pay_min, pay_max = EXCLUDED.pay_max,
         comp_currency = EXCLUDED.comp_currency, description_text = EXCLUDED.description_text,
         posted_at = EXCLUDED.posted_at, last_seen_at = now(), closed_at = NULL,
         missing_count = 0, first_missing_at = NULL,

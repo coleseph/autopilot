@@ -775,6 +775,14 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'one row per host, overwritten; holds no user data' },
   },
   {
+    table: 'posting_quarantine',
+    register: 'until the posting reads again, leaves the listing, or its board is removed',
+    rule: {
+      kind: 'keep',
+      reason: 'crawl state, removed by the refresh that no longer needs it; holds no user data',
+    },
+  },
+  {
     table: 'crawl_board_events',
     register: '1 year',
     rule: {

@@ -226,7 +226,7 @@ async function slotLoop(s: Slot): Promise<void> {
 }
 
 /** T-822: what a refresh set aside or repaired, and a listing that was mostly unreadable. */
-function reportPostings(
+export function reportPostings(
   opts: Pick<LaneRunOptions, 'onEvent'>,
   lane: CrawlLane,
   ats: string,

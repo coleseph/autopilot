@@ -71,7 +71,7 @@ describe('createLinkProbe', () => {
     });
     for (const how of [
       () => Promise.resolve(answer(404)),
-      () => Promise.reject(new CrawlChallengeError('unknown')),
+      () => Promise.reject(new CrawlChallengeError('cloudflare')),
       () => Promise.reject(new Error('socket hang up')),
     ]) {
       calls = 0;

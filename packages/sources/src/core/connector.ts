@@ -132,8 +132,8 @@ export const NormalizedJobSchema = z
     title: z.string().min(1).max(300),
     location: z.string().max(300).optional(),
     remoteType: z.enum(['onsite', 'hybrid', 'remote']).optional(),
-    compMin: z.number().int().nonnegative().optional(),
-    compMax: z.number().int().nonnegative().optional(),
+    compMin: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    compMax: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
     compCurrency: z
       .string()
       .regex(/^[A-Z]{3}$/)

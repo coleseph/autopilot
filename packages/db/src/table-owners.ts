@@ -176,6 +176,7 @@ export const TABLE_OWNERS: Readonly<
   outreach_crawls: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-604)' },
   payment_fingerprints: { side: 'system', why: 'Platform: platform-internal (T-508)' },
   portfolio_sites: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-605)' },
+  posting_quarantine: { side: 'system', why: 'Discovery: platform-internal crawl state (T-822)' },
   posting_report_flags: {
     side: 'candidate',
     why: 'Matching: reference data the candidate product reads (T-301)',

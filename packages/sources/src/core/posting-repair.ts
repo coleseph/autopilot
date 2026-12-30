@@ -6,8 +6,8 @@
  * Repairs:
  * - a title over 300 characters is cut at a word;
  * - a description over 100,000 characters is cut;
- * - a pay range that cannot be read (negative, not a number, minimum over maximum, or beyond what
- *   the pay columns hold) becomes no pay;
+ * - a pay range that cannot be read (negative, not a number, minimum over maximum, or outside the
+ *   sanity range of its currency) becomes no pay;
  * - an `http` careers link becomes `https` when the host answers on https, and otherwise the hiring
  *   system's own page for the posting; an unusable apply link is dropped.
  */
@@ -25,10 +25,24 @@ import {
 export const TITLE_MAX = 300;
 export const DESCRIPTION_MAX = 100_000;
 /**
- * The largest pay figure a record may carry. `jobs.comp_min` and `comp_max` are 32-bit integers
- * until the bigint columns land (T-822 part 2); a larger figure would fail the whole board's insert.
+ * The sanity range of a pay figure, in whole units of its currency (T-822, F-48). The pay columns
+ * are bigint, so the ceiling is about what a real salary can be, not what the column holds: one
+ * hundred million a year, or a trillion in a currency whose unit is small (2,400,000,000 rupiah
+ * a year is an ordinary salary). A figure outside the range is a data error and becomes no pay.
  */
-export const PAY_MAX = 2_147_483_647;
+export const PAY_MAX = 100_000_000;
+export const PAY_MAX_SMALL_UNIT = 1_000_000_000_000;
+const SMALL_UNIT = new Set([
+  ...['IDR', 'VND', 'IRR', 'KRW', 'JPY', 'LAK', 'UZS', 'GNF', 'PYG', 'KHR', 'UGX', 'COP', 'CLP'],
+  ...['HUF', 'TZS', 'MMK', 'LBP', 'SLL', 'SLE', 'MGA', 'BIF', 'RWF', 'NGN', 'KZT', 'ARS', 'INR'],
+  ...['PKR', 'LKR', 'BDT', 'NPR', 'MNT', 'IQD', 'SYP', 'YER', 'SOS', 'CDF', 'MWK', 'ZMW', 'KES'],
+  ...['XOF', 'XAF', 'XPF', 'ISK', 'RSD', 'RUB', 'AMD', 'ALL', 'DZD', 'CRC', 'KPW', 'VES', 'TRY'],
+]);
+
+/** The largest yearly pay accepted in `currency` (the wider ceiling only for a listed currency). */
+export function payCeiling(currency: unknown): number {
+  return typeof currency === 'string' && SMALL_UNIT.has(currency) ? PAY_MAX_SMALL_UNIT : PAY_MAX;
+}
 
 export type RepairCode =
   | 'title_cut'
@@ -124,8 +138,9 @@ export function cutAtWord(text: string, max: number): string {
 }
 
 function payReadable(min: unknown, max: unknown, currency: unknown): boolean {
+  const ceiling = payCeiling(currency);
   const ok = (v: unknown): boolean =>
-    v === undefined || (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= PAY_MAX);
+    v === undefined || (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= ceiling);
   if (!ok(min) || !ok(max)) return false;
   if (typeof min === 'number' && typeof max === 'number' && min > max) return false;
   return currency === undefined || (typeof currency === 'string' && /^[A-Z]{3}$/u.test(currency));

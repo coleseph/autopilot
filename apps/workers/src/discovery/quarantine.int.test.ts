@@ -4,7 +4,8 @@
  * board closes by the usual rule (T-706) in the same listings.
  */
 import { Readable } from 'node:stream';
-import { type DataAccess } from '@autopilot/db';
+import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { claimPendingJobs, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -26,6 +27,7 @@ const it = originIt(vitestIt);
 interface Entry {
   readonly id: string;
   readonly title: string;
+  readonly pay?: { readonly min: number; readonly max: number; readonly currency: string };
 }
 
 const connector: SourceConnector = {
@@ -62,7 +64,14 @@ const connector: SourceConnector = {
   },
   normalize(p) {
     const j = p.payload as Entry;
-    return { externalId: j.id, canonicalUrl: p.url, title: j.title };
+    return {
+      externalId: j.id,
+      canonicalUrl: p.url,
+      title: j.title,
+      ...(j.pay === undefined
+        ? {}
+        : { compMin: j.pay.min, compMax: j.pay.max, compCurrency: j.pay.currency }),
+    };
   },
 };
 
@@ -93,6 +102,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-822 AC 3: a quarantined posting s
       )
     ).rows;
 
+  const aside = async () =>
+    (
+      await tdb.pool.query<{ id: string; reason: string; path: string }>(
+        `SELECT external_id AS id, reason, field_path AS path FROM posting_quarantine
+          ORDER BY external_id`,
+      )
+    ).rows;
+
   beforeAll(async () => {
     tdb = await createTestDatabase();
     data = await loginDataAccess(tdb, 'worker', { max: 4 });
@@ -103,7 +120,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-822 AC 3: a quarantined posting s
     await tdb.drop();
   });
 
-  it('keeps the unreadable posting open and closes only the one that left', async () => {
+  it('T-822 AC 3: keeps the unreadable posting open and closes only the one that left', async () => {
     listing = [
       { id: '1', title: 'Platform Engineer' },
       { id: '2', title: 'Data Engineer' },
@@ -122,6 +139,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-822 AC 3: a quarantined posting s
       { id: '2', title: 'Data Engineer', open: true, missing: 0 },
       { id: '3', title: 'Designer', open: true, missing: 1 },
     ]);
+    // The row says why and where, and nothing of the posting.
+    expect(await aside()).toEqual([{ id: '2', reason: 'record_invalid', path: 'title' }]);
 
     // Six hours later the same listing arrives again: only posting 3 closes.
     await tdb.pool.query(
@@ -145,5 +164,65 @@ describe.skipIf(DATABASE_URL === undefined)('T-822 AC 3: a quarantined posting s
     expect(await refresh()).toMatchObject({ ok: 1 });
     const two = (await jobs()).find((j) => j.id === '2');
     expect(two).toMatchObject({ open: false, title: 'Data Engineer' });
+  });
+
+  it('drops the quarantine row when the posting reads again, and when it leaves the list', async () => {
+    listing = [
+      { id: '1', title: 'Platform Engineer v2' },
+      { id: '2', title: 'Data Engineer II' },
+      { id: '4', title: '' },
+    ];
+    expect(await refresh()).toMatchObject({ ok: 1 });
+    expect((await aside()).map((r) => r.id)).toEqual(['4']);
+    expect((await jobs()).find((j) => j.id === '2')).toMatchObject({
+      open: true,
+      title: 'Data Engineer II',
+    });
+    listing = [{ id: '1', title: 'Platform Engineer v3' }];
+    expect(await refresh()).toMatchObject({ ok: 1 });
+    expect(await aside()).toEqual([]);
+  });
+
+  it('T-822 AC 2: stores and reads back a yearly salary of 2,400,000,000 rupiah', async () => {
+    listing = [
+      {
+        id: '1',
+        title: 'Platform Engineer v4',
+        pay: { min: 2_400_000_000, max: 2_600_000_000, currency: 'IDR' },
+      },
+      { id: '5', title: 'Analyst', pay: { min: 90_000, max: 120_000, currency: 'USD' } },
+    ];
+    expect(await refresh()).toMatchObject({ ok: 1, failed: 0, jobs: 2 });
+    const stored = await tdb.pool.query<Record<string, string | number | null>>(
+      `SELECT external_id AS id, pay_min::text, pay_max::text, comp_min, comp_max, comp_currency
+         FROM jobs WHERE external_id IN ('1', '5') ORDER BY external_id`,
+    );
+    expect(stored.rows).toEqual([
+      // Beyond 32 bits: only the bigint columns carry it.
+      {
+        id: '1',
+        pay_min: '2400000000',
+        pay_max: '2600000000',
+        comp_min: null,
+        comp_max: null,
+        comp_currency: 'IDR',
+      },
+      // A figure that fits is still written to the old columns, for the release before this one.
+      {
+        id: '5',
+        pay_min: '90000',
+        pay_max: '120000',
+        comp_min: 90_000,
+        comp_max: 120_000,
+        comp_currency: 'USD',
+      },
+    ]);
+    // What a reader gets: numbers, exact.
+    const pending = await data.withSystemTx(
+      { scope: 'discovery', reason: 'test read', trace: testTraceOrigin() },
+      (tx) => claimPendingJobs(tx, 10),
+    );
+    const one = pending.find((j) => j.title === 'Platform Engineer v4');
+    expect(one).toMatchObject({ compMin: 2_400_000_000, compMax: 2_600_000_000 });
   });
 });
