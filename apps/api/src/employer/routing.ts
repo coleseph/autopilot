@@ -16,8 +16,8 @@ import {
   type OrgRole,
   type RouteContract,
 } from '@autopilot/contracts';
-import { EMPLOYER_PUBLIC_PATHS } from '@autopilot/contracts/employer';
-import { NotOrgMemberError, type Tx } from '@autopilot/db';
+import { EMPLOYER_PUBLIC_PATHS, REACHES_CANDIDATES_PATH } from '@autopilot/contracts/employer';
+import { NotOrgMemberError, OrgUnverifiedError, requireVerifiedOrg, type Tx } from '@autopilot/db';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { parseCookies, safeEqual, type SetCookie } from '../auth/cookies';
@@ -73,6 +73,14 @@ function publicPathAllowed(path: string): boolean {
   );
 }
 
+/** T-966 D6: a route that reaches candidates carries the verified-organisation gate, and only an organisation route can. */
+function assertVerifiedGate(contract: RouteContract, fail: (reason: string) => never): void {
+  if (contract.requiresVerifiedOrg === true && contract.auth.kind !== 'org_member')
+    fail('requiresVerifiedOrg is for organisation routes (org_member)');
+  if (REACHES_CANDIDATES_PATH.test(contract.path) && contract.requiresVerifiedOrg !== true)
+    fail('a route that publishes, receives or invites candidates sets requiresVerifiedOrg');
+}
+
 /** Refuses a contract that does not belong in the employer process. Exported for the start check. */
 export function assertEmployerContract(contract: RouteContract): void {
   const fail = (reason: string): never => {
@@ -94,6 +102,7 @@ export function assertEmployerContract(contract: RouteContract): void {
   if (auth.kind === 'org_member' && !contract.params?.shape['orgId'])
     fail('an org_member route takes the organisation as the orgId path parameter');
   if (contract.stepUp) fail('employer step-up is not built yet (design O3)');
+  assertVerifiedGate(contract, fail);
   // Only sign-in, its callback and sign-out talk to the provider, so only they run outside a
   // transaction, and only the callback takes a query (the provider's code and state).
   const authPath = contract.path.startsWith(AUTH_PREFIX);
@@ -216,6 +225,17 @@ export function defineEmployerAuthRoute<const C extends RouteContract>(
   });
 }
 
+/** The live status check, in the request's own transaction (build condition 6 on #744). */
+async function verifiedOrgOrRefuse(tx: Tx): Promise<void> {
+  try {
+    await requireVerifiedOrg(tx);
+  } catch (err) {
+    if (err instanceof OrgUnverifiedError)
+      throw new AppError('org_unverified', 'This organisation is not verified');
+    throw err;
+  }
+}
+
 export function defineEmployerRoute<const C extends RouteContract>(
   app: FastifyInstance,
   deps: EmployerDeps,
@@ -239,6 +259,7 @@ export function defineEmployerRoute<const C extends RouteContract>(
         async (tx, role) => {
           if (auth.kind === 'org_member' && (role === null || !auth.roles.includes(role)))
             throw new AppError('forbidden', 'Not allowed');
+          if (contract.requiresVerifiedOrg === true) await verifiedOrgOrRefuse(tx);
           return impl.handler({
             params,
             body,

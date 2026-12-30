@@ -32,6 +32,15 @@ export type { OrgRole, RouteContract };
 /** What a contract's response parses to. */
 export type ResponseOf<C extends RouteContract> = z.infer<C['response']>;
 
+/**
+ * A path whose route publishes a job, receives an application or invites a candidate (T-966 D6).
+ * The employer router refuses to register such a route without `requiresVerifiedOrg`, so a later
+ * route cannot reach candidates without the check. Team invitations (`/invitations`) are not
+ * here: an unverified organisation may invite its own members (D6).
+ */
+export const REACHES_CANDIDATES_PATH =
+  /\/(publish|applications|candidates|candidate-invites)(\/|$)/u;
+
 /** Paths of the employer process reachable without a session (sign-in and its callback). */
 export const EMPLOYER_PUBLIC_PATHS = ['/v1/employer/auth/*', '/healthz', '/readyz'] as const;
 

@@ -4856,10 +4856,10 @@
   "title": "Verify that an employer is who it says",
   "delivers": "Self-serve verification before an organisation can publish a job or receive an application: a work email on the company's domain, control of that domain by DNS record or a file on the site, and a live job or business record. Free-mail, look-alike and newly registered domains, and domains already claimed, go to a person in admin. Two people claiming one company is a dispute, not first come first served. Verification lapses when the domain check stops passing.",
   "acc": [
-   "An unverified organisation can draft but not publish, receive or invite (test at the API)",
+   "A route that publishes, receives or invites candidates cannot be registered without the verified-organisation check, an unverified, pending, rejected or lapsed organisation gets 403 org_unverified on one, and it can still invite its own team members (test at the API; the real routes of T-968, T-969 and T-977 carry their own halves)",
    "A look-alike of a known company's domain goes to manual review",
    "A second claim on a verified company opens a dispute and changes nothing",
-   "When verification lapses, published jobs stop taking applications and candidates with open ones are told"
+   "When verification lapses, the next request to a gated route is refused, because the status is read live (test at the API; the applications and notices half is in T-969)"
   ],
   "tests": [
    "Truth table for the review rules",
@@ -4937,7 +4937,8 @@
    "A blocked question cannot be published, also when reworded as custom text that the intent matcher recognises",
    "Editing a published form creates a version, and earlier applications still show the one they answered",
    "A job cannot be published without a pay range",
-   "The scam checks run on employer-written jobs before they are listed"
+   "The scam checks run on employer-written jobs before they are listed",
+   "An unverified organisation can draft but not publish a job (test at the API)"
   ],
   "tests": [
    "Schema property tests",
@@ -4978,7 +4979,9 @@
    "No employer response or export contains a self-ID answer, fit score or anything about another employer (schema test plus planted values)",
    "The state moves only through `transition`",
    "After withdrawal the employer's next read of the content is refused",
-   "Outside production an application can be sent only to a test organisation"
+   "Outside production an application can be sent only to a test organisation",
+   "An unverified organisation cannot receive an application (test at the API)",
+   "When verification lapses, published jobs stop taking applications and candidates with open ones are told"
   ],
   "tests": [
    "Integration tests including retries and withdrawal",
@@ -5280,7 +5283,8 @@
    "An employer without verification and a live job gets no results",
    "Nothing that identifies a candidate is in any response before they accept (planted-value test)",
    "Over-limit or reported employers are stopped automatically and reviewed",
-   "Result order does not depend on a protected characteristic or a model score, and the page says how it is ordered"
+   "Result order does not depend on a protected characteristic or a model score, and the page says how it is ordered",
+   "An unverified organisation cannot invite a candidate (test at the API)"
   ],
   "tests": [
    "Leak test",

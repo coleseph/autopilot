@@ -121,6 +121,13 @@ export interface RouteContract {
    * transaction has closed and receives `tx: null`: no I/O inside a database transaction (T-102).
    */
   externalIo?: boolean;
+  /**
+   * Employer routes only (T-966 D6): the router calls `requireVerifiedOrg` in the request's own
+   * transaction before the handler, so an unverified or lapsed organisation gets 403
+   * `org_unverified`. Every route that publishes, receives or invites candidates sets it; the
+   * employer router refuses at registration a route on REACHES_CANDIDATES_PATH without it.
+   */
+  requiresVerifiedOrg?: boolean;
 }
 
 /** Keeps the literal types of a contract, and refuses one whose policy mixes audiences (T-965). */

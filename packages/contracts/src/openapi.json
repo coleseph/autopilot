@@ -7789,6 +7789,7 @@
                                 "unavailable",
                                 "upgrade_required",
                                 "pending_deletion",
+                                "org_unverified",
                                 "none"
                               ]
                             },
