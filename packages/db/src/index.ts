@@ -267,6 +267,7 @@ export {
   enqueueDetails,
   formStateOf,
   postingFormState,
+  applicationFormState,
   type DetailEnqueue,
   type DetailReason,
   type DetailRef,
@@ -288,6 +289,13 @@ export {
   type DetailResult,
 } from './crawl-detail-commit.js';
 export { refuseDetailBatch, type DetailRefusal } from './crawl-detail-pause.js';
+export {
+  DETAIL_PROMOTE_WINDOW,
+  detailBacklog,
+  promoteWantedDetails,
+  type DetailBacklog,
+  type DetailPromotion,
+} from './crawl-detail-gauges.js';
 export * from './posting-quarantine.js';
 export * from './match-fanout.js';
 export * from './audit-export.js';

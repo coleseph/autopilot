@@ -7948,6 +7948,10 @@
                               "required": ["kind", "detail"],
                               "additionalProperties": false
                             }
+                          },
+                          "formState": {
+                            "type": "string",
+                            "enum": ["ready", "reading", "on_page", "gone"]
                           }
                         },
                         "required": [
@@ -7962,7 +7966,8 @@
                           "ageDays",
                           "ghostScore",
                           "ghostReasons",
-                          "knockouts"
+                          "knockouts",
+                          "formState"
                         ],
                         "additionalProperties": false
                       }

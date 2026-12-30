@@ -20,7 +20,7 @@ import {
 } from '@autopilot/sources';
 import { originIt } from '@autopilot/observability/testing';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
-import { claimDetails, runDetailBatch, type DetailStepOptions } from './detail-step.js';
+import { claimDetails, readDetailBatch, type DetailStepOptions } from './detail-step.js';
 import { runDiscovery, sys } from './tick.js';
 
 const it = originIt(vitestIt);
@@ -31,7 +31,7 @@ interface Posting {
   /** Yearly pay in whole dollars, as the detail serves it. */
   pay: number;
   /** What the detail call answers instead of the posting. */
-  detail?: 'gone' | 'broken' | 'challenge' | 'down';
+  detail?: 'gone' | 'broken' | 'challenge' | 'down' | undefined;
 }
 
 function server(slug: string, postings: Map<number, Posting>) {
@@ -146,7 +146,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 list first, details afterward
       now: () => new Date(),
       timers: {
         setTimeout: (fn, ms) => setTimeout(fn, ms),
-        clearTimeout: (h) => { clearTimeout(h as NodeJS.Timeout); },
+        clearTimeout: (h) => {
+          clearTimeout(h as NodeJS.Timeout);
+        },
       },
     });
     const jobs = () =>
@@ -202,13 +204,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 list first, details afterward
     expect((await r.queue()).map((x) => x.reason)).toEqual(Array.from({ length: 25 }, () => 'new'));
     expect(await r.formState('1')).toBe('reading');
 
-    const first = await runDetailBatch(r.step());
+    const first = await readDetailBatch(r.step());
     expect(first).toMatchObject({ claimed: 10, read: 10, stop: null, ats: 'greenhouse' });
     expect(r.calls.detail).toHaveLength(10);
     expect(await r.queue()).toHaveLength(15);
-    expect(await runDetailBatch(r.step())).toMatchObject({ claimed: 10, read: 10 });
-    expect(await runDetailBatch(r.step())).toMatchObject({ claimed: 5, read: 5 });
-    expect(await runDetailBatch(r.step())).toBeNull();
+    expect(await readDetailBatch(r.step())).toMatchObject({ claimed: 10, read: 10 });
+    expect(await readDetailBatch(r.step())).toMatchObject({ claimed: 5, read: 5 });
+    expect(await readDetailBatch(r.step())).toBeNull();
     const read = await r.jobs();
     expect(read.every((j) => j.pay_min === '100000' && j.has_form && j.version === 2)).toBe(true);
     expect(await r.formState('1')).toBe('ready');
@@ -220,14 +222,14 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 list first, details afterward
   it('T-821 AC 2: a worker stopped mid-board loses at most one batch, and the next claim continues', async () => {
     const r = await rig('stopped', 25);
     await r.refresh();
-    expect(await runDetailBatch(r.step('w1'))).toMatchObject({ read: 10 });
+    expect(await readDetailBatch(r.step('w1'))).toMatchObject({ read: 10 });
     // The worker claims its second batch and dies before it commits.
     const held = await claimDetails(r.step('w1'));
     expect(held?.items).toHaveLength(10);
     const before = (await r.jobs()).filter((j) => j.has_form).length;
     expect(before).toBe(10);
     // While the dead worker's lease runs, another worker takes nothing of this board.
-    expect(await runDetailBatch(r.step('w2'))).toBeNull();
+    expect(await readDetailBatch(r.step('w2'))).toBeNull();
     await q(
       "UPDATE posting_detail_queue SET lease_until = now() - interval '1 second' WHERE leased_by = 'w1'",
     );
@@ -235,7 +237,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 list first, details afterward
     const callsBefore = r.calls.detail.length;
     let read = 0;
     for (;;) {
-      const done = await runDetailBatch(r.step('w2'));
+      const done = await readDetailBatch(r.step('w2'));
       if (done === null) break;
       read += done.read;
     }
@@ -248,7 +250,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 list first, details afterward
   it('a changed posting keeps what its detail wrote, and its old form is not usable until the new detail lands', async () => {
     const r = await rig('changed', 3);
     await r.refresh();
-    await runDetailBatch(r.step());
+    await readDetailBatch(r.step());
     const before = (await r.jobs())[1];
     const p = r.posting(2);
     if (p === undefined || before === undefined) throw new Error('rig');
@@ -270,7 +272,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 list first, details afterward
     ]);
     expect(await r.formState('2')).toBe('reading');
     expect(await r.formState('1')).toBe('ready');
-    expect(await runDetailBatch(r.step())).toMatchObject({ claimed: 1, read: 1 });
+    expect(await readDetailBatch(r.step())).toMatchObject({ claimed: 1, read: 1 });
     const after = (await r.jobs())[1];
     expect(after).toMatchObject({ pay_min: '150000', version: before.version + 1 });
     expect(after?.content_hash).not.toBe(before.content_hash);
@@ -286,7 +288,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 list first, details afterward
     set(2, 'broken');
     set(3, 'gone');
     await r.refresh();
-    expect(await runDetailBatch(r.step())).toMatchObject({
+    expect(await readDetailBatch(r.step())).toMatchObject({
       claimed: 4,
       read: 2,
       unreadable: 1,
@@ -305,19 +307,19 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 list first, details afterward
     const p = down.posting(2);
     if (p !== undefined) p.detail = 'down';
     await down.refresh();
-    const done = await runDetailBatch(down.step());
+    const done = await readDetailBatch(down.step());
     expect(done).toMatchObject({ claimed: 3, stop: 'transit' });
     expect((done?.read ?? 0) + (done?.released ?? 0)).toBe(3);
     // Nothing is given up for a failure in transit, and the rows wait before the next try.
     expect((await down.queue()).every((x) => x.state === 'waiting' && !x.leased)).toBe(true);
-    expect(await runDetailBatch(down.step())).toBeNull();
+    expect(await readDetailBatch(down.step())).toBeNull();
   });
 
   it('a bot check on a detail request pauses the board and is never retried', async () => {
     const r = await rig('checked', 5);
     for (const [, x] of r.postings) x.detail = 'challenge';
     await r.refresh();
-    const done = await runDetailBatch(r.step());
+    const done = await readDetailBatch(r.step());
     expect(done).toMatchObject({ claimed: 5, read: 0, stop: 'refused' });
     // One request met the check; the other four postings were not asked for.
     expect(r.calls.detail).toHaveLength(1);
@@ -333,7 +335,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 list first, details afterward
     expect(events.rows).toEqual([{ kind: 'paused', reason: 'bot_check' }]);
     // The rows are back, unleased, and no claim touches a paused board.
     expect((await r.queue()).every((x) => x.state === 'waiting' && !x.leased)).toBe(true);
-    expect(await runDetailBatch(r.step())).toBeNull();
+    expect(await readDetailBatch(r.step())).toBeNull();
     expect(r.calls.detail).toHaveLength(1);
   });
 });

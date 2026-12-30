@@ -174,15 +174,5 @@
   "T-835 AC 3": {
     "kind": "design-only",
     "reason": "Section 11 gives the build parts of T-976 and T-836 to T-843, and section 12 says nothing is left open; the reviewers check it"
-  },
-  "T-821 AC 1": {
-    "kind": "later-part",
-    "reason": "T-821 is built in steps on one draft pull request (database, list step, detail loop, readers, proof); the simulated-clock proof in the last step names this criterion in a test title and removes this entry before the pull request leaves draft",
-    "until": "2027-01-06"
-  },
-  "T-821 AC 3": {
-    "kind": "later-part",
-    "reason": "T-821 is built in steps on one draft pull request (database, list step, detail loop, readers, proof); the simulated-clock proof in the last step names this criterion in a test title and removes this entry before the pull request leaves draft",
-    "until": "2027-01-06"
   }
 }

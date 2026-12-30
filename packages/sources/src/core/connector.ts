@@ -8,7 +8,7 @@
 import { TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
 import { z } from 'zod';
 import type { FormSchema } from '../ats/form-schema.js';
-import type { ConnectorDetail, DetailAdds } from './detail.js';
+import type { DetailAdds, DetailRef, FormDetail, PostingDetail } from './detail.js';
 import type { Fetcher, FetchRequest, FetchResult } from './fetcher.js';
 import { CrawlChallengeError, crawlChallengeOf } from './challenge.js';
 import { FetchPolicyError } from './net-policy.js';
@@ -122,10 +122,19 @@ export interface SourceConnector {
   formDetail?(posting: RawPosting): FormDetail | null;
 }
 
-/** A vendor form payload as the vendor API returned it (S0: public question text, no answers). */
-export interface FormDetail {
-  readonly ats: string;
-  readonly json: unknown;
+export type { FormDetail };
+
+/** T-821 D7: a connector's detail call as its own unit of work (see detail.ts). */
+export interface ConnectorDetail {
+  readonly adds: readonly DetailAdds[];
+  /** Pure: no I/O. */
+  ref(posting: RawPosting, board: BoardRef): DetailRef;
+  /** `gone` on a 404: the posting closed between the list and the detail. */
+  fetch(
+    ref: DetailRef,
+    client: DiscoveryClient,
+    signal?: AbortSignal,
+  ): Promise<PostingDetail | 'gone'>;
 }
 
 const httpsUrl = z.url({ protocol: /^https$/ }).max(2048);

@@ -156,7 +156,93 @@ REVOKE ALL ON FUNCTION app_request_posting_detail(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app_request_posting_detail(uuid) TO autopilot_app;
 --> statement-breakpoint
--- The new gate is pinned on every definer function, this one included: it opens it in its own body.
+-- Waiting details that someone wants go to the front (docs/design/T-821.md D5): the posting has a
+-- title an active profile targets, or an application under way. The crawl worker cannot see
+-- profiles or applications, so it calls this function once a minute. Each call looks at the next
+-- p_window rows of the queue after p_after (in job id order) and answers with how many it moved
+-- and where it stopped (NULL at the end of the queue), so one call costs the same however long the
+-- queue is. It reuses the gates of app_crawl_board_demand (migration 0126) and opens no new one.
+GRANT SELECT ("id", "title_id", "closed_at") ON "jobs" TO autopilot_migrator;
+--> statement-breakpoint
+CREATE FUNCTION app_promote_wanted_details(p_after uuid, p_window integer)
+  RETURNS TABLE (moved integer, next_after uuid)
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
+  SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
+  SET app.crawl_demand = '' SET app.detail_request = ''
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_window integer := least(greatest(coalesce(p_window, 0), 1), 1000);
+  v_seen integer;
+  v_moved integer;
+  v_last uuid;
+BEGIN
+  IF app_current_user_id() IS NOT NULL OR app_current_system_scope() IS DISTINCT FROM 'discovery' THEN
+    RAISE EXCEPTION 'promoting details needs system scope discovery and no user' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM set_config('app.enrich_demand', 'on', true);
+  PERFORM set_config('app.crawl_demand', 'on', true);
+  WITH scan AS MATERIALIZED (
+    SELECT q."job_id", q."state", q."priority"
+      FROM "posting_detail_queue" q
+     WHERE q."job_id" > coalesce(p_after, '00000000-0000-0000-0000-000000000000'::uuid)
+     ORDER BY q."job_id"
+     LIMIT v_window),
+  wanted AS (
+    SELECT s."job_id"
+      FROM scan s
+     WHERE s."state" = 'waiting' AND s."priority" > 0
+       AND (EXISTS (
+              SELECT 1 FROM "applications" a
+               WHERE a."job_id" = s."job_id"
+                 AND a."state" NOT IN ('discovered', 'matched', 'skipped', 'rejected', 'withdrawn', 'failed_final', 'ghosted'))
+            OR EXISTS (
+              SELECT 1
+                FROM "jobs" j
+                JOIN "profile_titles" pt ON pt."title_id" = j."title_id"
+                JOIN "profiles" p ON p."id" = pt."profile_id"
+                JOIN "users" u ON u."id" = p."user_id"
+               WHERE j."id" = s."job_id" AND j."closed_at" IS NULL
+                 AND p."archived_at" IS NULL AND u."status" = 'active' AND u."deleted_at" IS NULL))),
+  locked AS (
+    SELECT q."job_id"
+      FROM "posting_detail_queue" q JOIN wanted w ON w."job_id" = q."job_id"
+     WHERE q."state" = 'waiting' AND q."priority" > 0
+       FOR UPDATE OF q SKIP LOCKED),
+  moved AS (
+    UPDATE "posting_detail_queue" q SET "priority" = 0
+      FROM locked l WHERE q."job_id" = l."job_id"
+    RETURNING 1)
+  SELECT (SELECT count(*) FROM scan)::integer,
+         (SELECT count(*) FROM moved)::integer,
+         (SELECT s."job_id" FROM scan s ORDER BY s."job_id" DESC LIMIT 1)
+    INTO v_seen, v_moved, v_last;
+  PERFORM set_config('app.enrich_demand', '', true);
+  PERFORM set_config('app.crawl_demand', '', true);
+  IF v_moved > 0 THEN
+    PERFORM pg_notify('crawl_due', '');
+  END IF;
+  moved := v_moved;
+  -- A short window was the end of the queue: the next call starts from the top.
+  next_after := CASE WHEN v_seen < v_window THEN NULL ELSE v_last END;
+  RETURN NEXT;
+END $$;
+--> statement-breakpoint
+ALTER FUNCTION app_promote_wanted_details(uuid, integer) OWNER TO autopilot_migrator;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_promote_wanted_details(uuid, integer) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app_promote_wanted_details(uuid, integer) TO autopilot_worker;
+--> statement-breakpoint
+-- The new gate is pinned on every definer function, these two included: it opens it in its own body.
 DO $$
 DECLARE r record;
 BEGIN

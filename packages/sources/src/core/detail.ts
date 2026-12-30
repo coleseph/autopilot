@@ -3,10 +3,10 @@
  * step stores a posting from its list entry and queues a `DetailRef`; a detail batch later fetches
  * by that ref and writes only the columns the detail adds. The ref holds the hiring system's own
  * ids and nothing else, because a worker builds a request from it: it is checked when it is made
- * and again when it is read back from the queue.
+ * and again when it is read back from the queue. This file imports nothing from connector.ts:
+ * `ConnectorDetail`, which needs the connector's types, lives there.
  */
 import { z } from 'zod';
-import type { BoardRef, DiscoveryClient, FormDetail, RawPosting } from './connector.js';
 
 export const DetailRefSchema = z
   .object({
@@ -18,6 +18,12 @@ export const DetailRefSchema = z
   })
   .strict();
 export type DetailRef = z.infer<typeof DetailRefSchema>;
+
+/** A vendor form payload as the vendor API returned it (S0: public question text, no answers). */
+export interface FormDetail {
+  readonly ats: string;
+  readonly json: unknown;
+}
 
 /** What a detail call can add to a posting stored from its list entry. */
 export type DetailAdds = 'pay' | 'text' | 'form';
@@ -37,16 +43,4 @@ export interface PostingDetail {
   readonly text?: { readonly description: string | undefined };
   /** The vendor's form payload as served, for the ATS adapter to convert. */
   readonly form?: FormDetail;
-}
-
-export interface ConnectorDetail {
-  readonly adds: readonly DetailAdds[];
-  /** Pure: no I/O. */
-  ref(posting: RawPosting, board: BoardRef): DetailRef;
-  /** `gone` on a 404: the posting closed between the list and the detail. */
-  fetch(
-    ref: DetailRef,
-    client: DiscoveryClient,
-    signal?: AbortSignal,
-  ): Promise<PostingDetail | 'gone'>;
 }

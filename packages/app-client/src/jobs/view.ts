@@ -67,6 +67,21 @@ export function laneLine(item: Pick<QueueItem, 'lane' | 'laneReasons'>): string 
     : `${label}: ${item.laneReasons.map(reasonText).join(' ')}`;
 }
 
+/**
+ * T-821: a posting is shown as soon as its board's list is stored; its application form is read
+ * afterwards. Until then the job cannot be added, and the card says why. Null when it can.
+ */
+export function formLine(item: Pick<QueueItem, 'formState'>): string | null {
+  if (item.formState === 'reading') return 'We are still reading this job’s application form.';
+  if (item.formState === 'gone') return 'This job may have closed.';
+  return null;
+}
+
+/** The job can be added to the user's applications: its form is read, or its page is used. */
+export function canAdd(item: Pick<QueueItem, 'formState'>): boolean {
+  return formLine(item) === null;
+}
+
 export type GhostLevel = 'none' | 'watch' | 'high';
 
 /** Badge level from the T-307 score. Null (not scored yet) shows no badge. */

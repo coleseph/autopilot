@@ -4,7 +4,13 @@
  * its detail owns. The details the listing wants are queued in the same (fenced) transaction,
  * after the jobs they belong to exist.
  */
-import { enqueueDetails, upsertDiscoveredJobs, type DiscoveredJob, type Tx } from '@autopilot/db';
+import {
+  enqueueDetails,
+  notifyCrawlDue,
+  upsertDiscoveredJobs,
+  type DiscoveredJob,
+  type Tx,
+} from '@autopilot/db';
 import type { JobRecord, JobSink, RefreshWrite } from '@autopilot/sources';
 
 type SourceId = (key: string) => string;
@@ -57,6 +63,8 @@ export async function queueListedDetails(
       })),
     });
   }
+  // Idle lanes, of this worker and the others, hear that there are details to read.
+  if (queued > 0) await notifyCrawlDue(tx);
   return queued;
 }
 

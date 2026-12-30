@@ -33,7 +33,8 @@ import {
   startSignatureMonitor,
 } from '../files/index.js';
 import { registerPrepareAnswers } from '../answers/workflow.js';
-import { registerDraftWorkflow } from '../draft/workflow.js';
+import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
+import { durableSleep, registerDraftWorkflow } from '../draft/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { billingSignalHooks } from '../billing/signals.js';
 import { registerBillingSync } from '../billing/sync.js';
@@ -437,7 +438,16 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
       resumeImport: buildResumeImport(ctx, gateway),
       resumeImportPurge: registerResumeImportPurge({ data }),
       matchProfile: registerMatchProfile({ data, embedder, gateway }),
-      draft: registerDraftWorkflow({ data, gateway }),
+      draft: registerDraftWorkflow({
+        data,
+        gateway,
+        formWaitSleep: durableSleep,
+        onFormHeld: () => {
+          ctx.log.info('application held by a form still being read', {
+            event: METRIC_EVENTS.applicationsHeldFormReading,
+          });
+        },
+      }),
       prepareAnswers: registerPrepareAnswers({
         data,
         gateway,

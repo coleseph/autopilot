@@ -178,3 +178,21 @@ export async function postingFormState(tx: Tx, jobId: string): Promise<PostingFo
     row.has_form,
   );
 }
+
+/**
+ * The form state of an application's job, as its owner (D8, the draft workflow). Null when the
+ * user has no such application; `ready` when it has no job (the draft then says so itself).
+ */
+export async function applicationFormState(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+): Promise<PostingFormState | null> {
+  const r = await tx.execute<{ job_id: string | null }>(
+    sql`SELECT job_id FROM applications WHERE id = ${applicationId} AND user_id = ${userId}`,
+  );
+  const row = r.rows[0];
+  if (row === undefined) return null;
+  if (row.job_id === null) return 'ready';
+  return (await postingFormState(tx, row.job_id)) ?? 'ready';
+}

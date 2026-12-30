@@ -48,11 +48,42 @@ rolling deploy can start tasks before old ones stop.
 | `crawl-lease-lost-high`        | page   | over 5% of refreshes found their lease taken, for 15 minutes                                             | Leases too short for the lane's real fetch time, or tasks stalling (CPU, event loop). Boards are being refreshed twice. Check task CPU and `crawl.lane.timeouts` before changing `CRAWL_LANES`.                                                         |
 | `crawl-host-paused`            | ticket | more than 50 boards are paused on one host, for 15 minutes                                               | The `crawl.paused_per_host` line names the host. Read that host's answer (bot check or robots.txt) before lifting anything.                                                                                                                             |
 | `crawl-shape-changed-<system>` | ticket | 5 or more boards of one hiring system failed in an hour because most of their postings could not be read | The system changed its response. Its boards keep their jobs and close none. Read one failing board's answer against the connector's schema (`packages/sources/src/ats/<system>.ts`); `posting_quarantine` shows the field path single postings fail on. |
+| `crawl-detail-wanted-old`      | ticket | a posting someone wants has waited over an hour for its form to be read, for 30 minutes                  | See "The detail queue" below. `crawl.detail.deferred` by system: is one host's budget spent on lists? `crawl.detail.read` at zero with rows waiting means the detail loop is not claiming.                                                              |
+| `crawl-detail-new-old`         | ticket | a new posting's detail has waited over 7 days                                                            | The queue is not draining: compare `crawl.detail.read` per hour with the detail column of the capacity table in crawler-policy.md.                                                                                                                      |
+| `crawl-detail-sweep-old`       | ticket | a weekly re-read has waited over 14 days                                                                 | Stored forms may be older than a week. Expected for some days after a first load of many boards; otherwise as above.                                                                                                                                    |
 | `CrawlWorkersDown`             | page   | fewer than one crawl task running for 5 minutes                                                          | ECS service events and the `crawl-workers` log group. No board refreshes meanwhile.                                                                                                                                                                     |
 
 The metrics are metric filters on the crawl log group (`infra/src/constructs/observability.ts`,
 `crawl-metrics.ts`). The budget filters (`CrawlBudgetUnavailable`, `CrawlHostBudgetUsed`) cover this
 group too, because the crawl now writes those lines.
+
+## The detail queue
+
+A refresh stores postings from the board's list; the form, and on Greenhouse and SmartRecruiters the pay and
+full text, are read afterwards from `posting_detail_queue` (T-821, docs/design/T-821.md). A posting whose
+form has not been read cannot be drafted or sent; its job line says the form is still being read.
+
+- **Gauges** (once a minute, per lane): `crawl.detail.waiting`, `crawl.detail.oldest_wanted_age_s`,
+  `.oldest_new_age_s`, `.oldest_sweep_age_s`. They count only rows that can be claimed now: rows of a
+  paused or retired board, or of a held host, are left out, so a pause raises `crawl-host-paused` and
+  nothing here.
+- **Counters** (per hiring system): `crawl.detail.read`, `.superseded` (read for nothing: the listing
+  changed meanwhile), `.gave_up` (unreadable three times; the job says to apply on the employer's page),
+  `.gone` (the posting's page is gone), `.deferred` (the host's budget sent a batch away to wait) and
+  `.blocked_changed` (a changed list entry made a stored form unusable until it is read again). If
+  `.blocked_changed` is high for one system, its listing hash covers a field that changes without the
+  form changing: narrow the hash in the connector, never the block.
+- **Order:** priority 0 (wanted) first, then new, changed, sweep. A pass once a minute moves up to 500
+  waiting rows to the front when someone wants them; a user who sees a job in their queue moves it too.
+- **A wanted detail is old:** details wait behind lists on the same host budget. Look at
+  `crawl.host.budget_used` for the host; if lists use it all, the board cadence is the lever, not a
+  second budget. The limits in crawler-policy.md may not be raised to drain the queue.
+- **Reading a row:** `state` is `waiting`, `given_up` or `gone`; `reason` new, changed or sweep;
+  `unreadable_count` and `transit_failures` say why it is late; `leased_by` and `lease_until` say
+  who is reading it. A worker that stops loses at most its batch of 10: the lease runs out and the
+  next claim takes the rows again.
+- Nothing in this queue may be edited by hand to skip a bot check or a robots.txt refusal. A refusal
+  while reading details pauses the board like one in a refresh (see below).
 
 ## Lifting a pause
 

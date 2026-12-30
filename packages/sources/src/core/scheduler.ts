@@ -71,6 +71,11 @@ export type BoardOutcome =
       /** Postings whose list entry was unchanged: only their last-seen time moves. */
       readonly unchanged: number;
       readonly details: number;
+      /**
+       * T-821: details queued because a stored posting's list entry changed; until each is read
+       * that posting's form cannot be used. Present when there are any.
+       */
+      readonly changedDetails?: number;
       /** This refresh ran the day's detail sweep bucket. */
       readonly swept: boolean;
       /** T-822: postings set aside because they could not be read; present when there are any. */
@@ -359,6 +364,7 @@ async function refreshListed(
       jobs: jobs.length,
       unchanged: unchanged.length,
       details: got.details,
+      ...changedPart(got.wants),
       swept: sweeping,
       ...(got.bad === 0 ? {} : { quarantined: got.bad }),
       ...(got.repaired === 0 ? {} : { repaired: got.repaired, repairs: got.repairs }),
@@ -451,4 +457,9 @@ export async function runDiscoveryTick(deps: TickDeps, limit = 50): Promise<Tick
     ),
     jobs: outcomes.reduce((n, o) => n + (o.status === 'ok' ? o.jobs : 0), 0),
   };
+}
+
+function changedPart(wants: readonly DetailWant[]): { changedDetails?: number } {
+  const n = wants.filter((w) => w.reason === 'changed').length;
+  return n === 0 ? {} : { changedDetails: n };
 }

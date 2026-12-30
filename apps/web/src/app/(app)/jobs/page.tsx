@@ -22,6 +22,8 @@ import {
   LANE_LABEL,
   SKIP_OPTIONS,
   ageText,
+  canAdd,
+  formLine,
   ghostDetail,
   ghostLevel,
   knockoutLines,
@@ -48,9 +50,15 @@ const one = (v: string | string[] | undefined): string | undefined =>
 function QueueActions({ item }: { item: QueueItem }) {
   return (
     <Stack gap="3">
-      <ActionForm action={acceptAction} submitLabel="Add to my applications" pendingText="Adding…">
-        <input type="hidden" name="matchId" value={item.matchId} />
-      </ActionForm>
+      {canAdd(item) ? (
+        <ActionForm
+          action={acceptAction}
+          submitLabel="Add to my applications"
+          pendingText="Adding…"
+        >
+          <input type="hidden" name="matchId" value={item.matchId} />
+        </ActionForm>
+      ) : null}
       <ActionForm
         action={skipAction}
         submitLabel="Skip"
@@ -112,6 +120,7 @@ function Card1({ item }: { item: QueueItem }) {
           {String(Math.round(item.strength.score))}. {ageText(item.ageDays)}.
         </p>
         <p>{laneLine(item)}</p>
+        {formLine(item) === null ? null : <p>{formLine(item)}</p>}
         {item.knockouts.length === 0 ? null : (
           <div>
             <p>This posting says:</p>

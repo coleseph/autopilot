@@ -68,6 +68,8 @@ export interface DetailStepResult extends DetailCommitSummary {
   /** Postings whose pay could not be believed and was dropped (T-822's rule). */
   readonly payDropped: number;
   readonly stop: DetailStop | null;
+  /** When the host's budget opens again, when it deferred this batch. */
+  readonly retryAtMs?: number;
 }
 
 type Stop =
@@ -128,14 +130,18 @@ function leftover(items: readonly DetailItem[], stop: Stop): DetailResult[] {
 }
 
 /** Renews the rows' lease at a third of its length; a renewal that fails aborts the fetches. */
-function guard(o: DetailStepOptions, batch: DetailBatch): { signal: AbortSignal; release(): void } {
+function guard(
+  o: DetailStepOptions,
+  batch: DetailBatch,
+): { signal: AbortSignal; release(): Promise<void> } {
   const controller = new AbortController();
   const everyMs = Math.max(1000, Math.floor((o.leaseSeconds * 1000) / 3));
   let handle: unknown;
   let stopped = false;
+  let renewing: Promise<void> = Promise.resolve();
   const arm = (): void => {
     handle = o.timers.setTimeout(() => {
-      sys(o.data, 'renew detail lease', (tx) =>
+      renewing = sys(o.data, 'renew detail lease', (tx) =>
         renewDetailLease(tx, batch.lease, o.leaseSeconds, o.now()),
       ).then(
         (ok) => {
@@ -157,10 +163,12 @@ function guard(o: DetailStepOptions, batch: DetailBatch): { signal: AbortSignal;
   else o.signal?.addEventListener('abort', outer, { once: true });
   return {
     signal: controller.signal,
+    // Resolves once a renewal already on its way has ended, so the commit never runs beside it.
     release: () => {
       stopped = true;
       o.timers.clearTimeout(handle);
       o.signal?.removeEventListener('abort', outer);
+      return renewing;
     },
   };
 }
@@ -212,13 +220,13 @@ export function claimDetails(
 }
 
 /** Claims and runs one batch. Null when the lane has no detail to read now. */
-export async function runDetailBatch(o: DetailStepOptions): Promise<DetailStepResult | null> {
+export async function readDetailBatch(o: DetailStepOptions): Promise<DetailStepResult | null> {
   const batch = await claimDetails(o);
-  return batch === null ? null : runClaimedBatch(o, batch);
+  return batch === null ? null : readClaimedBatch(o, batch);
 }
 
 /** Reads and commits a claimed batch. */
-export async function runClaimedBatch(
+export async function readClaimedBatch(
   o: DetailStepOptions,
   batch: DetailBatch,
 ): Promise<DetailStepResult> {
@@ -227,7 +235,7 @@ export async function runClaimedBatch(
   try {
     read = await readBatch(o, batch, g.signal);
   } finally {
-    g.release();
+    await g.release();
   }
   const { stop } = read;
   const summary = await sys(o.data, 'store posting details', async (tx) => {
@@ -258,5 +266,6 @@ export async function runClaimedBatch(
     claimed: batch.items.length,
     payDropped: read.payDropped,
     stop: stop?.kind ?? null,
+    ...(stop?.kind === 'deferred' ? { retryAtMs: stop.err.retryAtMs } : {}),
   };
 }

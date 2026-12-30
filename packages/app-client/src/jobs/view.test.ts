@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   GHOST_REASON_TEXT,
   ageText,
+  canAdd,
+  formLine,
   ghostDetail,
   ghostLevel,
   knockoutLines,
@@ -32,6 +34,7 @@ const item = (over: Partial<QueueItem>): QueueItem => ({
   ghostScore: null,
   ghostReasons: [],
   knockouts: [],
+  formState: 'ready',
   ...over,
 });
 
@@ -51,6 +54,19 @@ describe('jobs feed view (T-312)', () => {
     );
     for (const lane of ['auto', 'one_tap', 'manual'] as const) {
       expect(laneLine(item({ lane, laneReasons: ['fit_unscored'] })).length).toBeGreaterThan(8);
+    }
+  });
+
+  it('T-821 AC 4: says the form is still being read, and offers adding only once it can be used', () => {
+    expect(formLine(item({ formState: 'reading' }))).toBe(
+      'We are still reading this job’s application form.',
+    );
+    expect(canAdd(item({ formState: 'reading' }))).toBe(false);
+    expect(formLine(item({ formState: 'gone' }))).toBe('This job may have closed.');
+    expect(canAdd(item({ formState: 'gone' }))).toBe(false);
+    for (const formState of ['ready', 'on_page'] as const) {
+      expect(formLine(item({ formState }))).toBeNull();
+      expect(canAdd(item({ formState }))).toBe(true);
     }
   });
 

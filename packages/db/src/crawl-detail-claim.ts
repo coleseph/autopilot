@@ -56,7 +56,9 @@ const CLAIM_TRIES = 8;
 /**
  * Claims one batch: up to `limit` waiting postings of one board, the board of the lane's best
  * waiting row (priority, then `claim_at`) on a host that is open. Leads with the host, so a held
- * host costs nothing however many rows it has. One board has at most one batch in flight: the
+ * host costs nothing however many rows it has, and asks each priority by itself, so rows that are
+ * not due yet (backed off, or parked behind a pause) are a range the index skips, not rows the
+ * claim reads past (crawl-detail-cost.int.test.ts holds both to a ceiling at 300,000 rows). One board has at most one batch in flight: the
  * claim takes an advisory lock on the board for the length of its transaction and then checks for
  * a live lease, so two concurrent claims can never both take rows of one board (D5 step 3).
  *
@@ -91,12 +93,14 @@ export async function claimDetailBatch(tx: Tx, opts: DetailClaim): Promise<Detai
          WHERE lease_until IS NOT NULL AND lease_until > ${at})
       SELECT pick.board_id
         FROM open, flying,
+        generate_series(0, 3) AS p(priority),
         LATERAL (SELECT q.board_id, q.priority, q.claim_at FROM posting_detail_queue q
                   WHERE q.crawl_lane = ${opts.lane} AND q.host_key = open.host_key
+                    AND q.priority = p.priority::smallint
                     AND q.state = 'waiting' AND q.claim_at <= ${at}
                     AND NOT (q.board_id = ANY(flying.ids))
                     AND NOT (q.board_id = ANY(${uuidArray(stepped)}))
-                  ORDER BY q.priority, q.claim_at LIMIT 1) pick
+                  ORDER BY q.claim_at LIMIT 1) pick
        ORDER BY pick.priority, pick.claim_at LIMIT 1`);
     const boardId = head.rows[0]?.board_id;
     if (boardId === undefined) return null;
@@ -222,8 +226,16 @@ export async function renewDetailLease(
   now?: Date | null,
 ): Promise<boolean> {
   const at = clockAt(now);
-  const r = await tx.execute(sql`UPDATE posting_detail_queue
-    SET lease_until = ${at} + make_interval(secs => ${leaseSeconds})
-    WHERE board_id = ${lease.boardId} AND lease_seq = ${lease.seq} AND leased_by = ${lease.worker}`);
+  // The rows are locked in id order, as the commit locks them: a renewal that runs while its own
+  // batch commits must wait for it, never deadlock with it (found by the cold-start simulation).
+  const r = await tx.execute(sql`
+    WITH held AS (
+      SELECT job_id FROM posting_detail_queue
+       WHERE board_id = ${lease.boardId} AND lease_seq = ${lease.seq}
+         AND leased_by = ${lease.worker}
+       ORDER BY job_id FOR UPDATE)
+    UPDATE posting_detail_queue q
+       SET lease_until = ${at} + make_interval(secs => ${leaseSeconds})
+      FROM held WHERE q.job_id = held.job_id`);
   return (r.rowCount ?? 0) > 0;
 }
