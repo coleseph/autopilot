@@ -38,6 +38,10 @@ export ENV=dev ACCOUNT=<12 digits> AWS_REGION=us-east-1
 
 If step 13's smoke test fails on a first deploy there is no last good release to return to: the services stay up, so fix what the log names (usually DNS, a secret or a variable) and run the workflow again.
 
+### What the execution policy does not stop
+
+The policy of step 2 stops mistakes, and the direct creation of IAM users and access keys. It does not contain a hostile template: a template can give an `autopilot-*` role any inline policy and run code with that role. What protects the account is who can deploy: `main` only, and the required reviewers on `prod`.
+
 ### Resume extractor image
 
 The platform stack points the `ResumeSandbox` Lambda at repository `autopilot/resume-extract`, tag `bootstrap` (T-203), and does not create the repository. From the repository root:
@@ -47,7 +51,7 @@ aws ecr create-repository --repository-name autopilot/resume-extract \
   --image-tag-mutability IMMUTABLE --image-scanning-configuration scanOnPush=true \
   --encryption-configuration encryptionType=KMS
 pnpm --filter @autopilot/workers exec tsx src/resume/sandbox/build-lambda.ts
-docker build --platform linux/arm64 -f apps/workers/src/resume/sandbox/Dockerfile -t resume-extract .
+docker build --platform linux/arm64 --provenance=false -f apps/workers/src/resume/sandbox/Dockerfile -t resume-extract .
 aws ecr get-login-password | docker login --username AWS --password-stdin $ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com
 docker tag resume-extract $ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com/autopilot/resume-extract:bootstrap
 docker push $ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com/autopilot/resume-extract:bootstrap

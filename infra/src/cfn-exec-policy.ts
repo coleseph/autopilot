@@ -8,6 +8,10 @@
  * Services are allowed whole (`ec2:*`): CloudFormation needs create, read, update and delete on
  * everything the stacks hold, and a list of single actions would break on the next CDK release.
  * IAM is the exception, limited by name to the roles and policies these stacks create.
+ *
+ * Known limit: this stops mistakes and the direct creation of users and access keys. It does not
+ * contain a hostile template, which can give an `autopilot-*` role any inline policy and run code with
+ * it. What protects the account is who can deploy: main only, and the reviewers on `prod`.
  */
 
 const CFN_EXEC_POLICY_NAME = 'autopilot-cfn-exec';
