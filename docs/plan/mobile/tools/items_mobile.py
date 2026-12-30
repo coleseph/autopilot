@@ -206,7 +206,7 @@ item("T-924", 2, "OS", True, "S", "HIGH", [], "apps/web/src/app/onboarding",
 
 item("T-925", 2, "S", False, "M", "HIGH", ["T-921", "T-922", "T-923", "T-924"], "apps/mobile/src/app/onboarding",
      "First-run onboarding on the phone",
-     "The resumable stepper from web, with each step opening its native screen and returning. Someone can start on the phone and finish on the web, or the other way round. The Gmail step opens Inbox; the extension step explains that submitting needs Chrome on a computer and offers to email the link. Asks for AI consent (T-924). Notification permission is asked in context, not here.",
+     "The resumable stepper from web, with each step opening its native screen and returning. Someone can start on the phone and finish on the web, or the other way round. The Gmail step opens Inbox; the extension step explains that submitting needs Chrome on a computer and offers to email the link. Asks for AI consent (T-924). Notification permission is asked in context, not here. T-873 later puts the landing page chat in front of these screens; the split is in doc 21 section 9.",
      ["Stopping at any step and reopening on either client continues at the same step", "A new account can be completed on the phone alone up to its first matched jobs"],
      [], ["apps/mobile/src/app/onboarding/**"], "Specified stepper over finished screens.", True)
 
