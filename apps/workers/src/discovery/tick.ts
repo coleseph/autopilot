@@ -12,6 +12,7 @@ import {
   LeaseLost,
   loadListingHashes,
   markPostingsSeen,
+  markListedPresent,
   reconcileBoardListing,
   recordLeasedBoardCheck,
   recordPostingFormSchema,
@@ -372,6 +373,7 @@ export async function writeListing(
   write: RefreshWrite,
 ): Promise<void> {
   const { jobs, unchanged } = write;
+  const quarantined = write.quarantined ?? [];
   const sourceId = (key: string): string => {
     const id = sourceIds.get(key);
     if (id === undefined) throw new Error(`source ${key} is not registered`);
@@ -406,11 +408,20 @@ export async function writeListing(
   for (const [key, seen] of seenBySource) {
     await markPostingsSeen(tx, { sourceId: sourceId(key), seen });
   }
+  // T-822: a posting the listing names but that could not be read is still on the board, so an
+  // open job it stands for is seen now and is never closed by the check below.
+  const asideBySource = new Map<string, string[]>();
+  for (const q of quarantined) {
+    asideBySource.set(q.sourceKey, [...(asideBySource.get(q.sourceKey) ?? []), q.externalId]);
+  }
+  for (const [key, externalIds] of asideBySource) {
+    await markListedPresent(tx, { sourceId: sourceId(key), externalIds });
+  }
   // Closed detection (T-706): a job is closed only after two complete listings without it, six
   // hours apart, and a mass close (over max(5, half the board)) is held until a later listing confirms it. An empty list is
   // treated as an outage, not as "every job closed". Failed, blocked and not-modified listings
   // never reach this sink at all, and a listing cut short at a page cap closes nothing.
-  if (write.complete && jobs.length + unchanged.length > 0)
+  if (write.complete && jobs.length + unchanged.length + quarantined.length > 0)
     await reconcileBoardListing(tx, boardId);
 }
 
@@ -423,6 +434,7 @@ export function dbJobSink(data: DataAccess, sourceIds: ReadonlyMap<string, strin
           jobs,
           unchanged,
           complete: listing?.complete ?? true,
+          ...(listing?.quarantined === undefined ? {} : { quarantined: listing.quarantined }),
         }),
       ),
   };

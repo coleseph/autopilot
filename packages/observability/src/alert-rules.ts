@@ -116,6 +116,12 @@ export const METRIC_EVENTS = {
   crawlLaneTimeouts: 'crawl.lane.timeouts',
   /** T-950 §D6: a refresh found its lease taken over (`lane`); the page alarm in part 4 divides by refreshes. */
   crawlLaneLeaseLost: 'crawl.lane.lease_lost',
+  /** T-822: most of a board's listing was unreadable: the hiring system (`vendor`) changed its shape. */
+  crawlBoardShapeFailed: 'crawl.board.shape_failed',
+  /** T-822: postings of one refresh set aside because they could not be read (`vendor`, `count`). */
+  crawlPostingsSetAside: 'crawl.postings.set_aside',
+  /** T-822: postings of one refresh stored after a harmless repair (`vendor`, `count`). */
+  crawlPostingsRepaired: 'crawl.postings.repaired',
   /** T-714 §6.4: a host's use of its hourly cap (`ratio`, 0..1) by `hostClass`, after each start. */
   crawlHostBudgetUsed: 'crawl.host.budget_used',
   /** T-713 section 6: open jobs waiting for the model, per pass; `level` is pending or basic. */

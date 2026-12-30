@@ -63,8 +63,23 @@ export interface ListResult {
    * short listing: `list()` throws and the refresh fails.
    */
   readonly complete?: boolean;
+  /**
+   * T-822: list entries that do not have the shape the connector reads. They are set aside, the
+   * rest of the listing is stored, and each still counts as present on the board.
+   */
+  readonly rejected?: readonly RejectedEntry[];
   readonly etag?: string;
   readonly lastModified?: string;
+}
+
+/** A list entry the connector could not read (T-822). It carries no posting text. */
+export interface RejectedEntry {
+  /** The entry's id, when that much could still be read. */
+  readonly externalId?: string;
+  /** Where in the entry the first problem is, as a field path of the connector's own schema. */
+  readonly path: string;
+  /** Hash of the entry as served, so a corrected entry changes the listing hash. */
+  readonly hash: string;
 }
 
 export interface DiscoveryClient {
@@ -86,6 +101,11 @@ export interface SourceConnector {
   ): Promise<RawPosting>;
   /** Pure: no I/O. */
   normalize(posting: RawPosting, board: BoardRef): NormalizedJob;
+  /**
+   * Pure: the hiring system's own https page for the posting, used when the employer's careers
+   * link cannot be stored (T-822). Null when the system has none.
+   */
+  postingUrl?(posting: RawPosting, board: BoardRef): string | null;
   /** Pure: the application form, for ATSs whose API returns it (Greenhouse `questions=true`). */
   formSchema?(posting: RawPosting): FormSchema | null;
   /**
@@ -142,7 +162,27 @@ export function toJobRecord(
   listingHash?: string,
 ): JobRecord {
   const job = NormalizedJobSchema.parse(connector.normalize(posting, board));
-  const formDetail = connector.formDetail?.(posting) ?? null;
+  return stampJobRecord(connector, job, posting, board, listingHash);
+}
+
+/** A form that cannot be read leaves the job without one; it never costs the posting (T-822). */
+function formDetailOf(connector: SourceConnector, posting: RawPosting): FormDetail | null {
+  try {
+    return connector.formDetail?.(posting) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Stamps a validated job with its source, board and terms flags (AC 3 of T-301). */
+export function stampJobRecord(
+  connector: SourceConnector,
+  job: NormalizedJob,
+  posting: RawPosting,
+  board: BoardRef,
+  listingHash?: string,
+): JobRecord {
+  const formDetail = formDetailOf(connector, posting);
   return {
     ...job,
     sourceKey: connector.source.key,

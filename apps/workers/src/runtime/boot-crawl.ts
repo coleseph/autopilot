@@ -30,6 +30,29 @@ function laneLogger(ctx: WorkerCtx): (event: LaneEvent) => void {
           lane: e.lane,
         });
         return;
+      case 'shape_failed':
+        ctx.log.warn('crawl board shape failed', {
+          event: METRIC_EVENTS.crawlBoardShapeFailed,
+          lane: e.lane,
+          vendor: e.ats,
+        });
+        return;
+      case 'postings':
+        if (e.quarantined > 0)
+          ctx.log.info('crawl postings set aside', {
+            event: METRIC_EVENTS.crawlPostingsSetAside,
+            lane: e.lane,
+            vendor: e.ats,
+            count: e.quarantined,
+          });
+        if (e.repaired > 0)
+          ctx.log.info('crawl postings repaired', {
+            event: METRIC_EVENTS.crawlPostingsRepaired,
+            lane: e.lane,
+            vendor: e.ats,
+            count: e.repaired,
+          });
+        return;
       case 'lease_lost':
         ctx.log.warn('crawl lane lease lost', {
           event: METRIC_EVENTS.crawlLaneLeaseLost,

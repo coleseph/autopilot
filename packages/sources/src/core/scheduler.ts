@@ -15,7 +15,6 @@ import {
   MIN_INTERVAL_S,
   nextInterval,
   postingHash,
-  sweepBucketOf,
   type ListingChange,
 } from './cadence.js';
 import { CrawlChallengeError } from './challenge.js';
@@ -27,13 +26,20 @@ import {
 } from './host-budget.js';
 import {
   discoveryClient,
-  toJobRecord,
   RobotsDisallowed,
   type BoardRef,
   type ConnectorRegistry,
   type JobRecord,
 } from './connector.js';
 import { laneOf } from './lanes.js';
+import { collectPostings, type UnchangedPosting } from './posting-collect.js';
+import {
+  createLinkProbe,
+  shapeChanged,
+  type LinkProbe,
+  type QuarantinedPosting,
+  type RepairCode,
+} from './posting-repair.js';
 import type { RobotsCache } from './robots.js';
 
 export const BOARD_REFRESH_MS = 60 * 60 * 1000;
@@ -66,6 +72,11 @@ export type BoardOutcome =
       readonly details: number;
       /** This refresh ran the day's detail sweep bucket. */
       readonly swept: boolean;
+      /** T-822: postings set aside because they could not be read; present when there are any. */
+      readonly quarantined?: number;
+      /** T-822: postings stored after a repair, and each repair made by code; present when any. */
+      readonly repaired?: number;
+      readonly repairs?: Partial<Record<RepairCode, number>>;
       readonly next: Cadence;
       /**
        * T-950 §D3: present only when the store commits a refresh itself (`BoardStore.commit`): the
@@ -118,6 +129,11 @@ export interface RefreshWrite {
    * closed on this listing (the read-whole rule).
    */
   readonly complete: boolean;
+  /**
+   * T-822: postings the listing names but that could not be read. Each still counts as present,
+   * so one that was live is not closed. Absent when there are none.
+   */
+  readonly quarantined?: readonly QuarantinedPosting[];
 }
 
 /** Keeps a claimed board's lease alive while it is refreshed (T-950 §D3). */
@@ -156,25 +172,24 @@ export interface BoardStore {
   ): Promise<void>;
 }
 
-/** A listed posting whose list entry is unchanged: the sink only marks it seen (T-714 §4). */
-export interface UnchangedPosting {
-  readonly sourceKey: string;
-  readonly externalId: string;
-  readonly listingHash: string;
-}
+export type { UnchangedPosting } from './posting-collect.js';
 
 export interface JobSink {
   /**
    * Every record carries termsFlags; the sink stores them on the job row. `unchanged` postings
    * were listed too: the sink marks them seen in the same transaction, without touching content.
    * `listing.complete` is false only for a listing cut short at a page cap (T-950): the sink
-   * stores it but closes nothing.
+   * stores it but closes nothing. `listing.quarantined` postings were listed but could not be read
+   * (T-822): they count as present.
    */
   upsert(
     board: BoardRef,
     jobs: readonly JobRecord[],
     unchanged?: readonly UnchangedPosting[],
-    listing?: { readonly complete: boolean },
+    listing?: {
+      readonly complete: boolean;
+      readonly quarantined?: readonly QuarantinedPosting[];
+    },
   ): Promise<void>;
 }
 
@@ -189,6 +204,11 @@ export interface TickDeps {
   readonly shared?: Pick<SharedHostLimiter, 'ready'>;
   /** Jitter source for the next due time, [0, 1). Tests pin it. */
   readonly random?: () => number;
+  /**
+   * T-822: says whether an employer's host answers on https, to repair an `http` careers link.
+   * Default: one request per host and refresh through the crawl client. Tests pin it.
+   */
+  readonly linkProbe?: LinkProbe;
 }
 
 export interface TickSummary {
@@ -204,6 +224,9 @@ export interface TickSummary {
   /** True when the shared budget did not answer: nothing was claimed or fetched (fail closed). */
   readonly budgetUnavailable: boolean;
 }
+
+/** The stored error of a board whose listing is mostly unreadable (T-822). */
+export const SHAPE_CHANGED = 'ConnectorError:shape_changed';
 
 /** Error text safe to store: the error's class and code, never a body or URL. */
 function describe(err: unknown): string {
@@ -255,9 +278,11 @@ async function refreshListed(
     );
     if (listed.notModified) return { status: 'not_modified', next: cadence('unchanged') };
     const hashed = listed.postings.map((posting) => ({ posting, hash: postingHash(posting) }));
-    const boardHash = listingHash(
-      hashed.map(({ posting, hash }) => ({ externalId: posting.externalId, hash })),
-    );
+    const rejected = listed.rejected ?? [];
+    const boardHash = listingHash([
+      ...hashed.map(({ posting, hash }) => ({ externalId: posting.externalId, hash })),
+      ...rejected.map((r) => ({ externalId: r.externalId ?? '', hash: `rejected:${r.hash}` })),
+    ]);
     const changed = board.listingHash !== boardHash;
     if (!changed && !fullListing) {
       return {
@@ -271,34 +296,31 @@ async function refreshListed(
       connector.fetchDetail !== undefined && deps.store.listingHashes !== undefined
         ? await deps.store.listingHashes(board)
         : new Map();
-    const jobs: JobRecord[] = [];
-    const unchanged: UnchangedPosting[] = [];
-    let details = 0;
-    for (const { posting, hash } of hashed) {
-      if (connector.fetchDetail === undefined) {
-        jobs.push(toJobRecord(connector, posting, board, hash));
-        continue;
-      }
-      const due =
-        known.get(posting.externalId) !== hash ||
-        (sweeping && sweepBucketOf(posting.externalId) === sweepBucket);
-      if (!due) {
-        unchanged.push({
-          sourceKey: connector.source.key,
-          externalId: posting.externalId,
-          listingHash: hash,
-        });
-        continue;
-      }
-      const full = await connector.fetchDetail(posting, client, signal);
-      details += 1;
-      jobs.push(toJobRecord(connector, full, board, hash));
+    const got = await collectPostings(
+      connector,
+      client,
+      board,
+      { hashed, rejected },
+      {
+        known,
+        sweepBucket: sweeping ? sweepBucket : null,
+        probe:
+          deps.linkProbe ?? createLinkProbe(discoveryClient(deps.fetcher, 'crawl', deps.robots)),
+        signal,
+      },
+    );
+    // T-822: one bad posting never fails a board, but a listing that is mostly unreadable means
+    // the hiring system changed its shape: fail, store nothing and close nothing.
+    if (shapeChanged(got.bad, hashed.length + rejected.length)) {
+      return { status: 'failed', error: SHAPE_CHANGED };
     }
+    const { jobs, unchanged, quarantined } = got;
     const complete = listed.complete !== false;
-    const write: RefreshWrite = { jobs, unchanged, complete };
+    const aside = quarantined.length === 0 ? {} : { quarantined };
+    const write: RefreshWrite = { jobs, unchanged, complete, ...aside };
     if (deps.store.commit === undefined) {
-      if (complete) await deps.sink.upsert(board, jobs, unchanged);
-      else await deps.sink.upsert(board, jobs, unchanged, { complete });
+      if (complete && quarantined.length === 0) await deps.sink.upsert(board, jobs, unchanged);
+      else await deps.sink.upsert(board, jobs, unchanged, { complete, ...aside });
     }
     return {
       status: 'ok',
@@ -308,8 +330,10 @@ async function refreshListed(
       changed,
       jobs: jobs.length,
       unchanged: unchanged.length,
-      details,
+      details: got.details,
       swept: sweeping,
+      ...(got.bad === 0 ? {} : { quarantined: got.bad }),
+      ...(got.repaired === 0 ? {} : { repaired: got.repaired, repairs: got.repairs }),
       next: cadence(changed ? 'changed' : 'unchanged'),
       ...(deps.store.commit === undefined ? {} : { write }),
     };

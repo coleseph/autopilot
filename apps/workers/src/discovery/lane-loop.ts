@@ -21,6 +21,8 @@ import {
   CRAWL_LANES,
   HostBudgetUnavailable,
   settleBoard,
+  SHAPE_CHANGED,
+  type BoardOutcome,
   type ConnectorRegistry,
   type CrawlLane,
   type DiscoveryRuntime,
@@ -71,6 +73,16 @@ export type LaneEvent =
       readonly ms: number;
     }
   | { readonly kind: 'timeout' | 'lease_lost'; readonly lane: CrawlLane }
+  /** T-822: a board's listing was mostly unreadable, so the hiring system `ats` changed its shape. */
+  | { readonly kind: 'shape_failed'; readonly lane: CrawlLane; readonly ats: string }
+  /** T-822: postings of one refresh that were set aside or stored after a repair. */
+  | {
+      readonly kind: 'postings';
+      readonly lane: CrawlLane;
+      readonly ats: string;
+      readonly quarantined: number;
+      readonly repaired: number;
+    }
   | { readonly kind: 'backlog'; readonly backlog: LaneBacklog };
 
 export interface LaneRunOptions extends Pick<BoardStoreOptions, 'onLeaseLost' | 'onPauseEvent'> {
@@ -206,9 +218,27 @@ async function slotLoop(s: Slot): Promise<void> {
         outcome: outcome.status,
         ms: clock.now().getTime() - started,
       });
+      reportPostings(opts, lane, board.ats, outcome);
     } finally {
       clock.clearTimeout(timer);
     }
+  }
+}
+
+/** T-822: what a refresh set aside or repaired, and a listing that was mostly unreadable. */
+function reportPostings(
+  opts: Pick<LaneRunOptions, 'onEvent'>,
+  lane: CrawlLane,
+  ats: string,
+  outcome: BoardOutcome,
+): void {
+  if (outcome.status === 'failed' && outcome.error === SHAPE_CHANGED) {
+    opts.onEvent?.({ kind: 'shape_failed', lane, ats });
+  } else if (outcome.status === 'ok') {
+    const quarantined = outcome.quarantined ?? 0;
+    const repaired = outcome.repaired ?? 0;
+    if (quarantined + repaired > 0)
+      opts.onEvent?.({ kind: 'postings', lane, ats, quarantined, repaired });
   }
 }
 
