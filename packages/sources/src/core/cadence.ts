@@ -64,6 +64,11 @@ export function postingHash(posting: RawPosting): string {
   return sha256(`${posting.externalId}\n${stableJson(posting.payload)}`);
 }
 
+/** Hash of a list entry that could not be read (T-822), as it was served. */
+export function entryHash(raw: unknown): string {
+  return sha256(stableJson(raw));
+}
+
 /** Hash of a whole listing: the sorted (id, entry hash) pairs. Order on the page does not matter. */
 export function listingHash(entries: readonly { externalId: string; hash: string }[]): string {
   const lines = entries.map((e) => `${e.externalId}\t${e.hash}`).sort();

@@ -16,7 +16,16 @@ import type {
   NormalizedJob,
   SourceConnector,
 } from '../core/connector.js';
-import { assertSlug, defined, getJson, parseDate, publicApiTerms, validators } from './common.js';
+import {
+  assertSlug,
+  defined,
+  getJson,
+  parseDate,
+  publicApiTerms,
+  readEntries,
+  rejectedPart,
+  validators,
+} from './common.js';
 import { htmlToText } from './html.js';
 
 export const LEVER_SOURCE = 'lever_api';
@@ -47,7 +56,7 @@ const Posting = z.looseObject({
     .nullish(),
 });
 type LeverPosting = z.infer<typeof Posting>;
-const Body = z.array(Posting);
+const Body = z.array(z.unknown());
 
 const WORKPLACE: Readonly<Record<string, NormalizedJob['remoteType']>> = {
   'on-site': 'onsite',
@@ -86,10 +95,11 @@ export const leverConnector: SourceConnector = {
       signal,
     );
     if (res.notModified) return { notModified: true, postings: [] };
-    const postings = Body.parse(res.json);
+    const { read, rejected } = readEntries(Body.parse(res.json), Posting, 'id');
     return {
       notModified: false,
-      postings: postings.map((p) => ({ externalId: p.id, url: p.hostedUrl, payload: p })),
+      ...rejectedPart(rejected),
+      postings: read.map((p) => ({ externalId: p.id, url: p.hostedUrl, payload: p })),
       ...validators(res),
     };
   },
@@ -112,5 +122,9 @@ export const leverConnector: SourceConnector = {
         text === undefined ? undefined : (extra ? `${text}\n\n${extra}` : text).slice(0, 100_000),
       postedAt: parseDate(p.createdAt),
     });
+  },
+
+  postingUrl(posting, board) {
+    return `https://jobs.lever.co/${assertSlug(board.slug)}/${encodeURIComponent(posting.externalId)}`;
   },
 };

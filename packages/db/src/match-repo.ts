@@ -9,6 +9,7 @@ import type { FitResult, JobFacts, JobPlace, JobRequirement, KnockoutKind } from
 import type { TraceOrigin } from '@autopilot/contracts';
 import type { LaneDecision } from '@autopilot/core';
 import { sql, type SQL } from 'drizzle-orm';
+import { PAY_MAX, PAY_MIN } from './pay.js';
 import { InvalidReferenceError } from './experience.js';
 import { enqueueOutbox } from './outbox.js';
 import { chunks } from './batch.js';
@@ -76,7 +77,8 @@ async function queryJobFacts(tx: Tx, ids: SQL) {
     closed_at: string | Date | null;
     ghost_score: number | null;
   }>(sql`
-    SELECT id, company_id, title_id, seniority, remote_type, comp_min, comp_max, comp_currency,
+    SELECT id, company_id, title_id, seniority, remote_type, ${PAY_MIN} AS comp_min,
+           ${PAY_MAX} AS comp_max, comp_currency,
            posted_at, first_seen_at, closed_at, ghost_score
     FROM jobs WHERE id IN (${ids})`);
   const locs = await tx.execute<{

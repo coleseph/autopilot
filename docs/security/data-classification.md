@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-139 tables, 1495 columns: 5 S3, 86 S2, 818 S1, 586 S0.
+140 tables, 1505 columns: 5 S3, 86 S2, 818 S1, 596 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -160,6 +160,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
 | [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
 | [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
+| [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
 
 ## 3. Columns by table
 
@@ -817,6 +818,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `remote_type` | S0 |  |  |
 | `comp_min` | S0 |  |  |
 | `comp_max` | S0 |  |  |
+| `pay_min` | S0 |  | pay range in whole currency units, bigint (T-822); replaces comp_min |
+| `pay_max` | S0 |  | replaces comp_max |
 | `comp_currency` | S0 |  |  |
 | `description_text` | S0 | U | prompt-injection carrier |
 | `posted_at` | S0 |  |  |
@@ -2796,4 +2799,21 @@ T-951: the board it created is a global company_boards row and stays; a worker w
 | `claimed_at` | S1 |  | when a worker took it; re-claimable after 10 minutes |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+#### posting_quarantine
+
+Owner **global** · RLS **no** · item T-822 · retention: until the posting reads again, leaves the listing, or its board is removed
+
+Postings a board lists but that could not be read. Never holds posting text. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `board_id` | S0 |  |  |
+| `source_id` | S0 |  |  |
+| `external_id` | S0 |  | the hiring system's own id of the posting |
+| `reason` | S0 |  | entry_unreadable, normalize_failed, record_invalid or no_link |
+| `field_path` | S0 |  | a field path of our own schemas; letters, digits, dot, dash, underscore |
+| `first_seen_at` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
 

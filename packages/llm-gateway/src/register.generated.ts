@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '5c368b3725430512f0474e2c315bc661a4a2a371fcc535f9e7f5ef1f900b359e';
+export const REGISTER_HASH = 'eb47736a62f48f31a673b5e0010b3fd17ccd95aaa6d502e0261fd87ea9940452';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -775,6 +775,8 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'jobs.location': { cls: 'S0', flags: 'U' },
   'jobs.missing_count': { cls: 'S0', flags: '' },
   'jobs.normalized_title': { cls: 'S0', flags: 'U' },
+  'jobs.pay_max': { cls: 'S0', flags: '' },
+  'jobs.pay_min': { cls: 'S0', flags: '' },
   'jobs.posted_at': { cls: 'S0', flags: '' },
   'jobs.remote_type': { cls: 'S0', flags: '' },
   'jobs.repost_count': { cls: 'S0', flags: '' },
@@ -969,6 +971,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'portfolio_sites.theme': { cls: 'S1', flags: '' },
   'portfolio_sites.updated_at': { cls: 'S1', flags: '' },
   'portfolio_sites.user_id': { cls: 'S1', flags: '' },
+  'posting_quarantine.board_id': { cls: 'S0', flags: '' },
+  'posting_quarantine.external_id': { cls: 'S0', flags: '' },
+  'posting_quarantine.field_path': { cls: 'S0', flags: '' },
+  'posting_quarantine.first_seen_at': { cls: 'S0', flags: '' },
+  'posting_quarantine.id': { cls: 'S0', flags: '' },
+  'posting_quarantine.last_seen_at': { cls: 'S0', flags: '' },
+  'posting_quarantine.reason': { cls: 'S0', flags: '' },
+  'posting_quarantine.source_id': { cls: 'S0', flags: '' },
   'posting_report_flags.auto_cleared_at': { cls: 'S0', flags: '' },
   'posting_report_flags.auto_cleared_by': { cls: 'S1', flags: '' },
   'posting_report_flags.auto_cleared_reason': { cls: 'S1', flags: '' },

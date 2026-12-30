@@ -22,6 +22,8 @@ import {
   getJson,
   parseDate,
   publicApiTerms,
+  readEntries,
+  rejectedPart,
   validators,
 } from './common.js';
 import { htmlToText } from './html.js';
@@ -42,7 +44,7 @@ const Job = z.looseObject({
   created_at: z.string().nullish(),
 });
 type WorkableJob = z.infer<typeof Job>;
-const Body = z.looseObject({ jobs: z.array(Job) });
+const Body = z.looseObject({ jobs: z.array(z.unknown()) });
 
 export const workableConnector: SourceConnector = {
   ats: 'workable',
@@ -73,9 +75,11 @@ export const workableConnector: SourceConnector = {
       throw err;
     }
     if (res.notModified) return { notModified: true, postings: [] };
+    const { read, rejected } = readEntries(Body.parse(res.json).jobs, Job, 'shortcode');
     return {
       notModified: false,
-      postings: Body.parse(res.json).jobs.map((j) => ({
+      ...rejectedPart(rejected),
+      postings: read.map((j) => ({
         externalId: j.shortcode,
         url: j.url,
         payload: j,
@@ -97,5 +101,9 @@ export const workableConnector: SourceConnector = {
       descriptionText: j.description ? htmlToText(j.description) : undefined,
       postedAt: parseDate(j.published_on ?? j.created_at),
     });
+  },
+
+  postingUrl(posting, board) {
+    return `https://apply.workable.com/${assertSlug(board.slug)}/j/${encodeURIComponent(posting.externalId)}/`;
   },
 };

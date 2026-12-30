@@ -6,6 +6,7 @@
 ## What we fetch
 
 - Public job-board APIs that the ATS documents for this purpose (Greenhouse, Lever, Ashby, SmartRecruiters, Workable), and company career pages that publish jobs (Recruitee hosts, JSON-LD career pages).
+- One page of an employer's own careers site, only to repair a link (T-822): when a posting's careers link is `http`, we ask the `https` form of that link once per host and refresh, as a crawled page (robots.txt and the `company` limits apply). If it answers, the link is stored as `https`; if not, or if it is refused, the hiring system's own page for the posting is stored instead. Nothing is retried and no page content is kept. One refresh checks at most 5 different hosts this way; past that, the hiring system's own page is stored without asking. LinkedIn, Indeed and Glassdoor are never asked, and a link to one of them on a hiring system's board is replaced by the system's own page.
 - Never LinkedIn, Indeed or Glassdoor (ADR-0011).
 - Never anything behind a login, CAPTCHA, bot challenge or email code.
 

@@ -35,6 +35,8 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("source_id", "S0"), ("company_id", "S0"), ("board_id", "S0"), ("external_id", "S0"),
     ("canonical_url", "S0", "U"), ("title", "S0", "U"), ("title_id", "S0"), ("seniority", "S0"),
     ("location", "S0", "U"), ("remote_type", "S0"), ("comp_min", "S0"), ("comp_max", "S0"),
+    ("pay_min", "S0", "", "pay range in whole currency units, bigint (T-822); replaces comp_min"),
+    ("pay_max", "S0", "", "replaces comp_max"),
     ("comp_currency", "S0"), ("description_text", "S0", "U", "prompt-injection carrier"),
     ("posted_at", "S0"), ("first_seen_at", "S0"), ("last_seen_at", "S0"), ("closed_at", "S0"),
     ("missing_count", "S0", "", "consecutive complete listings without the job"), ("first_missing_at", "S0"),

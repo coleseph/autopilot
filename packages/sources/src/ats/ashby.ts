@@ -14,7 +14,16 @@ import type {
   NormalizedJob,
   SourceConnector,
 } from '../core/connector.js';
-import { assertSlug, defined, getJson, parseDate, publicApiTerms, validators } from './common.js';
+import {
+  assertSlug,
+  defined,
+  getJson,
+  parseDate,
+  publicApiTerms,
+  readEntries,
+  rejectedPart,
+  validators,
+} from './common.js';
 import { htmlToText } from './html.js';
 
 export const ASHBY_SOURCE = 'ashby_api';
@@ -48,7 +57,7 @@ const Job = z.looseObject({
     .nullish(),
 });
 type AshbyJob = z.infer<typeof Job>;
-const Body = z.looseObject({ jobs: z.array(Job) });
+const Body = z.looseObject({ jobs: z.array(z.unknown()) });
 
 const WORKPLACE: Readonly<Record<string, NormalizedJob['remoteType']>> = {
   onsite: 'onsite',
@@ -98,10 +107,11 @@ export const ashbyConnector: SourceConnector = {
       signal,
     );
     if (res.notModified) return { notModified: true, postings: [] };
-    const body = Body.parse(res.json);
+    const { read, rejected } = readEntries(Body.parse(res.json).jobs, Job, 'id');
     return {
       notModified: false,
-      postings: body.jobs
+      ...rejectedPart(rejected),
+      postings: read
         .filter((j) => j.isListed !== false)
         .map((j) => ({ externalId: j.id, url: j.jobUrl, payload: j })),
       ...validators(res),
@@ -126,5 +136,9 @@ export const ashbyConnector: SourceConnector = {
       descriptionText: text?.slice(0, 100_000),
       postedAt: parseDate(j.publishedAt),
     });
+  },
+
+  postingUrl(posting, board) {
+    return `https://jobs.ashbyhq.com/${assertSlug(board.slug)}/${encodeURIComponent(posting.externalId)}`;
   },
 };
