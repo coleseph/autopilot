@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { lockedVersions, tooYoung, type Exception } from './lockfile-age';
+import { lockedVersions, registryUrl, tooYoung, type Exception } from './lockfile-age';
 
 const read = (p: string): string =>
   readFileSync(fileURLToPath(new URL(`../../${p}`, import.meta.url)), 'utf8');
@@ -35,6 +35,12 @@ describe('the lockfile waiting period', () => {
     const ex = (until: string): Exception[] => [{ package: '@s/new@1.0.0', reason: 'fix', until }];
     expect(await check(lock(), after, ex('2026-12-30'))).toEqual([]);
     expect(await check(lock(), after, ex('2026-12-29'))).toHaveLength(1);
+  });
+
+  it('T-893 AC 1: only a package name becomes part of the registry address', () => {
+    expect(registryUrl('@s/new')).toBe('https://registry.npmjs.org/@s%2fnew');
+    for (const bad of ['..', 'a?x=1', 'a#b', '@s/../x'])
+      expect(() => registryUrl(bad), bad).toThrow('not a package name');
   });
 
   it('T-893 AC 1: it reads the real lockfile, CI runs it and Dependabot still waits 7 days', () => {

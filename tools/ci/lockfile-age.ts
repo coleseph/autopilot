@@ -52,8 +52,16 @@ export async function tooYoung(
   return problems;
 }
 
+// The name is from the pull request's lockfile: only a package name may become part of the address.
+const PACKAGE_NAME = /^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/u;
+
+export function registryUrl(name: string): string {
+  if (!PACKAGE_NAME.test(name)) throw new Error(`not a package name: ${name}`);
+  return `https://registry.npmjs.org/${name.replace('/', '%2f')}`;
+}
+
 const registry: PublishTimes = async (name) => {
-  const res = await fetch(`https://registry.npmjs.org/${name}`);
+  const res = await fetch(registryUrl(name));
   if (!res.ok) throw new Error(`registry answered ${String(res.status)} for ${name}`);
   return ((await res.json()) as { time?: Record<string, string> }).time ?? {};
 };
