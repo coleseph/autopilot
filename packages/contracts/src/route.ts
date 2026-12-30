@@ -25,6 +25,8 @@ export type RateClass =
   | 'csp'
   | 'client_events'
   | 'company_pages'
+  // T-961 D11: search and role reads, per user; fails open to the local share like other reads.
+  | 'job_search'
   // T-965 D12: employer organisation creation (per user), invitations (per organisation) and
   // employer sign-in or invitation accept (per user or address).
   | 'employer_org'
