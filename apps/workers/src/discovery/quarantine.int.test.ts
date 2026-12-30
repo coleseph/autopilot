@@ -5,7 +5,7 @@
  */
 import { Readable } from 'node:stream';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
-import { claimPendingJobs, paySql, type DataAccess } from '@autopilot/db';
+import { listRulesWaiting, lockForRules, paySql, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -229,7 +229,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-822 AC 3: a quarantined posting s
     // What a reader gets: numbers, exact.
     const pending = await data.withSystemTx(
       { scope: 'discovery', reason: 'test read', trace: testTraceOrigin() },
-      (tx) => claimPendingJobs(tx, 10),
+      async (tx) => lockForRules(tx, await listRulesWaiting(tx, 10)),
     );
     const one = pending.find((j) => j.title === 'Platform Engineer v4');
     expect(one).toMatchObject({ compMin: 2_400_000_000, compMax: 2_600_000_000 });

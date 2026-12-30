@@ -88,6 +88,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-718 ops snapshot job', () => {
     expect(ages.map((d) => d['job'])).toEqual(['match.fanout']);
     expect(named('discovery.boards_fresh_ratio')[0]?.['discovery.boards_fresh_ratio']).toBe(1);
     expect(named('review.backlog_oldest_seconds')[0]?.['review.backlog_oldest_seconds']).toBe(0);
+    // T-824 AC 4: every processing step reports, also while nothing waits.
+    const waiting = named('processing.oldest_waiting_seconds');
+    expect(waiting.map((d) => d['stage']).sort()).toEqual(['embed', 'model', 'roles', 'rules']);
     expect(JSON.stringify(docs)).not.toContain(user);
   });
 

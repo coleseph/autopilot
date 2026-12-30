@@ -196,12 +196,13 @@ jobs:
   integration:
     needs: tested
     if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
-    # T-814: three shards, each its own job with its own Postgres and Valkey service, so no two
-    # shards share a database.
+    # T-814: shards, each its own job with its own Postgres and Valkey service, so no two shards
+    # share a database. Five since 12-30: Vitest splits by a hash of the path, the first shard is
+    # the heavy one, and at three it took 19 of the 20 minutes.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -241,7 +242,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: pnpm test:integration:coverage --shard="${SHARD}/3"
+      - run: pnpm test:integration:coverage --shard="${SHARD}/5"
         env:
           CI: 'true'
           SHARD: ${{ matrix.shard }}

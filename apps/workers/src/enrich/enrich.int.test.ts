@@ -33,12 +33,14 @@ import {
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import {
-  runEnrichPass as pass,
+  runEnrichPass as modelPass,
   runEnrichUntilIdle as untilIdle,
   type EnrichDeps,
   type EnrichLoopOptions,
   type EnrichOptions,
 } from './pass.js';
+import { runRulesPass } from './rules.js';
+import { readThenEnrich as pass } from './test-steps.js';
 
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { originIt } from '@autopilot/observability/testing';
@@ -48,8 +50,10 @@ const it = originIt(vitestIt);
 // (demand.int.test.ts).
 const runEnrichPass = (deps: EnrichDeps, o: EnrichOptions = {}) =>
   pass(deps, { enrichAll: true, ...o });
-const runEnrichUntilIdle = (deps: EnrichDeps, o: EnrichLoopOptions) =>
-  untilIdle(deps, { enrichAll: true, ...o });
+const runEnrichUntilIdle = async (deps: EnrichDeps, o: EnrichLoopOptions) => {
+  await runRulesPass(deps.data, { enrichAll: true });
+  return untilIdle(deps, { enrichAll: true, ...o });
+};
 
 const USAGE = { inputTokens: 1_000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0 };
 const ok = (value: unknown): TransportResponse => ({
@@ -274,7 +278,9 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
         ledger: createMemoryLedger(),
       }),
     });
-    expect(s).toMatchObject({ claimed: 1, enriched: 1, cacheHits: 1, modelCalls: 0 });
+    // T-824: the rules step finds the shared answer, so the job never waits for the model.
+    expect(s).toMatchObject({ claimed: 0, modelCalls: 0 });
+    expect(await row('j2')).toMatchObject({ enrich_status: 'done', enrich_level: 'full' });
     expect(t.calls).toEqual({});
     expect((await row('j2'))['n_ko']).toBe(1);
     expect((await tdb.pool.query('SELECT 1 FROM job_enrichments')).rowCount).toBe(1);
@@ -353,9 +359,10 @@ describe.skipIf(DATABASE_URL === undefined)('job enrichment (T-306)', () => {
       transport: t,
       ledger: createMemoryLedger(),
     });
+    await runRulesPass(data, { enrichAll: true });
     const [a, b] = await Promise.all([
-      runEnrichPass({ data, gateway }, { limit: 1 }),
-      runEnrichPass({ data, gateway }, { limit: 1 }),
+      modelPass({ data, gateway }, { limit: 1, enrichAll: true }),
+      modelPass({ data, gateway }, { limit: 1, enrichAll: true }),
     ]);
     expect(a.enriched + b.enriched).toBe(2);
     expect((await row('r1'))['enrich_status']).toBe('done');

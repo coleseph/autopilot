@@ -47,6 +47,7 @@ import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
 import {
   runEnrichBatch,
   runEnrichPass,
+  runRulesPass,
   type EnrichBatchDeps,
   type EnrichDeps,
 } from '../enrich/index.js';
@@ -223,6 +224,8 @@ export interface WorkerWiring {
   readonly embed?: EmbedDeps;
   /** Dedupe and freshness pass (T-307); database only. */
   readonly dedupe?: boolean;
+  /** T-824: postings that broke a step on their own; the rest went on without them. */
+  readonly onJobsSetAside?: (stage: 'rules' | 'roles', count: number, error: unknown) => void;
   /** T-961: called with the number of search rows the reconcile job had to repair. */
   readonly onSearchReconciled?: (fixed: number) => void;
   /**
@@ -466,6 +469,13 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
       : {}),
     ...(enrich
       ? {
+          // T-824: beside the model pass, not inside it, so a spent budget never holds it back.
+          'discovery.rules': {
+            run: async (signal) => {
+              const s = await runRulesPass(w.data, { signal });
+              if (s.setAside > 0) w.onJobsSetAside?.('rules', s.setAside, s.lastError);
+            },
+          },
           'discovery.enrich': {
             run: async (signal) => {
               await runEnrichPass(enrich, { signal });
@@ -494,10 +504,11 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
     ...(w.dedupe === true
       ? {
           'discovery.dedupe': {
-            run: async () => {
-              await runDedupePass(w.data);
-              // T-961: roles for every job that has none, after the pass and under its locks.
-              await runRoleBackfill(w.data);
+            run: async (signal) => {
+              const s = await runDedupePass(w.data, { signal });
+              if (s.setAside > 0) w.onJobsSetAside?.('roles', s.setAside, s.lastError);
+              // T-961: roles for what the pass cannot compare, once everything else has its own.
+              if (s.drained) await runRoleBackfill(w.data);
             },
           },
           'discovery.scam_score': {

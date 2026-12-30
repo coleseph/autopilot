@@ -28,7 +28,7 @@ import {
   type TransportResponse,
 } from '@autopilot/llm-gateway';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
-import { runEnrichPass } from './pass.js';
+import { readThenEnrich as runEnrichPass } from './test-steps.js';
 
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { originIt } from '@autopilot/observability/testing';

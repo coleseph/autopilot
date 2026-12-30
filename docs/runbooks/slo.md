@@ -74,6 +74,18 @@ Every alarm name is `autopilot-<env>-<id>`. Its description links to the line be
 - `review-backlog-old`: an application has waited in queued or drafting for an hour or more, for
   15 minutes. Check the `workflow.draft_application` deliveries and `workflow-failures`, and the
   model gateway (`llm-refusals-high`, `llm-budget-settle-failed`).
+- `processing-lag-rules`, `processing-lag-roles`, `processing-lag-embed`, `processing-lag-model`: the
+  oldest stored job has waited too long at that step (`processing.oldest_waiting_seconds` by
+  `stage`; limits in `PROCESSING_LAG`). In order: the rules read title, place, level, work type and
+  pay (`discovery.rules`); duplicates, role and search row (`discovery.dedupe`); the vector
+  (`discovery.embed_jobs`); the model's requirements and knockouts for titles somebody targets
+  (`discovery.enrich`). Look at the `scheduler.run` lines of that job first: `failed` means every try
+  ends in the same error, and no line means no general worker runs. Only a job that fails on its own
+  is set aside, and the rest go on, so a high value with good runs is one bad posting: find it with
+  the predicate in packages/db/src/processing-stages.ts. `embed` alone points at the embedding
+  provider. `model` alone means the day's budget is too small for what people target
+  (`llm.route.spend_forecast`); the first three never use that budget. During the first import of the
+  whole directory a wait of up to two hours is expected.
 - `workflow-failures`: 10 or more workflow runs failed in 15 minutes. Dashboard row 3 shows which
   outcome; the worker logs name the workflow. A recovered run counts again, so a crash loop shows
   here too.
