@@ -38,7 +38,7 @@ LANES = {
   ("T-833", "all of it, and the `nightly-flake` run, cut off by its 30 minute limit since 12-27"),
   ("T-893", "all of it; the domutils advisories fail every pull request from about 2027-01-21"),
   ("T-989", "first: a new person cannot finish the first steps without it"), ("T-990", "build only; cole or an operator starts the live run"),
-  ("T-951", "land #819 (conflicts with main; needs a fresh review)"), ("T-830", ""), ("T-829", ""), ("T-825", ""),
+  ("T-951", "land #819 (conflicts with main; needs a fresh review)"), ("T-894", "before anyone but cole can sign up"), ("T-830", ""), ("T-829", ""), ("T-825", ""),
   ("T-828", "build, after its design"), ("T-834", ""), ("T-971", "all four parts of the design"), ("T-862", ""), ("T-953", "part 2d: the 14-day open-task alarm and the host check on the watcher's writers"), ("T-860", ""),
   ("T-854", ""), ("T-972", ""), ("T-973", "")]),
  "S10": ("S", "Job search and job board, then the phone app", [
@@ -55,7 +55,7 @@ LANES = {
   ("T-975", "land #820 (part 1; conflicts with main), then parts 2 to 4"), ("T-970", ""),
   ("T-976", "all six parts, as amended by T-835; can start once part 1 of T-837, the core migration, is on main"), ("T-836", "can start once part 1 of T-837, the core migration, is on main"), ("T-967", ""), ("T-858", ""), ("T-843", ""), ("T-839", ""),
   ("T-974", "all parts of the design"), ("T-977", "all parts of the design")]),
- "L1": ("S", "Landing page and first run", [("T-857", ""), ("T-853", ""), ("T-856", "")]),
+ "L1": ("S", "Landing page and first run", [("T-991", "first: nobody outside may sign up before it is built"), ("T-857", ""), ("T-853", ""), ("T-856", "")]),
 }
 base = lambda t: t.replace("-design", "")
 where = {}

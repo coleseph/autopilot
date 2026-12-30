@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '80e0b9e52970fcf0eb91e154376ad1c3ac1afd59a8ca9bb1df5bb12336b46ddc';
+export const REGISTER_HASH = 'd7a256476292d54350aab775b3af65897c5b44fd283fcac77cdecf005aaed622';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2890,16 +2890,6 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'skip_reason',
         cls: 'S1',
         flags: 'F',
-      },
-      {
-        name: 'saved_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'skipped_at',
-        cls: 'S1',
-        flags: '',
       },
       {
         name: 'created_at',
@@ -8398,6 +8388,63 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'resolved_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'company_page_requests',
+    owner: 'user',
+    retention: '30 days after it was checked; with the account',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'company',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'url',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'decided_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'claimed_at',
         cls: 'S1',
         flags: '',
       },

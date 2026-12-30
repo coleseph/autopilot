@@ -1,25 +1,39 @@
-import type { QueueItem, ShelfItem } from '@autopilot/contracts';
-import { EmptyState, ErrorState, LinkTabs, PageHeader, Pagination } from '@autopilot/ui';
-import type { Metadata } from 'next';
-import { loadFeed, loadProfiles, loadShelf } from '../../../lib/jobs-api.js';
+import type { QueueItem } from '@autopilot/contracts';
 import {
-  applyFeed,
+  ActionForm,
+  Badge,
+  Card,
+  EmptyState,
+  ErrorState,
+  LinkTabs,
+  PageHeader,
+  Select,
+  Stack,
+  Textarea,
+} from '@autopilot/ui';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { loadFeed, loadProfiles } from '../../../lib/jobs-api.js';
+import {
   FAILURE_TEXT,
-  FEED_VIEWS,
-  feedSearch,
-  filtersActive,
+  GHOST_TEXT,
   LANES,
   LANE_BLURB,
   LANE_LABEL,
-  parseFeedState,
+  SKIP_OPTIONS,
+  ageText,
+  ghostDetail,
+  ghostLevel,
+  knockoutLines,
+  laneLine,
   parseLane,
+  POSTING_REPORT_NOTE_MAX,
+  REPORT_OPTIONS,
   splitByLane,
-  VIEW_LABEL,
-  type FeedState,
+  type FeedLane,
 } from '../../../lib/jobs-view.js';
+import { acceptAction, reportAction, skipAction } from './actions.js';
 import { serverDeps } from '../../../lib/server-api.js';
-import { QueueCard, ShelfCard } from './card.js';
-import { JobFilters } from './filters.js';
 
 export const metadata: Metadata = { title: 'Jobs' };
 export const dynamic = 'force-dynamic';
@@ -31,51 +45,108 @@ interface Props {
 const one = (v: string | string[] | undefined): string | undefined =>
   typeof v === 'string' ? v : undefined;
 
-const href = (state: FeedState, change: Partial<FeedState>) =>
-  `/jobs?${feedSearch({ ...state, page: 1, ...change })}`;
-
-/** One page of the matching jobs, with the links to the others. */
-function Matches({
-  list,
-  state,
-}: {
-  list: ReturnType<typeof applyFeed<QueueItem>>;
-  state: FeedState;
-}) {
+function QueueActions({ item }: { item: QueueItem }) {
   return (
-    <>
-      <ul>
-        {list.shown.map((item) => (
-          <QueueCard key={item.matchId} item={item} />
-        ))}
-      </ul>
-      {list.pages === 1 ? null : (
-        <Pagination
-          prevHref={list.page > 1 ? href(state, { page: list.page - 1 }) : undefined}
-          nextHref={list.page < list.pages ? href(state, { page: list.page + 1 }) : undefined}
-          summary={`Page ${String(list.page)} of ${String(list.pages)}`}
-        />
-      )}
-    </>
+    <Stack gap="3">
+      <ActionForm action={acceptAction} submitLabel="Add to my applications" pendingText="Adding…">
+        <input type="hidden" name="matchId" value={item.matchId} />
+      </ActionForm>
+      <ActionForm
+        action={skipAction}
+        submitLabel="Skip"
+        variant="secondary"
+        pendingText="Skipping…"
+      >
+        <input type="hidden" name="matchId" value={item.matchId} />
+        <label>
+          Skip because{' '}
+          <Select name="reason" defaultValue="not_interested">
+            {SKIP_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </label>
+      </ActionForm>
+      <details>
+        <summary>Report this posting</summary>
+        <ActionForm
+          action={reportAction}
+          submitLabel="Report and hide"
+          variant="danger"
+          pendingText="Reporting…"
+        >
+          <input type="hidden" name="jobId" value={item.jobId} />
+          <label>
+            Why{' '}
+            <Select name="reason" defaultValue="scam">
+              {REPORT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label>
+            Anything we should know (optional)
+            <Textarea name="note" rows={2} maxLength={POSTING_REPORT_NOTE_MAX} />
+          </label>
+        </ActionForm>
+      </details>
+    </Stack>
   );
 }
 
-/** The cap line, the lane tabs, the filters and the jobs of the chosen lane. */
+function Card1({ item }: { item: QueueItem }) {
+  const ghost = ghostLevel(item.ghostScore);
+  return (
+    <li>
+      <Card>
+        <h3>
+          {item.title}
+          {item.company === null ? '' : ` at ${item.company}`}
+        </h3>
+        <p>
+          Fit {String(Math.round(item.fit))} out of 100. Application strength{' '}
+          {String(Math.round(item.strength.score))}. {ageText(item.ageDays)}.
+        </p>
+        <p>{laneLine(item)}</p>
+        {item.knockouts.length === 0 ? null : (
+          <div>
+            <p>This posting says:</p>
+            <ul>
+              {knockoutLines(item).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {ghost === 'none' ? null : (
+          <p>
+            <Badge>{GHOST_TEXT[ghost]}</Badge> {ghostDetail(item.ghostReasons)}
+          </p>
+        )}
+        <QueueActions item={item} />
+      </Card>
+    </li>
+  );
+}
+
+const feedHref = (profile: string, lane: FeedLane) => `/jobs?profile=${profile}&lane=${lane}`;
+
+/** The cap line, the lane tabs and the jobs of the chosen lane. */
 function LaneFeed({
-  state,
   profileId,
+  lane,
   remaining,
-  items,
+  groups,
 }: {
-  state: FeedState;
   profileId: string;
+  lane: FeedLane;
   remaining: { day: number; week: number };
-  items: readonly QueueItem[];
+  groups: ReturnType<typeof splitByLane>;
 }) {
-  const lane = parseLane(state.lane);
-  const groups = splitByLane(items);
-  const list = applyFeed(groups[lane], state);
-  const workTypes = [...new Set(items.flatMap((i) => (i.workType === null ? [] : [i.workType])))];
   return (
     <>
       <p>
@@ -85,61 +156,29 @@ function LaneFeed({
       <LinkTabs
         label="Lanes"
         items={LANES.map((l) => ({
-          href: href(state, { lane: l }),
+          href: feedHref(profileId, l),
           label: LANE_LABEL[l],
-          count: applyFeed(groups[l], state).total,
+          count: groups[l].length,
           current: l === lane,
         }))}
       />
       <section aria-labelledby="lane-heading">
         <h2 id="lane-heading">{LANE_LABEL[lane]}</h2>
         <p>{LANE_BLURB[lane]}</p>
-        <JobFilters state={state} profileId={profileId} workTypes={workTypes} />
-        {filtersActive(state) ? (
-          <p>
-            <a href={href(parseFeedState({ profile: profileId, lane }), {})}>Clear the filters</a>
-          </p>
-        ) : null}
-        {list.total === 0 ? (
+        {groups[lane].length === 0 ? (
           <EmptyState
-            title={
-              groups[lane].length === 0
-                ? `No ${LANE_LABEL[lane]} jobs right now`
-                : 'No jobs pass these filters'
-            }
-            description={list.loosen ?? 'New matches show up here as they are found and scored.'}
+            title={`No ${LANE_LABEL[lane]} jobs right now`}
+            description="New matches show up here as they are found and scored."
           />
         ) : (
-          <Matches list={list} state={state} />
+          <ul>
+            {groups[lane].map((item) => (
+              <Card1 key={item.matchId} item={item} />
+            ))}
+          </ul>
         )}
       </section>
     </>
-  );
-}
-
-/** Kept jobs, or the ones skipped in the last 30 days. */
-function Shelf({ view, items }: { view: 'saved' | 'skipped'; items: readonly ShelfItem[] }) {
-  return (
-    <section aria-labelledby="shelf-heading">
-      <h2 id="shelf-heading">{VIEW_LABEL[view]}</h2>
-      {view === 'skipped' ? <p>You can bring a skipped job back for 30 days.</p> : null}
-      {items.length === 0 ? (
-        <EmptyState
-          title={view === 'saved' ? 'Nothing saved yet' : 'Nothing skipped lately'}
-          description={
-            view === 'saved'
-              ? 'Press “Save for later” on a job and it waits here.'
-              : 'Jobs you skip are listed here.'
-          }
-        />
-      ) : (
-        <ul>
-          {items.map((item) => (
-            <ShelfCard key={item.matchId} item={item} view={view} />
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }
 
@@ -149,6 +188,14 @@ function chooseProfile<P extends { readonly id: string; readonly isDefault: bool
   wanted: string | undefined,
 ): P | undefined {
   return active.find((p) => p.id === wanted) ?? active.find((p) => p.isDefault) ?? active[0];
+}
+
+function AddCompanyLink() {
+  return (
+    <p>
+      Missing a company? <Link href="/jobs/companies">Add its careers page</Link>.
+    </p>
+  );
 }
 
 export default async function JobsPage({ searchParams }: Props) {
@@ -180,59 +227,35 @@ export default async function JobsPage({ searchParams }: Props) {
   }
   const profile = chooseProfile(active, one(q.profile));
   if (profile === undefined) return null;
-  const state = {
-    ...parseFeedState(Object.fromEntries(Object.entries(q).map(([k, v]) => [k, one(v)] as const))),
-    profile: profile.id,
-  };
+  const lane = parseLane(one(q.lane));
+  const feed = await loadFeed(deps, profile.id);
+  const groups = feed.ok ? splitByLane(feed.value.items) : null;
 
   return (
     <>
       <PageHeader title="Jobs" />
+      <AddCompanyLink />
       <LinkTabs
         label="Profiles"
         items={active.map((p) => ({
-          href: href(state, { profile: p.id }),
+          href: feedHref(p.id, lane),
           label: p.name,
           current: p.id === profile.id,
         }))}
       />
-      <LinkTabs
-        label="Your jobs"
-        items={FEED_VIEWS.map((view) => ({
-          href: href(state, { view }),
-          label: VIEW_LABEL[view],
-          current: view === state.view,
-        }))}
-      />
-      <Body state={state} profileId={profile.id} deps={deps} />
+      {!feed.ok || groups === null ? (
+        <ErrorState
+          title="Could not load your jobs"
+          description={FAILURE_TEXT[feed.ok ? 'unavailable' : feed.reason]}
+        />
+      ) : (
+        <LaneFeed
+          profileId={profile.id}
+          lane={lane}
+          remaining={feed.value.remaining}
+          groups={groups}
+        />
+      )}
     </>
-  );
-}
-
-async function Body({
-  state,
-  profileId,
-  deps,
-}: {
-  state: FeedState;
-  profileId: string;
-  deps: Awaited<ReturnType<typeof serverDeps>>;
-}) {
-  const failed = (reason: keyof typeof FAILURE_TEXT) => (
-    <ErrorState title="Could not load your jobs" description={FAILURE_TEXT[reason]} />
-  );
-  if (state.view !== 'matches') {
-    const shelf = await loadShelf(deps, profileId, state.view);
-    return shelf.ok ? <Shelf view={state.view} items={shelf.value} /> : failed(shelf.reason);
-  }
-  const feed = await loadFeed(deps, profileId);
-  if (!feed.ok) return failed(feed.reason);
-  return (
-    <LaneFeed
-      state={state}
-      profileId={profileId}
-      remaining={feed.value.remaining}
-      items={feed.value.items}
-    />
   );
 }

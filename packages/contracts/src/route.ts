@@ -24,6 +24,7 @@ export type RateClass =
   | 'report'
   | 'csp'
   | 'client_events'
+  | 'company_pages'
   // T-965 D12: employer organisation creation (per user), invitations (per organisation) and
   // employer sign-in or invitation accept (per user or address).
   | 'employer_org'
@@ -132,6 +133,8 @@ export const PUBLIC_PATH_ALLOWLIST = [
   '/healthz',
   '/readyz',
   '/openapi.json',
+  // T-890: public keys only, so anyone may check a device token.
+  '/.well-known/jwks.json',
   '/v1/auth/*',
   '/v1/webhooks/gmail',
   // T-926: the phone's Gmail connect, server to server from the web hand-off (each guarded by its own secret).

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createPairing,
   findRefreshDeviceKey,
+  findRefreshRef,
   keyedHash,
   listDevices,
   readAccountStatus,
@@ -99,6 +100,36 @@ describe.skipIf(DATABASE_URL === undefined)('T-103 extension pairings repository
     // Leave no live pairings behind for the tests that list devices.
     await withUserTx(db, b, (tx) => revokePairing(tx, b, theirs.pairingId, at(3000)));
     await withUserTx(db, a, (tx) => revokePairing(tx, a, second.pairingId, at(3000)));
+  });
+
+  it('T-890: names a refresh token’s pairing without touching it, for its own user and audience only', async () => {
+    const ids = { pairingId: randomUUID(), familyId: randomUUID() };
+    const made = await withUserTx(db, a, (tx) =>
+      createPairing(tx, {
+        userId: a,
+        deviceLabel: 'Chrome on Linux',
+        tokenHash: h('ref1'),
+        now: t0,
+        absoluteMs: lim.absoluteMs,
+        ids,
+      }),
+    );
+    expect(made).toMatchObject(ids);
+    const ref = (user: string, tag: string, audience: 'extension' | 'mobile') =>
+      withUserTx(db, user, (tx) => findRefreshRef(tx, h(tag), audience));
+    expect(await ref(a, 'ref1', 'extension')).toEqual(ids);
+    expect(await ref(a, 'ref1', 'mobile')).toBeNull();
+    expect(await ref(b, 'ref1', 'extension')).toBeNull();
+    expect(await ref(a, 'never', 'extension')).toBeNull();
+    // Reading it was no use of the token: it still rotates, and the ids stay the same.
+    expect(await rotate(a, 'ref1', 'ref2', at(REFRESH_GRACE_MS + 1000))).toMatchObject({
+      kind: 'ok',
+      ...ids,
+    });
+    expect(await ref(a, 'ref2', 'extension')).toEqual(ids);
+    await withUserTx(db, a, (tx) =>
+      revokePairing(tx, a, ids.pairingId, at(REFRESH_GRACE_MS + 2000)),
+    );
   });
 
   it('rotates once, then a late replay revokes the whole family', async () => {

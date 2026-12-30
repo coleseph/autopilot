@@ -122,6 +122,10 @@ export const AUDIT_ACTIONS = [
   'send_approval.widen',
   'send_approval.narrow',
   'send_approval.withdraw',
+  /** T-951: the user asked to add a company page. Target is the request id; the address is never in audit. */
+  'company_page.request',
+  /** T-951: a worker decided it. Target is the request id; the outcome is the state, never page content. */
+  'company_page.decided',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -221,6 +225,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'ai_consent.grant': 'T-924',
   'ai_consent.decline': 'T-924',
   'ai_consent.withdraw': 'T-924',
+  'company_page.request': 'T-951',
+  'company_page.decided': 'T-951',
   'send_approval.grant': 'T-955',
   'send_approval.widen': 'T-955',
   'send_approval.narrow': 'T-955',
@@ -258,6 +264,8 @@ export const AUDIT_TARGET_TYPES = [
   'ai_consent',
   /** T-955: `v<text version>[:<field names or counts>]`; never the text, a company or an answer. */
   'send_approval',
+  /** T-951: the company page request's own id; never the address. */
+  'company_page',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 

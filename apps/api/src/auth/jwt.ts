@@ -16,7 +16,10 @@ export interface TokenVerifierKeys {
   readonly publicKeys: ReadonlyMap<string, KeyObject>;
 }
 
-/** Dev and test signer holding a local P-256 key. Production signs with KMS (asymmetric key per environment). */
+/**
+ * Signer holding a P-256 key in this process: dev, test, and a staging process given a PEM. Deployed
+ * environments sign with KMS (kms-signer.ts), and prod accepts nothing else.
+ */
 export class LocalEs256Signer implements TokenSigner {
   readonly publicKey: KeyObject;
   private readonly privateKey: KeyObject;

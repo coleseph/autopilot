@@ -63,6 +63,15 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
     owner: 'T-961',
   },
   runSwitchCommand: { reason: 'ops CLI (pnpm ops:switch), run by a person', owner: 'CO-8' },
+  runCompanyPages: {
+    reason: "a loop of the crawl role's lane run (companyPagesLoop), not a job of its own",
+    owner: 'T-951',
+  },
+  runDirectorySeed: {
+    reason:
+      'ops CLI (pnpm ops:seed-directory <file>), run by a person; the import is a one-time file',
+    owner: 'T-951',
+  },
   runRevokeCommand: { reason: 'ops CLI (pnpm ops:revoke), run by a person', owner: 'CO-8' },
   runSandboxRaw: { reason: 'resume sandbox child process, per import', owner: 'T-203' },
   runLocalSandbox: { reason: 'resume sandbox, called by the import workflow', owner: 'T-203' },

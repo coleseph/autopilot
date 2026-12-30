@@ -5,6 +5,7 @@
  * page it was given, never executes scripts, never fetches an aggregator.
  */
 import type { Fetcher } from '../core/fetcher.js';
+import { FetchPolicyError } from '../core/net-policy.js';
 import type { RobotsCache } from '../core/robots.js';
 import { boardFromUrl, type AtsBoard } from './boards.js';
 import { jobPostings, jsonLdBlocks, linkTargets } from './html.js';
@@ -17,6 +18,8 @@ export type PageDiscovery =
       readonly organization?: string | undefined;
     }
   | { readonly kind: 'disallowed' }
+  /** The page, or where it redirects, is on a host this runtime never fetches. */
+  | { readonly kind: 'forbidden' }
   | { readonly kind: 'not_html' }
   | { readonly kind: 'unreachable' };
 
@@ -90,7 +93,9 @@ export async function discoverFromPage(
     if (!(res.headers['content-type'] ?? '').toLowerCase().includes('html'))
       return { kind: 'not_html' };
     return extractFromHtml(res.body.toString('utf8'), res.url);
-  } catch {
+  } catch (err) {
+    if (err instanceof FetchPolicyError && err.code === 'host_not_allowed')
+      return { kind: 'forbidden' };
     return { kind: 'unreachable' };
   }
 }

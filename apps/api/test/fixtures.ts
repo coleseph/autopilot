@@ -69,6 +69,8 @@ export const fixtures: Record<string, RouteFixture> = {
   'outreach.startRun': {},
   'needsYou.list': {},
   'needsYou.resolve': { params: { itemId: R1 }, body: { action: 'done' } },
+  'companyPages.list': {},
+  'companyPages.create': { body: { company: 'Acme', url: 'https://acme.example/careers' } },
   'aiConsent.get': {},
   'aiConsent.put': { body: { answer: 'granted', version: 1, client: 'web' } },
   'aiConsent.withdraw': {},

@@ -76,6 +76,7 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['auth.extension_refresh'], a[0], opts),
       extension_token: (...a: ArgsTuple<R['auth.extension_token']>) =>
         callRoute(routes['auth.extension_token'], a[0], opts),
+      jwks: (...a: ArgsTuple<R['auth.jwks']>) => callRoute(routes['auth.jwks'], a[0], opts),
       link_confirm: (...a: ArgsTuple<R['auth.link_confirm']>) =>
         callRoute(routes['auth.link_confirm'], a[0], opts),
       link_decline: (...a: ArgsTuple<R['auth.link_decline']>) =>
@@ -132,6 +133,12 @@ export function createClient(opts: ClientOptions) {
     client: {
       events: (...a: ArgsTuple<R['client.events']>) =>
         callRoute(routes['client.events'], a[0], opts),
+    },
+    companyPages: {
+      create: (...a: ArgsTuple<R['companyPages.create']>) =>
+        callRoute(routes['companyPages.create'], a[0], opts),
+      list: (...a: ArgsTuple<R['companyPages.list']>) =>
+        callRoute(routes['companyPages.list'], a[0], opts),
     },
     contacts: {
       add: (...a: ArgsTuple<R['contacts.add']>) => callRoute(routes['contacts.add'], a[0], opts),

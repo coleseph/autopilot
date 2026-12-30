@@ -24,9 +24,10 @@ row("Sign out", [], a("auth/logout", "POST"), "", "T-910", "Revokes this phone's
 row("Navigation, More menu, section shells", ["menu", "[section]"], [], "", "T-912", "Tab bar plus More")
 row("Today", [""], [], "needsYou.list applications.list interviews.list insights.list", "T-916")
 row("Needs you: answer an item", [], a("", "resolveNeedsYouAction"), "needsYou.resolve", "T-916")
-row("Jobs feed by profile and lane", ["jobs"], a("jobs", "acceptAction skipAction reportAction saveAction unskipAction"),
-    "profiles.list queue.list queue.accept queue.skip queue.shelf queue.save queue.unskip postings.report",
-    "T-917")
+row("Jobs feed by profile and lane", ["jobs"], a("jobs", "acceptAction skipAction reportAction"),
+    "profiles.list queue.list queue.accept queue.skip postings.report", "T-917")
+row("Add a company careers page", ["jobs/companies"], a("jobs/companies", "addCompanyPageAction"), "", "web-only",
+    "Adding a page stays on web for now; the phone shows the jobs it brings (T-951)")
 row("Applications board and table", ["applications"], [], "applications.list applications.ready", "T-918",
     "Board becomes a column pager, table becomes a sortable list")
 row("Application detail", ["applications/[applicationId]"], [], "applications.detail", "T-918")
@@ -124,6 +125,8 @@ WEB_ONLY_ROUTES = {
     "notifications.vapidKey": "Web Push only",
     "notify.unsubscribe": "public email link",
     "outreach.optOut": "public recipient page",
+    "companyPages.list": "adding a company page stays on web for now; the phone can open it from More later (T-951)",
+    "companyPages.create": "adding a company page stays on web for now (T-951)",
     "aiConsent.get": "mobile audience joins with T-925 (ai-consent.ts); move it to the AI consent row then",
     "aiConsent.put": "mobile audience joins with T-925; move it to the AI consent row then",
     "aiConsent.withdraw": "mobile audience joins with T-925; move it to the AI consent row then",

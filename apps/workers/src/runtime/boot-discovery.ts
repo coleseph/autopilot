@@ -12,8 +12,10 @@ import {
 } from '@autopilot/kv';
 import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 import {
+  aggregatorHostPolicies,
   boardConnectors,
   crawlerUserAgent,
+  discoveryConnectors,
   type ConnectorRegistry,
   type FetchLimits,
 } from '@autopilot/sources';
@@ -118,10 +120,11 @@ export function discoveryParts(
   const crawl = deferredCrawlStore(connectCrawlStore(ctx));
   ctx.closers.push(() => crawl.close());
   return {
-    registry: boardConnectors(),
+    registry: discoveryConnectors(),
     makeRuntime: (limits) =>
       createWorkerDiscoveryRuntime({
         userAgent: crawlerUserAgent(cfg.WEB_ORIGIN),
+        hostOverrides: aggregatorHostPolicies(),
         budgetStore: crawl.store,
         log: ctx.log,
         ...(limits === undefined ? {} : { limits }),
