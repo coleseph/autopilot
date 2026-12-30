@@ -188,7 +188,7 @@ async function removeClosedMatches(tx: Tx, userId: string, profileId: string): P
          AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.match_id = m.id)
       RETURNING 1),
     copies AS (
-      SELECT m.id, m.status, m.skip_reason, j.duplicate_of AS root,
+      SELECT m.id, m.status, m.skip_reason, m.skipped_at, m.saved_at, j.duplicate_of AS root,
              EXISTS (SELECT 1 FROM matches r WHERE r.profile_id = m.profile_id
                        AND r.user_id = m.user_id AND r.job_id = j.duplicate_of) AS has_root,
              EXISTS (SELECT 1 FROM applications a WHERE a.match_id = m.id) AS applied,
@@ -198,11 +198,23 @@ async function removeClosedMatches(tx: Tx, userId: string, profileId: string): P
                ORDER BY (m.status = 'skipped') DESC, m.id) AS rn
         FROM matches m JOIN jobs j ON j.id = m.job_id
        WHERE m.profile_id = ${profileId} AND m.user_id = ${userId} AND j.duplicate_of IS NOT NULL),
+    -- What the user did on any copy (a skip, or keeping it, T-852) lands on the original's match
+    -- in one update: two updates of one row in one statement would lose one of them.
+    intent AS (
+      SELECT root, bool_or(status = 'skipped') AS skipped,
+             (array_agg(skip_reason) FILTER (WHERE status = 'skipped'))[1] AS skip_reason,
+             max(skipped_at) FILTER (WHERE status = 'skipped') AS skipped_at,
+             max(saved_at) AS saved_at
+        FROM copies WHERE has_root GROUP BY root),
     carried AS (
-      UPDATE matches r SET status = 'skipped', skip_reason = c.skip_reason, updated_at = now()
-        FROM copies c
-       WHERE c.status = 'skipped' AND c.has_root AND r.job_id = c.root
-         AND r.profile_id = ${profileId} AND r.user_id = ${userId} AND r.status = 'scored'
+      UPDATE matches r SET
+             status = CASE WHEN i.skipped AND r.status = 'scored' THEN 'skipped' ELSE r.status END,
+             skip_reason = CASE WHEN i.skipped AND r.status = 'scored' THEN i.skip_reason ELSE r.skip_reason END,
+             skipped_at = CASE WHEN i.skipped AND r.status = 'scored' THEN i.skipped_at ELSE r.skipped_at END,
+             saved_at = coalesce(r.saved_at, i.saved_at), updated_at = now()
+        FROM intent i
+       WHERE r.job_id = i.root AND r.profile_id = ${profileId} AND r.user_id = ${userId}
+         AND ((i.skipped AND r.status = 'scored') OR (i.saved_at IS NOT NULL AND r.saved_at IS NULL))
       RETURNING 1),
     moved AS (
       UPDATE matches m SET job_id = c.root, updated_at = now()

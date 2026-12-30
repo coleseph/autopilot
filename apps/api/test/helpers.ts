@@ -585,6 +585,9 @@ export const fakeQueue: QueueService = {
       remaining: { day: 9, week: 49 },
     }),
   skip: () => Promise.resolve(),
+  shelf: () => Promise.resolve([]),
+  save: () => Promise.resolve(),
+  unskip: () => Promise.resolve(),
 };
 
 export const fakeExperience: ExperienceService = {

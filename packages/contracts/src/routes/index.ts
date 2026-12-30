@@ -91,7 +91,7 @@ import { needsYouList, needsYouResolve } from './needs-you';
 import { postingsReport } from './postings';
 import { cspReport } from './csp';
 import { clientEvents } from './client-events';
-import { queueAccept, queueList, queueSkip } from './queue';
+import { queueAccept, queueList, queueSave, queueShelf, queueSkip, queueUnskip } from './queue';
 import { billingCheckout, billingGet, billingPortal, billingStripeWebhook } from './billing';
 import { openapiDoc } from './openapi';
 import {
@@ -258,6 +258,9 @@ export const routes = {
   'queue.list': queueList,
   'queue.accept': queueAccept,
   'queue.skip': queueSkip,
+  'queue.shelf': queueShelf,
+  'queue.save': queueSave,
+  'queue.unskip': queueUnskip,
   'billing.get': billingGet,
   'billing.stripe_webhook': billingStripeWebhook,
   'billing.checkout': billingCheckout,

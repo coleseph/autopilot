@@ -271,6 +271,15 @@ export * from './interview-items.js';
 export * from './prep-packs.js';
 export * from './story-bank.js';
 export * from './queue.js';
+export {
+  loadShelf,
+  setMatchSaved,
+  unskipMatch,
+  UNSKIP_DAYS,
+  type PostingFacts,
+  type ShelfKind,
+  type ShelfRow,
+} from './queue-shelf.js';
 export * from './role.js';
 export * from './billing.js';
 export * from './email-fingerprints.js';
