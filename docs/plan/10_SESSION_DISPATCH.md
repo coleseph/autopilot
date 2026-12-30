@@ -87,7 +87,7 @@ Peak parallelism is round 1 with 56 items. Sizing the runner pool at 6–8 concu
 | T-862 | The plan tells the truth about half-built items | Sonnet 5.5 | S | — | `tools/plan` | — |
 | T-890 | The production API can sign tokens with KMS and start | Opus 5.5 | M | — | `apps/api/auth` | — |
 | T-891 | A first-deploy guide that works in order, with a tested permissions file | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | — | `docs/runbooks/infra.md` | — |
-| T-892 | The deploy workflow passes every setting, and production can follow dev | Sonnet 5.5 (Opus review) | S | — | `.github/workflows/deploy.yml` | — |
+| T-892 | The deploy workflow passes every setting the stacks read | Sonnet 5.5 (Opus review) | S | — | `.github/workflows/deploy.yml` | — |
 | T-893 | Dependency updates arrive and can land | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | — | `.github/dependabot.yml` | — |
 | T-864 | The facts a visitor gives, and the rules that pick the next question | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | — | `packages/core/start` | — |
 

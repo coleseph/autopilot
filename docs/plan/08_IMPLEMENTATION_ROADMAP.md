@@ -2660,16 +2660,16 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Files likely affected:** `infra/org/*`, `infra/src/*`, `infra/test/*`, `docs/runbooks/infra.md`, `docs/runbooks/deploy.md`, `docs/runbooks/db-iam.md`
 - **Why this model:** Opus sets the permission boundary of the deploy role and the order; Sonnet writes the file, test and guide.
 
-### T-892 — The deploy workflow passes every setting, and production can follow dev
+### T-892 — The deploy workflow passes every setting the stacks read
 
 - **Model:** Sonnet 5.5 (Opus review) · **Size:** S · **Priority:** HIGH · **Lane:** P (Platform)
 - **Depends on:** —
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `.github/workflows/deploy.yml`
-- **Delivers:** Closes F-122. infra/src/config.ts reads settings that .github/workflows/deploy.yml never passes: the phone return links (`MobileRedirectUris`, which the API and web require to start in production), the iOS team id and Android fingerprint, the employer WorkOS client, the VAPID public key, the three FCM values and the two test-recipient lists. Set in GitHub, they would be dropped without a word: production would not start, and dev and staging would send no notification to a test account. Pass them for every environment, and add a test that compares the names config.ts looks up with the names each deploy job passes. Second, let production be promoted from dev while no staging account exists. Today the prod job needs a successful staging job, and `neighbour()` in infra/src/app.ts gives dev and prod no link to each other without a staging account, so production could not pull the images. With no staging account, prod takes the commit and digests from dev; once one is set, prod goes through staging again with no other change. The provenance check, the digest check, the critical-finding gate, the main-and-ci check and the required reviewer on prod all stay.
-- **Acceptance criteria:** (1) Every setting name that loadConfig looks up is passed by the dev, staging and prod jobs, or sits on a short list with a reason (2) The test fails when a new lookup is added to config.ts without the workflow (3) The configuration section of docs/runbooks/deploy.md lists the same names (4) With no staging account, prod is promoted from dev by digest with every check kept, and dev grants its registry to the prod deploy role only (5) With a staging account set, prod never runs unless staging succeeded, a failed, cancelled or skipped staging job included
-- **Tests:** tools/deploy/workflow.test.ts | infra/test cases for the promotion link with and without staging
-- **Files likely affected:** `.github/workflows/deploy.yml`, `tools/deploy/workflow.test.ts`, `infra/src/config.ts`, `infra/src/app.ts`, `docs/runbooks/deploy.md`
+- **Delivers:** Closes F-122. infra/src/config.ts reads settings that .github/workflows/deploy.yml never passes: the phone return links (`MobileRedirectUris`, which the API and web require to start in production), the iOS team id and Android fingerprint, the employer WorkOS client, the VAPID public key, the three FCM values and the two test-recipient lists. Set in GitHub, they would be dropped without a word: production would not start, and dev and staging would send no notification to a test account. Pass them for every environment, and add a test that compares the names config.ts looks up with the names each deploy job passes.
+- **Acceptance criteria:** (1) Every setting name that loadConfig looks up is passed by the dev, staging and prod jobs, or sits on a short list with a reason (2) The test fails when a new lookup is added to config.ts without the workflow (3) The configuration section of docs/runbooks/deploy.md lists the same names
+- **Tests:** tools/deploy/workflow.test.ts
+- **Files likely affected:** `.github/workflows/deploy.yml`, `tools/deploy/workflow.test.ts`, `infra/src/config.ts`, `docs/runbooks/deploy.md`
 - **Why this model:** Mechanical once the comparison test exists; Opus reviews because it is the deploy workflow.
 
 ### T-893 — Dependency updates arrive and can land

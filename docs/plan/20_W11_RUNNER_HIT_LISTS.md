@@ -88,7 +88,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
 | 1 | T-891 | A first-deploy guide that works in order, with a tested permissions file | all of it | S | HIGH | — |
-| 2 | T-892 | The deploy workflow passes every setting, and production can follow dev | all of it | S | HIGH | — |
+| 2 | T-892 | The deploy workflow passes every setting the stacks read | all of it | S | HIGH | — |
 | 3 | T-833 | Repair the nightly load and flake runs | all of it, and the `nightly-flake` run, cut off by its 30 minute limit since 12-27 | S | CRITICAL | — |
 | 4 | T-893 | Dependency updates arrive and can land | all of it; the domutils advisories fail every pull request from about 2027-01-21 | S | HIGH | — |
 | 5 | T-951 | Connect the job feeds and source importers already built | land #819 (conflicts with main; needs a fresh review) | M | HIGH | — |

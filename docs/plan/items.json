@@ -6828,24 +6828,20 @@
   "deps": [],
   "dec": [],
   "hot": ".github/workflows/deploy.yml",
-  "title": "The deploy workflow passes every setting, and production can follow dev",
-  "delivers": "Closes F-122. infra/src/config.ts reads settings that .github/workflows/deploy.yml never passes: the phone return links (`MobileRedirectUris`, which the API and web require to start in production), the iOS team id and Android fingerprint, the employer WorkOS client, the VAPID public key, the three FCM values and the two test-recipient lists. Set in GitHub, they would be dropped without a word: production would not start, and dev and staging would send no notification to a test account. Pass them for every environment, and add a test that compares the names config.ts looks up with the names each deploy job passes. Second, let production be promoted from dev while no staging account exists. Today the prod job needs a successful staging job, and `neighbour()` in infra/src/app.ts gives dev and prod no link to each other without a staging account, so production could not pull the images. With no staging account, prod takes the commit and digests from dev; once one is set, prod goes through staging again with no other change. The provenance check, the digest check, the critical-finding gate, the main-and-ci check and the required reviewer on prod all stay.",
+  "title": "The deploy workflow passes every setting the stacks read",
+  "delivers": "Closes F-122. infra/src/config.ts reads settings that .github/workflows/deploy.yml never passes: the phone return links (`MobileRedirectUris`, which the API and web require to start in production), the iOS team id and Android fingerprint, the employer WorkOS client, the VAPID public key, the three FCM values and the two test-recipient lists. Set in GitHub, they would be dropped without a word: production would not start, and dev and staging would send no notification to a test account. Pass them for every environment, and add a test that compares the names config.ts looks up with the names each deploy job passes.",
   "acc": [
    "Every setting name that loadConfig looks up is passed by the dev, staging and prod jobs, or sits on a short list with a reason",
    "The test fails when a new lookup is added to config.ts without the workflow",
-   "The configuration section of docs/runbooks/deploy.md lists the same names",
-   "With no staging account, prod is promoted from dev by digest with every check kept, and dev grants its registry to the prod deploy role only",
-   "With a staging account set, prod never runs unless staging succeeded, a failed, cancelled or skipped staging job included"
+   "The configuration section of docs/runbooks/deploy.md lists the same names"
   ],
   "tests": [
-   "tools/deploy/workflow.test.ts",
-   "infra/test cases for the promotion link with and without staging"
+   "tools/deploy/workflow.test.ts"
   ],
   "files": [
    ".github/workflows/deploy.yml",
    "tools/deploy/workflow.test.ts",
    "infra/src/config.ts",
-   "infra/src/app.ts",
    "docs/runbooks/deploy.md"
   ],
   "why": "Mechanical once the comparison test exists; Opus reviews because it is the deploy workflow.",

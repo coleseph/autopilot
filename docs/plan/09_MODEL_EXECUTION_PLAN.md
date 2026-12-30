@@ -294,7 +294,7 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-862 | The plan tells the truth about half-built items | Sonnet 5.5 | S | MEDIUM | Small tool change every runner relies on. |
 | T-890 | The production API can sign tokens with KMS and start | Opus 5.5 | M | HIGH | Token signing is an invariant carrier; a wrong fallback here signs for every user. |
 | T-891 | A first-deploy guide that works in order, with a tested permissions file | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | HIGH | Opus sets the permission boundary of the deploy role and the order; Sonnet writes the file, test and guide. |
-| T-892 | The deploy workflow passes every setting, and production can follow dev | Sonnet 5.5 (Opus review) | S | HIGH | Mechanical once the comparison test exists; Opus reviews because it is the deploy workflow. |
+| T-892 | The deploy workflow passes every setting the stacks read | Sonnet 5.5 (Opus review) | S | HIGH | Mechanical once the comparison test exists; Opus reviews because it is the deploy workflow. |
 | T-893 | Dependency updates arrive and can land | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | HIGH | Opus decides the waiting period and the test lock rule; Sonnet makes the updates. |
 
 ### W12 — Landing page chat: matches before an account
