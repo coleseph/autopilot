@@ -14,9 +14,9 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 - Pure Opus 5.5: **54** items
 - Opus 5.5 design → Sonnet 5.5 implementation: **53** items
-- Pure Sonnet 5.5: **108** items
-- Sonnet work that gets an Opus 5.5 review before merge: **94** items
-- Sonnet writes the code for **161 of 215** items; Opus designs or owns **107**.
+- Pure Sonnet 5.5: **110** items
+- Sonnet work that gets an Opus 5.5 review before merge: **96** items
+- Sonnet writes the code for **163 of 217** items; Opus designs or owns **107**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 134 Opus 5.5 sessions, 197 Sonnet 5.5 sessions, and 94 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 134 Opus 5.5 sessions, 199 Sonnet 5.5 sessions, and 96 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -264,6 +264,8 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-832 | A crawl rehearsal at full size, every night | Opus 5.5 | L | CRITICAL | The exit gate of the crawler lane; needs judgement about realistic load. |
 | T-833 | Repair the nightly load and flake runs | Sonnet 5.5 | S | CRITICAL | Small, but it restores the only measurement of the API at size. |
 | T-834 | From an empty database to a full one with one command | Sonnet 5.5 (Opus review) | M | HIGH | Joins tools that exist; Opus reviews the stages because it is first contact with real hosts at volume. |
+| T-989 | Job titles load by themselves on a new site | Sonnet 5.5 (Opus review) | S | HIGH | Copies a pattern that is already in the repo; Opus reviews because a job writes shared data. |
+| T-990 | Check our form reader against real forms, without sending anything | Sonnet 5.5 (Opus review) | S | HIGH | Extends a small tool; Opus reviews because the live run opens employers' pages. |
 | T-835 | Design: events for students, schools and employers | Opus 5.5 | M | HIGH | One model for eight items; a wrong shape here is paid for in every one of them. |
 | T-836 | Schools and employers run their own events | Sonnet 5.5 (Opus review) | L | HIGH | Built to the Opus design in T-835; Opus reviews the new tenant boundary. |
 | T-837 | Find an event, register, and be there on time | Sonnet 5.5 (Opus review) | M | HIGH | Built to the Opus design in T-835; Opus reviews the booking rules under load. |
