@@ -783,6 +783,29 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'test stand-in; no rows outside tests (T-969 replaces it)' },
   },
   {
+    table: 'candidate_visibility',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'candidate_visibility_blocks',
+    register: 'until the user deletes it or the account (crypto-shred, D-16)',
+    rule: { kind: 'account_lifetime' },
+  },
+  {
+    table: 'shared_candidate_cards',
+    register: 'until withdrawal or expiry (60 days), then deleted',
+    rule: {
+      kind: 'keep',
+      reason: 'the card definers delete it on withdrawal or expiry; it holds no user id',
+    },
+  },
+  {
+    table: 'shared_candidate_card_stats',
+    register: 'overwritten every 15 minutes',
+    rule: { kind: 'keep', reason: 'counts only, overwritten every 15 minutes; no user data' },
+  },
+  {
     table: 'crawl_host_holds',
     register: 'overwritten; an expired row is ignored',
     rule: { kind: 'keep', reason: 'one row per host, overwritten; holds no user data' },

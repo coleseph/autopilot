@@ -13,7 +13,12 @@ import {
   type NeedsYouAction as DbAction,
   type Tx,
 } from '@autopilot/db';
-import { AskedFieldSchema, saveQuestionAnswer } from '@autopilot/intents';
+import {
+  AskedFieldSchema,
+  confirmMapping,
+  intentByKey,
+  saveQuestionAnswer,
+} from '@autopilot/intents';
 import { currentOrigin } from '@autopilot/observability';
 import type { AnswersService } from '../answers/types';
 import type { UserTx } from '../deps';
@@ -28,6 +33,13 @@ function toAction(body: ResolveBody): DbAction {
         { path: 'text', code: 'required' },
       ]);
     return { action: 'answer', text: body.text, save: body.save === true };
+  }
+  if (body.action === 'confirm_mapping') {
+    if (body.intentKey === undefined)
+      throw new AppError('invalid_request', 'Say which question this is', [
+        { path: 'intentKey', code: 'required' },
+      ]);
+    return { action: 'confirm_mapping', intentKey: body.intentKey };
   }
   return { action: body.action };
 }
@@ -48,6 +60,10 @@ function conflict(err: NeedsYouConflictError): AppError {
         'Answer this on the self-ID screen; it is stored encrypted there',
         [{ path: 'action', code: 'sensitive_answer' }],
       );
+    case 'not_offered':
+      return new AppError('invalid_request', 'That is not one of the choices for this question', [
+        { path: 'intentKey', code: 'not_offered' },
+      ]);
     case 'cannot_save':
       return new AppError('invalid_request', 'This answer cannot be saved for reuse', [
         { path: 'save', code: 'cannot_save' },
@@ -80,14 +96,40 @@ async function saveQuestion(
   if (verdict.kind !== 'save') throw conflict(new NeedsYouConflictError('cannot_save'));
 }
 
+/**
+ * T-956 ask once: the person said which intent a plain question asks. Written through the intents
+ * store, the only writer of what a person confirmed about a question; a refusal rolls the resolve back.
+ */
+async function saveMapping(
+  tx: UserTx,
+  userId: string,
+  m: { readonly askedField: unknown; readonly intentKey: string },
+): Promise<void> {
+  const field = AskedFieldSchema.safeParse(m.askedField);
+  if (!field.success) throw conflict(new NeedsYouConflictError('not_offered'));
+  const saved = await confirmMapping(db(tx), userId, field.data, m.intentKey, new Date());
+  if (!saved) throw conflict(new NeedsYouConflictError('not_offered'));
+}
+
+/** Words for the offered intents; one the taxonomy no longer has is not offered. */
+function choicesWithLabels(keys: readonly string[]): { intentKey: string; label: string }[] {
+  return keys.flatMap((intentKey) => {
+    const def = intentByKey(intentKey);
+    return def === undefined ? [] : [{ intentKey, label: def.label }];
+  });
+}
+
 export function createNeedsYouService(opts: { answers: AnswersService }): NeedsYouService {
   return {
     owns: (tx, _userId, itemId) => needsYouItemExists(db(tx), itemId),
 
     async list(tx, _userId, page): Promise<NeedsYouItem[]> {
       const items = await listOpenNeedsYou(db(tx), page.limit + 1, page.offset);
-      return items.map((i) => ({
+      return items.map(({ mappingChoices, ...i }) => ({
         ...i,
+        ...(mappingChoices.length === 0
+          ? {}
+          : { mappingChoices: choicesWithLabels(mappingChoices) }),
         options: [...i.options],
         createdAt: i.createdAt.toISOString(),
         suggestion:
@@ -110,6 +152,7 @@ export function createNeedsYouService(opts: { answers: AnswersService }): NeedsY
           await opts.answers.put(tx, userId, out.intentKey, resolution.text);
         if (out.question !== null && resolution.action === 'answer')
           await saveQuestion(tx, userId, out.question, resolution.text, body.reuseEverywhere);
+        if (out.mapping !== null) await saveMapping(tx, userId, out.mapping);
         return {
           itemId: out.itemId,
           applicationId: out.applicationId,

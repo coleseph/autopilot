@@ -75,6 +75,7 @@ export const JobSearchQuery = strict({
   limit: z.coerce.number().int().min(1).max(JOB_SEARCH_PAGE.max).optional(),
 });
 export type JobSearchQuery = z.output<typeof JobSearchQuery>;
+export type JobSearchFilterInput = z.output<ReturnType<typeof strict<typeof JobSearchFilters>>>;
 
 export const SearchPosting = z.object({
   tier: z.enum(SOURCE_TIERS),
@@ -126,6 +127,32 @@ export const jobsSearch = defineContract({
   rateLimit: 'job_search',
 });
 
+/** A count stops at 10,000; `capped` says the number is "10,000+" (T-961 D8). */
+export const FacetCount = z.object({
+  value: z.string(),
+  count: z.number().int().min(0),
+  capped: z.boolean(),
+});
+export const JobSearchCounts = z.object({
+  facets: z.object({
+    seniority: z.array(FacetCount),
+    remote: z.array(FacetCount),
+    tier: z.array(FacetCount),
+    sponsorship: z.array(FacetCount),
+  }),
+});
+export type JobSearchCounts = z.infer<typeof JobSearchCounts>;
+
+export const jobsSearchCounts = defineContract({
+  id: 'jobs.searchCounts',
+  method: 'GET',
+  path: '/v1/jobs/search/counts',
+  query: strict(JobSearchFilters),
+  response: JobSearchCounts,
+  auth: withMobile(AUTH),
+  rateLimit: 'job_search',
+});
+
 export const RoleDetail = z.object({
   /** The id asked for. */
   roleId: Id,
@@ -160,4 +187,5 @@ export interface JobSearchCaller {
 export interface JobSearchPort {
   search(input: JobSearchQuery, caller: JobSearchCaller): Promise<JobSearchResult>;
   role(roleId: string, caller: JobSearchCaller): Promise<RoleDetail | null>;
+  counts(input: JobSearchFilterInput, caller: JobSearchCaller): Promise<JobSearchCounts>;
 }

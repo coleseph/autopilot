@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 175
     # T-833: the report names the step that failed.
     outputs:
-      failed: ${{ steps.bench.outcome == 'failure' && 'Database hot paths' || steps.api.outcome == 'failure' && 'API load baseline' || steps.processing.outcome == 'failure' && 'Processing 300,000 jobs' || steps.unchanged.outcome == 'failure' && 'Refreshing 300,000 unchanged jobs' || steps.crawl.outcome == 'failure' && 'Crawler list-first simulation, three days' || '' }}
+      failed: ${{ steps.bench.outcome == 'failure' && 'Database hot paths' || steps.search.outcome == 'failure' && 'Job search' || steps.api.outcome == 'failure' && 'API load baseline' || steps.processing.outcome == 'failure' && 'Processing 300,000 jobs' || steps.unchanged.outcome == 'failure' && 'Refreshing 300,000 unchanged jobs' || steps.crawl.outcome == 'failure' && 'Crawler list-first simulation, three days' || '' }}
     permissions:
       contents: read
     services:
@@ -52,6 +52,12 @@ jobs:
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
           BENCH_JOBS: '200000'
           BENCH_USERS: '2000'
+      - name: Job search (T-961 AC 2, p95 budget 300 ms, no sequential scan)
+        id: search
+        run: pnpm --filter @autopilot/db bench:search
+        env:
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          BENCH_ROLES: '200000'
       - name: API load baseline (route budgets)
         id: api
         run: pnpm load

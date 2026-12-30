@@ -28,6 +28,7 @@ import {
   loadTailoringInputs,
   raiseFieldNeedsYou,
   saveApplicationAnswer,
+  typedAnswerSignatures,
   type DataAccess,
   type IntentResolverRow,
   type TailoringInputs,
@@ -39,6 +40,7 @@ import {
   intentByKey,
   keyOf,
   savedAnswerFor,
+  sensitiveIntentsFor,
 } from '@autopilot/intents';
 import type { Gateway } from '@autopilot/llm-gateway';
 import { withSpan } from '@autopilot/observability';
@@ -94,6 +96,8 @@ type Loaded =
       readonly companyId: string | null;
       readonly inputs: TailoringInputs;
       readonly resolver: Map<string, IntentResolverRow>;
+      /** Fields the person answered in their own words for this application: left as they are. */
+      readonly typed: ReadonlySet<string>;
     };
 
 async function load(
@@ -115,6 +119,7 @@ async function load(
       companyId: app.companyId,
       inputs,
       resolver: await loadResolverInputs(tx, req.userId, app.profileId),
+      typed: await typedAnswerSignatures(tx, req.applicationId),
     };
   });
 }
@@ -133,7 +138,11 @@ async function run(
   const { intents, saved } = await deps.data.withUserTx(req.userId, (tx) =>
     askedOnce(tx, loaded.schema, matched, loaded.companyId),
   );
-  const fields = prepFields(loaded.schema, intents, loaded.resolver, saved);
+  // T-956: a question the person already answered for this application is not decided again, so
+  // a new preparation never asks it twice.
+  const fields = prepFields(loaded.schema, intents, loaded.resolver, saved).filter(
+    (f) => !loaded.typed.has(f.field.signature),
+  );
   const summary = await prepareAnswers(
     {
       gateway: deps.gateway,
@@ -208,7 +217,8 @@ export function prepFields(
     if (fi === undefined || row === undefined) {
       // S3 form fields get no ask-once key, so their answers are never saved as S2 text.
       const keyed = field.sensitivity !== 'S3';
-      const answer = keyed && fi?.intentKey == null ? saved.get(field.signature) : undefined;
+      const plain = keyed && fi?.intentKey == null;
+      const answer = plain ? saved.get(field.signature) : undefined;
       return {
         field: shape,
         intent: null,
@@ -216,6 +226,7 @@ export function prepFields(
         normalizedQuestion,
         ...(keyed ? { asked: askedFieldOf(schema, field) } : {}),
         ...(answer === undefined ? {} : { saved: answer }),
+        ...(plain ? { choices: sensitiveIntentsFor(field.label) } : {}),
       };
     }
     // An intent missing from the taxonomy is asked every time (fail closed).

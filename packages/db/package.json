@@ -14,7 +14,8 @@
     "test": "vitest run --passWithNoTests",
     "seed:titles": "tsx src/seed/titles/cli.ts",
     "seed:geo": "tsx src/seed/geo/cli.ts",
-    "bench": "tsx src/bench/hot-paths.ts"
+    "bench": "tsx src/bench/hot-paths.ts",
+    "bench:search": "tsx src/bench/job-search.ts"
   },
   "dependencies": {
     "@autopilot/contracts": "workspace:*",
