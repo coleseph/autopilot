@@ -565,7 +565,7 @@ Apple guideline 5.1.2(i) requires an app to say where personal data goes to thir
 - **Hot area:** `apps/mobile/src/app/onboarding`
 - **Why this model:** Specified stepper over finished screens.
 
-The resumable stepper from web, with each step opening its native screen and returning. Someone can start on the phone and finish on the web, or the other way round. The Gmail step opens Inbox; the extension step explains that submitting needs Chrome on a computer and offers to email the link. Asks for AI consent (T-924). Notification permission is asked in context, not here.
+The resumable stepper from web, with each step opening its native screen and returning. Someone can start on the phone and finish on the web, or the other way round. The Gmail step opens Inbox; the extension step explains that submitting needs Chrome on a computer and offers to email the link. Asks for AI consent (T-924). Notification permission is asked in context, not here. T-873 later puts the landing page chat in front of these screens; the split is in doc 21 section 9.
 
 **Parity rows:** Onboarding.
 
