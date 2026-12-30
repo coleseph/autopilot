@@ -30,7 +30,7 @@ const ALLOWED = new Set([
   'packages/db/src/send-pilot-runs.int.test.ts',
   'packages/db/src/__tests__/send-pilot-world.ts',
   // The privacy register's notes name the writers; it is data for the generator, not code.
-  'docs/security/register/classification.py',
+  'docs/security/register/tables/16_send_routes.py',
   // T-959 part 2: the health monitor may close a route, never open one.
   HEALTH_MIGRATION,
   HOLD_MIGRATION,

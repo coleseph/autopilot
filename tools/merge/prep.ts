@@ -4,17 +4,21 @@
  *   pnpm merge:prep            merge main, renumber migrations, refresh generated files, commit
  *   pnpm merge:prep --queue    the same, then push and add the `merge-queue` label to the PR
  *
- * Generated files that conflict are rebuilt. A conflict in any other file stops the script with the
- * tree as it was: that one needs a person or a session to decide.
+ * Generated files that conflict are rebuilt, and rows that both sides added to a list are both kept
+ * (rows.ts). Any other conflict stops the script with the tree as it was: that one needs a person or a
+ * session to decide.
  *
  * .github/workflows/merge-prep.yml runs the same thing for an approved pull request that conflicts.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { git } from './diff.ts';
 import { addLabel, fromThisRepo, openPulls } from './github.ts';
 import { Journal, planMigrations, renameTags } from './renumber.ts';
+import { keepBothRows, MARKER_SIZE, rowName } from './rows.ts';
 
 const MIGRATIONS = 'packages/db/migrations';
 export const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
@@ -23,6 +27,17 @@ export const JOURNAL = `${MIGRATIONS}/meta/_journal.json`;
 const TRACE = 'docs/plan/16_TRACEABILITY.md';
 export const LOCKFILE = 'pnpm-lock.yaml';
 const MAIN = 'origin/main';
+/** What to do about a conflict that a move on main causes, for branches from before it. */
+const HINTS: ReadonlyMap<string, string> = new Map([
+  [
+    'docs/security/register/classification.py',
+    "take main's copy and put your tables in a new file, docs/security/register/tables/<area>.py (T-861)",
+  ],
+]);
+const withHint = (path: string): string => {
+  const hint = HINTS.get(path);
+  return hint === undefined ? path : `${path} (${hint})`;
+};
 
 const isSnapshot = (p: string): boolean =>
   /^packages\/db\/migrations\/meta\/\d+_snapshot\.json$/u.test(p);
@@ -55,11 +70,60 @@ const REGISTER_GENERATORS: readonly (readonly [string, string])[] = [
 ];
 /** Outputs a generator writes unformatted; prettier runs on them after (as `pnpm gen:privacy` does). */
 const FORMAT_AFTER: readonly string[] = ['packages/core/src/privacy/register.generated.ts'];
-export const isGenerated = (p: string): boolean =>
-  p === JOURNAL || p === TRACE || p === LOCKFILE || isSnapshot(p) || REGISTER_OUTPUTS.includes(p);
 
-const run = (cmd: string, args: readonly string[], cwd = '.'): void => {
-  execFileSync(cmd, [...args], { cwd, stdio: 'inherit' });
+interface Build {
+  readonly outputs: readonly string[];
+  /** The script that writes them. A branch from before it existed is left alone. */
+  readonly script: string;
+  readonly command: readonly [string, ...string[]];
+  readonly env?: Readonly<Record<string, string>>;
+  /** The script writes it unformatted. */
+  readonly format?: true;
+}
+/**
+ * Other files built from reviewed source, each compared with its generator in CI: `gen:api:check`, the
+ * `security-docs` job, and the two infra tests themselves. They are slower to build or rarely move, so
+ * prep rebuilds them only when main and the branch both changed one (T-861).
+ */
+const BUILDS: readonly Build[] = [
+  {
+    outputs: [
+      'packages/contracts/src/openapi.json',
+      'packages/contracts/src/client/index.ts',
+      'packages/contracts/src/generated/sensitive-fields.ts',
+    ],
+    script: 'tools/api/gen.ts',
+    command: ['pnpm', 'gen:api'],
+  },
+  {
+    outputs: ['.semgrep/s3-fields.generated.yml'],
+    script: 'tools/ci/gen-s3-fields.py',
+    command: ['python3', '-B', 'tools/ci/gen-s3-fields.py'],
+  },
+  {
+    outputs: ['infra/test/__snapshots__/snapshot.test.ts.snap'],
+    script: 'infra/test/snapshot.test.ts',
+    command: ['pnpm', 'exec', 'vitest', 'run', 'infra/test/snapshot.test.ts', '-u'],
+  },
+  {
+    outputs: ['infra/test/fixtures/auto-lane-flat.json'],
+    script: 'infra/test/auto-lane-split.test.ts',
+    command: ['pnpm', 'exec', 'vitest', 'run', 'infra/test/auto-lane-split.test.ts'],
+    env: { UPDATE_AUTO_LANE_FIXTURE: '1' },
+    format: true,
+  },
+];
+
+export const isGenerated = (p: string): boolean =>
+  p === JOURNAL ||
+  p === TRACE ||
+  p === LOCKFILE ||
+  isSnapshot(p) ||
+  REGISTER_OUTPUTS.includes(p) ||
+  BUILDS.some((b) => b.outputs.includes(p));
+
+const run = (cmd: string, args: readonly string[], env: Build['env'] = {}): void => {
+  execFileSync(cmd, [...args], { stdio: 'inherit', env: { ...process.env, ...env } });
 };
 const lines = (s: string): string[] => s.split('\n').filter((l) => l !== '');
 const journalAt = (ref: string): Journal =>
@@ -80,19 +144,52 @@ function assertMainMigrationsKept(branch: string): void {
     );
 }
 
+/** The file with both sides' new rows, or undefined when its conflict is more than that. */
+function bothRows(path: string): { text: string; rows: readonly string[] } | undefined {
+  const name = rowName(path);
+  // Stages 1 to 3 of a conflicted file: the common ancestor, the branch's side and main's side.
+  const stages = lines(git(['ls-files', '--unmerged', '--', path])).length;
+  if (name === undefined || stages !== 3) return undefined;
+  const dir = mkdtempSync(join(tmpdir(), 'merge-prep-'));
+  try {
+    const [base, branch, main] = [1, 2, 3].map((n) => {
+      const file = join(dir, String(n));
+      writeFileSync(file, git(['show', `:${n}:${path}`]));
+      return file;
+    }) as [string, string, string];
+    // `git merge-file` exits with the number of conflicts, so its output is written to main's copy.
+    try {
+      git(['merge-file', '--diff3', `--marker-size=${MARKER_SIZE}`, main, base, branch]);
+    } catch {
+      // The conflicts are what keepBothRows reads.
+    }
+    return keepBothRows(readFileSync(main, 'utf8'), name);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function mergeMain(): void {
   try {
     git(['merge', '--no-ff', '--no-commit', MAIN]);
   } catch {
     const conflicts = lines(git(['diff', '--name-only', '--diff-filter=U']));
-    const manual = conflicts.filter((p) => !isGenerated(p));
+    const source = conflicts.filter((p) => !isGenerated(p));
+    const kept = new Map(source.map((p) => [p, bothRows(p)] as const));
+    const manual = source.filter((p) => kept.get(p) === undefined);
     if (conflicts.length === 0 || manual.length > 0) {
       git(['merge', '--abort']);
       throw new Error(
-        `merge main by hand and resolve these, then run this again:\n${manual.join('\n') || '(git merge failed)'}`,
+        `merge main by hand and resolve these, then run this again:\n${manual.map(withHint).join('\n') || '(git merge failed)'}`,
       );
     }
-    for (const p of conflicts) {
+    for (const [p, both] of kept) {
+      if (both === undefined) continue;
+      writeFileSync(p, both.text);
+      git(['add', '--', p]);
+      console.log(`kept the rows of both sides in ${p}: ${both.rows.join(', ')}`);
+    }
+    for (const p of conflicts.filter(isGenerated)) {
       if (git(['ls-tree', '--name-only', MAIN, '--', p]) === '') git(['rm', '-q', '-f', '--', p]);
       else git(['checkout', MAIN, '--', p]);
     }
@@ -157,11 +254,28 @@ function refreshSnapshot(): void {
     run('node', ['packages/db/scripts/refresh-snapshot.mjs']);
 }
 
-function refreshGenerated(): void {
+/** Rebuilds the outputs in BUILDS that main and the branch both changed since they parted. */
+function refreshBuilds(base: string, branch: string): void {
+  const changed = (ref: string): string[] =>
+    lines(git(['diff', '--name-only', '--no-renames', base, ref]));
+  const [ours, theirs] = [changed(branch), changed(MAIN)];
+  for (const b of BUILDS) {
+    if (!existsSync(b.script)) continue;
+    if (!b.outputs.some((p) => ours.includes(p) && theirs.includes(p))) continue;
+    const [cmd, ...args] = b.command;
+    run(cmd, args, b.env);
+    const present = b.outputs.filter((p) => existsSync(p));
+    if (b.format === true) run('pnpm', ['exec', 'prettier', '--write', ...present]);
+    git(['add', '--', ...present]);
+  }
+}
+
+function refreshGenerated(base: string, branch: string): void {
   if (git(['diff', '--cached', '--name-only', 'HEAD', '--', '*package.json', LOCKFILE]) !== '')
     run('pnpm', ['install', '--no-frozen-lockfile', '--ignore-scripts']);
   refreshSnapshot();
   refreshRegisterOutputs();
+  refreshBuilds(base, branch);
   git(['add', '--all', '--', LOCKFILE, `${MIGRATIONS}/meta`]);
 }
 
@@ -192,9 +306,16 @@ export function prep(now: number): void {
     run('git', ['fetch', '-q', '--unshallow', 'origin']);
   const start = git(['rev-parse', 'HEAD']).trim();
   assertMainMigrationsKept(start);
+  const base = git(['merge-base', MAIN, start]).trim();
   mergeMain();
-  renumber(start, now);
-  refreshGenerated();
+  try {
+    renumber(start, now);
+    refreshGenerated(base, start);
+  } catch (e) {
+    // A generator that refuses the merged source, or died: the branch goes back to where it was.
+    git(['reset', '-q', '--hard', start]);
+    throw e;
+  }
   commit('merge:prep: take main, number migrations and refresh generated files');
 }
 
