@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { laneBacklog, nextDueAt, notifyCrawlDue } from './crawl-lanes.js';
+import { laneBacklog, mostPausedHost, nextDueAt, notifyCrawlDue } from './crawl-lanes.js';
 import { claimLeasedBoards, releaseBoardLease } from './crawl-lease.js';
 import { upsertBoards } from './registry.js';
 import type { Tx } from './tx.js';
@@ -140,5 +140,29 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 lane queries (real Postgres)'
     expect(got.length).toBeGreaterThan(first);
     await sys((tx) => notifyCrawlDue(tx));
     await listener?.close();
+  });
+  it('T-950 names the host with the most paused boards, and nothing when none is paused', async () => {
+    expect(await sys((tx) => mostPausedHost(tx, T0))).toBeNull();
+    for (const slug of ['a', 'b', 'c'])
+      await tdb.pool.query(
+        `INSERT INTO company_boards (ats, slug, url, paused_until, paused_reason, pause_count)
+         VALUES ('generic', $1, 'https://careers.slow.test/jobs/' || $1, $2, 'bot_check', 1)`,
+        [slug, minutes(60)],
+      );
+    await tdb.pool.query(
+      `INSERT INTO company_boards (ats, slug, url, paused_until, paused_reason, pause_count)
+       VALUES ('generic', 'd', 'https://other.test/jobs', $1, 'robots_disallowed', 1)`,
+      [minutes(60)],
+    );
+    // A pause that has ended and a retired board do not count.
+    await tdb.pool.query(
+      `INSERT INTO company_boards (ats, slug, url, paused_until, paused_reason, pause_count)
+       VALUES ('generic', 'e', 'https://other.test/jobs/e', $1, 'bot_check', 1)`,
+      [minutes(-5)],
+    );
+    expect(await sys((tx) => mostPausedHost(tx, T0))).toEqual({
+      hostKey: 'careers.slow.test',
+      paused: 3,
+    });
   });
 });

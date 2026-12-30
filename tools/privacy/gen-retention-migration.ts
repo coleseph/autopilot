@@ -16,7 +16,7 @@ import {
 } from '../../packages/core/src/privacy/index.ts';
 
 /** Tables without row level security: the scope policy is not needed (grants alone apply). */
-export const NON_RLS = new Set(['job_raw', 'stripe_webhook_events']);
+export const NON_RLS = new Set(['job_raw', 'stripe_webhook_events', 'crawl_board_events']);
 
 function policiesFor(spec: PurgeSpec): string[] {
   const t = spec.table;

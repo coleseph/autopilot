@@ -8,6 +8,7 @@ export type AppService =
   | 'workers'
   | 'privacyWorkers'
   | 'gmailWorkers'
+  | 'crawlWorkers'
   | 'web'
   | 'admin'
   | 'employerApi'
@@ -17,6 +18,8 @@ export const API_PORT = 8080;
 export const WEB_PORT = 3000;
 export const ADMIN_PORT = 8090;
 export const WORKERS_HEALTH_PORT = 8081;
+/** The most crawl tasks autoscaling runs (T-950 D7); WORKER_MAX_SLOTS is twice this. */
+export const CRAWL_WORKERS_MAX_TASKS = 10;
 export const CLAMD_PORT = 3310;
 /** T-965 part 5: the employer API (inside the cluster only) and the employer web. */
 export const EMPLOYER_API_PORT = 8090;
@@ -239,6 +242,21 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         GMAIL_PUSH_TOPIC: gmail.pushTopic,
       };
     }
+    case 'crawlWorkers':
+      return {
+        ...common,
+        ...dbCommon(DB_LOGIN_BY_SERVICE.crawlWorkers),
+        WORKER_ROLE: 'crawl',
+        // Executor slots (T-702): twice the autoscaling maximum of ten tasks (CRAWL_WORKERS_MAX_TASKS).
+        WORKER_MAX_SLOTS: '20',
+        // The crawler's honest user agent names this origin (T-950).
+        WEB_ORIGIN: `https://${i.hosts.app}`,
+        // T-714/T-950: the shared per-host budget, IAM over TLS as the workers' cache user on
+        // `crawl:` keys. The role refuses to boot without it (never a per-task budget).
+        CRAWL_KV_URL: `rediss://${i.kv.endpoint}`,
+        CRAWL_KV_USER: i.kv.workersUser,
+        CRAWL_KV_CACHE_NAME: i.kv.cacheName,
+      };
     case 'admin':
       return {
         ...common,
@@ -379,6 +397,8 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('anthropic-api-key', 'ANTHROPIC_API_KEY'),
     field('google-oauth-client', 'GOOGLE_OAUTH_CLIENT_SECRET'),
   ],
+  // T-950: the budget's key HMAC only.
+  crawlWorkers: [field('crawl-key-secret', 'CRAWL_KV_KEY_SECRET')],
   admin: [
     field('workos-api-key', 'WORKOS_API_KEY'),
     field('admin-session-secret', 'SESSION_SECRET'),

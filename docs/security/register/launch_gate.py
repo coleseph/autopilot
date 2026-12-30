@@ -631,7 +631,7 @@ EVIDENCE = {
     "V13.2.2": [
         {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "AC3: IAM review — no wildcard actions"},
         {"kind": "test", "path": "infra/test/services.test.ts", "name": "G11: the privacy service runs as PrivacyWorkersTaskRole"},
-        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "the API and worker task roles connect, each as its own cache user alone"},
+        {"kind": "policy", "path": "infra/test/policy.test.ts", "name": "the API, worker and crawl task roles connect, each as its own cache user alone"},
     ],
     "V13.2.3": [
         {"kind": "test", "path": "packages/db/src/bootstrap.test.ts", "name": "creates the migrator login with IAM only, never a password or superuser"},
