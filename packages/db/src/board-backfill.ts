@@ -43,6 +43,12 @@ function isCorrect(b: UserBoardRow, names: BackfillNames): boolean {
   );
 }
 
+async function boardsLeft(tx: Tx, companyId: string): Promise<number> {
+  const r = await tx.execute<{ n: number }>(sql`
+    SELECT count(*)::int AS n FROM company_boards WHERE company_id = ${companyId}`);
+  return r.rows[0]?.n ?? 0;
+}
+
 async function addAdder(tx: Tx, b: UserBoardRow): Promise<void> {
   if (b.added_by_user_id === null) return;
   await tx.execute(sql`
@@ -57,7 +63,9 @@ async function addAdder(tx: Tx, b: UserBoardRow): Promise<void> {
  */
 async function correct(tx: Tx, b: UserBoardRow, names: BackfillNames): Promise<string | null> {
   const { name, normalized } = names.nameOf(b);
-  if (b.company_id !== null && b.added_by_user_id !== null && b.n_boards === 1) {
+  // Counted again here: an earlier board of this run may already have left the company.
+  const alone = b.company_id !== null && (await boardsLeft(tx, b.company_id)) === 1;
+  if (b.company_id !== null && b.added_by_user_id !== null && alone) {
     await tx.execute(sql`
       UPDATE companies SET name = ${name}, normalized_name = ${normalized}, added_by_user_id = NULL
       WHERE id = ${b.company_id}`);

@@ -7,6 +7,7 @@ ALTER TABLE "company_boards" ADD COLUMN "confirmed_via" text;--> statement-break
 ALTER TABLE "company_boards" ADD COLUMN "confirm_checked_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "company_boards" ADD COLUMN "confirm_blocked_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "company_boards" ADD CONSTRAINT "company_boards_confirmed_via_ck" CHECK ("company_boards"."confirmed_via" IS NULL OR "company_boards"."confirmed_via" IN ('import', 'domain_link', 'staff'));--> statement-breakpoint
+-- Boards found by the crawler before this change are marked 'import' on purpose: they are visible today, so they stay visible; only boards found after it stay unconfirmed until an import or staff confirms them.
 UPDATE "company_boards" SET "confirmed_via" = 'import' WHERE "discovered_via" IS DISTINCT FROM 'user';--> statement-breakpoint
 GRANT SELECT ("confirmed_via", "confirm_checked_at", "confirm_blocked_at") ON "company_boards" TO autopilot_analytics;--> statement-breakpoint
 COMMENT ON COLUMN "company_boards"."confirmed_via" IS 'class=S0 flags=';--> statement-breakpoint

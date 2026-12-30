@@ -12,9 +12,8 @@ import {
   addUserBoardRow,
   countUnconfirmedBoardsOf,
   setBoardConfirmation,
-  upsertBoards,
-  type BoardUpsert,
-} from './registry.js';
+} from './board-confirmation.js';
+import { upsertBoards, type BoardUpsert } from './registry.js';
 import { withSystemTx } from './tx.js';
 import {
   createTestDatabase,
@@ -48,6 +47,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 board confirmation', () => {
     await tdb.drop();
   });
   beforeEach(async () => {
+    await tdb.pool.query('DELETE FROM contacts');
     await tdb.pool.query('DELETE FROM jobs');
     await tdb.pool.query('DELETE FROM user_boards');
     await tdb.pool.query('DELETE FROM company_boards');
