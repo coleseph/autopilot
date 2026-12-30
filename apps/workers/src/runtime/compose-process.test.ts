@@ -80,6 +80,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'audit.export_reconcile',
       'billing.meter_report',
       'billing.reconcile',
+      'discovery.archive_jobs',
       'discovery.closed_job_sweep',
       'discovery.dedupe',
       'discovery.embed_jobs',

@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 175
     # T-833: the report names the step that failed.
     outputs:
-      failed: ${{ steps.bench.outcome == 'failure' && 'Database hot paths' || steps.api.outcome == 'failure' && 'API load baseline' || steps.processing.outcome == 'failure' && 'Processing 300,000 jobs' || steps.unchanged.outcome == 'failure' && 'Refreshing 300,000 unchanged jobs' || steps.crawl.outcome == 'failure' && 'Crawler list-first simulation, three days' || '' }}
+      failed: ${{ steps.bench.outcome == 'failure' && 'Database hot paths' || steps.api.outcome == 'failure' && 'API load baseline' || steps.processing.outcome == 'failure' && 'Processing 300,000 jobs' || steps.unchanged.outcome == 'failure' && 'Refreshing 300,000 unchanged jobs' || steps.archive.outcome == 'failure' && 'A year of turnover on 300,000 open jobs' || steps.crawl.outcome == 'failure' && 'Crawler list-first simulation, three days' || '' }}
     permissions:
       contents: read
     services:
@@ -75,6 +75,15 @@ jobs:
         env:
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
           T826_JOBS: '300000'
+      # T-827 AC 1 and 3 at full size: a year in which 8% of the open jobs change every week.
+      - name: A year of turnover on 300,000 open jobs (text stays under 1.5 times the open jobs)
+        id: archive
+        if: ${{ !cancelled() }}
+        timeout-minutes: 45
+        run: pnpm exec vitest run --project integration apps/workers/src/discovery/job-archive.int.test.ts --silent=false
+        env:
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          T827_OPEN: '300000'
       # T-821: from day 3 the simulation also checks that the detail queue stays drained while the
       # lists keep their turn. It runs when an earlier step failed too, so one breach does not hide
       # another.

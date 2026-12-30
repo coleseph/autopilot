@@ -47,6 +47,8 @@ export const DEFINER_GATES = [
   'app.crawl_demand',
   // T-821: opens matches to app_request_posting_detail, to check the caller has seen the job.
   'app.detail_request',
+  // T-827: opens users' rows that name a job to app_jobs_in_use, which answers with job ids only.
+  'app.job_archive',
 ] as const;
 
 /**
