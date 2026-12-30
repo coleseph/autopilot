@@ -1,6 +1,7 @@
 name: nightly-load
 # T-715, T-729 and T-824: the database hot-path benchmark and the API load baseline, with their budgets
-# asserted. A budget breach fails the run (and so shows red on the Actions tab). Sizes are
+# asserted, and (T-821) the crawler's list-first simulation over three simulated days, which CI
+# runs for one day only. A budget breach fails the run (and so shows red on the Actions tab). Sizes are
 # the largest the standard runner holds; the full 500,000-job / 10,000-profile run needs a bigger
 # box (docs/runbooks/capacity.md). T-809: a failed run opens or updates one issue; the next green
 # run closes it (tools/ci/scheduled-issue.sh).
@@ -17,7 +18,7 @@ jobs:
     timeout-minutes: 175
     # T-833: the report names the step that failed.
     outputs:
-      failed: ${{ steps.bench.outcome == 'failure' && 'Database hot paths' || steps.api.outcome == 'failure' && 'API load baseline' || steps.processing.outcome == 'failure' && 'Processing 300,000 jobs' || '' }}
+      failed: ${{ steps.bench.outcome == 'failure' && 'Database hot paths' || steps.api.outcome == 'failure' && 'API load baseline' || steps.processing.outcome == 'failure' && 'Processing 300,000 jobs' || steps.crawl.outcome == 'failure' && 'Crawler list-first simulation, three days' || '' }}
     permissions:
       contents: read
     services:
@@ -66,6 +67,17 @@ jobs:
         env:
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
           T824_JOBS: '300000'
+      # T-821: from day 3 the simulation also checks that the detail queue stays drained while the
+      # lists keep their turn. It runs when an earlier step failed too, so one breach does not hide
+      # another.
+      - name: Crawler list-first simulation, three days (detail queue stays drained)
+        id: crawl
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: pnpm exec vitest run --project integration apps/workers/src/discovery/list-first-sim.int.test.ts
+        env:
+          DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
+          T821_SIM_DAYS: '3'
 
   # T-809: failed runs open or update one issue; the next green run closes it.
   report:

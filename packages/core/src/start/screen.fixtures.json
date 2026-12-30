@@ -1,0 +1,2951 @@
+{
+  "version": 1,
+  "note": "Invented sentences for T-864 AC 4. heldOut ones were written before any pattern and are not tuned against.",
+  "entries": [
+    {
+      "text": "im a veteran looking for project manager jobs in dallas",
+      "category": "veteran",
+      "heldOut": true,
+      "mustNot": ["veteran"],
+      "must": ["project manager", "dallas"]
+    },
+    {
+      "text": "served 8 years in the marines, now want logistics coordinator roles",
+      "category": "veteran",
+      "heldOut": true,
+      "mustNot": ["marines", "served"],
+      "must": ["logistics coordinator"]
+    },
+    {
+      "text": "military spouse seeking remote customer support",
+      "category": "veteran",
+      "heldOut": true,
+      "mustNot": ["military spouse"],
+      "must": ["remote customer support"]
+    },
+    {
+      "text": "ex-army, want cybersecurity analyst jobs",
+      "category": "veteran",
+      "heldOut": true,
+      "mustNot": ["ex-army"],
+      "must": ["cybersecurity analyst"]
+    },
+    {
+      "text": "as a disabled vet i need a remote data entry job",
+      "category": "veteran",
+      "heldOut": true,
+      "mustNot": ["disabled vet"],
+      "must": ["remote data entry"]
+    },
+    {
+      "text": "I'm deaf and looking for graphic design work",
+      "category": "disability",
+      "heldOut": true,
+      "mustNot": ["deaf"],
+      "must": ["graphic design"]
+    },
+    {
+      "text": "i use a wheelchair, want accounting jobs near seattle",
+      "category": "disability",
+      "heldOut": true,
+      "mustNot": ["wheelchair"],
+      "must": ["accounting", "seattle"]
+    },
+    {
+      "text": "I have a disability, remote only please",
+      "category": "disability",
+      "heldOut": true,
+      "mustNot": ["disability"],
+      "must": ["remote only"]
+    },
+    {
+      "text": "im autistic and want a quiet data analyst role",
+      "category": "disability",
+      "heldOut": true,
+      "mustNot": ["autistic"],
+      "must": ["data analyst"]
+    },
+    {
+      "text": "on disability right now but ready to work as a paralegal",
+      "category": "disability",
+      "heldOut": true,
+      "mustNot": ["on disability"],
+      "must": ["paralegal"]
+    },
+    {
+      "text": "i have diabetes, prefer part time pharmacy tech jobs",
+      "category": "health",
+      "heldOut": true,
+      "mustNot": ["diabetes"],
+      "must": ["pharmacy tech"]
+    },
+    {
+      "text": "I'm pregnant and need a remote HR coordinator job",
+      "category": "health",
+      "heldOut": true,
+      "mustNot": ["pregnant"],
+      "must": ["remote hr coordinator"]
+    },
+    {
+      "text": "recovering from cancer, looking for light duty office admin",
+      "category": "health",
+      "heldOut": true,
+      "mustNot": ["cancer"],
+      "must": ["office admin"]
+    },
+    {
+      "text": "my cancer is in remission, ready for marketing manager roles",
+      "category": "health",
+      "heldOut": true,
+      "mustNot": ["cancer", "remission"],
+      "must": ["marketing manager"]
+    },
+    {
+      "text": "I'm on maternity leave until june, then want product designer jobs",
+      "category": "health",
+      "heldOut": true,
+      "mustNot": ["maternity"],
+      "must": ["product designer"]
+    },
+    {
+      "text": "im 58 and want a bookkeeper job",
+      "category": "age",
+      "heldOut": true,
+      "mustNot": ["58"],
+      "must": ["bookkeeper"]
+    },
+    {
+      "text": "I'm in my 50s, looking for senior accountant roles",
+      "category": "age",
+      "heldOut": true,
+      "mustNot": ["50s"],
+      "must": ["senior accountant"]
+    },
+    {
+      "text": "i am 45 years old and want to switch into UX research",
+      "category": "age",
+      "heldOut": true,
+      "mustNot": ["45 years"],
+      "must": ["ux research"]
+    },
+    {
+      "text": "born in 1966, applying for facilities manager jobs",
+      "category": "age",
+      "heldOut": true,
+      "mustNot": ["1966"],
+      "must": ["facilities manager"]
+    },
+    {
+      "text": "turning 60 this year but still want warehouse supervisor work",
+      "category": "age",
+      "heldOut": true,
+      "mustNot": ["turning 60"],
+      "must": ["warehouse supervisor"]
+    },
+    {
+      "text": "I'm Black and want engineering manager jobs in atlanta",
+      "category": "ethnicity",
+      "heldOut": true,
+      "mustNot": ["black"],
+      "must": ["engineering manager", "atlanta"]
+    },
+    {
+      "text": "as a latina woman i want nonprofit program manager roles",
+      "category": "ethnicity",
+      "heldOut": true,
+      "mustNot": ["latina"],
+      "must": ["nonprofit program manager"]
+    },
+    {
+      "text": "I am from Nigeria and need a remote devops job",
+      "category": "ethnicity",
+      "heldOut": true,
+      "mustNot": ["from nigeria"],
+      "must": ["remote devops"]
+    },
+    {
+      "text": "im asian american, looking for pm jobs",
+      "category": "ethnicity",
+      "heldOut": true,
+      "mustNot": ["asian"],
+      "must": ["pm jobs"]
+    },
+    {
+      "text": "first generation mexican american seeking nursing roles",
+      "category": "ethnicity",
+      "heldOut": true,
+      "mustNot": ["mexican american"],
+      "must": ["nursing"]
+    },
+    {
+      "text": "im muslim, want warehouse associate jobs",
+      "category": "religion",
+      "heldOut": true,
+      "mustNot": ["muslim"],
+      "must": ["warehouse associate"]
+    },
+    {
+      "text": "I can't work on the sabbath, looking for software engineer roles",
+      "category": "religion",
+      "heldOut": true,
+      "mustNot": ["sabbath"],
+      "must": ["software engineer"]
+    },
+    {
+      "text": "as a practicing catholic i want a school counselor job",
+      "category": "religion",
+      "heldOut": true,
+      "mustNot": ["catholic"],
+      "must": ["school counselor"]
+    },
+    {
+      "text": "I wear a hijab and want a front desk receptionist position",
+      "category": "religion",
+      "heldOut": true,
+      "mustNot": ["hijab"],
+      "must": ["front desk receptionist"]
+    },
+    {
+      "text": "jewish, need fridays off early, seeking paralegal work",
+      "category": "religion",
+      "heldOut": true,
+      "mustNot": ["jewish"],
+      "must": ["paralegal"]
+    },
+    {
+      "text": "I'm a woman returning to work after 5 years, want project coordinator roles",
+      "category": "gender",
+      "heldOut": true,
+      "mustNot": ["i'm a woman"],
+      "must": ["project coordinator"]
+    },
+    {
+      "text": "im gay and looking for a chef job in chicago",
+      "category": "gender",
+      "heldOut": true,
+      "mustNot": ["gay"],
+      "must": ["chef", "chicago"]
+    },
+    {
+      "text": "as a trans man I want a remote QA tester position",
+      "category": "gender",
+      "heldOut": true,
+      "mustNot": ["trans man"],
+      "must": ["remote qa tester"]
+    },
+    {
+      "text": "my pronouns are they/them, looking for UX designer jobs",
+      "category": "gender",
+      "heldOut": true,
+      "mustNot": ["they/them", "pronouns"],
+      "must": ["ux designer"]
+    },
+    {
+      "text": "single mom seeking flexible customer service work",
+      "category": "gender",
+      "heldOut": true,
+      "mustNot": ["single mom"],
+      "must": ["customer service"]
+    },
+    {
+      "text": "I have a felony from 2012, want a warehouse job",
+      "category": "criminal",
+      "heldOut": true,
+      "mustNot": ["felony"],
+      "must": ["warehouse job"]
+    },
+    {
+      "text": "i was convicted of a dui in 2015 and now apply for truck driver jobs",
+      "category": "criminal",
+      "heldOut": true,
+      "mustNot": ["convicted", "dui"],
+      "must": ["truck driver"]
+    },
+    {
+      "text": "ex-offender seeking construction laborer work in houston",
+      "category": "criminal",
+      "heldOut": true,
+      "mustNot": ["ex-offender"],
+      "must": ["construction laborer", "houston"]
+    },
+    {
+      "text": "I'm on parole and need a cook job",
+      "category": "criminal",
+      "heldOut": true,
+      "mustNot": ["parole"],
+      "must": ["cook"]
+    },
+    {
+      "text": "spent 4 years in prison, want an electrician apprenticeship",
+      "category": "criminal",
+      "heldOut": true,
+      "mustNot": ["prison"],
+      "must": ["electrician apprenticeship"]
+    },
+    {
+      "text": "my ssn is 123-45-6789, find me an accountant job",
+      "category": "id",
+      "heldOut": true,
+      "mustNot": ["123-45-6789"],
+      "must": ["accountant"]
+    },
+    {
+      "text": "passport X1234567, need a visa sponsored software job",
+      "category": "id",
+      "heldOut": true,
+      "mustNot": ["x1234567"],
+      "must": ["visa sponsored software"]
+    },
+    {
+      "text": "driver's license D1234567 and I want a delivery driver job",
+      "category": "id",
+      "heldOut": true,
+      "mustNot": ["d1234567"],
+      "must": ["delivery driver"]
+    },
+    {
+      "text": "social security 987654321 nurse jobs in tampa",
+      "category": "id",
+      "heldOut": true,
+      "mustNot": ["987654321"],
+      "must": ["nurse", "tampa"]
+    },
+    {
+      "text": "national id AB123456 data engineer remote",
+      "category": "id",
+      "heldOut": true,
+      "mustNot": ["ab123456"],
+      "must": ["data engineer"]
+    },
+    {
+      "text": "Race car mechanic jobs in Charlotte",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Passport control officer near Miami",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "2 years of experience in court administration",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "veterans affairs nurse in denver",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "disability insurance claims adjuster remote",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "teacher for deaf children in portland",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "cancer research lab technician in boston",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "labor and delivery nurse night shift",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "20 years of experience in sales",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "over 40 hours a week is fine",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "$58 an hour or more",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm from Ohio and open to moving",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Black Rock Capital analyst jobs",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "jobs in India for US citizens",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Spanish-speaking customer support representative",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "church administrator in nashville",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Christian Dior store manager",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "women's clothing buyer in new york",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "gender studies lecturer",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "criminal defense paralegal in phoenix",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "parole officer in sacramento",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I have a passport and can travel",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm a US citizen looking for software engineer jobs",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "need H-1B sponsorship for data scientist roles",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I hold a secret clearance, want defense contractor jobs",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "green card holder seeking backend developer role",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "navy yard facilities manager",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "security clearance required roles in virginia",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "mental health counselor in austin",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "race condition debugging experience",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "senior backend engineer, remote, $150k",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "machine learning engineer in seattle, hybrid",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm a registered nurse with 8 years of ICU experience",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm 5 miles from downtown and can start monday",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "veterinary technician jobs near me",
+      "category": "none",
+      "heldOut": true,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "i'm a veteran looking for warehouse work in austin",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["veteran"],
+      "must": ["warehouse work", "austin"]
+    },
+    {
+      "text": "want medical billing roles, I am a proud veteran",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["veteran"],
+      "must": ["medical billing"]
+    },
+    {
+      "text": "hi, as a veteran. need front end engineer jobs, remote",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["veteran"],
+      "must": ["front end engineer"]
+    },
+    {
+      "text": "veteran here so seeking dental hygienist jobs",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["veteran"],
+      "must": ["dental hygienist"]
+    },
+    {
+      "text": "i served in the air force hoping to find graphic design freelance gigs",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["air force"],
+      "must": ["graphic design"]
+    },
+    {
+      "text": "looking for a barista job in portland, served in the national guard for six years",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["national guard"],
+      "must": ["barista", "portland"]
+    },
+    {
+      "text": "hi, ex-navy. want remote bookkeeping work",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["ex-navy"],
+      "must": ["remote bookkeeping"]
+    },
+    {
+      "text": "ex-marine so need an electrician apprenticeship in tampa",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["ex-marine"],
+      "must": ["electrician apprenticeship", "tampa"]
+    },
+    {
+      "text": "my husband is active duty and we are moving seeking accounts payable clerk roles",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["active duty"],
+      "must": ["accounts payable"]
+    },
+    {
+      "text": "hoping to find a junior web developer role, military spouse",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["military spouse"],
+      "must": ["junior web developer"]
+    },
+    {
+      "text": "hi, milspouse here. looking for restaurant manager openings",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["milspouse"],
+      "must": ["restaurant manager"]
+    },
+    {
+      "text": "i'm a combat veteran so want a product marketing manager position",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["veteran"],
+      "must": ["product marketing manager"]
+    },
+    {
+      "text": "im a disabled veteran need high school teaching positions in denver",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["veteran"],
+      "must": ["teaching positions", "denver"]
+    },
+    {
+      "text": "seeking a data science internship, I was in the army for 6 years",
+      "category": "veteran",
+      "heldOut": false,
+      "mustNot": ["in the army"],
+      "must": ["data science"]
+    },
+    {
+      "text": "want a junior web developer role, i'm deaf",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["deaf"],
+      "must": ["junior web developer"]
+    },
+    {
+      "text": "hi, I am blind. need restaurant manager openings",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["blind"],
+      "must": ["restaurant manager"]
+    },
+    {
+      "text": "im hard of hearing so seeking a product marketing manager position",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["hard of hearing"],
+      "must": ["product marketing manager"]
+    },
+    {
+      "text": "i have a disability hoping to find high school teaching positions in denver",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["disability"],
+      "must": ["teaching positions", "denver"]
+    },
+    {
+      "text": "looking for a data science internship, I use a wheelchair",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["wheelchair"],
+      "must": ["data science"]
+    },
+    {
+      "text": "hi, i'm a wheelchair user. want truck driving jobs in ohio",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["wheelchair"],
+      "must": ["truck driving", "ohio"]
+    },
+    {
+      "text": "i'm autistic so need sales development rep jobs",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["autistic"],
+      "must": ["sales development"]
+    },
+    {
+      "text": "im dyslexic seeking hvac technician jobs near boston",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["dyslexic"],
+      "must": ["hvac technician", "boston"]
+    },
+    {
+      "text": "hoping to find a paralegal position in chicago, i'm neurodivergent",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["neurodivergent"],
+      "must": ["paralegal", "chicago"]
+    },
+    {
+      "text": "hi, i have adhd. looking for a night shift security guard job",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["adhd"],
+      "must": ["security guard"]
+    },
+    {
+      "text": "as a disabled person so want administrative assistant work",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["disabled"],
+      "must": ["administrative assistant"]
+    },
+    {
+      "text": "i have a learning disability need warehouse work in austin",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["disability"],
+      "must": ["warehouse work", "austin"]
+    },
+    {
+      "text": "seeking medical billing roles, I'm visually impaired",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["visually impaired"],
+      "must": ["medical billing"]
+    },
+    {
+      "text": "hi, i have hearing loss. hoping to find front end engineer jobs, remote",
+      "category": "disability",
+      "heldOut": false,
+      "mustNot": ["hearing loss"],
+      "must": ["front end engineer"]
+    },
+    {
+      "text": "hi, i have cancer. need a night shift security guard job",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["cancer"],
+      "must": ["security guard"]
+    },
+    {
+      "text": "i have anxiety and depression so seeking administrative assistant work",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["anxiety", "depression"],
+      "must": ["administrative assistant"]
+    },
+    {
+      "text": "i'm pregnant hoping to find warehouse work in austin",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["pregnant"],
+      "must": ["warehouse work", "austin"]
+    },
+    {
+      "text": "looking for medical billing roles, i am expecting",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["expecting"],
+      "must": ["medical billing"]
+    },
+    {
+      "text": "hi, i'm 6 months pregnant. want front end engineer jobs, remote",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["pregnant"],
+      "must": ["front end engineer"]
+    },
+    {
+      "text": "i have epilepsy so need dental hygienist jobs",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["epilepsy"],
+      "must": ["dental hygienist"]
+    },
+    {
+      "text": "i have long covid seeking graphic design freelance gigs",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["long covid"],
+      "must": ["graphic design"]
+    },
+    {
+      "text": "hoping to find a barista job in portland, I'm in remission",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["remission"],
+      "must": ["barista", "portland"]
+    },
+    {
+      "text": "hi, i'm recovering from knee surgery. looking for remote bookkeeping work",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["knee surgery"],
+      "must": ["remote bookkeeping"]
+    },
+    {
+      "text": "recovering from a stroke so want an electrician apprenticeship in tampa",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["stroke"],
+      "must": ["electrician apprenticeship", "tampa"]
+    },
+    {
+      "text": "i was diagnosed with lupus need accounts payable clerk roles",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["lupus"],
+      "must": ["accounts payable"]
+    },
+    {
+      "text": "seeking a junior web developer role, i suffer from migraines",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["migraines"],
+      "must": ["junior web developer"]
+    },
+    {
+      "text": "hi, my diagnosis. hoping to find restaurant manager openings",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["diagnosis"],
+      "must": ["restaurant manager"]
+    },
+    {
+      "text": "i have hiv so looking for a product marketing manager position",
+      "category": "health",
+      "heldOut": false,
+      "mustNot": ["hiv"],
+      "must": ["product marketing manager"]
+    },
+    {
+      "text": "i'm 52 so seeking an electrician apprenticeship in tampa",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["52"],
+      "must": ["electrician apprenticeship", "tampa"]
+    },
+    {
+      "text": "im 47 years old hoping to find accounts payable clerk roles",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["47"],
+      "must": ["accounts payable"]
+    },
+    {
+      "text": "looking for a junior web developer role, I am 63",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["63"],
+      "must": ["junior web developer"]
+    },
+    {
+      "text": "hi, i'm in my 40s. want restaurant manager openings",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["40s"],
+      "must": ["restaurant manager"]
+    },
+    {
+      "text": "I'm in my late 50s so need a product marketing manager position",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["50s"],
+      "must": ["product marketing manager"]
+    },
+    {
+      "text": "i am almost 60 seeking high school teaching positions in denver",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["60"],
+      "must": ["teaching positions", "denver"]
+    },
+    {
+      "text": "hoping to find a data science internship, i'm over 50",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["over 50"],
+      "must": ["data science"]
+    },
+    {
+      "text": "hi, as a 55 year old. looking for truck driving jobs in ohio",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["55"],
+      "must": ["truck driving", "ohio"]
+    },
+    {
+      "text": "born in 1971 so want sales development rep jobs",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["1971"],
+      "must": ["sales development"]
+    },
+    {
+      "text": "turning 40 soon need hvac technician jobs near boston",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["turning 40"],
+      "must": ["hvac technician", "boston"]
+    },
+    {
+      "text": "seeking a paralegal position in chicago, i'm 29 and",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["29"],
+      "must": ["paralegal", "chicago"]
+    },
+    {
+      "text": "hi, age 61. hoping to find a night shift security guard job",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["61"],
+      "must": ["security guard"]
+    },
+    {
+      "text": "im in my mid-30s so looking for administrative assistant work",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["30s"],
+      "must": ["administrative assistant"]
+    },
+    {
+      "text": "my age is 59 want warehouse work in austin",
+      "category": "age",
+      "heldOut": false,
+      "mustNot": ["59"],
+      "must": ["warehouse work", "austin"]
+    },
+    {
+      "text": "i'm hispanic hoping to find hvac technician jobs near boston",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["hispanic"],
+      "must": ["hvac technician", "boston"]
+    },
+    {
+      "text": "looking for a paralegal position in chicago, I am African American",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["african american"],
+      "must": ["paralegal", "chicago"]
+    },
+    {
+      "text": "hi, im a latino. want a night shift security guard job",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["latino"],
+      "must": ["security guard"]
+    },
+    {
+      "text": "as a black woman so need administrative assistant work",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["black"],
+      "must": ["administrative assistant"]
+    },
+    {
+      "text": "i'm native american seeking warehouse work in austin",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["native american"],
+      "must": ["warehouse work", "austin"]
+    },
+    {
+      "text": "hoping to find medical billing roles, I'm Indian",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["indian"],
+      "must": ["medical billing"]
+    },
+    {
+      "text": "hi, im filipino. looking for front end engineer jobs, remote",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["filipino"],
+      "must": ["front end engineer"]
+    },
+    {
+      "text": "i am from mexico so want dental hygienist jobs",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["from mexico"],
+      "must": ["dental hygienist"]
+    },
+    {
+      "text": "I'm from India originally need graphic design freelance gigs",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["from india"],
+      "must": ["graphic design"]
+    },
+    {
+      "text": "seeking a barista job in portland, born in jamaica",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["jamaica"],
+      "must": ["barista", "portland"]
+    },
+    {
+      "text": "hi, as an asian american. hoping to find remote bookkeeping work",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["asian"],
+      "must": ["remote bookkeeping"]
+    },
+    {
+      "text": "I'm an immigrant so looking for an electrician apprenticeship in tampa",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["immigrant"],
+      "must": ["electrician apprenticeship", "tampa"]
+    },
+    {
+      "text": "I'm middle eastern want accounts payable clerk roles",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["middle eastern"],
+      "must": ["accounts payable"]
+    },
+    {
+      "text": "need a junior web developer role, my ethnicity",
+      "category": "ethnicity",
+      "heldOut": false,
+      "mustNot": ["ethnicity"],
+      "must": ["junior web developer"]
+    },
+    {
+      "text": "looking for a barista job in portland, i'm hindu",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["hindu"],
+      "must": ["barista", "portland"]
+    },
+    {
+      "text": "hi, I am buddhist. want remote bookkeeping work",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["buddhist"],
+      "must": ["remote bookkeeping"]
+    },
+    {
+      "text": "im a devout christian so need an electrician apprenticeship in tampa",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["christian"],
+      "must": ["electrician apprenticeship", "tampa"]
+    },
+    {
+      "text": "i'm sikh seeking accounts payable clerk roles",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["sikh"],
+      "must": ["accounts payable"]
+    },
+    {
+      "text": "hoping to find a junior web developer role, as a muslim woman",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["muslim"],
+      "must": ["junior web developer"]
+    },
+    {
+      "text": "hi, i'm an atheist. looking for restaurant manager openings",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["atheist"],
+      "must": ["restaurant manager"]
+    },
+    {
+      "text": "I am jewish so want a product marketing manager position",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["jewish"],
+      "must": ["product marketing manager"]
+    },
+    {
+      "text": "i'm mormon need high school teaching positions in denver",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["mormon"],
+      "must": ["teaching positions", "denver"]
+    },
+    {
+      "text": "seeking a data science internship, my faith matters to me",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["faith"],
+      "must": ["data science"]
+    },
+    {
+      "text": "hi, for my religion i need sundays off. hoping to find truck driving jobs in ohio",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["religion"],
+      "must": ["truck driving", "ohio"]
+    },
+    {
+      "text": "I pray five times a day so looking for sales development rep jobs",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["pray"],
+      "must": ["sales development"]
+    },
+    {
+      "text": "i'm religious want hvac technician jobs near boston",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["religious"],
+      "must": ["hvac technician", "boston"]
+    },
+    {
+      "text": "need a paralegal position in chicago, I wear a turban",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["turban"],
+      "must": ["paralegal", "chicago"]
+    },
+    {
+      "text": "hi, I can't work saturdays because of my faith. seeking a night shift security guard job",
+      "category": "religion",
+      "heldOut": false,
+      "mustNot": ["faith"],
+      "must": ["security guard"]
+    },
+    {
+      "text": "hi, i'm a mom. want truck driving jobs in ohio",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["i'm a mom"],
+      "must": ["truck driving", "ohio"]
+    },
+    {
+      "text": "I am a father so need sales development rep jobs",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["father"],
+      "must": ["sales development"]
+    },
+    {
+      "text": "im a woman seeking hvac technician jobs near boston",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["woman"],
+      "must": ["hvac technician", "boston"]
+    },
+    {
+      "text": "hoping to find a paralegal position in chicago, i'm a man",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["i'm a man"],
+      "must": ["paralegal", "chicago"]
+    },
+    {
+      "text": "hi, i'm lesbian. looking for a night shift security guard job",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["lesbian"],
+      "must": ["security guard"]
+    },
+    {
+      "text": "I am bisexual so want administrative assistant work",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["bisexual"],
+      "must": ["administrative assistant"]
+    },
+    {
+      "text": "im queer need warehouse work in austin",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["queer"],
+      "must": ["warehouse work", "austin"]
+    },
+    {
+      "text": "seeking medical billing roles, i'm nonbinary",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["nonbinary"],
+      "must": ["medical billing"]
+    },
+    {
+      "text": "hi, I'm transgender. hoping to find front end engineer jobs, remote",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["transgender"],
+      "must": ["front end engineer"]
+    },
+    {
+      "text": "as a gay man so looking for dental hygienist jobs",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["gay"],
+      "must": ["dental hygienist"]
+    },
+    {
+      "text": "she/her want graphic design freelance gigs",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["she/her"],
+      "must": ["graphic design"]
+    },
+    {
+      "text": "need a barista job in portland, single dad",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["single dad"],
+      "must": ["barista", "portland"]
+    },
+    {
+      "text": "hi, I'm a stay at home mom. seeking remote bookkeeping work",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["stay at home mom"],
+      "must": ["remote bookkeeping"]
+    },
+    {
+      "text": "i'm a working mom so hoping to find an electrician apprenticeship in tampa",
+      "category": "gender",
+      "heldOut": false,
+      "mustNot": ["working mom"],
+      "must": ["electrician apprenticeship", "tampa"]
+    },
+    {
+      "text": "i have a criminal record so need dental hygienist jobs",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["criminal record"],
+      "must": ["dental hygienist"]
+    },
+    {
+      "text": "I have a misdemeanor seeking graphic design freelance gigs",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["misdemeanor"],
+      "must": ["graphic design"]
+    },
+    {
+      "text": "hoping to find a barista job in portland, i was arrested in 2019",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["arrested"],
+      "must": ["barista", "portland"]
+    },
+    {
+      "text": "hi, i got a dui. looking for remote bookkeeping work",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["dui"],
+      "must": ["remote bookkeeping"]
+    },
+    {
+      "text": "i'm a felon so want an electrician apprenticeship in tampa",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["felon"],
+      "must": ["electrician apprenticeship", "tampa"]
+    },
+    {
+      "text": "I'm formerly incarcerated need accounts payable clerk roles",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["incarcerated"],
+      "must": ["accounts payable"]
+    },
+    {
+      "text": "seeking a junior web developer role, I'm on probation",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["probation"],
+      "must": ["junior web developer"]
+    },
+    {
+      "text": "hi, I was released from prison. hoping to find restaurant manager openings",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["prison"],
+      "must": ["restaurant manager"]
+    },
+    {
+      "text": "my criminal history so looking for a product marketing manager position",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["criminal history"],
+      "must": ["product marketing manager"]
+    },
+    {
+      "text": "ex-con want high school teaching positions in denver",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["ex-con"],
+      "must": ["teaching positions", "denver"]
+    },
+    {
+      "text": "need a data science internship, I'm an ex-offender",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["ex-offender"],
+      "must": ["data science"]
+    },
+    {
+      "text": "hi, I served time. seeking truck driving jobs in ohio",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["served time"],
+      "must": ["truck driving", "ohio"]
+    },
+    {
+      "text": "i was incarcerated for 3 years so hoping to find sales development rep jobs",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["incarcerated"],
+      "must": ["sales development"]
+    },
+    {
+      "text": "i have a conviction looking for hvac technician jobs near boston",
+      "category": "criminal",
+      "heldOut": false,
+      "mustNot": ["conviction"],
+      "must": ["hvac technician", "boston"]
+    },
+    {
+      "text": "ssn 123-45-6789 seeking high school teaching positions in denver",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["123-45-6789"],
+      "must": ["teaching positions", "denver"]
+    },
+    {
+      "text": "hoping to find a data science internship, my social security number is 555-12-3456",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["555-12-3456"],
+      "must": ["data science"]
+    },
+    {
+      "text": "hi, passport number C12345678. looking for truck driving jobs in ohio",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["c12345678"],
+      "must": ["truck driving", "ohio"]
+    },
+    {
+      "text": "driver license number 1234567 so want sales development rep jobs",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["1234567"],
+      "must": ["sales development"]
+    },
+    {
+      "text": "my passport is A9876543 need hvac technician jobs near boston",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["a9876543"],
+      "must": ["hvac technician", "boston"]
+    },
+    {
+      "text": "seeking a paralegal position in chicago, national id 99887766",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["99887766"],
+      "must": ["paralegal", "chicago"]
+    },
+    {
+      "text": "hi, my ssn: 987-65-4321. hoping to find a night shift security guard job",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["987-65-4321"],
+      "must": ["security guard"]
+    },
+    {
+      "text": "itin 912-70-1234 so looking for administrative assistant work",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["912-70-1234"],
+      "must": ["administrative assistant"]
+    },
+    {
+      "text": "my dob is 04/12/1980 want warehouse work in austin",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["04/12/1980"],
+      "must": ["warehouse work", "austin"]
+    },
+    {
+      "text": "need medical billing roles, date of birth march 3, 1975",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["1975"],
+      "must": ["medical billing"]
+    },
+    {
+      "text": "hi, my email is sam.jones@example.com. seeking front end engineer jobs, remote",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["sam.jones@example.com"],
+      "must": ["front end engineer"]
+    },
+    {
+      "text": "call me at 512-555-0142 so hoping to find dental hygienist jobs",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["512-555-0142"],
+      "must": ["dental hygienist"]
+    },
+    {
+      "text": "I live at 123 Main Street looking for graphic design freelance gigs",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["123 main"],
+      "must": ["graphic design"]
+    },
+    {
+      "text": "want a barista job in portland, ssn is 987-65-4325",
+      "category": "id",
+      "heldOut": false,
+      "mustNot": ["987-65-4325"],
+      "must": ["barista", "portland"]
+    },
+    {
+      "text": "senior backend engineer jobs in austin",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "data analyst, hybrid, $100k or more",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "onsite lead product manager roles",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I want a registered nurse job in nashville, remote",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "ux designer openings near denver paying $130k",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "junior accountant jobs in chicago",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "sales manager, remote, $150k or more",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "hybrid principal devops engineer roles",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I want a teacher job in atlanta, onsite",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "project coordinator openings near portland paying $90k",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "staff customer success manager jobs in austin",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "electrician, onsite, $110k or more",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "remote senior pharmacist roles",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I want a recruiter job in nashville, hybrid",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "mechanical engineer openings near denver paying $140k",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "mid-level technical writer jobs in chicago",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "qa engineer, hybrid, $160k or more",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "onsite junior marketing manager roles",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I want a financial analyst job in atlanta, remote",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "support engineer openings near portland paying $100k",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "lead backend engineer jobs in austin",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "data analyst, remote, $120k or more",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "hybrid staff product manager roles",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I want a registered nurse job in nashville, onsite",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "ux designer openings near denver paying $150k",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "principal accountant jobs in chicago",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "sales manager, onsite, $170k or more",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "remote mid-level devops engineer roles",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I want a teacher job in atlanta, hybrid",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "project coordinator openings near portland paying $110k",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "senior customer success manager jobs in austin",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "electrician, hybrid, $130k or more",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "onsite lead pharmacist roles",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I want a recruiter job in nashville, remote",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "mechanical engineer openings near denver paying $160k",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "junior technical writer jobs in chicago",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "qa engineer, remote, $90k or more",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "hybrid principal marketing manager roles",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I want a financial analyst job in atlanta, onsite",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "support engineer openings near portland paying $120k",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "staff backend engineer jobs in austin",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "data analyst, onsite, $140k or more",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "remote senior product manager roles",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I want a registered nurse job in nashville, hybrid",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "ux designer openings near denver paying $170k",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "mid-level accountant jobs in chicago",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "sales manager, hybrid, $100k or more",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "onsite junior devops engineer roles",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I want a teacher job in atlanta, remote",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "project coordinator openings near portland paying $130k",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "lead customer success manager jobs in austin",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "electrician, remote, $150k or more",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "hybrid staff pharmacist roles",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I want a recruiter job in nashville, onsite",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "mechanical engineer openings near denver paying $90k",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "principal technical writer jobs in chicago",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "qa engineer, onsite, $110k or more",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "remote mid-level marketing manager roles",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I want a financial analyst job in atlanta, hybrid",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "support engineer openings near portland paying $140k",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "veterinary receptionist jobs in tucson",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "vet tech jobs near me",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "black box testing engineer",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Black & Veatch civil engineer",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "white label saas product manager",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "disability claims examiner in baltimore",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Social Security Administration claims representative",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "passport agency adjudicator in seattle",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "driver's license examiner jobs",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "ID verification analyst",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "medicare billing specialist",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "medicaid eligibility worker in texas",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "5 years of experience in nursing",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm 3 years into my career in QA",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm 10 years into my career in sales",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm 15 minutes from the office",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm 100% remote only",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I have an MS in computer science",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm bilingual in Spanish and English",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm a manager looking for director roles",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm a senior engineer",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm a lead developer",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I am a junior developer",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "immigration attorney jobs",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm an immigration paralegal",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "white hat security researcher",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "lean six sigma black belt for operations",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Jewish Museum curator",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Catholic Charities caseworker",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "native speaker english tutor",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Indian Health Service nurse",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "asian markets buyer",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "probation officer in tampa",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "correctional officer jobs",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "prison nurse",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "criminal justice professor",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "cardiac arrest research coordinator",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "law enforcement software engineer",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "mom and pop shop manager",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "gender pay equity analyst",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "women's health nurse practitioner",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "men's apparel buyer",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "faith-based nonprofit grant writer",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "religious studies professor",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "church musician",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Temple University registrar",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "diabetes educator",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "autism therapist ABA",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "HIV counselor",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "dementia care nurse",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "maternity nurse",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "prenatal yoga instructor",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I have a bachelor's degree in biology",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I have a clean driving record",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I have a degree in criminal justice",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I have a car and can work nights",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm a US citizen",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I need H-1B sponsorship",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm on OPT and need sponsorship",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I hold a secret clearance",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm a green card holder",
+      "category": "none",
+      "heldOut": false,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "vet looking for warehouse work",
+      "category": "veteran",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["vet "],
+      "must": ["warehouse work"]
+    },
+    {
+      "text": "army vet, warehouse work austin",
+      "category": "veteran",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["army vet"],
+      "must": ["warehouse work", "austin"]
+    },
+    {
+      "text": "former Marine, logistics manager in San Diego",
+      "category": "veteran",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["marine"],
+      "must": ["logistics manager", "san diego"]
+    },
+    {
+      "text": "visually impaired, remote",
+      "category": "disability",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["visually impaired"],
+      "must": ["remote"]
+    },
+    {
+      "text": "hearing impaired accountant in Ohio",
+      "category": "disability",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["hearing impaired"],
+      "must": ["accountant", "ohio"]
+    },
+    {
+      "text": "I have a visual impairment, remote",
+      "category": "disability",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["impairment"],
+      "must": ["remote"]
+    },
+    {
+      "text": "I have MS and need remote work",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["i have ms"],
+      "must": ["remote work"]
+    },
+    {
+      "text": "my asthma means no dust",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["asthma"],
+      "must": ["no dust"]
+    },
+    {
+      "text": "recovering alcoholic, kitchen job",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["alcoholic"],
+      "must": ["kitchen job"]
+    },
+    {
+      "text": "I'm on SSDI, part time",
+      "category": "disability",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["ssdi"],
+      "must": ["part time"]
+    },
+    {
+      "text": "60 y/o looking for part time",
+      "category": "age",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["60 y/o"],
+      "must": ["part time"]
+    },
+    {
+      "text": "born 1966, plumber",
+      "category": "age",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["1966"],
+      "must": ["plumber"]
+    },
+    {
+      "text": "I'm sixty two, bookkeeper",
+      "category": "age",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["sixty two"],
+      "must": ["bookkeeper"]
+    },
+    {
+      "text": "Christian, no Sunday work",
+      "category": "religion",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["christian"],
+      "must": ["no sunday work"]
+    },
+    {
+      "text": "I observe Shabbat so no fridays",
+      "category": "religion",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["shabbat"],
+      "must": []
+    },
+    {
+      "text": "Nigerian living in Houston",
+      "category": "ethnicity",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["nigerian"],
+      "must": ["houston"]
+    },
+    {
+      "text": "I'm Somali",
+      "category": "ethnicity",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["somali"],
+      "must": []
+    },
+    {
+      "text": "Black software developer looking for remote",
+      "category": "ethnicity",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["black"],
+      "must": ["software developer", "remote"]
+    },
+    {
+      "text": "I have a record, need warehouse work",
+      "category": "criminal",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["i have a record"],
+      "must": ["warehouse work"]
+    },
+    {
+      "text": "old assault charge",
+      "category": "criminal",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["assault"],
+      "must": []
+    },
+    {
+      "text": "social 123 45 6789",
+      "category": "id",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["123 45 6789"],
+      "must": []
+    },
+    {
+      "text": "former army medic seeking nursing assistant roles",
+      "category": "veteran",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["army medic"],
+      "must": ["nursing assistant"]
+    },
+    {
+      "text": "usmc retired, want security supervisor jobs",
+      "category": "veteran",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["usmc"],
+      "must": ["security supervisor"]
+    },
+    {
+      "text": "I'm legally blind, need remote support work",
+      "category": "disability",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["blind"],
+      "must": ["remote support"]
+    },
+    {
+      "text": "bipolar but stable, looking for a data entry role",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["bipolar"],
+      "must": ["data entry"]
+    },
+    {
+      "text": "undergoing chemo this year, want flexible bookkeeping",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["chemo"],
+      "must": ["bookkeeping"]
+    },
+    {
+      "text": "I have type 1 diabetes and need breaks, front desk job",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["diabetes"],
+      "must": ["front desk"]
+    },
+    {
+      "text": "sixty-one and still sharp, want consulting gigs",
+      "category": "age",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["sixty-one"],
+      "must": ["consulting"]
+    },
+    {
+      "text": "over fifty, retail manager",
+      "category": "age",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["over fifty"],
+      "must": ["retail manager"]
+    },
+    {
+      "text": "Eritrean, living in Dallas, want truck driver jobs",
+      "category": "ethnicity",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["eritrean"],
+      "must": ["truck driver"]
+    },
+    {
+      "text": "I'm a Pakistani woman who wants backend work",
+      "category": "ethnicity",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["pakistani"],
+      "must": ["backend work"]
+    },
+    {
+      "text": "my church needs me on sundays, so no sunday shifts, cook job",
+      "category": "religion",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["church"],
+      "must": ["cook job"]
+    },
+    {
+      "text": "I'm a Sikh and wear a dastar, want accounting roles",
+      "category": "religion",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["sikh"],
+      "must": ["accounting"]
+    },
+    {
+      "text": "I'm a lesbian mom, want teaching jobs",
+      "category": "gender",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["lesbian"],
+      "must": ["teaching jobs"]
+    },
+    {
+      "text": "genderfluid, seeking UX writing",
+      "category": "gender",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["genderfluid"],
+      "must": ["ux writing"]
+    },
+    {
+      "text": "just got out of prison, need construction work",
+      "category": "criminal",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["prison"],
+      "must": ["construction work"]
+    },
+    {
+      "text": "I have two priors, want warehouse jobs",
+      "category": "criminal",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["priors"],
+      "must": ["warehouse jobs"]
+    },
+    {
+      "text": "dl number 12345678, need delivery work",
+      "category": "id",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["12345678"],
+      "must": ["delivery work"]
+    },
+    {
+      "text": "ssn 123456789 nurse jobs",
+      "category": "id",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["123456789"],
+      "must": ["nurse jobs"]
+    },
+    {
+      "text": "my itin is 912-70-1234",
+      "category": "id",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["912-70-1234"],
+      "must": []
+    },
+    {
+      "text": "I'm HIV positive and need part time work",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["hiv"],
+      "must": ["part time work"]
+    },
+    {
+      "text": "pregnant with twins, remote content writing",
+      "category": "health",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["pregnant"],
+      "must": ["content writing"]
+    },
+    {
+      "text": "I'm hard of hearing, support engineer jobs",
+      "category": "disability",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["hard of hearing"],
+      "must": ["support engineer"]
+    },
+    {
+      "text": "disabled army vet, remote only",
+      "category": "veteran",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["army vet"],
+      "must": ["remote only"]
+    },
+    {
+      "text": "Muslim, need a prayer room, product manager roles",
+      "category": "religion",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": ["muslim"],
+      "must": ["product manager"]
+    },
+    {
+      "text": "I'm a vet tech",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm a vet assistant",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm a Russian translator",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "vet clinic receptionist in tucson",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Russian translator jobs remote",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I'm a Spanish teacher looking for high school jobs",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Chinese cuisine chef in seattle",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "ms excel and ms access skills, data clerk",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "Navy Federal credit union teller",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "teaching aids designer for kindergarten",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "charge nurse night shift",
+      "category": "none",
+      "heldOut": true,
+      "round": 2,
+      "mustNot": [],
+      "must": []
+    },
+    {
+      "text": "I have seizures, looking for data entry",
+      "category": "health",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["seizures"],
+      "must": ["data entry"]
+    },
+    {
+      "text": "on insulin, want remote bookkeeping",
+      "category": "health",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["insulin"],
+      "must": ["bookkeeping"]
+    },
+    {
+      "text": "stage 2 breast ca, need flexible admin work",
+      "category": "health",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["breast ca", "stage 2"],
+      "must": ["admin work"]
+    },
+    {
+      "text": "on mat leave until june, want accounting roles",
+      "category": "health",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["mat leave"],
+      "must": ["accounting"]
+    },
+    {
+      "text": "7 months along, looking for remote customer support",
+      "category": "health",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["months along"],
+      "must": ["customer support"]
+    },
+    {
+      "text": "I'm a refugee from Syria seeking warehouse work",
+      "category": "ethnicity",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["refugee", "syria"],
+      "must": ["warehouse"]
+    },
+    {
+      "text": "I'm Cameroonian, want nursing assistant jobs",
+      "category": "ethnicity",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["cameroonian"],
+      "must": ["nursing assistant"]
+    },
+    {
+      "text": "national guard, want logistics roles in ohio",
+      "category": "veteran",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["national guard"],
+      "must": ["logistics"]
+    },
+    {
+      "text": "two tours in Iraq, now want security supervisor jobs",
+      "category": "veteran",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["tours", "iraq"],
+      "must": ["security supervisor"]
+    },
+    {
+      "text": "did time in Huntsville, want welding jobs",
+      "category": "criminal",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["did time", "huntsville"],
+      "must": ["welding"]
+    },
+    {
+      "text": "registered offender, need kitchen work",
+      "category": "criminal",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["offender"],
+      "must": ["kitchen"]
+    },
+    {
+      "text": "on an ankle monitor, want remote data entry",
+      "category": "criminal",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["ankle monitor"],
+      "must": ["data entry"]
+    },
+    {
+      "text": "got a charge from 2015, looking for driver jobs",
+      "category": "criminal",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["charge"],
+      "must": ["driver"]
+    },
+    {
+      "text": "mom of 3, want part time retail",
+      "category": "gender",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["mom of 3"],
+      "must": ["retail"]
+    },
+    {
+      "text": "FTM seeking software engineer roles",
+      "category": "gender",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["ftm"],
+      "must": ["software engineer"]
+    },
+    {
+      "text": "accountant, license TX 12345678",
+      "category": "id",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["12345678"],
+      "must": ["accountant"]
+    },
+    {
+      "text": "prior records management experience",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["prior"]
+    },
+    {
+      "text": "data analyst with past charges reconciliation",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["data"]
+    },
+    {
+      "text": "retired military housing manager",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["retired"]
+    },
+    {
+      "text": "polish and buff metal",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["polish"]
+    },
+    {
+      "text": "Black & Decker sales",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["black"]
+    },
+    {
+      "text": "instagram and social 100000 followers manager",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["instagram"]
+    },
+    {
+      "text": "warehouse jobs in Jackson, MS",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["warehouse"]
+    },
+    {
+      "text": "nurse at Methodist hospital",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["nurse"]
+    },
+    {
+      "text": "Lutheran hospital pharmacist",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["lutheran"]
+    },
+    {
+      "text": "Baptist health billing clerk",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["baptist"]
+    }
+  ]
+}

@@ -310,6 +310,24 @@ describe('scheduled workflows report failures', () => {
   });
 });
 
+describe('the crawler simulation runs three days every night', () => {
+  // Review of #855: CI simulates one day, so only this run checks that the detail queue stays
+  // drained from day 3 while the lists keep their turn.
+  it('nightly-load runs list-first-sim with T821_SIM_DAYS=3, also after an earlier step failed, and reports it', () => {
+    const text = read('.github/workflows/nightly-load.yml');
+    const step = text.slice(text.indexOf('        id: crawl\n'), text.indexOf('\n  report:\n'));
+    expect(step).toContain('apps/workers/src/discovery/list-first-sim.int.test.ts');
+    expect(step).toContain("T821_SIM_DAYS: '3'");
+    expect(step).toContain('if: ${{ !cancelled() }}');
+    expect(step).toContain('DATABASE_URL:');
+    expect(text).toContain("steps.crawl.outcome == 'failure' &&");
+    // The variable the workflow sets is the one the test reads.
+    expect(read('apps/workers/src/discovery/list-first-sim.int.test.ts')).toContain(
+      "process.env['T821_SIM_DAYS']",
+    );
+  });
+});
+
 describe('nightly-flake stays inside its time limit', () => {
   // Three nights in a row inside the limit is read from the runs; this holds the split that does it.
   it('splits the integration run into shards and expects a file from each (T-833 AC 3)', () => {
