@@ -16,6 +16,8 @@ import {
   EMF_NAMESPACE,
   MOBILE_HEALTH,
   OPS_ALARMS,
+  PROCESSING_LAG,
+  PROCESSING_LAG_STAGES,
   SLO,
   badMinutesAt,
 } from '@autopilot/observability/alert-rules';
@@ -129,6 +131,25 @@ export class SloAlarms extends Construct {
         description: `An application has waited in queued or drafting for ${String(OPS_ALARMS.reviewBacklogSeconds / 60)} minutes or more, for ${String(OPS_ALARMS.reviewBacklogMinutes)} minutes`,
       },
     );
+    // T-824: one per step after the crawl. The gauge reads 0 when nothing waits.
+    for (const stage of PROCESSING_LAG_STAGES) {
+      const { seconds, minutes } = PROCESSING_LAG[stage];
+      const period = minutes > 60 ? 60 : 5;
+      alarm(
+        `processing-lag-${stage}`,
+        emfMetric('processing.oldest_waiting_seconds', {
+          dims: { stage },
+          statistic: 'Minimum',
+          minutes: period,
+        }),
+        {
+          threshold: seconds,
+          periods: minutes / period,
+          datapoints: minutes / period,
+          description: `A stored job has waited ${String(seconds / 3_600)} h or more at the ${stage} step, for ${String(minutes)} minutes`,
+        },
+      );
+    }
     alarm(
       'workflow-failures',
       emfMetric('workflow.runs', {

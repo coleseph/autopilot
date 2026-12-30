@@ -20,7 +20,12 @@ import {
 } from 'drizzle-orm/pg-core';
 import { EMBEDDING_DIMENSIONS, TZ, pk, timestamps } from './columns.js';
 import { titleCatalog } from './catalog.js';
-import { payRangeCheck, sourceTierCheck, termsFlagsCheck } from './discovery-checks.js';
+import {
+  payRangeCheck,
+  processingQueueIndexes,
+  sourceTierCheck,
+  termsFlagsCheck,
+} from './discovery-checks.js';
 import { users } from './identity.js';
 import { llmBatches } from './platform.js';
 
@@ -175,6 +180,7 @@ export const jobs = pgTable(
     enrichedHash: text('enriched_hash'), // S0
     enrichedAt: timestamp('enriched_at', TZ), // S0
     enrichClaimedAt: timestamp('enrich_claimed_at', TZ), // S0
+    embedClaimedAt: timestamp('embed_claimed_at', TZ), // S0; T-824, the embedding step's lease
     /** T-713 part 3: the batch this job's enrichment is in flight in; cleared on collect or expiry. */
     enrichBatchId: uuid('enrich_batch_id').references(() => llmBatches.id, {
       onDelete: 'set null',
@@ -208,6 +214,7 @@ export const jobs = pgTable(
     index('jobs_enrich_pending_idx')
       .on(t.enrichStatus, t.lastSeenAt)
       .where(sql`enrich_status = 'pending'`),
+    ...processingQueueIndexes(t),
     check(
       'jobs_enrich_status_ck',
       sql`${t.enrichStatus} in ('pending', 'done', 'failed', 'skipped')`,
