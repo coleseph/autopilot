@@ -100,6 +100,8 @@ export const METRIC_EVENTS = {
   emailReuse: 'email.reuse',
   /** T-714: the shared crawl budget did not answer; discovery fetches nothing (fail closed). */
   crawlBudgetUnavailable: 'crawl.budget_unavailable',
+  /** T-953 D5: a terms review task has stayed open past 14 days (one line per task, from the weekly run). */
+  termsTaskOverdue: 'terms_watch.task_overdue',
   /** T-950 §D3: a refresh found its board's lease taken over and wrote nothing (alarm in part 4). */
   crawlLeaseLost: 'crawl.lease_lost',
   /** T-950 §D5: a board was paused by a bot check or a robots.txt refusal (`lane`, `reason`). */

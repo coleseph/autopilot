@@ -13,10 +13,10 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 ## 2. Counts
 
 - Pure Opus 5.5: **54** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **54** items
-- Pure Sonnet 5.5: **111** items
-- Sonnet work that gets an Opus 5.5 review before merge: **98** items
-- Sonnet writes the code for **165 of 219** items; Opus designs or owns **108**.
+- Opus 5.5 design → Sonnet 5.5 implementation: **56** items
+- Pure Sonnet 5.5: **115** items
+- Sonnet work that gets an Opus 5.5 review before merge: **104** items
+- Sonnet writes the code for **171 of 225** items; Opus designs or owns **110**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 135 Opus 5.5 sessions, 201 Sonnet 5.5 sessions, and 98 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 137 Opus 5.5 sessions, 212 Sonnet 5.5 sessions, and 104 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -267,6 +267,11 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-989 | Job titles load by themselves on a new site | Sonnet 5.5 (Opus review) | S | HIGH | Copies a pattern that is already in the repo; Opus reviews because a job writes shared data. |
 | T-990 | Check our form reader against real forms, without sending anything | Sonnet 5.5 (Opus review) | S | HIGH | Extends a small tool; Opus reviews because the live run opens employers' pages. |
 | T-991 | Only invited people can sign up, and beta users can invite two others | Sonnet 5.5 (Opus review) | M | CRITICAL | The design is settled in T-510 section 8; Opus reviews because it guards account creation. |
+| T-992 | Find civilian job titles from a military job | Sonnet 5.5 (Opus review) | S | MEDIUM | A lookup over public data; Opus reviews the privacy rules. |
+| T-993 | Employers buy seats for people they lay off | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | LOW | Money, entitlements and a privacy promise; Opus designs, Sonnet builds on T-508 and T-991. |
+| T-994 | Publish and take down portfolio pages safely | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | User content on the open web is the main abuse risk of this feature; Opus designs, Sonnet builds. |
+| T-995 | Build my page: from a person's facts to a page online | Sonnet 5.5 (Opus review) | L | HIGH | Fixed design over finished APIs. |
+| T-996 | Portfolio pages that look good, with pictures of the work | Sonnet 5.5 (Opus review) | L | MEDIUM | Templates and picture handling on known patterns; Opus reviews the upload path. |
 | T-835 | Design: events for students, schools and employers | Opus 5.5 | M | HIGH | One model for eight items; a wrong shape here is paid for in every one of them. |
 | T-836 | Schools and employers run their own events | Sonnet 5.5 (Opus review) | L | HIGH | Built to the Opus design in T-835; Opus reviews the new tenant boundary. |
 | T-837 | Find an event, register, and be there on time | Sonnet 5.5 (Opus review) | M | HIGH | Built to the Opus design in T-835; Opus reviews the booking rules under load. |
@@ -279,7 +284,7 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-844 | Projects, education and volunteering count as experience | Opus 5.5 | M | HIGH | Touches the provenance line at the centre of the product's honesty promise. |
 | T-845 | Prepare for the interview they will really have | Sonnet 5.5 | M | HIGH | Content structure plus a clear line on what the coach will not do. |
 | T-846 | Introduce yourself: the 30-second, 90-second and why-us answers | Sonnet 5.5 (Opus review) | M | HIGH | Follows the prep pack pattern; Opus reviews because it writes first-person claims. |
-| T-847 | Every interview is linked, on the calendar and in the right time zone | Sonnet 5.5 (Opus review) | M | HIGH | Bounded parsing with a table of cases; Opus reviews because the input is untrusted email. |
+| T-847 | Every interview is linked, on the calendar and in the right time zone | Sonnet 5.5 (Opus review) | L | HIGH | Bounded parsing with a table of cases; Opus reviews because the input is untrusted email. |
 | T-848 | A full mock interview | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | Opus sets the cost, fairness and recovery rules of a long conversation; Sonnet builds it. |
 | T-849 | After the interview: debrief, thank you, next round | Sonnet 5.5 | M | MEDIUM | Extends built screens and drafts. |
 | T-850 | Compare offers and prepare to negotiate | Sonnet 5.5 | M | MEDIUM | Money figures people act on. |
@@ -305,6 +310,7 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 
 | ID | Title | Model | Size | Priority | Why |
 |---|---|---|---|---|---|
+| T-997 | From a finished page to applications that carry it | Sonnet 5.5 (Opus review) | M | HIGH | Connects finished parts. |
 | T-864 | The facts a visitor gives, and the rules that pick the next question | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | CRITICAL | Opus settles the contract every other W12 item uses and the S3 line; the rest is pure functions. |
 | T-863 | A safe place for visitors without an account | Opus 5.5 | L | CRITICAL | New trust boundary, new gateway subject and money at risk from anonymous traffic. |
 | T-865 | True counts: jobs that fit, and jobs that depend on an answer | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | CRITICAL | A wrong number here is the product's first promise broken; Opus designs the counting, Sonnet builds. |
