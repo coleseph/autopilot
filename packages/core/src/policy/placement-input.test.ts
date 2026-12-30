@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HARD_DAILY_CEILING } from '../profiles/limits.js';
-import { placeApplication } from './placement.js';
+import { placeApplication, type Placement } from './placement.js';
 import {
   sendStageMove,
   sendStagePlacementInput,
@@ -118,6 +118,32 @@ describe('T-956 part 4: the last check before a send', () => {
     const placed = place({ riskyIntents: [{ intent: 'work_authorization', confirmed: false }] });
     expect(placed.outcome).toBe('ask');
     expect(sendStageMove(placed)).toMatchObject({ event: 'demote_lane' });
+  });
+
+  it('a skip names the first reason that is both a skip and one the system may skip with', () => {
+    const reason = (code: string, outcome: string) =>
+      ({ code, outcome, category: null, message: '' }) as Placement['reasons'][number];
+    const skip = (reasons: Placement['reasons']): Placement => ({
+      ...place(),
+      outcome: 'skip',
+      reasons,
+    });
+    const REVIEW = { kind: 'move', event: 'demote_lane', reason: 'lane_policy' };
+    // A Manual reason comes first in rule order: it is not the skip's reason.
+    expect(
+      sendStageMove(skip([reason('ats_unsupported', 'manual'), reason('scam_flag', 'skip')])),
+    ).toEqual({ kind: 'move', event: 'skip', reason: 'scam_flag' });
+    // A system skip code that did not skip here, and a skip the system may not use, are passed over.
+    expect(
+      sendStageMove(skip([reason('job_closed', 'click'), reason('company_excluded', 'skip')])),
+    ).toEqual({ kind: 'move', event: 'skip', reason: 'company_excluded' });
+    expect(
+      sendStageMove(skip([reason('review_chosen', 'skip'), reason('job_closed', 'skip')])),
+    ).toEqual({ kind: 'move', event: 'skip', reason: 'job_closed' });
+    // No usable skip reason at all: the person looks at it.
+    expect(sendStageMove(skip([reason('review_chosen', 'skip')]))).toEqual(REVIEW);
+    expect(sendStageMove(skip([reason('job_closed', 'click')]))).toEqual(REVIEW);
+    expect(sendStageMove(skip([]))).toEqual(REVIEW);
   });
 
   it('facts that do not validate fail closed to review', () => {

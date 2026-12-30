@@ -103,7 +103,7 @@ export function sendsLeftToday(input: {
     input.reservedBy === 'user'
       ? plan
       : Math.min(plan, input.profileDailyCap - input.sentToday.profile);
-  return Number.isInteger(left) && left > 0 ? left : 0;
+  return Number.isInteger(left) ? Math.max(left, 0) : 0;
 }
 
 /** What the send transaction does with a placement: start the submit, or move the application. */
