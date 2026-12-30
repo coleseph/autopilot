@@ -245,6 +245,22 @@ describe.skipIf(DATABASE_URL === undefined)('one match per role (T-952)', () => 
     expect(await shelf()).toEqual([]);
   });
 
+  it('T-852 AC 1: the card shows pay too large for the old 32-bit columns', async () => {
+    const who = await user();
+    const big = await job();
+    await q(
+      `UPDATE jobs SET pay_min = 3000000000, pay_max = 4000000000, comp_currency = 'USD'
+        WHERE id = $1`,
+      [big],
+    );
+    await save(who, [big]);
+    await q('UPDATE matches SET saved_at = now() WHERE profile_id = $1', [who.profile]);
+    const saved = await withUserTx(db, who.user, (tx) =>
+      loadShelf(tx, who.user, who.profile, 'saved', new Date()),
+    );
+    expect(saved[0]?.facts.pay).toMatchObject({ min: 3000000000, max: 4000000000 });
+  });
+
   it('T-852 AC 2: the saved list leaves out a role applied to through another copy', async () => {
     const who = await user();
     const root = await job();

@@ -3,6 +3,7 @@
  * in the caller's user transaction (RLS); every query still names the user.
  */
 import { sql } from 'drizzle-orm';
+import { paySql } from './pay.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
 import type { Tx } from './tx.js';
 
@@ -36,8 +37,8 @@ export type FactColumns = {
   saved_at: string | null;
 };
 
-export const factColumns = sql`j.location, j.remote_type, j.comp_min, j.comp_max, j.comp_currency,
-           j.comp_period, j.canonical_url`;
+export const factColumns = sql.raw(`j.location, j.remote_type, ${paySql('min', 'j')} AS comp_min,
+           ${paySql('max', 'j')} AS comp_max, j.comp_currency, j.comp_period, j.canonical_url`);
 
 const oneOf = <T extends string>(all: readonly T[], v: string | null): T | null =>
   all.find((a) => a === v) ?? null;
