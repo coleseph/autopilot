@@ -4,7 +4,13 @@
  * and CSRF token.
  */
 import * as api from '@autopilot/app-client/jobs';
-import type { PostingReportReason, Profile, QueueSkipReason } from '@autopilot/contracts';
+import type {
+  PostingReportReason,
+  Profile,
+  QueueSkipReason,
+  ShelfItem,
+  ShelfKind,
+} from '@autopilot/contracts';
 import { call, type Outcome, type SupportApiDeps } from './support-api.js';
 
 export type ApiDeps = SupportApiDeps;
@@ -34,4 +40,20 @@ export function reportJob(
 
 export function skipMatch(deps: ApiDeps, matchId: string, reason: QueueSkipReason) {
   return api.skipMatch((fn) => call(deps, fn), matchId, reason);
+}
+
+export function loadShelf(
+  deps: ApiDeps,
+  profileId: string,
+  kind: ShelfKind,
+): Promise<Outcome<readonly ShelfItem[]>> {
+  return api.loadShelf((fn) => call(deps, fn), profileId, kind);
+}
+
+export function saveMatch(deps: ApiDeps, matchId: string, saved: boolean) {
+  return api.saveMatch((fn) => call(deps, fn), matchId, saved);
+}
+
+export function unskipMatch(deps: ApiDeps, matchId: string) {
+  return api.unskipMatch((fn) => call(deps, fn), matchId);
 }

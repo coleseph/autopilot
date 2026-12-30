@@ -43,6 +43,8 @@ export const DEFINER_GATES = [
   'app.send_pilot',
   // T-959 part 2: opens the route health window's reads of sends, emails, mailboxes and matches.
   'app.send_health',
+  // T-823: opens the board demand answer's read of applications (migration 0126).
+  'app.crawl_demand',
 ] as const;
 
 /**
@@ -241,8 +243,10 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'employer_create_org(text,text)',
       'employer_membership_role(uuid)',
       'employer_orgs_of()',
+      'employer_publish_job(uuid,jsonb,text,text,boolean,text)',
       'employer_read_shared(text,uuid,text)',
       'employer_record_audit(text,text,text,text)',
+      'employer_self_id_counts(uuid,text)',
       'employer_sign_in(text,text,text,text)',
     ]);
     const missing = employer.flatMap((r) =>

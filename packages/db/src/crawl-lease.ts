@@ -35,6 +35,8 @@ export interface LeasedClaim {
   /** One lane only (T-950 §D1); absent claims from every lane. */
   readonly lane?: string | undefined;
   readonly now?: Date | null | undefined;
+  /** T-823: boards on these hosts are not claimed (the lane's fair turns between hosts). */
+  readonly skipHosts?: readonly string[] | undefined;
 }
 
 /** Claims up to `limit` due boards and leases each one to `worker`. */
@@ -44,6 +46,9 @@ export async function claimLeasedBoards(tx: Tx, input: LeasedClaim): Promise<Lea
     lease: { worker: input.worker, seconds: input.leaseSeconds },
     lane: input.lane,
     now: input.now,
+    skipHosts: input.skipHosts,
+    // A leased claim is the crawl's own (scope `discovery`): it learns each board's demand.
+    demand: true,
   });
   return rows.map((row) => {
     const { leaseSeq, ...board } = row as DueBoard & { leaseSeq?: string };

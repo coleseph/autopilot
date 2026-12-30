@@ -316,5 +316,24 @@ describe.skipIf(DATABASE_URL === undefined)(
       const early = hung.rig.refreshes.filter((x) => x.lane === 'ats_feed')[0];
       expect(early).toBeDefined();
     }, 300_000);
+
+    it("T-823 AC 1 claims every other host's boards within a minute while one host is saturated", async () => {
+      // Greenhouse has 3,000 boards due and is first in due order: at 2 requests a second it is
+      // saturated for 25 minutes. Twenty boards of each other hiring system are due as well.
+      await seed('greenhouse', 3_000);
+      const others = ATS_FEED.filter((a) => a !== 'greenhouse');
+      for (const ats of others) await seed(ats, 20);
+      const r = rig();
+      const running = r.start(1, ['ats_feed']);
+      await r.sim.run(() => r.sim.nowMs - T0 >= 60_000, HOUR);
+      await running.stop();
+      const within = (host: string): number =>
+        r.arrivals.filter((a) => a.host === host && a.at - T0 <= 60_000).length;
+      for (const ats of others) expect(within(hostOf(ats)), ats).toBe(20);
+      // The saturated host is still read at the full rate of one worker (the in-process limiter
+      // spaces one worker's starts on a host a second apart): fairness costs it nothing.
+      expect(within(hostOf('greenhouse'))).toBeGreaterThanOrEqual(55);
+      expect(r.refreshes.every((x) => x.outcome === 'ok')).toBe(true);
+    }, 300_000);
   },
 );

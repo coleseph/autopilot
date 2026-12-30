@@ -61,6 +61,7 @@ const full: WorkerWiring = {
   closedJobSweep: true,
   cardStats: true,
   intentSeed: true,
+  titleSeed: { load: () => Promise.resolve({ families: 0, seniorityLevels: 0, titles: 0 }) },
   termsWatch: {
     fetcher: () => Promise.reject(new Error('unused')),
     log: { info: vi.fn(), warn: vi.fn() },
@@ -112,6 +113,7 @@ const GENERAL_JOBS = [
   'discovery.closed_job_sweep',
   'notify.ses_events',
   'intents.seed_catalog',
+  'titles.seed_catalog',
   'terms.watch',
   'visibility.card_stats',
   'discovery.registry_health',
@@ -120,6 +122,7 @@ const GENERAL_JOBS = [
   'discovery.embed_jobs',
   'discovery.dedupe',
   'discovery.scam_score',
+  'job_search.reconcile',
   'match.fanout',
   'ops.metrics_snapshot',
   'send.route_health',

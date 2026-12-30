@@ -57,7 +57,8 @@ import {
   createDbPairingStore,
 } from './auth/db-stores.js';
 import { DevSignInProvider, FakeProvider } from './auth/fake-provider.js';
-import { LocalEs256Signer } from './auth/jwt.js';
+import type { KmsSigner } from './auth/kms-signer.js';
+import { buildSigner } from './auth/signer-wiring.js';
 import { deriveCounterSubkeys } from './auth/subkeys.js';
 import type { KvStore } from '@autopilot/kv';
 import { connectApiKv } from './kv-wiring.js';
@@ -85,6 +86,7 @@ import { createNotifyService } from './notify/service.js';
 import { createOutreachService } from './outreach/service.js';
 import { createPreferencesService } from './preferences/service.js';
 import { createAiConsentService } from './ai-consent/service.js';
+import { createCompanyPagesService } from './company-pages/service.js';
 import { createSendApprovalService } from './send-approval/service.js';
 import { createCatalogService } from './catalog/service.js';
 import { createPrivacyService } from './privacy/service.js';
@@ -190,7 +192,7 @@ function buildKeys(ctx: Ctx): Keys {
 }
 
 /** T-103. `kv` is the shared store every API task uses (kv-wiring.ts, T-810). */
-function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
+function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore, tokens: KmsSigner): AuthServices {
   const { cfg } = ctx;
   let provider: AuthProvider;
   if (cfg.AUTH_PROVIDER === 'workos') {
@@ -206,9 +208,6 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
         ? new FakeProvider()
         : new DevSignInProvider(cfg.AUTH_DEV_EMAIL, undefined, cfg.AUTH_DEV_USER_FILE);
   }
-  if (cfg.AUTH_SIGNING_KEY_PEM === undefined)
-    localOnly(ctx, 'an ephemeral token signing key', 'ephemeral-signing-key');
-  const signer = new LocalEs256Signer(cfg.AUTH_SIGNING_KID, cfg.AUTH_SIGNING_KEY_PEM);
   // T-510 CO-25: the raw AUTH_COUNTER_KEY stops here; each use gets its own HKDF subkey.
   const subkeys = deriveCounterSubkeys(cfg.AUTH_COUNTER_KEY);
   return {
@@ -231,8 +230,8 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore): AuthServices {
       lockoutKey: subkeys.lockout,
       deviceKey: subkeys.device,
     },
-    signer,
-    verifierKeys: { publicKeys: new Map([[signer.kid, signer.publicKey]]) },
+    signer: tokens.signer,
+    verifierKeys: tokens.keys,
     issuer: new URL(cfg.API_ORIGIN).origin,
     mobileRedirectUris: cfg.MOBILE_REDIRECT_URIS ?? [],
     redirectUri: new URL('/auth/callback', cfg.WEB_ORIGIN).href,
@@ -347,13 +346,11 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     },
   };
   const keys = buildKeys(ctx);
-  // The KMS signer adapter is a follow-up item; until it exists prod cannot sign tokens. Checked
-  // before the KV store connects, so a refused prod boot opens no connection.
-  if (cfg.ENV === 'prod')
-    throw new CompositionError('the KMS token signer for AUTH_SIGNING_KMS_KEY_ID is not built yet');
+  // Before the KV store connects, so a refused signer opens no connection.
+  const tokens = buildSigner(ctx);
   const wiredKv = connectApiKv(ctx);
   const [{ keyring }, kv] = [keys, wiredKv.kv];
-  const baseAuth = buildAuth(ctx, keyring, kv);
+  const baseAuth = buildAuth(ctx, keyring, kv, tokens);
   const emailReuse = createEmailReuse({
     keys: buildEmailFingerprintKeys(ctx),
     db,
@@ -391,9 +388,8 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     profiles: createProfilesService({ emailReuse }),
     preferences: createPreferencesService(),
     aiConsent,
-    sendApproval: createSendApprovalService(),
-    catalog: createCatalogService(),
-    support: createSupportService(),
+    ...{ companyPages: createCompanyPagesService(), sendApproval: createSendApprovalService() },
+    ...{ catalog: createCatalogService(), support: createSupportService() },
     notifications: createNotificationsService({
       db,
       notifyHmacKeys: notifyKeys,
@@ -444,12 +440,15 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     gmail,
   };
 
+  const ready = Promise.all([wiredKv.ready, tokens.ready]).then(() => undefined);
+  // Awaited by main; a test that never awaits it must not see an unhandled rejection.
+  ready.catch(() => undefined);
   return {
     deps,
     integrations: { gmail: gmail !== unconfiguredGmail, stripe: groupEnabled(cfg, 'stripe') },
     fallbacks: ctx.fallbacks,
     switches,
-    ready: wiredKv.ready,
+    ready,
     close: async () => {
       await wiredKv.close();
       await data.close();

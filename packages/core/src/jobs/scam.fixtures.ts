@@ -132,8 +132,8 @@ export const SCAMS: readonly Labelled[] = [
     input: p({
       title: 'Intern',
       seniority: 'intern',
-      compMin: 150,
-      compMax: 300,
+      compMin: 312_000,
+      compMax: 624_000,
       compPeriod: 'hour',
       compCurrency: 'USD',
       description: 'Pay a processing fee to receive your intern kit.',
@@ -293,8 +293,8 @@ export const LEGIT: readonly Labelled[] = [
     input: p({
       title: 'Software Engineering Intern',
       seniority: 'intern',
-      compMin: 45,
-      compMax: 60,
+      compMin: 93_600,
+      compMax: 124_800,
       compPeriod: 'hour',
       compCurrency: 'USD',
     }),
@@ -391,8 +391,8 @@ export const LEGIT: readonly Labelled[] = [
     name: 'hourly warehouse role',
     input: p({
       title: 'Warehouse Associate',
-      compMin: 19,
-      compMax: 24,
+      compMin: 39_520,
+      compMax: 49_920,
       compPeriod: 'hour',
       compCurrency: 'USD',
       description: 'Pick and pack orders. Steel-toe boots are provided by the company.',
@@ -452,8 +452,8 @@ export const LEGIT: readonly Labelled[] = [
     input: p({
       title: 'Software Engineer',
       seniority: 'mid',
-      compMin: 12_000,
-      compMax: 18_000,
+      compMin: 144_000,
+      compMax: 216_000,
       compPeriod: 'month',
       compCurrency: 'USD',
     }),

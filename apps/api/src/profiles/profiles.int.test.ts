@@ -42,6 +42,7 @@ import {
   fakeGmail,
   fakePrivacy,
   fakeSendApproval,
+  fakeCompanyPages,
   testConfig,
 } from '../../test/helpers';
 import { createProfilesService } from './service';
@@ -148,6 +149,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         voice: createVoiceService(),
         preferences: createPreferencesService(),
         aiConsent: createAiConsentService(),
+        companyPages: fakeCompanyPages,
         sendApproval: fakeSendApproval,
         catalog: createCatalogService(),
         gmail: fakeGmail,

@@ -40,6 +40,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'candidate',
     why: 'Discovery: reference data the candidate product reads (T-304)',
   },
+  company_page_requests: {
+    side: 'candidate',
+    why: 'Discovery: careers pages the candidate asked to add (T-951)',
+  },
   consents: { side: 'candidate', why: 'Identity: the candidate’s own rows (T-210)' },
   contact_suppressions: { side: 'system', why: 'Coach/agents: platform-internal (T-604)' },
   contacts: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-604)' },
@@ -56,6 +60,14 @@ export const TABLE_OWNERS: Readonly<
     side: 'employer',
     why: 'employer side, scoped by organisation (T-965 D5)',
   },
+  employer_form_drafts: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: the form being edited (T-968)',
+  },
+  employer_form_versions: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: append-only published forms (T-968 D8)',
+  },
   employer_domain_claims: {
     side: 'employer',
     why: 'employer side, scoped by organisation (T-966 D1)',
@@ -64,11 +76,23 @@ export const TABLE_OWNERS: Readonly<
     side: 'employer',
     why: 'employer side, scoped by organisation (T-965 D5)',
   },
+  employer_jobs: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: the jobs it writes (T-968)',
+  },
   employer_memberships: {
     side: 'employer',
     why: 'employer side, scoped by organisation (T-965 D5)',
   },
   employer_orgs: { side: 'employer', why: 'employer side, scoped by organisation (T-965 D5)' },
+  employer_self_id_snapshots: {
+    side: 'shared',
+    why: 'suppressed self-ID counts, read only through employer_self_id_counts (T-968 D7)',
+  },
+  employer_self_id_tallies: {
+    side: 'shared',
+    why: 'per-job tallies of the self-ID answers candidates sent; no grant, read only through employer_self_id_counts (T-968 D7)',
+  },
   employer_users: { side: 'employer', why: 'employer side, scoped by organisation (T-965 D5)' },
   employer_verification_disputes: {
     side: 'employer',
@@ -133,6 +157,7 @@ export const TABLE_OWNERS: Readonly<
   },
   job_role_events: { side: 'system', why: 'Discovery: role history, platform-internal (T-961)' },
   job_roles: { side: 'system', why: 'Discovery: role identity, platform-internal (T-961)' },
+  job_search: { side: 'system', why: 'Discovery: search read model, platform-internal (T-961)' },
   job_runs: { side: 'system', why: 'Platform: platform-internal (T-703)' },
   job_sources: {
     side: 'candidate',
@@ -156,6 +181,7 @@ export const TABLE_OWNERS: Readonly<
   outreach_crawls: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-604)' },
   payment_fingerprints: { side: 'system', why: 'Platform: platform-internal (T-508)' },
   portfolio_sites: { side: 'candidate', why: 'Coach/agents: the candidate’s own rows (T-605)' },
+  posting_quarantine: { side: 'system', why: 'Discovery: platform-internal crawl state (T-822)' },
   posting_report_flags: {
     side: 'candidate',
     why: 'Matching: reference data the candidate product reads (T-301)',

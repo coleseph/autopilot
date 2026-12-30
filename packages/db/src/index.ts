@@ -128,12 +128,14 @@ export {
   type SystemTxRequest,
   type Tx,
   withEmployerTx,
+  withVerifierTx,
   NotOrgMemberError,
   type EmployerScope,
   employerSignIn,
   type EmployerSignInInput,
 } from './tx.js';
 export * from './employer.js';
+export * from './employer-verifier.js';
 export {
   applyTransition,
   ApplicationNotFoundError,
@@ -173,7 +175,14 @@ export {
   type ListenOptions,
   type OutboxListener,
 } from './outbox-listen.js';
-export { laneBacklog, nextDueAt, notifyCrawlDue, type LaneBacklog } from './crawl-lanes.js';
+export {
+  laneBacklog,
+  mostPausedHost,
+  nextDueAt,
+  notifyCrawlDue,
+  type LaneBacklog,
+  type PausedHost,
+} from './crawl-lanes.js';
 export {
   BOARD_BACKOFF_MAX_SECONDS,
   BOARD_REFRESH_SECONDS,
@@ -190,6 +199,16 @@ export {
   type JobSourceDef,
   type SeenPosting,
 } from './discovery.js';
+export {
+  countActiveCompanyPages,
+  countPendingCompanyPages,
+  lockCompanyPages,
+  decideCompanyPage,
+  insertCompanyPage,
+  listCompanyPages,
+  claimCompanyPages,
+  type CompanyPageRow,
+} from './company-pages.js';
 export {
   claimLeasedBoards,
   fenceBoard,
@@ -211,6 +230,7 @@ export {
   RETIRE_AFTER_ERRORS,
   RETIRE_AFTER_GONE,
   upsertBoards,
+  ensureFeedBoards,
   type BoardUpsert,
   type ProbeOutcome,
 } from './registry.js';
@@ -240,7 +260,10 @@ export * from './experience.js';
 export * from './dedupe.js';
 export * from './job-roles.js';
 export * from './job-roles-backfill.js';
+export * from './job-search.js';
 export * from './job-closure.js';
+export * from './pay.js';
+export * from './posting-quarantine.js';
 export * from './match-fanout.js';
 export * from './audit-export.js';
 export * from './ops-snapshot.js';
@@ -269,6 +292,15 @@ export * from './interview-items.js';
 export * from './prep-packs.js';
 export * from './story-bank.js';
 export * from './queue.js';
+export {
+  loadShelf,
+  setMatchSaved,
+  unskipMatch,
+  UNSKIP_DAYS,
+  type PostingFacts,
+  type ShelfKind,
+  type ShelfRow,
+} from './queue-shelf.js';
 export * from './role.js';
 export * from './billing.js';
 export * from './email-fingerprints.js';

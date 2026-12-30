@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-137 tables, 1467 columns: 5 S3, 86 S2, 805 S1, 571 S0.
+141 tables, 1530 columns: 5 S3, 86 S2, 820 S1, 619 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -143,10 +143,11 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`employer_invitations`](#employer_invitations) | Employer | system | yes | S2 | T-965 | 7 days pending, then kept with the organisation |
 | [`employer_audit_events`](#employer_audit_events) | Employer | system | yes | S1 | T-965 | 3 years |
 | [`shared_test_copies`](#shared_test_copies) | Employer | system | yes | S1 | T-965 | none (no rows outside tests) |
-| [`candidate_visibility`](#candidate_visibility) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
-| [`candidate_visibility_blocks`](#candidate_visibility_blocks) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
-| [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
-| [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
+| [`employer_jobs`](#employer_jobs) | Employer | system | yes | S1 | T-968 | with the organisation; removed with it, by hand |
+| [`employer_form_drafts`](#employer_form_drafts) | Employer | system | yes | S1 | T-968 | with the organisation; removed with it, by hand |
+| [`employer_form_versions`](#employer_form_versions) | Employer | system | yes | S1 | T-968 | while the job is kept, and while any application points at it |
+| [`employer_self_id_tallies`](#employer_self_id_tallies) | Employer | system | yes | S1 | T-968 | with the job; a candidate's deletion takes their answers back out (T-969) |
+| [`employer_self_id_snapshots`](#employer_self_id_snapshots) | Employer | system | yes | S1 | T-968 | with the job |
 | [`job_roles`](#job_roles) | Discovery | global | no | S0 | T-961 | kept; a merged role stays and points at its survivor |
 | [`job_role_events`](#job_role_events) | Discovery | global | no | S1 | T-961 | kept as long as the role |
 | [`send_routes`](#send_routes) | Platform | system | yes | S1 | T-959 | kept |
@@ -158,6 +159,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`send_route_health`](#send_route_health) | Platform | system | yes | S1 | T-959 | kept |
 | [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
 | [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
+| [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
+| [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
+| [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 
 ## 3. Columns by table
 
@@ -815,6 +819,8 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `remote_type` | S0 |  |  |
 | `comp_min` | S0 |  |  |
 | `comp_max` | S0 |  |  |
+| `pay_min` | S0 |  | pay range in whole currency units, bigint (T-822); replaces comp_min |
+| `pay_max` | S0 |  | replaces comp_max |
 | `comp_currency` | S0 |  |  |
 | `description_text` | S0 | U | prompt-injection carrier |
 | `posted_at` | S0 |  |  |
@@ -846,6 +852,7 @@ Owner **global** · RLS **no** · item T-306 · retention: closed jobs kept 2 ye
 | `repost_count` | S0 |  |  |
 | `role_id` | S0 |  | the role (copy group) this posting belongs to (T-961) |
 | `source_tier` | S0 |  | employer_posted, employer_claimed, company_site or job_board; derived, never typed in (T-961) |
+| `content_changed_at` | S0 |  | when the posting text or facts last changed; a crawl touch never moves it (T-961) |
 | `ghost_reasons` | S0 |  | named ghost-risk signals, closed list in apps/workers/src/dedupe/ghost.ts |
 | `listing_hash` | S0 |  | hash of the list entry behind the stored detail (T-714) |
 | `scam_scored_hash` | S0 |  | content hash the scam score was last computed for (CO-16 part 2) |
@@ -1009,6 +1016,8 @@ Owner **user** · RLS **yes** · item T-309 · retention: until job closes + 1 y
 | `weights_version` | S1 |  |  |
 | `status` | S1 |  |  |
 | `skip_reason` | S1 | F |  |
+| `saved_at` | S1 |  |  |
+| `skipped_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -2466,77 +2475,102 @@ Stand-in shared table (D9). No role holds a grant; read only through employer_re
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
-### Visibility
+#### employer_jobs
 
-#### candidate_visibility
+Owner **system** · RLS **yes** · item T-968 · retention: with the organisation; removed with it, by hand
 
-Owner **user** · RLS **yes** · item T-975 · retention: until the user deletes it or the account (crypto-shred, D-16)
-
-Off by default. One row per candidate; the card it points to carries no user id. Analytics never reads who is visible.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S1 |  | uuid v7 |
-| `user_id` | S1 |  | RLS key |
-| `status` | S1 |  | active \| expired \| withdrawn |
-| `chosen_facts` | S1 |  | which facts the candidate shares |
-| `opted_in_at` | S1 |  |  |
-| `expires_at` | S1 |  | 60 days after opt-in or renewal |
-| `withdrawn_at` | S1 |  |  |
-| `card_id` | S1 |  | the shared card, none while held back |
-| `reminders_sent` | S1 |  |  |
-| `created_at` | S1 |  |  |
-| `updated_at` | S1 |  |  |
-
-#### candidate_visibility_blocks
-
-Owner **user** · RLS **yes** · item T-975 · retention: until the user deletes it or the account (crypto-shred, D-16)
-
-Companies whose members never see the candidate. Lowers the risk; it cannot remove it.
+RLS: the current organisation; owners and recruiters write; status and the live form only through definers (T-968 D14).
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
 | `id` | S1 |  |  |
-| `user_id` | S1 |  | RLS key |
-| `company_id` | S1 |  |  |
-| `source` | S1 |  | current_job \| past_job \| added |
+| `org_id` | S1 |  |  |
+| `title` | S1 | U | written by the employer; public once listed |
+| `description` | S1 | U | plain text, at most 20,000 characters; public once listed |
+| `place_ids` | S0 |  |  |
+| `remote_policy` | S0 |  | onsite \| hybrid \| remote |
+| `remote_countries` | S0 |  |  |
+| `pay_min` | S0 |  |  |
+| `pay_max` | S0 |  |  |
+| `pay_currency` | S0 |  |  |
+| `pay_period` | S0 |  | hour \| month \| year |
+| `pay_min_annual` | S0 |  | generated: pay_min at 2,080 hours or 12 months a year |
+| `pay_max_annual` | S0 |  | generated: pay_max at 2,080 hours or 12 months a year |
+| `closing_at` | S0 |  |  |
+| `status` | S1 |  | draft \| checking \| listed \| held \| closed; checking and listed need a pay range |
+| `hold_codes` | S1 |  | why the listing checks held the job |
+| `live_form_version_id` | S1 |  |  |
+| `job_id` | S0 |  | the listed jobs row; no foreign key across the T-965 wall |
+| `revision` | S0 |  | bumped on every change to text, places, pay or form |
+| `checked_register_version` | S0 |  |  |
+| `checked_at` | S0 |  |  |
+| `closed_at` | S0 |  |  |
+| `created_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_form_drafts
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the organisation; removed with it, by hand
+
+RLS: the current organisation; owners and recruiters write.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `job_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `draft` | S1 | U | the form being edited, Zod-checked at the API |
+| `updated_by` | S1 |  |  |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_form_versions
+
+Owner **system** · RLS **yes** · item T-968 · retention: while the job is kept, and while any application points at it
+
+Append-only (D8). Written only by employer_publish_job; read by the organisation and, for live versions, the listing worker.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `job_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `n` | S0 |  |  |
+| `schema` | S1 | U | the compiled FormSchema (ats autopilot, source native) |
+| `self_id_block` | S0 |  | null or a SELF_ID_BLOCKS key |
+| `content_hash` | S0 |  |  |
+| `certifies` | S0 |  | true when a question certifies the application (T-968 condition 3) |
+| `created_by` | S1 |  |  |
 | `created_at` | S1 |  |  |
 
-#### shared_candidate_cards
+#### employer_self_id_tallies
 
-Owner **system** · RLS **yes** · item T-975 · retention: until withdrawal or expiry (60 days), then deleted
+Owner **system** · RLS **yes** · item T-968 · retention: with the job; a candidate's deletion takes their answers back out (T-969)
 
-No user id. No role holds a grant; written only by app_visibility_write_card, read only by definer functions.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `card_id` | S1 |  | random; employers see a per-organisation HMAC of it |
-| `role_family_id` | S0 |  |  |
-| `level_band` | S0 |  |  |
-| `skill_keys` | S1 | F | at most 5, each held by at least k cards |
-| `region_code` | S1 |  | metro, state or country |
-| `work_modes` | S1 |  |  |
-| `relocation_ok` | S1 |  |  |
-| `active_this_month` | S1 |  |  |
-| `visible` | S1 |  | false while the group is under k; counted, never returned |
-| `expires_at` | S1 |  |  |
-| `blocked_company_ids` | S1 |  |  |
-| `blocked_domains` | S1 |  |  |
-| `built_at` | S1 |  |  |
-
-#### shared_candidate_card_stats
-
-Owner **system** · RLS **yes** · item T-975 · retention: overwritten every 15 minutes
-
-Counts only; holds no card and no user id.
+Voluntary self-ID kept as per-job tallies only (D7). No role holds a grant; read only through employer_self_id_counts.
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
-| `role_family_id` | S0 |  |  |
-| `level_band` | S0 |  |  |
-| `region_code` | S0 |  |  |
-| `card_count` | S0 |  |  |
-| `refreshed_at` | S0 |  |  |
+| `job_id` | S1 |  |  |
+| `block_version` | S0 |  |  |
+| `question` | S0 |  | a SELF_ID_BLOCKS question key |
+| `answer_code` | S1 |  | an answer category; no row is about a person |
+| `answers` | S1 |  | how many candidates gave this answer; read only after suppression |
+
+#### employer_self_id_snapshots
+
+Owner **system** · RLS **yes** · item T-968 · retention: with the job
+
+What employer_self_id_counts shows. No role holds a grant.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  |  |
+| `job_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `answers_counted` | S1 |  | answers on the fullest question when taken; never shown |
+| `cells` | S1 |  | only the cells left after k = 10 and complementary suppression |
+| `taken_at` | S1 |  | at most one a week, after at least 10 new answers |
 
 ### Discovery
 
@@ -2748,4 +2782,73 @@ Staff-only. The employer role holds no privilege on it; opened when a second org
 | `resolved_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+### Discovery
+
+#### company_page_requests
+
+Owner **user** · RLS **yes** · item T-951 · retention: 30 days after it was checked; with the account
+
+T-951: the board it created is a global company_boards row and stays; a worker writes state, reason and decided_at only.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `company` | S1 |  | company name the user typed |
+| `url` | S1 |  | careers page address the user typed; fetched only by a worker, never by the API |
+| `state` | S1 |  | pending \| added \| exists \| rejected |
+| `reason` | S1 |  | closed list: limit, invalid_url, aggregator, not_a_board, robots, unreachable, no_jobs |
+| `decided_at` | S1 |  |  |
+| `claimed_at` | S1 |  | when a worker took it; re-claimable after 10 minutes |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### posting_quarantine
+
+Owner **global** · RLS **no** · item T-822 · retention: until the posting reads again, leaves the listing, or its board is removed
+
+Postings a board lists but that could not be read. Never holds posting text. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `board_id` | S0 |  |  |
+| `source_id` | S0 |  |  |
+| `external_id` | S0 |  | the hiring system's own id of the posting |
+| `reason` | S0 |  | entry_unreadable, normalize_failed, record_invalid or no_link |
+| `field_path` | S0 |  | a field path of our own schemas; letters, digits, dot, dash, underscore |
+| `first_seen_at` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+
+#### job_search
+
+Owner **global** · RLS **no** · item T-961 · retention: rebuilt from jobs; deleted when the role closes
+
+One row per open role: a read model of public posting text and facts (T-961 D4).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `role_id` | S0 |  |  |
+| `primary_job_id` | S0 |  |  |
+| `company_id` | S0 |  |  |
+| `doc` | S0 | U |  |
+| `title_id` | S0 |  |  |
+| `seniority` | S0 |  |  |
+| `remote_type` | S0 |  |  |
+| `remote_countries` | S0 |  |  |
+| `pay_min_annual` | S0 |  |  |
+| `pay_max_annual` | S0 |  |  |
+| `pay_currency` | S0 |  |  |
+| `place_ids` | S0 |  |  |
+| `countries` | S0 |  |  |
+| `source_tiers` | S0 |  |  |
+| `source_keys` | S0 |  |  |
+| `first_listed_at` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
+| `sponsorship` | S0 |  |  |
+| `ghost_score` | S0 |  |  |
+| `content_hash` | S0 |  |  |
+| `refreshed_at` | S0 |  |  |
+| `indexed_seq` | S0 |  |  |
 

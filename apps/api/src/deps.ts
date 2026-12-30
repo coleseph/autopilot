@@ -16,6 +16,7 @@ import type { NotificationsService } from './notifications/types';
 import type { SupportService } from './support/types';
 import type { PreferencesService } from './preferences/types';
 import type { AiConsentService } from './ai-consent/types';
+import type { CompanyPagesService } from './company-pages/types';
 import type { SendApprovalService } from './send-approval/types';
 import type { CatalogService } from './catalog/service';
 import type { VoiceService } from './voice/types';
@@ -126,6 +127,7 @@ export interface AppDeps {
   preferences: PreferencesService;
   /** Consent to AI data use (T-924): the disclosure, the answer, withdrawal; read by `/v1/auth/me`. */
   aiConsent: AiConsentService;
+  companyPages: CompanyPagesService;
   /** The one approval that covers later sends (T-955): the text, the scope, withdrawal; read by `/v1/auth/me`. */
   sendApproval: SendApprovalService;
   catalog: CatalogService;

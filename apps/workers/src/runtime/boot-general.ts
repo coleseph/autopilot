@@ -15,6 +15,7 @@ import {
   taxonomyExemplars,
 } from '@autopilot/intents';
 import { DEFAULT_LIMITS, type Gateway } from '@autopilot/llm-gateway';
+import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 import { crawlerUserAgent } from '@autopilot/sources';
 import { createTermsFetcher } from '../terms-watch/fetcher.js';
 import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
@@ -467,6 +468,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     closedJobSweep: true,
     cardStats: true,
     intentSeed: true,
+    titleSeed: { load: () => ctx.data.loadTitleCatalog() },
     ...termsWatchWiring(ctx),
     enrich: {
       data,
@@ -478,6 +480,12 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     ...(ctx.cfg.ENRICH_BATCH === '1' ? { enrichBatch: { data, gateway } } : {}),
     embed: { data, embedder },
     dedupe: true,
+    onSearchReconciled: (fixed) => {
+      ctx.log.warn('job search rows repaired', {
+        event: METRIC_EVENTS.jobSearchReconcileFixed,
+        count: fixed,
+      });
+    },
     // T-705: the fan-out writes workflow.match_profile rows, consumed by this role's match workflow.
     matchFanout: {
       data,

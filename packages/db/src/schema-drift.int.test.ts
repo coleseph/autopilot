@@ -13,6 +13,8 @@ describe('schema drift helpers', () => {
     expect(normalizeType('character varying(255)')).toBe('varchar(255)');
     expect(normalizeType('public.application_state')).toBe('application_state');
     expect(normalizeType('serial')).toBe('integer');
+    // Drizzle writes `numeric(12, 2)`; Postgres reports `numeric(12,2)`.
+    expect(normalizeType('numeric(12, 2)')).toBe('numeric(12,2)');
   });
 });
 

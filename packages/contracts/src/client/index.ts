@@ -76,6 +76,7 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['auth.extension_refresh'], a[0], opts),
       extension_token: (...a: ArgsTuple<R['auth.extension_token']>) =>
         callRoute(routes['auth.extension_token'], a[0], opts),
+      jwks: (...a: ArgsTuple<R['auth.jwks']>) => callRoute(routes['auth.jwks'], a[0], opts),
       link_confirm: (...a: ArgsTuple<R['auth.link_confirm']>) =>
         callRoute(routes['auth.link_confirm'], a[0], opts),
       link_decline: (...a: ArgsTuple<R['auth.link_decline']>) =>
@@ -132,6 +133,12 @@ export function createClient(opts: ClientOptions) {
     client: {
       events: (...a: ArgsTuple<R['client.events']>) =>
         callRoute(routes['client.events'], a[0], opts),
+    },
+    companyPages: {
+      create: (...a: ArgsTuple<R['companyPages.create']>) =>
+        callRoute(routes['companyPages.create'], a[0], opts),
+      list: (...a: ArgsTuple<R['companyPages.list']>) =>
+        callRoute(routes['companyPages.list'], a[0], opts),
     },
     contacts: {
       add: (...a: ArgsTuple<R['contacts.add']>) => callRoute(routes['contacts.add'], a[0], opts),
@@ -340,7 +347,10 @@ export function createClient(opts: ClientOptions) {
     queue: {
       accept: (...a: ArgsTuple<R['queue.accept']>) => callRoute(routes['queue.accept'], a[0], opts),
       list: (...a: ArgsTuple<R['queue.list']>) => callRoute(routes['queue.list'], a[0], opts),
+      save: (...a: ArgsTuple<R['queue.save']>) => callRoute(routes['queue.save'], a[0], opts),
+      shelf: (...a: ArgsTuple<R['queue.shelf']>) => callRoute(routes['queue.shelf'], a[0], opts),
       skip: (...a: ArgsTuple<R['queue.skip']>) => callRoute(routes['queue.skip'], a[0], opts),
+      unskip: (...a: ArgsTuple<R['queue.unskip']>) => callRoute(routes['queue.unskip'], a[0], opts),
     },
     selfId: {
       get: (...a: ArgsTuple<R['selfId.get']>) => callRoute(routes['selfId.get'], a[0], opts),

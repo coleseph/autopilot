@@ -116,8 +116,20 @@ export const METRIC_EVENTS = {
   crawlLaneTimeouts: 'crawl.lane.timeouts',
   /** T-950 §D6: a refresh found its lease taken over (`lane`); the page alarm in part 4 divides by refreshes. */
   crawlLaneLeaseLost: 'crawl.lane.lease_lost',
+  /** T-822: most of a board's listing was unreadable: the hiring system (`vendor`) changed its shape. */
+  crawlBoardShapeFailed: 'crawl.board.shape_failed',
+  /** T-822: postings of one refresh set aside because they could not be read (`vendor`, `count`). */
+  crawlPostingsSetAside: 'crawl.postings.set_aside',
+  /** T-822: postings of one refresh stored after a harmless repair (`vendor`, `count`). */
+  crawlPostingsRepaired: 'crawl.postings.repaired',
+  /** T-950 part 4: a backlog gauge sample failed and will be retried; the lanes keep running. */
+  crawlLaneGaugeFailed: 'crawl.lane.gauge_failed',
+  /** T-950 part 4: the most boards paused on one host (`count`, `host`); more than 50 is a ticket. */
+  crawlPausedPerHost: 'crawl.paused_per_host',
   /** T-714 §6.4: a host's use of its hourly cap (`ratio`, 0..1) by `hostClass`, after each start. */
   crawlHostBudgetUsed: 'crawl.host.budget_used',
+  /** T-961 D4: search rows the reconcile job repaired (`count`); a writer is missing its call. */
+  jobSearchReconcileFixed: 'job_search.reconcile_fixed',
   /** T-713 section 6: open jobs waiting for the model, per pass; `level` is pending or basic. */
   enrichBacklog: 'enrich.backlog',
   /** T-713 section 6: a route's forecast daily spend (`forecastMicros`) and its share of the limit (`ratio`). */
@@ -319,3 +331,17 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'mobile.crashes': [['crash_kind', 'platform']],
   'mobile.cold_start': [['platform']],
 };
+
+/**
+ * T-822: the hiring systems whose boards the crawl reads, as the `vendor` of
+ * `crawl.board.shape_failed`. Infra builds one alarm for each (never one per board), and
+ * apps/workers pins the list to the registered board connectors.
+ */
+export const CRAWL_SHAPE_VENDORS = [
+  'greenhouse',
+  'lever',
+  'ashby',
+  'smartrecruiters',
+  'recruitee',
+  'workable',
+] as const;

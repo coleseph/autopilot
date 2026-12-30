@@ -15,6 +15,7 @@
  * A job that reappears is reopened by `upsertDiscoveredJobs`.
  */
 import { sql } from 'drizzle-orm';
+import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
 export const CLOSE_AFTER_HOURS = 6;
@@ -87,6 +88,25 @@ export async function reconcileBoardListing(
     held: false,
     massCloseConfirmed,
   };
+}
+
+/**
+ * T-822: postings a listing names but that could not be read (set aside) still count as present.
+ * Call it in the listing's transaction, before `reconcileBoardListing`. Only an open job is
+ * touched: it is seen now and stops counting absences, and its content, hashes and enrichment state
+ * stay as they are. A closed job is not reopened by a posting we could not read. Returns the rows
+ * touched.
+ */
+export async function markListedPresent(
+  tx: Tx,
+  input: { readonly sourceId: string; readonly externalIds: readonly string[] },
+): Promise<number> {
+  if (input.externalIds.length === 0) return 0;
+  const r = await tx.execute(sql`
+    UPDATE jobs SET last_seen_at = now(), missing_count = 0, first_missing_at = NULL
+    WHERE source_id = ${input.sourceId} AND closed_at IS NULL
+      AND external_id = ANY(${textArray(input.externalIds)})`);
+  return r.rowCount ?? 0;
 }
 
 export interface ClosedJobApplication {

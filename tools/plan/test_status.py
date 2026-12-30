@@ -21,6 +21,21 @@ def test_a_build_commit_wins_over_design():
     assert out["T-409"]["state"] == "merged"
 
 
+def test_a_comma_list_counts_for_every_id_in_it():
+    out = status.classify(
+        ["T-891, T-892: first deploy (#850)", "T-989,T-990: titles", "T-001-design, T-002: x"],
+        ["T-891", "T-892", "T-989", "T-990", "T-001", "T-002"],
+    )
+    assert [out[i]["state"] for i in ("T-891", "T-892", "T-989", "T-990")] == ["merged"] * 4
+    assert out["T-001"]["state"] == "design only"
+    assert out["T-002"]["state"] == "merged"
+
+
+def test_an_id_later_in_the_subject_does_not_count():
+    out = status.classify(["T-001: follow up to T-002, T-003"], ["T-001", "T-002", "T-003"])
+    assert out["T-002"]["state"] == out["T-003"]["state"] == "not started"
+
+
 def test_prefix_is_exact_so_t_40_is_not_t_409():
     out = status.classify(["T-409: x"], ["T-40", "T-409"])
     assert out["T-40"]["state"] == "not started"

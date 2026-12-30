@@ -24,6 +24,8 @@ import {
   getJson,
   parseDate,
   publicApiTerms,
+  readEntries,
+  rejectedPart,
   validators,
 } from './common.js';
 import { htmlToText } from './html.js';
@@ -51,7 +53,7 @@ const Offer = z.looseObject({
     .nullish(),
 });
 type RecruiteeOffer = z.infer<typeof Offer>;
-const Body = z.looseObject({ offers: z.array(Offer) });
+const Body = z.looseObject({ offers: z.array(z.unknown()) });
 
 function salary(o: RecruiteeOffer): Pick<NormalizedJob, 'compMin' | 'compMax' | 'compCurrency'> {
   const s = o.salary;
@@ -90,9 +92,11 @@ export const recruiteeConnector: SourceConnector = {
       throw err;
     }
     if (res.notModified) return { notModified: true, postings: [] };
+    const { read, rejected } = readEntries(Body.parse(res.json).offers, Offer, 'id');
     return {
       notModified: false,
-      postings: Body.parse(res.json).offers.map((o) => ({
+      ...rejectedPart(rejected),
+      postings: read.map((o) => ({
         externalId: o.id,
         url: o.careers_url,
         payload: o,
@@ -115,5 +119,12 @@ export const recruiteeConnector: SourceConnector = {
       descriptionText: html === '' ? undefined : htmlToText(html),
       postedAt: parseDate(o.published_at),
     });
+  },
+
+  postingUrl(posting, board) {
+    // Recruitee's own page is addressed by the offer's slug, which the list may not carry.
+    const slug = (posting.payload as { slug?: unknown }).slug;
+    if (typeof slug !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/u.test(slug)) return null;
+    return `https://${assertHostLabel(board.slug)}.recruitee.com/o/${slug}`;
   },
 };

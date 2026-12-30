@@ -38,6 +38,8 @@ export interface NewPairing {
   readonly now: Date;
   /** Absolute family lifetime (30 days). */
   readonly absoluteMs: number;
+  /** Ids the caller already put into a signed token (T-890); otherwise made here. */
+  readonly ids?: { readonly pairingId: string; readonly familyId: string } | undefined;
 }
 
 export interface PairingRef {
@@ -152,8 +154,10 @@ export async function createPairing(tx: Tx, input: NewPairing): Promise<PairingR
   if ((audience === 'mobile') !== (input.deviceKey !== undefined)) {
     throw new Error('a mobile pairing needs a device key, and only a mobile pairing has one');
   }
-  const pairingId = randomUUID();
-  const familyId = randomUUID();
+  const { pairingId, familyId } = input.ids ?? {
+    pairingId: randomUUID(),
+    familyId: randomUUID(),
+  };
   await tx.insert(extensionPairings).values({
     userId: input.userId,
     tokenHash: input.tokenHash,
@@ -333,6 +337,29 @@ async function insertSuccessor(
     platform: row.platform,
     expiresAt: new Date(expires),
   });
+}
+
+/**
+ * The pairing and family a refresh token belongs to (T-890), so its access token is signed before
+ * the rotation is written. No write and no lock; rotation decides whether the token is still good.
+ */
+export async function findRefreshRef(
+  tx: Tx,
+  presentedHash: Hmac,
+  audience: PairingAudience,
+): Promise<{ readonly pairingId: string; readonly familyId: string } | null> {
+  const [row] = await tx
+    .select({
+      pairingId: extensionPairings.pairingId,
+      familyId: extensionPairings.refreshFamilyId,
+    })
+    .from(extensionPairings)
+    .where(
+      and(eq(extensionPairings.tokenHash, presentedHash), eq(extensionPairings.audience, audience)),
+    )
+    .limit(1);
+  if (!row?.pairingId || !row.familyId) return null;
+  return { pairingId: row.pairingId, familyId: row.familyId };
 }
 
 /**

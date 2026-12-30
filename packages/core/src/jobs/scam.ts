@@ -39,6 +39,7 @@ export interface ScamInput {
   /** The ATS the posting came from (the board's `ats`), when known. */
   readonly boardAts: string | null;
   readonly seniority: string | null;
+  /** Yearly figures, as stored; `compPeriod` only says how the posting wrote them. */
   readonly compMin: number | null;
   readonly compMax: number | null;
   readonly compPeriod: 'year' | 'month' | 'hour' | null;
@@ -231,14 +232,11 @@ const BAND_CEILING_USD: Readonly<Record<string, number>> = {
   senior: 600_000,
 };
 
-const annual = (v: number, period: ScamInput['compPeriod']): number =>
-  period === 'hour' ? v * 2_080 : period === 'month' ? v * 12 : v;
-
 function payAboveBand(input: ScamInput): boolean {
   if (input.compMax === null || input.compCurrency !== 'USD') return false;
   const level = input.seniority ?? seniorityFromTitle(input.title);
   const ceiling = level === null ? undefined : BAND_CEILING_USD[level];
-  return ceiling !== undefined && annual(input.compMax, input.compPeriod ?? 'year') > ceiling;
+  return ceiling !== undefined && input.compMax > ceiling;
 }
 
 function seniorityFromTitle(title: string): string | null {

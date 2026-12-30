@@ -120,6 +120,16 @@ describe('the test lock', () => {
   });
 });
 
+describe('update pull requests (T-893)', () => {
+  it('T-893 AC 2: an action update is held like any workflow edit, a dependency update is not', () => {
+    put('.github/workflows/x.yml', '      - uses: a/b@2222 # v2\n');
+    expect(held()).toEqual(['.github/workflows/x.yml: gate configuration changed']);
+    rmSync(join(dir, '.github/workflows/x.yml'));
+    put('package.json', '{"scripts":{"test":"vitest run"},"dependencies":{"left":"2.0.0"}}\n');
+    expect(held()).toEqual([]);
+  });
+});
+
 describe('the approval print', () => {
   it('survives taking main and renumbering a migration, and moves when a held change does', () => {
     put('packages/db/src/__tests__/m.test.ts', 'it("0093_add", () => { a(); });\n');

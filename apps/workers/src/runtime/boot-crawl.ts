@@ -12,6 +12,33 @@ import { WorkerCompositionError, type WorkerCtx } from './boot-context.js';
 import { discoveryParts } from './boot-discovery.js';
 import type { WorkerWiring } from './compose.js';
 
+/** T-822: what a refresh set aside or repaired, per hiring system (`vendor`); the shape alarm reads it. */
+function logPostings(
+  ctx: WorkerCtx,
+  e: Extract<LaneEvent, { kind: 'shape_failed' | 'postings' }>,
+): void {
+  const fields = { lane: e.lane, vendor: e.ats };
+  if (e.kind === 'shape_failed') {
+    ctx.log.warn('crawl board shape failed', {
+      event: METRIC_EVENTS.crawlBoardShapeFailed,
+      ...fields,
+    });
+    return;
+  }
+  if (e.quarantined > 0)
+    ctx.log.info('crawl postings set aside', {
+      event: METRIC_EVENTS.crawlPostingsSetAside,
+      ...fields,
+      count: e.quarantined,
+    });
+  if (e.repaired > 0)
+    ctx.log.info('crawl postings repaired', {
+      event: METRIC_EVENTS.crawlPostingsRepaired,
+      ...fields,
+      count: e.repaired,
+    });
+}
+
 /** The lane's counters as log lines (`crawl.lane.*`); the alarms and scaling in part 4 read them. */
 function laneLogger(ctx: WorkerCtx): (event: LaneEvent) => void {
   return (e) => {
@@ -30,11 +57,19 @@ function laneLogger(ctx: WorkerCtx): (event: LaneEvent) => void {
           lane: e.lane,
         });
         return;
+      case 'shape_failed':
+      case 'postings':
+        logPostings(ctx, e);
+        return;
       case 'lease_lost':
         ctx.log.warn('crawl lane lease lost', {
           event: METRIC_EVENTS.crawlLaneLeaseLost,
           lane: e.lane,
         });
+        return;
+      case 'company_pages':
+        if (e.failed) ctx.log.warn('company pages check failed');
+        else ctx.log.info('company pages checked', { count: e.checked });
         return;
       case 'backlog':
         ctx.log.info('crawl lane backlog', {
@@ -46,6 +81,18 @@ function laneLogger(ctx: WorkerCtx): (event: LaneEvent) => void {
           event: METRIC_EVENTS.crawlLaneOldestDueAge,
           lane: e.backlog.lane,
           ageSeconds: e.backlog.oldestDueAgeS,
+        });
+        return;
+      case 'gauge_error':
+        // Never the error text (it may carry SQL); the next sample retries.
+        ctx.log.warn('crawl lane gauge failed', { event: METRIC_EVENTS.crawlLaneGaugeFailed });
+        return;
+      case 'paused_host':
+        // The most paused boards on one host (0 with none): the ticket alarm reads the maximum.
+        ctx.log.info('crawl paused boards per host', {
+          event: METRIC_EVENTS.crawlPausedPerHost,
+          count: e.host?.paused ?? 0,
+          ...(e.host === null ? {} : { host: e.host.hostKey }),
         });
     }
   };

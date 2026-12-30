@@ -9,8 +9,12 @@ import { storedDescription, upsertHashes } from '@autopilot/core';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { chunks } from './batch.js';
+import { int4OrNull } from './pay.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
+import { clockAt, holdHost, type PauseReason } from './crawl-hold.js';
+
+export { clockAt, holdHost } from './crawl-hold.js';
 
 export interface JobSourceDef {
   readonly key: string;
@@ -75,8 +79,6 @@ export type BoardCheck =
       readonly reason: PauseReason;
       readonly hostWide: boolean;
     };
-
-type PauseReason = 'robots_disallowed' | 'bot_check';
 
 /** A posting listed again with the same list entry: only its last-seen time moves (T-714 §4). */
 export interface SeenPosting {
@@ -175,11 +177,17 @@ export interface ClaimOptions {
   readonly lane?: string | undefined;
   /** The injected clock (T-950 §D3): null or absent reads the database's `now()`. */
   readonly now?: Date | null | undefined;
+  /**
+   * T-823: boards whose `host_key` is one of these are left alone. A lane passes the hosts that
+   * already hold their share of its slots, so one busy host cannot take every slot.
+   */
+  readonly skipHosts?: readonly string[] | undefined;
+  /**
+   * T-823: ask whether each claimed board is in demand (`app_crawl_board_demand`, migration 0126),
+   * which needs system scope `discovery`. Without it every board reports no demand.
+   */
+  readonly demand?: boolean | undefined;
 }
-
-/** `$now` of one statement: the injected time, or the database's own `now()` when there is none. */
-export const clockAt = (now: Date | null | undefined) =>
-  sql`coalesce(${now?.toISOString() ?? null}::timestamptz, now())`;
 
 /**
  * The claim behind `claimDueBoards` and the leased claim (`claimLeasedBoards`, crawl-lease.ts). A
@@ -193,6 +201,13 @@ export async function claimBoards(tx: Tx, opts: ClaimOptions): Promise<DueBoard[
       : sql`, lease_seq = lease_seq + 1, leased_by = ${opts.lease.worker},
             lease_until = ${at} + make_interval(secs => ${opts.lease.seconds})`;
   const lane = opts.lane === undefined ? sql`` : sql`AND crawl_lane = ${opts.lane}`;
+  const demand = opts.demand === true ? sql`app_crawl_board_demand(company_boards.id)` : sql`false`;
+  const skip = opts.skipHosts ?? [];
+  const hosts =
+    skip.length === 0
+      ? sql``
+      : sql`AND (host_key IS NULL OR host_key NOT IN (
+              SELECT jsonb_array_elements_text(${JSON.stringify(skip)}::jsonb)))`;
   const leaseOut =
     opts.lease === undefined
       ? sql``
@@ -201,7 +216,7 @@ export async function claimBoards(tx: Tx, opts: ClaimOptions): Promise<DueBoard[
     UPDATE company_boards SET last_checked_at = ${at}, due_at = NULL${leaseSet}
     WHERE id IN (
       SELECT id FROM company_boards
-      WHERE retired_at IS NULL ${lane}
+      WHERE retired_at IS NULL ${lane} ${hosts}
         AND (paused_until IS NULL OR paused_until <= ${at})
         AND NOT EXISTS (SELECT 1 FROM crawl_host_holds h
                         WHERE h.host_key = company_boards.host_key AND h.until > ${at})
@@ -221,7 +236,7 @@ export async function claimBoards(tx: Tx, opts: ClaimOptions): Promise<DueBoard[
       CASE WHEN detail_refreshed_at IS NULL
              OR detail_refreshed_at <= ${at} - make_interval(secs => ${DETAIL_SWEEP_EVERY_SECONDS})
            THEN detail_sweep_seq % ${DETAIL_SWEEP_BUCKETS} END AS "sweepBucket",
-      false AS "hasDemand",${leaseOut}
+      ${demand} AS "hasDemand",${leaseOut}
       EXISTS (SELECT 1 FROM jobs j WHERE j.board_id = company_boards.id
                 AND j.closed_at IS NULL AND j.missing_count >= 1) AS "closurePending"`);
   return r.rows;
@@ -355,29 +370,6 @@ export async function applyBoardCheck(
   }
 }
 
-/** Why a host is held (T-950 §D4): the claim skips every board on it until `until`. */
-export interface HostHold {
-  readonly hostKey: string;
-  readonly until: Date;
-  readonly reason: 'budget_paused' | 'hourly_cap' | PauseReason;
-  readonly setBy: string;
-  readonly now?: Date | null | undefined;
-}
-
-/** Writes or extends a hold: the later of the old and new end wins. Never shortens one. */
-export async function holdHost(tx: Tx, hold: HostHold): Promise<void> {
-  await tx.execute(sql`INSERT INTO crawl_host_holds (host_key, until, reason, set_by, set_at)
-    VALUES (${hold.hostKey}, ${hold.until.toISOString()}, ${hold.reason}, ${hold.setBy},
-            ${clockAt(hold.now)})
-    ON CONFLICT (host_key) DO UPDATE SET
-      reason = CASE WHEN EXCLUDED.until >= crawl_host_holds.until THEN EXCLUDED.reason
-                    ELSE crawl_host_holds.reason END,
-      set_by = CASE WHEN EXCLUDED.until >= crawl_host_holds.until THEN EXCLUDED.set_by
-                    ELSE crawl_host_holds.set_by END,
-      set_at = EXCLUDED.set_at,
-      until = greatest(crawl_host_holds.until, EXCLUDED.until)`);
-}
-
 /** T-714 §4: externalId -> listing hash for the board's jobs that have one, in one query. */
 export async function loadListingHashes(tx: Tx, boardId: string): Promise<Map<string, string>> {
   const r = await tx.execute<{ external_id: string; listing_hash: string }>(sql`
@@ -399,7 +391,8 @@ export async function markPostingsSeen(
   if (input.seen.length === 0) return 0;
   const r = await tx.execute(sql`
     UPDATE jobs j SET last_seen_at = now(), closed_at = NULL, missing_count = 0,
-                      first_missing_at = NULL
+                      first_missing_at = NULL,
+                      content_changed_at = CASE WHEN j.closed_at IS NULL THEN j.content_changed_at ELSE now() END
     FROM unnest(${textArray(input.seen.map((p) => p.externalId))},
                 ${textArray(input.seen.map((p) => p.listingHash))}) AS s(external_id, listing_hash)
     WHERE j.source_id = ${input.sourceId} AND j.external_id = s.external_id
@@ -434,8 +427,11 @@ function discoveredRows(jobs: readonly DiscoveredJob[]) {
       title: job.title,
       location: job.location ?? null,
       remote_type: job.remoteType ?? null,
-      comp_min: job.compMin ?? null,
-      comp_max: job.compMax ?? null,
+      // T-822: the bigint columns always carry the pay; the 32-bit ones only a figure that fits.
+      pay_min: job.compMin ?? null,
+      pay_max: job.compMax ?? null,
+      comp_min: int4OrNull(job.compMin),
+      comp_max: int4OrNull(job.compMax),
       comp_currency: job.compCurrency ?? null,
       description_text: description,
       posted_at: job.postedAt?.toISOString() ?? null,
@@ -469,25 +465,27 @@ export async function upsertDiscoveredJobs(
   for (const chunk of chunks(rows)) {
     await tx.execute(sql`
       INSERT INTO jobs (source_id, board_id, company_id, external_id, canonical_url, title,
-                        location, remote_type, comp_min, comp_max, comp_currency,
-                        description_text, posted_at, first_seen_at, last_seen_at, terms_flags,
+                        location, remote_type, comp_min, comp_max, pay_min, pay_max,
+                        comp_currency, description_text, posted_at, first_seen_at, last_seen_at, terms_flags,
                         normalized_title, description_hash, content_hash, version, enrich_status,
-                        listing_hash)
+                        listing_hash, content_changed_at)
       SELECT ${input.sourceId}::uuid, ${input.boardId}::uuid,
              (SELECT company_id FROM company_boards WHERE id = ${input.boardId}),
              r.external_id, r.canonical_url, r.title, r.location, r.remote_type, r.comp_min,
-             r.comp_max, r.comp_currency, r.description_text, r.posted_at, now(), now(),
+             r.comp_max, r.pay_min, r.pay_max, r.comp_currency, r.description_text, r.posted_at, now(), now(),
              r.terms_flags, r.normalized_title, r.description_hash, r.content_hash, 1, 'pending',
-             r.listing_hash
+             r.listing_hash, now()
         FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS r(
                external_id text, canonical_url text, title text, location text, remote_type text,
-               comp_min integer, comp_max integer, comp_currency text, description_text text,
+               comp_min integer, comp_max integer, pay_min bigint, pay_max bigint,
+               comp_currency text, description_text text,
                posted_at timestamptz, terms_flags jsonb, normalized_title text,
                description_hash text, content_hash text, listing_hash text)
       ON CONFLICT (source_id, external_id) DO UPDATE SET
         canonical_url = EXCLUDED.canonical_url, title = EXCLUDED.title,
         location = EXCLUDED.location, remote_type = EXCLUDED.remote_type,
         comp_min = EXCLUDED.comp_min, comp_max = EXCLUDED.comp_max,
+        pay_min = EXCLUDED.pay_min, pay_max = EXCLUDED.pay_max,
         comp_currency = EXCLUDED.comp_currency, description_text = EXCLUDED.description_text,
         posted_at = EXCLUDED.posted_at, last_seen_at = now(), closed_at = NULL,
         missing_count = 0, first_missing_at = NULL,
@@ -496,6 +494,10 @@ export async function upsertDiscoveredJobs(
         description_hash = EXCLUDED.description_hash,
         content_hash = EXCLUDED.content_hash,
         listing_hash = EXCLUDED.listing_hash,
+        -- T-961: only new text or a reopen counts as a change; a crawl touch never moves it.
+        content_changed_at = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+                                    OR jobs.closed_at IS NOT NULL
+                                  THEN now() ELSE jobs.content_changed_at END,
         dedupe_fingerprint = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
                                   THEN NULL ELSE jobs.dedupe_fingerprint END,
         version = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash

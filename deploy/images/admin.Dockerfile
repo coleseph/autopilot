@@ -15,8 +15,8 @@ ARG BUILD_TARGET=prod
 RUN pnpm exec tsx tools/build/bundle-app.ts admin --target ${BUILD_TARGET} \
  && rm -f apps/admin/dist/meta.json
 
-# distroless nodejs22 nonroot, checked 2026-12-20: no shell, no package manager, uid 65532.
-FROM gcr.io/distroless/nodejs22-debian12:nonroot@sha256:13593b7570658e8477de39e2f4a1dd25db2f836d68a0ba771251572d23bb4f8e
+# distroless nodejs22 nonroot (Debian 13), checked 2026-12-30: no shell, no package manager, uid 65532.
+FROM gcr.io/distroless/nodejs22-debian13:nonroot@sha256:985b7a195968208e02e7af9713e0941b395b71a0cc861f218991076a73a28533
 ARG GIT_SHA=unknown
 LABEL org.opencontainers.image.source="https://github.com/coleseph/autopilot" \
       org.opencontainers.image.revision="${GIT_SHA}" \

@@ -8,7 +8,7 @@
  */
 import type { Fetcher } from './fetcher.js';
 import { HostBudgetExhausted, HostBudgetUnavailable } from './host-budget.js';
-import type { Clock } from './politeness.js';
+import type { Clock, WaitOptions } from './politeness.js';
 import { systemClock } from './politeness.js';
 
 interface Rule {
@@ -137,11 +137,15 @@ export class RobotsCache {
     private readonly clock: Clock = systemClock,
   ) {}
 
-  async forUrl(url: URL): Promise<Robots> {
+  /**
+   * T-823: `opts` is the calling refresh's abort signal and deadline. The robots.txt request waits
+   * for the host like any other, so it leaves the line the same way.
+   */
+  async forUrl(url: URL, opts: WaitOptions = {}): Promise<Robots> {
     const origin = url.origin;
     const hit = this.cache.get(origin);
     if (hit && hit.expires > this.clock.now()) return hit.robots;
-    const robots = await this.load(origin);
+    const robots = await this.load(origin, opts);
     this.cache.set(origin, { robots, expires: this.clock.now() + ROBOTS_TTL_MS });
     return robots;
   }
@@ -156,13 +160,16 @@ export class RobotsCache {
     return hit.robots.crawlDelayMs;
   }
 
-  async isAllowed(url: URL): Promise<boolean> {
-    return (await this.forUrl(url)).isAllowed(`${url.pathname}${url.search}`);
+  async isAllowed(url: URL, opts: WaitOptions = {}): Promise<boolean> {
+    return (await this.forUrl(url, opts)).isAllowed(`${url.pathname}${url.search}`);
   }
 
-  private async load(origin: string): Promise<Robots> {
+  private async load(origin: string, opts: WaitOptions): Promise<Robots> {
     try {
-      const res = await this.fetcher({ url: `${origin}/robots.txt`, accept: 'text/plain' });
+      const res = await this.fetcher(
+        { url: `${origin}/robots.txt`, accept: 'text/plain', deadlineAtMs: opts.deadlineAtMs },
+        opts.signal,
+      );
       if (res.status >= 200 && res.status < 300) {
         return parseRobots(
           res.body.subarray(0, ROBOTS_MAX_BYTES).toString('utf8'),
@@ -174,6 +181,9 @@ export class RobotsCache {
     } catch (err) {
       // T-714: a budget refusal is not an answer from the host; nothing is cached, the board defers.
       if (err instanceof HostBudgetExhausted || err instanceof HostBudgetUnavailable) throw err;
+      // T-823: the caller gave up, the host did not answer. Nothing is cached, so the next refresh
+      // asks again instead of finding the host closed for a day.
+      if (opts.signal?.aborted === true) throw err;
       return DISALLOW_ALL;
     }
   }

@@ -11,22 +11,39 @@
  */
 import {
   laneBacklog,
+  mostPausedHost,
   nextDueAt,
   type BoardLease,
   type DataAccess,
   type LaneBacklog,
+  type PausedHost,
 } from '@autopilot/db';
 import { currentOrigin, withSystemTrace } from '@autopilot/observability';
 import {
+  budgetFor,
+  claimFairly,
   CRAWL_LANES,
   HostBudgetUnavailable,
+  hostKeyOf,
+  hostShare,
+  HostTurns,
   settleBoard,
+  SHAPE_CHANGED,
+  type BoardOutcome,
+  type BoardRef,
   type ConnectorRegistry,
   type CrawlLane,
   type DiscoveryRuntime,
   type LaneSettings,
 } from '@autopilot/sources';
-import { dbBoardStore, ensureSources, type BoardStoreOptions, type LeaseTimers } from './tick.js';
+import { runCompanyPages } from '../registry/company-pages.js';
+import {
+  dbBoardStore,
+  ensureFeedBoardRows,
+  ensureSources,
+  type BoardStoreOptions,
+  type LeaseTimers,
+} from './tick.js';
 
 /** The longest a lane sleeps with nothing due. */
 const LANE_IDLE_MAX_MS = 30_000;
@@ -71,7 +88,20 @@ export type LaneEvent =
       readonly ms: number;
     }
   | { readonly kind: 'timeout' | 'lease_lost'; readonly lane: CrawlLane }
-  | { readonly kind: 'backlog'; readonly backlog: LaneBacklog };
+  /** T-822: a board's listing was mostly unreadable, so the hiring system `ats` changed its shape. */
+  | { readonly kind: 'shape_failed'; readonly lane: CrawlLane; readonly ats: string }
+  /** T-822: postings of one refresh that were set aside or stored after a repair. */
+  | {
+      readonly kind: 'postings';
+      readonly lane: CrawlLane;
+      readonly ats: string;
+      readonly quarantined: number;
+      readonly repaired: number;
+    }
+  | { readonly kind: 'company_pages'; readonly checked: number; readonly failed: boolean }
+  | { readonly kind: 'backlog'; readonly backlog: LaneBacklog }
+  | { readonly kind: 'paused_host'; readonly host: PausedHost | null }
+  | { readonly kind: 'gauge_error' };
 
 export interface LaneRunOptions extends Pick<BoardStoreOptions, 'onLeaseLost' | 'onPauseEvent'> {
   readonly data: DataAccess;
@@ -88,6 +118,8 @@ export interface LaneRunOptions extends Pick<BoardStoreOptions, 'onLeaseLost' | 
   readonly onEvent?: (event: LaneEvent) => void;
   /** The longest an idle lane sleeps; 30 seconds unless a dev or test stack scales time down. */
   readonly idleMaxMs?: number;
+  /** How often users' pending careers pages are checked (T-951); 0 turns it off. */
+  readonly companyPagesEveryMs?: number;
   /** How often the backlog gauges are sampled; 0 turns them off. */
   readonly gaugeEveryMs?: number;
   readonly signal: AbortSignal;
@@ -101,6 +133,7 @@ export async function runLanes(opts: LaneRunOptions): Promise<void> {
   const clock = opts.clock ?? SYSTEM_LANE_CLOCK;
   const settings = opts.settings ?? CRAWL_LANES;
   const sourceIds = await ensureSources(opts.data, opts.registry);
+  await ensureFeedBoardRows(opts.data, opts.registry);
   const sleepers = new Map<CrawlLane, Promise<void>>();
   const latch = wakeLatch();
   const listener = await opts.listen?.(latch.wake);
@@ -142,10 +175,12 @@ export async function runLanes(opts: LaneRunOptions): Promise<void> {
       ...(opts.onPauseEvent === undefined ? {} : { onPauseEvent: opts.onPauseEvent }),
     });
     const runtime = opts.runtimeFor(lane);
+    const turns = fairTurns(cfg, store);
     for (let i = 0; i < cfg.slots; i += 1)
-      loops.push(slotLoop({ lane, cfg, store, runtime, idle, clock, opts }));
+      loops.push(slotLoop({ lane, cfg, store, runtime, idle, clock, opts, turns }));
   }
   if ((opts.gaugeEveryMs ?? 60_000) > 0) loops.push(gaugeLoop(opts, clock));
+  if ((opts.companyPagesEveryMs ?? 60_000) > 0) loops.push(companyPagesLoop(opts, clock));
   try {
     await Promise.all(loops);
   } finally {
@@ -161,6 +196,33 @@ interface Slot {
   readonly idle: (lane: CrawlLane) => Promise<void>;
   readonly clock: LaneClock;
   readonly opts: LaneRunOptions;
+  readonly turns: FairTurns;
+}
+
+/** T-823: the lane's fair turns between hosts, for the slots of this worker. */
+interface FairTurns {
+  /** Claims one board for a free slot; the board's host then counts one slot until `done`. */
+  claim(): Promise<BoardRef | undefined>;
+  done(board: BoardRef): void;
+}
+
+function fairTurns(cfg: LaneSettings, store: ReturnType<typeof dbBoardStore>): FairTurns {
+  const turns = new HostTurns((host) => hostShare(cfg.slots, budgetFor(host)));
+  // One claim at a time per lane and worker, so two free slots never both take the last turn of
+  // a host. A claim is one short transaction.
+  let line: Promise<unknown> = Promise.resolve();
+  return {
+    claim: () => {
+      const next = line.then(() =>
+        claimFairly(turns, hostKeyOf, (filter) => store.claimDue(1, filter)),
+      );
+      line = next.catch(() => undefined);
+      return next;
+    },
+    done: (board) => {
+      turns.give(hostKeyOf(board));
+    },
+  };
 }
 
 async function slotLoop(s: Slot): Promise<void> {
@@ -185,7 +247,7 @@ async function slotLoop(s: Slot): Promise<void> {
         continue;
       }
     }
-    const [board] = await store.claimDue(1);
+    const board = await s.turns.claim();
     if (board === undefined) {
       await s.idle(lane);
       continue;
@@ -197,7 +259,11 @@ async function slotLoop(s: Slot): Promise<void> {
     }, cfg.deadlineSeconds * 1000);
     try {
       const outcome = await withSystemTrace('crawl_board', () =>
-        settleBoard({ ...deps, signal: deadline.signal }, board),
+        settleBoard(
+          // T-823: the limiters defer a board whose host only opens after this deadline.
+          { ...deps, signal: deadline.signal, deadlineAtMs: started + cfg.deadlineSeconds * 1000 },
+          board,
+        ),
       );
       if (deadline.signal.aborted) opts.onEvent?.({ kind: 'timeout', lane });
       opts.onEvent?.({
@@ -206,9 +272,28 @@ async function slotLoop(s: Slot): Promise<void> {
         outcome: outcome.status,
         ms: clock.now().getTime() - started,
       });
+      reportPostings(opts, lane, board.ats, outcome);
     } finally {
       clock.clearTimeout(timer);
+      s.turns.done(board);
     }
+  }
+}
+
+/** T-822: what a refresh set aside or repaired, and a listing that was mostly unreadable. */
+export function reportPostings(
+  opts: Pick<LaneRunOptions, 'onEvent'>,
+  lane: CrawlLane,
+  ats: string,
+  outcome: BoardOutcome,
+): void {
+  if (outcome.status === 'failed' && outcome.error === SHAPE_CHANGED) {
+    opts.onEvent?.({ kind: 'shape_failed', lane, ats });
+  } else if (outcome.status === 'ok') {
+    const quarantined = outcome.quarantined ?? 0;
+    const repaired = outcome.repaired ?? 0;
+    if (quarantined + repaired > 0)
+      opts.onEvent?.({ kind: 'postings', lane, ats, quarantined, repaired });
   }
 }
 
@@ -230,17 +315,57 @@ async function sleepMs(
   return Math.min(maxMs, Math.max(LANE_IDLE_MIN_MS, wait));
 }
 
+async function sampleGauges(opts: LaneRunOptions, now: Date): Promise<void> {
+  // The lanes run outside any request or job span, so each query opens its own system trace.
+  const rows = await withSystemTrace('crawl_lane', () =>
+    opts.data.withSystemTx(
+      { scope: 'discovery', reason: 'lane backlog', trace: currentOrigin() },
+      (tx) => laneBacklog(tx, now),
+    ),
+  );
+  for (const backlog of rows) opts.onEvent?.({ kind: 'backlog', backlog });
+  const host = await withSystemTrace('crawl_lane', () =>
+    opts.data.withSystemTx(
+      { scope: 'discovery', reason: 'paused hosts', trace: currentOrigin() },
+      (tx) => mostPausedHost(tx, now),
+    ),
+  );
+  opts.onEvent?.({ kind: 'paused_host', host });
+}
+
+/**
+ * A metrics query must never stop the lanes (a bad gauge query once ended every loop): an error is
+ * reported as a `gauge_error` event and the next sample tries again.
+ */
 async function gaugeLoop(opts: LaneRunOptions, clock: LaneClock): Promise<void> {
   const every = opts.gaugeEveryMs ?? 60_000;
   while (!opts.signal.aborted) {
-    const now = clock.now();
-    const rows = await withSystemTrace('crawl_lane', () =>
-      opts.data.withSystemTx(
-        { scope: 'discovery', reason: 'lane backlog', trace: currentOrigin() },
-        (tx) => laneBacklog(tx, now),
-      ),
-    );
-    for (const backlog of rows) opts.onEvent?.({ kind: 'backlog', backlog });
+    try {
+      await sampleGauges(opts, clock.now());
+    } catch {
+      opts.onEvent?.({ kind: 'gauge_error' });
+    }
+    await clock.sleep(every, opts.signal);
+  }
+}
+
+/**
+ * T-951: users' careers pages are checked on the company-site lane's fetch stack (SSRF guard,
+ * robots, shared host budget), a few at a time. A failure is reported and the loop goes on.
+ */
+async function companyPagesLoop(opts: LaneRunOptions, clock: LaneClock): Promise<void> {
+  const every = opts.companyPagesEveryMs ?? 60_000;
+  const runtime = opts.runtimeFor('company_site');
+  while (!opts.signal.aborted) {
+    try {
+      const done = await withSystemTrace('crawl_lane', () =>
+        runCompanyPages(opts.data, opts.registry, runtime, () => clock.now().getTime()),
+      );
+      if (done.checked > 0)
+        opts.onEvent?.({ kind: 'company_pages', checked: done.checked, failed: false });
+    } catch {
+      opts.onEvent?.({ kind: 'company_pages', checked: 0, failed: true });
+    }
     await clock.sleep(every, opts.signal);
   }
 }

@@ -310,8 +310,20 @@ describe('scheduled workflows report failures', () => {
   });
 });
 
+describe('nightly-flake stays inside its time limit', () => {
+  // Three nights in a row inside the limit is read from the runs; this holds the split that does it.
+  it('splits the integration run into shards and expects a file from each (T-833 AC 3)', () => {
+    const text = read('.github/workflows/nightly-flake.yml');
+    expect(text).toContain('--shard=${SHARD}/3');
+    expect(text).toContain('shard: [1, 2, 3]');
+    // 3 unit runs, whole, and 3 integration runs of 3 shards each.
+    expect(text).toContain('--expect 12 ');
+    expect(text).toContain('flake/${SUITE}-${SEED}-${SHARD}.json');
+  });
+});
+
 describe('scheduled-issue.sh', () => {
-  const run = (result: string, openIssue: string): string[] => {
+  const run = (result: string, openIssue: string, ...more: string[]): string[] => {
     const dir = mkdtempSync(join(tmpdir(), 'sched-'));
     try {
       const log = join(dir, 'calls.log');
@@ -320,15 +332,19 @@ describe('scheduled-issue.sh', () => {
         `#!/usr/bin/env bash\necho "$*" >> "${log}"\nif [ "$1 $2" = "issue list" ]; then echo "${openIssue}"; fi\n`,
       );
       chmodSync(join(dir, 'gh'), 0o755);
-      const r = spawnSync('bash', [root('tools/ci/scheduled-issue.sh'), 'nightly x', result], {
-        env: {
-          ...process.env,
-          PATH: `${dir}:${process.env.PATH ?? ''}`,
-          GITHUB_REPOSITORY: 'o/r',
-          GITHUB_RUN_ID: '42',
+      const r = spawnSync(
+        'bash',
+        [root('tools/ci/scheduled-issue.sh'), 'nightly x', result, ...more],
+        {
+          env: {
+            ...process.env,
+            PATH: `${dir}:${process.env.PATH ?? ''}`,
+            GITHUB_REPOSITORY: 'o/r',
+            GITHUB_RUN_ID: '42',
+          },
+          encoding: 'utf8',
         },
-        encoding: 'utf8',
-      });
+      );
       expect(r.status).toBe(0);
       return readFileSync(log, 'utf8').trim().split('\n');
     } finally {
@@ -341,6 +357,12 @@ describe('scheduled-issue.sh', () => {
     const create = calls.find((c) => c.startsWith('issue create'));
     expect(create).toContain('Scheduled run failed: nightly x');
     expect(create).toContain('/actions/runs/42');
+  });
+
+  // T-833: a red night says which step to look at.
+  it('names the failing step when it is given one', () => {
+    const calls = run('failure', '7', 'API load baseline');
+    expect(calls.join('\n')).toContain('failed at the step "API load baseline"');
   });
 
   it('comments on the open issue instead of opening a second one', () => {

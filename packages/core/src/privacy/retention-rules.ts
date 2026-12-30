@@ -184,6 +184,14 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'global reference data; a merged role keeps old links working' },
   },
   {
+    table: 'job_search',
+    register: 'rebuilt from jobs; deleted when the role closes',
+    rule: {
+      kind: 'keep',
+      reason: 'global read model; the writer deletes a closed role\u2019s row',
+    },
+  },
+  {
     table: 'job_role_events',
     register: 'kept as long as the role',
     rule: { kind: 'keep', reason: 'append-only role history, no user data' },
@@ -408,6 +416,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
       event:
         'account deletion removes the row through the users foreign key; a profile deletion removes its contact row (cascade)',
     },
+  },
+  {
+    table: 'company_page_requests',
+    register: '30 days after it was checked; with the account',
+    rule: { kind: 'age', column: 'decided_at', duration: { amount: 30, unit: 'days' } },
   },
   {
     table: 'send_approvals',
@@ -733,6 +746,38 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'employer_jobs',
+    register: 'with the organisation; removed with it, by hand',
+    rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
+  },
+  {
+    table: 'employer_form_drafts',
+    register: 'with the organisation; removed with it, by hand',
+    rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
+  },
+  {
+    table: 'employer_form_versions',
+    register: 'while the job is kept, and while any application points at it',
+    rule: {
+      kind: 'keep',
+      reason: 'append-only; kept while its job or any application that answered it is kept',
+      manual: true,
+    },
+  },
+  {
+    table: 'employer_self_id_tallies',
+    register: "with the job; a candidate's deletion takes their answers back out (T-969)",
+    rule: {
+      kind: 'keep',
+      reason: 'counters only, no row about a person; removed with the job (T-969 decrements them)',
+    },
+  },
+  {
+    table: 'employer_self_id_snapshots',
+    register: 'with the job',
+    rule: { kind: 'keep', reason: 'suppressed counts only; removed with the job' },
+  },
+  {
     table: 'shared_test_copies',
     register: 'none (no rows outside tests)',
     rule: { kind: 'keep', reason: 'test stand-in; no rows outside tests (T-969 replaces it)' },
@@ -766,14 +811,18 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'one row per host, overwritten; holds no user data' },
   },
   {
-    table: 'crawl_board_events',
-    register: '1 year',
+    table: 'posting_quarantine',
+    register: 'until the posting reads again, leaves the listing, or its board is removed',
     rule: {
       kind: 'keep',
-      reason:
-        'append-only, no user data; the 1-year purge needs a retention exception on the append-only trigger (T-950 part 4)',
-      manual: true,
+      reason: 'crawl state, removed by the refresh that no longer needs it; holds no user data',
     },
+  },
+  {
+    table: 'crawl_board_events',
+    register: '1 year',
+    // Migration 0114: the append-only trigger lets the retention scope delete a row past this age.
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 1, unit: 'years' } },
   },
   {
     table: 'send_routes',

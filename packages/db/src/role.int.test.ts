@@ -8,6 +8,7 @@ import { type Database } from './client.js';
 import { loadAutoApplication, loadSubmitFacts } from './submit-facts.js';
 import { saveMatches, titleCandidates, type ScoredResult } from './match-repo.js';
 import { loadQueueCandidates } from './queue.js';
+import { loadShelf, unskipMatch } from './queue-shelf.js';
 import { hasApplicationForRole, roleSentElsewhere } from './role.js';
 import { withUserTx } from './tx.js';
 import {
@@ -193,6 +194,85 @@ describe.skipIf(DATABASE_URL === undefined)('one match per role (T-952)', () => 
     expect(await matchRows(b.profile)).toEqual([
       { job_id: root2, status: 'skipped', skip_reason: 'wrong_level' },
     ]);
+  });
+
+  it('T-852 AC 2: a save and a skip on copies both reach the match that moves to the original', async () => {
+    const rows = (profile: string) =>
+      q<{ job_id: string; status: string; skip_reason: string | null; saved: boolean }>(
+        `SELECT job_id, status, skip_reason, saved_at IS NOT NULL AS saved
+         FROM matches WHERE profile_id = $1`,
+        [profile],
+      );
+    const merge = async (second: string) => {
+      const who = await user();
+      const root = await job();
+      const copyA = await job();
+      const copyB = await job();
+      await save(who, [copyA, copyB]);
+      await q('UPDATE matches SET saved_at = now() WHERE job_id = $1', [copyB]);
+      if (second !== '') await q(second, [copyA]);
+      await copyOf(copyA, root);
+      await copyOf(copyB, root);
+      await save(who, [root]);
+      return { root, rows: await rows(who.profile) };
+    };
+    const saved = await merge('');
+    expect(saved.rows).toEqual([
+      { job_id: saved.root, status: 'scored', skip_reason: null, saved: true },
+    ]);
+    const both = await merge(
+      `UPDATE matches SET status = 'skipped', skip_reason = 'wrong_level', skipped_at = now()
+       WHERE job_id = $1`,
+    );
+    expect(both.rows).toEqual([
+      { job_id: both.root, status: 'skipped', skip_reason: 'wrong_level', saved: true },
+    ]);
+  });
+
+  it('T-852 AC 2: a skip with no time recorded still shows and can be undone', async () => {
+    const who = await user();
+    await save(who, [await job()]);
+    const id = await one(
+      `UPDATE matches SET status = 'skipped', skipped_at = NULL WHERE profile_id = $1 RETURNING id`,
+      [who.profile],
+    );
+    const shelf = () =>
+      withUserTx(db, who.user, (tx) => loadShelf(tx, who.user, who.profile, 'skipped', new Date()));
+    expect((await shelf()).map((r) => r.matchId)).toEqual([id]);
+    expect(await withUserTx(db, who.user, (tx) => unskipMatch(tx, who.user, id, new Date()))).toBe(
+      true,
+    );
+    expect(await shelf()).toEqual([]);
+  });
+
+  it('T-852 AC 1: the card shows pay too large for the old 32-bit columns', async () => {
+    const who = await user();
+    const big = await job();
+    await q(
+      `UPDATE jobs SET pay_min = 3000000000, pay_max = 4000000000, comp_currency = 'USD'
+        WHERE id = $1`,
+      [big],
+    );
+    await save(who, [big]);
+    await q('UPDATE matches SET saved_at = now() WHERE profile_id = $1', [who.profile]);
+    const saved = await withUserTx(db, who.user, (tx) =>
+      loadShelf(tx, who.user, who.profile, 'saved', new Date()),
+    );
+    expect(saved[0]?.facts.pay).toMatchObject({ min: 3000000000, max: 4000000000 });
+  });
+
+  it('T-852 AC 2: the saved list leaves out a role applied to through another copy', async () => {
+    const who = await user();
+    const root = await job();
+    const copy = await job();
+    await save(who, [root]);
+    await q('UPDATE matches SET saved_at = now() WHERE profile_id = $1', [who.profile]);
+    await copyOf(copy, root);
+    await app(who, copy);
+    const saved = await withUserTx(db, who.user, (tx) =>
+      loadShelf(tx, who.user, who.profile, 'saved', new Date()),
+    );
+    expect(saved).toEqual([]);
   });
 
   it('T-952 AC 2: an application on either copy hides the role and blocks a second one', async () => {

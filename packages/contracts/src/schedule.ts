@@ -103,6 +103,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 5 * MINUTE_MS,
     item: 'T-728',
   },
+  /**
+   * T-989: loads the curated job title list, which the title search in the first steps reads. It writes
+   * only rows that differ; the first run after a deploy fills an empty database.
+   */
+  'titles.seed_catalog': {
+    role: 'general',
+    everyMs: HOUR_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-989',
+  },
   // T-950 part 3: the crawl is no longer a scheduled job. The `crawl` worker role runs one loop per
   // lane (apps/workers/src/discovery/lane-loop.ts); the health pass below leases boards the same way.
   /**
@@ -167,6 +177,13 @@ export const SCHEDULED_JOBS = Object.freeze({
     everyMs: 10 * MINUTE_MS,
     timeoutMs: 5 * MINUTE_MS,
     item: 'T-307',
+  },
+  /** T-961 D4: refreshes search rows a writer missed; any repair alarms. */
+  'job_search.reconcile': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-961',
   },
   /**
    * T-705: turns requested profiles and profiles with a newly enriched job on one of their titles

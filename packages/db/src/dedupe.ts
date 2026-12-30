@@ -133,6 +133,10 @@ export async function applyDedupeResult(tx: Tx, id: string, r: DedupeResult): Pr
       repostCount: r.repostCount,
       ghostScore: r.ghostScore,
       ghostReasons: r.ghostReasons,
+      // T-961 D4: the search row's safety net looks at postings whose facts moved.
+      contentChangedAt: sql`CASE WHEN ${jobs.duplicateOf} IS DISTINCT FROM ${r.duplicateOf}::uuid
+        OR ${jobs.ghostScore} IS DISTINCT FROM ${r.ghostScore}::double precision
+        THEN now() ELSE ${jobs.contentChangedAt} END`,
     })
     .where(eq(jobs.id, id));
 }
@@ -145,6 +149,9 @@ export async function repointDuplicates(
 ): Promise<void> {
   for (const id of ids) {
     if (id === canonicalId) continue;
-    await tx.update(jobs).set({ duplicateOf: canonicalId }).where(eq(jobs.id, id));
+    await tx
+      .update(jobs)
+      .set({ duplicateOf: canonicalId, contentChangedAt: sql`now()` })
+      .where(eq(jobs.id, id));
   }
 }

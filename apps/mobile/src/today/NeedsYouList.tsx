@@ -73,6 +73,42 @@ function Suggestion({ item }: { readonly item: NeedsYouItem }) {
   );
 }
 
+/** Save or use once, and T-956's "for every employer" for a saved plain-question answer. */
+function SaveChoices(p: {
+  readonly item: NeedsYouItem;
+  readonly save: string;
+  readonly onSave: (v: string) => void;
+  readonly offerReach: boolean;
+  readonly reach: string;
+  readonly onReach: (v: string) => void;
+}) {
+  const c = TODAY_COPY.answer;
+  return (
+    <>
+      <RadioGroup
+        legend={c.saveLegend}
+        options={[
+          ...(p.item.canSave ? [{ value: 'save', label: c.save }] : []),
+          { value: 'once', label: c.once },
+        ]}
+        value={p.save}
+        onChange={p.onSave}
+      />
+      {p.offerReach ? (
+        <RadioGroup
+          legend={c.reachLegend}
+          options={[
+            { value: 'here', label: c.reachHere },
+            { value: 'everywhere', label: c.reachEverywhere },
+          ]}
+          value={p.reach}
+          onChange={p.onReach}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function FieldForm({
   item,
   disabled,
@@ -84,6 +120,8 @@ function FieldForm({
 }) {
   const [text, setText] = useState(item.suggestion?.text ?? '');
   const [save, setSave] = useState(item.canSave ? 'save' : 'once');
+  const [reach, setReach] = useState('here');
+  const offerReach = item.reuseChoice === true && save === 'save';
   const answer = text.trim();
   const c = TODAY_COPY.answer;
   return (
@@ -102,20 +140,24 @@ function FieldForm({
           <Textarea value={text} onChangeText={setText} maxLength={MAX_ANSWER} numberOfLines={4} />
         )}
       </Field>
-      <RadioGroup
-        legend={c.saveLegend}
-        options={[
-          ...(item.canSave ? [{ value: 'save', label: c.save }] : []),
-          { value: 'once', label: c.once },
-        ]}
-        value={save}
-        onChange={setSave}
+      <SaveChoices
+        item={item}
+        save={save}
+        onSave={setSave}
+        offerReach={offerReach}
+        reach={reach}
+        onReach={setReach}
       />
       <Button
         testID="needs-you-answer"
         disabled={disabled || answer === ''}
         onPress={() => {
-          send({ action: 'answer', text: answer.slice(0, MAX_ANSWER), save: save === 'save' });
+          send({
+            action: 'answer',
+            text: answer.slice(0, MAX_ANSWER),
+            save: save === 'save',
+            ...(offerReach && reach === 'everywhere' ? { reuseEverywhere: true } : {}),
+          });
         }}
       >
         {c.submit}

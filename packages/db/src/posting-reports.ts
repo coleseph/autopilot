@@ -43,7 +43,7 @@ export async function reportPosting(tx: Tx, input: PostingReportInput): Promise<
   const created = res.rows.length > 0;
   if (created) {
     await tx.execute(sql`
-      UPDATE matches SET status = 'skipped', skip_reason = 'other', updated_at = now()
+      UPDATE matches SET status = 'skipped', skip_reason = 'other', skipped_at = now(), updated_at = now()
       WHERE user_id = ${input.userId} AND job_id = ${input.jobId} AND status = 'scored'`);
   }
   return created;

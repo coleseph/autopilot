@@ -136,6 +136,10 @@ export class PlatformStack extends Stack {
     );
     const gmailSg = this.compute.securityGroups.gmailWorkers;
     if (gmailSg !== undefined) this.database.allowFrom(gmailSg, 'Postgres from gmail workers');
+    this.database.allowFrom(
+      this.compute.securityGroups.crawlWorkers,
+      'Postgres from crawl workers',
+    );
     this.database.allowFrom(this.compute.securityGroups.admin, 'Postgres from the admin console');
     // T-965 part 5: the employer API connects as the employer login; the employer web never does.
     const employerApiSg = this.compute.securityGroups.employerApi;
@@ -149,6 +153,7 @@ export class PlatformStack extends Stack {
       sgs.workers,
       sgs.privacyWorkers,
       ...(sgs.gmailWorkers === undefined ? [] : [sgs.gmailWorkers]),
+      sgs.crawlWorkers,
       sgs.admin,
       this.compute.migrate.securityGroup,
     ]) {
@@ -174,6 +179,10 @@ export class PlatformStack extends Stack {
     cache.grantConnect(this.compute.taskRoles.api, 'api');
     cache.allowFrom(this.compute.securityGroups.workers, 'Valkey from worker tasks (crawl budget)');
     cache.grantConnect(this.compute.taskRoles.workers, 'workers');
+    // T-950: the crawl fleet takes the same cache user (`crawl:` keys), so every lane of every task
+    // spends one budget per host. It has no other cache access.
+    cache.allowFrom(this.compute.securityGroups.crawlWorkers, 'Valkey from crawl tasks (budget)');
+    cache.grantConnect(this.compute.taskRoles.crawlWorkers, 'workers');
     const employerApiRole = this.compute.taskRoles.employerApi;
     if (employerApiSg !== undefined && employerApiRole !== undefined) {
       cache.allowFrom(employerApiSg, 'Valkey from the employer API (emp: keys only)');
@@ -277,6 +286,7 @@ export class PlatformStack extends Stack {
           ? []
           : [this.compute.logGroups.gmailWorkers]),
       ],
+      crawlLogGroups: [this.compute.logGroups.crawlWorkers],
       loadBalancer: this.edge.loadBalancer,
     });
     this.alarmTopic = observability.topic;
