@@ -15,7 +15,7 @@ The protocol and merge rule in doc 11 and `docs/runbooks/merge-queue.md` apply, 
 
 ## Why this many runners
 
-What is left adds up to 165 size units (S=1, M=2, L=3, XL=5) in 74 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. No number of runners finishes sooner than that. With these 13 lanes, each keeping to its own list, the plan simulates to 20 units; with the same lists shared by seven builders it is 33 (`lanes_w11.py`).
+What is left adds up to 168 size units (S=1, M=2, L=3, XL=5) in 77 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. No number of runners finishes sooner than that. With these 13 lanes, each keeping to its own list, the plan simulates to 21 units; with the same lists shared by seven builders it is 33 (`lanes_w11.py`).
 
 - More builders would add cost and collisions on the same files, not speed. The simulation counts building time only; it leaves out review and CI waits.
 - **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. More lanes spend the same allowance sooner; they do not make it larger. So the added lanes run on Sonnet, the stall check moved from Opus to Sonnet, and threads are kept short.
@@ -29,6 +29,10 @@ What is left adds up to 165 size units (S=1, M=2, L=3, XL=5) in 74 tasks, withou
 - **First in events:** the T-835 design. T-976 is built only after it.
 - **Exit gates:** T-832 for the crawler, T-978 for W10, T-943 for the phone app, T-859 for this wave.
 - **Needs cole:** the first AWS deploy (`docs/runbooks/infra.md`). Until then no real job is loaded; every item here is built and proven against the rehearsal. The draft #562 (CO-28) also waits for it.
+
+## Parked
+
+- **T-933** Billing in the app: parts 1b (Google transaction reports) and 2b (the native link module), parked on 12-26 so that W10 goes first. Links to buy on Android stay switched off until 1b is on main, and Google's enrolment needs cole. The phone launch (T-943) does not need them.
 
 ## Files that several lanes touch
 
@@ -85,8 +89,8 @@ Before editing one of these, look for an open pull request on it. If there is on
 | 2 | T-828-design | DESIGN: Show how complete and fresh the job database is | `docs/design/T-828.md` only | S | HIGH | — |
 | 3 | T-848-design | DESIGN: A full mock interview | `docs/design/T-848.md` only | S | HIGH | — |
 | 4 | T-957 | The extension sends from the candidate's own browser | all three parts of the design | XL | CRITICAL | — |
-| 5 | T-941 | Full-stack system test with the phone in the loop | all of it | L | CRITICAL | T-917 (S16) |
-| 6 | T-943 | Mobile launch gate | all of it | M | CRITICAL | T-914 (S16), T-937 (S16), T-938 (S16), T-941, T-942 (S16) |
+| 5 | T-941 | Full-stack system test with the phone in the loop | all of it | L | CRITICAL | T-917 (S16), T-935 (S16) |
+| 6 | T-943 | Mobile launch gate | all of it | M | CRITICAL | T-914 (S16), T-937 (S16), T-938 (S16), T-941, T-942 (S16), T-924 (S16), T-925 (S16), T-928 (S16), T-935 (S16) |
 
 ### S9 — Crawler: sources and growth (Sonnet 5.5, 7 tasks, load 14)
 
@@ -165,19 +169,22 @@ Before editing one of these, look for an open pull request on it. If there is on
 | 4 | T-848 | A full mock interview | build, after its design | L | HIGH | T-845, T-848-design (O7) |
 | 5 | T-850 | Compare offers and prepare to negotiate | all of it | M | MEDIUM | T-844 (O7) |
 
-### S16 — Phone app, and what was sent (Sonnet 5.5, 9 tasks, load 16)
+### S16 — Phone app, and what was sent (Sonnet 5.5, 12 tasks, load 19)
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
 | 1 | T-914 | Minimum app version and forced update | land #738 (part 2) | S | HIGH | — |
 | 2 | T-939 | Build, signing and store release pipeline | land #661, then #737 (stacked on it) | L | HIGH | — |
-| 3 | T-917 | Jobs feed | all of it | M | CRITICAL | T-852 (S10) |
-| 4 | T-938 | Performance budgets | all of it | M | MEDIUM | T-917 |
-| 5 | T-960 | Show what was sent, what is waiting and why | all of it | M | HIGH | T-957 (O7) |
-| 6 | T-842 | Events on the phone | all of it | M | MEDIUM | T-837 (S14), T-838 (S14), T-840 (S14) |
-| 7 | T-925 | First-run onboarding on the phone | all of it | M | HIGH | T-853 (L1) |
-| 8 | T-937 | Accessibility and device coverage | all of it | M | HIGH | T-917, T-925 |
-| 9 | T-942 | Store listings and review package | all of it | M | HIGH | T-925, T-939 |
+| 3 | T-924 | Consent to AI data use, on web and mobile | the phone consent screen (`settings/privacy`). Also check the two open T-910 parity rows (sign in, sign out): add the status file if the screen is built, or say what is missing | S | HIGH | — |
+| 4 | T-935 | Notifications on the phone | part 3, the notification settings screen | M | HIGH | — |
+| 5 | T-928 | Interview practice with voice | part 3, the practice screen | M | HIGH | — |
+| 6 | T-917 | Jobs feed | all of it | M | CRITICAL | T-852 (S10) |
+| 7 | T-938 | Performance budgets | all of it | M | MEDIUM | T-917 |
+| 8 | T-960 | Show what was sent, what is waiting and why | all of it | M | HIGH | T-957 (O7) |
+| 9 | T-842 | Events on the phone | all of it | M | MEDIUM | T-837 (S14), T-838 (S14), T-840 (S14) |
+| 10 | T-925 | First-run onboarding on the phone | all of it | M | HIGH | T-924, T-853 (L1) |
+| 11 | T-937 | Accessibility and device coverage | all of it | M | HIGH | T-917, T-925, T-928, T-935 |
+| 12 | T-942 | Store listings and review package | all of it | M | HIGH | T-924, T-925, T-939 |
 
 ### L1 — Landing page and first run (Sonnet 5.5, 3 tasks, load 7)
 

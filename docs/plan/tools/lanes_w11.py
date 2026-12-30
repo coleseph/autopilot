@@ -12,11 +12,13 @@ byid = {i['id']: i for i in I + PHONE}
 SIZE = {"S": 1, "M": 2, "L": 3, "XL": 5}
 # On main in full, checked against the pull requests on 2026-12-30. Anything else a task depends on shows as "waits on".
 DONE = {i['id'] for i in I if i['wave'] < 10} | {"T-952", "T-953", "T-954", "T-955", "T-956", "T-958", "T-959", "T-965"}
-DONE |= {i['id'] for i in PHONE} - {"T-914", "T-917", "T-925", "T-937", "T-938", "T-939", "T-941", "T-942", "T-943"}
+# Left out on purpose, with the reason; shown in the doc.
+PARKED = {"T-933": "parts 1b (Google transaction reports) and 2b (the native link module), parked on 12-26 so that W10 goes first. Links to buy on Android stay switched off until 1b is on main, and Google's enrolment needs cole. The phone launch (T-943) does not need them"}
+DONE |= {i['id'] for i in PHONE} - set(PARKED) - {"T-914", "T-917", "T-925", "T-924", "T-928", "T-935", "T-937", "T-938", "T-939", "T-941", "T-942", "T-943"}
 # Phone screens wait for the web change they copy; the mobile blocks do not list it.
-EXTRA = {"T-917": ["T-852"], "T-925": ["T-853"]}
+EXTRA = {"T-917": ["T-852"], "T-925": ["T-853", "T-924"], "T-943": ["T-924", "T-925", "T-928", "T-935"]}
 # What is left of a half-built item, in size units (S=1, M=2, L=3, XL=5).
-LEFT = {"T-950": 1, "T-951": 1, "T-966": 1, "T-961": 2, "T-968": 2, "T-969": 2, "T-914": 1, "T-939": 1}
+LEFT = {"T-950": 1, "T-951": 1, "T-966": 1, "T-961": 2, "T-968": 2, "T-969": 2, "T-914": 1, "T-939": 1, "T-924": 1, "T-928": 1, "T-935": 1}
 # (task, what is left). An empty note means the whole item. L1 also takes the W12 items (doc 22).
 LANES = {
  "O4": ("O", "Crawler: schedule and size", [
@@ -49,7 +51,8 @@ LANES = {
  "S15": ("S", "Interview preparation", [
   ("T-845", ""), ("T-851", ""), ("T-846", ""), ("T-848", "build, after its design"), ("T-850", "")]),
  "S16": ("S", "Phone app, and what was sent", [
-  ("T-914", "land #738 (part 2)"), ("T-939", "land #661, then #737 (stacked on it)"), ("T-917", ""), ("T-938", ""),
+  ("T-914", "land #738 (part 2)"), ("T-939", "land #661, then #737 (stacked on it)"), ("T-924", "the phone consent screen (`settings/privacy`). Also check the two open T-910 parity rows (sign in, sign out): add the status file if the screen is built, or say what is missing"),
+  ("T-935", "part 3, the notification settings screen"), ("T-928", "part 3, the practice screen"), ("T-917", ""), ("T-938", ""),
   ("T-960", ""), ("T-842", ""), ("T-925", ""), ("T-937", ""), ("T-942", "")]),
  "L1": ("S", "Landing page and first run", [("T-857", ""), ("T-853", ""), ("T-856", "")]),
 }
@@ -64,11 +67,11 @@ for lane, (m, _, tasks) in LANES.items():
         # T-950 and T-969 have their design; Opus finishes them (T-969's design asks for it, T-950 is the base of O4's list).
         assert need is None or (need == "O") == (m == "O") or t in ("T-950", "T-969"), f"{t} needs {need}, {lane} runs {m}"
 missing = [i['id'] for i in I if i['wave'] in (10, 11) and i['id'] not in where and i['id'] not in DONE]
-missing += [i['id'] for i in PHONE if i['id'] not in where and i['id'] not in DONE]
+missing += [i['id'] for i in PHONE if i['id'] not in where and i['id'] not in DONE and i['id'] not in PARKED]
 assert not missing, f"not in a lane: {missing}"
 def waits(t):
     if t.endswith("-design"): return []
-    return [d for d in dict.fromkeys(byid[t]['deps'] + EXTRA.get(t, []) + ([t + "-design"] if t + "-design" in where else [])) if d not in DONE]
+    return [d for d in dict.fromkeys(byid[t]['deps'] + EXTRA.get(t, []) + ([t + "-design"] if t + "-design" in where else [])) if d not in DONE and d not in PARKED]
 for t, (lane, n) in where.items():
     for d in waits(t):
         assert d in where, (t, d)
@@ -120,6 +123,8 @@ o = ["# 20 — Runner hit lists (W11, and what is left of W9 and W10)\n",
  "- **First in events:** the T-835 design. T-976 is built only after it.",
  "- **Exit gates:** T-832 for the crawler, T-978 for W10, T-943 for the phone app, T-859 for this wave.",
  "- **Needs cole:** the first AWS deploy (`docs/runbooks/infra.md`). Until then no real job is loaded; every item here is built and proven against the rehearsal. The draft #562 (CO-28) also waits for it.\n",
+ "## Parked\n",
+ *[f"- **{t}** {byid[t]['title']}: {why}." for t, why in PARKED.items()], "",
  "## Files that several lanes touch\n",
  "Before editing one of these, look for an open pull request on it. If there is one, take another ready task first.\n",
  "| Files | Lanes | Order |", "|---|---|---|",
