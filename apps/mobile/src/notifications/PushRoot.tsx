@@ -9,6 +9,7 @@ import { Button, Sheet, Text } from '../ui';
 import { badgeCount } from './badge';
 import { PUSH_COPY } from './copy';
 import { createPushFlow, type PushFlow, type PushPort } from './push-flow';
+import { pushStatus } from './push-status';
 import { beforeSignOut } from './sign-out-hook';
 
 /**
@@ -39,6 +40,7 @@ export function PushRoot({
   });
 
   usePushAttach(flow.current);
+  usePushStatusBinding(flow.current);
   const open = needs.state.status === 'ready' ? needs.state.data.length : 0;
   usePushSync(flow.current, needs.state.status === 'ready', open, dismissed, setOffer);
 
@@ -55,6 +57,27 @@ export function PushRoot({
       }}
     />
   );
+}
+
+/** Lets the Settings screen read the permission and open the system settings (T-935 part 3). */
+function usePushStatusBinding(f: PushFlow | null): void {
+  useEffect(() => {
+    if (f === null) return undefined;
+    pushStatus.bind({
+      refresh: () =>
+        f
+          .sync(false)
+          .then((plan) => {
+            pushStatus.setPlan(plan);
+            return undefined;
+          })
+          .catch(noop),
+      openSettings: () => f.showSettings().catch(noop),
+    });
+    return () => {
+      pushStatus.bind(null);
+    };
+  }, [f]);
 }
 
 /** Starts tap handling and token rotation, and removes the token before sign-out ends the session. */
@@ -92,6 +115,7 @@ function usePushSync(
     void f
       .sync(open > 0)
       .then((plan) => {
+        pushStatus.setPlan(plan);
         if (plan.action === 'explain_then_ask' && !dismissed.current) setOffer(true);
         return f.badge(badgeCount(open));
       })
