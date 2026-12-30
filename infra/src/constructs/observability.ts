@@ -510,6 +510,29 @@ export class Observability extends Construct {
       },
     );
 
+    // T-953 D5: a terms review task has stayed open for 14 days (the weekly watcher logs one line per task).
+    filter(
+      'TermsTaskOverdue',
+      metricFilterPattern(METRIC_EVENTS.termsTaskOverdue),
+      NS.workers,
+      'TermsTaskOverdue',
+      { workersOnly: true },
+    );
+    alarm(
+      'terms-task-overdue',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'TermsTaskOverdue',
+        statistic: 'Sum',
+        period: Duration.days(1),
+      }),
+      {
+        threshold: 1,
+        description:
+          'A terms review task has been open for 14 days; an operator must close it in the admin console',
+      },
+    );
+
     // T-714 §6.4: an ATS API host above 80% of its hourly cap for 3 hours; grow the cap or cadence.
     alarm(
       'crawl-host-budget-high',
