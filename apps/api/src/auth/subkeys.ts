@@ -3,6 +3,7 @@
  * one use (say a lockout counter key in KV) says nothing about the others. The raw key is read only
  * here and in config/compose; `subkeys.test.ts` fails if any other file under apps/api/src reads it.
  */
+import { INVITE_KEY_INFO } from '@autopilot/db';
 import { hkdfSync } from 'node:crypto';
 
 export const SUBKEY_INFO = {
@@ -13,7 +14,7 @@ export const SUBKEY_INFO = {
   /** `audit_events.ip_hash` (T-103 section 8). */
   auditIp: 'autopilot/audit-ip/v1',
   /** `invites.code_hash` (T-991). */
-  invite: 'autopilot/invite/v1',
+  invite: INVITE_KEY_INFO,
 } as const;
 
 export interface CounterSubkeys {
