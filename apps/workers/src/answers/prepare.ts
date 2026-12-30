@@ -35,6 +35,11 @@ export interface PrepField {
   readonly saved?: string;
   /** T-956: the unmapped question as the ask-once store keys it (intents askedFieldOf). */
   readonly asked?: AskedField;
+  /**
+   * T-956: the risky or S2/S3 intents this unmapped question's wording points at (intents
+   * sensitiveIntentsFor). The person may say which one it asks; we never pick one for them.
+   */
+  readonly choices?: readonly string[];
 }
 
 export interface PrepContext {
@@ -143,6 +148,9 @@ export function needsYouItemFor(
     suggestedAnswer: row.value,
     suggestedFactIds: row.factIds,
     ...(f.asked === undefined ? {} : { askedField: f.asked }),
+    ...(f.choices === undefined || f.choices.length === 0 || row.intentKey !== null
+      ? {}
+      : { mappingChoices: f.choices }),
   };
 }
 

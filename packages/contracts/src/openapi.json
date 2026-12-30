@@ -6431,6 +6431,21 @@
                           },
                           "canSave": { "type": "boolean" },
                           "reuseChoice": { "type": "boolean" },
+                          "mappingChoices": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "intentKey": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_.]{0,79}$"
+                                },
+                                "label": { "type": "string" }
+                              },
+                              "required": ["intentKey", "label"],
+                              "additionalProperties": false
+                            }
+                          },
                           "sensitive": { "type": "boolean" },
                           "createdAt": {
                             "type": "string",
@@ -6501,10 +6516,14 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "action": { "type": "string", "enum": ["answer", "done", "withdraw"] },
+                  "action": {
+                    "type": "string",
+                    "enum": ["answer", "done", "withdraw", "confirm_mapping"]
+                  },
                   "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
                   "save": { "type": "boolean" },
-                  "reuseEverywhere": { "type": "boolean" }
+                  "reuseEverywhere": { "type": "boolean" },
+                  "intentKey": { "type": "string", "pattern": "^[a-z][a-z0-9_.]{0,79}$" }
                 },
                 "required": ["action"],
                 "additionalProperties": false

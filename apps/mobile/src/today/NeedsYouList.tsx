@@ -1,6 +1,7 @@
 /**
  * Answering a needs-you item (T-410 on web, T-916 here). Each choice web offers is here and sends the
- * same body through `resolveNeedsYou`: answer (save or use once), mark done, withdraw. The write runs
+ * same body through `resolveNeedsYou`: answer (save or use once), say what a question asks (T-956),
+ * mark done, withdraw. The write runs
  * once per tap through `useWrite`: a second tap while it is pending does nothing, a write with no
  * response says the change may have gone through, and nothing retries by itself.
  */
@@ -166,6 +167,45 @@ function FieldForm({
   );
 }
 
+/** T-956 ask once: the person says which offered question this one is; nothing is preselected. */
+function MappingChoice({
+  item,
+  disabled,
+  send,
+}: {
+  readonly item: NeedsYouItem;
+  readonly disabled: boolean;
+  readonly send: (input: ResolveInput) => void;
+}) {
+  const [picked, setPicked] = useState('');
+  const choices = item.mappingChoices ?? [];
+  if (choices.length === 0) return null;
+  const c = TODAY_COPY.mapping;
+  return (
+    <Stack>
+      <RadioGroup
+        legend={c.legend}
+        options={choices.map((choice) => ({ value: choice.intentKey, label: choice.label }))}
+        value={picked}
+        onChange={setPicked}
+      />
+      <Text variant="sm" color="textMuted">
+        {c.help}
+      </Text>
+      <Button
+        testID="needs-you-mapping"
+        variant="secondary"
+        disabled={disabled || picked === ''}
+        onPress={() => {
+          send({ action: 'confirm_mapping', intentKey: picked });
+        }}
+      >
+        {c.submit}
+      </Button>
+    </Stack>
+  );
+}
+
 function ItemBody({
   item,
   disabled,
@@ -199,7 +239,13 @@ function ItemBody({
         {done(TODAY_COPY.sensitive.submit)}
       </Stack>
     );
-  if (item.kind === 'field') return <FieldForm item={item} disabled={disabled} send={send} />;
+  if (item.kind === 'field')
+    return (
+      <>
+        <FieldForm item={item} disabled={disabled} send={send} />
+        <MappingChoice item={item} disabled={disabled} send={send} />
+      </>
+    );
   return done(TODAY_COPY.done);
 }
 

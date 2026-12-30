@@ -72,6 +72,19 @@ export async function saveApplicationAnswer(tx: Tx, row: ApplicationAnswerRow): 
   if ((res.rowCount ?? 0) === 0) throw new ApplicationNotOwnedError();
 }
 
+/**
+ * The fields the person answered in their own words for this application (the needs-you screen,
+ * T-410). Answer preparation leaves these alone when it runs again (T-956): the person is never
+ * asked the same question twice for one application.
+ */
+export async function typedAnswerSignatures(tx: Tx, applicationId: string): Promise<Set<string>> {
+  const res = await tx.execute<{ field_signature: string }>(sql`
+    SELECT field_signature FROM application_answers
+     WHERE application_id = ${applicationId} AND status = 'ready' AND answer_ref IS NULL
+       AND value IS NOT NULL AND validator_report->>'source' = 'needs_you'`);
+  return new Set(res.rows.map((r) => r.field_signature));
+}
+
 export interface ReadyAnswer {
   readonly fieldSignature: string;
   readonly intentKey: string | null;
