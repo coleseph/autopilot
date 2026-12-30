@@ -13,10 +13,10 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 ## 2. Counts
 
 - Pure Opus 5.5: **54** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **57** items
-- Pure Sonnet 5.5: **121** items
-- Sonnet work that gets an Opus 5.5 review before merge: **111** items
-- Sonnet writes the code for **178 of 232** items; Opus designs or owns **111**.
+- Opus 5.5 design → Sonnet 5.5 implementation: **61** items
+- Pure Sonnet 5.5: **125** items
+- Sonnet work that gets an Opus 5.5 review before merge: **119** items
+- Sonnet writes the code for **186 of 240** items; Opus designs or owns **115**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 138 Opus 5.5 sessions, 221 Sonnet 5.5 sessions, and 111 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 142 Opus 5.5 sessions, 235 Sonnet 5.5 sessions, and 119 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -275,6 +275,14 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-742 | A work-search record for people on unemployment benefits | Sonnet 5.5 (Opus review) | M | LOW | A report over data we hold. |
 | T-743 | Phone: email me the link to finish on a computer | Sonnet 5.5 (Opus review) | S | MEDIUM | A small addition to the T-732 handoff. |
 | T-745 | One approval for the resume, the letter and the answers | Sonnet 5.5 (Opus review) | S | HIGH | Joins two existing approvals; Opus reviews because approval guards sending. |
+| T-746 | A blog on the portfolio page that keeps going | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | MEDIUM | Text about a person that goes online without a press: Opus designs the approval, Sonnet builds. |
+| T-747 | Post to LinkedIn with one press | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | MEDIUM | A new account connection and a site whose terms are strict; Opus designs, Sonnet builds. |
+| T-752 | Start without knowing which job to look for | Sonnet 5.5 (Opus review) | L | LOW | Fixed rules over data we have; Opus reviews the questions for unfair steering. |
+| T-753 | Sales jobs: base pay and total pay shown apart | Sonnet 5.5 (Opus review) | M | MEDIUM | Rules over text we already read; review because a wrong figure steers automatic applying. |
+| T-748 | Three people worth a note this week | Sonnet 5.5 (Opus review) | M | LOW | A weekly view over the outreach agent that exists. |
+| T-749 | Send a person's own message from their Gmail under one approval | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | Email in a person's name without a press each time; Opus designs, Sonnet builds. |
+| T-750 | Tell people you know before or after you apply | Sonnet 5.5 (Opus review) | L | HIGH | Drawn screens over T-749 and the hold of T-740; Opus reviews when an application waits or goes. |
+| T-751 | Write to recruiters and employees we found, switched off until cleared | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | LOW | Mail to people who did not ask, with a legal and a platform risk for every user; Opus designs, Sonnet builds. |
 | T-994 | Publish and take down portfolio pages safely | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | User content on the open web is the main abuse risk of this feature; Opus designs, Sonnet builds. |
 | T-995 | Build my page: from a person's facts to a page online | Sonnet 5.5 (Opus review) | L | HIGH | Fixed design over finished APIs. |
 | T-996 | Portfolio pages that look good, with pictures of the work | Sonnet 5.5 (Opus review) | L | MEDIUM | Templates and picture handling on known patterns; Opus reviews the upload path. |

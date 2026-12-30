@@ -13,16 +13,16 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 | 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819, T-820, T-950, T-951, T-952, T-953, T-954, T-955, T-965, T-822, T-824, T-833, T-989, T-990, T-991, T-998, T-835, T-844, T-845, T-847, T-852, T-857, T-861, T-862, T-890, T-891, T-892, T-893, T-864 | 16 | 11 | 33 | D-21, D-23, D-24, D-25, D-26, D-27, D-28, D-29 |
 | 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730, T-810, T-816, T-817, T-956, T-958, T-961, T-966, T-975, T-821, T-823, T-830, T-831, T-740, T-741, T-742, T-837, T-846, T-848, T-849, T-850, T-851, T-853, T-855, T-856, T-894, T-863 | 11 | 11 | 24 | D-25, D-26, D-27, D-28, D-31 |
 | 3 | T-102, T-105, T-110, T-111, T-201, T-705, T-708, T-717, T-718, T-957, T-962, T-963, T-964, T-967, T-968, T-971, T-973, T-825, T-826, T-828, T-829, T-832, T-836, T-838, T-840, T-854, T-865, T-866, T-869 | 5 | 11 | 13 | D-25, D-26, D-27, D-29, D-31, D-32 |
-| 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732, T-959, T-960, T-969, T-972, T-827, T-834, T-992, T-745, T-842, T-860, T-867, T-868 | 7 | 4 | 10 | D-25, D-26, D-27, D-31 |
+| 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732, T-959, T-960, T-969, T-972, T-827, T-834, T-992, T-745, T-752, T-753, T-842, T-860, T-867, T-868 | 7 | 4 | 12 | D-25, D-26, D-27, D-31 |
 | 5 | T-109, T-113, T-204, T-205, T-209, T-210, T-301, T-501, T-509, T-512, T-607, T-970, T-974, T-743, T-870, T-872 | 3 | 5 | 8 | D-27 |
 | 6 | T-203, T-206, T-207, T-302, T-303, T-304, T-305, T-502, T-606, T-976, T-977, T-978, T-858, T-871, T-873, T-874 | 3 | 3 | 10 | D-28 |
-| 7 | T-208, T-306, T-503, T-504, T-605, T-744, T-839, T-841, T-843 | 1 | 3 | 5 | — |
+| 7 | T-208, T-306, T-503, T-504, T-605, T-747, T-744, T-839, T-841, T-843 | 1 | 4 | 5 | — |
 | 8 | T-307, T-308, T-401, T-513, T-994, T-859 | 3 | 1 | 2 | — |
 | 9 | T-309, T-402, T-403, T-404, T-995, T-996 | 1 | 1 | 4 | — |
-| 10 | T-310, T-405, T-410, T-411, T-412, T-604, T-997 | 2 | 1 | 4 | — |
-| 11 | T-311, T-406, T-407, T-408, T-409, T-505, T-507 | 1 | 2 | 4 | — |
-| 12 | T-312, T-506, T-508, T-511 | 0 | 1 | 3 | — |
-| 13 | T-510, T-601, T-603, T-993 | 1 | 2 | 1 | — |
+| 10 | T-310, T-405, T-410, T-411, T-412, T-604, T-746, T-997 | 2 | 2 | 4 | — |
+| 11 | T-311, T-406, T-407, T-408, T-409, T-505, T-507, T-748, T-749 | 1 | 3 | 5 | — |
+| 12 | T-312, T-506, T-508, T-511, T-750 | 0 | 1 | 4 | — |
+| 13 | T-510, T-601, T-603, T-993, T-751 | 1 | 3 | 1 | — |
 | 14 | T-602 | 0 | 1 | 0 | — |
 
 Peak parallelism is round 1 with 60 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
@@ -201,6 +201,8 @@ Peak parallelism is round 1 with 60 items. Sizing the runner pool at 6–8 concu
 | T-834 | From an empty database to a full one with one command | Sonnet 5.5 (Opus review) | M | T-951, T-824, T-828 | `tools/ops` | — |
 | T-992 | Find civilian job titles from a military job | Sonnet 5.5 (Opus review) | S | T-201 | `apps/web/profiles` | — |
 | T-745 | One approval for the resume, the letter and the answers | Sonnet 5.5 (Opus review) | S | T-708 | `apps/web/applications` | — |
+| T-752 | Start without knowing which job to look for | Sonnet 5.5 (Opus review) | L | T-854, T-856, T-961 | `packages/core/start-titles` | — |
+| T-753 | Sales jobs: base pay and total pay shown apart | Sonnet 5.5 (Opus review) | M | T-830, T-852, T-962 | `packages/core/jobs/comp` | — |
 | T-842 | Events on the phone | Sonnet 5.5 | M | T-837, T-838, T-840 | `apps/mobile/events` | — |
 | T-860 | One work queue for operators | Sonnet 5.5 (Opus review) | M | T-966, T-828 | `apps/admin/queue` | — |
 | T-867 | The landing page chat | Sonnet 5.5 (Opus review) | L | T-863, T-864, T-865, T-866 | `apps/web/public` | — |
@@ -257,6 +259,7 @@ Peak parallelism is round 1 with 60 items. Sizing the runner pool at 6–8 concu
 | T-503 | User-owned Apps Script triage (deferred; only if OAuth approval stalls) | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-502, T-501 | `apps/apps-script` | — |
 | T-504 | Gmail OAuth (gmail.modify) integration from day one | Opus 5.5 | L | T-502, T-104, T-103 | `apps/workers/gmail` | — |
 | T-605 | Portfolio / personal site generator | Sonnet 5.5 | M | T-607, T-203 | `apps/workers/site` | — |
+| T-747 | Post to LinkedIn with one press | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-606 | `packages/agents/content` | — |
 | T-744 | Scan a shop's window sheet, answer first, account last | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-858, T-863, T-964, T-969, T-991 | `apps/web/apply` | — |
 | T-839 | Group sessions and networking, not only interviews | Sonnet 5.5 (Opus review) | L | T-976, T-836 | `apps/employer/events` | — |
 | T-841 | After the event: follow up, and learn what came of it | Sonnet 5.5 | M | T-976, T-837 | `apps/web/events` | — |
@@ -294,6 +297,7 @@ Peak parallelism is round 1 with 60 items. Sizing the runner pool at 6–8 concu
 | T-411 | Application snapshots and artifact history | Sonnet 5.5 (Opus review) | M | T-107, T-402 | `apps/api/applications` | — |
 | T-412 | Review and approve screen | Sonnet 5.5 | M | T-401, T-404, T-110 | `apps/web/review` | — |
 | T-604 | Outreach agent for top prospects | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-607, T-309 | `packages/agents/outreach` | — |
+| T-746 | A blog on the portfolio page that keeps going | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-995, T-606 | `apps/web/portfolio` | — |
 | T-997 | From a finished page to applications that carry it | Sonnet 5.5 (Opus review) | M | T-995, T-865, T-869, T-870 | `apps/web/start` | — |
 
 ### Round 11
@@ -307,6 +311,8 @@ Peak parallelism is round 1 with 60 items. Sizing the runner pool at 6–8 concu
 | T-409 | Auto lane cloud runner (off by default) | Opus 5.5 | L | T-405, T-310, T-006 | `apps/workers/auto-runner` | — |
 | T-505 | Applications pipeline dashboard | Sonnet 5.5 | M | T-411, T-110 | `apps/web/applications` | — |
 | T-507 | Outcome analytics and strategy recommendations | Opus 5.5 design → Sonnet 5.5 impl | L | T-411, T-502 | `packages/core/insights` | — |
+| T-748 | Three people worth a note this week | Sonnet 5.5 (Opus review) | M | T-604 | `packages/agents/outreach` | — |
+| T-749 | Send a person's own message from their Gmail under one approval | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-604, T-998, T-740 | `packages/agents` | — |
 
 ### Round 12
 
@@ -316,6 +322,7 @@ Peak parallelism is round 1 with 60 items. Sizing the runner pool at 6–8 concu
 | T-506 | Interview action queue | Sonnet 5.5 | M | T-502, T-504, T-505 | `apps/web/interviews` | — |
 | T-508 | Billing, plans and usage metering | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-103, T-311 | `apps/api/billing` | — |
 | T-511 | Today (home) action dashboard | Sonnet 5.5 | M | T-505, T-507 | `apps/web/today` | — |
+| T-750 | Tell people you know before or after you apply | Sonnet 5.5 (Opus review) | L | T-749 | `apps/web/agents` | — |
 
 ### Round 13
 
@@ -325,6 +332,7 @@ Peak parallelism is round 1 with 60 items. Sizing the runner pool at 6–8 concu
 | T-601 | Interview prep pack | Opus 5.5 design → Sonnet 5.5 impl | L | T-506, T-401 | `apps/workers/coach` | — |
 | T-603 | Follow-up agent | Sonnet 5.5 | M | T-607, T-506 | `packages/agents/followup` | — |
 | T-993 | Employers buy seats for people they lay off | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-508, T-991 | `apps/api/billing` | — |
+| T-751 | Write to recruiters and employees we found, switched off until cleared | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-750, T-748 | `packages/agents/outreach` | — |
 
 ### Round 14
 
@@ -376,6 +384,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/extension` | T-408, T-726, T-957 |
 | `apps/mobile/events` | T-842 |
 | `apps/mobile/onboarding` | T-873 |
+| `apps/web/agents` | T-750 |
 | `apps/web/answers` | T-206 |
 | `apps/web/app` | T-720 |
 | `apps/web/app/agents` | T-724 |
@@ -397,7 +406,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/web/lib/csp` | T-731, T-804 |
 | `apps/web/offers` | T-850 |
 | `apps/web/onboarding` | T-208, T-853, T-870 |
-| `apps/web/portfolio` | T-995 |
+| `apps/web/portfolio` | T-746, T-995 |
 | `apps/web/practice` | T-848 |
 | `apps/web/profiles` | T-992, T-856 |
 | `apps/web/public` | T-964, T-857, T-867 |
@@ -436,10 +445,10 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `infra` | T-006 |
 | `infra/observability` | T-112, T-718 |
 | `infra/services` | T-702 |
-| `packages/agents` | T-607 |
-| `packages/agents/content` | T-606 |
+| `packages/agents` | T-607, T-749 |
+| `packages/agents/content` | T-606, T-747 |
 | `packages/agents/followup` | T-603 |
-| `packages/agents/outreach` | T-604 |
+| `packages/agents/outreach` | T-604, T-748, T-751 |
 | `packages/ats-adapters/ashby` | T-407 |
 | `packages/ats-adapters/lever` | T-406 |
 | `packages/ats-connect` | T-974 |
@@ -452,12 +461,14 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `packages/core/delivery` | T-969 |
 | `packages/core/early-career` | T-854 |
 | `packages/core/insights` | T-507 |
+| `packages/core/jobs/comp` | T-753 |
 | `packages/core/policy` | T-310, T-953, T-956, T-998 |
 | `packages/core/provenance` | T-401 |
 | `packages/core/queue` | T-740 |
 | `packages/core/scoring` | T-309 |
 | `packages/core/sponsorship` | T-855 |
 | `packages/core/start` | T-864 |
+| `packages/core/start-titles` | T-752 |
 | `packages/core/state-machine` | T-107 |
 | `packages/core/visibility` | T-975 |
 | `packages/crypto` | T-104 |
