@@ -7,7 +7,8 @@ Ordering merges, renumbering migrations and rebuilding generated files are done 
 1. On the branch, run `pnpm merge:prep --queue`. It
    - merges `origin/main` (never a rebase, so an approval keeps its commit);
    - gives the branch's own migrations the next free numbers and a journal `when` later than main's, and renames their tags in the files the branch changed;
-   - rebuilds the drizzle snapshot and the lockfile when they moved (the traceability matrix is never committed);
+   - rebuilds the drizzle snapshot and the lockfile when they moved (the traceability matrix is never committed), the files built from the data registers, and, when main and the branch both changed them, the API files, the S3 field rules and the infra snapshots (`BUILDS` in `tools/merge/prep.ts`);
+   - keeps both sides' new rows where both added whole rows at the same place of a known list (`tools/merge/rows.ts`: the register tables, table owners, retention rules, the db and core index files), and prints their names;
    - commits, pushes, and adds the `merge-queue` label.
 2. Leave it. The `merge-queue` workflow runs from main after each finished `ci` run and every ten minutes, and lands what is ready, lowest number first. To start it at once: `gh api -X POST repos/coleseph/autopilot/actions/workflows/merge-queue.yml/dispatches -f ref=main`.
 3. Run step 1 again only when it comments on the pull request that the branch needs it. Main moving on is not a reason to: the merge train below tests the branch with the new main.
@@ -20,7 +21,7 @@ The queue starts the `merge-prep` workflow for an approved pull request that con
 
 The first job of the workflow runs the branch's code and has a read-only token. The second has the merge App's token, runs main's code, and pushes only commits that add to the branch. Without the App (below) the queue asks for step 1 in a comment instead.
 
-`merge:prep` stops, with the branch as it was, when a file it cannot rebuild conflicts or when the branch changes a migration that is already merged.
+`merge:prep` stops, with the branch as it was and the files named, when any other file conflicts (two edits of the same row included), when a generator refuses the merged files, or when the branch changes a migration that is already merged.
 
 Do not merge with the GitHub button or `pulls/N/merge`.
 
@@ -32,7 +33,7 @@ A labelled pull request from this repository lands when:
 
 - `ci-ok`, the `CodeQL` job and the code-scanning result (also named `CodeQL`) passed on its head commit;
 - it merges into main without a conflict;
-- the watchdog approved the change as it now stands, when it touches an invariant carrier (doc 09 section 3) or the test lock holds something. Taking main, renumbering a migration or rebuilding a generated file (the journal, the snapshot, and the files built from the data registers, listed in `REGISTER_OUTPUTS` in `tools/merge/prep.ts`) keeps the approval (`tools/merge/carry.ts`, logged in the queue run with both commits); any other edit voids it, also one in `pnpm-lock.yaml`, in a migration's SQL or in the journal's own entries;
+- the watchdog approved the change as it now stands, when it touches an invariant carrier (doc 09 section 3) or the test lock holds something. Taking main, renumbering a migration or rebuilding a generated file (the journal, the snapshot, and the files built from the data registers, listed in `REGISTER_OUTPUTS` and `BUILDS` in `tools/merge/prep.ts`; CI compares each with its generator) keeps the approval (`tools/merge/carry.ts`, logged in the queue run with both commits); any other edit voids it, also one in `pnpm-lock.yaml`, in a migration's SQL or in the journal's own entries;
 - the second reviewer approved it, when its number is odd, with a comment that starts `Second Opus review: APPROVED at <sha>`. The same rule voids it;
 - neither reviewer's last verdict asks for changes. One reviewer's approval does not lift the other's request;
 - the last finished `ci` run on main passed. The pull request that repairs main carries `fixes-main`, which also puts it first.
