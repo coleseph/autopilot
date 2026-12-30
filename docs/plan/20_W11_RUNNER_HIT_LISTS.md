@@ -16,7 +16,7 @@ The protocol and merge rule in doc 11 and `docs/runbooks/merge-queue.md` apply, 
 
 ## Why this many runners
 
-What is left adds up to 168 size units (S=1, M=2, L=3, XL=5) in 77 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 33 units (`lanes_w11.py`). A version with 13 builders came to 21. The simulation counts building time only; it leaves out W12, reviews and CI waits.
+What is left adds up to 170 size units (S=1, M=2, L=3, XL=5) in 79 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 33 units (`lanes_w11.py`). A version with 13 builders came to 21. The simulation counts building time only; it leaves out W12, reviews and CI waits.
 
 - Two Opus and five Sonnet builders is the best split of seven: most of what is left is Sonnet work, and Sonnet costs about a third as much per lane.
 - **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. Fewer lanes and short threads make it last longer.
@@ -82,23 +82,25 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 8 | T-941 | Full-stack system test with the phone in the loop | all of it | L | CRITICAL | T-917 (S10), T-935 (S10) |
 | 9 | T-943 | Mobile launch gate | all of it | M | CRITICAL | T-914 (S10), T-937 (S10), T-938 (S10), T-941, T-942 (S10), T-924 (S10), T-925 (S10), T-928 (S10), T-935 (S10) |
 
-### S9 — Crawler: sources, growth and health (Sonnet 5.5, 13 tasks, load 27)
+### S9 — Crawler: sources, growth and health (Sonnet 5.5, 15 tasks, load 29)
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
 | 1 | T-833 | Repair the nightly load and flake runs | all of it, and the `nightly-flake` run, cut off by its 30 minute limit since 12-27 | S | CRITICAL | — |
-| 2 | T-951 | Connect the job feeds and source importers already built | land #819 (conflicts with main; needs a fresh review) | M | HIGH | — |
-| 3 | T-830 | Keep every location, hourly pay and work type | all of it | M | MEDIUM | T-822 (O4) |
-| 4 | T-829 | Keep the list of boards alive | all of it | M | HIGH | T-823 (O4) |
-| 5 | T-825 | Read very large boards | all of it | M | HIGH | T-821 (O4), T-822 (O4) |
-| 6 | T-828 | Show how complete and fresh the job database is | build, after its design | L | HIGH | T-821 (O4), T-822 (O4), T-828-design (O7) |
-| 7 | T-834 | From an empty database to a full one with one command | all of it | M | HIGH | T-951, T-824 (O7), T-828 |
-| 8 | T-971 | A crawler that finds new job sources | all four parts of the design | L | HIGH | T-950 (O4), T-951, T-821 (O4), T-822 (O4), T-823 (O4) |
-| 9 | T-862 | The plan tells the truth about half-built items | all of it | S | MEDIUM | — |
-| 10 | T-860 | One work queue for operators | all of it | M | MEDIUM | T-966 (S12), T-828 |
-| 11 | T-854 | A path for students and new graduates | all of it | M | HIGH | T-830 |
-| 12 | T-972 | Read jobs from company websites | all of it | L | MEDIUM | T-950 (O4), T-971, T-821 (O4), T-822 (O4), T-823 (O4) |
-| 13 | T-973 | More hiring systems, each after its terms are read | all of it | L | MEDIUM | T-950 (O4), T-821 (O4), T-822 (O4), T-823 (O4) |
+| 2 | T-989 | Job titles load by themselves on a new site | first: a new person cannot finish the first steps without it | S | HIGH | — |
+| 3 | T-990 | Check our form reader against real forms, without sending anything | build only; cole or an operator starts the live run | S | HIGH | — |
+| 4 | T-951 | Connect the job feeds and source importers already built | land #819 (conflicts with main; needs a fresh review) | M | HIGH | — |
+| 5 | T-830 | Keep every location, hourly pay and work type | all of it | M | MEDIUM | T-822 (O4) |
+| 6 | T-829 | Keep the list of boards alive | all of it | M | HIGH | T-823 (O4) |
+| 7 | T-825 | Read very large boards | all of it | M | HIGH | T-821 (O4), T-822 (O4) |
+| 8 | T-828 | Show how complete and fresh the job database is | build, after its design | L | HIGH | T-821 (O4), T-822 (O4), T-828-design (O7) |
+| 9 | T-834 | From an empty database to a full one with one command | all of it | M | HIGH | T-951, T-824 (O7), T-828 |
+| 10 | T-971 | A crawler that finds new job sources | all four parts of the design | L | HIGH | T-950 (O4), T-951, T-821 (O4), T-822 (O4), T-823 (O4) |
+| 11 | T-862 | The plan tells the truth about half-built items | all of it | S | MEDIUM | — |
+| 12 | T-860 | One work queue for operators | all of it | M | MEDIUM | T-966 (S12), T-828 |
+| 13 | T-854 | A path for students and new graduates | all of it | M | HIGH | T-830 |
+| 14 | T-972 | Read jobs from company websites | all of it | L | MEDIUM | T-950 (O4), T-971, T-821 (O4), T-822 (O4), T-823 (O4) |
+| 15 | T-973 | More hiring systems, each after its terms are read | all of it | L | MEDIUM | T-950 (O4), T-821 (O4), T-822 (O4), T-823 (O4) |
 
 ### S10 — Job search and job board, then the phone app (Sonnet 5.5, 17 tasks, load 30)
 

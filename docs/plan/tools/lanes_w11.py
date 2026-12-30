@@ -30,6 +30,7 @@ LANES = {
   ("T-828-design", "`docs/design/T-828.md` only"), ("T-848-design", "`docs/design/T-848.md` only"), ("T-941", ""), ("T-943", "")]),
  "S9": ("S", "Crawler: sources, growth and health", [
   ("T-833", "all of it, and the `nightly-flake` run, cut off by its 30 minute limit since 12-27"),
+  ("T-989", "first: a new person cannot finish the first steps without it"), ("T-990", "build only; cole or an operator starts the live run"),
   ("T-951", "land #819 (conflicts with main; needs a fresh review)"), ("T-830", ""), ("T-829", ""), ("T-825", ""),
   ("T-828", "build, after its design"), ("T-834", ""), ("T-971", "all four parts of the design"), ("T-862", ""), ("T-860", ""),
   ("T-854", ""), ("T-972", ""), ("T-973", "")]),
