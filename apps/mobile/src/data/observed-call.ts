@@ -5,6 +5,7 @@ import {
   type StepUpGrant,
   type Transport,
 } from '@autopilot/app-client';
+import { markUpdateRequired } from './update-required';
 
 /** What the data layer learns about one call besides its outcome. */
 export interface CallInfo {
@@ -75,6 +76,8 @@ export function observeCall(transport: Transport, options: ObserveOptions = {}):
           try {
             const res = await doFetch(input, signal === undefined ? init : { ...init, signal });
             responded = true;
+            // The server refused this build (T-914): the root shows the update page.
+            if (res.status === 426) markUpdateRequired();
             return res;
           } catch (err) {
             // fetch threw before any response: the network failed or the deadline passed. A call

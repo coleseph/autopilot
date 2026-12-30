@@ -58,6 +58,21 @@ export function exportDownloadAllowed(raw: string, cfg: RuntimeConfig): boolean 
   return false;
 }
 
+/**
+ * The store page the update screen links to (T-914), baked by the release build as `extra.storeUrl`.
+ * Only an https URL counts; anything else is null and the screen shows its words alone.
+ */
+export function readStoreUrl(extra: Record<string, unknown> | undefined): string | null {
+  const raw = extra?.['storeUrl'];
+  if (typeof raw !== 'string') return null;
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' && u.username === '' && u.password === '' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
 let cached: RuntimeConfig | undefined;
 
 export function runtimeConfig(): RuntimeConfig {

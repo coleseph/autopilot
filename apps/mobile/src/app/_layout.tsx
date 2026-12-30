@@ -3,7 +3,10 @@ import { Linking } from 'react-native';
 import { getRandomBytes } from 'expo-crypto';
 import { Stack, usePathname, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import Constants from 'expo-constants';
 import { installE2eIfBuilt } from '../config/e2e-hook';
+import { readStoreUrl } from '../config/runtime';
+import { useUpdateRequired } from '../data/update-required';
 import { apnsEnvFor } from '../notifications/apns-env';
 import { expoPushPort } from '../notifications/expo-port';
 import { PushRoot } from '../notifications/PushRoot';
@@ -11,6 +14,7 @@ import { PrivacyCover } from '../security/privacy-cover';
 import { sweepPracticeRecordings } from '../security/recording';
 import { AppData, useSignedIn } from '../shell/app-data';
 import { appSource } from '../shell/app-source';
+import { UpdateRequiredScreen } from '../shell/update-required-screen';
 import { appTelemetry, globalErrorUtils, setCurrentScreen } from '../telemetry';
 
 installE2eIfBuilt();
@@ -69,6 +73,22 @@ function PushSession() {
 }
 
 /**
+ * Once the server refuses this build (426), the update page replaces the whole app (T-914), push
+ * registration included: nothing else runs until the person updates.
+ */
+function GatedStack({ push }: { readonly push: boolean }) {
+  const updateRequired = useUpdateRequired();
+  if (updateRequired)
+    return (
+      <UpdateRequiredScreen
+        storeUrl={readStoreUrl(Constants.expoConfig?.extra)}
+        openLink={openLink}
+      />
+    );
+  return <RootStack push={push} />;
+}
+
+/**
  * Root layout (T-903): the stack under the app-switcher cover (T-911 R4) and the one data layer
  * (T-912 part 4). Events are sent once a session exists: the session mount calls
  * `appTelemetry.flush(transport)` every FLUSH_EVERY_MS and on background (T-936).
@@ -81,7 +101,7 @@ export default function RootLayout() {
       <TelemetryTracker />
       <StatusBar style="auto" />
       <AppData source={source} screen={screen} openLink={openLink} randomBytes={getRandomBytes}>
-        <RootStack push={source.kind === 'session'} />
+        <GatedStack push={source.kind === 'session'} />
       </AppData>
     </PrivacyCover>
   );

@@ -4,8 +4,11 @@
  * and the first-run marker. Built once, at start, by `appSource()`. It lives in src/security because
  * only this folder may reach the device key and the secure store (T-911 R2).
  */
+import Constants from 'expo-constants';
 import { AppState, Platform } from 'react-native';
+import { readAppVersion } from '../config/app-version';
 import { runtimeConfig } from '../config/runtime';
+import { markUpdateRequired } from '../data/update-required';
 import { createAppLock, systemAuthenticate } from './app-lock';
 import { createDeviceKey } from './device-key';
 import { fileFirstRun } from './first-run';
@@ -36,12 +39,15 @@ export function makeAppSession(): Extract<AppSource, { kind: 'session' }> {
   const runtime = runtimeConfig();
   const store = createSecureStore();
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
+  // Sent on every call (T-914); a build with no usable version sends none.
+  const appVersion = readAppVersion(Constants.expoConfig?.version);
   const config: SessionConfig = {
     apiOrigin: runtime.apiOrigin,
     webOrigin: runtime.webOrigin,
     // A plain name the pairing page suggests; the person can change it there.
     deviceLabel: platform === 'ios' ? 'iPhone' : 'Android phone',
     platform,
+    ...(appVersion === undefined ? {} : { appVersion }),
     // Every variant checks what it receives with the contracts' schemas (T-904 D2): an old build in
     // the field meets a newer API.
     validateResponses: true,
@@ -56,6 +62,8 @@ export function makeAppSession(): Extract<AppSource, { kind: 'session' }> {
     fetch: globalThis.fetch.bind(globalThis),
     // No sink yet: reason codes are dropped until a dev log viewer exists (T-911 R12).
     log: createLog(null),
+    // The API answered 426: the root shows the update page, push included (T-914).
+    onUpdateRequired: markUpdateRequired,
   };
   const session = createSession(ports, config);
   const stepUp = createStepUp({ ports, config, transport: session.transport });
