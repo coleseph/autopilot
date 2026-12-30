@@ -200,6 +200,16 @@ export {
   type SeenPosting,
 } from './discovery.js';
 export {
+  countActiveCompanyPages,
+  countPendingCompanyPages,
+  lockCompanyPages,
+  decideCompanyPage,
+  insertCompanyPage,
+  listCompanyPages,
+  claimCompanyPages,
+  type CompanyPageRow,
+} from './company-pages.js';
+export {
   claimLeasedBoards,
   fenceBoard,
   LeaseLost,
@@ -220,6 +230,7 @@ export {
   RETIRE_AFTER_ERRORS,
   RETIRE_AFTER_GONE,
   upsertBoards,
+  ensureFeedBoards,
   type BoardUpsert,
   type ProbeOutcome,
 } from './registry.js';

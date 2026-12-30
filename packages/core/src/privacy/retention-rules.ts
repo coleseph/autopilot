@@ -410,6 +410,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'company_page_requests',
+    register: '30 days after it was checked; with the account',
+    rule: { kind: 'age', column: 'decided_at', duration: { amount: 30, unit: 'days' } },
+  },
+  {
     table: 'send_approvals',
     register: 'with the account; the history is send_approval.* rows in audit_events',
     rule: {

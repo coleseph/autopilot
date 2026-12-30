@@ -4,21 +4,21 @@
  */
 import {
   claimBoardsForHealthProbe,
-  countCompaniesAddedBy,
   LeaseLost,
   recordHealthProbe,
   releaseBoardLease,
-  upsertBoards,
   type BoardLease,
   type DataAccess,
   type ProbeOutcome,
   type Tx,
 } from '@autopilot/db';
 import {
-  normalizeCompanyName,
+  DIRECTORY_ATTRIBUTION,
+  MAX_DIRECTORY_BYTES,
   probeBoard,
+  seedFromDirectory,
+  type SeedSummary,
   type Fetcher,
-  type RegistryStore,
 } from '@autopilot/sources';
 
 import { currentOrigin } from '@autopilot/observability';
@@ -27,19 +27,8 @@ function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): P
   return data.withSystemTx({ scope: 'discovery', reason, trace: currentOrigin() }, fn);
 }
 
-export function dbRegistryStore(data: DataAccess): RegistryStore {
-  return {
-    upsertBoards: (inputs) =>
-      sys(data, 'upsert company boards', (tx) =>
-        upsertBoards(
-          tx,
-          inputs.map((i) => ({ ...i, normalizedName: normalizeCompanyName(i.company) })),
-        ),
-      ),
-    countAddedBy: (userId) =>
-      sys(data, 'count user-added companies', (tx) => countCompaniesAddedBy(tx, userId)),
-  };
-}
+export { dbRegistryStore } from './store.js';
+import { dbRegistryStore } from './store.js';
 
 /** T-950 §D3: the health pass leases each board it probes, so its result is written fenced. */
 const HEALTH_WORKER = `health:${randomUUID()}`;
@@ -101,3 +90,24 @@ export async function runHealthPass(
   }
   return { probed: due.length, ok, gone, errors, unsupported };
 }
+
+export interface DirectorySeedSummary extends SeedSummary {
+  /** The credit the directory's licence asks for; printed with every run and shown with its data. */
+  readonly attribution: string;
+}
+
+/**
+ * The operator's directory import (T-951, `pnpm ops:seed-directory <file>`). It reads the CC BY
+ * directory once and upserts its boards as `discovered_via = 'directory'`, so running it twice adds
+ * nothing the second time (`created` is 0, every board counts as `existing`).
+ */
+export async function runDirectorySeed(
+  data: DataAccess,
+  text: string,
+): Promise<DirectorySeedSummary> {
+  if (Buffer.byteLength(text) > MAX_DIRECTORY_BYTES) throw new Error('directory file is too large');
+  const summary = await seedFromDirectory(dbRegistryStore(data), text);
+  return { ...summary, attribution: DIRECTORY_ATTRIBUTION };
+}
+
+export * from './company-pages.js';

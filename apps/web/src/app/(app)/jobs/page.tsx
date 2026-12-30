@@ -12,6 +12,7 @@ import {
   Textarea,
 } from '@autopilot/ui';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { loadFeed, loadProfiles } from '../../../lib/jobs-api.js';
 import {
   FAILURE_TEXT,
@@ -189,6 +190,14 @@ function chooseProfile<P extends { readonly id: string; readonly isDefault: bool
   return active.find((p) => p.id === wanted) ?? active.find((p) => p.isDefault) ?? active[0];
 }
 
+function AddCompanyLink() {
+  return (
+    <p>
+      Missing a company? <Link href="/jobs/companies">Add its careers page</Link>.
+    </p>
+  );
+}
+
 export default async function JobsPage({ searchParams }: Props) {
   const q = await searchParams;
   const deps = await serverDeps();
@@ -225,6 +234,7 @@ export default async function JobsPage({ searchParams }: Props) {
   return (
     <>
       <PageHeader title="Jobs" />
+      <AddCompanyLink />
       <LinkTabs
         label="Profiles"
         items={active.map((p) => ({

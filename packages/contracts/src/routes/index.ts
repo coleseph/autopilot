@@ -151,6 +151,7 @@ import { onboardingGet, onboardingRecordStep } from './onboarding';
 import { insightsAccept, insightsDismiss, insightsList } from './insights';
 import { preferencesGet, preferencesPut } from './preferences';
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
+import { companyPagesCreate, companyPagesList } from './company-pages';
 import {
   sendApprovalGet,
   sendApprovalGrant,
@@ -272,6 +273,8 @@ export const routes = {
   'notifications.registerNativePush': notificationsRegisterNativePush,
   'notifications.removeNativePush': notificationsRemoveNativePush,
   'notifications.nativePushStatus': notificationsNativePushStatus,
+  'companyPages.list': companyPagesList,
+  'companyPages.create': companyPagesCreate,
   'aiConsent.get': aiConsentGet,
   'aiConsent.put': aiConsentPut,
   'aiConsent.withdraw': aiConsentWithdraw,
