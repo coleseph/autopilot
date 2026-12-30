@@ -24,6 +24,7 @@ export const COMPANY_PAGE_REASONS = [
   'robots',
   'unreachable',
   'no_jobs',
+  'unsupported',
 ] as const;
 export const CompanyPageReason = z.enum(COMPANY_PAGE_REASONS);
 export type CompanyPageReason = z.infer<typeof CompanyPageReason>;

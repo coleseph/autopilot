@@ -13,7 +13,7 @@ import {
   loginDataAccess,
 } from '@autopilot/db/testing';
 import {
-  boardConnectors,
+  discoveryConnectors,
   createDiscoveryRuntime,
   type Transport,
   type TransportRequest,
@@ -42,10 +42,17 @@ function respond(req: TransportRequest): { status: number; type: string; body: s
       : { status: 404, type: 'text/plain', body: '' };
   }
   if (hostname === 'boards-api.greenhouse.io') {
-    const jobs = pathname.includes('/busy-co/') ? [JOB] : [];
+    const jobs = /\/(busy|linked|twice)-co\//u.test(pathname) ? [JOB] : [];
     return { status: 200, type: 'application/json', body: JSON.stringify({ jobs }) };
   }
-  return { status: 200, type: 'text/html', body: `<html>${LD}</html>` };
+  // A company's own page that links its board, and one that only carries JobPosting markup.
+  const linked: Record<string, string> = {
+    'self.example': 'linked-co',
+    'twice.example': 'twice-co',
+  };
+  const slug = linked[hostname];
+  const body = slug ? `<a href="https://boards.greenhouse.io/${slug}">Jobs</a>` : LD;
+  return { status: 200, type: 'text/html', body: `<html>${body}</html>` };
 }
 
 describe.skipIf(DATABASE_URL === undefined)('company pages checked by a worker (T-951)', () => {
@@ -106,7 +113,7 @@ describe.skipIf(DATABASE_URL === undefined)('company pages checked by a worker (
     const empty = await ask('Empty Co', 'https://boards.greenhouse.io/empty-co');
     const busy = await ask('Busy Co', 'https://boards.greenhouse.io/busy-co');
     const page = await ask('Self Hosted', 'https://self.example/careers');
-    const summary = await runCompanyPages(data, boardConnectors(), runtime());
+    const summary = await runCompanyPages(data, discoveryConnectors(), runtime());
     expect(summary).toMatchObject({ checked: 3, added: 2, rejected: 1 });
     expect(await outcome(empty)).toEqual({ state: 'rejected', reason: 'no_jobs' });
     expect(await outcome(busy)).toEqual({ state: 'added', reason: null });
@@ -116,7 +123,7 @@ describe.skipIf(DATABASE_URL === undefined)('company pages checked by a worker (
     );
     expect(boards.rows).toEqual([
       { ats: 'greenhouse', slug: 'busy-co', via: 'user' },
-      { ats: 'jsonld', slug: 'self.example', via: 'user' },
+      { ats: 'greenhouse', slug: 'linked-co', via: 'user' },
     ]);
   });
 
@@ -125,7 +132,7 @@ describe.skipIf(DATABASE_URL === undefined)('company pages checked by a worker (
     const internal = await ask('Internal', 'https://internal.example/careers');
     const linkedin = await ask('LinkedIn', 'https://www.linkedin.com/company/acme/jobs');
     const closed = await ask('Closed', 'https://closed.example/careers');
-    await runCompanyPages(data, boardConnectors(), runtime());
+    await runCompanyPages(data, discoveryConnectors(), runtime());
     // The robots.txt fetch to a private address is refused by the safe fetcher, so the page counts as closed to us.
     expect(await outcome(internal)).toMatchObject({ state: 'rejected' });
     expect(await outcome(linkedin)).toEqual({ state: 'rejected', reason: 'aggregator' });
@@ -141,8 +148,14 @@ describe.skipIf(DATABASE_URL === undefined)('company pages checked by a worker (
     expect(boards.rows[0]?.n).toBe('2');
   });
 
+  it('T-951 AC 4: a page with only JobPosting markup is refused while no reader can read it', async () => {
+    const id = await ask('Markup Only', 'https://markup.example/careers');
+    await runCompanyPages(data, discoveryConnectors(), runtime());
+    expect(await outcome(id)).toEqual({ state: 'rejected', reason: 'unsupported' });
+  });
+
   it('writes each outcome once: a second run finds nothing pending', async () => {
-    const summary = await runCompanyPages(data, boardConnectors(), runtime());
+    const summary = await runCompanyPages(data, discoveryConnectors(), runtime());
     expect(summary.checked).toBe(0);
   });
 
@@ -150,8 +163,8 @@ describe.skipIf(DATABASE_URL === undefined)('company pages checked by a worker (
     requested.length = 0;
     const id = await ask('Twice', 'https://twice.example/careers');
     const [a, b] = await Promise.all([
-      runCompanyPages(data, boardConnectors(), runtime()),
-      runCompanyPages(data, boardConnectors(), runtime()),
+      runCompanyPages(data, discoveryConnectors(), runtime()),
+      runCompanyPages(data, discoveryConnectors(), runtime()),
     ]);
     expect(a.checked + b.checked).toBe(1);
     expect(await outcome(id)).toEqual({ state: 'added', reason: null });

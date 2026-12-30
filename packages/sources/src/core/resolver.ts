@@ -114,7 +114,8 @@ function resolveAts(url: URL): AtsPosting | undefined {
   return undefined;
 }
 
-function aggregatorSite(host: string): AggregatorSite | undefined {
+/** LinkedIn, Indeed or Glassdoor, which are never fetched (ADR-0011). */
+export function aggregatorSite(host: string): AggregatorSite | undefined {
   const labels = host.toLowerCase().split('.');
   if (labels.includes('linkedin')) return 'linkedin';
   if (labels.includes('indeed')) return 'indeed';

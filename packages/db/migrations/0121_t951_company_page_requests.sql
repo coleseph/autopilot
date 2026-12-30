@@ -18,7 +18,7 @@ CREATE TABLE "company_page_requests" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "company_page_requests_state_ck" CHECK ("company_page_requests"."state" in ('pending', 'added', 'exists', 'rejected')),
-	CONSTRAINT "company_page_requests_reason_ck" CHECK ("company_page_requests"."reason" is null or "company_page_requests"."reason" in ('limit', 'invalid_url', 'aggregator', 'not_a_board', 'robots', 'unreachable', 'no_jobs')),
+	CONSTRAINT "company_page_requests_reason_ck" CHECK ("company_page_requests"."reason" is null or "company_page_requests"."reason" in ('limit', 'invalid_url', 'aggregator', 'not_a_board', 'robots', 'unreachable', 'no_jobs', 'unsupported')),
 	CONSTRAINT "company_page_requests_decided_ck" CHECK (("company_page_requests"."state" = 'pending') = ("company_page_requests"."decided_at" is null) and ("company_page_requests"."state" = 'rejected') = ("company_page_requests"."reason" is not null)),
 	CONSTRAINT "company_page_requests_len_ck" CHECK (char_length("company_page_requests"."company") between 1 and 200 and char_length("company_page_requests"."url") between 1 and 2000)
 );

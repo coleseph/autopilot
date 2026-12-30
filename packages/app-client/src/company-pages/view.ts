@@ -12,13 +12,15 @@ export const COMPANY_PAGE_REASON_TEXT: Readonly<Record<CompanyPageReason, string
   robots: 'That site asks automated readers to stay out, so we did not add it.',
   unreachable: 'We could not open that page. Check the address and try again later.',
   no_jobs: 'That page has no open jobs right now, so we did not add it. Try again when it does.',
+  unsupported:
+    'We cannot read that kind of page yet. Try the company’s Greenhouse, Lever or Ashby board.',
 };
 
 export const COMPANY_PAGE_FAILURE_TEXT: Readonly<Record<FailureReason, string>> = {
   signed_out: 'You have been signed out. Sign in again to continue.',
   step_up_required: 'Confirm it is you first, then try again.',
   enroll_factor: 'Set up an authenticator app first.',
-  limit_reached: 'Five pages are already waiting to be checked. Wait for them, then add more.',
+  limit_reached: 'You have reached a limit on added pages, so this one was not added.',
   invalid: 'Enter the company name and the full https:// address of its careers page.',
   not_found: 'That page is gone. Reload and try again.',
   unavailable: 'This is not available right now. Try again in a minute.',

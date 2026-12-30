@@ -1,4 +1,8 @@
-import { COMPANY_PAGE_FAILURE_TEXT, companyPageStatus } from '@autopilot/app-client/company-pages';
+import {
+  COMPANY_PAGE_FAILURE_TEXT,
+  COMPANY_PAGE_REASON_TEXT,
+  companyPageStatus,
+} from '@autopilot/app-client/company-pages';
 import { Button, EmptyState, ErrorState, PageHeader, Stack } from '@autopilot/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -22,13 +26,26 @@ function failureText(reason: string | undefined): string {
     : 'This is not available right now. Try again in a minute.';
 }
 
-function Notice({ error, notice }: { error: string | undefined; notice: string | undefined }) {
+function reasonText(reason: string | undefined): string {
+  return reason !== undefined && Object.hasOwn(COMPANY_PAGE_REASON_TEXT, reason)
+    ? ((COMPANY_PAGE_REASON_TEXT as Readonly<Record<string, string>>)[reason] ?? '')
+    : '';
+}
+
+interface NoticeProps {
+  readonly error: string | undefined;
+  readonly notice: string | undefined;
+  readonly reason: string | undefined;
+}
+
+function Notice({ error, notice, reason }: NoticeProps) {
   if (error !== undefined) return <p role="alert">{failureText(error)}</p>;
   if (notice === 'added') {
     return <p role="status">Thanks. We are checking the page and will show the answer below.</p>;
   }
-  if (notice === 'refused')
-    return <p role="status">That page was not added. The reason is below.</p>;
+  if (notice === 'refused') {
+    return <p role="status">{`That page was not added. ${reasonText(reason)}`.trim()}</p>;
+  }
   return null;
 }
 
@@ -56,7 +73,11 @@ export default async function CompaniesPage({ searchParams }: Props) {
         title="Add a company"
         description="Paste a company's careers page and we will follow its open jobs. We read only public pages, never LinkedIn, Indeed or Glassdoor."
       />
-      <Notice error={one(params['error'])} notice={one(params['notice'])} />
+      <Notice
+        error={one(params['error'])}
+        notice={one(params['notice'])}
+        reason={one(params['reason'])}
+      />
       <form action={addCompanyPageAction}>
         <p>
           <label htmlFor="company">Company name</label>

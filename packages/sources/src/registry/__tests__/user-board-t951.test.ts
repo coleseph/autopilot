@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { fakeTransport, tableResolver, UA } from '../../core/__tests__/fakes.js';
 import { createDiscoveryRuntime } from '../../core/runtime.js';
+import { discoveryConnectors } from '../../aggregators/registry.js';
 import type { BoardInput, RegistryStore } from '../types.js';
-import { addUserBoard } from '../user-board.js';
+import { addUserBoard, type BoardJobCheck } from '../user-board.js';
 
 class MemoryStore implements RegistryStore {
   readonly boards: BoardInput[] = [];
@@ -101,5 +102,46 @@ describe('a page a user adds is refused when it is private or forbidden (T-951)'
     );
     expect(ok).toMatchObject({ status: 'added', ats: 'greenhouse', slug: 'busy-co' });
     expect(store.boards.map((b) => b.slug)).toEqual(['busy-co']);
+  });
+});
+
+describe('what a user adds cannot lead the crawler to a forbidden site or to nothing (T-951)', () => {
+  it('T-951 AC 3: a page that redirects to LinkedIn, Indeed or Glassdoor is refused and never followed', async () => {
+    for (const target of [
+      'https://www.linkedin.com/company/acme/jobs',
+      'https://www.indeed.com/cmp/Acme/jobs',
+      'https://www.glassdoor.com/Jobs/acme-jobs.htm',
+    ]) {
+      const transport = fakeTransport((req) =>
+        req.url.pathname === '/robots.txt'
+          ? { status: 404, body: '' }
+          : { status: 302, headers: { location: target }, body: '' },
+      );
+      const rt = createDiscoveryRuntime({
+        userAgent: UA,
+        transport,
+        resolve: tableResolver({}),
+        hostPolicy: { maxConcurrent: 4, minIntervalMs: 0 },
+      });
+      const store = new MemoryStore();
+      expect(await addUserBoard({ ...rt, store }, input('https://acme.example/careers'))).toEqual({
+        status: 'rejected',
+        reason: 'aggregator',
+      });
+      expect(store.boards).toEqual([]);
+      expect(transport.requests.map((r) => r.url.hostname)).not.toContain(new URL(target).hostname);
+    }
+  });
+
+  it('T-951 AC 4: a page with only JobPosting markup is refused while no reader can read it', async () => {
+    const { rt } = runtime();
+    const store = new MemoryStore();
+    const registry = discoveryConnectors();
+    const hasJobs: BoardJobCheck = (board) =>
+      Promise.resolve(registry.forAts(board.ats) === undefined ? 'unsupported' : 'jobs');
+    expect(
+      await addUserBoard({ ...rt, store, hasJobs }, input('https://acme.example/careers')),
+    ).toEqual({ status: 'rejected', reason: 'unsupported' });
+    expect(store.boards).toEqual([]);
   });
 });

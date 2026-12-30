@@ -55,3 +55,32 @@ describe('add a company page action (T-951)', () => {
     ).toBe(`/jobs/companies?error=${reason}`);
   });
 });
+
+describe('an address the API refuses at once (T-951)', () => {
+  const refusing = useWebHarness({
+    companyPages: {
+      list: () => Promise.resolve({ requests: [] }),
+      create: () =>
+        Promise.resolve({
+          id: '0190a000-0000-7000-8000-000000000001',
+          company: 'Acme',
+          url: '',
+          state: 'rejected',
+          reason: 'aggregator',
+          createdAt: '2026-12-26T10:00:00.000Z',
+          decidedAt: '2026-12-26T10:00:00.000Z',
+        }),
+    },
+  });
+
+  it('comes back with the closed reason code, which the page turns into words', async () => {
+    expect(
+      await redirectOf(() =>
+        actions.addCompanyPageAction(
+          form({ company: 'Acme', url: 'https://www.linkedin.com/company/acme' }),
+        ),
+      ),
+    ).toBe('/jobs/companies?notice=refused&reason=aggregator');
+    expect(refusing.current().called(companyPagesCreate)).toBe(true);
+  });
+});

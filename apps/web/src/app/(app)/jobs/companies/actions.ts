@@ -26,5 +26,7 @@ export async function addCompanyPageAction(form: FormData): Promise<void> {
   }
   const res = await addCompanyPage(await serverDeps(), { company, url });
   if (!res.ok) redirect(`${PAGE}?error=${res.reason}`);
-  redirect(`${PAGE}?notice=${res.value.state === 'rejected' ? 'refused' : 'added'}`);
+  if (res.value.state !== 'rejected') redirect(`${PAGE}?notice=added`);
+  // A refused address is not stored, so the list cannot say why: the page does, from the closed code.
+  redirect(`${PAGE}?notice=refused&reason=${res.value.reason ?? ''}`);
 }

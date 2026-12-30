@@ -8802,7 +8802,8 @@
                                   "not_a_board",
                                   "robots",
                                   "unreachable",
-                                  "no_jobs"
+                                  "no_jobs",
+                                  "unsupported"
                                 ]
                               },
                               { "type": "null" }
@@ -8901,7 +8902,8 @@
                             "not_a_board",
                             "robots",
                             "unreachable",
-                            "no_jobs"
+                            "no_jobs",
+                            "unsupported"
                           ]
                         },
                         { "type": "null" }

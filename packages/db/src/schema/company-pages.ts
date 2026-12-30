@@ -31,7 +31,7 @@ export const companyPageRequests = pgTable(
     ),
     check(
       'company_page_requests_reason_ck',
-      sql`${t.reason} is null or ${t.reason} in ('limit', 'invalid_url', 'aggregator', 'not_a_board', 'robots', 'unreachable', 'no_jobs')`,
+      sql`${t.reason} is null or ${t.reason} in ('limit', 'invalid_url', 'aggregator', 'not_a_board', 'robots', 'unreachable', 'no_jobs', 'unsupported')`,
     ),
     check(
       'company_page_requests_decided_ck',

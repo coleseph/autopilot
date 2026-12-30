@@ -60,6 +60,12 @@ describe('Add a company page (T-951)', () => {
     loaded.current = { ok: true, value: [] };
     expect(await html({ notice: 'added' })).toContain('We are checking the page');
     expect(await html({ notice: 'refused' })).toContain('That page was not added');
+    expect(await html({ notice: 'refused', reason: 'aggregator' })).toContain(
+      'LinkedIn, Indeed and Glassdoor are not added.',
+    );
+    expect(await html({ notice: 'refused', reason: 'constructor' })).toContain(
+      '>That page was not added.</p>',
+    );
     expect(await html({ error: 'rate_limited' })).toContain('role="alert"');
     expect(await html({ error: 'something_unknown' })).toContain('not available right now');
   });

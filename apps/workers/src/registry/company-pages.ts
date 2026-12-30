@@ -45,7 +45,7 @@ export interface CompanyPagesSummary {
 function jobCheck(registry: ConnectorRegistry, runtime: DiscoveryRuntime): BoardJobCheck {
   return async (board) => {
     const connector = registry.forAts(board.ats);
-    if (connector === undefined) return 'none';
+    if (connector === undefined) return 'unsupported';
     try {
       const listing = await connector.list(
         { id: PLACEHOLDER_BOARD_ID, ats: board.ats, slug: board.slug, url: board.url, etag: null },

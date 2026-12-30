@@ -6594,7 +6594,7 @@
         },
         "company_page_requests_reason_ck": {
           "name": "company_page_requests_reason_ck",
-          "value": "\"company_page_requests\".\"reason\" is null or \"company_page_requests\".\"reason\" in ('limit', 'invalid_url', 'aggregator', 'not_a_board', 'robots', 'unreachable', 'no_jobs')"
+          "value": "\"company_page_requests\".\"reason\" is null or \"company_page_requests\".\"reason\" in ('limit', 'invalid_url', 'aggregator', 'not_a_board', 'robots', 'unreachable', 'no_jobs', 'unsupported')"
         },
         "company_page_requests_decided_ck": {
           "name": "company_page_requests_decided_ck",

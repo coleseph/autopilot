@@ -21,7 +21,8 @@ export type UserBoardResult =
         | 'not_a_board'
         | 'robots'
         | 'unreachable'
-        | 'no_jobs';
+        | 'no_jobs'
+        | 'unsupported';
     };
 
 /** One listing call to a board that is not yet in the registry (T-951 AC 4). */
@@ -29,7 +30,7 @@ export type BoardJobCheck = (board: {
   readonly ats: string;
   readonly slug: string;
   readonly url: string;
-}) => Promise<'jobs' | 'none' | 'unreachable'>;
+}) => Promise<'jobs' | 'none' | 'unreachable' | 'unsupported'>;
 
 export async function addUserBoard(
   deps: DiscoverDeps & { readonly store: RegistryStore; readonly hasJobs?: BoardJobCheck },
@@ -53,6 +54,7 @@ export async function addUserBoard(
     url = direct.boardUrl;
   } else {
     const page = await discoverFromPage(deps, input.url);
+    if (page.kind === 'forbidden') return { status: 'rejected', reason: 'aggregator' };
     if (page.kind === 'disallowed') return { status: 'rejected', reason: 'robots' };
     if (page.kind === 'unreachable') return { status: 'rejected', reason: 'unreachable' };
     if (page.kind === 'not_html') return { status: 'rejected', reason: 'not_a_board' };
@@ -69,9 +71,10 @@ export async function addUserBoard(
       return { status: 'rejected', reason: 'not_a_board' };
     }
   }
-  // A board joins the crawl only after it lists at least one job (a JobPosting page has shown one).
-  if (deps.hasJobs !== undefined && ats !== 'jsonld') {
+  // A board joins the crawl only after a reader for it lists at least one job.
+  if (deps.hasJobs !== undefined) {
     const seen = await deps.hasJobs({ ats, slug, url });
+    if (seen === 'unsupported') return { status: 'rejected', reason: 'unsupported' };
     if (seen === 'unreachable') return { status: 'rejected', reason: 'unreachable' };
     if (seen === 'none') return { status: 'rejected', reason: 'no_jobs' };
   }
