@@ -171,7 +171,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 cold start on a simulated clo
   const one = async (text: string): Promise<number> =>
     (await tdb.pool.query<{ n: number }>(text)).rows[0]?.n ?? 0;
 
-  it('T-821 AC 1, T-821 AC 3: every posting of every board is stored within a simulated day, Greenhouse included, no host is asked more than its budget, and the detail queue drains', async () => {
+  it('T-821 AC 1, T-821 AC 3: every posting of every board is stored within a simulated day, Greenhouse included, and no host is asked more than its budget', async () => {
     for (const m of MIX)
       await tdb.pool.query(
         `INSERT INTO company_boards (ats, slug)

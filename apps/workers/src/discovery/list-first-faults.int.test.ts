@@ -107,8 +107,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 list first: forms that cannot
     expect(await r.failures()).toEqual([{ external_id: '5', transit_failures: 1 }]);
     // The others come back after a short pause, before the failed one, and are all read.
     r.clock.aheadMs = 31_000;
+    // (Rows are read in id order, so the bad one may have been asked last: then none is left.)
     const second = await readDetailBatch(r.step());
-    expect(second).toMatchObject({ stop: null, released: 0 });
+    if (first?.read === 9) expect(second).toBeNull();
+    else expect(second).toMatchObject({ stop: null, released: 0 });
     expect((first?.read ?? 0) + (second?.read ?? 0)).toBe(9);
     expect(await r.queue()).toEqual([
       { external_id: '5', reason: 'new', state: 'waiting', leased: false },
