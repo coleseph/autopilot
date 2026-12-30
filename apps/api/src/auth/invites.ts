@@ -2,7 +2,7 @@
 import { createHmac } from 'node:crypto';
 
 /** A code as typed: case, spaces and dashes do not matter. */
-export const normalizeInviteCode = (code: string): string =>
+const normalizeInviteCode = (code: string): string =>
   code.replace(/[\s-]/gu, '').toUpperCase();
 
 export const inviteHash = (key: Uint8Array, code: string): Buffer =>

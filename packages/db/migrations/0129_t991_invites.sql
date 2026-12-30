@@ -31,6 +31,16 @@ CREATE POLICY "invites_redeem" ON "invites" FOR ALL TO autopilot_migrator
 CREATE FUNCTION app_invite_redeem(p_code_hash bytea) RETURNS boolean
   LANGUAGE plpgsql SECURITY DEFINER VOLATILE
   SET search_path = pg_catalog, public
+  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
+  SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
+  SET app.crawl_demand = ''
+  SET app.invite_redeem = ''
 AS $$
 DECLARE
   v_count integer;
@@ -50,6 +60,20 @@ $$;--> statement-breakpoint
 ALTER FUNCTION app_invite_redeem(bytea) OWNER TO autopilot_migrator;--> statement-breakpoint
 REVOKE ALL ON FUNCTION app_invite_redeem(bytea) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app_invite_redeem(bytea) TO autopilot_app;--> statement-breakpoint
+-- The new gate is pinned on every definer function, this one included: it opens it in its own body.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT p.oid::regprocedure::text AS fn
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.prosecdef
+       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+  LOOP
+    EXECUTE format('ALTER FUNCTION %s SET app.invite_redeem = ''''', r.fn);
+  END LOOP;
+END $$;
+--> statement-breakpoint
 COMMENT ON COLUMN "invites"."id" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "invites"."code_hash" IS 'class=S2 flags=H';--> statement-breakpoint
 COMMENT ON COLUMN "invites"."created_by" IS 'class=S1 flags=';--> statement-breakpoint
