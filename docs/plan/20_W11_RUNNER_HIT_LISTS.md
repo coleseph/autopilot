@@ -16,7 +16,7 @@ The protocol and merge rule in doc 11 and `docs/runbooks/merge-queue.md` apply, 
 
 ## Why this many runners
 
-What is left adds up to 168 size units (S=1, M=2, L=3, XL=5) in 77 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 33 units (`lanes_w11.py`). A version with 13 builders came to 21. The simulation counts building time only; it leaves out W12, reviews and CI waits.
+What is left adds up to 173 size units (S=1, M=2, L=3, XL=5) in 81 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 34 units (`lanes_w11.py`). A version with 13 builders came to 21. The simulation counts building time only; it leaves out W12, reviews and CI waits.
 
 - Two Opus and five Sonnet builders is the best split of seven: most of what is left is Sonnet work, and Sonnet costs about a third as much per lane.
 - **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. Fewer lanes and short threads make it last longer.
@@ -66,7 +66,7 @@ Before editing one of these, look for an open pull request on it. If there is on
 | 10 | T-978 | System tests for the job board, zero-click and employer journeys | all of it | L | HIGH | T-960 (S10), T-962 (S10), T-967 (S12), T-970 (S12) |
 | 11 | T-859 | Exit gate: each persona finishes their journey | all of it | L | HIGH | T-832, T-841 (S11), T-848 (S11), T-853 (L1), T-854 (S9), T-858 (S12) |
 
-### O7 — Merge path, job processing, designs, landing page (Opus part), phone gates (Opus 5.5, 9 tasks, load 18)
+### O7 — Merge path, job processing, designs, landing page (Opus part), phone gates (Opus 5.5, 10 tasks, load 20)
 
 Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come right after T-824, because L1 waits for them. Skip them until doc 22 is on main.
 
@@ -76,31 +76,33 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 2 | T-824 | Processing keeps up with 300,000 jobs | all of it | L | HIGH | — |
 | 3 | T-835 | Design: events for students, schools and employers | all of it | M | HIGH | — |
 | 4 | T-844 | Projects, education and volunteering count as experience | all of it | M | HIGH | — |
-| 5 | T-969 | Send applications to employers inside the app | parts 2 to 4 of the design | L | CRITICAL | T-968 (S12) |
-| 6 | T-828-design | DESIGN: Show how complete and fresh the job database is | `docs/design/T-828.md` only | S | HIGH | — |
-| 7 | T-848-design | DESIGN: A full mock interview | `docs/design/T-848.md` only | S | HIGH | — |
-| 8 | T-941 | Full-stack system test with the phone in the loop | all of it | L | CRITICAL | T-917 (S10), T-935 (S10) |
-| 9 | T-943 | Mobile launch gate | all of it | M | CRITICAL | T-914 (S10), T-937 (S10), T-938 (S10), T-941, T-942 (S10), T-924 (S10), T-925 (S10), T-928 (S10), T-935 (S10) |
+| 5 | T-890 | The production API can sign tokens with KMS and start | all of it | M | HIGH | — |
+| 6 | T-969 | Send applications to employers inside the app | parts 2 to 4 of the design | L | CRITICAL | T-968 (S12) |
+| 7 | T-828-design | DESIGN: Show how complete and fresh the job database is | `docs/design/T-828.md` only | S | HIGH | — |
+| 8 | T-848-design | DESIGN: A full mock interview | `docs/design/T-848.md` only | S | HIGH | — |
+| 9 | T-941 | Full-stack system test with the phone in the loop | all of it | L | CRITICAL | T-917 (S10), T-935 (S10) |
+| 10 | T-943 | Mobile launch gate | all of it | M | CRITICAL | T-914 (S10), T-937 (S10), T-938 (S10), T-941, T-942 (S10), T-924 (S10), T-925 (S10), T-928 (S10), T-935 (S10) |
 
-### S9 — Crawler: sources, growth and health (Sonnet 5.5, 13 tasks, load 27)
+### S9 — Crawler: sources, growth and health (Sonnet 5.5, 14 tasks, load 28)
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
 | 1 | T-833 | Repair the nightly load and flake runs | all of it, and the `nightly-flake` run, cut off by its 30 minute limit since 12-27 | S | CRITICAL | — |
-| 2 | T-951 | Connect the job feeds and source importers already built | land #819 (conflicts with main; needs a fresh review) | M | HIGH | — |
-| 3 | T-830 | Keep every location, hourly pay and work type | all of it | M | MEDIUM | T-822 (O4) |
-| 4 | T-829 | Keep the list of boards alive | all of it | M | HIGH | T-823 (O4) |
-| 5 | T-825 | Read very large boards | all of it | M | HIGH | T-821 (O4), T-822 (O4) |
-| 6 | T-828 | Show how complete and fresh the job database is | build, after its design | L | HIGH | T-821 (O4), T-822 (O4), T-828-design (O7) |
-| 7 | T-834 | From an empty database to a full one with one command | all of it | M | HIGH | T-951, T-824 (O7), T-828 |
-| 8 | T-971 | A crawler that finds new job sources | all four parts of the design | L | HIGH | T-950 (O4), T-951, T-821 (O4), T-822 (O4), T-823 (O4) |
-| 9 | T-862 | The plan tells the truth about half-built items | all of it | S | MEDIUM | — |
-| 10 | T-860 | One work queue for operators | all of it | M | MEDIUM | T-966 (S12), T-828 |
-| 11 | T-854 | A path for students and new graduates | all of it | M | HIGH | T-830 |
-| 12 | T-972 | Read jobs from company websites | all of it | L | MEDIUM | T-950 (O4), T-971, T-821 (O4), T-822 (O4), T-823 (O4) |
-| 13 | T-973 | More hiring systems, each after its terms are read | all of it | L | MEDIUM | T-950 (O4), T-821 (O4), T-822 (O4), T-823 (O4) |
+| 2 | T-893 | Dependency updates arrive and can land | all of it; the domutils advisories fail every pull request from about 2027-01-21 | S | HIGH | — |
+| 3 | T-951 | Connect the job feeds and source importers already built | land #819 (conflicts with main; needs a fresh review) | M | HIGH | — |
+| 4 | T-830 | Keep every location, hourly pay and work type | all of it | M | MEDIUM | T-822 (O4) |
+| 5 | T-829 | Keep the list of boards alive | all of it | M | HIGH | T-823 (O4) |
+| 6 | T-825 | Read very large boards | all of it | M | HIGH | T-821 (O4), T-822 (O4) |
+| 7 | T-828 | Show how complete and fresh the job database is | build, after its design | L | HIGH | T-821 (O4), T-822 (O4), T-828-design (O7) |
+| 8 | T-834 | From an empty database to a full one with one command | all of it | M | HIGH | T-951, T-824 (O7), T-828 |
+| 9 | T-971 | A crawler that finds new job sources | all four parts of the design | L | HIGH | T-950 (O4), T-951, T-821 (O4), T-822 (O4), T-823 (O4) |
+| 10 | T-862 | The plan tells the truth about half-built items | all of it | S | MEDIUM | — |
+| 11 | T-860 | One work queue for operators | all of it | M | MEDIUM | T-966 (S12), T-828 |
+| 12 | T-854 | A path for students and new graduates | all of it | M | HIGH | T-830 |
+| 13 | T-972 | Read jobs from company websites | all of it | L | MEDIUM | T-950 (O4), T-971, T-821 (O4), T-822 (O4), T-823 (O4) |
+| 14 | T-973 | More hiring systems, each after its terms are read | all of it | L | MEDIUM | T-950 (O4), T-821 (O4), T-822 (O4), T-823 (O4) |
 
-### S10 — Job search and job board, then the phone app (Sonnet 5.5, 17 tasks, load 30)
+### S10 — Job search and job board, then the phone app (Sonnet 5.5, 19 tasks, load 32)
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
@@ -108,19 +110,21 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 2 | T-852 | A job card people can decide from | all of it | M | HIGH | — |
 | 3 | T-914 | Minimum app version and forced update | land #738 (part 2) | S | HIGH | — |
 | 4 | T-939 | Build, signing and store release pipeline | land #661, then #737 (stacked on it) | L | HIGH | — |
-| 5 | T-962 | Job board screens | all of it | L | HIGH | T-961 |
-| 6 | T-917 | Jobs feed | all of it | M | CRITICAL | T-852 |
-| 7 | T-924 | Consent to AI data use, on web and mobile | the phone consent screen (`settings/privacy`). Also check the two open T-910 parity rows (sign in, sign out): add the status file if the screen is built, or say what is missing | S | HIGH | — |
-| 8 | T-935 | Notifications on the phone | part 3, the notification settings screen | M | HIGH | — |
-| 9 | T-928 | Interview practice with voice | part 3, the practice screen | M | HIGH | — |
-| 10 | T-964 | Public job and company pages | all four parts of the design | M | MEDIUM | T-961 |
-| 11 | T-963 | Saved searches and alerts | all of it | M | MEDIUM | T-961 |
-| 12 | T-855 | Honest signals for people who need sponsorship | all of it | M | MEDIUM | T-852 |
-| 13 | T-938 | Performance budgets | all of it | M | MEDIUM | T-917 |
-| 14 | T-960 | Show what was sent, what is waiting and why | all of it | M | HIGH | T-957 (O4) |
-| 15 | T-925 | First-run onboarding on the phone | all of it | M | HIGH | T-924, T-853 (L1) |
-| 16 | T-937 | Accessibility and device coverage | all of it | M | HIGH | T-917, T-925, T-928, T-935 |
-| 17 | T-942 | Store listings and review package | all of it | M | HIGH | T-924, T-925, T-939 |
+| 5 | T-891 | A first-deploy guide that works in order, with a tested permissions file | all of it | S | HIGH | — |
+| 6 | T-892 | The deploy workflow passes every setting the stacks read | all of it | S | HIGH | — |
+| 7 | T-962 | Job board screens | all of it | L | HIGH | T-961 |
+| 8 | T-917 | Jobs feed | all of it | M | CRITICAL | T-852 |
+| 9 | T-924 | Consent to AI data use, on web and mobile | the phone consent screen (`settings/privacy`). Also check the two open T-910 parity rows (sign in, sign out): add the status file if the screen is built, or say what is missing | S | HIGH | — |
+| 10 | T-935 | Notifications on the phone | part 3, the notification settings screen | M | HIGH | — |
+| 11 | T-928 | Interview practice with voice | part 3, the practice screen | M | HIGH | — |
+| 12 | T-964 | Public job and company pages | all four parts of the design | M | MEDIUM | T-961 |
+| 13 | T-963 | Saved searches and alerts | all of it | M | MEDIUM | T-961 |
+| 14 | T-855 | Honest signals for people who need sponsorship | all of it | M | MEDIUM | T-852 |
+| 15 | T-938 | Performance budgets | all of it | M | MEDIUM | T-917 |
+| 16 | T-960 | Show what was sent, what is waiting and why | all of it | M | HIGH | T-957 (O4) |
+| 17 | T-925 | First-run onboarding on the phone | all of it | M | HIGH | T-924, T-853 (L1) |
+| 18 | T-937 | Accessibility and device coverage | all of it | M | HIGH | T-917, T-925, T-928, T-935 |
+| 19 | T-942 | Store listings and review package | all of it | M | HIGH | T-924, T-925, T-939 |
 
 ### S11 — Interview preparation, and events for candidates (Sonnet 5.5, 12 tasks, load 25)
 

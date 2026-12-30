@@ -12,11 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **50** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **46** items
-- Pure Sonnet 5.5: **103** items
-- Sonnet work that gets an Opus 5.5 review before merge: **84** items
-- Sonnet writes the code for **149 of 199** items; Opus designs or owns **96**.
+- Pure Opus 5.5: **51** items
+- Opus 5.5 design → Sonnet 5.5 implementation: **48** items
+- Pure Sonnet 5.5: **104** items
+- Sonnet work that gets an Opus 5.5 review before merge: **87** items
+- Sonnet writes the code for **152 of 203** items; Opus designs or owns **99**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 122 Opus 5.5 sessions, 182 Sonnet 5.5 sessions, and 84 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 125 Opus 5.5 sessions, 185 Sonnet 5.5 sessions, and 87 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -292,3 +292,7 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-860 | One work queue for operators | Sonnet 5.5 (Opus review) | M | MEDIUM | Follows the operator console patterns; Opus reviews staff access. |
 | T-861 | Generated files stop blocking merges | Opus 5.5 | M | HIGH | Changes the merge path that every lane depends on. |
 | T-862 | The plan tells the truth about half-built items | Sonnet 5.5 | S | MEDIUM | Small tool change every runner relies on. |
+| T-890 | The production API can sign tokens with KMS and start | Opus 5.5 | M | HIGH | Token signing is an invariant carrier; a wrong fallback here signs for every user. |
+| T-891 | A first-deploy guide that works in order, with a tested permissions file | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | HIGH | Opus sets the permission boundary of the deploy role and the order; Sonnet writes the file, test and guide. |
+| T-892 | The deploy workflow passes every setting the stacks read | Sonnet 5.5 (Opus review) | S | HIGH | Mechanical once the comparison test exists; Opus reviews because it is the deploy workflow. |
+| T-893 | Dependency updates arrive and can land | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | HIGH | Opus decides the waiting period and the test lock rule; Sonnet makes the updates. |

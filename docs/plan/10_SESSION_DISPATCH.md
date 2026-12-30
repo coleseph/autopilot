@@ -10,7 +10,7 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 
 | Round | Items (parallel) | Opus 5.5 | design→impl | Sonnet 5.5 | Decisions that must be answered first |
 |---|---|---|---|---|---|
-| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819, T-820, T-950, T-951, T-952, T-953, T-954, T-955, T-965, T-822, T-824, T-833, T-835, T-844, T-845, T-847, T-852, T-857, T-861, T-862 | 15 | 8 | 28 | D-21, D-23, D-24, D-25, D-26, D-27, D-28, D-29 |
+| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819, T-820, T-950, T-951, T-952, T-953, T-954, T-955, T-965, T-822, T-824, T-833, T-835, T-844, T-845, T-847, T-852, T-857, T-861, T-862, T-890, T-891, T-892, T-893 | 16 | 10 | 29 | D-21, D-23, D-24, D-25, D-26, D-27, D-28, D-29 |
 | 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730, T-810, T-816, T-817, T-956, T-958, T-961, T-966, T-975, T-821, T-823, T-830, T-831, T-837, T-846, T-848, T-849, T-850, T-851, T-853, T-855, T-856 | 10 | 10 | 21 | D-25, D-26, D-27, D-28 |
 | 3 | T-102, T-105, T-110, T-111, T-201, T-705, T-708, T-717, T-718, T-957, T-962, T-963, T-964, T-967, T-968, T-971, T-973, T-825, T-826, T-828, T-829, T-832, T-836, T-838, T-840, T-854 | 4 | 9 | 13 | D-25, D-26, D-27, D-29 |
 | 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732, T-959, T-960, T-969, T-972, T-827, T-834, T-842, T-860 | 7 | 3 | 7 | D-25, D-26, D-27 |
@@ -25,7 +25,7 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 | 13 | T-510, T-601, T-603 | 1 | 1 | 1 | — |
 | 14 | T-602 | 0 | 1 | 0 | — |
 
-Peak parallelism is round 1 with 51 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
+Peak parallelism is round 1 with 55 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
 
 ## 2. Round detail
 
@@ -85,6 +85,10 @@ Peak parallelism is round 1 with 51 items. Sizing the runner pool at 6–8 concu
 | T-857 | A front door for each kind of visitor | Sonnet 5.5 | M | — | `apps/web/public` | — |
 | T-861 | Generated files stop blocking merges | Opus 5.5 | M | — | `tools/merge` | — |
 | T-862 | The plan tells the truth about half-built items | Sonnet 5.5 | S | — | `tools/plan` | — |
+| T-890 | The production API can sign tokens with KMS and start | Opus 5.5 | M | — | `apps/api/auth` | — |
+| T-891 | A first-deploy guide that works in order, with a tested permissions file | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | — | `docs/runbooks/infra.md` | — |
+| T-892 | The deploy workflow passes every setting the stacks read | Sonnet 5.5 (Opus review) | S | — | `.github/workflows/deploy.yml` | — |
+| T-893 | Dependency updates arrive and can land | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | — | `.github/dependabot.yml` | — |
 
 ### Round 2
 
@@ -305,7 +309,9 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 
 | Hot area | Items |
 |---|---|
+| `.github/dependabot.yml` | T-893 |
 | `.github/workflows` | T-003, T-808, T-809 |
+| `.github/workflows/deploy.yml` | T-892 |
 | `apps/*/src/main` | T-701 |
 | `apps/admin` | T-512 |
 | `apps/admin/crawl` | T-828 |
@@ -313,7 +319,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `apps/api/applications` | T-411, T-707 |
 | `apps/api/applications/review` | T-708 |
 | `apps/api/applying` | T-955 |
-| `apps/api/auth` | T-103 |
+| `apps/api/auth` | T-103, T-890 |
 | `apps/api/auth/kv` | T-709 |
 | `apps/api/billing` | T-508 |
 | `apps/api/core` | T-108 |
@@ -383,6 +389,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `docs/adr` | T-001, T-733 |
 | `docs/design/events` | T-835 |
 | `docs/plan` | T-819 |
+| `docs/runbooks/infra.md` | T-891 |
 | `docs/security` | T-005, T-510 |
 | `docs/security/casa` | T-513 |
 | `eslint.config` | T-818 |
