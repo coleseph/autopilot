@@ -6,6 +6,7 @@ export * from './detail.js';
 export * from './crawl-policy.js';
 export * from './fetcher.js';
 export * from './host-budget.js';
+export * from './host-turns.js';
 export * from './lanes.js';
 export * from './net-policy.js';
 export * from './politeness.js';

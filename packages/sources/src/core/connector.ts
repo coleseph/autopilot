@@ -243,10 +243,13 @@ export function discoveryClient(
   fetcher: Fetcher,
   mode: SourceConnector['mode'],
   robots: RobotsCache,
+  deadlineAtMs?: number,
 ): DiscoveryClient {
   return {
     async fetch(req, signal) {
-      if (mode === 'crawl' && !(await robots.isAllowed(new URL(req.url)))) {
+      // T-823: the robots.txt request gets the refresh's signal and deadline, like the request itself.
+      const wait = { signal, deadlineAtMs: req.deadlineAtMs ?? deadlineAtMs };
+      if (mode === 'crawl' && !(await robots.isAllowed(new URL(req.url), wait))) {
         throw new RobotsDisallowed(new URL(req.url).pathname);
       }
       const res = await fetcher(req, signal);

@@ -43,6 +43,8 @@ export const DEFINER_GATES = [
   'app.send_pilot',
   // T-959 part 2: opens the route health window's reads of sends, emails, mailboxes and matches.
   'app.send_health',
+  // T-823: opens the board demand answer's read of applications (migration 0126).
+  'app.crawl_demand',
   // T-821: opens matches to app_request_posting_detail, to check the caller has seen the job.
   'app.detail_request',
 ] as const;

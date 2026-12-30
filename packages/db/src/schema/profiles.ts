@@ -78,6 +78,8 @@ export const profileTitles = pgTable(
   },
   (t) => [
     index('profile_titles_user_idx').on(t.userId),
+    // T-823: app_crawl_board_demand joins by title, once per claimed board.
+    index('profile_titles_title_idx').on(t.titleId),
     uniqueIndex('profile_titles_profile_title_key').on(t.profileId, t.titleId),
   ],
 );
