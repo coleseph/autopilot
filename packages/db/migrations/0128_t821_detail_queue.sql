@@ -141,8 +141,12 @@ BEGIN
   IF NOT v_seen THEN
     RETURN false;
   END IF;
+  -- A row someone else holds (a detail commit, another view) is being handled already: skip it,
+  -- so a person's job list never waits for, or deadlocks with, the crawl.
   UPDATE "posting_detail_queue" SET "priority" = 0
-   WHERE "job_id" = p_job AND "state" = 'waiting' AND "priority" > 0;
+   WHERE "job_id" IN (SELECT q."job_id" FROM "posting_detail_queue" q
+                       WHERE q."job_id" = p_job AND q."state" = 'waiting' AND q."priority" > 0
+                         FOR UPDATE SKIP LOCKED);
   GET DIAGNOSTICS v_moved = ROW_COUNT;
   IF v_moved > 0 THEN
     PERFORM pg_notify('crawl_due', '');

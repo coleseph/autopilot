@@ -388,7 +388,8 @@ export const DETAIL_REQUESTS_PER_VIEW = 20;
  * definer function acts only on jobs this user has a match for. Returns how many rows moved.
  */
 export async function requestPostingDetails(tx: Tx, jobIds: readonly string[]): Promise<number> {
-  const ids = jobIds.slice(0, DETAIL_REQUESTS_PER_VIEW);
+  // In id order, as every writer of the queue locks its rows: two views never wait on each other.
+  const ids = [...new Set(jobIds.slice(0, DETAIL_REQUESTS_PER_VIEW))].sort();
   if (ids.length === 0) return 0;
   const res = await tx.execute<{ moved: boolean }>(sql`
     SELECT app_request_posting_detail(x.id) AS moved

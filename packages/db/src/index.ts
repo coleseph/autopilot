@@ -267,6 +267,7 @@ export {
   enqueueDetails,
   formStateOf,
   postingFormState,
+  usableFormSchemaId,
   applicationFormState,
   type DetailEnqueue,
   type DetailReason,

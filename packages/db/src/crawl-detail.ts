@@ -116,16 +116,31 @@ export async function enqueueDetails(
 }
 
 /**
+ * Drops queue rows that were never read, and forgets the listing hash of their jobs. The hash is
+ * what tells the next listing that a posting is unchanged; with it gone, a posting that comes back
+ * (a reopened job, a board no longer retired) is stored and queued again, so a form stored for an
+ * older listing never counts as read for this one. The caller holds the jobs' row locks, or takes
+ * none after this (lock order: board, jobs by id, queue rows by id).
+ */
+export async function dropUnreadDetails(tx: Tx, jobIds: readonly string[]): Promise<void> {
+  if (jobIds.length === 0) return;
+  const ids = uuidArray([...jobIds].sort());
+  await tx.execute(sql`
+    WITH locked AS (SELECT id FROM jobs WHERE id = ANY(${ids}) ORDER BY id FOR UPDATE),
+         dropped AS (DELETE FROM posting_detail_queue q USING locked l
+                      WHERE q.job_id = l.id RETURNING q.job_id)
+    UPDATE jobs SET listing_hash = NULL WHERE id IN (SELECT job_id FROM dropped)`);
+}
+
+/**
  * The closure pass's part (D4), in the listing's transaction: a job counted missing is not asked
- * for until the closure rule has decided, and a closed job's row goes.
+ * for until the closure rule has decided, and a closed job's row goes (`dropUnreadDetails`).
  */
 export async function holdMissingDetails(
   tx: Tx,
   input: { readonly missingJobIds: readonly string[]; readonly closedJobIds: readonly string[] },
 ): Promise<void> {
-  if (input.closedJobIds.length > 0)
-    await tx.execute(sql`DELETE FROM posting_detail_queue
-      WHERE job_id = ANY(${uuidArray([...input.closedJobIds].sort())})`);
+  await dropUnreadDetails(tx, input.closedJobIds);
   if (input.missingJobIds.length > 0)
     await tx.execute(sql`UPDATE posting_detail_queue
       SET claim_at = greatest(claim_at, now() + make_interval(hours => ${DETAIL_MISSING_HOLD_HOURS}))
@@ -142,6 +157,16 @@ export const FORM_USABLE_J = sql`NOT EXISTS (
   SELECT 1 FROM posting_detail_queue dq
    WHERE dq.job_id = j.id
      AND NOT (dq.state = 'waiting' AND dq.reason = 'sweep' AND j.form_schema_id IS NOT NULL))`;
+
+/**
+ * The stored form of a job when it may be used, else null: what a record of a submit names as the
+ * form it was made with. Works under any role that may read `jobs` and the queue.
+ */
+export async function usableFormSchemaId(tx: Tx, jobId: string): Promise<string | null> {
+  const r = await tx.execute<{ id: string | null }>(sql`
+    SELECT j.form_schema_id AS id FROM jobs j WHERE j.id = ${jobId} AND ${FORM_USABLE_J}`);
+  return r.rows[0]?.id ?? null;
+}
 
 /** What a reader may do with a job's application form (D8). */
 export type PostingFormState = 'ready' | 'reading' | 'on_page' | 'gone';

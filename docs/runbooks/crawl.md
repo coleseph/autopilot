@@ -73,11 +73,16 @@ form has not been read cannot be drafted or sent; its job line says the form is 
   `.blocked_changed` (a changed list entry made a stored form unusable until it is read again). If
   `.blocked_changed` is high for one system, its listing hash covers a field that changes without the
   form changing: narrow the hash in the connector, never the block.
-- **Order:** priority 0 (wanted) first, then new, changed, sweep. A pass once a minute moves up to 500
-  waiting rows to the front when someone wants them; a user who sees a job in their queue moves it too.
+- **Order:** priority 0 (wanted) first, then new, changed, sweep. A pass once a minute looks at the next
+  1,000 rows and moves the waiting ones someone wants to the front; a user who sees a job in their queue moves it too.
 - **A wanted detail is old:** details wait behind lists on the same host budget. Look at
   `crawl.host.budget_used` for the host; if lists use it all, the board cadence is the lever, not a
   second budget. The limits in crawler-policy.md may not be raised to drain the queue.
+- **One posting keeps failing:** a call that fails in transit (network, 5xx, a 4xx other than 404 and 410) counts only on that posting (`transit_failures`, one minute doubling to six hours). The rest
+  of its batch comes back after 30 seconds and is read without it.
+- **A row dropped unread** (its job closed, its board was retired) makes the job forget its
+  `listing_hash`, so a posting that comes back is stored and queued again and its old form is not
+  used meanwhile.
 - **Reading a row:** `state` is `waiting`, `given_up` or `gone`; `reason` new, changed or sweep;
   `unreadable_count` and `transit_failures` say why it is late; `leased_by` and `lease_until` say
   who is reading it. A worker that stops loses at most its batch of 10: the lease runs out and the

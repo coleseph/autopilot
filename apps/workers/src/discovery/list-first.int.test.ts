@@ -4,94 +4,24 @@
  * detail step then reads them in batches. A changed posting keeps what its detail wrote until the
  * new detail lands, and a worker that stops mid-board loses at most the batch it held.
  */
-import { Readable } from 'node:stream';
-import { postingFormState, type DataAccess } from '@autopilot/db';
+import { type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
   type TestDatabase,
   loginDataAccess,
 } from '@autopilot/db/testing';
-import {
-  ConnectorRegistry,
-  createDiscoveryRuntime,
-  greenhouseConnector,
-  type Transport,
-} from '@autopilot/sources';
 import { originIt } from '@autopilot/observability/testing';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
-import { claimDetails, readDetailBatch, type DetailStepOptions } from './detail-step.js';
-import { runDiscovery, sys } from './tick.js';
+import { claimDetails, readDetailBatch } from './detail-step.js';
+import { listFirstRigs, type Posting } from './list-first-rig.js';
 
 const it = originIt(vitestIt);
-
-interface Posting {
-  title: string;
-  updated: string;
-  /** Yearly pay in whole dollars, as the detail serves it. */
-  pay: number;
-  /** What the detail call answers instead of the posting. */
-  detail?: 'gone' | 'broken' | 'challenge' | 'down' | undefined;
-}
-
-function server(slug: string, postings: Map<number, Posting>) {
-  const calls = { list: 0, detail: [] as number[] };
-  const json = (body: unknown, status = 200) => ({
-    status,
-    headers: { 'content-type': 'application/json' },
-    body: Readable.from([Buffer.from(JSON.stringify(body))]),
-  });
-  const transport: Transport = (req) => {
-    const path = req.url.pathname;
-    if (path === `/v1/boards/${slug}/jobs`) {
-      calls.list += 1;
-      return Promise.resolve(
-        json({
-          jobs: [...postings].map(([id, p]) => ({
-            id,
-            title: p.title,
-            absolute_url: `https://boards.greenhouse.io/${slug}/jobs/${String(id)}`,
-            updated_at: p.updated,
-            content: `<p>About the ${p.title} role.</p>`,
-            location: { name: 'Remote - US' },
-          })),
-        }),
-      );
-    }
-    const id = Number(path.split('/').at(-1));
-    const p = postings.get(id);
-    calls.detail.push(id);
-    if (p === undefined || p.detail === 'gone') return Promise.resolve(json({}, 404));
-    if (p.detail === 'down') return Promise.resolve(json({}, 503));
-    if (p.detail === 'broken') return Promise.resolve(json({ questions: 'none' }));
-    if (p.detail === 'challenge')
-      return Promise.resolve({
-        status: 403,
-        headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' },
-        body: Readable.from([Buffer.from('<title>Just a moment...</title>')]),
-      });
-    return Promise.resolve(
-      json({
-        id,
-        title: p.title,
-        questions: [
-          { label: 'Email', required: true, fields: [{ name: 'email', type: 'input_text' }] },
-        ],
-        pay_input_ranges: [
-          { min_cents: p.pay * 100, max_cents: (p.pay + 20_000) * 100, currency_type: 'USD' },
-        ],
-      }),
-    );
-  };
-  return { transport, calls };
-}
 
 describe.skipIf(DATABASE_URL === undefined)('T-821 list first, details afterwards', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
-  const registry = new ConnectorRegistry([greenhouseConnector]);
-  let rigs = 0;
-  const q = <T extends object>(text: string, args: unknown[] = []) => tdb.pool.query<T>(text, args);
+  const { rig, q } = listFirstRigs({ tdb: () => tdb, data: () => data });
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
@@ -101,97 +31,6 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 list first, details afterward
     await data.close();
     await tdb.drop();
   });
-
-  const rig = async (slug: string, count: number) => {
-    const postings = new Map<number, Posting>();
-    // Posting ids are unique per hiring system, so every board of this file gets its own range.
-    rigs += 1;
-    const base = rigs * 1000;
-    const id = (n: number): number => base + n;
-    for (let n = 1; n <= count; n += 1) {
-      const i = id(n);
-      postings.set(i, {
-        title: `Engineer ${String(n)}`,
-        updated: '2026-12-01T00:00:00Z',
-        pay: 100_000,
-      });
-    }
-    const s = server(slug, postings);
-    const runtime = createDiscoveryRuntime({
-      userAgent: 'AutopilotBot/0.1 (+https://autopilot.example/bot)',
-      transport: s.transport,
-      resolve: () => Promise.resolve([{ address: '93.184.216.34', family: 4 }]),
-      hostPolicy: { maxConcurrent: 4, minIntervalMs: 0 },
-    });
-    const board = await q<{ id: string }>(
-      "INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', $1) RETURNING id",
-      [slug],
-    );
-    const boardId = board.rows[0]?.id ?? '';
-    const refresh = async () => {
-      await q(
-        'UPDATE company_boards SET last_checked_at = NULL, due_at = NULL, etag = NULL WHERE id = $1',
-        [boardId],
-      );
-      return runDiscovery(data, registry, runtime);
-    };
-    const step = (worker = 'w1'): DetailStepOptions => ({
-      data,
-      registry,
-      runtime,
-      lane: 'ats_feed',
-      worker,
-      leaseSeconds: 120,
-      limit: 10,
-      now: () => new Date(),
-      timers: {
-        setTimeout: (fn, ms) => setTimeout(fn, ms),
-        clearTimeout: (h) => {
-          clearTimeout(h as NodeJS.Timeout);
-        },
-      },
-    });
-    const jobs = () =>
-      q<{
-        external_id: string;
-        title: string;
-        pay_min: string | null;
-        version: number;
-        content_hash: string;
-        has_form: boolean;
-        description_text: string | null;
-      }>(
-        `SELECT (external_id::int % 1000)::text AS external_id, title, pay_min, version, content_hash, description_text,
-                form_schema_id IS NOT NULL AS has_form
-           FROM jobs WHERE board_id = $1 ORDER BY external_id::int`,
-        [boardId],
-      ).then((r) => r.rows);
-    const queue = () =>
-      q<{ external_id: string; reason: string; state: string; leased: boolean }>(
-        `SELECT (j.external_id::int % 1000)::text AS external_id, dq.reason, dq.state, dq.leased_by IS NOT NULL AS leased
-           FROM posting_detail_queue dq JOIN jobs j ON j.id = dq.job_id
-          WHERE dq.board_id = $1 ORDER BY j.external_id::int`,
-        [boardId],
-      ).then((r) => r.rows);
-    const formState = async (n: string) => {
-      const job = await q<{ id: string }>(
-        'SELECT id FROM jobs WHERE board_id = $1 AND external_id = $2',
-        [boardId, String(id(Number(n)))],
-      );
-      return sys(data, 'test', (tx) => postingFormState(tx, job.rows[0]?.id ?? ''));
-    };
-    return {
-      posting: (n: number) => postings.get(id(n)),
-      postings,
-      calls: s.calls,
-      boardId,
-      refresh,
-      step,
-      jobs,
-      queue,
-      formState,
-    };
-  };
 
   it('a refresh stores every posting with no detail call, and the details follow in batches', async () => {
     const r = await rig('listfirst', 25);

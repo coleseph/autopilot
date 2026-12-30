@@ -3,7 +3,7 @@
  * its fences. Call inside withSystemTx(scope 'discovery').
  */
 import { sql } from 'drizzle-orm';
-import type { DetailReason } from './crawl-detail.js';
+import { dropUnreadDetails, type DetailReason } from './crawl-detail.js';
 import { clockAt } from './discovery.js';
 import { textArray, uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
@@ -144,7 +144,13 @@ async function lockClaimableBoard(
   const board = b.rows[0];
   if (board === undefined || board.flying) return null;
   if (board.retired) {
-    await tx.execute(sql`DELETE FROM posting_detail_queue WHERE board_id = ${boardId}`);
+    const rows = await tx.execute<{ job_id: string }>(
+      sql`SELECT job_id FROM posting_detail_queue WHERE board_id = ${boardId}`,
+    );
+    await dropUnreadDetails(
+      tx,
+      rows.rows.map((r) => r.job_id),
+    );
     return null;
   }
   if (board.paused_until !== null) {

@@ -107,6 +107,13 @@ async function readOne(
   if (read.kind !== 'read')
     return { result: { jobId: item.jobId, kind: read.kind }, payDropped: false };
   const schema = read.form === undefined ? null : formSchemaOf({ formDetail: read.form });
+  // The answer carried a form and no schema came out of it: the stored form would be the one of
+  // an older listing, so this is not a read. It ends in `given_up`; the pay it stated is kept.
+  if (read.form !== undefined && schema === null)
+    return {
+      result: { jobId: item.jobId, kind: 'unreadable', columns: read.columns },
+      payDropped: read.payDropped,
+    };
   return {
     result: {
       jobId: item.jobId,
@@ -120,12 +127,22 @@ async function readOne(
   };
 }
 
-/** The results for the postings a stopped batch did not read. */
-function leftover(items: readonly DetailItem[], stop: Stop): DetailResult[] {
-  return items.map((item) => {
+/** After a call failed in transit, the postings not yet asked wait this long: less than the failed one. */
+const TRANSIT_PAUSE_MS = 30_000;
+
+/**
+ * The results for the postings a stopped batch did not read: the one that stopped it first. Only
+ * that one is counted as failed in transit; the others come back after a short pause, so a posting
+ * that fails every time never takes the rest of its board along.
+ */
+function leftover(items: readonly DetailItem[], stop: Stop, nowMs: number): DetailResult[] {
+  return items.map((item, i) => {
     const base = { jobId: item.jobId, kind: 'release' as const };
     if (stop.kind === 'deferred') return { ...base, retryAt: new Date(stop.err.retryAtMs) };
-    return stop.kind === 'transit' ? { ...base, failed: true } : base;
+    if (stop.kind !== 'transit') return base;
+    return i === 0
+      ? { ...base, failed: true }
+      : { ...base, retryAt: new Date(nowMs + TRANSIT_PAUSE_MS) };
   });
 }
 
@@ -196,7 +213,7 @@ async function readBatch(
       if (one.payDropped) payDropped += 1;
     } catch (err) {
       const stop = stopOf(err, batch, signal);
-      results.push(...leftover(batch.items.slice(i), stop));
+      results.push(...leftover(batch.items.slice(i), stop, o.now().getTime()));
       return { results, payDropped, stop };
     }
   }

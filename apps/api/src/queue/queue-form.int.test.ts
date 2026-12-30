@@ -175,5 +175,42 @@ describe.skipIf(DATABASE_URL === undefined)(
       await q('DELETE FROM posting_detail_queue WHERE job_id = $1', [readingJob]);
       expect((await call(u, 'POST', `/v1/queue/${reading}/accept`)).statusCode).toBe(200);
     });
+    it('a view never waits for a queue row that someone else holds', async () => {
+      const u = randomUUID();
+      await paidUser(u);
+      const p = await profile(u, 'Held', 10);
+      const m = await match(u, p, { fit: 95 });
+      const job = await one('SELECT job_id AS id FROM matches WHERE id = $1', [m]);
+      await q(
+        `INSERT INTO posting_detail_queue (job_id, board_id, crawl_lane, host_key, detail_ref,
+           listing_hash, reason, state, priority, queued_at, claim_at, lease_seq)
+         SELECT j.id, j.board_id, 'ats_feed', 'greenhouse', '{"v":1,"slug":"s","id":"1"}', 'h',
+                'new', 'waiting', 1, now(), now(), nextval('posting_detail_lease_seq')
+           FROM jobs j WHERE j.id = $1`,
+        [job],
+      );
+      // A detail commit (or another person's view) holds the row.
+      const holder = await tdb.pool.connect();
+      try {
+        await holder.query('BEGIN');
+        await holder.query('SELECT 1 FROM posting_detail_queue WHERE job_id = $1 FOR UPDATE', [
+          job,
+        ]);
+        const late = new Promise<'waited'>((resolve) => {
+          setTimeout(() => {
+            resolve('waited');
+          }, 3000).unref();
+        });
+        const got = await Promise.race([call(u, 'GET', `/v1/profiles/${p}/queue`), late]);
+        if (got === 'waited') throw new Error('the view waited for the held row');
+        expect(got.statusCode).toBe(200);
+        expect(got.json<{ items: { formState: string }[] }>().items).toMatchObject([
+          { formState: 'reading' },
+        ]);
+      } finally {
+        await holder.query('ROLLBACK');
+        holder.release();
+      }
+    });
   },
 );

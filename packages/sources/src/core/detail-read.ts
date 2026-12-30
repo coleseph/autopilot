@@ -1,7 +1,7 @@
 /**
  * Reads one queued posting detail (T-821 D6, D7): the fetch by ref, and the same per-posting care
  * the list step takes (T-822), so one bad detail costs that posting its pay or text and never the
- * batch. An answer that arrived but cannot be read is `unreadable`; a 404 is `gone`. Anything else
+ * batch. An answer that arrived but cannot be read is `unreadable`; a 404 or 410 is `gone`. Anything else
  * (the network, the host budget, an abort, a bot check or a robots refusal) is thrown to the
  * caller, which releases the batch: nothing is retried here, with other headers or otherwise.
  */

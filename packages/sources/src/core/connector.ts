@@ -129,7 +129,7 @@ export interface ConnectorDetail {
   readonly adds: readonly DetailAdds[];
   /** Pure: no I/O. */
   ref(posting: RawPosting, board: BoardRef): DetailRef;
-  /** `gone` on a 404: the posting closed between the list and the detail. */
+  /** `gone` on a 404 or 410: the posting closed between the list and the detail. */
   fetch(
     ref: DetailRef,
     client: DiscoveryClient,

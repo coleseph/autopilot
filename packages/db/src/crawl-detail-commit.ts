@@ -6,7 +6,7 @@ import { storedDescription, upsertHashes } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import type { DetailLease } from './crawl-detail-claim.js';
-import { DETAIL_GIVE_UP_AFTER } from './crawl-detail.js';
+import { DETAIL_GIVE_UP_AFTER, dropUnreadDetails } from './crawl-detail.js';
 import { clockAt } from './discovery.js';
 import { recordFormSchema } from './fill-session.js';
 import { int4OrNull } from './pay.js';
@@ -38,9 +38,12 @@ export type DetailResult =
         readonly schema: unknown;
       };
     }
-  /** The answer arrived but cannot be read (T-822's test). */
-  | { readonly jobId: string; readonly kind: 'unreadable' }
-  /** A 404: the posting closed between the list and the detail. */
+  /**
+   * The answer arrived but cannot be read (T-822's test), or its form cannot be converted. The
+   * columns it could still state (its pay) are written when the row is given up.
+   */
+  | { readonly jobId: string; readonly kind: 'unreadable'; readonly columns?: DetailColumns }
+  /** A 404 or 410: the posting closed between the list and the detail. */
   | { readonly jobId: string; readonly kind: 'gone' }
   /** Not read (the call failed in transit, the budget deferred, or the batch stopped early). */
   | {
@@ -72,12 +75,15 @@ interface JobRow extends Record<string, unknown> {
   pay_min: string | null;
   pay_max: string | null;
   comp_currency: string | null;
+  comp_source: string | null;
   content_hash: string | null;
   listing_hash: string | null;
   open: boolean;
 }
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex');
+const noPay = (p: NonNullable<DetailColumns['pay']>): boolean =>
+  p.min === undefined && p.max === undefined;
 const num = (v: string | null): number | undefined => (v === null ? undefined : Number(v));
 
 /**
@@ -87,11 +93,21 @@ const num = (v: string | null): number | undefined => (v === null ? undefined : 
  * is what a row reaching a final state needs (D6 step 7). UPDATE only.
  */
 async function settleJob(tx: Tx, job: JobRow, columns: DetailColumns): Promise<void> {
-  const pay = columns.pay ?? {
-    min: num(job.pay_min),
-    max: num(job.pay_max),
-    currency: job.comp_currency ?? undefined,
-  };
+  // Pay that enrichment read out of the text sits in the same columns. The posting did not state
+  // it, so it is no part of the content hash, and a detail without pay leaves it where it is.
+  const fromText = job.comp_source === 'text';
+  const stated = columns.pay !== undefined && !noPay(columns.pay) ? columns.pay : undefined;
+  const keepPay = fromText && stated === undefined;
+  const pay =
+    stated ??
+    (columns.pay !== undefined || fromText
+      ? {}
+      : { min: num(job.pay_min), max: num(job.pay_max), currency: job.comp_currency ?? undefined });
+  const payColumns = keepPay
+    ? sql``
+    : sql`pay_min = ${pay.min ?? null}, pay_max = ${pay.max ?? null},
+      comp_min = ${int4OrNull(pay.min)}, comp_max = ${int4OrNull(pay.max)},
+      comp_currency = ${pay.currency ?? null},`;
   const description =
     columns.text === undefined
       ? (job.description_text ?? undefined)
@@ -107,9 +123,7 @@ async function settleJob(tx: Tx, job: JobRow, columns: DetailColumns): Promise<v
   );
   await tx.execute(sql`
     UPDATE jobs SET
-      pay_min = ${pay.min ?? null}, pay_max = ${pay.max ?? null},
-      comp_min = ${int4OrNull(pay.min)}, comp_max = ${int4OrNull(pay.max)},
-      comp_currency = ${pay.currency ?? null},
+      ${payColumns}
       description_text = ${description ?? null},
       normalized_title = ${hashes.normalizedTitle},
       description_hash = ${hashes.descriptionHash},
@@ -148,7 +162,7 @@ async function lockBatch(tx: Tx, lease: DetailLease, ids: readonly string[]) {
       FROM company_boards WHERE id = ${lease.boardId} FOR SHARE`);
   const jobs = await tx.execute<JobRow>(sql`
     SELECT id, title, location, description_text, pay_min::text AS pay_min,
-           pay_max::text AS pay_max, comp_currency, content_hash, listing_hash,
+           pay_max::text AS pay_max, comp_currency, comp_source, content_hash, listing_hash,
            (closed_at IS NULL) AS open
       FROM jobs WHERE id = ANY(${uuidArray(ids)}) ORDER BY id FOR UPDATE`);
   const held = await tx.execute<HeldRow>(sql`
@@ -183,7 +197,7 @@ async function applyResult(
   if (result.kind === 'gone' || row.unreadable_count + 1 >= DETAIL_GIVE_UP_AFTER) {
     const state = result.kind === 'gone' ? 'gone' : 'given_up';
     await endRow(tx, row.job_id, state);
-    await settleJob(tx, job, {});
+    await settleJob(tx, job, result.kind === 'unreadable' ? (result.columns ?? {}) : {});
     if (state === 'gone') out.gone += 1;
     else out.gaveUp += 1;
     return false;
@@ -217,6 +231,7 @@ export async function commitDetailBatch(
   }
   const out: Counts = { ...EMPTY, superseded: ids.length - rowOf.size };
   const done: string[] = [];
+  const unread: string[] = [];
   for (const result of results) {
     const row = rowOf.get(result.jobId);
     if (row === undefined) continue;
@@ -226,16 +241,18 @@ export async function commitDetailBatch(
       continue;
     }
     const job = jobOf.get(result.jobId);
-    // The listing moved on, or the job closed, while the detail was read: write nothing.
+    // The listing moved on, or the job closed, while the detail was read: write nothing, and
+    // let the next listing queue the posting again.
     if (job === undefined || !job.open || job.listing_hash !== row.listing_hash) {
       out.superseded += 1;
-      done.push(row.job_id);
+      unread.push(row.job_id);
     } else if (await applyResult(tx, at, out, { result, row, job })) {
       done.push(row.job_id);
     }
   }
   if (done.length > 0)
     await tx.execute(sql`DELETE FROM posting_detail_queue WHERE job_id = ANY(${uuidArray(done)})`);
+  await dropUnreadDetails(tx, unread);
   return out;
 }
 

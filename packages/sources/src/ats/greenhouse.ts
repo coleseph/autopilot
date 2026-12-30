@@ -215,7 +215,7 @@ function detailPay(detail: z.infer<typeof Detail>): NonNullable<PostingDetail['p
   return defined({ min: compMin, max: compMax, currency: compCurrency });
 }
 
-/** One detail call; null on a 404. */
+/** One detail call; null on a 404 or a 410. */
 async function getDetail(
   ref: DetailRef,
   client: DiscoveryClient,
@@ -223,7 +223,7 @@ async function getDetail(
 ): Promise<{ detail: z.infer<typeof Detail>; raw: unknown } | null> {
   const url = `${HOST}/v1/boards/${assertSlug(ref.slug)}/jobs/${encodeURIComponent(ref.id)}?questions=true&pay_transparency=true`;
   const res = await client.fetch({ url, accept: 'application/json' }, signal);
-  if (res.status === 404) return null;
+  if (res.status === 404 || res.status === 410) return null;
   const raw = jsonBody(res, 'greenhouse detail');
   return { detail: Detail.parse(raw), raw };
 }

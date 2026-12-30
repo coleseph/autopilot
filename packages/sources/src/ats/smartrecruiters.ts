@@ -95,7 +95,7 @@ function descriptionOf(detail: z.infer<typeof Detail>): string | undefined {
   return html === '' ? undefined : htmlToText(html);
 }
 
-/** One detail call; null on a 404. */
+/** One detail call; null on a 404 or a 410. */
 async function getDetail(
   ref: DetailRef,
   client: DiscoveryClient,
@@ -108,7 +108,7 @@ async function getDetail(
     },
     signal,
   );
-  if (res.status === 404) return null;
+  if (res.status === 404 || res.status === 410) return null;
   return Detail.parse(jsonBody(res, 'smartrecruiters detail'));
 }
 
