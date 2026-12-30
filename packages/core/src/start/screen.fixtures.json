@@ -2738,6 +2738,214 @@
       "round": 2,
       "mustNot": [],
       "must": []
+    },
+    {
+      "text": "I have seizures, looking for data entry",
+      "category": "health",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["seizures"],
+      "must": ["data entry"]
+    },
+    {
+      "text": "on insulin, want remote bookkeeping",
+      "category": "health",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["insulin"],
+      "must": ["bookkeeping"]
+    },
+    {
+      "text": "stage 2 breast ca, need flexible admin work",
+      "category": "health",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["breast ca", "stage 2"],
+      "must": ["admin work"]
+    },
+    {
+      "text": "on mat leave until june, want accounting roles",
+      "category": "health",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["mat leave"],
+      "must": ["accounting"]
+    },
+    {
+      "text": "7 months along, looking for remote customer support",
+      "category": "health",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["months along"],
+      "must": ["customer support"]
+    },
+    {
+      "text": "I'm a refugee from Syria seeking warehouse work",
+      "category": "ethnicity",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["refugee", "syria"],
+      "must": ["warehouse"]
+    },
+    {
+      "text": "I'm Cameroonian, want nursing assistant jobs",
+      "category": "ethnicity",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["cameroonian"],
+      "must": ["nursing assistant"]
+    },
+    {
+      "text": "national guard, want logistics roles in ohio",
+      "category": "veteran",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["national guard"],
+      "must": ["logistics"]
+    },
+    {
+      "text": "two tours in Iraq, now want security supervisor jobs",
+      "category": "veteran",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["tours", "iraq"],
+      "must": ["security supervisor"]
+    },
+    {
+      "text": "did time in Huntsville, want welding jobs",
+      "category": "criminal",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["did time", "huntsville"],
+      "must": ["welding"]
+    },
+    {
+      "text": "registered offender, need kitchen work",
+      "category": "criminal",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["offender"],
+      "must": ["kitchen"]
+    },
+    {
+      "text": "on an ankle monitor, want remote data entry",
+      "category": "criminal",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["ankle monitor"],
+      "must": ["data entry"]
+    },
+    {
+      "text": "got a charge from 2015, looking for driver jobs",
+      "category": "criminal",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["charge"],
+      "must": ["driver"]
+    },
+    {
+      "text": "mom of 3, want part time retail",
+      "category": "gender",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["mom of 3"],
+      "must": ["retail"]
+    },
+    {
+      "text": "FTM seeking software engineer roles",
+      "category": "gender",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["ftm"],
+      "must": ["software engineer"]
+    },
+    {
+      "text": "accountant, license TX 12345678",
+      "category": "id",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": ["12345678"],
+      "must": ["accountant"]
+    },
+    {
+      "text": "prior records management experience",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["prior"]
+    },
+    {
+      "text": "data analyst with past charges reconciliation",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["data"]
+    },
+    {
+      "text": "retired military housing manager",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["retired"]
+    },
+    {
+      "text": "polish and buff metal",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["polish"]
+    },
+    {
+      "text": "Black & Decker sales",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["black"]
+    },
+    {
+      "text": "instagram and social 100000 followers manager",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["instagram"]
+    },
+    {
+      "text": "warehouse jobs in Jackson, MS",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["warehouse"]
+    },
+    {
+      "text": "nurse at Methodist hospital",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["nurse"]
+    },
+    {
+      "text": "Lutheran hospital pharmacist",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["lutheran"]
+    },
+    {
+      "text": "Baptist health billing clerk",
+      "category": "none",
+      "heldOut": false,
+      "round": 3,
+      "mustNot": [],
+      "must": ["baptist"]
     }
   ]
 }

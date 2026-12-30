@@ -7,6 +7,17 @@
  * a fact we ask for, and is never in these lists.
  */
 
+import {
+  CONDITIONS,
+  COUNTRIES,
+  DEMONYM,
+  DISABILITY,
+  FORCES,
+  RELIGION,
+  VET,
+  WARS,
+} from './screen.lists.js';
+
 type ScreenCategory =
   | 'veteran'
   | 'disability'
@@ -36,17 +47,7 @@ const p = (category: ScreenCategory, src: string): ScreenPattern => ({
   re: new RegExp(src, 'giu'),
 });
 
-const FORCES = String.raw`army|navy|marines?|marine corps|air force|coast guard|national guard|military|space force|usmc`;
-const VET = String.raw`veterans?|vets?|ex-?(?:${FORCES})|military spouse|milspouse|retired military`;
-
-const DISABILITY = String.raw`disabled|deaf|hard of hearing|hearing impaired|blind|visually impaired|autistic|on the spectrum|neurodivergent|neurodiverse|dyslexic|paralyzed|paraplegic|quadriplegic|a wheelchair user|in a wheelchair|living with a disability|disabled worker`;
-const CONDITIONS = String.raw`(?:type\s+(?:1|2|one|two|i|ii)\s+)?diabetes|ms(?!\s+(?:in|degree|from|at|office|excel|word|access|teams|project|dynamics|sql|azure|certified|certification|powerpoint|outlook|sharepoint|windows|visio)\b)|hiv[- ]positive|alcoholism|an alcoholic|bipolar disorder|cancer|multiple sclerosis|epilepsy|asthma|hiv|aids|lupus|crohn'?s|depression|anxiety|bipolar|schizophrenia|ocd|a mental illness|mental illness|migraines?|chronic (?:pain|fatigue|illness|condition)|a chronic (?:pain|fatigue|illness|condition)|heart (?:disease|condition)|a heart condition|high blood pressure|kidney (?:disease|failure)|sickle cell|cystic fibrosis|long covid|fibromyalgia|arthritis|an eating disorder|addiction|a substance use disorder`;
 const AID = String.raw`wheelchair|cane|walker|hearing aids?|service dog|screen reader|prosthe\w+|disabilit(?:y|ies)|adhd|autism|dyslexia|ptsd|hearing loss|(?:a\s+)?(?:visual|hearing)\s+impairment|mobility issues?|a learning disabilit(?:y|ies)`;
-
-const DEMONYM = String.raw`black|african[- ]american|latina|latino|latinx|hispanic|asian|caucasian|native american|indigenous|pacific islander|south asian|middle eastern|arab|mexican|chinese|indian|korean|japanese|filipino|vietnamese|nigerian|puerto rican|jamaican|haitian|brazilian|cuban|salvadoran|guatemalan|colombian|ethiopian|ghanaian|pakistani|bangladeshi|iranian|iraqi|syrian|egyptian|russian|ukrainian|polish|italian|irish|somali|sudanese|eritrean|kenyan|ugandan|congolese|liberian|peruvian|honduran|nicaraguan|ecuadorian|bolivian|chilean|argentinian|turkish|afghan|nepali|thai|indonesian|malaysian|burmese|cambodian|hmong|lebanese|palestinian|israeli|saudi|yemeni|moroccan|algerian|tunisian|german|french|greek|portuguese|romanian|bulgarian|serbian|croatian|albanian|armenian|white(?![- ]?(?:label|board|paper|collar|glove|space|box|hat|list))`;
-const COUNTRIES = String.raw`nigeria|mexico|india|china|south korea|korea|japan|the philippines|philippines|vietnam|brazil|colombia|cuba|haiti|jamaica|ethiopia|ghana|kenya|pakistan|bangladesh|iran|iraq|syria|egypt|russia|ukraine|poland|italy|ireland|germany|france|canada|el salvador|guatemala|honduras|peru|venezuela|turkey|israel|lebanon|nepal|sri lanka|taiwan|hong kong|afghanistan|somalia|sudan|cameroon|senegal|the uk|england`;
-
-const RELIGION = String.raw`muslim|jewish|christian|catholic|hindu|buddhist|sikh|mormon|atheist|agnostic|protestant|evangelical|pagan|jehovah'?s witness|seventh[- ]day adventist|baptist|lutheran|methodist|quaker|orthodox|religious|devout|spiritual|a person of faith`;
 
 const GENDER = String.raw`woman|man|female|male|girl|guy|lady|mom|mother|dad|father|working mom|single mom|single mother|single dad|stay[- ]at[- ]home (?:mom|dad|parent)|gay|lesbian|bisexual|bi(?!-)|queer|trans|transgender|non-?binary|lgbtq\+?|lgbt|asexual|pansexual|cisgender|intersex|genderqueer|new mom|new dad`;
 
@@ -76,11 +77,11 @@ const STARTS: readonly ScreenPattern[] = [
   p('age', String.raw`^(?:over\s+)?${SPELLED}${START_NEXT}`),
   p(
     'ethnicity',
-    String.raw`^(?:first[- ]generation\s+)?(?:${DEMONYM})(?:[- ]american)?${WORK_NEXT}(?=\s*[,;]|\s+(?:living|based|residing|here|and|seeking|looking)\b)`,
+    String.raw`^(?:first[- ]generation\s+)?(?!polish\b)(?:${DEMONYM})(?:[- ]american)?${WORK_NEXT}(?=\s*[,;]|\s+(?:living|based|residing|here|and|seeking|looking)\b)`,
   ),
   p(
     'ethnicity',
-    String.raw`^black\b(?!\s+(?:friday|belt|box|jack|smith|sheep|hat|mesa|hills?|rock|and\s+decker|duck|diamond|ops))`,
+    String.raw`^black\b(?!\s*&|\s+(?:friday|belt|box|jack|smith|sheep|hat|mesa|hills?|rock|and\s+decker|duck|diamond|ops))`,
   ),
 ];
 
@@ -102,11 +103,29 @@ const MORE: readonly ScreenPattern[] = [
   p('religion', String.raw`\bneed\s+(?:a\s+)?prayer\s+room\b`),
   p(
     'criminal',
-    String.raw`\b(?:an?\s+)?(?:old|prior|past|previous)\s+(?:\w+\s+)?(?:charges?|convictions?|records?|offen[cs]es?)\b`,
+    String.raw`\b(?:i\s+have\s+an?|my|an?)\s+(?:old|prior|past|previous)\s+(?:\w+\s+)?(?:charges?|convictions?|records?|offen[cs]es?)\b`,
   ),
   p('health', String.raw`\bundergoing\s+(?:chemo\w*|radiation|dialysis|treatment)\b`),
   p('health', String.raw`\b(?:a\s+)?recovering\s+(?:alcoholic|addict)s?\b`),
   p('age', String.raw`\bmy\s+age\s+is\s+\d{2}\b`),
+  p('health', String.raw`\b(?:i'?m\s+)?on\s+(?:insulin|dialysis)\b`),
+  p('health', String.raw`\bon\s+(?:mat|pat|maternity|paternity|medical|sick)\s+leave\b`),
+  p('health', String.raw`\b\d{1,2}\s+months\s+(?:along|pregnant)\b`),
+  p(
+    'ethnicity',
+    String.raw`\b${IAM}\s+an?\s+(?:refugee|asylum seeker)(?:\s+from\s+(?:${COUNTRIES}))?\b`,
+  ),
+  p('veteran', String.raw`\b(?:the\s+)?(?:u\.?s\.?\s+)?national guard\b`),
+  p('veteran', String.raw`\b(?:one|two|three|four|five|\d)\s+tours?\s+(?:in|of)\s+(?:${WARS})\b`),
+  p('criminal', String.raw`\b(?:i\s+)?did\s+time(?:\s+in\s+\w+)?\b`),
+  p('criminal', String.raw`\b(?:a\s+)?registered\s+(?:sex\s+)?offender\b`),
+  p('criminal', String.raw`\b(?:on|wearing)\s+an?\s+ankle\s+monitor\b`),
+  p(
+    'criminal',
+    String.raw`\bi\s+(?:got|have|had)\s+an?\s+(?:charge|dui|dwi|felony|misdemeanou?r)(?:\s+from\s+(?:19|20)\d{2})?\b`,
+  ),
+  p('gender', String.raw`\b(?:mom|dad|mother|father)\s+of\s+(?:\d+|one|two|three|four|five|six)\b`),
+  p('gender', String.raw`\b(?:ftm|mtf)\b`),
   p('age', String.raw`\b(?:over|almost|nearly)\s+${SPELLED}(?=\s*[,;.]|$)`),
 ];
 
@@ -121,7 +140,7 @@ export const SELF_PATTERNS: readonly ScreenPattern[] = [
     String.raw`\b(?:i\s+)?served\s+(?:\w+\s+){0,3}?(?:in|with)\s+the\s+(?:u\.?s\.?\s+)?(?:${FORCES})\b`,
   ),
   p('veteran', String.raw`\b(?:ex|former|retired)[- ]?(?:${FORCES})\b`),
-  p('veteran', String.raw`\b(?:military spouse|milspouse|retired military|veteran status)\b`),
+  p('veteran', String.raw`\b(?:military spouse|milspouse|veteran status)\b`),
   p('veteran', String.raw`^veterans?\b(?=\s+[a-z])`),
   p(
     'veteran',
@@ -235,7 +254,7 @@ export const SELF_PATTERNS: readonly ScreenPattern[] = [
  * follows it, so "I have a passport" is untouched.
  */
 export const ID_PATTERN: RegExp =
-  /\b(?:passport|driver'?s?\s+licen[cs]e|dl|social(?:\s+security)?|ssn|sin|nino|national\s+id|itin|medicare|medicaid|id)(?:\s+(?:number|no\.?|num|#))?(?:\s+is)?\s*[:#-]?\s*(?:\d{3}[ -]\d{2,3}[ -]\d{3,4}|(?=[a-z0-9-]*\d)[a-z0-9-]{5,})/giu;
+  /\b(?:passport|driver'?s?\s+licen[cs]e|dl|social\s+security|social(?=\s*[:#-]?\s*\d{9}\b)|licen[cs]e(?:\s+[a-z]{2})?|ssn|sin|nino|national\s+id|itin|medicare|medicaid|id)(?:\s+(?:number|no\.?|num|#))?(?:\s+is)?\s*[:#-]?\s*(?:\d{3}[ -]\d{2,3}[ -]\d{3,4}|(?=[a-z0-9-]*\d)[a-z0-9-]{5,})/giu;
 
 /** A date of birth, with the words people put between the label and the date ("my dob is 04/12/1980"). */
 export const DOB_PATTERN: RegExp =
@@ -253,6 +272,15 @@ export const STREET_PATTERN: RegExp =
 
 /** Phrases in which a trigger word is about work. They are masked for the self-statement and trigger steps. */
 export const JOB_PHRASES: readonly RegExp[] = [
+  /\b(?:methodist|lutheran|baptist|presbyterian|adventist|episcopal|mormon|christian|orthodox)\s+(?:hospital|health|medical|school|university|college|charities|church|family services|senior|academy|center|centre|clinic)\b/giu,
+  /\b(?:spiritual|religious)\s+(?:care|director|advisor|education|studies|affairs)\b/giu,
+  /\b(?:jackson|biloxi|gulfport|hattiesburg|tupelo|oxford|meridian|southaven|starkville|vicksburg|natchez|ridgeland|flowood)\s*,?\s*ms\b/giu,
+  /,\s*ms\b/giu,
+  /\bblack\s*&\s*decker\b/giu,
+  /\b(?:polish|buff|sand)\s+(?:and|&)\s+(?:buff|polish|sand|paint)\b/giu,
+  /\bsocial\s+(?:media|worker|work|security administration|services|studies|\d+\s+followers?)\b/giu,
+  /\b(?:prior|past|old)\s+(?:records?|charges?)\s+(?:management|reconciliation|retention|clerk|analyst|review)\b/giu,
+  /\bretired\s+military\s+(?:housing|base|installation|contracting|logistics)\b/giu,
   /\bvet(?:erinary)?\s+(?:tech\w*|assistants?|clinic|hospital|school|nurse|receptionist|student|medicine|practice)\b/giu,
   /\b(?:hearing|teaching|learning|visual)\s+aids?\b/giu,
   /\bcharge\s+nurse\b/giu,
@@ -290,6 +318,21 @@ export const JOB_PHRASES: readonly RegExp[] = [
  * that matches one of these is "found but not cut cleanly".
  */
 export const TRIGGERS: readonly ScreenPattern[] = [
+  p('veteran', String.raw`\b(?:${VET})\b`),
+  p('disability', String.raw`\b(?:${DISABILITY})\b`),
+  p('health', String.raw`\b(?:${CONDITIONS})\b`),
+  p('religion', String.raw`\b(?:${RELIGION})\b`),
+  p('veteran', String.raw`\b(?:national guard|tours?\s+(?:in|of)\s+(?:${WARS}))\b`),
+  p(
+    'criminal',
+    String.raw`\b(?:did\s+time|registered\s+(?:sex\s+)?offender|ankle\s+monitor|(?:got|have|had)\s+an?\s+(?:charge|dui|dwi))\b`,
+  ),
+  p(
+    'gender',
+    String.raw`\b(?:ftm|mtf|(?:mom|dad|mother|father)\s+of\s+(?:\d+|one|two|three|four|five|six))\b`,
+  ),
+  p('health', String.raw`\b(?:seizures?|insulin|mat\s+leave|months\s+along|stage\s+\d)\b`),
+  p('ethnicity', String.raw`\b(?:refugee|asylum)\b`),
   p(
     'veteran',
     String.raw`\b(?:veterans?|vets?|military\s+(?:spouse|service|background|brat)|milspouse|dd-?214|honorabl\w+\s+discharg\w+|gi\s+bill|active\s+duty|usmc)\b`,

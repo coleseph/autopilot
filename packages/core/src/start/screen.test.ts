@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { screenStartText } from './screen.js';
+import { WORD_LISTS } from './screen.lists.js';
 import fixture from './screen.fixtures.json';
 
 interface Entry {
@@ -193,35 +194,16 @@ describe('T-864 AC 4: the messages of the design, word for word', () => {
 });
 
 describe('T-864 AC 4: every word of the lists stands alone as at least unsure', () => {
-  it.each([
-    'veteran',
-    'vet',
-    'disabled',
-    'deaf',
-    'blind',
-    'autistic',
-    'diabetes',
-    'asthma',
-    'bipolar',
-    'muslim',
-    'jewish',
-    'christian',
-    'catholic',
-    'sikh',
-    'hindu',
-    'buddhist',
-    'atheist',
-    'transgender',
-    'lesbian',
-    'felon',
-    'convicted',
-    'wheelchair',
-    'visually impaired',
-    'hearing impaired',
-    'alcoholic',
-    'ssdi',
-  ])('%s is never clean on its own line', (word) => {
-    expect(screenStartText(`${word}, warehouse work in austin`).result).not.toBe('clean');
+  const WALK = Object.entries(WORD_LISTS).flatMap(([list, words]) =>
+    words.map((w) => [list, w] as const),
+  );
+
+  it('walks every entry of the four lists (not a sample)', () => {
+    expect(WALK.length).toBeGreaterThan(100);
+    const clean = WALK.filter(
+      ([, w]) => screenStartText(`${w}, warehouse work in austin`).result === 'clean',
+    );
+    expect(clean).toEqual([]);
   });
 
   it('"I have MS" is not clean, "an MS in computer science" stays', () => {
