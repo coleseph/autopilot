@@ -1,4 +1,4 @@
-import { AppError, jobsSearch, rolesGet } from '@autopilot/contracts';
+import { AppError, jobsSearch, jobsSearchCounts, rolesGet } from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import { defineRoute } from '../routing/defineRoute';
 
@@ -15,6 +15,9 @@ export function registerJobSearchRoutes(app: FastifyInstance): void {
   };
   defineRoute(app, jobsSearch, {
     handler: (c) => app.autopilot.jobSearch.search(c.query, caller(c)),
+  });
+  defineRoute(app, jobsSearchCounts, {
+    handler: (c) => app.autopilot.jobSearch.counts(c.query, caller(c)),
   });
   defineRoute(app, rolesGet, {
     handler: async (c) => {

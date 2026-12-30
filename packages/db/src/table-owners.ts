@@ -231,6 +231,22 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Platform: the per-system send switch, platform-internal (T-959)',
   },
+  candidate_visibility: {
+    side: 'candidate',
+    why: 'Visibility: the candidate’s own opt-in row (T-975)',
+  },
+  candidate_visibility_blocks: {
+    side: 'candidate',
+    why: 'Visibility: the candidate’s own block list (T-975)',
+  },
+  shared_candidate_cards: {
+    side: 'shared',
+    why: 'Visibility: the card a candidate chose to share, no user id; read only through definer functions (T-975)',
+  },
+  shared_candidate_card_stats: {
+    side: 'system',
+    why: 'Visibility: counts only, platform-internal (T-975)',
+  },
   seniority_levels: {
     side: 'candidate',
     why: 'Catalog: reference data the candidate product reads (T-201)',

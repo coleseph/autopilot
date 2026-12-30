@@ -29,6 +29,8 @@ export interface ResolveInput {
   readonly save?: boolean;
   /** T-956: with `save`, a long answer to a plain question is used at every employer. */
   readonly reuseEverywhere?: boolean;
+  /** T-956 `confirm_mapping`: the offered intent the person says the question asks. */
+  readonly intentKey?: string;
 }
 
 export function resolveNeedsYou(
@@ -49,6 +51,9 @@ export function resolveNeedsYou(
               ...(input.save === undefined ? {} : { save: input.save }),
               ...(input.save === true && input.reuseEverywhere === true
                 ? { reuseEverywhere: true }
+                : {}),
+              ...(input.action === 'confirm_mapping' && input.intentKey !== undefined
+                ? { intentKey: input.intentKey }
                 : {}),
             },
           },

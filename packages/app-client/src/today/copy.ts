@@ -61,6 +61,12 @@ export const TODAY_COPY = {
     reachEverywhere: 'For every employer',
     fieldFallback: 'A question on the form',
   },
+  /** T-956 ask once: the person says what a question asks; we never pick for them. */
+  mapping: {
+    legend: 'Or tell us what this question is asking',
+    help: 'We then use your saved answer to that question, here and on later forms. We never guess these.',
+    submit: 'This is what it asks',
+  },
   done: 'I have done it',
   withdraw: 'Withdraw this application',
   sensitive: {

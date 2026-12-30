@@ -14,6 +14,7 @@ import {
   Textarea,
   VisuallyHidden,
 } from '@autopilot/ui';
+import { TODAY_COPY } from '@autopilot/app-client/today';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -125,6 +126,28 @@ function FieldItem({ item }: { item: NeedsYouItem }) {
   );
 }
 
+/** T-956 ask once: the person says which offered question this one is; nothing is preselected. */
+function MappingForm({ item }: { item: NeedsYouItem }) {
+  const choices = item.mappingChoices ?? [];
+  if (choices.length === 0) return null;
+  const c = TODAY_COPY.mapping;
+  return (
+    <ActionForm action={resolveNeedsYouAction} submitLabel={c.submit} variant="secondary">
+      <input type="hidden" name="itemId" value={item.id} />
+      <input type="hidden" name="action" value="confirm_mapping" />
+      <fieldset>
+        <legend>{c.legend}</legend>
+        <p>{c.help}</p>
+        {choices.map((choice) => (
+          <label key={choice.intentKey}>
+            <input type="radio" name="intentKey" value={choice.intentKey} required /> {choice.label}
+          </label>
+        ))}
+      </fieldset>
+    </ActionForm>
+  );
+}
+
 /** Self-ID (S3) questions are never typed here: they are set, encrypted, on the self-ID screen. */
 function SensitiveItem({ item }: { item: NeedsYouItem }) {
   return (
@@ -153,7 +176,10 @@ function Item({ item }: { item: NeedsYouItem }) {
         {item.sensitive ? (
           <SensitiveItem item={item} />
         ) : item.kind === 'field' ? (
-          <FieldItem item={item} />
+          <>
+            <FieldItem item={item} />
+            <MappingForm item={item} />
+          </>
         ) : (
           <ActionForm action={resolveNeedsYouAction} submitLabel="I have done it">
             <input type="hidden" name="itemId" value={item.id} />

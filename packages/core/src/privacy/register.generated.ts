@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'de26c0ebc9a5505cb600f72e9dabed1dfc8203429381db30c2d4212507170250';
+export const REGISTER_HASH = 'e2f12d2de50384ca1e69e636c7dbf375833f3005cd233595242c81aff8458ad2';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -8742,9 +8742,9 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
-    name: 'guest_starts',
-    owner: 'system',
-    retention: '24 hours after the last action',
+    name: 'candidate_visibility',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
     columns: [
       {
         name: 'id',
@@ -8752,37 +8752,188 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
-        name: 'enc_state',
-        cls: 'S2',
-        flags: 'E',
-      },
-      {
-        name: 'notice_version',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'resume_notice_version',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'file_id',
+        name: 'user_id',
         cls: 'S1',
-        flags: 'P',
+        flags: '',
       },
       {
-        name: 'last_seen_at',
-        cls: 'S0',
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'chosen_facts',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'opted_in_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'withdrawn_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'card_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'reminders_sent',
+        cls: 'S1',
         flags: '',
       },
       {
         name: 'created_at',
-        cls: 'S0',
+        cls: 'S1',
         flags: '',
       },
       {
         name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'candidate_visibility_blocks',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'company_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'source',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'shared_candidate_cards',
+    owner: 'system',
+    retention: 'until withdrawal or expiry (60 days), then deleted',
+    columns: [
+      {
+        name: 'card_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'role_family_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'level_band',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'skill_keys',
+        cls: 'S1',
+        flags: 'F',
+      },
+      {
+        name: 'region_code',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'work_modes',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'relocation_ok',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'active_this_month',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'visible',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'blocked_company_ids',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'blocked_domains',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'built_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'shared_candidate_card_stats',
+    owner: 'system',
+    retention: 'overwritten every 15 minutes',
+    columns: [
+      {
+        name: 'role_family_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'level_band',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'region_code',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'card_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'refreshed_at',
         cls: 'S0',
         flags: '',
       },

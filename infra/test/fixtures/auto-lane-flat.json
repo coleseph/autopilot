@@ -6437,7 +6437,7 @@
     "CredentialsKeyOtherCaller/Filter/Resource": "AWS::Logs::MetricFilter d40b328e259e4185",
     "Custom::S3AutoDeleteObjectsCustomResourceProvider/Handler": "AWS::Lambda::Function b49916d920aece1d",
     "Custom::VpcRestrictDefaultSGCustomResourceProvider/Handler": "AWS::Lambda::Function 5a1ea480cc44eb15",
-    "Database/Params/Resource": "AWS::RDS::DBParameterGroup 796cce4feda3c077",
+    "Database/Params/Resource": "AWS::RDS::DBParameterGroup cb3fa5d9c14948a9",
     "Database/Postgres/LogRetentionpostgresql/Resource": "Custom::LogRetention 234fcb8c81010076",
     "Database/Postgres/LogRetentionupgrade/Resource": "Custom::LogRetention cbd83985a1242fc9",
     "Database/Postgres/Resource": "AWS::RDS::DBInstance ba019e5e902ebf75",
