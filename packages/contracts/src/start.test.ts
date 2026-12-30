@@ -19,8 +19,9 @@ describe('T-864 AC 1: the start facts hold no S3 field', () => {
     // @ts-expect-error S3 is not an accepted class
     const bad: Record<keyof Facts, 'S1' | 'S2'> = { ...START_FACT_CLASS, level: 'S3' };
     expect(bad.level).toBe('S3'); // only the type refuses it
-    const missing = { ...START_FACT_CLASS } as Partial<typeof START_FACT_CLASS>;
-    delete missing.clearance;
+    const missing = Object.fromEntries(
+      Object.entries(START_FACT_CLASS).filter(([k]) => k !== 'clearance'),
+    ) as Partial<typeof START_FACT_CLASS>;
     // @ts-expect-error a fact without a class does not compile
     const check: Record<keyof Facts, 'S1' | 'S2'> = missing;
     expect(check).toBeDefined();
