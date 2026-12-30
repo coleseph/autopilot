@@ -15,8 +15,14 @@ export const MODULES: Readonly<Record<string, MutationModule>> = {
     mutate: ['packages/core/src/policy/**/*.ts'],
     tests: ['packages/core/src/policy/**/*.test.ts'],
   },
+  // Provenance, split in two so each PR job stays well under its 10-minute budget. A new file in the
+  // directory falls into provenance-checks.
   provenance: {
-    mutate: ['packages/core/src/provenance/**/*.ts'],
+    mutate: ['packages/core/src/provenance/claims.ts'],
+    tests: ['packages/core/src/provenance/**/*.test.ts'],
+  },
+  'provenance-checks': {
+    mutate: ['packages/core/src/provenance/**/*.ts', '!packages/core/src/provenance/claims.ts'],
     tests: ['packages/core/src/provenance/**/*.test.ts'],
   },
   'submit-guard': {
