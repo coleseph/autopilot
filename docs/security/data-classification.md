@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-143 tables, 1555 columns: 5 S3, 86 S2, 826 S1, 638 S0.
+143 tables, 1552 columns: 5 S3, 86 S2, 823 S1, 638 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -2890,10 +2890,7 @@ T-894 D3: kept apart from company_page_requests, whose rows go 30 days after the
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
-| `id` | S1 |  | uuid v7 |
 | `user_id` | S1 |  | RLS key |
-| `user_id` | S1 |  |  |
-| `board_id` | S1 |  | the board the person added; their jobs show only to people with a row while the board is not confirmed |
+| `board_id` | S1 |  | the board the person added; its jobs show only to people with a row while the board is not confirmed |
 | `created_at` | S1 |  |  |
-| `updated_at` | S1 |  |  |
 
