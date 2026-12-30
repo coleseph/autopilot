@@ -255,6 +255,37 @@ describe.skipIf(DATABASE_URL === undefined)('T-826 a refresh writes only what ch
     expect(await seen('acme-2')).toEqual({ own: '0', board: null, missing: 0, open: true });
   });
 
+  it('T-826: a posting another board owns is marked each time a board lists it', async () => {
+    await board('acme');
+    const shared = { externalId: 'shared', canonicalUrl: 'https://boards.example/shared' };
+    const list = () => refresh((b) => [record(b, 1, shared)]);
+    await list();
+    // The board that stored the posting is not read any more; a second one lists the same posting.
+    const first = await q<{ id: string }>(
+      "UPDATE company_boards SET slug = 'old', retired_at = now() RETURNING id",
+    );
+    await board('acme');
+    await passed(48);
+    await list();
+    expect(await seen('shared')).toMatchObject({ own: '0', board: '48', open: true });
+    expect(await q('SELECT board_id AS id FROM jobs')).toEqual(first);
+  });
+
+  it('T-826: a held mass close leaves no job seen that the listing did not name', async () => {
+    await board('acme');
+    const list = (ids: readonly number[]) => refresh((b) => ids.map((n) => record(b, n)));
+    const twenty = n500.slice(0, 20);
+    await list(twenty);
+    await passed(48);
+    await list(twenty);
+    await list([1, 2, 3, 4, 5, 20]); // fourteen go missing
+    await passed(7);
+    await list([1, 2, 3, 4]); // closing fourteen of twenty is held; 5 and 20 are absent once
+    expect(await seen('acme-1')).toEqual({ own: '0', board: null, missing: 0, open: true });
+    expect(await seen('acme-5')).toEqual({ own: '7', board: null, missing: 0, open: true });
+    expect(await seen('acme-6')).toEqual({ own: '7', board: null, missing: 1, open: true });
+  });
+
   it('T-826: people are shown the time the posting was last on the site', async () => {
     await board('acme');
     await refresh((b) => [record(b, 1)]);

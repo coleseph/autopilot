@@ -386,7 +386,8 @@ export async function loadListingHashes(tx: Tx, boardId: string): Promise<Map<st
 /**
  * T-714 §4, T-826: postings that were listed again with an unchanged list entry. On a complete
  * listing the board's own mark says they were seen (last-seen.ts), so only a job that had been
- * closed or was counting absences is written: it is open again, as the full upsert would make it.
+ * closed or was counting absences, or that another board owns, is written: it is open again, as the
+ * full upsert would make it.
  * With `touch` (a listing cut short) every one is marked on its own. Only rows whose stored listing
  * hash still matches are touched, so a concurrent change is never hidden. Returns the rows written.
  */
@@ -394,6 +395,8 @@ export async function markPostingsSeen(
   tx: Tx,
   input: {
     readonly sourceId: string;
+    /** The board that was listed. */
+    readonly boardId: string;
     readonly seen: readonly SeenPosting[];
     readonly touch?: boolean | undefined;
   },
@@ -407,7 +410,8 @@ export async function markPostingsSeen(
                 ${textArray(input.seen.map((p) => p.listingHash))}) AS s(external_id, listing_hash)
     WHERE j.source_id = ${input.sourceId} AND j.external_id = s.external_id
       AND j.listing_hash = s.listing_hash
-      AND (${input.touch === true} OR j.closed_at IS NOT NULL OR j.missing_count > 0)`);
+      AND (${input.touch === true} OR j.closed_at IS NOT NULL OR j.missing_count > 0
+           OR j.board_id IS DISTINCT FROM ${input.boardId}::uuid)`);
   return r.rowCount ?? 0;
 }
 
@@ -504,7 +508,7 @@ export async function upsertDiscoveredJobs(
                posted_at timestamptz, terms_flags jsonb, normalized_title text,
                description_hash text, content_hash text, listing_hash text)
         LEFT JOIN jobs j ON j.source_id = ${input.sourceId}::uuid AND j.external_id = r.external_id
-       WHERE j.id IS NULL OR ${input.touch === true} OR ${needsWrite(input.detailAdds === undefined)}
+       WHERE j.id IS NULL OR ${input.touch === true} OR ${needsWrite(input.boardId, input.detailAdds === undefined)}
       ON CONFLICT (source_id, external_id) DO UPDATE SET
         canonical_url = EXCLUDED.canonical_url, title = EXCLUDED.title,
         location = EXCLUDED.location, remote_type = ${keptRemoteType(input.detailAdds)},

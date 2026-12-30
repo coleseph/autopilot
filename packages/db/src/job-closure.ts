@@ -17,7 +17,7 @@
 import { sql } from 'drizzle-orm';
 import { holdMissingDetails } from './crawl-detail.js';
 import { jsonRows } from './json-rows.js';
-import { markBoardListed } from './last-seen.js';
+import { clearBoardListed, markBoardListed } from './last-seen.js';
 import { textArray, uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
@@ -78,6 +78,11 @@ export async function reconcileBoardListing(
     if (!confirmed.rows[0]?.ok) {
       await tx.execute(sql`UPDATE company_boards
         SET listing_held_at = COALESCE(listing_held_at, now()) WHERE id = ${boardId}`);
+      await markHeldListing(
+        tx,
+        boardId,
+        rows.filter((r) => r.listed).map((r) => r.id),
+      );
       return { closedJobIds: [], markedMissing: 0, held: true, massCloseConfirmed: false };
     }
     massCloseConfirmed = true;
@@ -91,6 +96,16 @@ export async function reconcileBoardListing(
   await holdMissingDetails(tx, { missingJobIds: marked, closedJobIds: closed });
   await markBoardListed(tx, boardId);
   return { closedJobIds: closed, markedMissing: marked.length, held: false, massCloseConfirmed };
+}
+
+/**
+ * T-826: a held listing starts no absence, so the board's mark must not speak for the jobs it left
+ * out: the mark goes back to the jobs, and the ones this listing named are marked on their own.
+ */
+async function markHeldListing(tx: Tx, boardId: string, named: readonly string[]): Promise<void> {
+  await clearBoardListed(tx, boardId);
+  if (named.length === 0) return;
+  await tx.execute(sql`UPDATE jobs SET last_seen_at = now() WHERE id = ANY(${uuidArray(named)})`);
 }
 
 async function closeMissing(tx: Tx, ids: readonly string[]): Promise<string[]> {
@@ -129,6 +144,8 @@ export async function markListedPresent(
   tx: Tx,
   input: {
     readonly sourceId: string;
+    /** The board that was listed. */
+    readonly boardId: string;
     readonly externalIds: readonly string[];
     /** The listing was cut short, so the board has no mark and each job keeps its own (T-826). */
     readonly touch?: boolean | undefined;
@@ -139,7 +156,8 @@ export async function markListedPresent(
     UPDATE jobs SET last_seen_at = now(), missing_count = 0, first_missing_at = NULL
     WHERE source_id = ${input.sourceId} AND closed_at IS NULL
       AND external_id = ANY(${textArray(input.externalIds)})
-      AND (${input.touch === true} OR missing_count > 0)`);
+      AND (${input.touch === true} OR missing_count > 0
+           OR board_id IS DISTINCT FROM ${input.boardId}::uuid)`);
   return r.rowCount ?? 0;
 }
 

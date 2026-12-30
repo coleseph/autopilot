@@ -183,6 +183,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 board leases (real Postgres)'
     await lost((tx) =>
       markPostingsSeen(tx, {
         sourceId,
+        boardId,
         seen: [{ externalId: 'job-1', listingHash: 'x' }],
       }),
     );

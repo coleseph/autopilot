@@ -389,7 +389,7 @@ export async function writeListing(
   // T-714 §4: postings listed again with the same list entry are only marked seen, in the
   // same transaction, so the closure check below sees the whole listing.
   for (const [key, seen] of seenBySource) {
-    await markPostingsSeen(tx, { sourceId: sourceId(key), seen, touch });
+    await markPostingsSeen(tx, { sourceId: sourceId(key), boardId, seen, touch });
   }
   // T-821: the details this listing wants are queued here, inside the fenced commit.
   await queueListedDetails(tx, { boardId, sourceId, write });

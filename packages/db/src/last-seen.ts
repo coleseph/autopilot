@@ -25,7 +25,7 @@ export async function markBoardListed(tx: Tx, boardId: string): Promise<void> {
 }
 
 /**
- * After a listing that was cut short or empty, the board can no longer speak for its postings: its
+ * After a listing that was cut short, empty or held (a mass close), the board can no longer speak for its postings: its
  * mark is written onto the open jobs it stood for, once, and cleared. Until the next complete
  * listing each posting is marked on its own again.
  */

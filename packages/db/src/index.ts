@@ -285,7 +285,12 @@ export {
   type PostingFormState,
 } from './crawl-detail.js';
 export * from './crawl-detail-claim.js';
-export * from './crawl-detail-commit.js';
+export {
+  commitDetailBatch,
+  type DetailColumns,
+  type DetailCommitSummary,
+  type DetailResult,
+} from './crawl-detail-commit.js';
 export { refuseDetailBatch, type DetailRefusal } from './crawl-detail-pause.js';
 export {
   DETAIL_PROMOTE_WINDOW,

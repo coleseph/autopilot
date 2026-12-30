@@ -7,9 +7,11 @@ type DetailAdds = readonly ('pay' | 'text' | 'form')[];
  * T-826: whether a listed posting (`r`) differs from the job stored for it (`j`). The list entry's
  * hash covers everything the site said; the other columns are compared because our own reading of
  * the same entry can change with a release. Columns the rules step rewrites (pay, work type) are
- * left out: they would differ on every refresh. An entry without a hash cannot be compared.
+ * left out: they would differ on every refresh. An entry without a hash cannot be compared. A job
+ * that another board owns is written each time: this board's mark does not speak for it.
  */
-export const needsWrite = (whole: boolean): SQL => sql`(
+export const needsWrite = (boardId: string, whole: boolean): SQL => sql`(
+  j.board_id IS DISTINCT FROM ${boardId}::uuid OR
   j.closed_at IS NOT NULL OR j.missing_count > 0 OR r.listing_hash IS NULL
   OR (j.listing_hash, j.canonical_url, j.terms_flags)
      IS DISTINCT FROM (r.listing_hash, r.canonical_url, r.terms_flags)
