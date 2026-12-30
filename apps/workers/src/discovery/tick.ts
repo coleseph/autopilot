@@ -45,7 +45,7 @@ import {
   type UnchangedPosting,
 } from '@autopilot/sources';
 import { createHash, randomUUID } from 'node:crypto';
-import { writeQuarantine } from './quarantine.js';
+import { listingPart, writeQuarantine } from './quarantine.js';
 
 import { currentOrigin, NoActiveSpanError, withSystemTrace } from '@autopilot/observability';
 
@@ -427,8 +427,7 @@ export function dbJobSink(data: DataAccess, sourceIds: ReadonlyMap<string, strin
         writeListing(tx, board.id, sourceIds, {
           jobs,
           unchanged,
-          complete: listing?.complete ?? true,
-          ...(listing?.quarantined === undefined ? {} : { quarantined: listing.quarantined }),
+          ...listingPart(listing),
         }),
       ),
   };

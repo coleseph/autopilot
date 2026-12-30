@@ -5,7 +5,7 @@
  * that a complete listing no longer names, loses its row.
  */
 import { recordQuarantine, type Tx } from '@autopilot/db';
-import type { QuarantinedPosting, RefreshWrite } from '@autopilot/sources';
+import type { JobSink, QuarantinedPosting, RefreshWrite } from '@autopilot/sources';
 
 export async function writeQuarantine(
   tx: Tx,
@@ -36,4 +36,14 @@ export async function writeQuarantine(
       complete: write.complete,
     });
   }
+}
+
+/** What the sink was told about the listing, as the write takes it: complete unless said otherwise. */
+export function listingPart(
+  listing: Parameters<JobSink['upsert']>[3],
+): Pick<RefreshWrite, 'complete' | 'quarantined'> {
+  return {
+    complete: listing?.complete ?? true,
+    ...(listing?.quarantined === undefined ? {} : { quarantined: listing.quarantined }),
+  };
 }
