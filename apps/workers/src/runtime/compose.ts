@@ -65,6 +65,7 @@ import {
 import { runClosedJobSweep } from '../discovery/index.js';
 import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
+import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
@@ -157,6 +158,8 @@ export interface WorkerWiring {
   readonly closedJobSweep?: boolean;
   /** T-728: seeds the Question Intent Library (general role). */
   readonly intentSeed?: boolean;
+  /** T-989: loads the curated job title list (general role). */
+  readonly titleSeed?: Parameters<typeof runTitleSeed>[0];
   /** T-953: the weekly terms watcher (general role). The fetcher reaches the register's terms hosts only. */
   readonly termsWatch?: {
     readonly fetcher: Fetcher;
@@ -396,6 +399,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           },
         }
       : {}),
+    ...titleSeedJob(w),
     ...termsWatchJob(w),
     ...(filesSweep
       ? {
@@ -425,6 +429,18 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           },
         }
       : {}),
+  };
+}
+
+function titleSeedJob(w: WorkerWiring): ScheduledJobs {
+  const { titleSeed } = w;
+  if (titleSeed === undefined) return {};
+  return {
+    'titles.seed_catalog': {
+      run: async () => {
+        await runTitleSeed(titleSeed);
+      },
+    },
   };
 }
 
