@@ -129,6 +129,7 @@ export {
   type Tx,
   withEmployerTx,
   withVerifierTx,
+  withGuestTx,
   NotOrgMemberError,
   type EmployerScope,
   employerSignIn,
@@ -348,6 +349,7 @@ export * from './question-answers.js';
 export * from './send-facts.js';
 export * from './audio-sweep.js';
 export * from './files-sweep.js';
+export * from './guest-starts.js';
 export * from './system-checks.js';
 export * from './practice.js';
 export * from './cogs.js';

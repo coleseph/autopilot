@@ -727,6 +727,14 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'keep', reason: 'kept with the organisation, removed by hand', manual: true },
   },
   {
+    table: 'guest_starts',
+    register: '24 hours after the last action',
+    rule: {
+      kind: 'on_event',
+      event: 'privacy.guest_sweep every 15 minutes; also "Clear everything", sign-up and a restore',
+    },
+  },
+  {
     table: 'employer_domain_claims',
     register: 'until the organisation is removed',
     rule: { kind: 'keep', reason: 'removed with the organisation, by hand', manual: true },

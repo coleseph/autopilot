@@ -100,6 +100,7 @@ describe('worker composition (T-701 AC 2)', () => {
       'privacy.breakglass_review',
       'privacy.deletion_scheduler',
       'privacy.files_sweep',
+      'privacy.guest_sweep',
       'privacy.retention_purge',
     ]);
     expect(gmail.jobs).toEqual(['inbox.gmail_poll']);

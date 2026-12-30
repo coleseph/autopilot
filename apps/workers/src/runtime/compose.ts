@@ -89,6 +89,8 @@ import {
 } from '../resume/index.js';
 import type { WorkflowDefinition } from '../workflows/define.js';
 import { runFilesSweep } from '../files/sweep.js';
+import { runGuestSweep } from '../privacy/guest-sweep.js';
+import type { GuestFiles } from '../privacy/object-eraser.js';
 import type { QuarantineStore } from '../files/quarantine-store.js';
 import type { ScheduledJobs } from '../workflows/scheduled.js';
 import {
@@ -186,6 +188,8 @@ export interface WorkerWiring {
    * version of their quarantine object. Deletes user data, so only the privacy service sets it.
    */
   readonly filesSweep?: { readonly store: QuarantineStore };
+  /** T-863: the files of visitors without an account; with it the guest sweep runs. */
+  readonly guestFiles?: GuestFiles;
   /** Turns on the hourly break-glass review (T-512, CO-15). Only the privacy service may set it. */
   readonly breakglassReview?: {
     readonly broker: ReviewBroker;
@@ -349,6 +353,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
   const audio = w.practiceAudio;
   const breakglass = w.breakglassReview;
   const filesSweep = w.filesSweep;
+  const guestFiles = w.guestFiles;
   return {
     ...(deletion
       ? {
@@ -413,6 +418,15 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'privacy.files_sweep': {
             run: async () => {
               await runFilesSweep({ data: w.data, store: filesSweep.store });
+            },
+          },
+        }
+      : {}),
+    ...(guestFiles
+      ? {
+          'privacy.guest_sweep': {
+            run: async () => {
+              await runGuestSweep({ data: w.data, files: guestFiles });
             },
           },
         }

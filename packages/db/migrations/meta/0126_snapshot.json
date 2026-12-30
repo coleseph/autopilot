@@ -1,5 +1,5 @@
 {
-  "id": "e2d776e3-7404-410a-bc11-25e58f9638ce",
+  "id": "0f08d90c-3b60-4420-8b07-f5c1ce9857a3",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -20437,6 +20437,99 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.guest_starts": {
+      "name": "guest_starts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "enc_state": {
+          "name": "enc_state",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "notice_version": {
+          "name": "notice_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "resume_notice_version": {
+          "name": "resume_notice_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "guest_starts_idle_idx": {
+          "name": "guest_starts_idle_idx",
+          "columns": [
+            {
+              "expression": "last_seen_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "guest_starts_state_ck": {
+          "name": "guest_starts_state_ck",
+          "value": "octet_length(\"guest_starts\".\"enc_state\") between 34 and 16384"
+        },
+        "guest_starts_notice_ck": {
+          "name": "guest_starts_notice_ck",
+          "value": "\"guest_starts\".\"notice_version\" >= 1 and (\"guest_starts\".\"resume_notice_version\" is null or \"guest_starts\".\"resume_notice_version\" >= 1)"
+        },
+        "guest_starts_file_ck": {
+          "name": "guest_starts_file_ck",
+          "value": "\"guest_starts\".\"file_id\" is null or \"guest_starts\".\"resume_notice_version\" is not null"
+        }
+      },
       "isRLSEnabled": false
     }
   },

@@ -72,6 +72,7 @@ const full: WorkerWiring = {
     },
     organizations: { send: () => Promise.resolve({}) } as never,
   },
+  guestFiles: { erase: () => Promise.resolve(0), eraseAll: () => Promise.resolve(0) },
   filesSweep: { store: { deleteAllVersions: () => Promise.resolve() } },
   breakglassReview: {
     broker: { dueReviews: () => Promise.resolve([]), markReviewed: () => Promise.resolve() },
@@ -105,6 +106,7 @@ const WIRED_JOBS = [
   'privacy.breakglass_review',
   'privacy.deletion_scheduler',
   'privacy.files_sweep',
+  'privacy.guest_sweep',
   'privacy.retention_purge',
 ];
 const GMAIL_JOBS = ['inbox.gmail_poll'];
