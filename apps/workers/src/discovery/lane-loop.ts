@@ -20,11 +20,17 @@ import {
 } from '@autopilot/db';
 import { currentOrigin, withSystemTrace } from '@autopilot/observability';
 import {
+  budgetFor,
+  claimFairly,
   CRAWL_LANES,
   HostBudgetUnavailable,
+  hostKeyOf,
+  hostShare,
+  HostTurns,
   settleBoard,
   SHAPE_CHANGED,
   type BoardOutcome,
+  type BoardRef,
   type ConnectorRegistry,
   type CrawlLane,
   type DiscoveryRuntime,
@@ -169,8 +175,9 @@ export async function runLanes(opts: LaneRunOptions): Promise<void> {
       ...(opts.onPauseEvent === undefined ? {} : { onPauseEvent: opts.onPauseEvent }),
     });
     const runtime = opts.runtimeFor(lane);
+    const turns = fairTurns(cfg, store);
     for (let i = 0; i < cfg.slots; i += 1)
-      loops.push(slotLoop({ lane, cfg, store, runtime, idle, clock, opts }));
+      loops.push(slotLoop({ lane, cfg, store, runtime, idle, clock, opts, turns }));
   }
   if ((opts.gaugeEveryMs ?? 60_000) > 0) loops.push(gaugeLoop(opts, clock));
   if ((opts.companyPagesEveryMs ?? 60_000) > 0) loops.push(companyPagesLoop(opts, clock));
@@ -189,6 +196,33 @@ interface Slot {
   readonly idle: (lane: CrawlLane) => Promise<void>;
   readonly clock: LaneClock;
   readonly opts: LaneRunOptions;
+  readonly turns: FairTurns;
+}
+
+/** T-823: the lane's fair turns between hosts, for the slots of this worker. */
+interface FairTurns {
+  /** Claims one board for a free slot; the board's host then counts one slot until `done`. */
+  claim(): Promise<BoardRef | undefined>;
+  done(board: BoardRef): void;
+}
+
+function fairTurns(cfg: LaneSettings, store: ReturnType<typeof dbBoardStore>): FairTurns {
+  const turns = new HostTurns((host) => hostShare(cfg.slots, budgetFor(host)));
+  // One claim at a time per lane and worker, so two free slots never both take the last turn of
+  // a host. A claim is one short transaction.
+  let line: Promise<unknown> = Promise.resolve();
+  return {
+    claim: () => {
+      const next = line.then(() =>
+        claimFairly(turns, hostKeyOf, (filter) => store.claimDue(1, filter)),
+      );
+      line = next.catch(() => undefined);
+      return next;
+    },
+    done: (board) => {
+      turns.give(hostKeyOf(board));
+    },
+  };
 }
 
 async function slotLoop(s: Slot): Promise<void> {
@@ -213,7 +247,7 @@ async function slotLoop(s: Slot): Promise<void> {
         continue;
       }
     }
-    const [board] = await store.claimDue(1);
+    const board = await s.turns.claim();
     if (board === undefined) {
       await s.idle(lane);
       continue;
@@ -225,7 +259,11 @@ async function slotLoop(s: Slot): Promise<void> {
     }, cfg.deadlineSeconds * 1000);
     try {
       const outcome = await withSystemTrace('crawl_board', () =>
-        settleBoard({ ...deps, signal: deadline.signal }, board),
+        settleBoard(
+          // T-823: the limiters defer a board whose host only opens after this deadline.
+          { ...deps, signal: deadline.signal, deadlineAtMs: started + cfg.deadlineSeconds * 1000 },
+          board,
+        ),
       );
       if (deadline.signal.aborted) opts.onEvent?.({ kind: 'timeout', lane });
       opts.onEvent?.({
@@ -237,6 +275,7 @@ async function slotLoop(s: Slot): Promise<void> {
       reportPostings(opts, lane, board.ats, outcome);
     } finally {
       clock.clearTimeout(timer);
+      s.turns.done(board);
     }
   }
 }
