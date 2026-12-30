@@ -40,7 +40,7 @@ cole asked for this on 2026-12-30, so lanes may start sub-agents for it. Items a
 
 ## Why this many runners
 
-What is left adds up to 184 size units (S=1, M=2, L=3, XL=5) in 88 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 39 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
+What is left adds up to 191 size units (S=1, M=2, L=3, XL=5) in 93 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 37 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
 
 - Two builders on the larger models and five on Sonnet is the best split of seven: most of what is left is Sonnet work, and Sonnet costs about a third as much per lane.
 - **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. Fewer lanes and short threads make it last longer.
@@ -93,7 +93,7 @@ Before editing one of these, look for an open pull request on it. If there is on
 | 12 | T-978 | System tests for the job board, zero-click and employer journeys | all of it | L | HIGH | T-960 (S10), T-962 (S10), T-967 (S12), T-970 (S12) |
 | 13 | T-859 | Exit gate: each persona finishes their journey | all of it | L | HIGH | T-832, T-841 (S11), T-848 (S11), T-853 (L1), T-854 (S9), T-858 (S12) |
 
-### O7 — Merge path, job processing, designs, landing page (Opus part), phone gates (Opus 5.5; 10 tasks, load 20)
+### O7 — Merge path, job processing, designs, landing page (Opus part), phone gates (Opus 5.5; 12 tasks, load 22)
 
 Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come right after T-824, because L1 waits for them. Skip them until doc 22 is on main.
 
@@ -107,8 +107,10 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 6 | T-969 | Send applications to employers inside the app | parts 2 to 4 of the design | L | CRITICAL | T-956 (O4), T-968 (S12) |
 | 7 | T-828-design | DESIGN: Show how complete and fresh the job database is | `docs/design/T-828.md` only | S | HIGH | — |
 | 8 | T-848-design | DESIGN: A full mock interview | `docs/design/T-848.md` only | S | HIGH | — |
-| 9 | T-941 | Full-stack system test with the phone in the loop | all of it | L | CRITICAL | T-917 (S10), T-935 (S10) |
-| 10 | T-943 | Mobile launch gate | all of it | M | CRITICAL | T-914 (S10), T-937 (S10), T-938 (S10), T-941, T-942 (S10), T-924 (S10), T-925 (S10), T-928 (S10), T-935 (S10) |
+| 9 | T-979-design | DESIGN: Score a match with the model once, and again only when it changes | `docs/design/T-979.md` only | S | HIGH | — |
+| 10 | T-980-design | DESIGN: Model budgets that fit the plan and grow with users | `docs/design/T-980.md` only | S | HIGH | — |
+| 11 | T-941 | Full-stack system test with the phone in the loop | all of it | L | CRITICAL | T-917 (S10), T-935 (S10) |
+| 12 | T-943 | Mobile launch gate | all of it | M | CRITICAL | T-914 (S10), T-937 (S10), T-938 (S10), T-941, T-942 (S10), T-924 (S10), T-925 (S10), T-928 (S10), T-935 (S10) |
 
 ### S9 — Crawler: sources, growth and health (Sonnet 5.5; 20 tasks, load 35)
 
@@ -135,7 +137,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 19 | T-972 | Read jobs from company websites | all of it | L | MEDIUM | T-950 (O4), T-971, T-821 (O4), T-822 (O4), T-823 (O4) |
 | 20 | T-973 | More hiring systems, each after its terms are read | all of it | L | MEDIUM | T-950 (O4), T-821 (O4), T-822 (O4), T-823 (O4) |
 
-### S10 — Job search and job board, then the phone app (Sonnet 5.5; 17 tasks, load 30)
+### S10 — Job search and job board, then the phone app (Sonnet 5.5; 20 tasks, load 35)
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
@@ -150,12 +152,15 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 9 | T-928 | Interview practice with voice | part 3, the practice screen | M | HIGH | — |
 | 10 | T-964 | Public job and company pages | all four parts of the design | M | MEDIUM | T-961, T-894 (S9) |
 | 11 | T-963 | Saved searches and alerts | all of it | M | MEDIUM | T-961 |
-| 12 | T-855 | Honest signals for people who need sponsorship | all of it | M | MEDIUM | T-852 |
-| 13 | T-938 | Performance budgets | all of it | M | MEDIUM | T-917 |
-| 14 | T-960 | Show what was sent, what is waiting and why | all of it | M | HIGH | T-957 (O4) |
-| 15 | T-925 | First-run onboarding on the phone | all of it | M | HIGH | T-924, T-853 (L1) |
-| 16 | T-937 | Accessibility and device coverage | all of it | M | HIGH | T-917, T-925, T-928, T-935 |
-| 17 | T-942 | Store listings and review package | all of it | M | HIGH | T-924, T-925, T-939 |
+| 12 | T-979 | Score a match with the model once, and again only when it changes | build, after its design | M | HIGH | T-979-design (O7) |
+| 13 | T-980 | Model budgets that fit the plan and grow with users | build, after its design | M | HIGH | T-980-design (O7) |
+| 14 | T-981 | AWS budgets above the real floor, and fewer idle endpoints | all of it | S | MEDIUM | — |
+| 15 | T-855 | Honest signals for people who need sponsorship | all of it | M | MEDIUM | T-852 |
+| 16 | T-938 | Performance budgets | all of it | M | MEDIUM | T-917 |
+| 17 | T-960 | Show what was sent, what is waiting and why | all of it | M | HIGH | T-957 (O4) |
+| 18 | T-925 | First-run onboarding on the phone | all of it | M | HIGH | T-924, T-853 (L1) |
+| 19 | T-937 | Accessibility and device coverage | all of it | M | HIGH | T-917, T-925, T-928, T-935 |
+| 20 | T-942 | Store listings and review package | all of it | M | HIGH | T-924, T-925, T-939 |
 
 ### S11 — Interview preparation, and events for candidates (Sonnet 5.5; 12 tasks, load 25)
 
