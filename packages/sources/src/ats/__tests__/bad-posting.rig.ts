@@ -1,6 +1,8 @@
 /** The rig of bad-posting.test.ts (T-822): one case per board connector and a refresh on a fake transport. */
 import { expect } from 'vitest';
-import type { BoardRef, JobRecord } from '../../core/connector.js';
+import { discoveryClient, type BoardRef, type JobRecord } from '../../core/connector.js';
+import { readPostingDetail, type DetailRead } from '../../core/detail-read.js';
+import type { DetailWant } from '../../core/posting-collect.js';
 import { createDiscoveryRuntime } from '../../core/runtime.js';
 import {
   settleBoard,
@@ -167,6 +169,13 @@ export interface Run {
   readonly quarantined: readonly QuarantinedPosting[];
   /** Every host the refresh sent a request to. */
   readonly hosts: readonly string[];
+  /**
+   * T-821: the details the listing queued, each read the way the detail loop reads it (after the
+   * refresh, never inside it), by posting id. Empty for a connector without a detail call.
+   */
+  readonly details: ReadonlyMap<string, DetailRead>;
+  /** Detail requests made while the listing itself was refreshed: always 0 since T-821. */
+  readonly detailCallsInRefresh: number;
 }
 
 interface RefreshOptions {
@@ -199,6 +208,7 @@ export async function refresh(
   });
   const jobs: JobRecord[] = [];
   const quarantined: QuarantinedPosting[] = [];
+  const wants: DetailWant[] = [];
   const store: BoardStore = {
     claimDue: () => Promise.resolve([]),
     record: () => Promise.resolve(),
@@ -207,6 +217,7 @@ export async function refresh(
     upsert: (_b, js, _unchanged, listing) => {
       jobs.push(...js);
       quarantined.push(...(listing?.quarantined ?? []));
+      wants.push(...(listing?.details ?? []));
       return Promise.resolve();
     },
   };
@@ -224,7 +235,17 @@ export async function refresh(
     BOARD(c.ats),
   );
   const hosts = transport.requests.map((r) => r.url.hostname);
-  return { outcome, jobs, quarantined, hosts };
+  const detailCallsInRefresh = transport.requests.filter(
+    (r) => (c.isDetail?.(r.url.href) ?? null) !== null,
+  ).length;
+  const connector = boardConnectors().forAts(c.ats);
+  const details = new Map<string, DetailRead>();
+  if (connector !== undefined) {
+    const client = discoveryClient(rt.fetcher, connector.mode, rt.robots);
+    for (const w of wants)
+      details.set(w.externalId, await readPostingDetail(connector, w.ref, client));
+  }
+  return { outcome, jobs, quarantined, hosts, details, detailCallsInRefresh };
 }
 
 export const good = (c: ConnectorCase, n = 99): Entry[] =>

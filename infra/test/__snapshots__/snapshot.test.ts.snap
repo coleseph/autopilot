@@ -10394,6 +10394,27 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilitycrawldetailwantedoldF4C67D05",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitycrawldetailnewold44033F20",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitycrawldetailsweepold2ECA0251",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilitycrawlshapechangedgreenhouseFDB0C342",
                   "Arn",
                 ],
@@ -10828,7 +10849,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/a48243a9393bd563b054b7876e22c8ef8f289293907846b1ea2ae55c225c720c.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/2ba6b40017d58fac9e2a7b1de34175247358b5b6cc10eb9eb93b89e41ae964cb.json",
             ],
           ],
         },
@@ -11212,6 +11233,96 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         ],
         "Threshold": 3,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitycrawldetailnewold44033F20": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: a new posting has waited over 7 days for its detail to be read: the detail queue is not draining. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-dev-crawl-detail-new-old",
+        "ComparisonOperator": "GreaterThanThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlDetailOldestNewAge",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 604800,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitycrawldetailsweepold2ECA0251": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: a weekly re-read of a stored form has waited over 14 days, so stored forms may be older than a week. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-dev-crawl-detail-sweep-old",
+        "ComparisonOperator": "GreaterThanThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlDetailOldestSweepAge",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1209600,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitycrawldetailwantedoldF4C67D05": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: a posting someone wants has waited over an hour for its application form to be read, for 30 minutes. Its job says the form is still being read. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-dev-crawl-detail-wanted-old",
+        "ComparisonOperator": "GreaterThanThreshold",
+        "EvaluationPeriods": 6,
+        "MetricName": "CrawlDetailOldestWantedAge",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 3600,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -26786,6 +26897,27 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilitycrawldetailwantedoldF4C67D05",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitycrawldetailnewold44033F20",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
+                  "Observabilitycrawldetailsweepold2ECA0251",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilitycrawlshapechangedgreenhouseFDB0C342",
                   "Arn",
                 ],
@@ -27220,7 +27352,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/549c78643a539515f169c4d25e08aee7e863479755dccaa7781a451bf7f55ae1.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/0ff8a01d6def9283cd63c5d35ff0f4264a8a053fbee1fd768f013982e42c28f2.json",
             ],
           ],
         },
@@ -27604,6 +27736,96 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         ],
         "Threshold": 3,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitycrawldetailnewold44033F20": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: a new posting has waited over 7 days for its detail to be read: the detail queue is not draining. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-prod-crawl-detail-new-old",
+        "ComparisonOperator": "GreaterThanThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlDetailOldestNewAge",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 604800,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "Observabilitycrawldetailsweepold2ECA0251": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: a weekly re-read of a stored form has waited over 14 days, so stored forms may be older than a week. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-prod-crawl-detail-sweep-old",
+        "ComparisonOperator": "GreaterThanThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "CrawlDetailOldestSweepAge",
+        "Namespace": "Autopilot/Workers",
+        "Period": 3600,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1209600,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilitycrawldetailwantedoldF4C67D05": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "Ticket: a posting someone wants has waited over an hour for its application form to be read, for 30 minutes. Its job says the form is still being read. Runbook: docs/runbooks/crawl.md",
+        "AlarmName": "autopilot-prod-crawl-detail-wanted-old",
+        "ComparisonOperator": "GreaterThanThreshold",
+        "EvaluationPeriods": 6,
+        "MetricName": "CrawlDetailOldestWantedAge",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Maximum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 3600,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",

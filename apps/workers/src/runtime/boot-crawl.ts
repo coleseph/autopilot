@@ -4,6 +4,7 @@
  * crawl's own tables and the shared host budget.
  */
 import { isLocalEnv } from '@autopilot/config';
+import type { DetailBacklog } from '@autopilot/db';
 import { CRAWL_LANES, type CrawlLane } from '@autopilot/sources';
 import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 import { randomUUID } from 'node:crypto';
@@ -36,6 +37,82 @@ function logPostings(
       event: METRIC_EVENTS.crawlPostingsRepaired,
       ...fields,
       count: e.repaired,
+    });
+}
+
+/** T-821 D9: one sample of the detail queue as `crawl.detail.*` gauge lines. */
+function logDetailBacklog(ctx: WorkerCtx, b: DetailBacklog): void {
+  const { lane } = b;
+  ctx.log.info('crawl details waiting', {
+    event: METRIC_EVENTS.crawlDetailWaiting,
+    lane,
+    count: b.waiting,
+  });
+  ctx.log.info('crawl oldest wanted detail', {
+    event: METRIC_EVENTS.crawlDetailOldestWantedAge,
+    lane,
+    ageSeconds: b.oldestWantedAgeS,
+  });
+  ctx.log.info('crawl oldest new detail', {
+    event: METRIC_EVENTS.crawlDetailOldestNewAge,
+    lane,
+    ageSeconds: b.oldestNewAgeS,
+  });
+  ctx.log.info('crawl oldest sweep detail', {
+    event: METRIC_EVENTS.crawlDetailOldestSweepAge,
+    lane,
+    ageSeconds: b.oldestSweepAgeS,
+  });
+}
+
+/** T-821 D9: one detail batch as `crawl.detail.*` counters, by lane and hiring system. */
+function logDetailBatch(ctx: WorkerCtx, e: Extract<LaneEvent, { kind: 'detail' }>): void {
+  const fields = { lane: e.lane, vendor: e.batch.ats };
+  const b = e.batch;
+  if (b.read > 0)
+    ctx.log.info('crawl details read', {
+      event: METRIC_EVENTS.crawlDetailRead,
+      ...fields,
+      count: b.read,
+    });
+  if (b.superseded > 0)
+    ctx.log.info('crawl details superseded', {
+      event: METRIC_EVENTS.crawlDetailSuperseded,
+      ...fields,
+      count: b.superseded,
+    });
+  if (b.gaveUp > 0)
+    ctx.log.warn('crawl details given up', {
+      event: METRIC_EVENTS.crawlDetailGaveUp,
+      ...fields,
+      count: b.gaveUp,
+    });
+  if (b.gone > 0)
+    ctx.log.info('crawl details gone', {
+      event: METRIC_EVENTS.crawlDetailGone,
+      ...fields,
+      count: b.gone,
+    });
+  if (b.stop === 'deferred')
+    ctx.log.info('crawl details deferred', { event: METRIC_EVENTS.crawlDetailDeferred, ...fields });
+}
+
+type DetailEvent = Extract<
+  LaneEvent,
+  { kind: 'detail' | 'detail_backlog' | 'blocked_changed' | 'detail_promoted' }
+>;
+
+function logDetail(ctx: WorkerCtx, e: DetailEvent): void {
+  if (e.kind === 'detail') logDetailBatch(ctx, e);
+  else if (e.kind === 'detail_backlog') logDetailBacklog(ctx, e.backlog);
+  else if (e.kind === 'detail_promoted')
+    ctx.log.info('crawl details moved to the front', { count: e.count });
+  else
+    ctx.log.info('crawl forms held by a changed listing', {
+      event: METRIC_EVENTS.crawlDetailBlockedChanged,
+      lane: e.lane,
+      vendor: e.ats,
+      count: e.count,
     });
 }
 
@@ -94,6 +171,9 @@ function laneLogger(ctx: WorkerCtx): (event: LaneEvent) => void {
           count: e.host?.paused ?? 0,
           ...(e.host === null ? {} : { host: e.host.hostKey }),
         });
+        return;
+      default:
+        logDetail(ctx, e);
     }
   };
 }
