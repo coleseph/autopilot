@@ -184,6 +184,8 @@ describe('jobs feed (T-852)', () => {
   it('T-852 AC 1: every card reads place, work style, pay, work type and age in that order', async () => {
     const page = await open('/jobs');
     const terms = (title: string) => card(page, title).locator('dd').allInnerTexts();
+    // allInnerTexts does not wait, and a streamed page can reveal its cards after `load`.
+    await card(page, 'Engineer 2 at Acme').waitFor();
     expect(await terms('Engineer 2 at Acme')).toEqual([
       'Austin, TX',
       'Hybrid',
