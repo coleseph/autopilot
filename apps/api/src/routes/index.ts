@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { registerAuthRoutes } from './auth';
 import { registerAiConsentRoutes } from '../ai-consent/routes';
 import { registerCompanyPagesRoutes } from '../company-pages/routes';
+import { registerStartRoutes } from '../start/routes';
 import { registerSendApprovalRoutes } from '../send-approval/routes';
 import { registerCatalogRoutes } from '../catalog/routes';
 import { registerJobSearchRoutes } from '../job-search/routes';
@@ -47,6 +48,7 @@ export function registerRoutes(app: FastifyInstance): void {
   registerAuthRoutes(app);
   registerAiConsentRoutes(app);
   registerCompanyPagesRoutes(app);
+  registerStartRoutes(app);
   registerSendApprovalRoutes(app);
   registerVoiceRoutes(app);
   registerPrivacyRoutes(app);

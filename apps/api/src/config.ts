@@ -11,6 +11,7 @@ import {
   type RawEnv,
 } from '@autopilot/config';
 import { z } from 'zod';
+import { StartLimits } from './start/meter';
 
 /** What the HTTP layer reads (buildApp). Every field has a default, so route tests parse `{ ENV }` alone. */
 export const ConfigSchema = z.object({
@@ -225,6 +226,20 @@ export const BootSchema = ConfigSchema.extend({
   /** The API's IAM-enabled cache user (user id = user name). */
   KV_USER: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
   KV_CACHE_NAME: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
+
+  /** T-863 D8: JSON with any of StartLimits' fields, for example `{"counts":80}`. Unset: doc 21's numbers. */
+  START_LIMITS: z
+    .string()
+    .default('{}')
+    .transform((raw, ctx): unknown => {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        ctx.addIssue({ code: 'custom', message: 'must be JSON' });
+        return z.NEVER;
+      }
+    })
+    .pipe(StartLimits),
 });
 export type BootConfig = Readonly<z.output<typeof BootSchema>>;
 

@@ -11,6 +11,7 @@ import {
   resolveNotificationPrefs,
   type Profile,
   type RouteContract,
+  type StartAnswer,
 } from '@autopilot/contracts';
 import type { GmailConnectService } from '@autopilot/inbox';
 import type { FastifyInstance } from 'fastify';
@@ -27,6 +28,7 @@ import type { NotificationsService } from '../src/notifications/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { AiConsentService } from '../src/ai-consent/types';
 import type { CompanyPagesService } from '../src/company-pages/types';
+import type { StartService } from '../src/start/types';
 import type { SendApprovalService } from '../src/send-approval/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { NotifyService } from '../src/notify/types';
@@ -204,6 +206,19 @@ export const fakeAiConsent: AiConsentService = {
       answeredAt: '2026-12-24T00:00:00.000Z',
       stopped: [...FAKE_CONSENT_VIEW.disclosure.without],
     }),
+};
+
+const NO_START: StartAnswer = {
+  state: { v: 1, facts: {}, asked: [], skipped: [], declined: [] },
+  count: { is: 'not_counted' },
+  jobs: { is: 'not_counted' },
+  rulesOnly: true,
+};
+/** Static start service (T-863); the real one is exercised in start.int.test.ts. */
+export const fakeStart: StartService = {
+  get: () => Promise.resolve(NO_START),
+  change: () => Promise.resolve(NO_START),
+  clear: () => Promise.resolve(NO_START),
 };
 
 export const fakeCompanyPages: CompanyPagesService = {
@@ -656,6 +671,7 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     preferences: fakePreferences,
     aiConsent: fakeAiConsent,
     companyPages: fakeCompanyPages,
+    start: fakeStart,
     sendApproval: fakeSendApproval,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     jobSearch: {

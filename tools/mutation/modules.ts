@@ -59,6 +59,7 @@ export const MODULES: Readonly<Record<string, MutationModule>> = {
     mutate: ['apps/api/src/routing/authz.ts', 'apps/api/src/routing/subject.ts'],
     tests: [
       'apps/api/test/authz-rules.oracle.test.ts',
+      'apps/api/test/guest-routes.test.ts',
       'apps/api/test/subject-binding.test.ts',
       'apps/api/test/kms-subject.test.ts',
     ],
@@ -67,6 +68,7 @@ export const MODULES: Readonly<Record<string, MutationModule>> = {
     mutate: ['apps/api/src/routing/defineRoute.ts'],
     tests: [
       'apps/api/test/defineRoute.test.ts',
+      'apps/api/test/guest-routes.test.ts',
       'apps/api/test/defineRoute.mutants.test.ts',
       'apps/api/test/defineRoute.requests.mutants.test.ts',
       'apps/api/test/behaviour.test.ts',

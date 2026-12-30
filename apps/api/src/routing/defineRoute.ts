@@ -10,6 +10,8 @@ import {
   EXTERNAL_BEARER_PATHS,
   MAX_BODY_LIMIT_BYTES,
   PUBLIC_PATH_ALLOWLIST,
+  GUEST_PATH,
+  GUEST_RATE_CLASSES,
   RAW_BODY_PATHS,
   REPORT_BODY_PATHS,
   SENSITIVE_FIELD_NAMES,
@@ -17,10 +19,11 @@ import {
 } from '@autopilot/contracts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import { clearCookie, parseCookies, type CookieOptions } from '../auth/cookies';
+import { clearCookie, COOKIE, parseCookies, type CookieOptions } from '../auth/cookies';
 import type { Principal, UserTx } from '../deps';
 import { logSecurityEvent, zodIssues } from '../plugins/error-handler';
 import { enforceAuthn } from './authz';
+import { guestCaller, type GuestCaller } from './guest';
 import { SubjectMismatchError, withSubject } from './subject';
 
 export class RouteRegistrationError extends Error {
@@ -51,6 +54,11 @@ export const RATE_LIMITS = {
   company_pages: { max: 20, timeWindow: '1 hour' },
   /** T-961 D11: search and role reads, 60 a minute per user; fails open to the local share (not in FAIL_CLOSED_CLASSES). */
   job_search: { max: 60, timeWindow: '1 minute' },
+  /** T-863 D9: a visitor reads and saves facts; per address, shared by a campus or a career fair. */
+  start: { max: 240, timeWindow: '1 minute' },
+  start_message: { max: 120, timeWindow: '1 minute' },
+  /** "Clear everything" has its own, so an address that used up `start` can still delete (W3 on #871). */
+  start_clear: { max: 60, timeWindow: '1 minute' },
   /** T-965 D12, employer process only: organisations an employer user creates. Per user. */
   employer_org: { max: 5, timeWindow: '1 hour' },
   /** T-965 D12, employer process only: invitations sent, per organisation. */
@@ -65,6 +73,8 @@ export interface HandlerContext<C extends RouteContract> {
   query: Shape<C['query']>;
   body: Shape<C['body']>;
   principal: Principal | null;
+  /** Guest routes only (T-863): the visitor's cookie and signed address; null on every other route. */
+  guest: C['auth'] extends { kind: 'guest' } ? GuestCaller : null;
   tx: UserTx | null;
   ip: string;
   traceId: string;
@@ -116,12 +126,23 @@ function pathAllowed(path: string): boolean {
   );
 }
 
+/** T-863 D9: a guest route has its own path and its own rate classes, and no other route has them. */
+function guestRouteIssue({ auth, path, rateLimit }: RouteContract): string | null {
+  const isGuest = auth.kind === 'guest';
+  if (GUEST_RATE_CLASSES.includes(rateLimit) !== isGuest)
+    return 'guest routes and guest rate classes go together';
+  if ((path === GUEST_PATH || path.startsWith(`${GUEST_PATH}/`)) !== isGuest)
+    return `guest routes live under ${GUEST_PATH}, and nothing else does`;
+  if (isGuest && 'audiences' in auth) return 'a guest route takes no audiences';
+  return null;
+}
+
 function validate(contract: RouteContract, app: FastifyInstance): void {
   const fail = (reason: string): never => {
     throw new RouteRegistrationError(contract.id, reason);
   };
   const kind = (contract.auth as { kind?: string } | undefined)?.kind;
-  if (!kind || !['public', 'authenticated', 'owner', 'system'].includes(kind))
+  if (!kind || !['public', 'authenticated', 'owner', 'system', 'guest'].includes(kind))
     fail('missing authz declaration');
   const { auth } = contract;
   // Rule 8 (T-103, T-901 section 2.1): the extension cannot step up. A step-up route allows web, and
@@ -143,6 +164,8 @@ function validate(contract: RouteContract, app: FastifyInstance): void {
     fail('external bearer paths must be public');
   if (auth.kind === 'public' && !pathAllowed(contract.path))
     fail(`public route outside allowlist: ${contract.path}`);
+  const guestIssue = guestRouteIssue(contract);
+  if (guestIssue !== null) fail(guestIssue);
   if (auth.kind === 'owner' && !contract.params?.shape[auth.idParam])
     fail('idParam is not in params');
   for (const [where, schema] of [
@@ -199,6 +222,7 @@ export function defineRoute<const C extends RouteContract>(
     throw new RouteRegistrationError(contract.id, 'owner route without ownership function');
   }
   const rate = contract.rateLimit ?? 'default';
+  const isGuest = contract.auth.kind === 'guest';
   const externalBearer = (EXTERNAL_BEARER_PATHS as readonly string[]).includes(contract.path);
   const rawHeader = Object.hasOwn(RAW_BODY_PATHS, contract.path)
     ? RAW_BODY_PATHS[contract.path as keyof typeof RAW_BODY_PATHS]
@@ -207,7 +231,9 @@ export function defineRoute<const C extends RouteContract>(
     ? REPORT_BODY_PATHS[contract.path as keyof typeof REPORT_BODY_PATHS]
     : null;
   const run = async (req: FastifyRequest, reply: FastifyReply) => {
-    const principal = req.principal;
+    // The app resolves no principal for a guest route; this holds also if that ever changes.
+    const principal = isGuest ? null : req.principal;
+    const cookies = parseCookies(req.headers.cookie);
     const base = {
       params: parse(contract.params, req.params),
       query: parse(contract.query, req.query),
@@ -216,7 +242,8 @@ export function defineRoute<const C extends RouteContract>(
       ip: req.client.ip ?? '',
       traceId: req.id,
       setStatus: (code: number) => void reply.status(code),
-      cookies: parseCookies(req.headers.cookie),
+      guest: isGuest ? guestCaller(cookies[COOKIE.start], req.client) : null,
+      cookies: isGuest ? {} : cookies,
       userAgent: req.client.ua,
       extensionVersion: singleHeader(req.headers[EXTENSION_VERSION_HEADER]),
       appVersion: singleHeader(req.headers[MOBILE_VERSION_HEADER]),

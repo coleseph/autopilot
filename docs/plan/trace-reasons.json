@@ -3,34 +3,9 @@
     "kind": "manual",
     "reason": "The order of the first deploy and who does each step is a runbook (docs/runbooks/infra.md); only a first deploy into an empty account can show that it works"
   },
-  "T-863 AC 3": {
+  "T-863 AC 2": {
     "kind": "later-part",
-    "reason": "T-863 is built in three parts; part 2 names this criterion for the pot and the caps in the gateway; part 3 adds the route's rules-only answer and removes this entry",
-    "until": "2027-01-06"
-  },
-  "T-863 AC 6": {
-    "kind": "later-part",
-    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 3 (the routes and the meter) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
-  "T-863 AC 7": {
-    "kind": "later-part",
-    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 3 (the routes and the meter) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
-  "T-863 AC 8": {
-    "kind": "later-part",
-    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 3 (the cookie) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
-  "T-863 AC 4": {
-    "kind": "later-part",
-    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 1 names this criterion for the row and the file after 24 idle hours; part 3 adds the key and the deletion at once on request, and removes this entry",
-    "until": "2027-01-06"
-  },
-  "T-863 AC 9": {
-    "kind": "later-part",
-    "reason": "T-863 is built in three parts; parts 1 and 2 name this criterion for the audit trail and the model ledger; part 3 adds the marker scan over logs, traces and tables, and removes this entry",
+    "reason": "T-863 is built in three parts (part 1 is the table, its role, the key and the deletion); part 2 (the model gateway) names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
   "T-833 AC 1": {
