@@ -4859,7 +4859,8 @@
    "A route that publishes, receives or invites candidates cannot be registered without the verified-organisation check, an unverified, pending, rejected or lapsed organisation gets 403 org_unverified on one, and it can still invite its own team members (test at the API; the real routes of T-968, T-969 and T-977 carry their own halves)",
    "A look-alike of a known company's domain goes to manual review",
    "A second claim on a verified company opens a dispute and changes nothing",
-   "When verification lapses, the next request to a gated route is refused, because the status is read live (test at the API; the applications and notices half is in T-969)"
+   "When verification lapses, the next request to a gated route is refused, because the status is read live (test at the API; the applications and notices half is in T-969)",
+   "An owner files a claim, gets the token once, sees what is missing, asks for a re-check and withdraws it in the employer app (part 3b)"
   ],
   "tests": [
    "Truth table for the review rules",

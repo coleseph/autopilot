@@ -48,28 +48,41 @@ describe('T-966 registration rule', () => {
       roles: ['owner'],
     } as RouteContract['auth'],
   };
-  it('T-966 AC 1: a route that publishes, receives or invites candidates must set requiresVerifiedOrg', () => {
+  const org = (path: string, extra: Partial<RouteContract> = {}): RouteContract =>
+    defineContract({ ...base, path, params: z.strictObject({ orgId: z.uuid() }), ...extra });
+
+  it('T-966 AC 1: an organisation route that does not state requiresVerifiedOrg is refused, whatever its path', () => {
     for (const path of [
-      '/v1/employer/orgs/:orgId/jobs/:jobId/publish',
-      '/v1/employer/orgs/:orgId/jobs/:jobId/applications',
-      '/v1/employer/orgs/:orgId/candidates/:candidateId',
-      '/v1/employer/orgs/:orgId/candidate-invites',
+      '/v1/employer/orgs/:orgId/anything',
+      '/v1/employer/orgs/:orgId/jobs/:jobId/reopen',
+      '/v1/employer/orgs/:orgId/jobs/:jobId/search',
+      '/v1/employer/orgs/:orgId/fairs/:fairId/booths',
     ]) {
-      const c = defineContract({ ...base, path, params: z.strictObject({ orgId: z.uuid() }) });
-      {
-        expect(() => {
-          assertEmployerContract(c);
-        }, path).toThrow(/requiresVerifiedOrg/);
-      }
-      {
-        expect(() => {
-          assertEmployerContract({ ...c, requiresVerifiedOrg: true });
-        }, path).not.toThrow();
-      }
+      expect(() => {
+        assertEmployerContract(org(path));
+      }, path).toThrow(/states requiresVerifiedOrg/);
+      expect(() => {
+        assertEmployerContract(org(path, { requiresVerifiedOrg: true }));
+      }, path).not.toThrow();
     }
   });
 
-  it('T-966 AC 1: the gate is for organisation routes, and team invitations stay open to an unverified organisation (D6)', () => {
+  it('T-966 AC 1: false is refused on a path that publishes, reopens, receives, searches or invites candidates', () => {
+    for (const path of [
+      '/v1/employer/orgs/:orgId/jobs/:jobId/publish',
+      '/v1/employer/orgs/:orgId/jobs/:jobId/reopen',
+      '/v1/employer/orgs/:orgId/jobs/:jobId/applications',
+      '/v1/employer/orgs/:orgId/jobs/:jobId/search',
+      '/v1/employer/orgs/:orgId/candidates/:candidateId',
+      '/v1/employer/orgs/:orgId/candidate-invites',
+      '/v1/employer/orgs/:orgId/fairs/:fairId/booths',
+    ])
+      expect(() => {
+        assertEmployerContract(org(path, { requiresVerifiedOrg: false }));
+      }, path).toThrow(/requiresVerifiedOrg: true/);
+  });
+
+  it('T-966 AC 1: the flag is for organisation routes, and every real employer contract states its choice', () => {
     const open = defineContract({
       ...base,
       path: '/v1/employer/orgs',
@@ -84,6 +97,8 @@ describe('T-966 registration rule', () => {
       expect(() => {
         assertEmployerContract(c);
       }, c.id).not.toThrow();
+      if (c.auth.kind === 'org_member')
+        expect((c as RouteContract).requiresVerifiedOrg, c.id).toBe(false);
     }
   });
 });

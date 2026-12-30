@@ -73,12 +73,20 @@ function publicPathAllowed(path: string): boolean {
   );
 }
 
-/** T-966 D6: a route that reaches candidates carries the verified-organisation gate, and only an organisation route can. */
+/**
+ * T-966 D6, default-deny: an organisation route states whether it needs a verified organisation,
+ * `true` or `false`, so a later route cannot skip the choice. `false` is refused on a path that
+ * reaches candidates (the second check), and `true` only makes sense on an organisation route.
+ */
 function assertVerifiedGate(contract: RouteContract, fail: (reason: string) => never): void {
-  if (contract.requiresVerifiedOrg === true && contract.auth.kind !== 'org_member')
-    fail('requiresVerifiedOrg is for organisation routes (org_member)');
-  if (REACHES_CANDIDATES_PATH.test(contract.path) && contract.requiresVerifiedOrg !== true)
-    fail('a route that publishes, receives or invites candidates sets requiresVerifiedOrg');
+  const gate = contract.requiresVerifiedOrg;
+  if (contract.auth.kind !== 'org_member') {
+    if (gate !== undefined) fail('requiresVerifiedOrg is for organisation routes (org_member)');
+    return;
+  }
+  if (gate === undefined) fail('an organisation route states requiresVerifiedOrg (true or false)');
+  if (!gate && REACHES_CANDIDATES_PATH.test(contract.path))
+    fail('a route that publishes, receives or invites candidates sets requiresVerifiedOrg: true');
 }
 
 /** Refuses a contract that does not belong in the employer process. Exported for the start check. */
