@@ -29,6 +29,8 @@ export const SYSTEM_TASKS = [
   'crawl_board',
   /** T-950: a lane's idle poll for its next due board, and the backlog gauge sample. */
   'crawl_lane',
+  /** T-821: one batch of posting details in a crawl lane (reads, then a fenced write). */
+  'crawl_detail',
 ] as const;
 export type SystemTask = (typeof SYSTEM_TASKS)[number];
 

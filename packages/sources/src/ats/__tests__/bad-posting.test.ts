@@ -176,7 +176,18 @@ describe.each(WITH_PAY)('T-822 AC 1: pay on a $ats board', (c) => {
     expect(job).not.toHaveProperty('compMin');
     expect(job).not.toHaveProperty('compMax');
     expect(job).not.toHaveProperty('compCurrency');
-    expect(run.outcome).toMatchObject({ jobs: 100, repairs: { pay_dropped: 1 } });
+    if (c.hugePayDetail === undefined) {
+      expect(run.outcome).toMatchObject({ jobs: 100, repairs: { pay_dropped: 1 } });
+      return;
+    }
+    // T-821: pay that comes from the detail is checked when the detail is read, with the same rule.
+    expect(run.detailCallsInRefresh).toBe(0);
+    expect(run.details.get(c.id(BAD))).toMatchObject({
+      kind: 'read',
+      columns: { pay: {} },
+      payDropped: true,
+    });
+    expect(run.details.get(c.id(0))).toMatchObject({ kind: 'read', payDropped: false });
   });
 
   it('T-822 AC 2: keeps a yearly salary of 2,400,000,000 rupiah', async () => {
@@ -192,12 +203,20 @@ describe.each(WITH_PAY)('T-822 AC 1: pay on a $ats board', (c) => {
       detail: (id) => (id === c.id(BAD) ? scale(c.hugePayDetail) : undefined),
     });
     expectGoodStored(run);
-    expect(stored(run)).toMatchObject({
-      compMin: 2_400_000_000,
-      compMax: 2_500_000_000,
-      compCurrency: 'IDR',
-    });
     expect(run.outcome).not.toHaveProperty('repaired');
+    if (c.hugePayDetail === undefined) {
+      expect(stored(run)).toMatchObject({
+        compMin: 2_400_000_000,
+        compMax: 2_500_000_000,
+        compCurrency: 'IDR',
+      });
+      return;
+    }
+    expect(run.details.get(c.id(BAD))).toMatchObject({
+      kind: 'read',
+      columns: { pay: { min: 2_400_000_000, max: 2_500_000_000, currency: 'IDR' } },
+      payDropped: false,
+    });
   });
 });
 
@@ -210,6 +229,11 @@ describe.each(WITH_DETAIL)('T-822 AC 1: an unreadable detail on a $ats board', (
     });
     expectGoodStored(run);
     expect(stored(run)?.title).toBe(`Engineer ${String(BAD)}`);
-    expect(run.outcome).toMatchObject({ jobs: 100, repairs: { detail_unreadable: 1 } });
+    // T-821: the listing is stored before any detail is asked for, so an unreadable detail cannot
+    // cost the posting or the board; the detail loop counts it and tries again later.
+    expect(run.outcome).toMatchObject({ jobs: 100, details: 100 });
+    expect(run.detailCallsInRefresh).toBe(0);
+    expect(run.details.get(c.id(BAD))).toEqual({ kind: 'unreadable' });
+    expect(run.details.get(c.id(0))?.kind).toBe('read');
   });
 });

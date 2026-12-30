@@ -187,6 +187,33 @@ describe('T-950: the crawl service', { timeout: 120_000 }, () => {
     });
   });
 
+  it('T-821: the detail queue raises a ticket for a wanted, a new and a sweep detail that waits too long', () => {
+    const platform = prodBuilt.stacks.prod.platform;
+    const stacks = [platform, ...nestedStacks(platform)].map((s) => Template.fromStack(s));
+    const named = (alarm: string): Props | undefined =>
+      stacks
+        .flatMap((t) => Object.values(t.findResources('AWS::CloudWatch::Alarm')))
+        .map((a) => (a as { Properties: Props }).Properties)
+        .find((p) => p['AlarmName'] === `autopilot-prod-${alarm}`);
+    expect(named('crawl-detail-wanted-old')).toMatchObject({
+      MetricName: 'CrawlDetailOldestWantedAge',
+      Statistic: 'Maximum',
+      Threshold: 3_600,
+      EvaluationPeriods: 6,
+      ComparisonOperator: 'GreaterThanThreshold',
+    });
+    expect(named('crawl-detail-new-old')).toMatchObject({
+      MetricName: 'CrawlDetailOldestNewAge',
+      Threshold: 7 * 86_400,
+      ComparisonOperator: 'GreaterThanThreshold',
+    });
+    expect(named('crawl-detail-sweep-old')).toMatchObject({
+      MetricName: 'CrawlDetailOldestSweepAge',
+      Threshold: 14 * 86_400,
+      ComparisonOperator: 'GreaterThanThreshold',
+    });
+  });
+
   it('T-822 AC 4: a shape change raises one alarm per hiring system, never one per board', () => {
     const platform = prodBuilt.stacks.prod.platform;
     const stacks = [platform, ...nestedStacks(platform)].map((s) => Template.fromStack(s));

@@ -9,34 +9,24 @@
  * holds no database connection while it fetches: the claim, the lease renewals and the fenced
  * commit are each their own short transaction.
  */
-import {
-  laneBacklog,
-  mostPausedHost,
-  nextDueAt,
-  type BoardLease,
-  type DataAccess,
-  type LaneBacklog,
-  type PausedHost,
-} from '@autopilot/db';
+import { nextDueAt, type BoardLease, type DataAccess } from '@autopilot/db';
 import { currentOrigin, withSystemTrace } from '@autopilot/observability';
 import {
-  budgetFor,
-  claimFairly,
   CRAWL_LANES,
+  DETAIL_BATCH,
   HostBudgetUnavailable,
-  hostKeyOf,
-  hostShare,
-  HostTurns,
   settleBoard,
   SHAPE_CHANGED,
   type BoardOutcome,
-  type BoardRef,
   type ConnectorRegistry,
   type CrawlLane,
   type DiscoveryRuntime,
   type LaneSettings,
 } from '@autopilot/sources';
 import { runCompanyPages } from '../registry/company-pages.js';
+import { claimDetails, readClaimedBatch, type DetailStepResult } from './detail-step.js';
+import { gaugeLoop, type GaugeEvent } from './lane-gauges.js';
+import { fairTurns, type FairTurns } from './lane-turns.js';
 import {
   dbBoardStore,
   ensureFeedBoardRows,
@@ -49,6 +39,12 @@ import {
 const LANE_IDLE_MAX_MS = 30_000;
 /** The shortest: a board that comes due within this is claimed after this long, not in a spin. */
 const LANE_IDLE_MIN_MS = 250;
+/**
+ * T-821: the sleep when a board is due but the claim just found none this slot may take (its host
+ * is at its share of the slots). The slots that hold the host claim again by themselves when they
+ * are done, so this is only a safety net; before, every free slot asked four times a second.
+ */
+const LANE_BLOCKED_MS = 10_000;
 
 /** The loops' time source; tests run it on a simulated clock. */
 export interface LaneClock extends LeaseTimers {
@@ -98,10 +94,17 @@ export type LaneEvent =
       readonly quarantined: number;
       readonly repaired: number;
     }
+  /** T-821: a changed list entry made this many stored forms unusable until their detail is read. */
+  | {
+      readonly kind: 'blocked_changed';
+      readonly lane: CrawlLane;
+      readonly ats: string;
+      readonly count: number;
+    }
+  /** T-821: one detail batch (`crawl.detail.*`). */
+  | { readonly kind: 'detail'; readonly lane: CrawlLane; readonly batch: DetailStepResult }
   | { readonly kind: 'company_pages'; readonly checked: number; readonly failed: boolean }
-  | { readonly kind: 'backlog'; readonly backlog: LaneBacklog }
-  | { readonly kind: 'paused_host'; readonly host: PausedHost | null }
-  | { readonly kind: 'gauge_error' };
+  | GaugeEvent;
 
 export interface LaneRunOptions extends Pick<BoardStoreOptions, 'onLeaseLost' | 'onPauseEvent'> {
   readonly data: DataAccess;
@@ -120,7 +123,7 @@ export interface LaneRunOptions extends Pick<BoardStoreOptions, 'onLeaseLost' | 
   readonly idleMaxMs?: number;
   /** How often users' pending careers pages are checked (T-951); 0 turns it off. */
   readonly companyPagesEveryMs?: number;
-  /** How often the backlog gauges are sampled; 0 turns them off. */
+  /** How often the gauges are sampled (lane-gauges.ts); 0 turns them off. */
   readonly gaugeEveryMs?: number;
   readonly signal: AbortSignal;
 }
@@ -135,6 +138,7 @@ export async function runLanes(opts: LaneRunOptions): Promise<void> {
   const sourceIds = await ensureSources(opts.data, opts.registry);
   await ensureFeedBoardRows(opts.data, opts.registry);
   const sleepers = new Map<CrawlLane, Promise<void>>();
+  const turnsOf = new Map<CrawlLane, FairTurns>();
   const latch = wakeLatch();
   const listener = await opts.listen?.(latch.wake);
   const idle = (lane: CrawlLane): Promise<void> => {
@@ -142,7 +146,7 @@ export async function runLanes(opts: LaneRunOptions): Promise<void> {
     const existing = sleepers.get(lane);
     if (existing !== undefined) return existing;
     const p = (async () => {
-      const ms = await sleepMs(opts.data, lane, clock, opts.idleMaxMs ?? LANE_IDLE_MAX_MS);
+      const ms = await idleMs(opts, lane, clock, turnsOf.get(lane));
       const stop = new AbortController();
       const end = (): void => {
         stop.abort();
@@ -154,6 +158,7 @@ export async function runLanes(opts: LaneRunOptions): Promise<void> {
         opts.signal.removeEventListener('abort', end);
         stop.abort();
         sleepers.delete(lane);
+        turnsOf.get(lane)?.woke();
       }
     })();
     sleepers.set(lane, p);
@@ -175,7 +180,8 @@ export async function runLanes(opts: LaneRunOptions): Promise<void> {
       ...(opts.onPauseEvent === undefined ? {} : { onPauseEvent: opts.onPauseEvent }),
     });
     const runtime = opts.runtimeFor(lane);
-    const turns = fairTurns(cfg, store);
+    const turns = fairTurns(cfg, (filter) => store.claimDue(1, filter));
+    turnsOf.set(lane, turns);
     for (let i = 0; i < cfg.slots; i += 1)
       loops.push(slotLoop({ lane, cfg, store, runtime, idle, clock, opts, turns }));
   }
@@ -197,32 +203,6 @@ interface Slot {
   readonly clock: LaneClock;
   readonly opts: LaneRunOptions;
   readonly turns: FairTurns;
-}
-
-/** T-823: the lane's fair turns between hosts, for the slots of this worker. */
-interface FairTurns {
-  /** Claims one board for a free slot; the board's host then counts one slot until `done`. */
-  claim(): Promise<BoardRef | undefined>;
-  done(board: BoardRef): void;
-}
-
-function fairTurns(cfg: LaneSettings, store: ReturnType<typeof dbBoardStore>): FairTurns {
-  const turns = new HostTurns((host) => hostShare(cfg.slots, budgetFor(host)));
-  // One claim at a time per lane and worker, so two free slots never both take the last turn of
-  // a host. A claim is one short transaction.
-  let line: Promise<unknown> = Promise.resolve();
-  return {
-    claim: () => {
-      const next = line.then(() =>
-        claimFairly(turns, hostKeyOf, (filter) => store.claimDue(1, filter)),
-      );
-      line = next.catch(() => undefined);
-      return next;
-    },
-    done: (board) => {
-      turns.give(hostKeyOf(board));
-    },
-  };
 }
 
 async function slotLoop(s: Slot): Promise<void> {
@@ -249,7 +229,9 @@ async function slotLoop(s: Slot): Promise<void> {
     }
     const board = await s.turns.claim();
     if (board === undefined) {
-      await s.idle(lane);
+      // T-821 D5: lists first. Only a slot that found no board to list reads details, so while a
+      // host's lists are behind, every turn of that host goes to a list.
+      if (!(await detailTurn(s))) await s.idle(lane);
       continue;
     }
     const started = clock.now().getTime();
@@ -273,11 +255,51 @@ async function slotLoop(s: Slot): Promise<void> {
         ms: clock.now().getTime() - started,
       });
       reportPostings(opts, lane, board.ats, outcome);
+      // This refresh queued details: a free slot may ask for them again.
+      if (outcome.status === 'ok' && outcome.details > 0) s.turns.queued();
     } finally {
       clock.clearTimeout(timer);
       s.turns.done(board);
     }
   }
+}
+
+/** T-821: one detail batch for a free slot. False when the lane has no detail to read now. */
+async function detailTurn(s: Slot): Promise<boolean> {
+  const { lane, cfg, runtime, clock, opts } = s;
+  const base = {
+    data: opts.data,
+    registry: opts.registry,
+    runtime,
+    lane,
+    worker: `${opts.worker}:${lane}`,
+    leaseSeconds: cfg.leaseSeconds,
+    limit: DETAIL_BATCH,
+    now: () => clock.now(),
+    timers: clock,
+  };
+  const batch = await s.turns.claimDetail(
+    (skipHosts) => claimDetails({ ...base, skipHosts }),
+    clock.now().getTime(),
+  );
+  if (batch === null) return false;
+  let shortUntilMs: number | undefined;
+  const deadline = new AbortController();
+  const deadlineAtMs = clock.now().getTime() + cfg.deadlineSeconds * 1000;
+  const timer = clock.setTimeout(() => {
+    deadline.abort(new Error('detail batch deadline'));
+  }, cfg.deadlineSeconds * 1000);
+  try {
+    const done = await withSystemTrace('crawl_detail', () =>
+      readClaimedBatch({ ...base, deadlineAtMs, signal: deadline.signal }, batch),
+    );
+    shortUntilMs = done.retryAtMs;
+    opts.onEvent?.({ kind: 'detail', lane, batch: done });
+  } finally {
+    clock.clearTimeout(timer);
+    s.turns.doneHost(batch.board.hostKey, shortUntilMs);
+  }
+  return true;
 }
 
 /** T-822: what a refresh set aside or repaired, and a listing that was mostly unreadable. */
@@ -294,7 +316,23 @@ export function reportPostings(
     const repaired = outcome.repaired ?? 0;
     if (quarantined + repaired > 0)
       opts.onEvent?.({ kind: 'postings', lane, ats, quarantined, repaired });
+    const count = outcome.changedDetails ?? 0;
+    if (count > 0) opts.onEvent?.({ kind: 'blocked_changed', lane, ats, count });
   }
+}
+
+/** How long an idle lane sleeps: to its next due board, or to a deferred detail host opening. */
+async function idleMs(
+  opts: LaneRunOptions,
+  lane: CrawlLane,
+  clock: LaneClock,
+  turns: FairTurns | undefined,
+): Promise<number> {
+  const due = await sleepMs(opts.data, lane, clock, opts.idleMaxMs ?? LANE_IDLE_MAX_MS);
+  // T-821: a host whose budget deferred a detail batch is read again the moment it opens.
+  const nowMs = clock.now().getTime();
+  const opens = turns?.opensAtMs(nowMs);
+  return opens === undefined ? due : Math.min(due, Math.max(LANE_IDLE_MIN_MS, opens - nowMs));
 }
 
 /** How long a lane with nothing to claim sleeps: until its next board is due, within 0.25 to 30 s. */
@@ -311,42 +349,9 @@ async function sleepMs(
       (tx) => nextDueAt(tx, lane, now),
     ),
   );
-  const wait = due === null ? maxMs : due.getTime() - now.getTime();
-  return Math.min(maxMs, Math.max(LANE_IDLE_MIN_MS, wait));
-}
-
-async function sampleGauges(opts: LaneRunOptions, now: Date): Promise<void> {
-  // The lanes run outside any request or job span, so each query opens its own system trace.
-  const rows = await withSystemTrace('crawl_lane', () =>
-    opts.data.withSystemTx(
-      { scope: 'discovery', reason: 'lane backlog', trace: currentOrigin() },
-      (tx) => laneBacklog(tx, now),
-    ),
-  );
-  for (const backlog of rows) opts.onEvent?.({ kind: 'backlog', backlog });
-  const host = await withSystemTrace('crawl_lane', () =>
-    opts.data.withSystemTx(
-      { scope: 'discovery', reason: 'paused hosts', trace: currentOrigin() },
-      (tx) => mostPausedHost(tx, now),
-    ),
-  );
-  opts.onEvent?.({ kind: 'paused_host', host });
-}
-
-/**
- * A metrics query must never stop the lanes (a bad gauge query once ended every loop): an error is
- * reported as a `gauge_error` event and the next sample tries again.
- */
-async function gaugeLoop(opts: LaneRunOptions, clock: LaneClock): Promise<void> {
-  const every = opts.gaugeEveryMs ?? 60_000;
-  while (!opts.signal.aborted) {
-    try {
-      await sampleGauges(opts, clock.now());
-    } catch {
-      opts.onEvent?.({ kind: 'gauge_error' });
-    }
-    await clock.sleep(every, opts.signal);
-  }
+  if (due === null) return maxMs;
+  const wait = due.getTime() - now.getTime();
+  return Math.min(maxMs, wait <= 0 ? LANE_BLOCKED_MS : Math.max(LANE_IDLE_MIN_MS, wait));
 }
 
 /**

@@ -2,7 +2,9 @@
 import type { QueueItem, ShelfItem } from '@autopilot/contracts';
 import { ActionForm, Badge, Card, Select, Stack, Textarea, VisuallyHidden } from '@autopilot/ui';
 import {
+  canAdd,
   factLines,
+  formLine,
   GHOST_TEXT,
   ghostDetail,
   ghostLevel,
@@ -71,9 +73,15 @@ function SaveButton({ matchId, saved }: { matchId: string; saved: boolean }) {
 function QueueActions({ item }: { item: QueueItem }) {
   return (
     <Stack gap="3">
-      <ActionForm action={acceptAction} submitLabel="Add to my applications" pendingText="Adding…">
-        <input type="hidden" name="matchId" value={item.matchId} />
-      </ActionForm>
+      {canAdd(item) ? (
+        <ActionForm
+          action={acceptAction}
+          submitLabel="Add to my applications"
+          pendingText="Adding…"
+        >
+          <input type="hidden" name="matchId" value={item.matchId} />
+        </ActionForm>
+      ) : null}
       <SaveButton matchId={item.matchId} saved={item.savedAt !== null} />
       <ActionForm
         action={skipAction}
@@ -133,6 +141,7 @@ export function QueueCard({ item }: { item: QueueItem }) {
           {String(Math.round(item.strength.score))}.
         </p>
         <p>{laneLine(item)}</p>
+        {formLine(item) === null ? null : <p>{formLine(item)}</p>}
         {item.knockouts.length === 0 ? null : (
           <div>
             <p>This posting says:</p>

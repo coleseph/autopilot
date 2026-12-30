@@ -39,11 +39,26 @@ export const CRAWL_ALARMS = {
    */
   shapeFailedBoards: 5,
   shapeFailedMinutes: 60,
+  /**
+   * Tickets (T-821 D9), all on details that can be claimed (paused boards and held hosts are not
+   * counted): a detail someone wants has waited over an hour, for 30 minutes; a new posting's
+   * detail has waited over 7 days; a weekly sweep's detail has waited over 14 days.
+   */
+  detailWantedAgeSeconds: 3_600,
+  detailWantedMinutes: 30,
+  detailNewAgeSeconds: 7 * 86_400,
+  detailSweepAgeSeconds: 14 * 86_400,
 } as const;
 
 export const crawlMetric = (
   metricName:
-    'CrawlLaneOldestDueAge' | 'CrawlLaneRefreshes' | 'CrawlLaneLeaseLost' | 'CrawlPausedPerHost',
+    | 'CrawlLaneOldestDueAge'
+    | 'CrawlLaneRefreshes'
+    | 'CrawlLaneLeaseLost'
+    | 'CrawlPausedPerHost'
+    | 'CrawlDetailOldestWantedAge'
+    | 'CrawlDetailOldestNewAge'
+    | 'CrawlDetailOldestSweepAge',
   statistic: 'Maximum' | 'Sum',
   period: Duration,
 ): cw.Metric => new cw.Metric({ namespace: CRAWL_METRIC_NAMESPACE, metricName, statistic, period });

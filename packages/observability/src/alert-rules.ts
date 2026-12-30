@@ -124,6 +124,28 @@ export const METRIC_EVENTS = {
   crawlPostingsSetAside: 'crawl.postings.set_aside',
   /** T-822: postings of one refresh stored after a harmless repair (`vendor`, `count`). */
   crawlPostingsRepaired: 'crawl.postings.repaired',
+  /** T-821 D9: details read and stored by one batch (`lane`, `vendor`, `count`). */
+  crawlDetailRead: 'crawl.detail.read',
+  /** T-821 D9: details a batch read for nothing: the listing changed or the lease was taken (`count`). */
+  crawlDetailSuperseded: 'crawl.detail.superseded',
+  /** T-821 D9: details given up after three unreadable answers (`vendor`, `count`). */
+  crawlDetailGaveUp: 'crawl.detail.gave_up',
+  /** T-821 D9: postings whose detail page is gone (`vendor`, `count`). */
+  crawlDetailGone: 'crawl.detail.gone',
+  /** T-821 D9: a batch the host's budget sent away to wait (`lane`, `vendor`). */
+  crawlDetailDeferred: 'crawl.detail.deferred',
+  /** T-821 D9: stored forms made unusable by a changed list entry (`vendor`, `count`). */
+  crawlDetailBlockedChanged: 'crawl.detail.blocked_changed',
+  /** T-821 D9: claimable details waiting in a lane (`lane`, `count`), sampled once a minute. */
+  crawlDetailWaiting: 'crawl.detail.waiting',
+  /** T-821 D9: seconds the oldest wanted detail has waited (`lane`, `ageSeconds`); over an hour is a ticket. */
+  crawlDetailOldestWantedAge: 'crawl.detail.oldest_wanted_age_s',
+  /** T-821 D9: seconds the oldest new posting's detail has waited (`ageSeconds`); over 7 days is a ticket. */
+  crawlDetailOldestNewAge: 'crawl.detail.oldest_new_age_s',
+  /** T-821 D9: seconds the oldest sweep detail has waited (`ageSeconds`); over 14 days is a ticket. */
+  crawlDetailOldestSweepAge: 'crawl.detail.oldest_sweep_age_s',
+  /** T-821 D9: an application has waited over an hour for its job's form to be read. */
+  applicationsHeldFormReading: 'applications.held_form_reading',
   /** T-950 part 4: a backlog gauge sample failed and will be retried; the lanes keep running. */
   crawlLaneGaugeFailed: 'crawl.lane.gauge_failed',
   /** T-950 part 4: the most boards paused on one host (`count`, `host`); more than 50 is a ticket. */
