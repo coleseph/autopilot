@@ -10,8 +10,8 @@ byid = {i['id']: i for i in I}
 W12 = [i['id'] for i in I if i['wave'] == 12]
 # An item with model OS has two tasks: `T-xxx-design` (Opus) and `T-xxx` (Sonnet).
 LANES = {
- "O7": ("Opus 5.5", ["T-864-design", "T-863", "T-866-design", "T-869", "T-865-design", "T-868-design", "T-870-design", "T-874"]),
- "L1": ("Sonnet 5.5", ["T-864", "T-866", "T-865", "T-867", "T-868", "T-872", "T-870", "T-871", "T-873", "T-997"]),
+ "O7": ("Opus 5.5", ["T-864-design", "T-863", "T-866-design", "T-869", "T-865-design", "T-868-design", "T-870-design", "T-744-design", "T-874"]),
+ "L1": ("Sonnet 5.5", ["T-864", "T-866", "T-865", "T-867", "T-868", "T-872", "T-870", "T-871", "T-873", "T-997", "T-744"]),
 }
 tasks = {t for i in W12 for t in ([i, i + "-design"] if byid[i]['model'] == 'OS' else [i])}
 listed = [t for _, l in LANES.values() for t in l]
@@ -27,7 +27,7 @@ for lane, (model, l) in LANES.items():
         assert ('Opus' in model) == (t.endswith('-design') or byid[t]['model'] == 'O'), t
         for d in waits(t): assert d not in l or l.index(d) < n, f"{lane}: {t} comes before {d}"
 # Files also touched by an item of another wave; the two should not be open at the same time.
-SHARED = {"T-997": "T-995 (portfolio screens, doc 20)", "T-865": "T-961 (`packages/db/src/job-search.ts`)", "T-867": "T-857 (`(public)` layout, `proxy.ts`), T-852 (job card view)",
+SHARED = {"T-744": "T-858, T-964, T-969 (employer items, doc 20)", "T-997": "T-995 (portfolio screens, doc 20)", "T-865": "T-961 (`packages/db/src/job-search.ts`)", "T-867": "T-857 (`(public)` layout, `proxy.ts`), T-852 (job card view)",
           "T-868": "T-844 (resume facts)", "T-869": "T-853 (`onboarding/steps.ts`)", "T-870": "T-853 (onboarding screens and steps)",
           "T-873": "T-925 (phone onboarding)", "T-874": "T-859 (system journeys)"}
 o = ["# 22 — W12 runner hit lists (landing page chat)\n",
