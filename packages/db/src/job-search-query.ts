@@ -151,14 +151,17 @@ export function buildSearchSql(input: RoleSearchInput): SQL {
     input.q === undefined
       ? sql``
       : sql`CROSS JOIN websearch_to_tsquery('english', ${input.q}) AS tq(q)`;
-  // The caller's best score for the role's root posting, under the caller's own row security.
-  const fitJoin =
+  // The caller's best score per role (root postings only), under the caller's own row security.
+  // Built once from the caller's matches and hash-joined, not looked up for every candidate role.
+  const fitWith =
     input.sort === 'for_me'
-      ? sql`LEFT JOIN LATERAL (
-          SELECT max(m.score) AS score FROM jobs j JOIN matches m ON m.job_id = j.id
-          WHERE j.role_id = s.role_id AND j.duplicate_of IS NULL AND m.user_id = ${input.userId}
-            AND m.score IS NOT NULL) fit ON true`
+      ? sql`WITH fit AS (
+          SELECT j.role_id, max(m.score) AS score FROM matches m JOIN jobs j ON j.id = m.job_id
+          WHERE m.user_id = ${input.userId} AND m.score IS NOT NULL AND j.duplicate_of IS NULL
+            AND j.role_id IS NOT NULL
+          GROUP BY j.role_id)`
       : sql``;
+  const fitJoin = input.sort === 'for_me' ? sql`LEFT JOIN fit ON fit.role_id = s.role_id` : sql``;
   const where = searchFilters(input);
   const whereSql = where.length === 0 ? sql`` : sql`WHERE ${sql.join(where, sql` AND `)}`;
   const after = input.after === undefined ? sql`` : sql`WHERE ${keyset(spec, input.after)}`;
@@ -169,6 +172,7 @@ export function buildSearchSql(input: RoleSearchInput): SQL {
       : sql`x.k::text`;
   const fromClause = sql`job_search s ${queryJoin} ${fitJoin}`;
   return sql`
+    ${fitWith}
     SELECT x.role_id, ${text} AS k, x.indexed_seq::text AS seq
     FROM (SELECT s.role_id, s.indexed_seq, ${spec.expr} AS k FROM ${fromClause} ${whereSql}) x
     ${after}
