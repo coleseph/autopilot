@@ -13,7 +13,7 @@ import {
   LeaseLost,
   type BoardLease,
 } from './discovery.js';
-import { boardsOnCompany, dropUnusedCompany, setBoardConfirmation } from './board-confirmation.js';
+import { boardsOnCompany, setBoardConfirmation } from './board-confirmation.js';
 
 export interface BoardUpsert {
   readonly company: string;
@@ -120,7 +120,8 @@ async function confirmByImport(
         domain = coalesce(domain, ${domain}) WHERE id = ${own}`);
   }
   await setBoardConfirmation(tx, board.id, 'import', attach ?? own);
-  if (attach !== undefined && own !== null && own !== attach) await dropUnusedCompany(tx, own);
+  // The company the board leaves stays: the worker cannot see other people's rows (answers,
+  // exclusions), so it cannot know the company is unused. Part 2's name check ignores empty ones.
 }
 
 /**

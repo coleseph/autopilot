@@ -1,40 +1,15 @@
 /**
  * T-894 part 1: a user adds a board, a board is confirmed (import, domain link or staff), and what
- * is left of a company after its board moved to another one.
+ * the count of boards on a company.
  */
 import { sql } from 'drizzle-orm';
 import { notifyCrawlDue } from './crawl-lanes.js';
-import { companyHasAnswers } from './question-answers.js';
 import type { Tx } from './tx.js';
 
 export async function boardsOnCompany(tx: Tx, companyId: string): Promise<number> {
   const r = await tx.execute<{ n: number }>(sql`
     SELECT count(*)::int AS n FROM company_boards WHERE company_id = ${companyId}`);
   return r.rows[0]?.n ?? 0;
-}
-
-/**
- * Removes the company a board left, only when a query shows that nothing refers to it: no board,
- * job, contact, outreach crawl, saved answer, or entry in either `excluded_company_ids` array.
- */
-export async function dropUnusedCompany(tx: Tx, companyId: string): Promise<void> {
-  // The worker cannot read other people's rows (row security), so the foreign keys are the last
-  // check for contacts and crawls: a refused delete inside this savepoint keeps the company.
-  if (await companyHasAnswers(tx, companyId)) return;
-  try {
-    await tx.transaction(async (sp) => {
-      await sp.execute(sql`
-        DELETE FROM companies c WHERE c.id = ${companyId}
-          AND NOT EXISTS (SELECT 1 FROM company_boards x WHERE x.company_id = c.id)
-          AND NOT EXISTS (SELECT 1 FROM jobs x WHERE x.company_id = c.id)
-          AND NOT EXISTS (SELECT 1 FROM contacts x WHERE x.company_id = c.id)
-          AND NOT EXISTS (SELECT 1 FROM outreach_crawls x WHERE x.company_id = c.id)
-          AND NOT EXISTS (SELECT 1 FROM profile_preferences x WHERE c.id = ANY(x.excluded_company_ids))
-          AND NOT EXISTS (SELECT 1 FROM send_approvals x WHERE c.id = ANY(x.excluded_company_ids))`);
-    });
-  } catch (error) {
-    if ((error as { cause?: { code?: string } }).cause?.code !== '23503') throw error;
-  }
 }
 
 export type BoardConfirmation = 'import' | 'domain_link' | 'staff';

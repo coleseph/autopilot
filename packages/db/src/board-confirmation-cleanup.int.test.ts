@@ -39,6 +39,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 board confirmation cleanup', 
     await tdb.drop();
   });
   beforeEach(async () => {
+    await tdb.pool.query('DELETE FROM question_answers');
+    await tdb.pool.query('DELETE FROM profile_preferences');
     await tdb.pool.query('DELETE FROM contacts');
     await tdb.pool.query('DELETE FROM jobs');
     await tdb.pool.query('DELETE FROM user_boards');
@@ -61,7 +63,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 board confirmation cleanup', 
     slug,
   });
 
-  it("T-894 D2: attaching by domain removes the board's own company when nothing refers to it, and keeps it otherwise", async () => {
+  it("T-894 D2: attaching by domain keeps the board's own company, with its saved answer and exclusion", async () => {
     const uid = await newUser('zz1');
     await sys((tx) =>
       upsertBoards(tx, [
@@ -69,22 +71,49 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 board confirmation cleanup', 
       ]),
     );
     await sys((tx) => addUserBoardRow(tx, userBoard(uid, 'acme-jobs')));
-    await sys((tx) => addUserBoardRow(tx, userBoard(uid, 'acme-kept')));
-    const kept = await tdb.pool.query<{ company_id: string }>(
-      "SELECT company_id FROM company_boards WHERE slug = 'acme-kept'",
+    const own = (
+      await tdb.pool.query<{ company_id: string }>(
+        "SELECT company_id FROM company_boards WHERE slug = 'acme-jobs'",
+      )
+    ).rows[0]?.company_id as string;
+    await tdb.pool.query(
+      "INSERT INTO question_answers (user_id, question_key, family, value, company_id, confirmed_at) VALUES ($1, 'q1:long_text:why-us', 'long_text', 'x', $2, now())",
+      [uid, own],
+    );
+    const profile = await tdb.pool.query<{ id: string }>(
+      "INSERT INTO profiles (user_id, name) VALUES ($1, 'p') RETURNING id",
+      [uid],
     );
     await tdb.pool.query(
-      "INSERT INTO contacts (user_id, company_id, name) VALUES ($1, $2, 'Pat')",
-      [uid, kept.rows[0]?.company_id],
+      'INSERT INTO profile_preferences (user_id, profile_id, excluded_company_ids) VALUES ($1, $2, $3)',
+      [uid, profile.rows[0]?.id, [own]],
     );
-    const imports = ['acme-jobs', 'acme-kept'].map((slug) =>
-      board(2, { slug, company: 'Acme', normalizedName: 'acme', domain: 'acme.example' }),
+    // the import runs as the worker login, which cannot read these rows
+    await sys((tx) =>
+      upsertBoards(tx, [
+        board(2, {
+          slug: 'acme-jobs',
+          company: 'Acme',
+          normalizedName: 'acme',
+          domain: 'acme.example',
+        }),
+      ]),
     );
-    await sys((tx) => upsertBoards(tx, imports));
-    // Acme itself, and the company a contact still points at; the unused one is gone
-    const left = await tdb.pool.query<{ id: string }>('SELECT id FROM companies');
-    expect(left.rows).toHaveLength(2);
-    expect(left.rows.map((r) => r.id)).toContain(kept.rows[0]?.company_id);
+    const answers = await tdb.pool.query('SELECT count(*)::int AS n FROM question_answers');
+    expect(answers.rows[0]).toEqual({ n: 1 });
+    const company = await tdb.pool.query('SELECT count(*)::int AS n FROM companies WHERE id = $1', [
+      own,
+    ]);
+    expect(company.rows[0]).toEqual({ n: 1 });
+    const excl = await tdb.pool.query<{ excluded_company_ids: string[] }>(
+      'SELECT excluded_company_ids FROM profile_preferences WHERE user_id = $1',
+      [uid],
+    );
+    expect(excl.rows[0]?.excluded_company_ids).toEqual([own]);
+    const boardCompany = await tdb.pool.query<{ company_id: string }>(
+      "SELECT company_id FROM company_boards WHERE slug = 'acme-jobs'",
+    );
+    expect(boardCompany.rows[0]?.company_id).not.toBe(own);
   });
 
   it("T-894 D2: an import without a domain renames the board's company only when the board is alone on it", async () => {
