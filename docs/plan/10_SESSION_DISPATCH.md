@@ -79,7 +79,7 @@ Peak parallelism is round 1 with 60 items. Sizing the runner pool at 6–8 concu
 | T-833 | Repair the nightly load and flake runs | Sonnet 5.5 | S | — | `apps/api/load` | — |
 | T-989 | Job titles load by themselves on a new site | Sonnet 5.5 (Opus review) | S | — | `apps/workers/runtime` | — |
 | T-990 | Check our form reader against real forms, without sending anything | Sonnet 5.5 (Opus review) | S | — | `tools/form-census` | — |
-| T-991 | Only invited people can sign up, and beta users can invite two others | Sonnet 5.5 (Opus review) | M | — | `apps/api/auth` | — |
+| T-991 | Only people cole invites can sign up during the beta | Sonnet 5.5 (Opus review) | M | — | `apps/api/auth` | — |
 | T-998 | Ask once if we should never apply to the current employer | Sonnet 5.5 (Opus review) | M | — | `packages/core/policy` | — |
 | T-835 | Design: events for students, schools and employers | Opus 5.5 | M | — | `docs/design/events` | D-28, D-29 |
 | T-844 | Projects, education and volunteering count as experience | Opus 5.5 | M | — | `packages/db/tailoring` | — |

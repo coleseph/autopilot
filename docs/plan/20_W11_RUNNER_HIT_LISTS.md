@@ -204,7 +204,7 @@ Doc 22 lists the W12 items for this lane. Where it changes T-857 or T-853, doc 2
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
-| 1 | T-991 | Only invited people can sign up, and beta users can invite two others | first: nobody outside may sign up before it is built | M | CRITICAL | — |
+| 1 | T-991 | Only people cole invites can sign up during the beta | first: nobody outside may sign up before it is built | M | CRITICAL | — |
 | 2 | T-857 | A front door for each kind of visitor | all of it | M | HIGH | — |
 | 3 | T-853 | Onboarding that shows jobs in five minutes | all of it | L | HIGH | T-852 (S10) |
 | 4 | T-856 | Help for career changers and people who need work soon | all of it | M | MEDIUM | T-844 (O7) |
