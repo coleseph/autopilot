@@ -54,7 +54,11 @@ docs/plan/mobile/02_DECISIONS.md under "Steps only cole can do".
      `autopilot-<env>-mobile-symbols` role, which may only put under `symbols/` in
      `autopilot-<env>-mobile-symbols-<account>`. The role and bucket come from the infra deploy
      (docs/runbooks/infra.md); the role's trust names this workflow, a `mobile-v*` tag and exactly
-     this environment.
+     this environment. Both environments wait for a reviewer, and the symbols bundles live in a
+     1-day artifact: approve `mobile-release-dev` and `mobile-release-prod` within a day of the
+     build, or that release has no symbols. If the first real run stops at `gh attestation verify`,
+     look at the job's egress first: the CLI also fetches the attestation bundle and a trust root
+     from `tuf-repo.github.com`, and neither host is on the allowed list (not checked yet).
 7. **Secrets**, set on the environment, never on the repository:
    - `mobile-release`: `ANDROID_UPLOAD_KEYSTORE_B64` (`base64 -w0 upload.jks`),
      `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `IOS_DIST_CERT_P12_B64`, `IOS_DIST_CERT_PASSWORD`,

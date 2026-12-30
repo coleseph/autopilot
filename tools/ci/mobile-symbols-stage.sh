@@ -28,11 +28,14 @@ for p in "${platforms[@]}"; do
   # Only regular files and directories: a link could point a put at any file on the runner.
   types=$(tar -tvzf "$tarball" | cut -c1 | sort -u | tr -d '\n') || fail "$p: not a gzip tarball"
   [[ "$types" =~ ^[-d]+$ ]] || fail "$p: holds something other than files and directories ($types)"
+  # The list is read once into a variable: `tar | grep -q` under pipefail dies on the closed pipe
+  # (status 141) once the list is longer than a pipe buffer and the map comes early.
+  list=$(tar -tzf "$tarball") || fail "$p: not a gzip tarball"
   while IFS= read -r entry; do
     [[ "$entry" =~ ^$p(/[A-Za-z0-9._+@-]+)*/?$ ]] || fail "$p: entry outside $p/: $entry"
     [[ "/$entry/" != */../* && "/$entry/" != */./* ]] || fail "$p: dot path: $entry"
-  done < <(tar -tzf "$tarball")
-  tar -tzf "$tarball" | grep -qx "$p/js/0.map" || fail "$p: no main Hermes map ($p/js/0.map)"
+  done <<<"$list"
+  grep -qxF "$p/js/0.map" <<<"$list" || fail "$p: no main Hermes map ($p/js/0.map)"
 done
 
 mkdir -p "$out"

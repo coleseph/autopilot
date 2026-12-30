@@ -86,6 +86,33 @@ describe('upload-symbols stages only checked bundles (T-939, T-936 D7)', () => {
       expect(existsSync(join(base, 'out', f)), f).toBe(true);
   });
 
+  it('stages a bundle with a long file list and the map packed first (no pipe race)', () => {
+    // `tar | grep -q` under pipefail failed once the list passed about 4 KB with the map early.
+    const many = (platform: string, src: string): void => {
+      if (platform !== 'ios') return;
+      for (let i = 0; i < 60; i += 1) {
+        const d = join(
+          src,
+          platform,
+          'dsym',
+          `Some.Long.Framework.Name.${String(i)}.dSYM`,
+          'Contents',
+        );
+        mkdirSync(d, { recursive: true });
+        writeFileSync(join(d, 'Info.plist'), '<plist/>');
+      }
+    };
+    for (let run = 0; run < 10; run += 1) {
+      const base = download({
+        extra: many,
+        tarArgs: (p) => (p === 'ios' ? ['ios/js', 'ios/dsym'] : [p]),
+      });
+      const r = stage(base);
+      expect(r.stderr).toBe('');
+      expect(r.status).toBe(0);
+    }
+  });
+
   it('refuses a build id that is not 12 lowercase hex', () => {
     const base = download({});
     for (const id of ['0123456789AB', '0123456789a', '../../etc/xx', ''])
