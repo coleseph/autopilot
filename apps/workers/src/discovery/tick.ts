@@ -16,7 +16,6 @@ import {
   recordLeasedBoardCheck,
   recordPostingFormSchema,
   renewBoardLease,
-  upsertDiscoveredJobs,
   withBoardLease,
   type BoardCheck,
   type BoardLease,
@@ -43,6 +42,7 @@ import {
   type UnchangedPosting,
 } from '@autopilot/sources';
 import { createHash, randomUUID } from 'node:crypto';
+import { detailsPart, queueListedDetails, storeListedJobs } from './detail-queue.js';
 import { listingPart, writeQuarantine } from './quarantine.js';
 import { releaseWithDeferral } from './release.js';
 
@@ -52,7 +52,7 @@ import { currentOrigin, NoActiveSpanError, withSystemTrace } from '@autopilot/ob
  * A system query under the work's own trace. A lane's claim, renewal and release run outside any
  * board's trace (and the scheduled passes run inside one), so with no origin in scope it opens one.
  */
-function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+export function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   let trace: ReturnType<typeof currentOrigin>;
   try {
     trace = currentOrigin();
@@ -335,7 +335,7 @@ const FORM_CONVERTERS: Readonly<Record<string, (json: unknown) => FormSchema | n
   },
 };
 
-export function formSchemaOf(job: JobRecord): FormSchema | null {
+export function formSchemaOf(job: Partial<JobRecord>): FormSchema | null {
   const d = job.formDetail;
   if (d === undefined || !Object.hasOwn(FORM_CONVERTERS, d.ats)) return null;
   return FORM_CONVERTERS[d.ats]?.(d.json) ?? null;
@@ -362,19 +362,11 @@ export async function writeListing(
     if (id === undefined) throw new Error(`source ${key} is not registered`);
     return id;
   };
-  const bySource = new Map<string, JobRecord[]>();
-  for (const j of jobs) bySource.set(j.sourceKey, [...(bySource.get(j.sourceKey) ?? []), j]);
   const seenBySource = new Map<string, UnchangedPosting[]>();
   for (const u of unchanged) {
     seenBySource.set(u.sourceKey, [...(seenBySource.get(u.sourceKey) ?? []), u]);
   }
-  for (const [key, list] of bySource) {
-    await upsertDiscoveredJobs(tx, {
-      sourceId: sourceId(key),
-      boardId,
-      jobs: list.map(toDiscovered),
-    });
-  }
+  await storeListedJobs(tx, { boardId, sourceId, jobs, toDiscovered });
   for (const j of jobs) {
     const schema = formSchemaOf(j);
     if (schema === null) continue;
@@ -391,6 +383,8 @@ export async function writeListing(
   for (const [key, seen] of seenBySource) {
     await markPostingsSeen(tx, { sourceId: sourceId(key), seen });
   }
+  // T-821: the details this listing wants are queued here, inside the fenced commit.
+  await queueListedDetails(tx, { boardId, sourceId, write });
   await writeQuarantine(tx, { boardId, sourceId, write });
   // Closed detection (T-706): a job is closed only after two complete listings without it, six
   // hours apart, and a mass close (over max(5, half the board)) is held until a later listing confirms it. An empty list is
@@ -409,6 +403,7 @@ export function dbJobSink(data: DataAccess, sourceIds: ReadonlyMap<string, strin
           jobs,
           unchanged,
           ...listingPart(listing),
+          ...detailsPart(listing),
         }),
       ),
   };

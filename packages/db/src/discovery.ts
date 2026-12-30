@@ -9,6 +9,7 @@ import { storedDescription, upsertHashes } from '@autopilot/core';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { chunks } from './batch.js';
+import { listColumns, WHOLE_POSTING } from './job-upsert-columns.js';
 import { int4OrNull } from './pay.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
@@ -458,6 +459,11 @@ export async function upsertDiscoveredJobs(
     readonly sourceId: string;
     readonly boardId: string;
     readonly jobs: readonly DiscoveredJob[];
+    /**
+     * T-821: set when the records come from the list entry of a connector with a detail call: the
+     * columns its detail owns. A posting already stored then keeps them (list mode).
+     */
+    readonly detailAdds?: readonly ('pay' | 'text' | 'form')[] | undefined;
   },
 ): Promise<number> {
   const rows = discoveredRows(input.jobs);
@@ -483,26 +489,12 @@ export async function upsertDiscoveredJobs(
       ON CONFLICT (source_id, external_id) DO UPDATE SET
         canonical_url = EXCLUDED.canonical_url, title = EXCLUDED.title,
         location = EXCLUDED.location, remote_type = EXCLUDED.remote_type,
-        comp_min = EXCLUDED.comp_min, comp_max = EXCLUDED.comp_max,
-        pay_min = EXCLUDED.pay_min, pay_max = EXCLUDED.pay_max,
-        comp_currency = EXCLUDED.comp_currency, description_text = EXCLUDED.description_text,
         posted_at = EXCLUDED.posted_at, last_seen_at = now(), closed_at = NULL,
         missing_count = 0, first_missing_at = NULL,
         terms_flags = EXCLUDED.terms_flags,
         normalized_title = EXCLUDED.normalized_title,
-        description_hash = EXCLUDED.description_hash,
-        content_hash = EXCLUDED.content_hash,
         listing_hash = EXCLUDED.listing_hash,
-        dedupe_fingerprint = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
-                                  THEN NULL ELSE jobs.dedupe_fingerprint END,
-        version = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
-                       THEN coalesce(jobs.version, 0) + 1 ELSE coalesce(jobs.version, 1) END,
-        enrich_status = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
-                              OR jobs.enrich_status = 'skipped' THEN 'pending'
-                             ELSE jobs.enrich_status END,
-        enrich_attempts = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
-                                OR jobs.enrich_status = 'skipped' THEN 0
-                               ELSE jobs.enrich_attempts END`);
+        ${input.detailAdds === undefined ? WHOLE_POSTING : listColumns(input.detailAdds)}`);
   }
   return rows.length;
 }

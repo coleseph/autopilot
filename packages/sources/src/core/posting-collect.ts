@@ -1,11 +1,12 @@
 /**
  * Turns one listing into what a refresh stores (T-822): a record for every posting that can be
- * read, a quarantine entry for every one that cannot, and the counts the outcome reports. Detail is
- * fetched only for new, changed or swept postings (T-714 §4). A detail answer that cannot be read
- * costs that posting its form and pay, never the posting or the board; a detail call that fails in
- * any other way (the network, the budget, an abort) still fails the refresh, as before.
+ * read, a quarantine entry for every one that cannot, and the counts the outcome reports.
+ *
+ * T-821: the list step makes no detail call. A posting of a connector with a detail is stored from
+ * its list entry, and the detail it wants (new, changed, or the day's sweep bucket, T-714 §4) is
+ * returned in `wants`: the sink queues those in the listing's own transaction, and the detail loop
+ * reads them afterwards. So a refresh costs the list call whatever the board's size.
  */
-import { z } from 'zod';
 import { sweepBucketOf } from './cadence.js';
 import type {
   BoardRef,
@@ -15,6 +16,7 @@ import type {
   RejectedEntry,
   SourceConnector,
 } from './connector.js';
+import type { DetailRef } from './detail.js';
 import {
   buildJobRecord,
   type LinkProbe,
@@ -29,10 +31,22 @@ export interface UnchangedPosting {
   readonly listingHash: string;
 }
 
+/** A posting whose detail is to be read after the listing is stored (T-821 D1). */
+export interface DetailWant {
+  readonly sourceKey: string;
+  readonly externalId: string;
+  readonly listingHash: string;
+  readonly reason: 'new' | 'changed' | 'sweep';
+  readonly ref: DetailRef;
+}
+
 export interface CollectedPostings {
   readonly jobs: JobRecord[];
   readonly unchanged: UnchangedPosting[];
   readonly quarantined: QuarantinedPosting[];
+  /** T-821: the details this listing wants read. */
+  readonly wants: DetailWant[];
+  /** How many details were queued (`wants.length`). */
   readonly details: number;
   /** Postings stored after at least one repair. */
   readonly repaired: number;
@@ -51,14 +65,21 @@ export interface CollectOptions {
   readonly signal?: AbortSignal | undefined;
 }
 
-const UNREADABLE_CODES = new Set(['bad_json', 'not_json']);
-
-/** A detail answer that arrived but has a shape or a body we cannot read. */
-function unreadable(err: unknown): boolean {
-  if (err instanceof z.ZodError) return true;
-  if (!(err instanceof Error) || err.name !== 'ConnectorError') return false;
-  const code = (err as { code?: unknown }).code;
-  return typeof code === 'string' && UNREADABLE_CODES.has(code);
+/**
+ * What a listed posting of a detail connector needs: nothing (unchanged), a sweep of its stored
+ * detail, or to be stored again from the list with its detail queued.
+ */
+function detailNeed(
+  posting: RawPosting,
+  hash: string,
+  opts: CollectOptions,
+): 'unchanged' | 'sweep' | 'new' | 'changed' {
+  const stored = opts.known.get(posting.externalId);
+  if (stored === undefined) return 'new';
+  if (stored !== hash) return 'changed';
+  return opts.sweepBucket !== null && sweepBucketOf(posting.externalId) === opts.sweepBucket
+    ? 'sweep'
+    : 'unchanged';
 }
 
 /** The rejected list entries that still have an id: those can be set aside by name. */
@@ -91,10 +112,12 @@ export async function collectPostings(
   opts: CollectOptions,
 ): Promise<CollectedPostings> {
   const sourceKey = connector.source.key;
+  const detail = connector.detail;
   const out: CollectedPostings & { details: number; repaired: number; bad: number } = {
     jobs: [],
     unchanged: [],
     quarantined: [],
+    wants: [],
     details: 0,
     repaired: 0,
     repairs: {},
@@ -103,34 +126,31 @@ export async function collectPostings(
   out.bad += listed.rejected.length;
   out.quarantined.push(...rejectedAside(sourceKey, listed.rejected));
   for (const { posting, hash } of listed.hashed) {
-    let full = posting;
-    const extra: RepairCode[] = [];
-    if (connector.fetchDetail !== undefined) {
-      const due =
-        opts.known.get(posting.externalId) !== hash ||
-        (opts.sweepBucket !== null && sweepBucketOf(posting.externalId) === opts.sweepBucket);
-      if (!due) {
-        out.unchanged.push({ sourceKey, externalId: posting.externalId, listingHash: hash });
-        continue;
-      }
-      try {
-        full = await connector.fetchDetail(posting, client, opts.signal);
-      } catch (err) {
-        if (!unreadable(err)) throw err;
-        extra.push('detail_unreadable');
-      }
-      out.details += 1;
+    const need = detail === undefined ? null : detailNeed(posting, hash, opts);
+    const want = (reason: DetailWant['reason']): void => {
+      if (detail === undefined) return;
+      const ref = detail.ref(posting, board);
+      out.wants.push({ sourceKey, externalId: posting.externalId, listingHash: hash, reason, ref });
+    };
+    if (need === 'unchanged' || need === 'sweep') {
+      out.unchanged.push({ sourceKey, externalId: posting.externalId, listingHash: hash });
+      if (need === 'sweep') want('sweep');
+      continue;
     }
-    const built = await buildJobRecord(connector, full, board, hash, opts);
+    const built = await buildJobRecord(connector, posting, board, hash, opts);
     if ('quarantine' in built) {
       out.bad += 1;
       out.quarantined.push({ sourceKey, externalId: posting.externalId, ...built.quarantine });
       continue;
     }
-    const repairs = [...extra, ...built.repairs];
-    if (repairs.length > 0) out.repaired += 1;
-    for (const code of repairs) out.repairs[code] = (out.repairs[code] ?? 0) + 1;
-    out.jobs.push(built.record);
+    if (built.repairs.length > 0) out.repaired += 1;
+    for (const code of built.repairs) out.repairs[code] = (out.repairs[code] ?? 0) + 1;
+    // The record says which columns its detail owns, so the store keeps them on a changed posting.
+    out.jobs.push(
+      detail === undefined ? built.record : { ...built.record, detailAdds: detail.adds },
+    );
+    if (need !== null) want(need);
   }
+  out.details = out.wants.length;
   return out;
 }

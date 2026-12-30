@@ -8,7 +8,7 @@
 import { TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
 import { z } from 'zod';
 import type { FormSchema } from '../ats/form-schema.js';
-import type { ConnectorDetail } from './detail.js';
+import type { ConnectorDetail, DetailAdds } from './detail.js';
 import type { Fetcher, FetchRequest, FetchResult } from './fetcher.js';
 import { CrawlChallengeError, crawlChallengeOf } from './challenge.js';
 import { FetchPolicyError } from './net-policy.js';
@@ -151,6 +151,11 @@ export const NormalizedJobSchema = z
 export type NormalizedJob = z.infer<typeof NormalizedJobSchema>;
 
 export interface JobRecord extends NormalizedJob {
+  /**
+   * T-821: set on a record built from the list entry of a connector with a detail: the columns the
+   * detail owns. The store keeps those columns on a posting it already has.
+   */
+  readonly detailAdds?: readonly DetailAdds[];
   readonly sourceKey: string;
   readonly boardId: string;
   readonly termsFlags: TermsFlags;

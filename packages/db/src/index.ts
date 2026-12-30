@@ -287,6 +287,7 @@ export {
   type DetailCommitSummary,
   type DetailResult,
 } from './crawl-detail-commit.js';
+export { refuseDetailBatch, type DetailRefusal } from './crawl-detail-pause.js';
 export * from './posting-quarantine.js';
 export * from './match-fanout.js';
 export * from './audit-export.js';

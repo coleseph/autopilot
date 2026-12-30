@@ -15,6 +15,7 @@ import {
   nextDueAt,
   type BoardLease,
   type DataAccess,
+  type DetailBatch,
   type LaneBacklog,
   type PausedHost,
 } from '@autopilot/db';
@@ -23,6 +24,7 @@ import {
   budgetFor,
   claimFairly,
   CRAWL_LANES,
+  DETAIL_BATCH,
   HostBudgetUnavailable,
   hostKeyOf,
   hostShare,
@@ -37,6 +39,7 @@ import {
   type LaneSettings,
 } from '@autopilot/sources';
 import { runCompanyPages } from '../registry/company-pages.js';
+import { claimDetails, runClaimedBatch, type DetailStepResult } from './detail-step.js';
 import {
   dbBoardStore,
   ensureFeedBoardRows,
@@ -98,6 +101,8 @@ export type LaneEvent =
       readonly quarantined: number;
       readonly repaired: number;
     }
+  /** T-821: one detail batch (`crawl.detail.*`). */
+  | { readonly kind: 'detail'; readonly lane: CrawlLane; readonly batch: DetailStepResult }
   | { readonly kind: 'company_pages'; readonly checked: number; readonly failed: boolean }
   | { readonly kind: 'backlog'; readonly backlog: LaneBacklog }
   | { readonly kind: 'paused_host'; readonly host: PausedHost | null }
@@ -204,6 +209,14 @@ interface FairTurns {
   /** Claims one board for a free slot; the board's host then counts one slot until `done`. */
   claim(): Promise<BoardRef | undefined>;
   done(board: BoardRef): void;
+  /**
+   * T-821: claims a detail batch for a slot that found no board. The claim leaves alone the hosts
+   * at their share, and the batch's host counts one slot until `doneHost`.
+   */
+  claimDetail(
+    claim: (skipHosts: readonly string[]) => Promise<DetailBatch | null>,
+  ): Promise<DetailBatch | null>;
+  doneHost(host: string): void;
 }
 
 function fairTurns(cfg: LaneSettings, store: ReturnType<typeof dbBoardStore>): FairTurns {
@@ -221,6 +234,18 @@ function fairTurns(cfg: LaneSettings, store: ReturnType<typeof dbBoardStore>): F
     },
     done: (board) => {
       turns.give(hostKeyOf(board));
+    },
+    claimDetail: (claim) => {
+      const next = line.then(async () => {
+        const batch = await claim(turns.full());
+        if (batch !== null) turns.take(batch.board.hostKey);
+        return batch;
+      });
+      line = next.catch(() => undefined);
+      return next;
+    },
+    doneHost: (host) => {
+      turns.give(host);
     },
   };
 }
@@ -249,7 +274,9 @@ async function slotLoop(s: Slot): Promise<void> {
     }
     const board = await s.turns.claim();
     if (board === undefined) {
-      await s.idle(lane);
+      // T-821 D5: lists first. Only a slot that found no board to list reads details, so while a
+      // host's lists are behind, every turn of that host goes to a list.
+      if (!(await detailTurn(s))) await s.idle(lane);
       continue;
     }
     const started = clock.now().getTime();
@@ -278,6 +305,39 @@ async function slotLoop(s: Slot): Promise<void> {
       s.turns.done(board);
     }
   }
+}
+
+/** T-821: one detail batch for a free slot. False when the lane has no detail to read now. */
+async function detailTurn(s: Slot): Promise<boolean> {
+  const { lane, cfg, runtime, clock, opts } = s;
+  const base = {
+    data: opts.data,
+    registry: opts.registry,
+    runtime,
+    lane,
+    worker: `${opts.worker}:${lane}`,
+    leaseSeconds: cfg.leaseSeconds,
+    limit: DETAIL_BATCH,
+    now: () => clock.now(),
+    timers: clock,
+  };
+  const batch = await s.turns.claimDetail((skipHosts) => claimDetails({ ...base, skipHosts }));
+  if (batch === null) return false;
+  const deadline = new AbortController();
+  const deadlineAtMs = clock.now().getTime() + cfg.deadlineSeconds * 1000;
+  const timer = clock.setTimeout(() => {
+    deadline.abort(new Error('detail batch deadline'));
+  }, cfg.deadlineSeconds * 1000);
+  try {
+    const done = await withSystemTrace('crawl_detail', () =>
+      runClaimedBatch({ ...base, deadlineAtMs, signal: deadline.signal }, batch),
+    );
+    opts.onEvent?.({ kind: 'detail', lane, batch: done });
+  } finally {
+    clock.clearTimeout(timer);
+    s.turns.doneHost(batch.board.hostKey);
+  }
+  return true;
 }
 
 /** T-822: what a refresh set aside or repaired, and a listing that was mostly unreadable. */
