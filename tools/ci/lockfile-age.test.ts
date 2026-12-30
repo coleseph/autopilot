@@ -38,7 +38,7 @@ describe('the lockfile waiting period', () => {
   });
 
   it('T-893 AC 1: only a package name becomes part of the registry address', () => {
-    expect(registryUrl('@s/new')).toBe('https://registry.npmjs.org/@s%2fnew');
+    expect(registryUrl('@s/new')).toBe('https://registry.npmjs.org/%40s%2fnew');
     for (const bad of ['..', 'a?x=1', 'a#b', '@s/../x'])
       expect(() => registryUrl(bad), bad).toThrow('not a package name');
   });

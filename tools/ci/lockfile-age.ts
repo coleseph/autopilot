@@ -57,7 +57,7 @@ const PACKAGE_NAME = /^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/u;
 
 export function registryUrl(name: string): string {
   if (!PACKAGE_NAME.test(name)) throw new Error(`not a package name: ${name}`);
-  return `https://registry.npmjs.org/${name.replace('/', '%2f')}`;
+  return `https://registry.npmjs.org/${name.split('/').map(encodeURIComponent).join('%2f')}`;
 }
 
 const registry: PublishTimes = async (name) => {
