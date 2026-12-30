@@ -240,6 +240,7 @@ export function createClient(opts: ClientOptions) {
     },
     jobs: {
       save: (...a: ArgsTuple<R['jobs.save']>) => callRoute(routes['jobs.save'], a[0], opts),
+      search: (...a: ArgsTuple<R['jobs.search']>) => callRoute(routes['jobs.search'], a[0], opts),
     },
     meta: {
       openapi: (...a: ArgsTuple<R['meta.openapi']>) =>
@@ -352,6 +353,9 @@ export function createClient(opts: ClientOptions) {
       shelf: (...a: ArgsTuple<R['queue.shelf']>) => callRoute(routes['queue.shelf'], a[0], opts),
       skip: (...a: ArgsTuple<R['queue.skip']>) => callRoute(routes['queue.skip'], a[0], opts),
       unskip: (...a: ArgsTuple<R['queue.unskip']>) => callRoute(routes['queue.unskip'], a[0], opts),
+    },
+    roles: {
+      get: (...a: ArgsTuple<R['roles.get']>) => callRoute(routes['roles.get'], a[0], opts),
     },
     selfId: {
       get: (...a: ArgsTuple<R['selfId.get']>) => callRoute(routes['selfId.get'], a[0], opts),

@@ -658,6 +658,11 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     companyPages: fakeCompanyPages,
     sendApproval: fakeSendApproval,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
+    jobSearch: {
+      search: () => Promise.resolve({ results: [], next: null }),
+      role: (roleId) =>
+        Promise.resolve({ roleId, resolvedRoleId: roleId, open: false, role: null }),
+    },
     gmail: fakeGmail,
     answers: fakeAnswers,
     experience: fakeExperience,
