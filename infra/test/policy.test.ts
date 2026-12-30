@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { RETENTION, loadConfig } from '../src/config.js';
 import { SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
+import { TOKEN_SIGNING } from '../src/constructs/keys.js';
 import { USER_OBJECT_PREFIXES } from '../src/constructs/storage.js';
 import { APP_SECRET_NAMES } from '../src/constructs/secrets.js';
 import {
@@ -225,7 +226,7 @@ describe('data stores', () => {
       Properties: { EnableKeyRotation?: boolean; KeyUsage?: string };
     }[];
     const signing = all.filter((k) => k.Properties.KeyUsage === 'SIGN_VERIFY');
-    expect(signing).toHaveLength(1); // T-890: rotated by hand, see TOKEN_SIGNING
+    expect(signing).toHaveLength(TOKEN_SIGNING.published.length); // T-890: rotated by hand
     const keys = all.filter((k) => !signing.includes(k));
     expect(keys).toHaveLength(10); // break-glass, cache (T-709), notify (T-717), import (T-203) and audit export (CO-20)
     for (const k of keys) expect(k.Properties.EnableKeyRotation).toBe(true);
@@ -490,7 +491,10 @@ describe('T-005 security acceptance', () => {
         const tokenSigning =
           role === 'Api' &&
           ['kms:Sign', 'kms:GetPublicKey'].includes(st.Action as string) &&
-          /^\{"Fn::GetAtt":\["KeysTokenSigning\w+","Arn"\]\}$/.test(JSON.stringify(st.Resource));
+          // Every key named must be a signing key; a rotation names two.
+          asArray(st.Resource).every((r) =>
+            /^\{"Fn::GetAtt":\["KeysTokenSigning\w+","Arn"\]\}$/.test(JSON.stringify(r)),
+          );
         expect(scoped || perUser || transcribe || tokenSigning, JSON.stringify(st)).toBe(true);
       }
     },

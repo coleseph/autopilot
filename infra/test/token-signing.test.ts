@@ -61,7 +61,12 @@ describe('device token signing keys', () => {
     for (const { id, st } of allowed) {
       expect(id).toMatch(/^ComputeApiTaskRoleDefaultPolicy/);
       expect(st.Action).toBe('kms:Sign');
-      expect(JSON.stringify(st.Resource)).toMatch(/KeysTokenSigning1/);
+      // Exactly the published generations, so this holds at every step of a rotation.
+      const named = asArray(st.Resource).map(
+        (r) =>
+          /^\{"Fn::GetAtt":\["KeysTokenSigning(\d)\w{8}","Arn"\]\}$/.exec(JSON.stringify(r))?.[1],
+      );
+      expect(named).toEqual(TOKEN_SIGNING.published.map(String));
       expect(st.Condition).toEqual({
         StringEquals: { 'kms:SigningAlgorithm': 'ECDSA_SHA_256', 'kms:MessageType': 'DIGEST' },
       });
