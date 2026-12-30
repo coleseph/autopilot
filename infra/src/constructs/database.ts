@@ -13,7 +13,23 @@ export interface DatabaseProps {
   readonly secretKey: kms.IKey;
 }
 
+/** Parameter group settings. */
+const PARAMETERS = {
+  'rds.force_ssl': '1',
+  ssl_min_protocol_version: 'TLSv1.2',
+  log_statement: 'ddl',
+  log_min_duration_statement: '1000',
+  log_parameter_max_length: '0',
+  log_parameter_max_length_on_error: '0',
+  log_error_verbosity: 'terse',
+  'pgaudit.log': 'ddl,role',
+  shared_preload_libraries: 'pg_stat_statements,pgaudit',
+};
+
 /**
+ * Logs keep no values (infra/test/db-log-values.test.ts): the parameter group sets
+ * log_parameter_max_length(_on_error) to 0 and log_error_verbosity to terse, because the three-month
+ * CloudWatch logs would otherwise hold bound values and the value behind a unique-rule error.
  * RDS Postgres 16 in isolated subnets. TLS is forced by parameter, storage and
  * Performance Insights are KMS-encrypted, automated backups give PITR, and the
  * master password lives in Secrets Manager with 30-day rotation. pgvector is
@@ -39,20 +55,7 @@ export class Database extends Construct {
     const parameterGroup = new rds.ParameterGroup(this, 'Params', {
       engine,
       description: 'Autopilot Postgres: TLS required, statement logging for DDL',
-      parameters: {
-        'rds.force_ssl': '1',
-        ssl_min_protocol_version: 'TLSv1.2',
-        log_statement: 'ddl',
-        log_min_duration_statement: '1000',
-        // The logs keep three months and go to CloudWatch: no bound values in a statement's log or
-        // an error's, and terse errors (the default detail names the clashing value, such as an
-        // email behind a unique rule). Pinned in infra/test/db-log-values.test.ts.
-        log_parameter_max_length: '0',
-        log_parameter_max_length_on_error: '0',
-        log_error_verbosity: 'terse',
-        'pgaudit.log': 'ddl,role',
-        shared_preload_libraries: 'pg_stat_statements,pgaudit',
-      },
+      parameters: PARAMETERS,
     });
 
     this.instance = new rds.DatabaseInstance(this, 'Postgres', {
