@@ -1,6 +1,6 @@
 /**
  * The watcher moves nothing but its own records (T-953 D5): its code never names the confirmation
- * table, the grant, or any database call but the three of the `terms_watch` scope, and it does not
+ * table, the grant, or any database call but the four of the `terms_watch` scope, and it does not
  * assign to the register.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -29,7 +29,7 @@ describe('terms watcher isolation (T-953)', () => {
       );
   });
 
-  it('writes only through the three terms_watch calls', () => {
+  it('writes only through the terms_watch calls (record, open a task) and reads only through two', () => {
     const imports = sources.flatMap(({ text }) =>
       [...text.matchAll(/import\s+(type\s+)?\{([^}]*)\}\s*from\s*'@autopilot\/db'/gu)]
         .filter((m) => m[1] === undefined)
@@ -40,7 +40,12 @@ describe('terms watcher isolation (T-953)', () => {
             .filter((n) => n !== '' && !n.startsWith('type ')),
         ),
     );
-    expect(imports.sort()).toEqual(['termsWatchLast', 'termsWatchOpenTask', 'termsWatchRecord']);
+    expect(imports.sort()).toEqual([
+      'termsWatchLast',
+      'termsWatchOpenTask',
+      'termsWatchOverdue',
+      'termsWatchRecord',
+    ]);
   });
 
   it('does not assign to or rebuild the register', () => {
