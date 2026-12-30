@@ -8,6 +8,7 @@
 import { TermsFlagsSchema, type TermsFlags } from '@autopilot/contracts';
 import { z } from 'zod';
 import type { FormSchema } from '../ats/form-schema.js';
+import type { ConnectorDetail } from './detail.js';
 import type { Fetcher, FetchRequest, FetchResult } from './fetcher.js';
 import { CrawlChallengeError, crawlChallengeOf } from './challenge.js';
 import { FetchPolicyError } from './net-policy.js';
@@ -99,6 +100,11 @@ export interface SourceConnector {
     client: DiscoveryClient,
     signal?: AbortSignal,
   ): Promise<RawPosting>;
+  /**
+   * T-821 D7: the detail call as its own unit of work. A connector that has one is stored from its
+   * list entry first, and its postings' details are read afterwards from the queue.
+   */
+  readonly detail?: ConnectorDetail;
   /** Pure: no I/O. */
   normalize(posting: RawPosting, board: BoardRef): NormalizedJob;
   /**

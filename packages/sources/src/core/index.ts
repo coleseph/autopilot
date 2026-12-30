@@ -2,6 +2,7 @@ export * from './budget-usage.js';
 export * from './cadence.js';
 export * from './challenge.js';
 export * from './connector.js';
+export * from './detail.js';
 export * from './crawl-policy.js';
 export * from './fetcher.js';
 export * from './host-budget.js';
