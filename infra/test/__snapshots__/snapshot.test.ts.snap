@@ -10499,6 +10499,13 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilityjobsearchreconcilefixedCA9B745E",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityllmbudgetsettlefailedB2AED952",
                   "Arn",
                 ],
@@ -10821,7 +10828,7 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-111111111111-us-east-1/3713de822aa65f5adb7c61819f20af27ca3dc22204e2ba3e6458ef7b751572ee.json",
+              "/cdk-hnb659fds-assets-111111111111-us-east-1/a48243a9393bd563b054b7876e22c8ef8f289293907846b1ea2ae55c225c720c.json",
             ],
           ],
         },
@@ -11604,6 +11611,36 @@ exports[`synth snapshots > Autopilot-dev-platform 1`] = `
           },
         ],
         "Threshold": 10,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityjobsearchreconcilefixedCA9B745E": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The search reconcile job had to repair rows: a writer is missing its refresh (T-961)",
+        "AlarmName": "autopilot-dev-job-search-reconcile-fixed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "JobSearchReconcileFixed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "dev",
+          },
+        ],
+        "Threshold": 1,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",
@@ -26854,6 +26891,13 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               "","",
               {
                 "Fn::GetAtt": [
+                  "ObservabilityjobsearchreconcilefixedCA9B745E",
+                  "Arn",
+                ],
+              },
+              "","",
+              {
+                "Fn::GetAtt": [
                   "ObservabilityllmbudgetsettlefailedB2AED952",
                   "Arn",
                 ],
@@ -27176,7 +27220,7 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
               {
                 "Ref": "AWS::URLSuffix",
               },
-              "/cdk-hnb659fds-assets-222222222222-us-east-1/1f3095655d756dd042e250d6300e6fc0c5e0115ddb0ef01115a6f00a572f2751.json",
+              "/cdk-hnb659fds-assets-222222222222-us-east-1/549c78643a539515f169c4d25e08aee7e863479755dccaa7781a451bf7f55ae1.json",
             ],
           ],
         },
@@ -27959,6 +28003,36 @@ exports[`synth snapshots > Autopilot-prod-platform 1`] = `
           },
         ],
         "Threshold": 10,
+        "TreatMissingData": "notBreaching",
+      },
+      "Type": "AWS::CloudWatch::Alarm",
+    },
+    "ObservabilityjobsearchreconcilefixedCA9B745E": {
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "ObservabilityAlarmTopicF724909D",
+          },
+        ],
+        "AlarmDescription": "The search reconcile job had to repair rows: a writer is missing its refresh (T-961)",
+        "AlarmName": "autopilot-prod-job-search-reconcile-fixed",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "MetricName": "JobSearchReconcileFixed",
+        "Namespace": "Autopilot/Workers",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot",
+          },
+          {
+            "Key": "env",
+            "Value": "prod",
+          },
+        ],
+        "Threshold": 1,
         "TreatMissingData": "notBreaching",
       },
       "Type": "AWS::CloudWatch::Alarm",

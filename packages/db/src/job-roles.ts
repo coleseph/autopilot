@@ -9,6 +9,8 @@
  * they never act on a group at the same time (design section 9, condition 8).
  */
 import { sql } from 'drizzle-orm';
+import { uuidArray } from './sql-arrays.js';
+import { refreshRoleSearch, staleSearchRoles } from './job-search.js';
 import type { Tx } from './tx.js';
 
 /** A Postgres array literal for one bound parameter (a JS array would be spread into a tuple). */
@@ -173,6 +175,8 @@ export async function mergeRoles(
       traceId: input.traceId,
     });
   }
+  // A merged-away role leaves search (D4).
+  await refreshRoleSearch(tx, losers);
 }
 
 interface CopyRow extends Record<string, unknown> {
@@ -183,10 +187,68 @@ interface CopyRow extends Record<string, unknown> {
 }
 
 /**
- * Recomputes the role's primary copy and openness from its copies (D3) and writes `primary_changed`,
- * `closed` or `reopened` when something moved. A merged role is left alone.
+ * Recomputes the role's primary copy and openness from its copies (D3), writes `primary_changed`,
+ * `closed` or `reopened` when something moved, and brings the role's search row up to date (D4).
  */
 export async function refreshRole(
+  tx: Tx,
+  input: { readonly roleId: string; readonly reason: string; readonly traceId: string },
+): Promise<void> {
+  await refreshRoleState(tx, input);
+  await refreshRoleSearch(tx, [input.roleId]);
+}
+
+/** Refreshes the roles these postings belong to; a posting with no role yet is left to dedupe. */
+export async function refreshRolesOfJobs(
+  tx: Tx,
+  input: { readonly jobIds: readonly string[]; readonly reason: string; readonly traceId: string },
+): Promise<void> {
+  if (input.jobIds.length === 0) return;
+  const res = await tx.execute<{ role_id: string }>(sql`
+    SELECT DISTINCT role_id FROM jobs
+    WHERE id = ANY(${uuidArray(input.jobIds)}) AND role_id IS NOT NULL ORDER BY role_id`);
+  for (const r of res.rows)
+    await refreshRole(tx, { roleId: r.role_id, reason: input.reason, traceId: input.traceId });
+}
+
+/**
+ * The crawl's call (D4): the roles of the board's postings whose content changed or reopened in this
+ * transaction (`content_changed_at = now()`), and of the ones this listing closed.
+ */
+export async function refreshRolesAfterListing(
+  tx: Tx,
+  input: {
+    readonly boardId: string;
+    readonly closedJobIds: readonly string[];
+    readonly traceId: string;
+  },
+): Promise<void> {
+  const res = await tx.execute<{ id: string }>(sql`
+    SELECT id FROM jobs WHERE board_id = ${input.boardId} AND content_changed_at = now()`);
+  await refreshRolesOfJobs(tx, {
+    jobIds: [...res.rows.map((r) => r.id), ...input.closedJobIds],
+    reason: 'crawl',
+    traceId: input.traceId,
+  });
+}
+
+/** The safety net (D4): refreshes what a writer missed and reports how many roles were wrong. */
+export async function reconcileRoleSearch(
+  tx: Tx,
+  input: { readonly limit: number; readonly traceId: string },
+): Promise<number> {
+  const stale = await staleSearchRoles(tx, input.limit);
+  let fixed = 0;
+  // Id order, as the crawl locks roles, so the two cannot deadlock.
+  for (const roleId of [...stale].sort()) {
+    await refreshRoleState(tx, { roleId, reason: 'reconcile', traceId: input.traceId });
+    fixed += await refreshRoleSearch(tx, [roleId]);
+  }
+  return fixed;
+}
+
+/** The openness and primary copy of one role. A merged role is left alone. */
+async function refreshRoleState(
   tx: Tx,
   input: { readonly roleId: string; readonly reason: string; readonly traceId: string },
 ): Promise<void> {
@@ -295,7 +357,11 @@ export async function placeJobInRole(tx: Tx, input: PlaceInput): Promise<string>
       target = await createRole(tx, { jobId: duplicateOf, traceId, reason });
       await tx.execute(sql`UPDATE jobs SET role_id = ${target} WHERE id = ${duplicateOf}`);
     }
-    if (own === target) return target;
+    if (own === target) {
+      // Nothing moved, but the pass may have changed what the copy shows (its ghost score).
+      await refreshRole(tx, { roleId: target, reason, traceId });
+      return target;
+    }
     await tx.execute(sql`UPDATE jobs SET role_id = ${target} WHERE id = ${jobId}`);
     if (own !== null) {
       const left = await tx.execute<{ n: number }>(

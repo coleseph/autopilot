@@ -391,7 +391,8 @@ export async function markPostingsSeen(
   if (input.seen.length === 0) return 0;
   const r = await tx.execute(sql`
     UPDATE jobs j SET last_seen_at = now(), closed_at = NULL, missing_count = 0,
-                      first_missing_at = NULL
+                      first_missing_at = NULL,
+                      content_changed_at = CASE WHEN j.closed_at IS NULL THEN j.content_changed_at ELSE now() END
     FROM unnest(${textArray(input.seen.map((p) => p.externalId))},
                 ${textArray(input.seen.map((p) => p.listingHash))}) AS s(external_id, listing_hash)
     WHERE j.source_id = ${input.sourceId} AND j.external_id = s.external_id
@@ -467,13 +468,13 @@ export async function upsertDiscoveredJobs(
                         location, remote_type, comp_min, comp_max, pay_min, pay_max,
                         comp_currency, description_text, posted_at, first_seen_at, last_seen_at, terms_flags,
                         normalized_title, description_hash, content_hash, version, enrich_status,
-                        listing_hash)
+                        listing_hash, content_changed_at)
       SELECT ${input.sourceId}::uuid, ${input.boardId}::uuid,
              (SELECT company_id FROM company_boards WHERE id = ${input.boardId}),
              r.external_id, r.canonical_url, r.title, r.location, r.remote_type, r.comp_min,
              r.comp_max, r.pay_min, r.pay_max, r.comp_currency, r.description_text, r.posted_at, now(), now(),
              r.terms_flags, r.normalized_title, r.description_hash, r.content_hash, 1, 'pending',
-             r.listing_hash
+             r.listing_hash, now()
         FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS r(
                external_id text, canonical_url text, title text, location text, remote_type text,
                comp_min integer, comp_max integer, pay_min bigint, pay_max bigint,
@@ -493,6 +494,10 @@ export async function upsertDiscoveredJobs(
         description_hash = EXCLUDED.description_hash,
         content_hash = EXCLUDED.content_hash,
         listing_hash = EXCLUDED.listing_hash,
+        -- T-961: only new text or a reopen counts as a change; a crawl touch never moves it.
+        content_changed_at = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+                                    OR jobs.closed_at IS NOT NULL
+                                  THEN now() ELSE jobs.content_changed_at END,
         dedupe_fingerprint = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
                                   THEN NULL ELSE jobs.dedupe_fingerprint END,
         version = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
