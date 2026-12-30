@@ -17,20 +17,15 @@
  */
 import {
   applyRerank,
-  classifyLane,
-  matchStageLaneInput,
   rerankRef,
   scoreFit,
   selectForRerank,
   type FitResult,
   type JobFacts,
-  type JobLaneContext,
-  type LaneDecision,
 } from '@autopilot/core';
 import {
   loadJobFacts,
   loadJobTitles,
-  loadLaneContext,
   loadSeekerFacts,
   markMatched,
   matchRunStartMs,
@@ -50,7 +45,9 @@ import {
 } from '@autopilot/llm-gateway';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
+import { sendRouteOpen } from '../draft/place.js';
 import { upgradeForProfile } from '../enrich/upgrade.js';
+import { decideLanes, type LaneSettings } from './lanes.js';
 import { defineWorkflow } from '../workflows/define.js';
 import { step } from '../workflows/steps.js';
 
@@ -67,56 +64,14 @@ const WITHOUT_MODEL = ['over_budget', 'budget_unavailable', 'consent_required'] 
 /** The model gave nothing usable: the jobs stay as they were scored. */
 const NO_ANSWER = ['refused', 'schema_invalid', 'truncated'] as const;
 
-/** Lane policy settings for this deployment (T-310). */
-export interface LaneSettings {
-  /** False until T-409 passes its gate: no match is ever placed in Auto. */
-  readonly autoAvailable: boolean;
-  /** ATS kinds with a shipped fill adapter (packages/ats-adapters). */
-  readonly readyAdapters: ReadonlySet<string>;
-}
-
 export const DEFAULT_LANE_SETTINGS: LaneSettings = {
-  autoAvailable: false,
   readyAdapters: new Set(['greenhouse']),
+  routeOpen: sendRouteOpen,
 };
-
-/** A job the lane loader did not find has no board, so no ATS: Manual. */
-const NO_JOB_CONTEXT: JobLaneContext = { ats: null, adapterReady: false, daysSinceChallenge: null };
-
-/**
- * Lane decisions for scored jobs at the `match` stage (provisional until the form is read).
- * Without a profile context every decision fails closed to Manual.
- */
-async function decideLanes(
-  tx: Tx,
-  input: MatchProfileInput,
-  jobs: readonly { jobId: string; result: ScoredResult }[],
-  lane: LaneSettings,
-  at: Date,
-): Promise<{ jobId: string; result: ScoredResult; lane: LaneDecision }[]> {
-  const ctx = await loadLaneContext(
-    tx,
-    input.userId,
-    input.profileId,
-    jobs.map((j) => j.jobId),
-    { now: at, autoAvailable: lane.autoAvailable, readyAdapters: lane.readyAdapters },
-  );
-  return jobs.map((j) => ({
-    ...j,
-    lane: classifyLane(
-      ctx === null
-        ? null
-        : matchStageLaneInput(ctx.profile, ctx.jobs.get(j.jobId) ?? NO_JOB_CONTEXT, {
-            score: j.result.score,
-            knockoutUnknowns: j.result.unknowns.length,
-          }),
-    ),
-  }));
-}
 
 export interface MatchDeps {
   readonly data: DataAccess;
-  /** Defaults to DEFAULT_LANE_SETTINGS (Auto off). */
+  /** Defaults to DEFAULT_LANE_SETTINGS (the database switch of each hiring system). */
   readonly lane?: LaneSettings;
   readonly embedder: Embedder;
   /** Absent: matches stay "not reranked" (tests, or a deployment without model access). */
