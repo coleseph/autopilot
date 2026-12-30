@@ -40,6 +40,13 @@ const PHONE =
 const STREET =
   /^(?:\d{1,6}[A-Za-z]?[ \t]+(?:[A-Za-z0-9.'-]+[ \t]+){0,5}(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way|place|pl|terrace|circle|highway|hwy|parkway|pkwy)\b\.?.{0,60}|(?:p\.? ?o\.?[ \t]+box)[ \t]+\d+.{0,60})$/gimu;
 
+/**
+ * The contact and number patterns that are safe on short chat messages (T-864 section 5). The
+ * labelled-line, street and ID patterns above are for resumes and stay private: on a chat message
+ * they delete ordinary requests ("Race car engineer" becomes "[REDACTED]").
+ */
+export const CONTACT_PATTERNS = { EMAIL, URL, PHONE, SSN, DOB_INLINE } as const;
+
 function matches(text: string, re: RegExp, replacement: (m: string, i: number) => Placeholder) {
   const out: Hit[] = [];
   for (const m of text.matchAll(re)) {
@@ -59,7 +66,7 @@ function trimUrl(text: string, hit: Hit): Hit {
 }
 
 /** Phone candidates must hold 10 to 15 digits, so date ranges and numbers in bullets stay. */
-function isPhone(m: string): boolean {
+export function isPhone(m: string): boolean {
   const digits = m.replace(/\D/gu, '').length;
   return digits >= 10 && digits <= 15;
 }

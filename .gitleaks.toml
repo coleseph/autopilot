@@ -61,6 +61,12 @@ regexTarget = "line"
 regexes = ['''^\s*"?[Kk]eyAlgorithm"?: ['"]EC_prime256v1['"],?$''']
 condition = "AND"
 [[rules.allowlists]]
+description = "T-939 D13: the SPEC CHECKSUMS of the committed Podfile.lock are SHA-1 hashes of public podspecs, one pod per line. Scoped to that file, to the generic rule, and to the exact `<pod>: <40 hex>` line shape; any other line there is still scanned"
+paths = ['''^apps/mobile/native/Podfile\.lock$''']
+regexTarget = "line"
+regexes = ['''^\s*[A-Za-z0-9_+.-]+: [a-f0-9]{40}$''']
+condition = "AND"
+[[rules.allowlists]]
 description = "History only: fake test credential in a removed auth test helper"
 commits = ["d9442e913b5f8e2bcb413ca6f7dfaa8f97322fe4"]
 

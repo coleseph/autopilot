@@ -1,0 +1,125 @@
+name: mobile-native-locks
+# T-939 D13: makes the native dependency locks from scratch and says whether they differ from the
+# committed ones in apps/mobile/native. The release build applies those locks and fails on drift, so
+# a change to the app's native dependencies needs this workflow's output committed in the same
+# reviewed PR (docs/runbooks/mobile-release.md, "Native locks"). It builds the prod variant with the
+# dry-run origins and no secret; the iOS job runs on macOS, where harden-runner cannot block egress.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/mobile/package.json'
+      - 'apps/mobile/app.config.ts'
+      - 'apps/mobile/native/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/mobile-native-locks.yml'
+      - 'tools/ci/mobile-native-locks.sh'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: mobile-native-locks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+  APP_VARIANT: prod
+  APP_VERSION: 0.0.0
+  APP_BUILD_NUMBER: '1'
+  API_ORIGIN: https://api.dry-run.invalid
+  WEB_ORIGIN: https://app.dry-run.invalid
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      drift: ${{ steps.collect.outputs.drift }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443 api.github.com:443 objects.githubusercontent.com:443 codeload.github.com:443 registry.npmjs.org:443 release-assets.githubusercontent.com:443 services.gradle.org:443 downloads.gradle.org:443 plugins.gradle.org:443 plugins-artifacts.gradle.org:443 repo.maven.apache.org:443 repo1.maven.org:443 maven.google.com:443 dl.google.com:443 repo.reactnative.dev:443 pipelines.actions.githubusercontent.com:443 results-receiver.actions.githubusercontent.com:443 productionresultssa0.blob.core.windows.net:443
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Generate the native project (prod variant, never committed)
+        working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform android --no-install
+      - name: Record every dependency's SHA-256 while building the release bundle
+        working-directory: apps/mobile/android
+        run: ./gradlew --write-verification-metadata sha256 bundleRelease --no-daemon --stacktrace
+      - id: collect
+        run: bash tools/ci/mobile-native-locks.sh collect android apps/mobile/android locks >> "$GITHUB_OUTPUT"
+      # The same file in the job log, for a session that can read logs but not artifact storage.
+      - name: Print the fresh lock (gzip, base64)
+        run: |
+          echo "native-lock-begin verification-metadata.xml"
+          gzip -9cn locks/verification-metadata.xml | base64 | tr -d '\n'
+          echo
+          echo "native-lock-end verification-metadata.xml"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-locks-android
+          path: locks/verification-metadata.xml
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      drift: ${{ steps.collect.outputs.drift }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Select the newest installed release Xcode (Expo SDK 58 targets the iOS 27 SDK)
+        run: |
+          xc=$(find /Applications -maxdepth 1 -name 'Xcode_2[6-9]*.app' ! -name '*beta*' | sort -V | tail -1)
+          if [ -z "$xc" ]; then echo "no Xcode 26 or newer on this runner image" >&2; exit 1; fi
+          sudo xcode-select -s "$xc"
+      - name: Generate the native project and resolve its pods from scratch
+        working-directory: apps/mobile
+        run: |
+          pnpm exec expo prebuild --platform ios --no-install
+          (cd ios && pod install)
+      - id: collect
+        run: bash tools/ci/mobile-native-locks.sh collect ios apps/mobile/ios locks >> "$GITHUB_OUTPUT"
+      # The same file in the job log, for a session that can read logs but not artifact storage.
+      - name: Print the fresh lock (gzip, base64)
+        run: |
+          echo "native-lock-begin Podfile.lock"
+          gzip -9cn locks/Podfile.lock | base64 | tr -d '\n'
+          echo
+          echo "native-lock-end Podfile.lock"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-locks-ios
+          path: locks/Podfile.lock
+          if-no-files-found: error
+          retention-days: 14
+
+  drift:
+    needs: [android, ios]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: The committed locks match a fresh resolve
+        env:
+          ANDROID: ${{ needs.android.outputs.drift }}
+          IOS: ${{ needs.ios.outputs.drift }}
+          RUN: ${{ github.run_id }}
+        run: |
+          if [ "$ANDROID" = "false" ] && [ "$IOS" = "false" ]; then echo "the locks are current"; exit 0; fi
+          echo "::error::The native locks differ from a fresh resolve (android drift: $ANDROID, ios drift: $IOS). Review the change, then: gh run download $RUN -p 'native-locks-*' -D /tmp/locks && cp /tmp/locks/*/* apps/mobile/native/"
+          exit 1
