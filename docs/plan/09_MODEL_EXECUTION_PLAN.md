@@ -1,6 +1,6 @@
 # 09 — Model execution plan (Opus 5.5 vs Sonnet 5.5)
 
-Only two models build Autopilot: **Claude Opus 5.5** ($4 / $20 per million input/output tokens) and **Claude Sonnet 5.5** ($2 / $10). Opus costs twice as much per token, so it is used where its stronger reasoning prevents expensive or silent mistakes, and Sonnet does everything that is well specified. Prices from the Claude API model table (cached 2026-11-03).
+Only two models build Autopilot: **Claude Opus 5.5** ($4 / $20 per million input/output tokens) and **Claude Sonnet 5.5** ($2 / $10). Opus costs twice as much per token, so it is used where its stronger reasoning prevents expensive or silent mistakes, and Sonnet does everything that is well specified. Prices from the Claude API model table (cached 2026-11-03). Since 2026-12-30 a few threads named in doc 20 do Opus work on Claude Fable 5.2 ($8 / $40) and fall back to Opus; the model of each item below stays as it is.
 
 ## 1. Assignment principle
 

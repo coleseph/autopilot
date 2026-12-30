@@ -87,7 +87,7 @@ open(OUT+'08_IMPLEMENTATION_ROADMAP.md','w').write("\n".join(o))
 # ---------- 09 model plan ----------
 o=[]
 o.append("# 09 — Model execution plan (Opus 5.5 vs Sonnet 5.5)\n")
-o.append("Only two models build Autopilot: **Claude Opus 5.5** ($4 / $20 per million input/output tokens) and **Claude Sonnet 5.5** ($2 / $10). Opus costs twice as much per token, so it is used where its stronger reasoning prevents expensive or silent mistakes, and Sonnet does everything that is well specified. Prices from the Claude API model table (cached 2026-11-03).\n")
+o.append("Only two models build Autopilot: **Claude Opus 5.5** ($4 / $20 per million input/output tokens) and **Claude Sonnet 5.5** ($2 / $10). Opus costs twice as much per token, so it is used where its stronger reasoning prevents expensive or silent mistakes, and Sonnet does everything that is well specified. Prices from the Claude API model table (cached 2026-11-03). Since 2026-12-30 a few threads named in doc 20 do Opus work on Claude Fable 5.2 ($8 / $40) and fall back to Opus; the model of each item below stays as it is.\n")
 o.append("## 1. Assignment principle\n")
 o.append("Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk, never by file count**.\n")
 o.append("- **Opus 5.5** owns cross-cutting architecture, the data model and RLS, encryption and keys, the LLM gateway, the state machine and durable workflows, the lane policy, the provenance validator, the ATS adapter framework, unattended submission, the email classifier's safety envelope, the Gmail restricted-scope integration, agent guardrails and the launch gate. A mistake in any of these is either silent (a missed RLS policy returns zero rows, not an error) or wide (every application, every user).")
