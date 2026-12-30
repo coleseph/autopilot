@@ -17,12 +17,40 @@ const Code = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
  */
 export const POSTING_FORM_STATES = ['ready', 'reading', 'on_page', 'gone'] as const;
 export type PostingFormState = (typeof POSTING_FORM_STATES)[number];
+export const WORK_STYLES = ['onsite', 'hybrid', 'remote'] as const;
+export type WorkStyle = (typeof WORK_STYLES)[number];
+
+/**
+ * T-852: what a person decides from, shown on every card before anything else. Each is null when
+ * the posting does not say. `workType` (full time, contract, internship) is null until postings
+ * store it (T-830).
+ */
+const cardFacts = {
+  location: z.string().nullable(),
+  workStyle: z.enum(WORK_STYLES).nullable(),
+  pay: z
+    .object({
+      min: z.number().nullable(),
+      max: z.number().nullable(),
+      currency: z.string().nullable(),
+      period: z.enum(['year', 'month', 'hour']).nullable(),
+    })
+    .nullable(),
+  workType: z.string().nullable(),
+  /** The posting on the company's or job board's own site; http(s) only. */
+  url: z.url({ protocol: /^https?$/ }).nullable(),
+  /** One sentence on why it fits, and the biggest gap, from the measures that could be computed. */
+  reason: z.string().nullable(),
+  gap: z.string().nullable(),
+  savedAt: z.iso.datetime().nullable(),
+};
 
 export const QueueItem = z.object({
   matchId: Id,
   jobId: Id,
   title: z.string(),
   company: z.string().nullable(),
+  ...cardFacts,
   fit: z.number(),
   strength: z.object({
     score: z.number(),
@@ -52,6 +80,23 @@ export const QueueItem = z.object({
   formState: z.enum(POSTING_FORM_STATES),
 });
 export type QueueItem = z.infer<typeof QueueItem>;
+
+/** T-852: a job the person kept, or skipped within the last 30 days. */
+export const ShelfItem = z.object({
+  matchId: Id,
+  jobId: Id,
+  title: z.string(),
+  company: z.string().nullable(),
+  ...cardFacts,
+  /** Null when the job no longer fits the profile's hard filters. */
+  fit: z.number().nullable(),
+  ageDays: z.int().min(0).nullable(),
+  skippedAt: z.iso.datetime().nullable(),
+});
+export type ShelfItem = z.infer<typeof ShelfItem>;
+
+export const SHELF_KINDS = ['saved', 'skipped'] as const;
+export type ShelfKind = (typeof SHELF_KINDS)[number];
 
 const Window = z.object({ day: z.int().min(0), week: z.int().min(0) });
 
@@ -123,5 +168,34 @@ export const queueSkip = defineContract({
   params: strict({ matchId: Id }),
   body: strict({ reason: z.enum(QUEUE_SKIP_REASONS) }),
   response: z.object({ matchId: Id, skipped: z.literal(true) }),
+  auth: withMobile(matchOwner),
+});
+
+export const queueShelf = defineContract({
+  id: 'queue.shelf',
+  method: 'GET',
+  path: '/v1/profiles/:profileId/queue/shelf',
+  params: strict({ profileId: Id }),
+  query: strict({ kind: z.enum(SHELF_KINDS) }),
+  response: z.object({ items: z.array(ShelfItem) }),
+  auth: withMobile(profileOwner),
+});
+
+export const queueSave = defineContract({
+  id: 'queue.save',
+  method: 'POST',
+  path: '/v1/queue/:matchId/save',
+  params: strict({ matchId: Id }),
+  body: strict({ saved: z.boolean() }),
+  response: z.object({ matchId: Id, saved: z.boolean() }),
+  auth: withMobile(matchOwner),
+});
+
+export const queueUnskip = defineContract({
+  id: 'queue.unskip',
+  method: 'POST',
+  path: '/v1/queue/:matchId/unskip',
+  params: strict({ matchId: Id }),
+  response: z.object({ matchId: Id, restored: z.literal(true) }),
   auth: withMobile(matchOwner),
 });

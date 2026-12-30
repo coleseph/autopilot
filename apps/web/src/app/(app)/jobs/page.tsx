@@ -1,41 +1,26 @@
-import type { QueueItem } from '@autopilot/contracts';
-import {
-  ActionForm,
-  Badge,
-  Card,
-  EmptyState,
-  ErrorState,
-  LinkTabs,
-  PageHeader,
-  Select,
-  Stack,
-  Textarea,
-} from '@autopilot/ui';
+import type { QueueItem, ShelfItem } from '@autopilot/contracts';
+import { EmptyState, ErrorState, LinkTabs, PageHeader, Pagination } from '@autopilot/ui';
 import type { Metadata } from 'next';
+import { loadFeed, loadProfiles, loadShelf } from '../../../lib/jobs-api.js';
 import Link from 'next/link';
-import { loadFeed, loadProfiles } from '../../../lib/jobs-api.js';
 import {
+  applyFeed,
   FAILURE_TEXT,
-  GHOST_TEXT,
+  FEED_VIEWS,
+  feedSearch,
+  filtersActive,
   LANES,
   LANE_BLURB,
   LANE_LABEL,
-  SKIP_OPTIONS,
-  ageText,
-  canAdd,
-  formLine,
-  ghostDetail,
-  ghostLevel,
-  knockoutLines,
-  laneLine,
+  parseFeedState,
   parseLane,
-  POSTING_REPORT_NOTE_MAX,
-  REPORT_OPTIONS,
   splitByLane,
-  type FeedLane,
+  VIEW_LABEL,
+  type FeedState,
 } from '../../../lib/jobs-view.js';
-import { acceptAction, reportAction, skipAction } from './actions.js';
 import { serverDeps } from '../../../lib/server-api.js';
+import { QueueCard, ShelfCard } from './card.js';
+import { JobFilters } from './filters.js';
 
 export const metadata: Metadata = { title: 'Jobs' };
 export const dynamic = 'force-dynamic';
@@ -47,115 +32,51 @@ interface Props {
 const one = (v: string | string[] | undefined): string | undefined =>
   typeof v === 'string' ? v : undefined;
 
-function QueueActions({ item }: { item: QueueItem }) {
-  return (
-    <Stack gap="3">
-      {canAdd(item) ? (
-        <ActionForm
-          action={acceptAction}
-          submitLabel="Add to my applications"
-          pendingText="Adding…"
-        >
-          <input type="hidden" name="matchId" value={item.matchId} />
-        </ActionForm>
-      ) : null}
-      <ActionForm
-        action={skipAction}
-        submitLabel="Skip"
-        variant="secondary"
-        pendingText="Skipping…"
-      >
-        <input type="hidden" name="matchId" value={item.matchId} />
-        <label>
-          Skip because{' '}
-          <Select name="reason" defaultValue="not_interested">
-            {SKIP_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-        </label>
-      </ActionForm>
-      <details>
-        <summary>Report this posting</summary>
-        <ActionForm
-          action={reportAction}
-          submitLabel="Report and hide"
-          variant="danger"
-          pendingText="Reporting…"
-        >
-          <input type="hidden" name="jobId" value={item.jobId} />
-          <label>
-            Why{' '}
-            <Select name="reason" defaultValue="scam">
-              {REPORT_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label>
-            Anything we should know (optional)
-            <Textarea name="note" rows={2} maxLength={POSTING_REPORT_NOTE_MAX} />
-          </label>
-        </ActionForm>
-      </details>
-    </Stack>
-  );
-}
+const href = (state: FeedState, change: Partial<FeedState>) =>
+  `/jobs?${feedSearch({ ...state, page: 1, ...change })}`;
 
-function Card1({ item }: { item: QueueItem }) {
-  const ghost = ghostLevel(item.ghostScore);
-  return (
-    <li>
-      <Card>
-        <h3>
-          {item.title}
-          {item.company === null ? '' : ` at ${item.company}`}
-        </h3>
-        <p>
-          Fit {String(Math.round(item.fit))} out of 100. Application strength{' '}
-          {String(Math.round(item.strength.score))}. {ageText(item.ageDays)}.
-        </p>
-        <p>{laneLine(item)}</p>
-        {formLine(item) === null ? null : <p>{formLine(item)}</p>}
-        {item.knockouts.length === 0 ? null : (
-          <div>
-            <p>This posting says:</p>
-            <ul>
-              {knockoutLines(item).map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {ghost === 'none' ? null : (
-          <p>
-            <Badge>{GHOST_TEXT[ghost]}</Badge> {ghostDetail(item.ghostReasons)}
-          </p>
-        )}
-        <QueueActions item={item} />
-      </Card>
-    </li>
-  );
-}
-
-const feedHref = (profile: string, lane: FeedLane) => `/jobs?profile=${profile}&lane=${lane}`;
-
-/** The cap line, the lane tabs and the jobs of the chosen lane. */
-function LaneFeed({
-  profileId,
-  lane,
-  remaining,
-  groups,
+/** One page of the matching jobs, with the links to the others. */
+function Matches({
+  list,
+  state,
 }: {
-  profileId: string;
-  lane: FeedLane;
-  remaining: { day: number; week: number };
-  groups: ReturnType<typeof splitByLane>;
+  list: ReturnType<typeof applyFeed<QueueItem>>;
+  state: FeedState;
 }) {
+  return (
+    <>
+      <ul>
+        {list.shown.map((item) => (
+          <QueueCard key={item.matchId} item={item} />
+        ))}
+      </ul>
+      {list.pages === 1 ? null : (
+        <Pagination
+          prevHref={list.page > 1 ? href(state, { page: list.page - 1 }) : undefined}
+          nextHref={list.page < list.pages ? href(state, { page: list.page + 1 }) : undefined}
+          summary={`Page ${String(list.page)} of ${String(list.pages)}`}
+        />
+      )}
+    </>
+  );
+}
+
+/** The cap line, the lane tabs, the filters and the jobs of the chosen lane. */
+function LaneFeed({
+  state,
+  profileId,
+  remaining,
+  items,
+}: {
+  state: FeedState;
+  profileId: string;
+  remaining: { day: number; week: number };
+  items: readonly QueueItem[];
+}) {
+  const lane = parseLane(state.lane);
+  const groups = splitByLane(items);
+  const list = applyFeed(groups[lane], state);
+  const workTypes = [...new Set(items.flatMap((i) => (i.workType === null ? [] : [i.workType])))];
   return (
     <>
       <p>
@@ -165,29 +86,61 @@ function LaneFeed({
       <LinkTabs
         label="Lanes"
         items={LANES.map((l) => ({
-          href: feedHref(profileId, l),
+          href: href(state, { lane: l }),
           label: LANE_LABEL[l],
-          count: groups[l].length,
+          count: applyFeed(groups[l], state).total,
           current: l === lane,
         }))}
       />
       <section aria-labelledby="lane-heading">
         <h2 id="lane-heading">{LANE_LABEL[lane]}</h2>
         <p>{LANE_BLURB[lane]}</p>
-        {groups[lane].length === 0 ? (
+        <JobFilters state={state} profileId={profileId} workTypes={workTypes} />
+        {filtersActive(state) ? (
+          <p>
+            <a href={href(parseFeedState({ profile: profileId, lane }), {})}>Clear the filters</a>
+          </p>
+        ) : null}
+        {list.total === 0 ? (
           <EmptyState
-            title={`No ${LANE_LABEL[lane]} jobs right now`}
-            description="New matches show up here as they are found and scored."
+            title={
+              groups[lane].length === 0
+                ? `No ${LANE_LABEL[lane]} jobs right now`
+                : 'No jobs pass these filters'
+            }
+            description={list.loosen ?? 'New matches show up here as they are found and scored.'}
           />
         ) : (
-          <ul>
-            {groups[lane].map((item) => (
-              <Card1 key={item.matchId} item={item} />
-            ))}
-          </ul>
+          <Matches list={list} state={state} />
         )}
       </section>
     </>
+  );
+}
+
+/** Kept jobs, or the ones skipped in the last 30 days. */
+function Shelf({ view, items }: { view: 'saved' | 'skipped'; items: readonly ShelfItem[] }) {
+  return (
+    <section aria-labelledby="shelf-heading">
+      <h2 id="shelf-heading">{VIEW_LABEL[view]}</h2>
+      {view === 'skipped' ? <p>You can bring a skipped job back for 30 days.</p> : null}
+      {items.length === 0 ? (
+        <EmptyState
+          title={view === 'saved' ? 'Nothing saved yet' : 'Nothing skipped lately'}
+          description={
+            view === 'saved'
+              ? 'Press “Save for later” on a job and it waits here.'
+              : 'Jobs you skip are listed here.'
+          }
+        />
+      ) : (
+        <ul>
+          {items.map((item) => (
+            <ShelfCard key={item.matchId} item={item} view={view} />
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -236,9 +189,10 @@ export default async function JobsPage({ searchParams }: Props) {
   }
   const profile = chooseProfile(active, one(q.profile));
   if (profile === undefined) return null;
-  const lane = parseLane(one(q.lane));
-  const feed = await loadFeed(deps, profile.id);
-  const groups = feed.ok ? splitByLane(feed.value.items) : null;
+  const state = {
+    ...parseFeedState(Object.fromEntries(Object.entries(q).map(([k, v]) => [k, one(v)] as const))),
+    profile: profile.id,
+  };
 
   return (
     <>
@@ -247,24 +201,48 @@ export default async function JobsPage({ searchParams }: Props) {
       <LinkTabs
         label="Profiles"
         items={active.map((p) => ({
-          href: feedHref(p.id, lane),
+          href: href(state, { profile: p.id }),
           label: p.name,
           current: p.id === profile.id,
         }))}
       />
-      {!feed.ok || groups === null ? (
-        <ErrorState
-          title="Could not load your jobs"
-          description={FAILURE_TEXT[feed.ok ? 'unavailable' : feed.reason]}
-        />
-      ) : (
-        <LaneFeed
-          profileId={profile.id}
-          lane={lane}
-          remaining={feed.value.remaining}
-          groups={groups}
-        />
-      )}
+      <LinkTabs
+        label="Your jobs"
+        items={FEED_VIEWS.map((view) => ({
+          href: href(state, { view }),
+          label: VIEW_LABEL[view],
+          current: view === state.view,
+        }))}
+      />
+      <Body state={state} profileId={profile.id} deps={deps} />
     </>
+  );
+}
+
+async function Body({
+  state,
+  profileId,
+  deps,
+}: {
+  state: FeedState;
+  profileId: string;
+  deps: Awaited<ReturnType<typeof serverDeps>>;
+}) {
+  const failed = (reason: keyof typeof FAILURE_TEXT) => (
+    <ErrorState title="Could not load your jobs" description={FAILURE_TEXT[reason]} />
+  );
+  if (state.view !== 'matches') {
+    const shelf = await loadShelf(deps, profileId, state.view);
+    return shelf.ok ? <Shelf view={state.view} items={shelf.value} /> : failed(shelf.reason);
+  }
+  const feed = await loadFeed(deps, profileId);
+  if (!feed.ok) return failed(feed.reason);
+  return (
+    <LaneFeed
+      state={state}
+      profileId={profileId}
+      remaining={feed.value.remaining}
+      items={feed.value.items}
+    />
   );
 }

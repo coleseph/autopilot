@@ -404,6 +404,10 @@ jobs:
         run: |
           bash tools/ci/osv-scan.sh osv-report.json
           node --experimental-strip-types tools/ci/osv-sla.ts osv-report.json
+      - name: Waiting period for new lockfile versions (T-893)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.event.merge_group.base_sha }}
+        run: node --experimental-strip-types tools/ci/lockfile-age.ts "$BASE"
       - name: Licence allowlist
         run: |
           pnpm licenses list --json > licenses.json

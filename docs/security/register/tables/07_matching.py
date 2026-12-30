@@ -2,7 +2,8 @@
 table("matches", "Matching", "user", "T-309", "until job closes + 1 year", U(
     ("profile_id", "S1"), ("job_id", "S0"), ("score", "S1"), ("components", "S1", "", "jsonb"),
     ("explanation", "S1", "F"), ("lane", "S1"), ("lane_reasons", "S1"), ("policy_version", "S1"),
-    ("weights_version", "S1"), ("status", "S1"), ("skip_reason", "S1", "F")))
+    ("weights_version", "S1"), ("status", "S1"), ("skip_reason", "S1", "F"),
+    ("saved_at", "S1"), ("skipped_at", "S1")))
 table("posting_reports", "Matching", "user", "T-301", "with the job", U(
     ("job_id", "S0"), ("reason", "S1", "", "closed list: scam | fake_company | asks_for_payment | other"),
     ("note", "S1", "F", "the user's own words, at most 500 characters")),

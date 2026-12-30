@@ -35,6 +35,14 @@ const item = (over: Partial<QueueItem>): QueueItem => ({
   ghostReasons: [],
   knockouts: [],
   formState: 'ready',
+  location: null,
+  workStyle: null,
+  pay: null,
+  workType: null,
+  url: null,
+  reason: null,
+  gap: null,
+  savedAt: null,
   ...over,
 });
 

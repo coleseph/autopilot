@@ -131,11 +131,7 @@ export function knockoutLines(item: Pick<QueueItem, 'knockouts'>): string[] {
   );
 }
 
-export function ageText(days: number | null): string {
-  if (days === null) return 'Posting date unknown';
-  if (days === 0) return 'Posted today';
-  return days === 1 ? 'Posted 1 day ago' : `Posted ${String(days)} days ago`;
-}
+export { ageText } from './feed.js';
 
 export const SKIP_LABEL: Record<QueueSkipReason, string> = {
   not_interested: 'Not interested',

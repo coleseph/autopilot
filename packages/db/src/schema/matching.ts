@@ -36,6 +36,10 @@ export const matches = pgTable(
     weightsVersion: text('weights_version'), // S1
     status: text('status').notNull(), // S1
     skipReason: text('skip_reason'), // S1 F
+    /** T-852: the user kept this job for later; independent of status. */
+    savedAt: timestamp('saved_at', TZ), // S1
+    /** T-852: when the user skipped it; a skip can be undone for 30 days. */
+    skippedAt: timestamp('skipped_at', TZ), // S1
     ...timestamps(),
   },
   (t) => [

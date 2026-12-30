@@ -2,7 +2,14 @@
 
 import type { ActionResult } from '@autopilot/ui';
 import { revalidatePath } from 'next/cache';
-import { acceptMatch, reportJob, skipMatch, type ApiDeps } from '../../../lib/jobs-api.js';
+import {
+  acceptMatch,
+  reportJob,
+  saveMatch,
+  skipMatch,
+  unskipMatch,
+  type ApiDeps,
+} from '../../../lib/jobs-api.js';
 import {
   FAILURE_TEXT,
   parseReportNote,
@@ -49,7 +56,10 @@ export async function skipAction(_previous: ActionResult, form: FormData): Promi
   const res = await skipMatch(await deps(), matchId, reason);
   if (!res.ok) return { ok: false, message: FAILURE_TEXT[res.reason] };
   revalidatePath('/jobs');
-  return { ok: true, message: 'Skipped. We use your reason to tune what we show.' };
+  return {
+    ok: true,
+    message: 'Skipped. You can bring it back from the Skipped tab for 30 days.',
+  };
 }
 
 /**
@@ -67,4 +77,27 @@ export async function reportAction(_previous: ActionResult, form: FormData): Pro
   if (!res.ok) return { ok: false, message: FAILURE_TEXT[res.reason] };
   revalidatePath('/jobs');
   return { ok: true, message: 'Reported. We hid this posting from your feed.' };
+}
+
+/** T-852: keeps a job for later, or removes it from the saved list. */
+export async function saveAction(_previous: ActionResult, form: FormData): Promise<ActionResult> {
+  await requireSession();
+  const matchId = field(form, 'matchId');
+  const saved = field(form, 'saved');
+  if (!UUID.test(matchId) || (saved !== 'true' && saved !== 'false')) return INVALID;
+  const res = await saveMatch(await deps(), matchId, saved === 'true');
+  if (!res.ok) return { ok: false, message: FAILURE_TEXT[res.reason] };
+  revalidatePath('/jobs');
+  return { ok: true, message: saved === 'true' ? 'Saved for later.' : 'Removed from saved.' };
+}
+
+/** T-852: brings back a job skipped in the last 30 days. */
+export async function unskipAction(_previous: ActionResult, form: FormData): Promise<ActionResult> {
+  await requireSession();
+  const matchId = field(form, 'matchId');
+  if (!UUID.test(matchId)) return INVALID;
+  const res = await unskipMatch(await deps(), matchId);
+  if (!res.ok) return { ok: false, message: FAILURE_TEXT[res.reason] };
+  revalidatePath('/jobs');
+  return { ok: true, message: 'Back in your matches.' };
 }
