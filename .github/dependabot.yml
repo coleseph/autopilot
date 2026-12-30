@@ -1,11 +1,17 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    # `/` covers .github/workflows only; the composite actions need their own entry.
+    directories: ['/', '/.github/actions/*']
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    groups:
+      # init, analyze and upload-sarif must be one version or the CodeQL job fails (#793, #794).
+      # Not a '*' group: one was reported to switch the cooldown off.
+      codeql-action:
+        patterns: ['github/codeql-action/*']
   - package-ecosystem: npm
     directory: /
     schedule:
