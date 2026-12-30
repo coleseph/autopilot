@@ -1243,19 +1243,20 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
     expect(access.replace('~crawl:*', '')).toBe(String(api?.AccessString).replace('~ap:*', ''));
   });
 
-  it('accepts 6379 only from the API and worker security groups (never privacy workers)', () => {
+  it('accepts 6379 only from the API, worker and crawl security groups (never privacy workers)', () => {
     const ingress = (
       Object.values(t.findResources('AWS::EC2::SecurityGroupIngress')) as { Properties: Props }[]
     ).filter((r) => r.Properties.FromPort === 6379);
-    expect(ingress).toHaveLength(2);
+    expect(ingress).toHaveLength(3);
     const sources = ingress.map((r) => JSON.stringify(r.Properties.SourceSecurityGroupId)).sort();
     for (const r of ingress) expect(r.Properties.CidrIp).toBeUndefined();
     expect(sources[0]).toMatch(/ComputeApiSg/);
-    expect(sources[1]).toMatch(/ComputeWorkersSg/);
+    expect(sources[1]).toMatch(/ComputeCrawlWorkersSg/);
+    expect(sources[2]).toMatch(/ComputeWorkersSg/);
     expect(sources.join(' ')).not.toMatch(/Privacy/);
   });
 
-  it('the API and worker task roles connect, each as its own cache user alone', () => {
+  it('the API, worker and crawl task roles connect, each as its own cache user alone', () => {
     const policies = Object.entries(t.findResources('AWS::IAM::Policy')) as [
       string,
       { Properties: Props },
@@ -1265,11 +1266,13 @@ describe('T-709: the shared Valkey store (ADR-0027)', () => {
         .filter((s) => JSON.stringify(s.Action ?? '').includes('elasticache:'))
         .map((s) => ({ id, s: s })),
     );
-    expect(connect).toHaveLength(2);
+    expect(connect).toHaveLength(3);
     const byRole = (re: RegExp) => connect.find((c) => re.test(c.id));
     for (const [role, user, other] of [
       [/ComputeApiTaskRole/, 'autopilot-prod-api', 'autopilot-prod-workers'],
       [/ComputeWorkersTaskRole/, 'autopilot-prod-workers', 'autopilot-prod-api'],
+      // T-950: the crawl fleet spends the same per-host budget as its own `crawl:` cache user.
+      [/ComputeCrawlWorkersTaskRole/, 'autopilot-prod-workers', 'autopilot-prod-api'],
     ] as const) {
       const c = byRole(role);
       expect(c?.s.Action).toBe('elasticache:Connect');
