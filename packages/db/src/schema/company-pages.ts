@@ -2,7 +2,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { TZ, pk, timestamps } from './columns.js';
-import { companyBoards } from './discovery.js';
+import { companyBoards, jobs } from './discovery.js';
 import { users } from './identity.js';
 
 /**
@@ -69,5 +69,25 @@ export const userBoards = pgTable(
   (t) => [
     unique('user_boards_user_id_board_id_key').on(t.userId, t.boardId),
     index('user_boards_board_idx').on(t.boardId),
+  ],
+);
+
+/** saved_links (user, T-408). Retention: until the user deletes it or the account (crypto-shred, D-16). */
+export const savedLinks = pgTable(
+  'saved_links',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    url: text('url'), // S1 UF
+    title: text('title'), // S1 UF
+    resolvedJobId: uuid('resolved_job_id').references(() => jobs.id), // S0
+    resolutionStatus: text('resolution_status'), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('saved_links_resolved_job_id_idx').on(t.resolvedJobId),
+    index('saved_links_user_idx').on(t.userId),
   ],
 );

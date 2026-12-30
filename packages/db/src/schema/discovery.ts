@@ -426,23 +426,3 @@ export const jobEmbeddings = pgTable(
     index('job_embeddings_vector_idx').using('hnsw', t.vector.op('vector_cosine_ops')),
   ],
 );
-
-/** saved_links (user, T-408). Retention: until the user deletes it or the account (crypto-shred, D-16). */
-export const savedLinks = pgTable(
-  'saved_links',
-  {
-    id: pk(),
-    userId: uuid('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }), // S1
-    url: text('url'), // S1 UF
-    title: text('title'), // S1 UF
-    resolvedJobId: uuid('resolved_job_id').references(() => jobs.id), // S0
-    resolutionStatus: text('resolution_status'), // S1
-    ...timestamps(),
-  },
-  (t) => [
-    index('saved_links_resolved_job_id_idx').on(t.resolvedJobId),
-    index('saved_links_user_idx').on(t.userId),
-  ],
-);

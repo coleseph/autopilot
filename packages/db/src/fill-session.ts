@@ -13,7 +13,7 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { answers } from './schema/answers.js';
 import { questionIntents } from './schema/catalog.js';
-import { savedLinks } from './schema/discovery.js';
+import { savedLinks } from './schema/company-pages.js';
 import { users } from './schema/identity.js';
 import { profileAnswerOverrides } from './schema/profiles.js';
 import { files } from './schema/storage.js';
