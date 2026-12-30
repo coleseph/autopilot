@@ -256,7 +256,13 @@ export async function readClaimedBatch(
   }
   const { stop } = read;
   const summary = await sys(o.data, 'store posting details', async (tx) => {
-    const done = await commitDetailBatch(tx, batch.lease, read.results, o.now());
+    const done = await commitDetailBatch(
+      tx,
+      batch.lease,
+      read.results,
+      o.now(),
+      currentOrigin().traceId,
+    );
     if (stop?.kind === 'refused')
       await refuseDetailBatch(
         tx,

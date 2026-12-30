@@ -9,6 +9,7 @@ import type { DetailLease } from './crawl-detail-claim.js';
 import { DETAIL_GIVE_UP_AFTER, dropUnreadDetails } from './crawl-detail.js';
 import { clockAt } from './discovery.js';
 import { recordFormSchema } from './fill-session.js';
+import { refreshRolesOfJobs } from './job-roles.js';
 import { int4OrNull } from './pay.js';
 import { uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
@@ -127,6 +128,8 @@ async function settleJob(tx: Tx, job: JobRow, columns: DetailColumns): Promise<v
       description_text = ${description ?? null},
       normalized_title = ${hashes.normalizedTitle},
       description_hash = ${hashes.descriptionHash},
+      content_changed_at = CASE WHEN content_hash IS DISTINCT FROM ${hashes.contentHash}
+                                THEN now() ELSE content_changed_at END,
       dedupe_fingerprint = CASE WHEN content_hash IS DISTINCT FROM ${hashes.contentHash}
                                 THEN NULL ELSE dedupe_fingerprint END,
       version = CASE WHEN content_hash IS DISTINCT FROM ${hashes.contentHash}
@@ -220,6 +223,7 @@ export async function commitDetailBatch(
   lease: DetailLease,
   results: readonly DetailResult[],
   now?: Date | null,
+  traceId = 'detail-commit',
 ): Promise<DetailCommitSummary> {
   if (results.length === 0) return EMPTY;
   const at = clockAt(now);
@@ -253,6 +257,14 @@ export async function commitDetailBatch(
   if (done.length > 0)
     await tx.execute(sql`DELETE FROM posting_detail_queue WHERE job_id = ANY(${uuidArray(done)})`);
   await dropUnreadDetails(tx, unread);
+  // T-961 D4: in the same transaction, so search shows what the detail changed (its pay, its text).
+  const changed = await tx.execute<{ id: string }>(sql`
+    SELECT id FROM jobs WHERE id = ANY(${uuidArray(ids)}) AND content_changed_at = now()`);
+  await refreshRolesOfJobs(tx, {
+    jobIds: changed.rows.map((r) => r.id),
+    reason: 'crawl',
+    traceId,
+  });
   return out;
 }
 

@@ -34,7 +34,6 @@ import {
   startSignatureMonitor,
 } from '../files/index.js';
 import { registerPrepareAnswers } from '../answers/workflow.js';
-import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 import { durableSleep, registerDraftWorkflow } from '../draft/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { billingSignalHooks } from '../billing/signals.js';

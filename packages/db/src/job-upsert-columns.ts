@@ -8,6 +8,10 @@ export const WHOLE_POSTING = sql`
         comp_currency = EXCLUDED.comp_currency, description_text = EXCLUDED.description_text,
         description_hash = EXCLUDED.description_hash,
         content_hash = EXCLUDED.content_hash,
+        -- T-961: only new text or a reopen counts as a change; a crawl touch never moves it.
+        content_changed_at = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+                                    OR jobs.closed_at IS NOT NULL
+                                  THEN now() ELSE jobs.content_changed_at END,
         dedupe_fingerprint = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
                                   THEN NULL ELSE jobs.dedupe_fingerprint END,
         version = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
@@ -23,7 +27,8 @@ export const WHOLE_POSTING = sql`
  * T-821 D2, list mode: on a posting already stored, the list step writes only what the list
  * carries. The columns the detail owns are kept, and the content hash, version, fingerprint and
  * enrichment state are left alone: they move once, when the posting's queue row ends
- * (`commitDetailBatch`), over the columns stored then.
+ * (`commitDetailBatch`), over the columns stored then. What the list wrote is searchable at once
+ * (T-961 D4): a changed list entry or a reopen marks the change, the same entry again does not.
  */
 export function listColumns(adds: readonly ('pay' | 'text' | 'form')[]) {
   const pay = adds.includes('pay')
@@ -35,5 +40,8 @@ export function listColumns(adds: readonly ('pay' | 'text' | 'form')[]) {
     ? sql`description_text = jobs.description_text`
     : sql`description_text = EXCLUDED.description_text,
         description_hash = EXCLUDED.description_hash`;
-  return sql`${pay}, ${text}`;
+  return sql`${pay}, ${text},
+        content_changed_at = CASE WHEN jobs.listing_hash IS DISTINCT FROM EXCLUDED.listing_hash
+                                    OR jobs.closed_at IS NOT NULL
+                                  THEN now() ELSE jobs.content_changed_at END`;
 }

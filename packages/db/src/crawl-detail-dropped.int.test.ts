@@ -6,12 +6,15 @@
  */
 import type { TermsFlags } from '@autopilot/contracts';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { claimDetailBatch, type DetailBatch } from './crawl-detail-claim.js';
 import { commitDetailBatch, type DetailResult } from './crawl-detail-commit.js';
 import { enqueueDetails, usableFormSchemaId, type DetailEnqueue } from './crawl-detail.js';
 import { ensureJobSources, upsertDiscoveredJobs, type DiscoveredJob } from './discovery.js';
 import { reconcileBoardListing } from './job-closure.js';
+import { createRole, refreshRole } from './job-roles.js';
+import { staleSearchRoles } from './job-search.js';
 import type { Tx } from './tx.js';
 import {
   createTestDatabase,
@@ -233,5 +236,56 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 details dropped unread (real 
       version: before.version + 1,
       enrich_status: 'pending',
     });
+  });
+  it('T-961: a detail or a list entry that changes a posting marks the change and refreshes its search row; a touch does not', async () => {
+    await list([1], [want(1)], T0);
+    const { id } = await jobRow(1);
+    const role = { reason: 'test', traceId: testTraceOrigin().traceId };
+    await sys(async (tx) => {
+      const roleId = await createRole(tx, { jobId: id, ...role });
+      await tx.execute(sql`UPDATE jobs SET role_id = ${roleId} WHERE id = ${id}`);
+      await refreshRole(tx, { roleId, ...role });
+    });
+    const OLD = '2026-01-01T00:00:00.000Z';
+    const age = async () => {
+      await tdb.pool.query('UPDATE jobs SET content_changed_at = $1', [OLD]);
+      await tdb.pool.query('UPDATE job_search SET refreshed_at = $1', [OLD]);
+    };
+    const moved = async () => {
+      const r = await tx1<{ job: boolean; search: boolean }>(
+        `SELECT j.content_changed_at > $1 AS job, s.refreshed_at > $1 AS search
+           FROM jobs j JOIN job_search s ON s.role_id = j.role_id WHERE j.id = $2`,
+        [OLD, id],
+      );
+      return r;
+    };
+    const pay = { pay: { min: 90_000, max: 120_000, currency: 'USD' } };
+    await age();
+    await commit(await mustClaim(T0), T0, (jobId) => ({ jobId, kind: 'read', columns: pay }));
+    expect(await moved()).toEqual({ job: true, search: true });
+    expect(await sys((tx) => staleSearchRoles(tx, 10))).toEqual([]);
+    // The same detail again is a touch.
+    await age();
+    await list([], [want(1, 'sweep')], hours(1));
+    await commit(await mustClaim(hours(1)), hours(1), (jobId) => ({
+      jobId,
+      kind: 'read',
+      columns: pay,
+    }));
+    expect(await moved()).toEqual({ job: false, search: false });
+    // List mode: the same entry is a touch, a changed entry (here a new title) is a change.
+    const listed = (title: string, listingHash: string) =>
+      sys((tx) =>
+        upsertDiscoveredJobs(tx, {
+          sourceId,
+          boardId,
+          jobs: [{ ...job(1), title, listingHash }],
+          detailAdds: ['pay', 'form'],
+        }),
+      );
+    await listed('Engineer 1', 'h-1');
+    expect((await moved())?.job).toBe(false);
+    await listed('Staff engineer', 'h-1b');
+    expect((await moved())?.job).toBe(true);
   });
 });
