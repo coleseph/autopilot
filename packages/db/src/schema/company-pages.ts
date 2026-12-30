@@ -1,7 +1,8 @@
 /** Domain: discovery (doc 04 section 3), user-added careers pages (T-951). Classes from docs/security/register/classification.py. */
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, index, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { TZ, pk, timestamps } from './columns.js';
+import { companyBoards } from './discovery.js';
 import { users } from './identity.js';
 
 /**
@@ -45,5 +46,27 @@ export const companyPageRequests = pgTable(
     index('company_page_requests_pending_idx')
       .on(t.createdAt)
       .where(sql`${t.state} = 'pending'`),
+  ],
+);
+
+/**
+ * user_boards (user, T-894 D3). Retention: with the account. Who added a board, kept apart from
+ * `company_page_requests` because those rows are deleted 30 days after the decision. A person sees
+ * the jobs of a board that is not confirmed only through a row here.
+ */
+export const userBoards = pgTable(
+  'user_boards',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => companyBoards.id, { onDelete: 'cascade' }), // S1
+    createdAt: timestamp('created_at', TZ).notNull().defaultNow(), // S1
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.boardId] }),
+    index('user_boards_board_idx').on(t.boardId),
   ],
 );

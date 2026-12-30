@@ -96,9 +96,17 @@ export const companyBoards = pgTable(
     pausedUntil: timestamp('paused_until', TZ), // S0
     pausedReason: text('paused_reason'), // S0
     pauseCount: integer('pause_count').default(0).notNull(), // S0
+    // T-894 D2: how a board came to count as its company's own; null means not confirmed.
+    confirmedVia: text('confirmed_via'), // S0
+    confirmCheckedAt: timestamp('confirm_checked_at', TZ), // S0
+    confirmBlockedAt: timestamp('confirm_blocked_at', TZ), // S0
     ...timestamps(),
   },
   (t) => [
+    check(
+      'company_boards_confirmed_via_ck',
+      sql`${t.confirmedVia} IS NULL OR ${t.confirmedVia} IN ('import', 'domain_link', 'staff')`,
+    ),
     check(
       'company_boards_refresh_interval_range',
       sql`${t.refreshIntervalS} BETWEEN 3600 AND 86400`,

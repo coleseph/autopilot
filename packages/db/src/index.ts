@@ -222,15 +222,19 @@ export {
   type LeasedClaim,
 } from './crawl-lease.js';
 export * from './retention.js';
+export { backfillUserBoards, type BackfillNames } from './board-backfill.js';
 export {
   boardHealthCounts,
   claimBoardsForHealthProbe,
-  countCompaniesAddedBy,
+  addUserBoardRow,
+  countUnconfirmedBoardsOf,
+  setBoardConfirmation,
   recordHealthProbe,
   RETIRE_AFTER_ERRORS,
   RETIRE_AFTER_GONE,
   upsertBoards,
   ensureFeedBoards,
+  type BoardConfirmation,
   type BoardUpsert,
   type ProbeOutcome,
 } from './registry.js';
