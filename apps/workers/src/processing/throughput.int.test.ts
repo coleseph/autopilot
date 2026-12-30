@@ -97,7 +97,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-824 processing keeps up with the 
   });
 
   it(
-    'AC 1: stored postings are searchable at the rate of 300,000 in 2 hours, with memory flat',
+    'T-824 AC 1: stored postings are searchable at the rate of 300,000 in 2 hours, with memory flat',
     async () => {
       const heap: number[] = [process.memoryUsage().heapUsed];
       const sampler = setInterval(() => heap.push(process.memoryUsage().heapUsed), 500);

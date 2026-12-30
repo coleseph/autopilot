@@ -45,7 +45,7 @@ export async function pruneClosedJobEmbeddings(tx: Tx): Promise<number> {
 }
 
 /** A job at the provider is left alone for this long; a worker that died gives it back then. */
-export const EMBED_LEASE_SECONDS = 300;
+const EMBED_LEASE_SECONDS = 300;
 
 const embedLeaseFree = (alias: string) => {
   const at = sql.raw(`${alias}.embed_claimed_at`);

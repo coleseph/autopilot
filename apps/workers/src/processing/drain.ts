@@ -105,7 +105,7 @@ export const breathe = (): Promise<void> => new Promise((resolve) => setImmediat
 export function keyedTurns(): <T>(keys: readonly string[], fn: () => Promise<T>) => Promise<T> {
   const tails = new Map<string, Promise<unknown>>();
   return async (keys, fn) => {
-    const mine = Promise.all(keys.map((k) => tails.get(k))).then(fn);
+    const mine = Promise.all(keys.map((k) => tails.get(k) ?? Promise.resolve())).then(fn);
     const settled = mine.catch(() => undefined);
     for (const k of keys) tails.set(k, settled);
     try {

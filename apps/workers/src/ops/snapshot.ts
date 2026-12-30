@@ -68,7 +68,7 @@ export const reviewBacklogOldest = defineGauge({
 });
 
 /** T-824: the steps after the crawl (packages/db processing-stages.ts); 0 when nothing waits. */
-export const processingOldestWaiting = defineGauge({
+const processingOldestWaiting = defineGauge({
   name: 'processing.oldest_waiting_seconds',
   description: 'Age of the oldest job waiting at each step after the crawl',
   unit: 's',

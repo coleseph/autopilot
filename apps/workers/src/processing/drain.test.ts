@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { drain, halves, keyedTurns, type DrainOptions } from './drain.js';
 
 type Unit = readonly number[];
-const tick = () => new Promise((resolve) => setTimeout(resolve, 1));
+const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 /** Jobs 0 to `size`, four to a unit; `process` takes them out of the queue. */
 function queueOf(size: number, over: Partial<DrainOptions<Unit>> = {}) {
@@ -108,15 +108,20 @@ describe('T-824 keyedTurns', () => {
   it('runs one at a time per key, in order, and different keys together', async () => {
     const inTurn = keyedTurns();
     const log: string[] = [];
-    const work = (name: string, keys: string[], ms: number) =>
+    let finishA = () => {};
+    const work = (name: string, keys: string[], until: Promise<void> = Promise.resolve()) =>
       inTurn(keys, async () => {
         log.push(`${name} starts`);
-        await new Promise((resolve) => setTimeout(resolve, ms));
+        await until;
         log.push(`${name} ends`);
       });
-    await Promise.all([work('a', ['x'], 10), work('b', ['x', 'y'], 1), work('c', ['z'], 1)]);
-    expect(log.indexOf('b starts')).toBeGreaterThan(log.indexOf('a ends'));
-    expect(log.indexOf('c starts')).toBeLessThan(log.indexOf('a ends'));
+    const a = work('a', ['x'], new Promise((resolve) => (finishA = resolve)));
+    const b = work('b', ['x', 'y']);
+    await work('c', ['z']);
+    expect(log).toEqual(['a starts', 'c starts', 'c ends']);
+    finishA();
+    await Promise.all([a, b]);
+    expect(log.slice(3)).toEqual(['a ends', 'b starts', 'b ends']);
   });
 
   it('a failed turn does not block the next one', async () => {

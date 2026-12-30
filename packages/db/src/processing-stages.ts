@@ -19,7 +19,7 @@ export const PROCESSING_STAGES = ['rules', 'roles', 'embed', 'model'] as const;
 export type ProcessingStage = (typeof PROCESSING_STAGES)[number];
 
 /** T-821 D2: how long the rules wait for a new posting's first detail. */
-export const DETAIL_ENRICH_WAIT_HOURS = 24;
+const DETAIL_ENRICH_WAIT_HOURS = 24;
 
 const col = (alias: string, name: string): SQL => sql.raw(`${alias}.${name}`);
 

@@ -229,7 +229,7 @@ async function dedupeUnit(tx: Tx, unit: Unit, now: Date): Promise<readonly Dedup
 }
 
 /** Whole companies together, up to `size` jobs; a company larger than that takes several units. */
-export function unitsOf(work: readonly CompanyWork[], size: number): Unit[] {
+function unitsOf(work: readonly CompanyWork[], size: number): Unit[] {
   const units: CompanyWork[][] = [];
   let open: CompanyWork[] = [];
   let count = 0;

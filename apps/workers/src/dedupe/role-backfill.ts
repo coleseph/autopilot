@@ -8,7 +8,7 @@ import { backfillRolesBatch, countJobsWithoutRole, type DataAccess, type Tx } fr
 import { currentOrigin } from '@autopilot/observability';
 import { isDeadlock } from '../processing/drain.js';
 
-export const ROLE_BACKFILL_BATCH = 500;
+const ROLE_BACKFILL_BATCH = 500;
 const MAX_DEADLOCKS = 5;
 
 export interface RoleBackfillSummary {

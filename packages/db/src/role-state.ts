@@ -13,7 +13,7 @@ export function pgArray(values: readonly string[]): string {
 export type AuthorityTier = 'employer_posted' | 'employer_claimed' | 'company_site' | 'job_board';
 
 /** Highest first. */
-export const TIER_ORDER: readonly AuthorityTier[] = [
+const TIER_ORDER: readonly AuthorityTier[] = [
   'employer_posted',
   'employer_claimed',
   'company_site',

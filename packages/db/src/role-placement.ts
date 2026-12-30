@@ -70,9 +70,7 @@ export async function placeJobsInRoles(
   items: readonly Placement[],
   input: { readonly reason: string; readonly traceId: string },
 ): Promise<void> {
-  const involved = [
-    ...new Set(items.flatMap((i) => [i.jobId, ...(i.duplicateOf === null ? [] : [i.duplicateOf])])),
-  ];
+  const involved = [...new Set(items.flatMap((i) => [i.jobId, i.duplicateOf ?? i.jobId]))];
   let roleOf = await rolesOf(tx, involved);
   let alone: string[] = [];
   let joining: { jobId: string; root: string }[] = [];

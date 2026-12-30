@@ -20,7 +20,12 @@ import {
 } from 'drizzle-orm/pg-core';
 import { EMBEDDING_DIMENSIONS, TZ, pk, timestamps } from './columns.js';
 import { titleCatalog } from './catalog.js';
-import { payRangeCheck, sourceTierCheck, termsFlagsCheck } from './discovery-checks.js';
+import {
+  payRangeCheck,
+  processingQueueIndexes,
+  sourceTierCheck,
+  termsFlagsCheck,
+} from './discovery-checks.js';
 import { users } from './identity.js';
 import { llmBatches } from './platform.js';
 
@@ -209,17 +214,7 @@ export const jobs = pgTable(
     index('jobs_enrich_pending_idx')
       .on(t.enrichStatus, t.lastSeenAt)
       .where(sql`enrich_status = 'pending'`),
-    // T-824: the queues of the rules step and of the dedupe pass (processing-stages.ts).
-    index('jobs_rules_waiting_idx')
-      .on(t.lastSeenAt.desc().nullsLast(), t.id)
-      .where(
-        sql`enrich_status = 'pending' AND content_hash IS NOT NULL AND enriched_hash IS DISTINCT FROM content_hash`,
-      ),
-    index('jobs_roles_waiting_idx')
-      .on(t.firstSeenAt, t.id)
-      .where(
-        sql`dedupe_fingerprint IS NULL AND normalized_title IS NOT NULL AND description_text IS NOT NULL AND NOT (enrich_status = 'pending' AND content_hash IS NOT NULL AND enriched_hash IS DISTINCT FROM content_hash)`,
-      ),
+    ...processingQueueIndexes(t),
     check(
       'jobs_enrich_status_ck',
       sql`${t.enrichStatus} in ('pending', 'done', 'failed', 'skipped')`,

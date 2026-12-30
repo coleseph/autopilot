@@ -35,7 +35,7 @@ const WORDS = (
 ).split(' ');
 
 /** A posting's text: about 3,500 characters, with a pay line in most of them. */
-export function postingText(n: number): string {
+function postingText(n: number): string {
   const lines: string[] = [`Example company ${String(n % 997)} is hiring.`, ''];
   let seed = n + 1;
   const word = (): string => {
@@ -57,8 +57,8 @@ export function posting(n: number): DiscoveredJob {
   return {
     externalId: `p${String(n)}`,
     canonicalUrl: `https://boards.example/p${String(n)}`,
-    title: TITLES[same % TITLES.length] as string,
-    location: PLACES[same % PLACES.length] as string,
+    title: TITLES[same % TITLES.length] ?? '',
+    location: PLACES[same % PLACES.length] ?? '',
     descriptionText: postingText(same),
     termsFlags: TEST_TERMS_FLAGS,
   };

@@ -146,7 +146,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-824 processing steps', () => {
              RESET session_replication_role`);
   });
 
-  it('AC 2: with no model budget, rules, duplicates and search still finish', async () => {
+  it('T-824 AC 2: with no model budget, rules, duplicates and search still finish', async () => {
     await store(0, 100);
     // Every job is wanted by somebody, so every job also waits for the model.
     await runRulesPass(one, { enrichAll: true });
@@ -171,7 +171,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-824 processing steps', () => {
     });
   });
 
-  it('AC 3: two workers on the same step do every job once', async () => {
+  it('T-824 AC 3: two workers on the same step do every job once', async () => {
     await store(1_000, 600);
     const small = { unit: 20, width: 2 };
     const rules = await Promise.all([runRulesPass(one, small), runRulesPass(two, small)]);
@@ -235,7 +235,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-824 processing steps', () => {
     expect(await runRulesPass(one)).toMatchObject({ read: 0, setAside: 0 });
   });
 
-  it('AC 4: each step reports how long its oldest job has waited, and zero once it is done', async () => {
+  it('T-824 AC 4: each step reports how long its oldest job has waited, and zero once it is done', async () => {
     const lag = () => sys((tx) => readStageLag(tx, EMBEDDING_MODEL));
     expect(await lag()).toEqual(Object.fromEntries(PROCESSING_STAGES.map((s) => [s, 0])));
     await store(4_000, 3);

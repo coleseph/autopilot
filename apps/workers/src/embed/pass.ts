@@ -72,6 +72,36 @@ const DEFAULT_WIDTH = 4;
 /** Halving a full call down to one posting takes seven failures; more means the provider is down. */
 const MAX_PROVIDER_FAILURES = 9;
 
+/** One provider call for jobs this worker leased. The lease ends with it, however it goes. */
+async function embedClaimed(
+  { data, embedder }: EmbedDeps,
+  jobs: Awaited<ReturnType<typeof claimJobsToEmbed>>,
+): Promise<number> {
+  const ids = jobs.map((j) => j.id);
+  try {
+    const result = await embedder.embed(
+      'jobText',
+      { userId: null },
+      jobs.map((j) => jobEmbeddingText(j.title, j.descriptionText)),
+      'document',
+    );
+    const rows = jobs.map((j, i) => ({
+      jobId: j.id,
+      model: EMBEDDING_MODEL,
+      vector: result.vectors[i] as readonly number[],
+      contentHash: j.contentHash,
+    }));
+    await sys(data, 'store job embeddings', async (tx) => {
+      await upsertJobEmbeddings(tx, rows);
+      await releaseEmbedClaims(tx, ids);
+    });
+    return result.costUsdMicros;
+  } catch (err) {
+    await sys(data, 'release jobs not embedded', (tx) => releaseEmbedClaims(tx, ids));
+    throw err;
+  }
+}
+
 /**
  * T-824: embeds until no open job lacks a current vector. A unit is one provider call, filled by
  * size. Its jobs are leased first, so two workers never pay for the same posting.
@@ -80,7 +110,7 @@ export async function runEmbedJobsPass(
   deps: EmbedDeps,
   options: EmbedJobsOptions = {},
 ): Promise<EmbedSummary> {
-  const { data, embedder } = deps;
+  const { data } = deps;
   const pruned = await sys(data, 'prune closed jobs', (tx) => pruneClosedJobEmbeddings(tx));
   const aside = new Set<string>();
   let left = options.limit ?? Number.POSITIVE_INFINITY;
@@ -93,36 +123,10 @@ export async function runEmbedJobsPass(
     );
     if (jobs.length === 0) return 0;
     try {
-      const result = await embedder.embed(
-        'jobText',
-        { userId: null },
-        jobs.map((j) => jobEmbeddingText(j.title, j.descriptionText)),
-        'document',
-      );
-      await sys(data, 'store job embeddings', async (tx) => {
-        await upsertJobEmbeddings(
-          tx,
-          jobs.map((j, i) => ({
-            jobId: j.id,
-            model: EMBEDDING_MODEL,
-            vector: result.vectors[i] as readonly number[],
-            contentHash: j.contentHash,
-          })),
-        );
-        await releaseEmbedClaims(
-          tx,
-          jobs.map((j) => j.id),
-        );
-      });
-      costUsdMicros += result.costUsdMicros;
+      const cost = await embedClaimed(deps, jobs);
+      costUsdMicros += cost;
       return jobs.length;
     } catch (err) {
-      await sys(data, 'release jobs not embedded', (tx) =>
-        releaseEmbedClaims(
-          tx,
-          jobs.map((j) => j.id),
-        ),
-      );
       if (!isBudget(err)) throw err;
       budgetExhausted = true;
       return 0;
