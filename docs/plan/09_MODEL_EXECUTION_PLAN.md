@@ -1,6 +1,6 @@
 # 09 — Model execution plan (Opus 5.5 vs Sonnet 5.5)
 
-Only two models build Autopilot: **Claude Opus 5.5** ($4 / $20 per million input/output tokens) and **Claude Sonnet 5.5** ($2 / $10). Opus costs twice as much per token, so it is used where its stronger reasoning prevents expensive or silent mistakes, and Sonnet does everything that is well specified. Prices from the Claude API model table (cached 2026-11-03).
+Only two models build Autopilot: **Claude Opus 5.5** ($4 / $20 per million input/output tokens) and **Claude Sonnet 5.5** ($2 / $10). Opus costs twice as much per token, so it is used where its stronger reasoning prevents expensive or silent mistakes, and Sonnet does everything that is well specified. Prices from the Claude API model table (cached 2026-11-03). Since 2026-12-30 a few threads named in doc 20 do Opus work on Claude Fable 5.2 ($8 / $40) and fall back to Opus; the model of each item below stays as it is.
 
 ## 1. Assignment principle
 
@@ -12,11 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **50** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **46** items
-- Pure Sonnet 5.5: **103** items
-- Sonnet work that gets an Opus 5.5 review before merge: **84** items
-- Sonnet writes the code for **149 of 199** items; Opus designs or owns **96**.
+- Pure Opus 5.5: **53** items
+- Opus 5.5 design → Sonnet 5.5 implementation: **51** items
+- Pure Sonnet 5.5: **107** items
+- Sonnet work that gets an Opus 5.5 review before merge: **91** items
+- Sonnet writes the code for **158 of 211** items; Opus designs or owns **104**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 122 Opus 5.5 sessions, 182 Sonnet 5.5 sessions, and 84 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 131 Opus 5.5 sessions, 194 Sonnet 5.5 sessions, and 91 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -292,3 +292,20 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-860 | One work queue for operators | Sonnet 5.5 (Opus review) | M | MEDIUM | Follows the operator console patterns; Opus reviews staff access. |
 | T-861 | Generated files stop blocking merges | Opus 5.5 | M | HIGH | Changes the merge path that every lane depends on. |
 | T-862 | The plan tells the truth about half-built items | Sonnet 5.5 | S | MEDIUM | Small tool change every runner relies on. |
+
+### W12 — Landing page chat: matches before an account
+
+| ID | Title | Model | Size | Priority | Why |
+|---|---|---|---|---|---|
+| T-864 | The facts a visitor gives, and the rules that pick the next question | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | CRITICAL | Opus settles the contract every other W12 item uses and the S3 line; the rest is pure functions. |
+| T-863 | A safe place for visitors without an account | Opus 5.5 | L | CRITICAL | New trust boundary, new gateway subject and money at risk from anonymous traffic. |
+| T-865 | True counts: jobs that fit, and jobs that depend on an answer | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | CRITICAL | A wrong number here is the product's first promise broken; Opus designs the counting, Sonnet builds. |
+| T-866 | Read what the visitor typed into facts | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | Opus fixes the prompt, schema and checks; Sonnet builds the parsers and the labelled set. |
+| T-867 | The landing page chat | Sonnet 5.5 (Opus review) | L | CRITICAL | Screens against finished APIs and a fixed design; reviewed because it is the first public, unauthenticated write. |
+| T-868 | A resume before the account | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | Untrusted files from anonymous people; Opus designs the path, Sonnet reuses the pieces. |
+| T-869 | Sign-up keeps everything the visitor said | Opus 5.5 | M | CRITICAL | Moves data across a trust boundary during sign-in. |
+| T-870 | From saved profile to automatic applying in the same conversation | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | Legal consent steps in a new order; Opus fixes the order and states, Sonnet builds the cards. |
+| T-871 | A place for the paywall, switched off | Sonnet 5.5 (Opus review) | S | LOW | Small check on finished entitlement code; reviewed because it gates money and access. |
+| T-872 | See where visitors stop | Sonnet 5.5 | M | HIGH | Known patterns (T-817, T-936) with a closed schema. |
+| T-873 | The same start in the phone app | Sonnet 5.5 | M | MEDIUM | Screens on shared, finished logic. |
+| T-874 | Exit gate: a stranger starts applying in one sitting | Opus 5.5 | M | HIGH | Decides whether strangers may use it; needs adversarial judgement. |
