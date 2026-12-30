@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '3b5254ee97e0659678365adeef6d745c5de675399d3ae5417cea4a6fa7ab0ff5';
+export const REGISTER_HASH = 'd7a256476292d54350aab775b3af65897c5b44fd283fcac77cdecf005aaed622';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1978,63 +1978,6 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'updated_at',
         cls: 'S0',
-        flags: '',
-      },
-    ],
-  },
-  {
-    name: 'company_page_requests',
-    owner: 'user',
-    retention: '30 days after it was checked; with the account',
-    columns: [
-      {
-        name: 'id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'user_id',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'company',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'url',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'state',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'reason',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'decided_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'claimed_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'created_at',
-        cls: 'S1',
-        flags: '',
-      },
-      {
-        name: 'updated_at',
-        cls: 'S1',
         flags: '',
       },
     ],
@@ -8445,6 +8388,63 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'resolved_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'company_page_requests',
+    owner: 'user',
+    retention: '30 days after it was checked; with the account',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'company',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'url',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'decided_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'claimed_at',
         cls: 'S1',
         flags: '',
       },
