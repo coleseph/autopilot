@@ -74,6 +74,8 @@ export interface PairingStore {
     /** From the extension (T-726). Revokes the same user's older pairing of this install, atomically. */
     installationId?: string | undefined;
     tokenHash: Uint8Array;
+    /** Chosen by the caller, which signs the first access token before the pairing is written (T-890). */
+    ids?: { readonly pairingId: string; readonly familyId: string };
   }): Promise<{ pairingId: string; familyId: string; replaced: readonly string[] }>;
   rotate(input: {
     /** The endpoint's audience: a token of another audience is invalid there. Defaults to 'extension'. */
@@ -86,6 +88,15 @@ export interface PairingStore {
     /** T-910 section 5.3: device-bound tokens only, after the proof passed. */
     lateRetry?: { readonly windowMs: number; readonly maxPerWindow: number };
   }): Promise<RotateOutcome>;
+  /**
+   * The pairing and family a refresh token belongs to, or null. Reads only, and says nothing about
+   * whether the token is still good: `rotate` decides that (T-890).
+   */
+  refreshRef(input: {
+    audience: PairingAudience;
+    userId: string;
+    presentedHash: Uint8Array;
+  }): Promise<{ readonly pairingId: string; readonly familyId: string } | null>;
   /**
    * The device key a mobile refresh token is bound to, or null. Reads only: no lock, no write, so
    * a request whose proof fails leaves the token as it was (T-901 T2b).

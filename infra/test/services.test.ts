@@ -340,8 +340,9 @@ describe('services stack', { timeout: 60_000 }, () => {
     }
   });
 
-  it('never injects the PEM signing key in prod', () => {
-    expect(SECRET_ENV.api.find((f) => f.name === 'AUTH_SIGNING_KEY_PEM')?.notIn).toBe('prod');
+  it('never injects a PEM signing key, in any environment (T-890)', () => {
+    const names = Object.values(SECRET_ENV).flatMap((l) => l.map((f) => f.name));
+    expect(names).not.toContain('AUTH_SIGNING_KEY_PEM');
   });
 
   it('T-728: no task definition names a dev/test-only setting', () => {
@@ -392,6 +393,10 @@ describe('services stack', { timeout: 60_000 }, () => {
       reviewerFunction: 'autopilot-dev-reviewer',
       dbAuditLogGroup: '/aws/rds/instance/x/postgresql',
       notifyKeyArn: 'arn:aws:kms:us-east-1:111111111111:key/notify',
+      tokenSigning: {
+        signingAlias: 'alias/autopilot/dev/token-signing-1',
+        otherPublishedAliases: [] as string[],
+      },
       kv: {
         endpoint: 'autopilot-dev-kv-abc123.serverless.use1.cache.amazonaws.com:6379',
         cacheName: 'autopilot-dev-kv',
@@ -417,7 +422,6 @@ describe('services stack', { timeout: 60_000 }, () => {
       AUTH_REFRESH_PEPPER: distinct(13),
       AUTH_COUNTER_KEY: distinct(14),
       WORKOS_COOKIE_PASSWORD: b64,
-      AUTH_SIGNING_KEY_PEM: '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----',
       CONTACT_KEYS: `1:${b64}`,
       STRIPE_SECRET_KEY: 'rk_test_' + 'a'.repeat(24),
       STRIPE_WEBHOOK_SECRETS: 'whsec_' + 'a'.repeat(24),
@@ -460,6 +464,36 @@ describe('services stack', { timeout: 60_000 }, () => {
     };
     it('api', () => {
       expect(() => loadBootConfig(envOf('api'))).not.toThrow();
+    });
+    it('api in prod: the environment a prod task gets boots, signing with KMS (T-890 AC 1)', () => {
+      const prodConfig = loadEnvConfig(
+        'prod',
+        (key) =>
+          ({
+            ...SERVICES_CONTEXT,
+            prodDomain: 'example.test',
+            prodWorkosClientId: 'client_0123456789',
+            prodMobileRedirectUris: 'none',
+          })[key],
+      );
+      const env = {
+        ...envOf('api'),
+        ...plainEnvironment('api', {
+          ...inputs,
+          config: prodConfig,
+          tokenSigning: {
+            signingAlias: 'alias/autopilot/prod/token-signing-2',
+            otherPublishedAliases: ['alias/autopilot/prod/token-signing-1'],
+          },
+        }),
+        STRIPE_SECRET_KEY: 'rk_live_' + 'a'.repeat(24),
+      };
+      const api = loadBootConfig(env);
+      expect(api.ENV).toBe('prod');
+      expect(api.AUTH_SIGNING_KMS_KEY_ID).toBe('alias/autopilot/prod/token-signing-2');
+      expect(api.AUTH_SIGNING_KMS_PUBLISHED_KEY_IDS).toEqual([
+        'alias/autopilot/prod/token-signing-1',
+      ]);
     });
     it('T-810: only the API gets the shared KV store, over TLS as its own cache user', () => {
       const api = loadBootConfig(envOf('api'));
