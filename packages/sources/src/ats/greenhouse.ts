@@ -17,6 +17,7 @@ import type {
   RawPosting,
   SourceConnector,
 } from '../core/connector.js';
+import type { DetailRef, PostingDetail } from '../core/detail.js';
 import {
   assertSlug,
   defined,
@@ -208,6 +209,25 @@ function pay(
   };
 }
 
+/** The pay of a detail as the queue stores it (T-821): the keys are absent when there is none. */
+function detailPay(detail: z.infer<typeof Detail>): NonNullable<PostingDetail['pay']> {
+  const { compMin, compMax, compCurrency } = pay(detail);
+  return defined({ min: compMin, max: compMax, currency: compCurrency });
+}
+
+/** One detail call; null on a 404 or a 410. */
+async function getDetail(
+  ref: DetailRef,
+  client: DiscoveryClient,
+  signal: AbortSignal | undefined,
+): Promise<{ detail: z.infer<typeof Detail>; raw: unknown } | null> {
+  const url = `${HOST}/v1/boards/${assertSlug(ref.slug)}/jobs/${encodeURIComponent(ref.id)}?questions=true&pay_transparency=true`;
+  const res = await client.fetch({ url, accept: 'application/json' }, signal);
+  if (res.status === 404 || res.status === 410) return null;
+  const raw = jsonBody(res, 'greenhouse detail');
+  return { detail: Detail.parse(raw), raw };
+}
+
 export const greenhouseConnector: SourceConnector = {
   ats: 'greenhouse',
   mode: 'api',
@@ -244,13 +264,23 @@ export const greenhouseConnector: SourceConnector = {
 
   async fetchDetail(posting, client, signal) {
     const { slug, job } = payload(posting);
-    const url = `${HOST}/v1/boards/${assertSlug(slug)}/jobs/${encodeURIComponent(job.id)}?questions=true&pay_transparency=true`;
-    const res = await client.fetch({ url, accept: 'application/json' }, signal);
+    const got = await getDetail({ v: 1, slug, id: job.id }, client, signal);
     // The job can close between the list and the detail call; keep the list data.
-    if (res.status === 404) return posting;
-    const raw = jsonBody(res, 'greenhouse detail');
-    const detail = Detail.parse(raw);
-    return { ...posting, payload: { slug, job, detail, raw } satisfies Payload };
+    if (got === null) return posting;
+    return { ...posting, payload: { slug, job, ...got } satisfies Payload };
+  },
+
+  detail: {
+    adds: ['pay', 'form'],
+    ref(posting): DetailRef {
+      const { slug, job } = payload(posting);
+      return { v: 1, slug: assertSlug(slug), id: job.id };
+    },
+    async fetch(ref, client, signal): Promise<PostingDetail | 'gone'> {
+      const got = await getDetail(ref, client, signal);
+      if (got === null) return 'gone';
+      return { pay: detailPay(got.detail), form: { ats: 'greenhouse', json: got.raw } };
+    },
   },
 
   normalize(posting): NormalizedJob {

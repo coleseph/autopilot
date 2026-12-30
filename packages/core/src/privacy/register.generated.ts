@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '223cfba43547d1a8d830133cb1826d1f1b03fa16f2d73606eb615868fa4065a8';
+export const REGISTER_HASH = 'ecb10e803017fcebc7fab0eab65b71b814f426b222dc2c3aab5c1a9b0054920e';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -8644,6 +8644,93 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'indexed_seq',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'posting_detail_queue',
+    owner: 'global',
+    retention: 'until the detail is read, or its job or board is removed',
+    columns: [
+      {
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'crawl_lane',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'host_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'detail_ref',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'listing_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'priority',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'queued_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'claim_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'unreadable_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'transit_failures',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_seq',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'leased_by',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'lease_until',
         cls: 'S0',
         flags: '',
       },

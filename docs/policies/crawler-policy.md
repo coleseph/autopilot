@@ -62,3 +62,7 @@ The crawl runs one loop per lane in a `crawl` worker (`CRAWL_LANES`, `packages/s
 | `source_finding` | 2                | 0                  | 2,700                    | n/a      |
 
 <!-- lanes:end -->
+
+### Lists first, details afterwards (T-821)
+
+A refresh asks a board only for its list and stores every posting from it. The detail of a posting (its application form, and on some systems its pay or full text) is read afterwards from a queue, 10 postings of one board at a time, under the same per-host limits as every other request: a detail read never has a budget of its own. A slot reads details only when no board of its lane is due, so lists always come first, and one worker reads one batch per host at a time. So a board is never too large to store: its postings are visible after one list request, and the cold start column above is the time until every detail has been read, not until the jobs are stored. Order in the queue: postings someone wants (an application under way, a title an active profile targets, or a job a user has in their queue view) first, then new postings, changed ones, and the weekly re-read last. Until a posting's form has been read it cannot be drafted or sent, and its job line says that the form is still being read. A bot check or a robots.txt refusal met while reading details pauses the board exactly as in a refresh, and is never retried or worked around.

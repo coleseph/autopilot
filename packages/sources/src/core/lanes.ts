@@ -69,6 +69,9 @@ export interface LaneSettings {
   readonly requestTimeoutSeconds: number;
 }
 
+/** T-821 D5: postings in one detail batch. Ten details at two a second is five seconds. */
+export const DETAIL_BATCH = 10;
+
 /**
  * T-950 §D1: per-lane settings. They are starting values chosen to fit the per-host caps (T-714)
  * with three workers; the capacity table in docs/policies/crawler-policy.md shows the headroom and

@@ -218,7 +218,8 @@ export const TransitionReasonSchema = z.enum(TRANSITION_REASONS);
  * Why a draft needs the user (T-704, T-810): the needs-you item an application in needs_you
  * (`draft_failed`) carries. A closed set, so the web has words for each and no free text is stored.
  * `delivery_failed`: the draft never started because its outbox delivery went dead; the user's
- * "done" starts a new draft.
+ * "done" starts a new draft. `form_being_read` (T-821): the job's application form was still being
+ * read a day after the application was queued.
  */
 export const DRAFT_ITEM_REASONS = [
   'application_not_found',
@@ -230,6 +231,7 @@ export const DRAFT_ITEM_REASONS = [
   'model_failed',
   'delivery_failed',
   'ai_consent_required',
+  'form_being_read',
 ] as const;
 export type DraftItemReason = (typeof DRAFT_ITEM_REASONS)[number];
 

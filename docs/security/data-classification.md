@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-145 tables, 1564 columns: 5 S3, 86 S2, 847 S1, 626 S0.
+146 tables, 1580 columns: 5 S3, 86 S2, 847 S1, 642 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -162,6 +162,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
+| [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
 | [`candidate_visibility`](#candidate_visibility) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`candidate_visibility_blocks`](#candidate_visibility_blocks) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
@@ -2855,6 +2856,31 @@ One row per open role: a read model of public posting text and facts (T-961 D4).
 | `content_hash` | S0 |  |  |
 | `refreshed_at` | S0 |  |  |
 | `indexed_seq` | S0 |  |  |
+
+#### posting_detail_queue
+
+Owner **global** · RLS **no** · item T-821 · retention: until the detail is read, or its job or board is removed
+
+Crawl state: which postings still need their form, pay or text read. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `job_id` | S0 |  |  |
+| `board_id` | S0 |  |  |
+| `crawl_lane` | S0 |  | copied from the board |
+| `host_key` | S0 |  | copied from the board |
+| `detail_ref` | S0 |  | the hiring system's own ids of the posting, at most 1 KB; never posting text |
+| `listing_hash` | S0 |  | hash of the list entry the row was queued for |
+| `reason` | S0 |  | new, changed or sweep |
+| `state` | S0 |  | waiting, given_up or gone |
+| `priority` | S0 |  | 0 someone wants it, 1 new, 2 changed, 3 sweep |
+| `queued_at` | S0 |  |  |
+| `claim_at` | S0 |  |  |
+| `unreadable_count` | S0 |  |  |
+| `transit_failures` | S0 |  |  |
+| `lease_seq` | S0 |  | from the sequence posting_detail_lease_seq |
+| `leased_by` | S0 |  | worker id |
+| `lease_until` | S0 |  |  |
 
 ### Visibility
 
