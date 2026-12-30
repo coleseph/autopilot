@@ -1,8 +1,25 @@
 /**
  * Reading a needs-you item's stored context (T-410): the form's options, and T-956's question key
- * input (intents askedFieldOf), which is S1 and never an answer.
+ * input (intents askedFieldOf), which is S1 and never an answer, with the intents the person may
+ * say the question asks.
  */
-type ItemContext = { readonly options?: unknown; readonly askedField?: unknown } | null;
+type ItemContext = {
+  readonly options?: unknown;
+  readonly askedField?: unknown;
+  readonly mappingChoices?: unknown;
+} | null;
+
+const INTENT_KEY = /^[a-z][a-z0-9_.]{0,79}$/u;
+export const MAX_MAPPING_CHOICES = 5;
+
+/** T-956: the intent keys (S0) a plain question's item offers; anything malformed is dropped. */
+export function mappingChoicesOf(context: ItemContext): string[] {
+  const raw = context?.mappingChoices;
+  if (!Array.isArray(raw) || context?.askedField === undefined) return [];
+  return raw
+    .filter((k): k is string => typeof k === 'string' && INTENT_KEY.test(k))
+    .slice(0, MAX_MAPPING_CHOICES);
+}
 
 export function optionsOf(context: ItemContext): string[] {
   const raw = context?.options;

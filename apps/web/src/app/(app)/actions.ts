@@ -4,7 +4,7 @@ import { NeedsYouAction } from '@autopilot/contracts';
 import type { ActionResult } from '@autopilot/ui';
 import { revalidatePath } from 'next/cache';
 import { resolveNeedsYou, type ApiDeps } from '../../lib/needs-you-api.js';
-import { answerFromForm } from '../../lib/needs-you-form.js';
+import { answerFromForm, mappingFromForm } from '../../lib/needs-you-form.js';
 import { OUTCOME_TEXT, RESOLVE_FAILURE_TEXT } from '../../lib/needs-you-view.js';
 import { requireSession } from '../../lib/session.js';
 import { serverDeps } from '../../lib/server-api.js';
@@ -38,7 +38,9 @@ export async function resolveNeedsYouAction(
     itemId,
     action.data === 'answer'
       ? answerFromForm(answer, text(form, 'save'), text(form, 'everywhere'))
-      : { action: action.data },
+      : action.data === 'confirm_mapping'
+        ? mappingFromForm(text(form, 'intentKey'))
+        : { action: action.data },
   );
   if (!res.ok) return { ok: false, summary: [RESOLVE_FAILURE_TEXT[res.reason]] };
   revalidatePath(PAGE);

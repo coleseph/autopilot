@@ -9,6 +9,7 @@ import { defineContract, withMobile, type AuthPolicy } from '../route';
  */
 const AUTH_WEB: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
 const Code = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
+const IntentKey = z.string().regex(/^[a-z][a-z0-9_.]{0,79}$/);
 
 export const NeedsYouItem = z.object({
   id: Id,
@@ -34,13 +35,19 @@ export const NeedsYouItem = z.object({
    * person also chooses "use for every employer" (`reuseEverywhere` on resolve).
    */
   reuseChoice: z.boolean().optional(),
+  /**
+   * T-956 ask once: what this plain question may be asking, when its wording looks like a question
+   * we never answer from a guess. The person may say which one it is (`confirm_mapping`); the
+   * answer then comes only from their saved answer to that question. Absent or empty: no choice.
+   */
+  mappingChoices: z.array(z.object({ intentKey: IntentKey, label: z.string() })).optional(),
   /** A voluntary self-ID (S3) question: set it on the self-ID screen, then mark the item done. */
   sensitive: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 export type NeedsYouItem = z.infer<typeof NeedsYouItem>;
 
-export const NeedsYouAction = z.enum(['answer', 'done', 'withdraw']);
+export const NeedsYouAction = z.enum(['answer', 'done', 'withdraw', 'confirm_mapping']);
 export type NeedsYouAction = z.infer<typeof NeedsYouAction>;
 
 export const NeedsYouOutcome = z.enum(['waiting', 'resuming', 'resumed', 'withdrawn', 'none']);
@@ -71,7 +78,11 @@ export const needsYouResolve = defineContract({
      * this one. Short and closed answers already are.
      */
     reuseEverywhere: z.boolean().optional(),
+    /** T-956 `confirm_mapping` only: one of the item's `mappingChoices`. */
+    intentKey: IntentKey.optional(),
   }).superRefine((b, ctx) => {
+    if ((b.action === 'confirm_mapping') !== (b.intentKey !== undefined))
+      ctx.addIssue({ code: 'custom', path: ['intentKey'], message: 'Only with confirm_mapping' });
     if (b.action === 'answer' && b.text === undefined)
       ctx.addIssue({ code: 'custom', path: ['text'], message: 'An answer needs text' });
     if (b.action !== 'answer' && (b.text !== undefined || b.save !== undefined))
