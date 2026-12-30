@@ -88,7 +88,7 @@ import { createPreferencesService } from './preferences/service.js';
 import { createAiConsentService } from './ai-consent/service.js';
 import { createCompanyPagesService } from './company-pages/service.js';
 import { createSendApprovalService } from './send-approval/service.js';
-import { createCatalogService } from './catalog/service.js';
+import { catalogAndSearch } from './job-search/wiring.js';
 import { createPrivacyService } from './privacy/service.js';
 import { createSessionRevoker } from './privacy/session-revoker.js';
 import { createEmailReuse, type FingerprintKey } from './abuse/email-reuse.js';
@@ -389,7 +389,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     preferences: createPreferencesService(),
     aiConsent,
     ...{ companyPages: createCompanyPagesService(), sendApproval: createSendApprovalService() },
-    ...{ catalog: createCatalogService(), support: createSupportService() },
+    ...{ ...catalogAndSearch(ctx.cfg.AUTH_COUNTER_KEY), support: createSupportService() },
     notifications: createNotificationsService({
       db,
       notifyHmacKeys: notifyKeys,

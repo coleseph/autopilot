@@ -20,9 +20,9 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
 | W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
 | W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 9 / 13 |
-| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 69 | 13 | 11 | 45 | 10 / 38 / 21 / 0 | 6 / 41 |
+| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 73 | 13 | 13 | 47 | 11 / 41 / 21 / 0 | 6 / 43 |
 | W12 — Landing page chat: matches before an account | 14 | 3 | 6 | 5 | 1 / 8 / 5 / 0 | 5 / 6 |
-| **Total** | **240** | **54** | **61** | **125** | 29 / 138 / 70 / 3 | 59 / 116 |
+| **Total** | **244** | **54** | **63** | **127** | 30 / 141 / 70 / 3 | 59 / 118 |
 
 ## Wave gates
 
@@ -2974,6 +2974,54 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Files likely affected:** `docs/design/T-894.md`, `packages/db/src/registry.ts`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `packages/sources/src/registry/*`, `apps/workers/src/registry/*`
 - **Why this model:** Opus sets the confirmation and visibility rule, which decides whom a resume can reach; Sonnet builds it.
 - **Unblocks:** T-962, T-964
+
+### T-979 — Score a match with the model once, and again only when it changes
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/match`
+- **Delivers:** Closes F-140. The match workflow runs for a profile up to once an hour, and each run sends its top 20 jobs to the model again (`rerankMatches`, the rerank step in apps/workers/src/match/workflow.ts), also when nothing changed. The route declares a per-user cache, but the worker's gateway gets no cache unless `ENRICH_BATCH=1`, and then only the shared one (apps/workers/src/runtime/boot-context.ts, packages/llm-gateway/src/db-budget.ts). Measured: a simulation of the real `scoreFit`, `selectForRerank` and `rerankJobsText`, hourly for 30 days, made 380 to 670 model runs a month for one profile with 20 to 60 new postings a day, and only 1% to 4% of the jobs sent had never been scored; the gateway built with production's options made 72 model calls for 72 identical inputs and refused the 73rd on the user's daily budget. This is the largest model cost per user, an estimated $10 of $14 a month. Deliver: store the model's part of a score per profile and job together with what it was scored against (posting content hash, the profile fields the prompt uses, prompt version), send only jobs with no stored score for the current values, and keep the stored part when the rule-based part is written again. The design decides whether a job scored alone gets the same band as in a group of 20, and if not, which fixed reference group goes with it. What the user sees does not change.
+- **Acceptance criteria:** (1) A run whose top 20 all have a current stored score makes no model call (2) A run with one new job sends only that job (3) A changed posting, changed titles or skills, or a new prompt version is scored again (4) Writing the rule-based score again keeps the stored model part instead of blanking it (5) The 30-day simulation is a test with a ceiling on the number of jobs sent (6) The rerank eval shows that a job scored alone gets the same band as in a group of 20, or the build sends the fixed reference group the design names
+- **Tests:** 30-day simulation with a counting transport | Integration test of the stored score across two runs | Rerank eval (replay)
+- **Files likely affected:** `docs/design/T-979.md`, `apps/workers/src/match/*`, `packages/core/src/scoring/*`, `packages/db/src/match-repo.ts`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `packages/llm-gateway/src/routes/*`
+- **Why this model:** Opus decides what makes a stored score stale and proves single-job scoring with the eval; Sonnet builds the store and the workflow change.
+
+### T-980 — Model budgets that fit the plan and grow with users
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** P (Platform)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/llm-gateway/budget`
+- **Delivers:** Closes F-141 and F-142. `DEFAULT_LIMITS` (packages/llm-gateway/src/budget.ts) stops each user at $1 of model use a day and each route at $50 a day for the whole product, and no app overrides either. F-141: Pro allows 25 applications a day (packages/core/src/billing/catalog.ts), but $1 pays for an estimated 13 to 19 drafts, or 8 to 12 when hourly match scoring has spent from the same dollar; the rest land in Needs you as a spent drafting allowance. F-142: $50 a day is an estimated 1,430 to 2,270 tailored resumes, so drafting stops for everyone at about 1,000 to 1,600 active users; the `llm-refusals-high` alarm fires only after people were refused. Deliver: user limits taken from the plan, so that a plan's daily applications fit at the measured cost per draft; a separate share for background work (match scoring, reading postings), so that it can never cause a draft to be refused; route limits that follow the number of active users under one absolute daily ceiling in config; and an alarm before a route's limit is reached. The plan catalog and what each plan allows do not change.
+- **Acceptance criteria:** (1) A Pro user can draft 25 applications in a day at the measured cost, and a Free user's limit fits the Free plan (2) Background work spends from its own share and never causes a draft to be refused (test) (3) Route limits follow the number of active users under one absolute daily ceiling set in config (4) An alarm fires at 70% of a route's limit, before anyone is refused (5) Budgets still fail closed and stay atomic across processes (the T-712 tests pass unchanged)
+- **Tests:** Budget unit tests per plan | Integration test with 50 concurrent calls across two processes | Infra alarm test
+- **Files likely affected:** `docs/design/T-980.md`, `packages/llm-gateway/src/budget.ts`, `packages/llm-gateway/src/db-budget.ts`, `packages/llm-gateway/src/gateway.ts`, `apps/workers/src/runtime/*`, `apps/api/src/compose.ts`, `infra/src/constructs/*`, `docs/runbooks/capacity.md`
+- **Why this model:** The budget is the cost guard for every model call; Opus sets the shares and the ceiling, Sonnet wires them.
+
+### T-981 — AWS budgets above the real floor, and fewer idle endpoints
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** S · **Priority:** MEDIUM · **Lane:** P (Platform)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `infra/config`
+- **Delivers:** Closes F-143. The monthly AWS budgets in infra/src/config.ts are below what the empty environments cost, so their alarms would be on from the first day and say nothing. The synthesized stacks, priced from AWS's public us-east-1 price list at minimum tasks (an estimate that leaves out most logs, traffic and custom metrics): production about $850 against a budget of $1,000 that warns at $800, staging about $680 against $300, dev about $471 against $150. Private network endpoints are $197, $131 and $131 of that: nine interface endpoints in every zone (infra/src/constructs/network.ts), three of them only for the single break-glass machine. Deliver: budgets set above each environment's floor with a test that compares the two; dev and staging keep their private endpoints in one zone; production keeps the three break-glass endpoints in one zone. No service may lose its private path to an AWS API.
+- **Acceptance criteria:** (1) Each environment's budget is above its synthesized floor, and a test fails when a stack change moves the floor past the budget (2) Dev and staging use one zone for private endpoints, and production uses one zone for the three break-glass endpoints (3) Every service still reaches each AWS API it uses through a private endpoint (infra test) (4) The Security and infrastructure review signed off the endpoint change
+- **Tests:** Infra floor-against-budget test | Infra endpoint tests and snapshots
+- **Files likely affected:** `infra/src/config.ts`, `infra/src/constructs/network.ts`, `infra/src/constructs/budget.ts`, `infra/test/*`, `docs/runbooks/infra.md`, `docs/runbooks/capacity.md`
+- **Why this model:** Config and one construct with tests; Opus reviews because it changes network paths.
+
+### T-982 — Write a cover letter only when the form can take one
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** A (Apply engine)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/draft`
+- **Delivers:** Closes F-144. cole decided this on 2026-12-30: write a cover letter only when the form takes one, or when the form allows additional attachments. Today the draft step writes a letter for every application (apps/workers/src/draft/draft.ts); it loads the saved form but uses it only for field labels, so a letter is written also where nothing can carry it. The letter is an estimated 40% of an application's model cost, about $1 a user a month; how many forms have no place for a letter is not known, so the tool also counts it. Deliver: one deterministic rule, with no model call, that reads the saved form (`FormSchemaSchema`, packages/ats-core/src/form/schema.ts) and answers whether it has a cover letter field (a file or a text field) or a field for additional attachments; the draft step writes the letter only on a yes. When no form is saved or it cannot be read, the letter is written as today. Where a letter goes in as an additional attachment, the fill attaches it there. The review screen, web and phone, says 'This form has no place for a cover letter' instead of showing an empty letter, and the insight that advises attaching a letter is not given for such a form. Count drafts with and without a letter per hiring system.
+- **Acceptance criteria:** (1) A form with a cover letter field, as a file or as text, gets a letter, and so does a form with only an additional-attachments field, where the letter is attached to that field (2) A form with neither gets no letter and makes no cover letter model call (counting transport) (3) With no saved form, or one that does not parse, a letter is written as today (4) The rule is one pure function with fixture forms from Greenhouse, Lever and Ashby, and makes no model call (5) Review on web and phone says why there is no letter, approve and send work without one, and parity rows are updated (6) A metric counts drafts with and without a letter per hiring system
+- **Tests:** Rule unit tests on fixture forms | Draft integration test with a counting transport | Review screen tests, web and phone
+- **Files likely affected:** `apps/workers/src/draft/*`, `apps/workers/src/cover/*`, `packages/ats-core/src/form/*`, `packages/core/src/**`, `apps/web/src/review/*`, `apps/mobile/src/**`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** A known structure read by a rule; Opus reviews because it changes what goes into an application.
 
 
 ---
