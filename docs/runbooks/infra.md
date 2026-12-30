@@ -2,60 +2,135 @@
 
 Use one AWS account per environment (dev, prod), in an AWS Organization, region `us-east-1`.
 
-## One-time setup per account (an admin, from a workstation with SSO)
+## First deploy of an environment, in order
 
-1. **Bootstrap CDK with a scoped execution policy.** The default bootstrap gives CloudFormation `AdministratorAccess`; do not use it. Create a customer-managed policy `autopilot-cfn-exec` that allows the services in `infra/` (ec2, rds, s3, kms, secretsmanager, ecs, elasticloadbalancing, wafv2, logs, iam scoped to `role/Autopilot-*` and `role/autopilot-*`, sns, sqs, ses, budgets, lambda, serverlessrepo, cloudformation) and deny `iam:CreateUser` and `iam:CreateAccessKey`. Then:
+From an empty AWS account to a passing smoke test. **Admin** is a person with administrator rights in the new account (SSO, never an IAM user) and in the GitHub repository, working from a workstation with Node 22, pnpm, the AWS CLI with the Session Manager plugin, Docker with buildx, `jq` and `openssl`. **Workflow** is the `deploy` GitHub Actions workflow. Each step needs only what an earlier step made. The commands use `dev`; for another environment change the name everywhere and read "Staging and prod" below first.
 
-   ```sh
-   cd infra
-   pnpm exec cdk bootstrap aws://<ACCOUNT>/us-east-1 \
-     --cloudformation-execution-policies arn:aws:iam::<ACCOUNT>:policy/autopilot-cfn-exec
-   ```
+```sh
+export ENV=dev ACCOUNT=<12 digits> AWS_REGION=us-east-1
+```
 
-2. **Deploy the CI stack once by hand** (it creates the role CI uses, so CI cannot create it):
+### Before you start
 
-   ```sh
-   CDK_DEV_ACCOUNT=<ACCOUNT> pnpm exec cdk deploy Autopilot-dev-ci
-   ```
+- **Money.** See "What dev costs" below: the fixed cost is well above dev's 150 USD budget, so the budget alarm will fire in the first month unless you raise it in `infra/src/config.ts` or remove something.
+- **Fargate quota.** A new account starts with at most 6 Fargate On-Demand vCPUs per region. Dev's services use 3.5. Production runs about 4 and more during a rollout, so ask for a higher quota (Service Quotas, "Fargate On-Demand vCPU resource count") before the first prod deploy.
+- **Stripe.** The API refuses to start with a placeholder key. Dev needs a test key (`sk_test_` or restricted `rk_test_`); **production needs a live key** (`sk_live_`/`rk_live_`) to start at all.
+- **Domain and accounts elsewhere.** A domain you control, a WorkOS application and staff organization, and keys for Anthropic and Voyage.
 
-   If the account already has a GitHub OIDC provider, pass `-c devOidcProviderArn=<arn>`.
+### Steps
 
-3. **GitHub settings.** These are what make the deploy role trust only `main` and a protected environment (T-005 S5):
+| #   | Who                  | Do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | It worked when                                                                                            |
+| --- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 1   | Admin                | Create the account in the AWS Organization and sign in with SSO. Set the GitHub repository's OIDC subject template (once per repository): `gh api -X PUT repos/coleseph/autopilot/actions/oidc/customization/sub -F use_default=false -f 'include_claim_keys[]=repo' -f 'include_claim_keys[]=context' -f 'include_claim_keys[]=ref'`                                                                                                                                                               | `aws sts get-caller-identity` shows `$ACCOUNT`; the same `gh api` path with GET lists the three claims    |
+| 2   | Admin                | `aws iam create-policy --policy-name autopilot-cfn-exec --policy-document file://infra/org/cfn-exec.policy.json`                                                                                                                                                                                                                                                                                                                                                                                    | The command returns the policy ARN                                                                        |
+| 3   | Admin                | From `infra/`: `pnpm exec cdk bootstrap aws://$ACCOUNT/$AWS_REGION --cloudformation-execution-policies arn:aws:iam::$ACCOUNT:policy/autopilot-cfn-exec`                                                                                                                                                                                                                                                                                                                                             | Stack `CDKToolkit` is `CREATE_COMPLETE`                                                                   |
+| 4   | Admin                | Request two certificates in ACM (`us-east-1`), validated by DNS: a public one for `app.<domain>` and `api.<domain>`, and one for `admin.<domain>`                                                                                                                                                                                                                                                                                                                                                   | Both show "Issued"                                                                                        |
+| 5   | Admin                | Create the resume extractor's repository and first image ("Resume extractor image" below)                                                                                                                                                                                                                                                                                                                                                                                                           | `aws ecr describe-images --repository-name autopilot/resume-extract` shows tag `bootstrap`                |
+| 6   | Admin                | From `infra/`: `CDK_DEV_ACCOUNT=$ACCOUNT pnpm exec cdk deploy Autopilot-dev-ci` (CI cannot create its own role; if the account has a GitHub OIDC provider already, add `-c devOidcProviderArn=<arn>`)                                                                                                                                                                                                                                                                                               | Role `autopilot-dev-github-deploy` exists                                                                 |
+| 7   | Admin                | From `infra/`: `CDK_DEV_ACCOUNT=$ACCOUNT CDK_DEV_CERTIFICATE_ARN=<public cert> CDK_DEV_ALERT_EMAIL=<you> pnpm exec cdk deploy Autopilot-dev-platform`. Confirm the alert email that AWS sends. This creates the network, the database, the secrets (random placeholders), the registries and both load balancers                                                                                                                                                                                    | The stack is `CREATE_COMPLETE` with outputs `DatabaseEndpoint`, `BastionInstanceId` and `LoadBalancerDns` |
+| 8   | Admin                | Set every secret ("Set secret values" below)                                                                                                                                                                                                                                                                                                                                                                                                                                                        | No secret still holds its placeholder: each `get-secret-value` returns your JSON                          |
+| 9   | Admin                | Bootstrap the database ("Database bootstrap" below)                                                                                                                                                                                                                                                                                                                                                                                                                                                 | It prints `db-bootstrap: ok`                                                                              |
+| 10  | Admin                | DNS: CNAME `app.<domain>` and `api.<domain>` to the `LoadBalancerDns` output; point `admin.<domain>` at the internal load balancer (`aws elbv2 describe-load-balancers`)                                                                                                                                                                                                                                                                                                                            | `dig +short api.<domain>` answers                                                                         |
+| 11  | Admin                | GitHub, Settings, Environments, `dev`: deployment branches "Selected branches", `main` only (for `prod` also required reviewers). Then Settings, Secrets and variables, Actions, **Variables** (repository variables): `AWS_DEV_DOMAIN`, `AWS_DEV_CERTIFICATE_ARN`, `AWS_DEV_ADMIN_CERTIFICATE_ARN`, `AWS_DEV_WORKOS_CLIENT_ID`, `AWS_DEV_WORKOS_STAFF_ORG_ID`, `AWS_DEV_STAFF_EMAIL_DOMAIN`, `AWS_DEV_ALERT_EMAIL` and any optional setting (docs/runbooks/deploy.md, "Configuration"). No secrets | The variables are listed                                                                                  |
+| 12  | Admin                | **Last**, add the repository variable `AWS_DEV_ACCOUNT_ID`. It switches deploys on: the workflow reads it in job conditions and its top-level `env`, before a job starts. A variable of a GitHub _environment_ does not exist at that point, and every deploy job would be skipped without an error                                                                                                                                                                                                 | It is listed under repository variables                                                                   |
+| 13  | Admin, then Workflow | Actions, deploy, Run workflow (on `main`). It builds the images, updates the platform stack, runs the migrate task, creates the services and smoke-tests                                                                                                                                                                                                                                                                                                                                            | The run is green; its last step reports the smoke test passed                                             |
+| 14  | Admin                | Read the job log for the migrate task's applied migrations, then run the database membership checks below                                                                                                                                                                                                                                                                                                                                                                                           | Each query lists only the expected login                                                                  |
 
-   - Set the repo's OIDC subject template so tokens carry the ref (once per repo):
+If step 13's smoke test fails on a first deploy there is no last good release to return to: the services stay up, so fix what the log names (usually DNS, a secret or a variable) and run the workflow again.
 
-     ```sh
-     gh api -X PUT repos/coleseph/autopilot/actions/oidc/customization/sub \
-       -F use_default=false -f 'include_claim_keys[]=repo' -f 'include_claim_keys[]=context' -f 'include_claim_keys[]=ref'
-     ```
+### Resume extractor image
 
-     Tokens then read `repo:coleseph/autopilot:environment:dev:ref:refs/heads/main`, which is exactly what the role trusts.
+The platform stack points the `ResumeSandbox` Lambda at repository `autopilot/resume-extract`, tag `bootstrap` (T-203), and does not create the repository. From the repository root:
 
-   - Settings → Environments → `dev` and `prod`: **Deployment branches and tags → Selected branches → `main` only**. For `prod`, also add required reviewers.
-   - Environment `dev` variables: `AWS_DEV_ACCOUNT_ID`, optionally `AWS_DEV_CERTIFICATE_ARN` and `AWS_DEV_ALERT_EMAIL`. No secrets are needed.
+```sh
+aws ecr create-repository --repository-name autopilot/resume-extract \
+  --image-tag-mutability IMMUTABLE --image-scanning-configuration scanOnPush=true \
+  --encryption-configuration encryptionType=KMS
+pnpm --filter @autopilot/workers exec tsx src/resume/sandbox/build-lambda.ts
+docker build --platform linux/arm64 -f apps/workers/src/resume/sandbox/Dockerfile -t resume-extract .
+aws ecr get-login-password | docker login --username AWS --password-stdin $ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com
+docker tag resume-extract $ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com/autopilot/resume-extract:bootstrap
+docker push $ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com/autopilot/resume-extract:bootstrap
+```
 
-4. **Set secret values** (created as random placeholders by the platform stack):
+Later images get a new immutable tag per release; the Dockerfile pins the base image by digest, so bump that digest deliberately when the Lambda Node.js base image ships a security fix.
 
-   ```sh
-   aws secretsmanager put-secret-value --secret-id autopilot/dev/anthropic-api-key --secret-string '<value>'
-   ```
+### Set secret values
 
-   Same for `voyage-api-key`, `workos-api-key`, `google-oauth-client`, `stripe-secret-key` (a restricted key, docs/design/T-508.md section 10), `stripe-webhook-secret` and `stripe-billing-hmac-key` and `email-fingerprint-key` (K_email_fp, CO-24; JSON `{"EMAIL_FINGERPRINT_KEYS":"1:<base64 of 32 random bytes>"}`, API only, required outside dev; a rotation adds a version, and accounts re-fingerprint under it at their next sign-in or contact-email save) and `client-assertion-key` (T-802; JSON `{"CLIENT_ASSERTION_KEYS":"1:<base64 of 32 random bytes>"}`, read by the web and API tasks only and never shared with another key, required outside dev; it signs the visitor address the web sends the API, so without it every visitor shares one rate and lockout bucket; rotate in three deploys of web and API together: put `1:<old>,2:<new>` (the first entry signs, every entry verifies), then `2:<new>,1:<old>` so the web signs with the new key, then drop `1:` after at least 5 minutes, the assertion's lifetime plus clock skew) and `notify-hmac-key` (K_notify, T-717; JSON `{"NOTIFY_KEYS":"1:<base64 of 32 random bytes>"}`, newer versions appended as `2:<base64>`; rotate by adding a version and keeping the old ones). Rotate vendor keys at the vendor at least every 90 days and on any suspected leak, then put the new value. The database master secret rotates automatically every 30 days.
+Each secret is a JSON object whose keys are environment variable names. A task reads one field per variable, so a secret left as its random placeholder stops the task from starting.
 
-5. **Bootstrap the resume extractor image** (T-203). The platform stack points the `ResumeSandbox` Lambda at ECR repository `autopilot/resume-extract`, tag `bootstrap`, and does not create the repository, so create it and push one image before the first deploy:
+```sh
+aws secretsmanager put-secret-value --secret-id autopilot/$ENV/anthropic-api-key \
+  --secret-string '{"ANTHROPIC_API_KEY":"<value>"}'
+```
 
-   ```sh
-   aws ecr create-repository --repository-name autopilot/resume-extract \
-     --image-tag-mutability IMMUTABLE --image-scanning-configuration scanOnPush=true \
-     --encryption-configuration encryptionType=KMS
-   pnpm --filter @autopilot/workers exec tsx src/resume/sandbox/build-lambda.ts
-   docker build --platform linux/arm64 -f apps/workers/src/resume/sandbox/Dockerfile -t resume-extract .
-   aws ecr get-login-password | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
-   docker tag resume-extract <account>.dkr.ecr.<region>.amazonaws.com/autopilot/resume-extract:bootstrap
-   docker push <account>.dkr.ecr.<region>.amazonaws.com/autopilot/resume-extract:bootstrap
-   ```
+`key` below means `openssl rand -base64 32`; each one is different. "Versioned" means the value `1:<key>`.
 
-   Later images get a new immutable tag per release; the Dockerfile pins the base image by digest, so bump that digest deliberately when the Lambda Node.js base image ships a security fix.
+| Secret (`autopilot/<env>/…`)                              | JSON keys                                                                                                                                                                                                                                                                                          |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `anthropic-api-key` / `voyage-api-key` / `workos-api-key` | `ANTHROPIC_API_KEY` / `VOYAGE_API_KEY` / `WORKOS_API_KEY`                                                                                                                                                                                                                                          |
+| `stripe-secret-key`                                       | `STRIPE_SECRET_KEY` (restricted key, docs/design/T-508.md section 10)                                                                                                                                                                                                                              |
+| `stripe-webhook-secret`                                   | `STRIPE_WEBHOOK_SECRETS` (`whsec_…`)                                                                                                                                                                                                                                                               |
+| `stripe-billing-hmac-key`                                 | `STRIPE_BILLING_HMAC_KEYS`, versioned                                                                                                                                                                                                                                                              |
+| `api-auth-keys`                                           | `AUTH_GRANT_KEY`, `AUTH_CSRF_KEY`, `AUTH_CONTEXT_KEY`, `AUTH_REFRESH_PEPPER`, `AUTH_COUNTER_KEY` (five different keys), `WORKOS_COOKIE_PASSWORD` (a key), `AUTH_SIGNING_KEY_PEM` (`openssl ecparam -name prime256v1 -genkey -noout \| openssl pkcs8 -topk8 -nocrypt`; prod signs with KMS instead) |
+| `contact-keys`                                            | `CONTACT_KEYS`, versioned                                                                                                                                                                                                                                                                          |
+| `email-fingerprint-key`                                   | `EMAIL_FINGERPRINT_KEYS`, versioned (CO-24; a rotation adds a version)                                                                                                                                                                                                                             |
+| `client-assertion-key`                                    | `CLIENT_ASSERTION_KEYS`, versioned (T-802; web and API only)                                                                                                                                                                                                                                       |
+| `notify-hmac-key`                                         | `NOTIFY_KEYS`, versioned (T-717; keep old versions when rotating)                                                                                                                                                                                                                                  |
+| `kv-key-secret` / `crawl-key-secret`                      | `KV_KEY_SECRET` / `CRAWL_KV_KEY_SECRET` (two different keys)                                                                                                                                                                                                                                       |
+| `admin-session-secret`                                    | `SESSION_SECRET` (a key)                                                                                                                                                                                                                                                                           |
+| `google-oauth-client`                                     | `GOOGLE_OAUTH_CLIENT_SECRET` (with Gmail configured; otherwise any value)                                                                                                                                                                                                                          |
+| `employer-auth-keys`, `employer-client-assertion-key`     | only with the employer product: docs/runbooks/employer.md                                                                                                                                                                                                                                          |
+
+To rotate `client-assertion-key` use three deploys of web and API together: put `1:<old>,2:<new>` (the first entry signs, every entry verifies), then `2:<new>,1:<old>`, then drop `1:` after at least 5 minutes. Rotate vendor keys at the vendor at least every 90 days and on any suspected leak. The database master secret rotates by itself every 30 days.
+
+### Database bootstrap
+
+The database is private. Reach it through the bastion with your own SSO session (not the break-glass role) and the master password the platform stack generated. TLS is verified against the endpoint's name, so map that name to your machine for the session.
+
+```sh
+out() { aws cloudformation describe-stacks --stack-name Autopilot-$ENV-platform \
+  --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+DB=$(out DatabaseEndpoint)
+echo "127.0.0.1 $DB" | sudo tee -a /etc/hosts
+aws ssm start-session --target $(out BastionInstanceId) \
+  --document-name AWS-StartPortForwardingSessionToRemoteHost \
+  --parameters host=$DB,portNumber=5432,localPortNumber=15432
+```
+
+In a second shell, with the same variables:
+
+```sh
+SECRET=$(aws cloudformation list-stack-resources --stack-name Autopilot-$ENV-platform --query \
+  "StackResourceSummaries[?ResourceType=='AWS::SecretsManager::Secret' && contains(LogicalResourceId,'DatabasePostgres')].PhysicalResourceId" \
+  --output text)
+export DATABASE_URL=$(aws secretsmanager get-secret-value --secret-id "$SECRET" --query SecretString --output text |
+  jq -r --arg h "$DB" '"postgres://\(.username):\(.password|@uri)@\($h):15432/autopilot"')
+pnpm ops:db-bootstrap
+unset DATABASE_URL
+```
+
+Then close the session and remove the line from `/etc/hosts`. What it creates: docs/runbooks/db-iam.md.
+
+### What dev costs
+
+Fixed monthly cost of dev with its services, running all month, at us-east-1 list prices as remembered on 2026-12-30. It is an estimate: check the AWS pricing pages before relying on it. Traffic, logs and storage growth come on top.
+
+| Item                                                          | USD a month   |
+| ------------------------------------------------------------- | ------------- |
+| 9 interface VPC endpoints in 2 zones                          | 130           |
+| Fargate, 7 tasks (3.5 vCPU, 8 GB)                             | 105           |
+| Private CA for Service Connect TLS (short-lived certificates) | 50            |
+| RDS `t4g.medium`, one zone, 20 GB                             | 50            |
+| NAT gateway and 2 load balancers                              | 70            |
+| KMS keys, secrets, WAF, cache, public IPv4, bastion           | 40            |
+| **Total**                                                     | **about 445** |
+
+The dev budget is 150 USD a month.
+
+### Staging and prod
+
+Same steps in the new account, with `AWS_STAGING_*` or `AWS_PROD_*` variables and the matching environment rules. Two differences: before step 6, redeploy the previous environment's platform stack with the new account set (`CDK_STAGING_ACCOUNT` or `CDK_PROD_ACCOUNT`), which lets the new deploy role read its images (docs/runbooks/deploy.md, "Promotion to staging and prod"); and production has the two needs under "Before you start". Once staging or prod has an account, every `cdk` command needs all the configured account ids set.
 
 ## Support console database access (T-512)
 
@@ -80,8 +155,8 @@ When the API and worker entrypoints are composed:
 
 ## Deploys
 
-- `main` deploys **dev** automatically after `ci` passes (`.github/workflows/deploy.yml`, T-702), once `AWS_DEV_ACCOUNT_ID` is set; until then the job is skipped. the `infra` job in ci.yml only checks. See docs/runbooks/deploy.md.
-- **staging** and **prod** follow in order, once their account variables are set: each promotes the previous environment's images by digest (no rebuild), redeploys and smoke-tests; `prod` waits for the required reviewers on its GitHub environment. See "Promotion" in docs/runbooks/deploy.md. Until an account is set the job is skipped and deploys for it are manual by an admin.
+- `main` deploys **dev** automatically after `ci` passes (`.github/workflows/deploy.yml`, T-702), once the repository variable `AWS_DEV_ACCOUNT_ID` is set; until then the job is skipped. the `infra` job in ci.yml only checks. See docs/runbooks/deploy.md.
+- **staging** and **prod** follow in order, once their repository account variables are set: each promotes the previous environment's images by digest (no rebuild), redeploys and smoke-tests; `prod` waits for the required reviewers on its GitHub environment. See "Promotion" in docs/runbooks/deploy.md. Until an account is set the job is skipped and deploys for it are manual by an admin.
 
 ## Teardown
 
