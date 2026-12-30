@@ -8,22 +8,22 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 
 ## 1. Rounds
 
-| Round | Items (parallel) | Opus 5.5 | design→impl | Sonnet 5.5 | Fable 5.2 | Decisions that must be answered first |
-|---|---|---|---|---|---|---|
-| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819, T-820, T-950, T-951, T-952, T-953, T-954, T-955, T-965, T-822, T-824, T-833, T-835, T-844, T-845, T-847, T-852, T-857, T-861, T-862, T-864 | 10 | 9 | 22 | 11 | D-21, D-23, D-24, D-25, D-26, D-27, D-28, D-29 |
-| 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730, T-810, T-816, T-817, T-956, T-958, T-961, T-966, T-971, T-973, T-975, T-821, T-823, T-830, T-831, T-837, T-840, T-846, T-848, T-849, T-850, T-851, T-853, T-855, T-856, T-863 | 8 | 10 | 13 | 14 | D-25, D-26, D-27, D-28, D-29, D-31 |
-| 3 | T-102, T-105, T-110, T-111, T-201, T-705, T-708, T-717, T-718, T-957, T-962, T-963, T-964, T-967, T-968, T-972, T-825, T-826, T-828, T-829, T-832, T-836, T-838, T-854, T-865, T-866, T-869 | 3 | 9 | 7 | 8 | D-25, D-26, D-27, D-29, D-31, D-32 |
-| 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732, T-959, T-960, T-969, T-827, T-834, T-842, T-860, T-867, T-868 | 6 | 4 | 4 | 4 | D-25, D-26, D-27, D-31 |
-| 5 | T-109, T-113, T-204, T-205, T-209, T-210, T-301, T-501, T-509, T-512, T-607, T-970, T-974, T-870, T-872 | 3 | 5 | 7 | 0 | D-27 |
-| 6 | T-203, T-206, T-207, T-302, T-303, T-304, T-305, T-502, T-606, T-976, T-977, T-978, T-858, T-871, T-873, T-874 | 3 | 3 | 9 | 1 | D-28 |
-| 7 | T-208, T-306, T-503, T-504, T-605, T-839, T-841, T-843 | 1 | 2 | 2 | 3 | — |
-| 8 | T-307, T-308, T-401, T-513, T-859 | 2 | 0 | 2 | 1 | — |
-| 9 | T-309, T-402, T-403, T-404 | 1 | 1 | 2 | 0 | — |
-| 10 | T-310, T-405, T-410, T-411, T-412, T-604 | 2 | 1 | 3 | 0 | — |
-| 11 | T-311, T-406, T-407, T-408, T-409, T-505, T-507 | 1 | 2 | 4 | 0 | — |
-| 12 | T-312, T-506, T-508, T-511 | 0 | 1 | 3 | 0 | — |
-| 13 | T-510, T-601, T-603 | 1 | 1 | 1 | 0 | — |
-| 14 | T-602 | 0 | 1 | 0 | 0 | — |
+| Round | Items (parallel) | Opus 5.5 | design→impl | Sonnet 5.5 | Decisions that must be answered first |
+|---|---|---|---|---|---|
+| 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819, T-820, T-950, T-951, T-952, T-953, T-954, T-955, T-965, T-822, T-824, T-833, T-835, T-844, T-845, T-847, T-852, T-857, T-861, T-862, T-864 | 15 | 9 | 28 | D-21, D-23, D-24, D-25, D-26, D-27, D-28, D-29 |
+| 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730, T-810, T-816, T-817, T-956, T-958, T-961, T-966, T-975, T-821, T-823, T-830, T-831, T-837, T-846, T-848, T-849, T-850, T-851, T-853, T-855, T-856, T-863 | 11 | 10 | 21 | D-25, D-26, D-27, D-28, D-31 |
+| 3 | T-102, T-105, T-110, T-111, T-201, T-705, T-708, T-717, T-718, T-957, T-962, T-963, T-964, T-967, T-968, T-971, T-973, T-825, T-826, T-828, T-829, T-832, T-836, T-838, T-840, T-854, T-865, T-866, T-869 | 5 | 11 | 13 | D-25, D-26, D-27, D-29, D-31, D-32 |
+| 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732, T-959, T-960, T-969, T-972, T-827, T-834, T-842, T-860, T-867, T-868 | 7 | 4 | 8 | D-25, D-26, D-27, D-31 |
+| 5 | T-109, T-113, T-204, T-205, T-209, T-210, T-301, T-501, T-509, T-512, T-607, T-970, T-974, T-870, T-872 | 3 | 5 | 7 | D-27 |
+| 6 | T-203, T-206, T-207, T-302, T-303, T-304, T-305, T-502, T-606, T-976, T-977, T-978, T-858, T-871, T-873, T-874 | 3 | 3 | 10 | D-28 |
+| 7 | T-208, T-306, T-503, T-504, T-605, T-839, T-841, T-843 | 1 | 2 | 5 | — |
+| 8 | T-307, T-308, T-401, T-513, T-859 | 3 | 0 | 2 | — |
+| 9 | T-309, T-402, T-403, T-404 | 1 | 1 | 2 | — |
+| 10 | T-310, T-405, T-410, T-411, T-412, T-604 | 2 | 1 | 3 | — |
+| 11 | T-311, T-406, T-407, T-408, T-409, T-505, T-507 | 1 | 2 | 4 | — |
+| 12 | T-312, T-506, T-508, T-511 | 0 | 1 | 3 | — |
+| 13 | T-510, T-601, T-603 | 1 | 1 | 1 | — |
+| 14 | T-602 | 0 | 1 | 0 | — |
 
 Peak parallelism is round 1 with 52 items. Sizing the runner pool at 6–8 concurrent sessions keeps every round moving without starving reviews.
 
@@ -74,17 +74,17 @@ Peak parallelism is round 1 with 52 items. Sizing the runner pool at 6–8 concu
 | T-954 | Tell an invisible bot check from one that asks for something | Opus 5.5 | M | — | `packages/ats-core/dom` | D-26 |
 | T-955 | One approval at setup that covers later sends | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | — | `apps/api/applying` | D-25 |
 | T-965 | Employer accounts, kept apart from candidate data | Opus 5.5 | L | — | `apps/employer` | D-27 |
-| T-822 | One bad posting never blocks a board | Fable 5.2 (second-lane review) | M | — | `packages/sources/ats` | — |
-| T-824 | Processing keeps up with 300,000 jobs | Fable 5.2 (second-lane review) | L | — | `apps/workers/enrich` | — |
-| T-833 | Repair the nightly load run | Fable 5.2 | S | — | `apps/api/load` | — |
-| T-835 | Design: events for students, schools and employers | Fable 5.2 (second-lane review) | M | — | `docs/design/events` | D-28, D-29 |
-| T-844 | Projects, education and volunteering count as experience | Fable 5.2 (second-lane review) | M | — | `packages/db/tailoring` | — |
-| T-845 | Prepare for the interview they will really have | Fable 5.2 | M | — | `packages/core/coach` | — |
-| T-847 | Every interview is linked, on the calendar and in the right time zone | Fable 5.2 (second-lane review) | M | — | `packages/db/interviews` | — |
-| T-852 | A job card people can decide from | Fable 5.2 | M | — | `apps/web/jobs` | — |
-| T-857 | A front door for each kind of visitor | Fable 5.2 | M | — | `apps/web/public` | — |
-| T-861 | Generated files stop blocking merges | Fable 5.2 (second-lane review) | M | — | `tools/merge` | — |
-| T-862 | The plan tells the truth about half-built items | Fable 5.2 | S | — | `tools/plan` | — |
+| T-822 | One bad posting never blocks a board | Opus 5.5 | M | — | `packages/sources/ats` | — |
+| T-824 | Processing keeps up with 300,000 jobs | Opus 5.5 | L | — | `apps/workers/enrich` | — |
+| T-833 | Repair the nightly load and flake runs | Sonnet 5.5 | S | — | `apps/api/load` | — |
+| T-835 | Design: events for students, schools and employers | Opus 5.5 | M | — | `docs/design/events` | D-28, D-29 |
+| T-844 | Projects, education and volunteering count as experience | Opus 5.5 | M | — | `packages/db/tailoring` | — |
+| T-845 | Prepare for the interview they will really have | Sonnet 5.5 | M | — | `packages/core/coach` | — |
+| T-847 | Every interview is linked, on the calendar and in the right time zone | Sonnet 5.5 (Opus review) | M | — | `packages/db/interviews` | — |
+| T-852 | A job card people can decide from | Sonnet 5.5 | M | — | `apps/web/jobs` | — |
+| T-857 | A front door for each kind of visitor | Sonnet 5.5 | M | — | `apps/web/public` | — |
+| T-861 | Generated files stop blocking merges | Opus 5.5 | M | — | `tools/merge` | — |
+| T-862 | The plan tells the truth about half-built items | Sonnet 5.5 | S | — | `tools/plan` | — |
 | T-864 | The facts a visitor gives, and the rules that pick the next question | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | — | `packages/core/start` | — |
 
 ### Round 2
@@ -118,23 +118,20 @@ Peak parallelism is round 1 with 52 items. Sizing the runner pool at 6–8 concu
 | T-958 | Count which live forms carry a bot check, without sending anything | Sonnet 5.5 (Opus review) | M | T-954 | `tools/form-census` | D-26 |
 | T-961 | Search across every job | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-952 | `packages/db/jobs` | — |
 | T-966 | Verify that an employer is who it says | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-965 | `apps/api/employer` | D-27 |
-| T-971 | A crawler that finds new job sources | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-950, T-951 | `apps/workers/source-finder` | — |
-| T-973 | More hiring systems, each after its terms are read | Sonnet 5.5 (Opus review) | L | T-950 | `packages/sources/ats` | — |
 | T-975 | Candidates choose if employers can find them | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-965 | `packages/core/visibility` | D-28 |
-| T-821 | Store postings from the board's list first, fetch details afterwards | Fable 5.2 (second-lane review) | L | T-950 | `packages/sources/core` | — |
-| T-823 | Fair turns between hiring systems, and waiting is not failing | Fable 5.2 (second-lane review) | M | T-950 | `packages/sources/core` | — |
-| T-830 | Keep every location, hourly pay and work type | Fable 5.2 | M | T-822 | `packages/sources/ats` | — |
-| T-831 | Matching finds the right jobs among 500,000 | Fable 5.2 (second-lane review) | M | T-824 | `packages/db/matching` | — |
-| T-837 | Find an event, register, and be there on time | Fable 5.2 (second-lane review) | M | T-835 | `apps/web/events` | — |
-| T-840 | In-person fairs: check in, share and remember | Fable 5.2 (second-lane review) | M | T-835 | `apps/web/events` | D-29 |
-| T-846 | Introduce yourself: the 30-second, 90-second and why-us answers | Fable 5.2 | M | T-844 | `packages/core/coach` | — |
-| T-848 | A full mock interview | Fable 5.2 (second-lane review) | L | T-845 | `apps/web/practice` | — |
-| T-849 | After the interview: debrief, thank you, next round | Fable 5.2 | M | T-847 | `apps/web/interviews` | — |
-| T-850 | Compare offers and prepare to negotiate | Fable 5.2 | M | T-844 | `apps/web/offers` | — |
-| T-851 | Interview questions for beginners, career changers and any field | Fable 5.2 | M | T-845 | `packages/intents/interview-packs` | — |
-| T-853 | Onboarding that shows jobs in five minutes | Fable 5.2 | L | T-852 | `apps/web/onboarding` | — |
-| T-855 | Honest signals for people who need sponsorship | Fable 5.2 | M | T-852 | `packages/core/sponsorship` | — |
-| T-856 | Help for career changers and people who need work soon | Fable 5.2 | M | T-844 | `apps/web/profiles` | — |
+| T-821 | Store postings from the board's list first, fetch details afterwards | Opus 5.5 | L | T-950, T-822 | `packages/sources/core` | — |
+| T-823 | Fair turns between hiring systems, and waiting is not failing | Opus 5.5 | M | T-950 | `packages/sources/core` | — |
+| T-830 | Keep every location, hourly pay and work type | Sonnet 5.5 | M | T-822 | `packages/sources/ats` | — |
+| T-831 | Matching finds the right jobs among 500,000 | Opus 5.5 | M | T-824 | `packages/db/matching` | — |
+| T-837 | Find an event, register, and be there on time | Sonnet 5.5 (Opus review) | M | T-835 | `apps/web/events` | — |
+| T-846 | Introduce yourself: the 30-second, 90-second and why-us answers | Sonnet 5.5 (Opus review) | M | T-844 | `packages/core/coach` | — |
+| T-848 | A full mock interview | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-845 | `apps/web/practice` | — |
+| T-849 | After the interview: debrief, thank you, next round | Sonnet 5.5 | M | T-847 | `apps/web/interviews` | — |
+| T-850 | Compare offers and prepare to negotiate | Sonnet 5.5 | M | T-844 | `apps/web/offers` | — |
+| T-851 | Interview questions for beginners, career changers and any field | Sonnet 5.5 | M | T-845 | `packages/intents/interview-packs` | — |
+| T-853 | Onboarding that shows jobs in five minutes | Sonnet 5.5 (Opus review) | L | T-852 | `apps/web/onboarding` | — |
+| T-855 | Honest signals for people who need sponsorship | Sonnet 5.5 | M | T-852 | `packages/core/sponsorship` | — |
+| T-856 | Help for career changers and people who need work soon | Sonnet 5.5 | M | T-844 | `apps/web/profiles` | — |
 | T-863 | A safe place for visitors without an account | Opus 5.5 | L | T-864 | `packages/db/guest` | D-31 |
 
 ### Round 3
@@ -156,15 +153,17 @@ Peak parallelism is round 1 with 52 items. Sizing the runner pool at 6–8 concu
 | T-964 | Public job and company pages | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-961 | `apps/web/public` | — |
 | T-967 | Employers claim or link the jobs they already have | Sonnet 5.5 (Opus review) | L | T-951, T-961, T-966 | `apps/employer/jobs` | D-27 |
 | T-968 | Create a job and its application in the app | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-961, T-966 | `apps/employer/builder` | D-27 |
-| T-972 | Read jobs from company websites | Sonnet 5.5 (Opus review) | L | T-950, T-971 | `packages/sources/sites` | — |
-| T-825 | Read very large boards | Fable 5.2 | M | T-821, T-822 | `packages/sources/core` | — |
-| T-826 | Write only what changed | Fable 5.2 (second-lane review) | M | T-821 | `packages/db/jobs` | — |
-| T-828 | Show how complete and fresh the job database is | Fable 5.2 (second-lane review) | L | T-821, T-822 | `apps/admin/crawl` | — |
-| T-829 | Keep the list of boards alive | Fable 5.2 | M | T-823 | `packages/sources/registry` | — |
-| T-832 | A crawl rehearsal at full size, every night | Fable 5.2 | L | T-821, T-822, T-823 | `tools/crawl-sim` | — |
-| T-836 | Schools and employers run their own events | Fable 5.2 (second-lane review) | L | T-835, T-966 | `apps/employer/events` | D-29 |
-| T-838 | Walk into the event prepared | Fable 5.2 | M | T-835, T-846 | `apps/web/events` | — |
-| T-854 | A path for students and new graduates | Fable 5.2 | M | T-830 | `packages/core/early-career` | — |
+| T-971 | A crawler that finds new job sources | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-950, T-951, T-821, T-822, T-823 | `apps/workers/source-finder` | — |
+| T-973 | More hiring systems, each after its terms are read | Sonnet 5.5 (Opus review) | L | T-950, T-821, T-822, T-823 | `packages/sources/ats` | — |
+| T-825 | Read very large boards | Sonnet 5.5 (Opus review) | M | T-821, T-822 | `packages/sources/core` | — |
+| T-826 | Write only what changed | Opus 5.5 | M | T-821 | `packages/db/jobs` | — |
+| T-828 | Show how complete and fresh the job database is | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-821, T-822 | `apps/admin/crawl` | — |
+| T-829 | Keep the list of boards alive | Sonnet 5.5 (Opus review) | M | T-823 | `packages/sources/registry` | — |
+| T-832 | A crawl rehearsal at full size, every night | Opus 5.5 | L | T-821, T-822, T-823, T-824 | `tools/crawl-sim` | — |
+| T-836 | Schools and employers run their own events | Sonnet 5.5 (Opus review) | L | T-835, T-966 | `apps/employer/events` | D-29 |
+| T-838 | Walk into the event prepared | Sonnet 5.5 (Opus review) | M | T-835, T-837, T-846 | `apps/web/events` | — |
+| T-840 | In-person fairs: check in, share and remember | Sonnet 5.5 (Opus review) | M | T-835, T-837 | `apps/web/events` | D-29 |
+| T-854 | A path for students and new graduates | Sonnet 5.5 (Opus review) | M | T-830 | `packages/core/early-career` | — |
 | T-865 | True counts: jobs that fit, and jobs that depend on an answer | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-864, T-961 | `packages/db/jobs` | D-32 |
 | T-866 | Read what the visitor typed into facts | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-863, T-864 | `packages/llm-gateway/routes` | D-31 |
 | T-869 | Sign-up keeps everything the visitor said | Opus 5.5 | M | T-863, T-864 | `apps/api/auth` | — |
@@ -185,10 +184,11 @@ Peak parallelism is round 1 with 52 items. Sizing the runner pool at 6–8 concu
 | T-959 | Pilot gate and an off switch per hiring system | Opus 5.5 | M | T-957, T-958 | `tools/auto-gate` | D-26 |
 | T-960 | Show what was sent, what is waiting and why | Sonnet 5.5 | M | T-957 | `apps/web/applications` | — |
 | T-969 | Send applications to employers inside the app | Opus 5.5 | L | T-956, T-968 | `packages/core/delivery` | D-25, D-27 |
-| T-827 | Keep the job table small: archive closed jobs | Fable 5.2 (second-lane review) | M | T-826 | `packages/db/jobs` | — |
-| T-834 | From an empty database to a full one with one command | Fable 5.2 | M | T-951, T-824, T-828 | `tools/ops` | — |
-| T-842 | Events on the phone | Fable 5.2 | M | T-837, T-838, T-840 | `apps/mobile/events` | — |
-| T-860 | One work queue for operators | Fable 5.2 (second-lane review) | M | T-966, T-828 | `apps/admin/queue` | — |
+| T-972 | Read jobs from company websites | Sonnet 5.5 (Opus review) | L | T-950, T-971, T-821, T-822, T-823 | `packages/sources/sites` | — |
+| T-827 | Keep the job table small: archive closed jobs | Opus 5.5 | M | T-826 | `packages/db/jobs` | — |
+| T-834 | From an empty database to a full one with one command | Sonnet 5.5 (Opus review) | M | T-951, T-824, T-828 | `tools/ops` | — |
+| T-842 | Events on the phone | Sonnet 5.5 | M | T-837, T-838, T-840 | `apps/mobile/events` | — |
+| T-860 | One work queue for operators | Sonnet 5.5 (Opus review) | M | T-966, T-828 | `apps/admin/queue` | — |
 | T-867 | The landing page chat | Sonnet 5.5 (Opus review) | L | T-863, T-864, T-865, T-866 | `apps/web/public` | — |
 | T-868 | A resume before the account | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-863, T-866 | `apps/workers/resume` | D-31 |
 
@@ -225,10 +225,10 @@ Peak parallelism is round 1 with 52 items. Sizing the runner pool at 6–8 concu
 | T-305 | Aggregator connectors (licence-gated) | Sonnet 5.5 | M | T-301 | `packages/sources/aggregators` | — |
 | T-502 | Email classifier and evaluation set | Opus 5.5 | L | T-106, T-113 | `packages/inbox/classifier` | — |
 | T-606 | Content agent (LinkedIn and blog drafts) | Sonnet 5.5 | M | T-607 | `packages/agents/content` | — |
-| T-976 | Virtual job fairs | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | XL | T-970, T-975 | `apps/employer/fairs` | D-28 |
+| T-976 | Virtual job fairs | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | XL | T-970, T-975, T-835 | `apps/employer/fairs` | D-28 |
 | T-977 | Employers search for people who are looking | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-970, T-975 | `apps/employer/search` | D-28 |
 | T-978 | System tests for the job board, zero-click and employer journeys | Opus 5.5 | L | T-960, T-962, T-967, T-970 | `tools/system-test` | — |
-| T-858 | An employer's first hour, for a recruiter and for a shop owner | Fable 5.2 | M | T-968, T-969, T-970 | `apps/employer/home` | — |
+| T-858 | An employer's first hour, for a recruiter and for a shop owner | Sonnet 5.5 | M | T-968, T-969, T-970 | `apps/employer/home` | — |
 | T-871 | A place for the paywall, switched off | Sonnet 5.5 (Opus review) | S | T-870 | `apps/api/billing` | — |
 | T-873 | The same start in the phone app | Sonnet 5.5 | M | T-870 | `apps/mobile/onboarding` | — |
 | T-874 | Exit gate: a stranger starts applying in one sitting | Opus 5.5 | M | T-828, T-834, T-870, T-872 | `tools/journeys` | — |
@@ -242,9 +242,9 @@ Peak parallelism is round 1 with 52 items. Sizing the runner pool at 6–8 concu
 | T-503 | User-owned Apps Script triage (deferred; only if OAuth approval stalls) | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-502, T-501 | `apps/apps-script` | — |
 | T-504 | Gmail OAuth (gmail.modify) integration from day one | Opus 5.5 | L | T-502, T-104, T-103 | `apps/workers/gmail` | — |
 | T-605 | Portfolio / personal site generator | Sonnet 5.5 | M | T-607, T-203 | `apps/workers/site` | — |
-| T-839 | Group sessions and networking, not only interviews | Fable 5.2 (second-lane review) | L | T-976, T-836 | `apps/employer/events` | — |
-| T-841 | After the event: follow up, and learn what came of it | Fable 5.2 | M | T-976, T-837 | `apps/web/events` | — |
-| T-843 | Run the day: absent reps, access needs and help | Fable 5.2 (second-lane review) | M | T-976, T-836 | `apps/employer/events` | — |
+| T-839 | Group sessions and networking, not only interviews | Sonnet 5.5 (Opus review) | L | T-976, T-836 | `apps/employer/events` | — |
+| T-841 | After the event: follow up, and learn what came of it | Sonnet 5.5 | M | T-976, T-837 | `apps/web/events` | — |
+| T-843 | Run the day: absent reps, access needs and help | Sonnet 5.5 (Opus review) | M | T-976, T-836 | `apps/employer/events` | — |
 
 ### Round 8
 
@@ -254,7 +254,7 @@ Peak parallelism is round 1 with 52 items. Sizing the runner pool at 6–8 concu
 | T-308 | Embeddings and vector index | Sonnet 5.5 | S | T-106, T-306 | `packages/db/vector` | — |
 | T-401 | Tailoring pipeline with provenance validator | Opus 5.5 | L | T-203, T-209, T-306 | `packages/core/provenance` | — |
 | T-513 | Google OAuth verification and CASA assessment | Opus 5.5 | M | T-504, T-005, T-006 | `docs/security/casa` | — |
-| T-859 | Exit gate: each persona finishes their journey | Fable 5.2 | L | T-832, T-841, T-848, T-853, T-854, T-858 | `tools/journeys` | — |
+| T-859 | Exit gate: each persona finishes their journey | Opus 5.5 | L | T-832, T-841, T-848, T-853, T-854, T-858 | `tools/journeys` | — |
 
 ### Round 9
 

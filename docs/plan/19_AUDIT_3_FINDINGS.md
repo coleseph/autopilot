@@ -22,7 +22,7 @@
 | Workable | 500 | 0 (never tried) | 0 | 0 |
 | Recruitee | 200 | 200 | 0 | 2,000 |
 
-The cause is that one refresh must finish every posting's detail call, one after another at two requests a second shared by the host, inside a 90 second lease, and it saves nothing if it does not. No test saw it because every crawler test used one posting per board and no detail calls.
+The cause is that one refresh must finish every posting's detail call, one after another at two requests a second shared by the host, inside a 90 second deadline (the lease is 120), and it saves nothing if it does not. No test saw it because every crawler test used one posting per board and no detail calls.
 
 Three more headlines:
 
@@ -38,10 +38,10 @@ Severity: **Critical** breaks the product or the plan's main goal; **High** is a
 
 | ID | Severity | Finding | Evidence | Item |
 |---|---|---|---|---|
-| F-46 | Critical | A board is saved only if every detail call finishes inside one lease, so large boards never save anything and restart from zero after a backoff. | Cold-start probe above; `packages/sources/src/core/scheduler.ts`, `CRAWL_LANES.ats_feed` (90 s). Greenhouse's list already returns full text with `content=true` | T-821 |
+| F-46 | Critical | A board is saved only if every detail call finishes inside one refresh deadline, so large boards never save anything and restart from zero after a backoff. | Cold-start probe above; `packages/sources/src/core/lanes.ts`, `CRAWL_LANES.ats_feed` (`deadlineSeconds` 90, `leaseSeconds` 120). Greenhouse's list already returns full text with `content=true` | T-821 |
 | F-47 | Critical | One posting that does not parse fails the whole board, on every try. | Probe: 99 good postings and one with an `http://` link, an empty title, a 301-character title, or one detail of an unknown shape: 0 stored, status failed. Same for an http apply link on Ashby and careers link on Recruitee. Whole-list `parse` in the connectors, no isolation in `toJobRecord` | T-822 |
 | F-48 | High | Pay is a 32-bit integer; a yearly salary above 2,147,483,647 (normal in rupiah or dong) fails the insert and with it the board. | psql: "out of range for type integer"; `packages/db/src/schema/discovery.ts` (`comp_min`, `comp_max`) | T-822 |
-| F-49 | Critical | The 16 slots of a lane are shared by all hosts, so the busiest host starves the rest. A host pause longer than the lease counts as a failure; an aborted refresh keeps its place in the limiter's line; `hasDemand` is hard-coded false, so the 6 hour cadence never applies. | Cold-start probe (two systems never tried); `DEFAULT_MAX_PAUSE_WAIT_MS` (5 min) against 90 s and 240 s leases; `claimBoards` | T-823 |
+| F-49 | Critical | The 16 slots of a lane are shared by all hosts, so the busiest host starves the rest. A host pause longer than the refresh deadline counts as a failure; an aborted refresh keeps its place in the limiter's line; `hasDemand` is hard-coded false, so the 6 hour cadence never applies. | Cold-start probe (two systems never tried); `DEFAULT_MAX_PAUSE_WAIT_MS` (5 min) against 90 s and 240 s deadlines; `claimBoards` | T-823 |
 | F-50 | High | Duplicate matching runs hourly over 200 jobs, one query per job, in one transaction. Roles, and so search, wait for it: 4,800 a day, about 62 days for 300,000. *(read)* | `runDedupePass` default limit and its schedule | T-824 |
 | F-51 | High | Rule-based cleaning (title, place, level) shares the model budget: 50 jobs every 5 minutes, none when the budget is spent (about 21 days for 300,000). Embedding does 256 every 5 minutes (about 4 days). *(read)* | `pacedClaimLimit`, `apps/workers/src/enrich/pass.ts` | T-824 |
 | F-52 | High | A response over 5 MB fails for good, and three systems return a whole board with text in one response. SmartRecruiters listings stop at 5,000. *(read; how many employers are affected is not known)* | `DEFAULT_LIMITS.maxBytes` | T-825 |

@@ -8,21 +8,21 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ## Summary
 
-| Wave | Items | Opus 5.5 | Opus design → Sonnet impl | Sonnet 5.5 | Fable 5.2 | S / M / L / XL | Critical / High |
-|---|---|---|---|---|---|---|---|
-| W0 — Foundations and guardrails | 8 | 4 | 1 | 3 | 0 | 2 / 5 / 1 / 0 | 6 / 2 |
-| W1 — Platform primitives | 13 | 5 | 4 | 4 | 0 | 2 / 7 / 4 / 0 | 6 / 5 |
-| W2 — Profile, onboarding and answers | 10 | 1 | 3 | 6 | 0 | 1 / 6 / 3 / 0 | 2 / 7 |
-| W3 — Discovery and matching | 12 | 3 | 1 | 8 | 0 | 1 / 9 / 2 / 0 | 5 / 5 |
-| W4 — Tailoring and applying | 12 | 3 | 2 | 7 | 0 | 0 / 8 / 3 / 1 | 4 / 7 |
-| W5 — Inbox, tracking, insights, billing and launch gate | 13 | 4 | 4 | 5 | 0 | 0 / 9 / 4 / 0 | 4 / 4 |
-| W6 — Interview coach and agents | 7 | 1 | 3 | 3 | 0 | 0 / 5 / 2 / 0 | 1 / 2 |
-| W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 0 | 4 / 22 / 7 / 0 | 9 / 15 |
-| W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 0 | 7 / 12 / 1 / 0 | 2 / 9 |
-| W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 0 | 1 / 9 / 17 / 2 | 9 / 13 |
-| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 42 | 0 | 0 | 0 | 42 | 2 / 31 / 9 / 0 | 5 / 26 |
-| W12 — Landing page chat: matches before an account | 12 | 3 | 5 | 4 | 0 | 1 / 7 / 4 / 0 | 5 / 5 |
-| **Total** | **211** | **41** | **49** | **79** | **42** | 21 / 130 / 57 / 3 | 58 / 100 |
+| Wave | Items | Opus 5.5 | Opus design → Sonnet impl | Sonnet 5.5 | S / M / L / XL | Critical / High |
+|---|---|---|---|---|---|---|
+| W0 — Foundations and guardrails | 8 | 4 | 1 | 3 | 2 / 5 / 1 / 0 | 6 / 2 |
+| W1 — Platform primitives | 13 | 5 | 4 | 4 | 2 / 7 / 4 / 0 | 6 / 5 |
+| W2 — Profile, onboarding and answers | 10 | 1 | 3 | 6 | 1 / 6 / 3 / 0 | 2 / 7 |
+| W3 — Discovery and matching | 12 | 3 | 1 | 8 | 1 / 9 / 2 / 0 | 5 / 5 |
+| W4 — Tailoring and applying | 12 | 3 | 2 | 7 | 0 / 8 / 3 / 1 | 4 / 7 |
+| W5 — Inbox, tracking, insights, billing and launch gate | 13 | 4 | 4 | 5 | 0 / 9 / 4 / 0 | 4 / 4 |
+| W6 — Interview coach and agents | 7 | 1 | 3 | 3 | 0 / 5 / 2 / 0 | 1 / 2 |
+| W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
+| W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
+| W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 9 / 13 |
+| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 42 | 12 | 2 | 28 | 2 / 31 / 9 / 0 | 5 / 26 |
+| W12 — Landing page chat: matches before an account | 12 | 3 | 5 | 4 | 1 / 7 / 4 / 0 | 5 / 5 |
+| **Total** | **211** | **53** | **51** | **107** | 21 / 130 / 57 / 3 | 58 / 100 |
 
 ## Wave gates
 
@@ -2007,7 +2007,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 ### T-971 — A crawler that finds new job sources
 
 - **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** D (Data & discovery)
-- **Depends on:** T-950, T-951
+- **Depends on:** T-950, T-951, T-821, T-822, T-823
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/workers/source-finder`
 - **Delivers:** A separate lane whose only output is candidate sources, never jobs. Three finders: Common Crawl's public URL index for known hiring-system addresses, careers links from company homepages and company lists, and unknown addresses seen in postings, user submissions and employer sign-ups. A checker then confirms each candidate is live, has jobs, is not already known under another address and has a readable robots.txt before it joins the source list, with where it was found. It reports new sources per week, dead share and which finder they came from. Opus designs the finders' budgets, the identity rule for a source, and how much of a web index to read per run.
@@ -2020,7 +2020,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 ### T-972 — Read jobs from company websites
 
 - **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** MEDIUM · **Lane:** D (Data & discovery)
-- **Depends on:** T-950, T-971
+- **Depends on:** T-950, T-971, T-821, T-822, T-823
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/sources/sites`
 - **Delivers:** Company sites that carry JobPosting markup: find the job pages through the sitemap and careers page, read the markup, detect closings, one budget per site. For sites with no markup, a reader learned once per site: a model proposes selectors from saved pages through the LLM gateway, a check against several of the site's own pages accepts or rejects them, and after that the reader runs with no model. A reader whose output changes shape is paused, not trusted.
@@ -2032,7 +2032,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 ### T-973 — More hiring systems, each after its terms are read
 
 - **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** MEDIUM · **Lane:** D (Data & discovery)
-- **Depends on:** T-950
+- **Depends on:** T-950, T-821, T-822, T-823
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/sources/ats`
 - **Delivers:** Readers for Workday (listings only), Personio, JazzHR, BambooHR, Teamtailor and iCIMS. For each: read the terms and robots.txt first and write the licence note ADR-0010 asks for; build the reader only when the note allows it; otherwise record why not and leave it out. Workday is first because it holds the most jobs, and applying there stays with the person. One pull request per system.
@@ -2069,7 +2069,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 ### T-976 — Virtual job fairs
 
 - **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** XL · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
-- **Depends on:** T-970, T-975
+- **Depends on:** T-970, T-975, T-835
 - **Blocked by decisions:** D-28
 - **Hot files / collision group:** `apps/employer/fairs`
 - **Delivers:** A first fair of one role type, 10 to 15 employers and 150 to 300 candidates. Before: employer booths with open roles and pay, registration, mutual matching and booked one-to-one slots. During: a live queue, 8 to 10 minute video calls and recruiter notes. After: a follow-up list of people who agreed to share, and interviews in the tracker. Buy the video behind an adapter and check current prices and data terms; build the event, queue and consent parts. Registering shares nothing: each candidate shares with each employer by their own action. Opus designs the queue, no-show handling and the video boundary; recording is off.
@@ -2110,20 +2110,20 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-821 — Store postings from the board's list first, fetch details afterwards
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** L · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
-- **Depends on:** T-950
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
+- **Depends on:** T-950, T-822
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/sources/core`
-- **Delivers:** Closes F-46. Today a board is saved only when every posting's detail call has finished inside one 90 second lease, so large Greenhouse boards never save anything. Split a refresh in two. The list step reads the board once and commits every posting the list already describes (Greenhouse returns full text with `content=true`), in the same fenced transaction that closes missing ones. The detail step is a separate, resumable queue: one row per posting that still needs its form, pay or text, claimed in small batches with a lease, committed one batch at a time, ordered by demand and age, and sharing the host budget with lists. Lists always go first when a host is short of budget. A posting whose detail is waiting is searchable and says what is missing; nothing may send an application from it until the form is read. Short design note first (docs/design/T-821.md): queue table, claim order, how a changed listing cancels a waiting detail, what each reader does with a missing detail.
+- **Delivers:** Closes F-46. Today a board is saved only when every posting's detail call has finished inside one refresh deadline (90 seconds; the lease is 120), so large Greenhouse boards never save anything. Split a refresh in two. The list step reads the board once and commits every posting the list already describes (Greenhouse returns full text with `content=true`), in the same fenced transaction that closes missing ones. The detail step is a separate, resumable queue: one row per posting that still needs its form, pay or text, claimed in small batches with a lease, committed one batch at a time, ordered by demand and age, and sharing the host budget with lists. Lists always go first when a host is short of budget. A posting whose detail is waiting is searchable and says what is missing; nothing may send an application from it until the form is read. Short design note first (docs/design/T-821.md): queue table, claim order, how a changed listing cancels a waiting detail, what each reader does with a missing detail.
 - **Acceptance criteria:** (1) The cold-start probe from doc 19 (9,000 boards, real posting counts, 3 workers, simulated clock) stores every open posting of at least 95% of healthy boards within 24 simulated hours, Greenhouse included, and no board fails because of its size (2) A worker stopped in the middle of a board loses at most one detail batch, and the next claim continues from there (3) Over the simulated day no host gets more requests than its budget, counted by the fake transport (4) A posting with no form read yet cannot be drafted or sent, and the job page says the form is still being read
 - **Tests:** Simulated-clock integration test with real posting counts | Kill-and-resume test | Budget count at the transport
 - **Files likely affected:** `docs/design/T-821.md`, `packages/sources/src/core/scheduler.ts`, `packages/sources/src/ats/*`, `apps/workers/src/discovery/*`, `packages/db/src/crawl-*.ts`, `packages/db/migrations/*`
 - **Why this model:** Changes the unit of work of the whole crawler; the fencing and closure rules from T-950 have to survive it.
-- **Unblocks:** T-825, T-826, T-828, T-832
+- **Unblocks:** T-971, T-972, T-973, T-825, T-826, T-828, T-832
 
 ### T-822 — One bad posting never blocks a board
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** M · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
 - **Depends on:** —
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/sources/ats`
@@ -2132,37 +2132,37 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Table test over all connectors | Integration test for bigint pay | Closure test with a quarantined posting
 - **Files likely affected:** `packages/sources/src/ats/*`, `packages/sources/src/core/*`, `packages/db/src/schema/discovery.ts`, `packages/db/migrations/*`
 - **Why this model:** A silent, permanent loss of whole employers; needs care about when partial data may close jobs.
-- **Unblocks:** T-825, T-828, T-830, T-832
+- **Unblocks:** T-971, T-972, T-973, T-821, T-825, T-828, T-830, T-832
 
 ### T-823 — Fair turns between hiring systems, and waiting is not failing
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** M · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
 - **Depends on:** T-950
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/sources/core`
-- **Delivers:** Closes F-49. The 16 slots of a lane are shared by every host, so the busiest one takes them all and the others are never read. Give each host its own share of a lane's slots, sized from its request budget, and claim boards per host. A refresh that would have to wait for budget longer than its remaining lease gives the board back unharmed with a due time, no failure count and no backoff. The limiter's waiting line honours the abort signal, so an abandoned refresh leaves it and spends nothing. `hasDemand` in claimBoards is hard-coded false: pass the real value (an active profile's title, a saved search or an application at that employer) so demanded boards get the 6 hour cadence.
+- **Delivers:** Closes F-49. The 16 slots of a lane are shared by every host, so the busiest one takes them all and the others are never read. Give each host its own share of a lane's slots, sized from its request budget, and claim boards per host. A refresh that would have to wait for budget longer than the time left before its deadline gives the board back unharmed with a due time, no failure count and no backoff. The limiter's waiting line honours the abort signal, so an abandoned refresh leaves it and spends nothing. `hasDemand` in claimBoards is hard-coded false: pass the real value (an active profile's title, a saved search or an application at that employer) so demanded boards get the 6 hour cadence.
 - **Acceptance criteria:** (1) With one host saturated, every other host's boards are claimed within one minute of being due (simulated clock) (2) A host pause of 1 to 5 minutes adds no failure to any board (3) An aborted refresh makes no further request and holds no budget slot (4) A board with demand is checked at the demand cadence, and one without at the base cadence
 - **Tests:** Starvation test on the simulated clock | Pause and abort tests at the transport | Cadence test
 - **Files likely affected:** `packages/sources/src/core/host-budget.ts`, `apps/workers/src/discovery/*`, `packages/db/src/discovery.ts`, `packages/db/src/crawl-*.ts`
 - **Why this model:** Scheduling fairness under a shared rate limit; subtle failure modes.
-- **Unblocks:** T-829, T-832
+- **Unblocks:** T-971, T-972, T-973, T-829, T-832
 
 ### T-824 — Processing keeps up with 300,000 jobs
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** L · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** HIGH · **Lane:** D (Data & discovery)
 - **Depends on:** —
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/workers/enrich`
 - **Delivers:** Closes F-50 and F-51. After a job is stored it still has to be matched to its duplicates (200 an hour today), cleaned up (50 every five minutes, and none at all when the model budget is spent) and embedded (256 every five minutes). At 300,000 jobs that is about 62, 21 and 4 days. Make the rule-based part (title, place, level, work type, pay) a set-based step that runs in the same transaction as the store or right after it and never touches the model budget. Run duplicate and role matching set-based, in claimable batches on several workers, until the queue is empty. Batch embeddings by size with a real throughput target. Model enrichment stays paced and serves demanded jobs first. Publish lag per stage: the age of the oldest waiting job.
 - **Acceptance criteria:** (1) 300,000 fixture jobs go from stored to searchable, with role and rule-based fields, in under 2 hours on the CI box size named in the test, and the same run holds memory flat (2) With a model budget of zero, rule-based fields, duplicates and search still complete (3) Two workers on the same stage never process a job twice (fencing test) (4) Each stage has a lag metric and an alarm
 - **Tests:** Throughput test at 50,000 in CI and 300,000 nightly | Zero-budget test | Concurrent worker test
-- **Files likely affected:** `apps/workers/src/discovery/dedupe*`, `apps/workers/src/enrich/*`, `packages/db/src/*`, `infra/src/constructs/observability.ts`
+- **Files likely affected:** `apps/workers/src/dedupe/*`, `apps/workers/src/enrich/*`, `packages/db/src/*`, `infra/src/constructs/observability.ts`
 - **Why this model:** Throughput redesign of three pipelines with correctness constraints from T-306 and T-961.
-- **Unblocks:** T-831, T-834
+- **Unblocks:** T-831, T-832, T-834
 
 ### T-825 — Read very large boards
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
 - **Depends on:** T-821, T-822
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/sources/core`
@@ -2170,11 +2170,11 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) A 3,000-posting board of 40 MB is stored completely, with worker memory growth under 100 MB (2) A listing that was cut off is marked incomplete and closes nothing (3) The hard cap still stops an endless response, and the reason is recorded
 - **Tests:** Large fixture boards for each connector | Memory measurement | Endless response test
 - **Files likely affected:** `packages/sources/src/core/*`, `packages/sources/src/ats/*`
-- **Why this model:** Streaming under a safety cap in the fetch layer every connector shares.
+- **Why this model:** The block fixes the approach; Opus reviews the diff because every connector shares this fetch layer.
 
 ### T-826 — Write only what changed
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
 - **Depends on:** T-821
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/db/jobs`
@@ -2187,7 +2187,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-827 — Keep the job table small: archive closed jobs
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
 - **Depends on:** T-826
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/db/jobs`
@@ -2199,7 +2199,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-828 — Show how complete and fresh the job database is
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** L · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** D (Data & discovery)
 - **Depends on:** T-821, T-822
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/admin/crawl`
@@ -2207,12 +2207,12 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) Every failed check stores a reason code from a fixed list, and none stores posting text or a secret (2) The page's totals match counts taken straight from the database in a seeded test (3) A planted drop in coverage, a stalled stage and a stale host each raise their alarm (4) Recheck, pause and retire write audit rows and are refused to staff without the role
 - **Tests:** Ledger integration test | Planted fault alarms | Operator page test with authorization matrix
 - **Files likely affected:** `apps/admin/src/routes/*`, `apps/workers/src/discovery/*`, `packages/db/src/*`, `packages/db/migrations/*`, `infra/src/constructs/observability.ts`
-- **Why this model:** Defines what 'the database is good' means; every later crawler decision reads these numbers.
+- **Why this model:** Opus sets the four measures every later crawler decision reads; Sonnet builds the ledger and the page.
 - **Unblocks:** T-834, T-860, T-874
 
 ### T-829 — Keep the list of boards alive
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
 - **Depends on:** T-823
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/sources/registry`
@@ -2220,11 +2220,11 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) Every registered board has a health result at most 7 days old (2) A board that answers 404 on three crawls over at least three days is retired and its open jobs are closed with reason board_gone (3) An employer that moved from Lever to Ashby in the fixtures is found and proposed (4) A host outage retires nothing
 - **Tests:** Registry integration tests | Move fixture | Outage test
 - **Files likely affected:** `packages/db/src/registry.ts`, `packages/sources/src/registry/*`, `apps/workers/src/discovery/*`
-- **Why this model:** Wrong retirement closes real jobs.
+- **Why this model:** Clear rules in the block; Opus reviews the diff because a wrong retirement closes real jobs.
 
 ### T-830 — Keep every location, hourly pay and work type
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** MEDIUM · **Lane:** D (Data & discovery)
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** D (Data & discovery)
 - **Depends on:** T-822
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/sources/ats`
@@ -2237,7 +2237,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-831 — Matching finds the right jobs among 500,000
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
 - **Depends on:** T-824
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/db/matching`
@@ -2249,32 +2249,32 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-832 — A crawl rehearsal at full size, every night
 
-- **Model:** Fable 5.2 · **Size:** L · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
-- **Depends on:** T-821, T-822, T-823
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** D (Data & discovery)
+- **Depends on:** T-821, T-822, T-823, T-824
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `tools/crawl-sim`
 - **Delivers:** Closes F-59. Every crawler test used one posting per board and no detail calls, which is why the cold-start failure went unseen, and the capacity document reports 74 times headroom from arithmetic. Turn the audit's probe into a permanent rehearsal: a fake internet of 10,000 boards with real size, error, latency and change distributions, run on the simulated clock through the real worker code and a real database, from an empty table to 300,000 searchable jobs and then through 7 days of upkeep with additions, removals, outages, pauses and restarts. It prints coverage, freshness, requests per host, rows written and database size, and fails on the targets in doc 19 section 3. A small version runs in the merge gate. Replace the capacity document's table with its output.
-- **Acceptance criteria:** (1) The rehearsal turns red on main as it was at the audit commit (proven once, output kept in the PR) (2) The nightly run ends with at least 95% of listed postings stored and searchable, 95% of boards checked inside their cadence and no host over budget (3) The merge-gate version runs in under 3 minutes and covers all connectors with at least 20 postings a board (4) The capacity document is generated from the last recorded run
+- **Acceptance criteria:** (1) The rehearsal turns red on main as it was at the audit commit (proven once, output kept in the PR) (2) The nightly run ends with at least 95% of listed postings stored and searchable (each has its role from T-961 part 1 and its rule-based fields; the job_search read model is not needed), 95% of boards checked inside their cadence and no host over budget (3) The merge-gate version runs in under 3 minutes and covers all connectors with at least 20 postings a board (4) The capacity document is generated from the last recorded run
 - **Tests:** The rehearsal itself | Planted fault: detail fetch made serial and all-or-nothing again
 - **Files likely affected:** `tools/crawl-sim/**`, `docs/runbooks/capacity.md`, `.github/workflows/nightly-load.yml`
 - **Why this model:** The exit gate of the crawler lane; needs judgement about realistic load.
 - **Unblocks:** T-859
 
-### T-833 — Repair the nightly load run
+### T-833 — Repair the nightly load and flake runs
 
-- **Model:** Fable 5.2 · **Size:** S · **Priority:** CRITICAL · **Lane:** P (Platform)
+- **Model:** Sonnet 5.5 · **Size:** S · **Priority:** CRITICAL · **Lane:** P (Platform)
 - **Depends on:** —
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/api/load`
-- **Delivers:** Closes F-60 and issue #681. The nightly load job has been red since the trace work: `outboxThroughput` in apps/api/load/harness.ts calls `currentOrigin()` outside any trace and throws, after the route budgets have already passed. Give the harness a system trace. A job that stays red hides the next real regression, so also run the harness at a tiny size in the merge gate to prove that it starts and finishes, and make the nightly issue name the failing step.
-- **Acceptance criteria:** (1) The nightly load workflow is green on main and issue #681 is closed by it (2) A harness that throws fails the pull request that broke it
+- **Delivers:** Closes F-60 and issue #681. The nightly load job has been red since the trace work: `outboxThroughput` in apps/api/load/harness.ts calls `currentOrigin()` outside any trace and throws, after the route budgets have already passed. Give the harness a system trace. A job that stays red hides the next real regression, so also run the harness at a tiny size in the merge gate to prove that it starts and finishes, and make the nightly issue name the failing step. The nightly-flake run has also been cut off by its 30 minute limit on 12-27, 12-28 and 12-29, inside an integration shard: find out why it grew, then split or bound it. Raising the limit is not the fix on its own.
+- **Acceptance criteria:** (1) The nightly load workflow is green on main and issue #681 is closed by it (2) A harness that throws fails the pull request that broke it (3) The nightly-flake run finishes inside its limit three nights in a row and reports its result
 - **Tests:** Tiny harness run in CI
-- **Files likely affected:** `apps/api/load/harness.ts`, `.github/workflows/nightly-load.yml`, `.github/workflows/ci.yml`
+- **Files likely affected:** `apps/api/load/harness.ts`, `.github/workflows/nightly-load.yml`, `.github/workflows/nightly-flake.yml`, `.github/workflows/ci.yml`
 - **Why this model:** Small, but it restores the only measurement of the API at size.
 
 ### T-834 — From an empty database to a full one with one command
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** D (Data & discovery)
 - **Depends on:** T-951, T-824, T-828
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `tools/ops`
@@ -2282,12 +2282,12 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) Against the rehearsal it goes from an empty database to the coverage target in one command, survives a kill at each stage and never seeds twice (2) A bad connector stops the rollout at the 100-board stage (3) The runbook lists each step cole has to do himself
 - **Tests:** Bootstrap test on the simulated internet | Kill and resume at each stage
 - **Files likely affected:** `tools/ops/**`, `docs/runbooks/job-database.md`, `package.json`
-- **Why this model:** First contact with real hosts at volume; needs safe stages.
+- **Why this model:** Joins tools that exist; Opus reviews the stages because it is first contact with real hosts at volume.
 - **Unblocks:** T-874
 
 ### T-835 — Design: events for students, schools and employers
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
 - **Depends on:** —
 - **Blocked by decisions:** D-28, D-29
 - **Hot files / collision group:** `docs/design/events`
@@ -2296,11 +2296,11 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Design review by the reviewer lane
 - **Files likely affected:** `docs/design/T-835.md`, `docs/design/T-976.md`
 - **Why this model:** One model for eight items; a wrong shape here is paid for in every one of them.
-- **Unblocks:** T-836, T-837, T-838, T-840
+- **Unblocks:** T-976, T-836, T-837, T-838, T-840
 
 ### T-836 — Schools and employers run their own events
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** L · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** C (Coach & agents)
 - **Depends on:** T-835, T-966
 - **Blocked by decisions:** D-29
 - **Hot files / collision group:** `apps/employer/events`
@@ -2308,12 +2308,12 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) A verified school goes from sign-up to a published event with three invited employers in one browser test, with no help from staff except verification (2) An unverified host cannot publish or invite (3) A school's staff cannot read any student's profile, applications or results through any route (planted-value test) (4) Every host action is audited
 - **Tests:** Browser journey | Authorization matrix | Leak test
 - **Files likely affected:** `apps/employer/src/**`, `apps/api/src/employer/**`, `packages/db/migrations/*`, `packages/contracts/src/*`
-- **Why this model:** A new kind of tenant with its own data boundary.
+- **Why this model:** Built to the Opus design in T-835; Opus reviews the new tenant boundary.
 - **Unblocks:** T-839, T-843
 
 ### T-837 — Find an event, register, and be there on time
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
 - **Depends on:** T-835
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/events`
@@ -2321,25 +2321,25 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) Register, add to calendar, get a reminder and cancel work with a keyboard and at phone width (2) A freed slot is offered to the waitlist in order, with a time limit, and never to two people (3) A person in another time zone sees and receives the right local time across a clock change (4) The last-day opening fills slots in the simulated fair without breaking a booked one
 - **Tests:** Browser tests | Waitlist concurrency test | Time zone table test
 - **Files likely affected:** `apps/web/src/app/(app)/events/**`, `apps/api/src/events/**`, `packages/core/src/events/*`, `packages/db/migrations/*`
-- **Why this model:** Booking rules with real concurrency behind a simple page.
-- **Unblocks:** T-841, T-842
+- **Why this model:** Built to the Opus design in T-835; Opus reviews the booking rules under load.
+- **Unblocks:** T-838, T-840, T-841, T-842
 
 ### T-838 — Walk into the event prepared
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
-- **Depends on:** T-835, T-846
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Depends on:** T-835, T-837, T-846
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/events`
 - **Delivers:** Closes F-65. In a 2025 study of one fair, 45% of students prepared little or not at all and the median student met five of 29 employers. For each registered event make a one-page plan: employers ranked by fit with the open role that fits and why, a short brief on each, the 30-second introduction from T-846 adapted to that employer, three questions to ask, a resume check against the featured role, and a route or time plan. A practice round uses the existing voice practice with a recruiter's opening question. A device check (camera, microphone, connection, captions) for online events, with a phone-in fallback explained. Every claim about the person comes from their facts.
 - **Acceptance criteria:** (1) A registered person has a plan within a minute, and it is useful with no resume uploaded (it says what to add) (2) Every sentence about the person carries fact ids and passes the provenance check (3) The device check names what is wrong and how to fix it, and can be done days before (4) The plan prints on one page and opens offline on the phone
 - **Tests:** Plan builder unit tests | Provenance eval | Browser test with a fake device
 - **Files likely affected:** `apps/web/src/app/(app)/events/**`, `packages/core/src/coach/*`, `apps/workers/src/coach/*`
-- **Why this model:** Combines matching, coach and events; generated text about a person.
+- **Why this model:** Joins built parts of matching, coach and events; Opus reviews because it writes text about a person.
 - **Unblocks:** T-842
 
 ### T-839 — Group sessions and networking, not only interviews
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** L · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
 - **Depends on:** T-976, T-836
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/employer/events`
@@ -2347,24 +2347,24 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) A 200-person session holds its question queue and captions with the fake provider (2) A coffee chat shares nothing but first name and what the person typed until they choose to share more (3) A reported or blocked person cannot be matched again, in any event (4) A mentor's email and employer block list are never shown to an attendee
 - **Tests:** Load test with a fake provider | Matching and block tests | Browser tests of both sides
 - **Files likely affected:** `apps/web/src/app/(app)/events/**`, `apps/employer/src/**`, `apps/api/src/events/**`, `packages/core/src/events/*`
-- **Why this model:** Safety rules for conversations between strangers.
+- **Why this model:** Built to the Opus design in T-835; Opus reviews the safety rules for talks between strangers.
 
 ### T-840 — In-person fairs: check in, share and remember
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
-- **Depends on:** T-835
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Depends on:** T-835, T-837
 - **Blocked by decisions:** D-29
 - **Hot files / collision group:** `apps/web/events`
 - **Delivers:** Closes F-67. 94% of career centres hold fairs in person and 33% online. Give in-person events what paper cannot. The student opens a personal code on their phone; a rep scans it in the browser, and the student sees exactly what will be shared and confirms (or has said yes to this employer in advance). The rep notes the role, a rating and a next step in ten seconds, offline if the hall has no signal, and it syncs later. The student gets a list of everyone they met. Codes are short-lived, single-event and hold no personal data. A paper fallback works for anyone without a phone. Hosts see check-in counts live.
 - **Acceptance criteria:** (1) A scan shares nothing until the student has confirmed or pre-approved that employer (2) A photographed or replayed code is useless after its short life and outside the event (3) Ten scans made offline arrive once each after reconnecting (4) Someone without a phone can check in and share by a printed code they were given at the desk
 - **Tests:** Browser tests with a fake camera | Replay and expiry tests | Offline queue test
 - **Files likely affected:** `apps/web/src/app/(app)/events/**`, `apps/employer/src/**`, `apps/api/src/events/**`
-- **Why this model:** Consent by scan and offline sync are easy to get subtly wrong.
+- **Why this model:** Built to the Opus design in T-835; Opus reviews consent by scan and offline sync.
 - **Unblocks:** T-842
 
 ### T-841 — After the event: follow up, and learn what came of it
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
 - **Depends on:** T-976, T-837
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/events`
@@ -2377,7 +2377,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-842 — Events on the phone
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
 - **Depends on:** T-837, T-838, T-840
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/mobile/events`
@@ -2389,7 +2389,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-843 — Run the day: absent reps, access needs and help
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** M · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
 - **Depends on:** T-976, T-836
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/employer/events`
@@ -2397,11 +2397,11 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) In the simulated fair two absent reps strand nobody: everyone is moved, offered an alternative or told, within four minutes (2) An access request shows the employer the arrangement only, and is stored and deleted under the S3 rules (3) An interpreter joins with no access to the student's data (4) A provider outage moves the event to phone or written chat with every place kept
 - **Tests:** Simulation with planted absences and an outage | Leak test for access requests
 - **Files likely affected:** `apps/employer/src/**`, `apps/api/src/events/**`, `packages/core/src/events/*`, `docs/runbooks/events.md`
-- **Why this model:** Live recovery rules and sensitive requests.
+- **Why this model:** Built to the Opus design in T-835; Opus reviews the recovery rules and sensitive requests.
 
 ### T-844 — Projects, education and volunteering count as experience
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
 - **Depends on:** —
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/db/tailoring`
@@ -2414,7 +2414,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-845 — Prepare for the interview they will really have
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
 - **Depends on:** —
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/core/coach`
@@ -2427,7 +2427,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-846 — Introduce yourself: the 30-second, 90-second and why-us answers
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
 - **Depends on:** T-844
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/core/coach`
@@ -2435,12 +2435,12 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) Every claim has a fact id or is the person's own words, marked as such (2) Spoken length is within 15% of the target at a normal pace (3) A gap or a dismissal is never explained by a reason the person did not give
 - **Tests:** Provenance eval | Length test | Browser test of build, edit and practise
 - **Files likely affected:** `packages/core/src/coach/*`, `packages/llm-gateway/src/routes/*`, `apps/web/src/app/(app)/interviews/**`
-- **Why this model:** Generated first-person claims.
+- **Why this model:** Follows the prep pack pattern; Opus reviews because it writes first-person claims.
 - **Unblocks:** T-838
 
 ### T-847 — Every interview is linked, on the calendar and in the right time zone
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
 - **Depends on:** —
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/db/interviews`
@@ -2448,12 +2448,12 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) An unlinked interview shows 'Which application is this?', and linking it starts the pack within a minute (2) A reply-by date ends at the end of that day in the person's zone, across a clock change (3) A rescheduled or cancelled invitation updates the one item and its reminders, never adds a second (4) Invitation content follows the retention rules for email data
 - **Tests:** Matcher and link integration tests | Time zone table test | Calendar parse fixtures, malformed ones included
 - **Files likely affected:** `packages/inbox/src/gmail/*`, `packages/db/src/interview-items.ts`, `packages/core/src/interviews/*`, `apps/web/src/app/(app)/interviews/**`, `apps/mobile/src/interviews/**`
-- **Why this model:** Parses untrusted email content and drives reminders people rely on.
+- **Why this model:** Bounded parsing with a table of cases; Opus reviews because the input is untrusted email.
 - **Unblocks:** T-849
 
 ### T-848 — A full mock interview
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** L · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** C (Coach & agents)
 - **Depends on:** T-845
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/practice`
@@ -2461,12 +2461,12 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) A 30-minute session survives a lost connection and resumes at the same question (2) Follow-ups stay on the topic of the answer and never ask about protected characteristics (eval) (3) Feedback cites the person's words and never judges accent, voice or appearance (4) Cost per session is capped and shown in the budget table
 - **Tests:** Session state tests | Follow-up and feedback evals | Browser tests, voice and text
 - **Files likely affected:** `apps/web/src/app/(app)/interviews/practice/**`, `apps/api/src/practice/**`, `packages/core/src/coach/practice/*`, `packages/llm-gateway/src/routes/*`
-- **Why this model:** Long-running conversation with cost, fairness and recovery rules.
+- **Why this model:** Opus sets the cost, fairness and recovery rules of a long conversation; Sonnet builds it.
 - **Unblocks:** T-859
 
 ### T-849 — After the interview: debrief, thank you, next round
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
 - **Depends on:** T-847
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/interviews`
@@ -2478,7 +2478,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-850 — Compare offers and prepare to negotiate
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
 - **Depends on:** T-844
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/offers`
@@ -2490,7 +2490,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-851 — Interview questions for beginners, career changers and any field
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
 - **Depends on:** T-845
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/intents/interview-packs`
@@ -2502,7 +2502,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-852 — A job card people can decide from
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
 - **Depends on:** —
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/jobs`
@@ -2515,7 +2515,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-853 — Onboarding that shows jobs in five minutes
 
-- **Model:** Fable 5.2 · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
 - **Depends on:** T-852
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/onboarding`
@@ -2523,12 +2523,12 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) A new person sees at least 10 real matching jobs after giving titles and place, before any upload (2) No step is completed by the person's word when the server can check it (3) Median time to first jobs in the scripted walk-through is under 5 minutes, and to first prepared application under 15 (4) Consent, send approval and self-identification keep their current tests unchanged
 - **Tests:** Browser journeys for four personas | Step completion integration tests
 - **Files likely affected:** `apps/web/src/app/(app)/onboarding/**`, `packages/core/src/onboarding/steps.ts`, `apps/api/src/onboarding/*`
-- **Why this model:** Reorders a flow with legal consent steps in it.
+- **Why this model:** Reorders built steps; Opus reviews because legal consent steps are among them.
 - **Unblocks:** T-859, T-870
 
 ### T-854 — A path for students and new graduates
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
 - **Depends on:** T-830
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/core/early-career`
@@ -2536,12 +2536,12 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) A student gets internships and entry-level jobs that match their graduation month in the first ten results on the seeded set (2) A posting titled entry level that requires three or more years is labelled (3) The classifier reaches 95% precision on 300 labelled postings (4) Graduation date is classified, kept and exported under the data register
 - **Tests:** Labelled classifier eval | Browser journey for a student | Register check
 - **Files likely affected:** `packages/core/src/jobs/*`, `apps/web/src/app/(app)/onboarding/**`, `apps/web/src/app/(app)/profiles/**`, `packages/db/migrations/*`
-- **Why this model:** Cross-cutting persona support with a data-sensitivity line.
+- **Why this model:** Known patterns across several screens; Opus reviews the data-sensitivity line.
 - **Unblocks:** T-859
 
 ### T-855 — Honest signals for people who need sponsorship
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
 - **Depends on:** T-852
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/core/sponsorship`
@@ -2553,7 +2553,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-856 — Help for career changers and people who need work soon
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
 - **Depends on:** T-844
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/profiles`
@@ -2565,7 +2565,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-857 — A front door for each kind of visitor
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
 - **Depends on:** —
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/public`
@@ -2577,7 +2577,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-858 — An employer's first hour, for a recruiter and for a shop owner
 
-- **Model:** Fable 5.2 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Model:** Sonnet 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
 - **Depends on:** T-968, T-969, T-970
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/employer/home`
@@ -2590,7 +2590,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-859 — Exit gate: each persona finishes their journey
 
-- **Model:** Fable 5.2 · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
 - **Depends on:** T-832, T-841, T-848, T-853, T-854, T-858
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `tools/journeys`
@@ -2602,7 +2602,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-860 — One work queue for operators
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** M · **Priority:** MEDIUM · **Lane:** S (Security)
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** S (Security)
 - **Depends on:** T-966, T-828
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/admin/queue`
@@ -2610,11 +2610,11 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Acceptance criteria:** (1) Every kind of staff task in the code appears in the queue, enforced by a test that lists the producers (2) A staff member without a role sees neither the item nor its count (3) An overdue item raises one alarm
 - **Tests:** Producer list test | Authorization matrix | Alarm test
 - **Files likely affected:** `apps/admin/src/routes/*`, `packages/db/src/*`
-- **Why this model:** Staff access is security-sensitive.
+- **Why this model:** Follows the operator console patterns; Opus reviews staff access.
 
 ### T-861 — Generated files stop blocking merges
 
-- **Model:** Fable 5.2 (second-lane review) · **Size:** M · **Priority:** HIGH · **Lane:** P (Platform)
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** HIGH · **Lane:** P (Platform)
 - **Depends on:** —
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `tools/merge`
@@ -2626,7 +2626,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-862 — The plan tells the truth about half-built items
 
-- **Model:** Fable 5.2 · **Size:** S · **Priority:** MEDIUM · **Lane:** P (Platform)
+- **Model:** Sonnet 5.5 · **Size:** S · **Priority:** MEDIUM · **Lane:** P (Platform)
 - **Depends on:** —
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `tools/plan`
