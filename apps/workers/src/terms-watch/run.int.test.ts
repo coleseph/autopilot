@@ -162,4 +162,14 @@ describe.skipIf(DATABASE_URL === undefined)('terms.watch on the worker login (T-
       expect.objectContaining({ event: 'terms_watch.run' }),
     );
   });
+
+  it('T-953 AC 4: a task open for 14 days or more logs one overdue line each run until it is closed', async () => {
+    log.warn.mockClear();
+    await run(() => reply(page('<p>edit 14</p>')));
+    const lines = log.warn.mock.calls
+      .map(([, f]) => f as { event?: string; outcome?: string; ageSeconds?: number })
+      .filter((f) => f.event === 'terms_watch.task_overdue');
+    expect(lines.map((f) => f.outcome)).toContain('changed');
+    expect(lines.every((f) => (f.ageSeconds ?? 0) >= 14 * 86_400)).toBe(true);
+  });
 });
