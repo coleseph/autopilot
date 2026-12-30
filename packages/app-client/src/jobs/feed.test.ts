@@ -53,14 +53,21 @@ describe('T-852 card facts', () => {
     ]);
   });
 
-  it('writes one-sided and hourly pay without inventing the other side', () => {
-    expect(payText({ min: null, max: 40, currency: null, period: 'hour' })).toBe(
-      'Up to 40 an hour',
+  it('writes one-sided pay without inventing the other side', () => {
+    expect(payText({ min: null, max: 40_000, currency: null, period: 'year' })).toBe(
+      'Up to 40,000 a year',
     );
-    expect(payText({ min: 5000, max: null, currency: 'EUR', period: 'month' })).toBe(
-      'From EUR 5,000 a month',
+    expect(payText({ min: 60_000, max: null, currency: 'EUR', period: 'month' })).toBe(
+      'From EUR 60,000 a year',
     );
     expect(payText({ min: 80, max: 80, currency: 'USD', period: null })).toBe('USD 80');
+  });
+
+  // Stored figures are always yearly (`normalizeComp`); `period` only says how the posting wrote them.
+  it('T-852: a posting that quoted hourly pay is shown and compared as the yearly figure', () => {
+    const hourly = { min: 104_000, max: 124_800, currency: 'USD', period: 'hour' } as const;
+    expect(payText(hourly)).toBe('USD 104,000 to 124,800 a year');
+    expect(yearlyPay(hourly)).toBe(124_800);
   });
 });
 
@@ -92,7 +99,7 @@ describe('T-852 filters, sorting and paging', () => {
   const items = [
     item('low', { pay: { min: 50_000, max: 60_000, currency: 'USD', period: 'year' }, ageDays: 1 }),
     item('hourly', {
-      pay: { min: 60, max: 70, currency: 'USD', period: 'hour' },
+      pay: { min: 124_800, max: 145_600, currency: 'USD', period: 'hour' },
       ageDays: 20,
       workStyle: 'remote',
       location: null,
@@ -112,7 +119,7 @@ describe('T-852 filters, sorting and paging', () => {
     const rupees = { min: null, max: 2_400_000, currency: 'INR', period: 'year' } as const;
     expect(yearlyPay(rupees)).toBeNull();
     expect(applyFeed([item('inr', { pay: rupees })], state({ pay: 200_000 })).total).toBe(0);
-    expect(yearlyPay({ min: null, max: 50, currency: null, period: 'hour' })).toBe(104_000);
+    expect(yearlyPay({ min: null, max: 104_000, currency: null, period: 'hour' })).toBe(104_000);
   });
 
   it('sorts by best (as ranked), newest or highest pay, unknowns last', () => {

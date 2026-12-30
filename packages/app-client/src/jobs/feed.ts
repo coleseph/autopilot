@@ -91,20 +91,14 @@ export function feedSearch(s: FeedState): string {
     .join('&');
 }
 
-type Pay = NonNullable<QueueItem['pay']>;
-
 const amount = (n: number): string => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
-const PERIOD: Record<NonNullable<Pay['period']>, string> = {
-  year: ' a year',
-  month: ' a month',
-  hour: ' an hour',
-};
 
 export function payText(pay: QueueItem['pay']): string {
   if (pay === null) return 'Pay not given';
   const { min, max } = pay;
   const money = (n: number) => `${pay.currency === null ? '' : `${pay.currency} `}${amount(n)}`;
-  const per = pay.period === null ? '' : PERIOD[pay.period];
+  // The figures are stored yearly; `period` only records how the posting wrote them.
+  const per = pay.period === null ? '' : ' a year';
   if (min !== null && max !== null)
     return min === max ? `${money(min)}${per}` : `${money(min)} to ${amount(max)}${per}`;
   if (min !== null) return `From ${money(min)}${per}`;
@@ -139,16 +133,13 @@ export function factLines(job: CardFacts): { label: string; value: string }[] {
   ];
 }
 
-const PER_YEAR = { year: 1, month: 12, hour: 2080 } as const;
-
 /**
  * The top of the range as yearly pay in US dollars; null when the posting gives none or uses
  * another currency, which is never compared as if it were dollars. No currency reads as dollars.
  */
 export function yearlyPay(pay: QueueItem['pay']): number | null {
   if (pay === null || (pay.currency !== null && pay.currency !== 'USD')) return null;
-  const top = pay.max ?? pay.min;
-  return top === null ? null : top * PER_YEAR[pay.period ?? 'year'];
+  return pay.max ?? pay.min;
 }
 
 interface Filter {
