@@ -140,6 +140,8 @@ describe('T-844: evidence that is not a job', () => {
       'Engineer who built a map.',
       'I am a backend engineer who builds maps.',
       'As a Backend Engineer, I built a map.',
+      'In my Backend Engineer role, I build maps.',
+      'As the Backend Engineer role holder, I build maps.',
       'I like the Contoso team. Backend Engineer who built a map.',
       'Built a map as staff.',
       'Worked in the web team on a map.',

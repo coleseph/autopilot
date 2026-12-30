@@ -128,9 +128,11 @@ describe('T-844 AC 2: no output calls a project, a course or volunteering a job'
   const LINES = [
     ...PLANTS,
     ...PLANTS.slice(0, 1).flatMap(([name, role, fact]) =>
-      ['As an engineer, I built a React page', 'Backend engineer who built a React page'].map(
-        (text) => [`${name}: ${text}`, role, fact, text] as (typeof PLANTS)[number],
-      ),
+      [
+        'As an engineer, I built a React page',
+        'Backend engineer who built a React page',
+        'In my Backend Engineer role, I build React pages',
+      ].map((text) => [`${name}: ${text}`, role, fact, text] as (typeof PLANTS)[number]),
     ),
   ];
   const TEMPTED = TITLES.flatMap((title) =>

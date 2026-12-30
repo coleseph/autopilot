@@ -58,6 +58,7 @@ const OPENING = wordSet(
 );
 /** What comes before it: "for the Backend Engineer", "to Contoso", "join Contoso". */
 const TOWARDS = wordSet('for to about regarding toward towards at join joining');
+const HELD = wordSet('my our as');
 const ARTICLES = wordSet('the a an your this that open');
 /** Nouns that are the reader's, not the writer's, after "your": "your customers". */
 const YOURS = wordSet('company workplace client clients customer customers staff');
@@ -87,11 +88,18 @@ function withoutNamedJob(text: string, named: readonly string[], heading: boolea
     .join(' . ');
 }
 
+/** The word before `i`, past an article: "for" in "for the Backend Engineer". */
+function leadOf(words: readonly string[], i: number): string {
+  const before = words[i - 1] ?? '';
+  return ARTICLES.has(before) ? (words[i - 2] ?? '') : before;
+}
+
 /** Whether the title or company at word `i` stands where it names the job applied for. */
 function namesTheJob(words: readonly string[], i: number, length: number, heading: boolean) {
   const next = words[i + length] ?? '';
-  const before = words[i - 1] ?? '';
-  const lead = ARTICLES.has(before) ? (words[i - 2] ?? '') : before;
+  const lead = leadOf(words, i);
+  // "In my Backend Engineer role", "as the Backend Engineer": a job held, not one applied for.
+  if (HELD.has(lead)) return false;
   if (OPENING.has(next) || TOWARDS.has(lead)) return true;
   return heading && i === 0 && (next === '' || next === 'at');
 }
