@@ -105,10 +105,12 @@ describe('signals', () => {
     ).toEqual([]);
   });
 
-  it('annualizes hourly and monthly pay and ignores other currencies', () => {
+  it('T-852: compares the yearly figure whatever the posting quoted, in dollars only', () => {
     const junior = { title: 'Junior Dev', seniority: 'junior', compCurrency: 'USD' } as const;
-    expect(signalsOf({ ...junior, compMax: 120, compPeriod: 'hour' })).toEqual(['pay_above_band']);
-    expect(signalsOf({ ...junior, compMax: 15_000, compPeriod: 'month' })).toEqual([]);
+    expect(signalsOf({ ...junior, compMax: 249_600, compPeriod: 'hour' })).toEqual([
+      'pay_above_band',
+    ]);
+    expect(signalsOf({ ...junior, compMax: 180_000, compPeriod: 'month' })).toEqual([]);
     expect(
       signalsOf({ ...junior, compMax: 999_999, compPeriod: 'year', compCurrency: 'EUR' }),
     ).toEqual([]);
