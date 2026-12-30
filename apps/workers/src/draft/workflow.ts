@@ -4,7 +4,8 @@
  * idempotency key (`<eventId>:workflow.draft`), so each entry into `queued` is its own attempt and
  * a re-delivered row joins the run already there.
  *
- * Steps: `start_draft` (queued -> drafting), `draft` (tailor, cover, a save guarded on
+ * Steps: `form_state` (T-821: waits while the job's form is still being read), `start_draft`
+ * (queued -> drafting), `draft` (tailor, cover, a save guarded on
  * `drafting`), `draft_ready` (drafting -> drafted), `lane_gate` (Auto with an unapproved first
  * cover letter goes to One-tap) and `route_to_lane`. Every state change goes through
  * `transitionStep`, so `core/state-machine.transition` decides; an application the user withdrew or
@@ -29,6 +30,7 @@ import { defineWorkflow, type WorkflowDefinition } from '../workflows/define.js'
 import type { OutboxHandler } from '../workflows/dispatcher.js';
 import { step, transitionStep } from '../workflows/steps.js';
 import { draftApplication, type DraftDeps, type DraftNeedsYouReason } from './draft.js';
+import { waitForForm } from './form-wait.js';
 
 import { currentOrigin } from '@autopilot/observability';
 export const DraftWorkflowInput = z.object({
@@ -83,6 +85,10 @@ export function registerDraftWorkflow(deps: DraftDeps): WorkflowDefinition<Draft
         if (!current) return { kind: 'ended', at: 'current_run', state: 'superseded' };
       }
 
+      // T-821: the job's form may still be on its way from the crawl. Wait for it before drafting.
+      const held = await formWait(deps, ids);
+      if (held !== null) return held;
+
       // A first run starts from `queued`. A run started by the user resolving a draft needs-you
       // item (resolve_needs_you -> drafting) finds the application already drafting.
       const started = await transitionStep(deps.data, 'start_draft', {
@@ -128,6 +134,27 @@ export function registerDraftWorkflow(deps: DraftDeps): WorkflowDefinition<Draft
       return { kind: 'routed', state: routed.to, lane };
     },
   );
+}
+
+/** A sleep that survives a restart of the worker; only valid inside a workflow. */
+export const durableSleep = (ms: number): Promise<void> => DBOS.sleepms(ms);
+
+/** T-821 D8: null once the job's form can be used; otherwise how the run ends without drafting. */
+async function formWait(
+  deps: DraftDeps,
+  ids: { readonly applicationId: string; readonly userId: string; readonly worker: string },
+): Promise<DraftWorkflowResult | null> {
+  const form = await waitForForm(
+    {
+      data: deps.data,
+      sleep: deps.formWaitSleep ?? durableSleep,
+      onHeld: deps.onFormHeld ?? (() => undefined),
+    },
+    ids,
+  );
+  if (form === 'gone') return { kind: 'ended', at: 'form_wait', state: 'posting_gone' };
+  if (form === 'timed_out') return raiseNeedsYou(deps.data, ids, 'form_being_read');
+  return null;
 }
 
 /**

@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-142 tables, 1539 columns: 5 S3, 87 S2, 828 S1, 619 S0.
+142 tables, 1546 columns: 5 S3, 86 S2, 820 S1, 635 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -162,7 +162,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`company_page_requests`](#company_page_requests) | Discovery | user | yes | S1 | T-951 | 30 days after it was checked; with the account |
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
-| [`invites`](#invites) | Identity | system | yes | S2 | T-991 | kept; deleting either account unlinks the pair |
+| [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
 
 ## 3. Columns by table
 
@@ -2853,23 +2853,28 @@ One row per open role: a read model of public posting text and facts (T-961 D4).
 | `refreshed_at` | S0 |  |  |
 | `indexed_seq` | S0 |  |  |
 
-### Identity
+#### posting_detail_queue
 
-#### invites
+Owner **global** · RLS **no** · item T-821 · retention: until the detail is read, or its job or board is removed
 
-Owner **system** · RLS **yes** · item T-991 · retention: kept; deleting either account unlinks the pair
-
-Who invited whom is personal data. The inviter reads their own codes and never who used one.
+Crawl state: which postings still need their form, pay or text read. Holds no user data.
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
-| `id` | S1 |  |  |
-| `code_hash` | S2 | H | keyed hash of the code; the code itself is never stored |
-| `created_by` | S1 |  | the inviter; set null when that account is deleted |
-| `staff_id` | S1 |  | the operator who made the code, when not a user |
-| `created_at` | S1 |  |  |
-| `expires_at` | S1 |  |  |
-| `used_at` | S1 |  |  |
-| `used_by` | S1 |  | set null when that account is deleted; used_at stays, so the code stays used |
-| `cancelled_at` | S1 |  |  |
+| `job_id` | S0 |  |  |
+| `board_id` | S0 |  |  |
+| `crawl_lane` | S0 |  | copied from the board |
+| `host_key` | S0 |  | copied from the board |
+| `detail_ref` | S0 |  | the hiring system's own ids of the posting, at most 1 KB; never posting text |
+| `listing_hash` | S0 |  | hash of the list entry the row was queued for |
+| `reason` | S0 |  | new, changed or sweep |
+| `state` | S0 |  | waiting, given_up or gone |
+| `priority` | S0 |  | 0 someone wants it, 1 new, 2 changed, 3 sweep |
+| `queued_at` | S0 |  |  |
+| `claim_at` | S0 |  |  |
+| `unreadable_count` | S0 |  |  |
+| `transit_failures` | S0 |  |  |
+| `lease_seq` | S0 |  | from the sequence posting_detail_lease_seq |
+| `leased_by` | S0 |  | worker id |
+| `lease_until` | S0 |  |  |
 

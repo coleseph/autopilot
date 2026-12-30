@@ -71,9 +71,11 @@ describe('registry', () => {
 });
 
 describe('Greenhouse', () => {
-  it('normalizes every field through the full tick (AC 1)', async () => {
+  it('normalizes every list field through the full tick (AC 1)', async () => {
     const { outcomes, jobs } = await tick('greenhouse', board('greenhouse', 'acme'));
-    expect(outcomes).toMatchObject([{ status: 'ok', etag: '"gh-1"', jobs: 2 }]);
+    // T-821: the tick stores from the list and queues both details; pay and the form come with
+    // the detail (detail.har.test.ts proves them on these fixtures).
+    expect(outcomes).toMatchObject([{ status: 'ok', etag: '"gh-1"', jobs: 2, details: 2 }]);
     const [backend, analyst] = jobs;
     expect(backend).toMatchObject({
       externalId: '4001',
@@ -82,14 +84,12 @@ describe('Greenhouse', () => {
       title: 'Senior Backend Engineer',
       location: 'Remote - US',
       remoteType: 'remote',
-      compMin: 150000,
-      compMax: 210000,
-      compCurrency: 'USD',
       sourceKey: 'greenhouse_api',
+      detailAdds: ['pay', 'form'],
     });
+    expect(backend?.compMin).toBeUndefined();
     expect(backend?.descriptionText).toBe('Build & run services.\n\nGo or TypeScript\n\nPostgres');
     expect(backend?.postedAt?.toISOString()).toBe('2026-12-01T15:00:00.000Z');
-    // a job that closed between list and detail keeps its list data
     expect(analyst).toMatchObject({ externalId: '4002', location: 'New York, NY' });
     expect(analyst?.compMin).toBeUndefined();
     expect(analyst?.remoteType).toBeUndefined();

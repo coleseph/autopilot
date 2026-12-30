@@ -33,7 +33,7 @@ import {
 } from './connector.js';
 import type { ClaimFilter } from './host-turns.js';
 import { laneOf } from './lanes.js';
-import { collectPostings, type UnchangedPosting } from './posting-collect.js';
+import { collectPostings, type DetailWant, type UnchangedPosting } from './posting-collect.js';
 import {
   createLinkProbe,
   shapeChanged,
@@ -71,6 +71,11 @@ export type BoardOutcome =
       /** Postings whose list entry was unchanged: only their last-seen time moves. */
       readonly unchanged: number;
       readonly details: number;
+      /**
+       * T-821: details queued because a stored posting's list entry changed; until each is read
+       * that posting's form cannot be used. Present when there are any.
+       */
+      readonly changedDetails?: number;
       /** This refresh ran the day's detail sweep bucket. */
       readonly swept: boolean;
       /** T-822: postings set aside because they could not be read; present when there are any. */
@@ -135,6 +140,8 @@ export interface RefreshWrite {
    * so one that was live is not closed. Absent when there are none.
    */
   readonly quarantined?: readonly QuarantinedPosting[];
+  /** T-821: the details this listing wants read; queued in the same transaction. Absent when none. */
+  readonly details?: readonly DetailWant[];
 }
 
 /** Keeps a claimed board's lease alive while it is refreshed (T-950 §D3). */
@@ -198,6 +205,7 @@ export interface JobSink {
     listing?: {
       readonly complete: boolean;
       readonly quarantined?: readonly QuarantinedPosting[];
+      readonly details?: readonly DetailWant[];
     },
   ): Promise<void>;
 }
@@ -286,7 +294,7 @@ async function refreshListed(
     return { intervalS, dueInS: dueInSeconds(intervalS, deps.random) };
   };
   const sweepBucket = board.sweepBucket ?? null;
-  const sweeping = connector.fetchDetail !== undefined && sweepBucket !== null;
+  const sweeping = connector.detail !== undefined && sweepBucket !== null;
   // A sweep, and a pending closure (T-706), need the listing itself: no validators, no skip.
   const fullListing = sweeping || board.closurePending === true;
   try {
@@ -312,7 +320,7 @@ async function refreshListed(
       };
     }
     const known: ReadonlyMap<string, string> =
-      connector.fetchDetail !== undefined && deps.store.listingHashes !== undefined
+      connector.detail !== undefined && deps.store.listingHashes !== undefined
         ? await deps.store.listingHashes(board)
         : new Map();
     const got = await collectPostings(
@@ -337,10 +345,14 @@ async function refreshListed(
     const { jobs, unchanged, quarantined } = got;
     // An entry without a readable id may be any job of the board: the listing closes nothing.
     const complete = listed.complete !== false && rejected.every((r) => r.externalId !== undefined);
-    const aside = quarantined.length === 0 ? {} : { quarantined };
+    const aside = {
+      ...(quarantined.length === 0 ? {} : { quarantined }),
+      ...(got.wants.length === 0 ? {} : { details: got.wants }),
+    };
     const write: RefreshWrite = { jobs, unchanged, complete, ...aside };
     if (deps.store.commit === undefined) {
-      if (complete && quarantined.length === 0) await deps.sink.upsert(board, jobs, unchanged);
+      if (complete && quarantined.length === 0 && got.wants.length === 0)
+        await deps.sink.upsert(board, jobs, unchanged);
       else await deps.sink.upsert(board, jobs, unchanged, { complete, ...aside });
     }
     return {
@@ -352,6 +364,7 @@ async function refreshListed(
       jobs: jobs.length,
       unchanged: unchanged.length,
       details: got.details,
+      ...changedPart(got.wants),
       swept: sweeping,
       ...(got.bad === 0 ? {} : { quarantined: got.bad }),
       ...(got.repaired === 0 ? {} : { repaired: got.repaired, repairs: got.repairs }),
@@ -444,4 +457,9 @@ export async function runDiscoveryTick(deps: TickDeps, limit = 50): Promise<Tick
     ),
     jobs: outcomes.reduce((n, o) => n + (o.status === 'ok' ? o.jobs : 0), 0),
   };
+}
+
+function changedPart(wants: readonly DetailWant[]): { changedDetails?: number } {
+  const n = wants.filter((w) => w.reason === 'changed').length;
+  return n === 0 ? {} : { changedDetails: n };
 }

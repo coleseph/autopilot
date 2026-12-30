@@ -50,6 +50,9 @@ function onlyIds(ids: readonly string[] | undefined) {
     : sql`id IN (SELECT jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)::uuid)`;
 }
 
+/** T-821 D2: how long enrichment waits for a new posting's first detail. */
+export const DETAIL_ENRICH_WAIT_HOURS = 24;
+
 /**
  * Marks closed jobs `skipped`, then claims up to `limit` pending jobs (fresh first). Claiming
  * counts an attempt and leases the job to this worker, so a second worker never takes the same job
@@ -72,11 +75,19 @@ export async function claimPendingJobs(
         AND (${onlyIds(only)})
         AND (enrich_claimed_at IS NULL
              OR enrich_claimed_at < now() - make_interval(secs => ${CLAIM_LEASE_SECONDS}))
+        -- T-821 D2: a new posting waits for its first detail, at most a day from when it was queued.
+        AND NOT EXISTS (SELECT 1 FROM posting_detail_queue q
+                         WHERE q.job_id = jobs.id AND q.state = 'waiting' AND q.reason = 'new'
+                           AND q.queued_at > now() - make_interval(hours => ${DETAIL_ENRICH_WAIT_HOURS}))
       ORDER BY last_seen_at DESC NULLS LAST
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED)
-    RETURNING id, title, location, remote_type, ${PAY_MIN} AS comp_min, ${PAY_MAX} AS comp_max,
-              comp_currency,
+    RETURNING id, title, location, remote_type,
+              -- T-821: pay an earlier enrichment read out of the text is not pay the posting
+              -- stated. It is not handed back, so the text is read again and keeps its mark.
+              CASE WHEN comp_source = 'text' THEN NULL ELSE ${PAY_MIN} END AS comp_min,
+              CASE WHEN comp_source = 'text' THEN NULL ELSE ${PAY_MAX} END AS comp_max,
+              CASE WHEN comp_source = 'text' THEN NULL ELSE comp_currency END AS comp_currency,
               description_text, content_hash, version, enriched_hash, enrich_attempts`);
   return res.rows.map((r) => ({
     id: r.id,
