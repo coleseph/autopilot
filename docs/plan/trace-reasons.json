@@ -158,5 +158,17 @@
     "kind": "later-part",
     "reason": "T-966 is built in four parts. Part 2 names this criterion for the lapse, the restore and the live refusal at requireVerifiedOrg; part 3 adds the refusal on the apply route, the notice to candidates with an open application (the outbox definer and its FUNCTION_ALLOWLIST change, which need the candidate-to-job link), and removes this entry",
     "until": "2026-12-31"
+  },
+  "T-835 AC 1": {
+    "kind": "design-only",
+    "reason": "The design names every table (section 8), route (section 10), role (3.3) and state (section 2) with the matrix in 3.4; the matrix test is built with T-836"
+  },
+  "T-835 AC 2": {
+    "kind": "design-only",
+    "reason": "Section 12 maps stories E-1 to E-14 to the sections that serve them"
+  },
+  "T-835 AC 3": {
+    "kind": "design-only",
+    "reason": "Section 11 gives the build parts of T-976 and T-836 to T-843, and section 12 says nothing is left open; the reviewers check it"
   }
 }
