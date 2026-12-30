@@ -9,6 +9,9 @@ import { linkOnSourceHost } from './job-link-host.js';
 import { uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
+// The facet counts (part 4) ride on this barrel line: db/src/index.ts is at the max-lines limit.
+export * from './job-search-counts.js';
+
 /** Highest authority first (D3). */
 const TIER_ORDER = ['employer_posted', 'employer_claimed', 'company_site', 'job_board'] as const;
 
