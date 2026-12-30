@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# T-809: one issue per scheduled workflow. Usage: scheduled-issue.sh <name> <result>
+# T-809: one issue per scheduled workflow. Usage: scheduled-issue.sh <name> <result> [failed step]
 # result is the job result: failure opens or updates the issue, success closes it, anything else
 # (cancelled, skipped) leaves it alone. Needs GH_TOKEN with issues: write and the run's GITHUB_* env.
 set -euo pipefail
 name="${1:?name}"
 result="${2:?result}"
+step="${3:-}"
 title="Scheduled run failed: ${name}"
 run_url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}"
 
@@ -12,7 +13,7 @@ existing="$(gh issue list --label scheduled-failure --state open --search "${tit
 
 case "$result" in
   failure)
-    body="${name} failed. Run: ${run_url}"
+    body="${name} failed${step:+ at the step \"${step}\"}. Run: ${run_url}"
     if [ -n "$existing" ]; then
       gh issue comment "$existing" --body "$body"
     else

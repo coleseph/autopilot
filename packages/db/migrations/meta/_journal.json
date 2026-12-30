@@ -820,6 +820,27 @@
       "when": 1798329945134,
       "tag": "0120_t968_employer_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1798605218069,
+      "tag": "0121_t950_crawl_login",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798605218070,
+      "tag": "0122_t950_crawl_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1798605218071,
+      "tag": "0123_t950_crawl_pause_clear",
+      "breakpoints": true
     }
   ]
 }
