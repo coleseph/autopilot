@@ -59,7 +59,7 @@ import {
 import { DevSignInProvider, FakeProvider } from './auth/fake-provider.js';
 import type { KmsSigner } from './auth/kms-signer.js';
 import { buildSigner } from './auth/signer-wiring.js';
-import { deriveCounterSubkeys, deriveSubkey } from './auth/subkeys.js';
+import { deriveCounterSubkeys } from './auth/subkeys.js';
 import type { KvStore } from '@autopilot/kv';
 import { connectApiKv } from './kv-wiring.js';
 import { createPrincipalResolver } from './auth/principal.js';
@@ -89,7 +89,7 @@ import { createAiConsentService } from './ai-consent/service.js';
 import { createCompanyPagesService } from './company-pages/service.js';
 import { createSendApprovalService } from './send-approval/service.js';
 import { createCatalogService } from './catalog/service.js';
-import { createJobSearchService } from './job-search/service.js';
+import { buildJobSearch } from './job-search/wiring.js';
 import { createPrivacyService } from './privacy/service.js';
 import { createSessionRevoker } from './privacy/session-revoker.js';
 import { createEmailReuse, type FingerprintKey } from './abuse/email-reuse.js';
@@ -391,11 +391,7 @@ export function composeApi(cfg: BootConfig, clients: ApiClients = {}): ComposedA
     aiConsent,
     ...{ companyPages: createCompanyPagesService(), sendApproval: createSendApprovalService() },
     ...{ catalog: createCatalogService(), support: createSupportService() },
-    // T-961 D7: cursors and search hashes each get their own subkey of the counter key.
-    jobSearch: createJobSearchService({
-      cursor: deriveSubkey(ctx.cfg.AUTH_COUNTER_KEY, 'autopilot/job-search-cursor/v1'),
-      filter: deriveSubkey(ctx.cfg.AUTH_COUNTER_KEY, 'autopilot/job-search-filter/v1'),
-    }),
+    jobSearch: buildJobSearch(ctx.cfg.AUTH_COUNTER_KEY),
     notifications: createNotificationsService({
       db,
       notifyHmacKeys: notifyKeys,
