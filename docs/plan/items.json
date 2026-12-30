@@ -6564,7 +6564,7 @@
   "dec": [],
   "hot": "apps/web/public",
   "title": "A front door for each kind of visitor",
-  "delivers": "Closes F-84. A signed-out visitor gets a sign-in page and nothing else: no explanation of what Autopilot does, what it will never do, what it costs, or where an employer or school should go. Build public pages for job seekers, students, employers and schools, plus how it works, privacy in plain words, pricing from the billing config, help and contact, and accessibility. Claims match what is live (a page says 'coming' for what is not). Static, fast, no trackers, with the job pages of T-964 linked in.",
+  "delivers": "Closes F-84. A signed-out visitor gets a sign-in page and nothing else: no explanation of what Autopilot does, what it will never do, what it costs, or where an employer or school should go. Build public pages for job seekers, students, employers and schools, plus how it works, privacy in plain words, pricing from the billing config, help and contact, and accessibility. Claims match what is live (a page says 'coming' for what is not). Static, fast, no trackers, with the job pages of T-964 linked in. T-867 owns `/` for signed-out visitors; the split is in doc 21 section 9.",
   "acc": [
    "From the first page each of the four visitors reaches the right sign-up in two clicks",
    "Every factual claim on the pages is listed in a claims file with the feature or test that backs it (lint)",
@@ -6761,11 +6761,12 @@
   "dec": [],
   "hot": "packages/core/start",
   "title": "The facts a visitor gives, and the rules that pick the next question",
-  "delivers": "The shared base of the landing page chat (doc 21 sections 2 to 4), as pure code. `StartFacts` in contracts: each fact with its value, origin (said, tapped, resume) and confirmed flag, and the three stages it serves (first count, better count, first application). The question picker: given the counts per unknown fact, choose at most two questions, or one widening, or none. The reply templates for every state, including few matches, none, over a limit and AI off. The screen that drops S3 wording (veteran, disability, health, age, ethnicity, religion, criminal history, ID numbers) from free text before anything stores or sends it, built on `redactForModel`. Opus fixes the schema, picker rules and screen in docs/design/T-864.md; Sonnet builds them.",
+  "delivers": "The shared base of the landing page chat (doc 21 sections 2 to 4), as pure code. `StartFacts` in contracts: each fact with its value, origin (said, tapped, resume) and confirmed flag, and the three stages it serves (first count, better count, first application). The table in doc 21 section 4 that says when a role depends on a fact, when it passes and what an answer rules out, as one pure function that the count and its test both use. The question picker: given the counts per unknown fact, choose at most two questions, or one widening, or none, with the rules for counts stopped at 10,000. The reply templates for every state, including few matches, none, over a limit and AI off. The screen that drops S3 wording (veteran, disability, health, age, ethnicity, religion, criminal history, ID numbers) from free text before anything stores or sends it, built on `redactForModel`. Its result is clean, cut, or 'found but not cut cleanly'; the last one means no model call. Opus fixes the schema, picker rules and screen in docs/design/T-864.md; Sonnet builds them.",
   "acc": [
    "The schema has no S3 field, and a type test fails if one is added",
-   "The picker returns the pair of questions that settles the most undecided jobs, never one below the threshold in doc 21, and gives the same answer for the same counts (property test)",
-   "The screen removes the S3 wording in at least 98% of a 300-sentence labelled set and leaves at least 98% of ordinary job wording unchanged",
+   "The picker returns the pair of questions that settles the most undecided jobs, never one below the threshold in doc 21, and gives the same answer for the same counts, stopped counts included (property test)",
+   "Every row of the doc 21 section 4 table has a test for depends, passes and ruled out, and the 412, 236, 533 and 598 example comes out of a seeded set",
+   "The screen removes the S3 wording in at least 98% of a 300-sentence labelled set and leaves at least 98% of ordinary job wording unchanged; the report gives misses and wrong removals as separate numbers",
    "Every reply comes from a template whose numbers are inputs; no template claims that an answer adds jobs"
   ],
   "tests": [
@@ -6798,14 +6799,16 @@
   ],
   "hot": "packages/db/guest",
   "title": "A safe place for visitors without an account",
-  "delivers": "The first time that a person we do not know can store something and cause a model call (doc 21 section 5). A `guest_starts` table and its own database role, sealed facts with a key per guest, a random cookie set on the first message, and deletion after 24 idle hours, on request and on claim. The guest key is kept only in the shared key store with an expiry, never in the database. Limits per guest and per address for messages, model calls, counts and different jobs shown, with the first numbers from doc 21 section 5, chosen for shared addresses such as a campus or career fair, and what the next visitor gets past each. The design records the share of S3 wording the T-864 screen may miss as an accepted risk. A guest subject for the LLM gateway beside the user subject: its own consent port that reads the notice version recorded with the guest, its own caps per guest and a separate daily budget for all guests that fails closed to rules only. A `guest` route policy in contracts with its own rate classes keyed on the signed client address (T-802). Threat model, abuse cases, data register and retention rows in the same item. Design note first (docs/design/T-863.md).",
+  "delivers": "The first time that a person we do not know can store something and cause a model call (doc 21 section 5). A `guest_starts` table and its own database role, sealed facts with a key per guest, a random `__Host-` cookie set on the first message, and deletion after 24 idle hours, on request and on claim. The guest key is kept only in the shared key store with an expiry, never in the database. Limits per guest and per address for messages, model calls, counts and different jobs shown, with the first numbers from doc 21 section 5, chosen for shared addresses such as a campus or career fair, and what the next visitor gets past each: rules only past a model limit, a plain refusal with sign-up offered past a count or job limit. The design records the share of S3 wording the T-864 screen may miss as an accepted risk. A guest subject for the LLM gateway beside the user subject: its own consent port that reads the notice version recorded with the guest, its own caps per guest and a separate daily budget for all guests that fails closed to rules only. A `guest` route policy in contracts with its own rate classes keyed on the signed client address (T-802). Threat model, abuse cases, data register and retention rows in the same item. Design note first (docs/design/T-863.md).",
   "acc": [
    "The guest role can read and write only its own table, the user roles cannot read it, and one guest cannot read another's row (database tests)",
    "A gateway call for a guest without a recorded current notice version is refused before the cache, the budget and the transport",
    "When the daily guest budget or a guest's cap is spent, no further model call is made for guests, users are unaffected, and the route answers with a rules-only flag",
    "A guest row, its key and its file are gone within one hour of 24 idle hours, and at once on request",
    "No form of the guest key is in the database, and a restored database drops every guest row and file before it serves traffic (restore test)",
-   "Past the count limit or the job limit, for a guest or an address, the route returns no new count or no new jobs, whichever way the request was made (message, answer, panel or form)",
+   "Past the count limit or the job limit of doc 21 section 5, for a guest or an address, the route returns a plain refusal that offers sign-up and no new count or no new jobs, whichever way the request was made (message, answer, panel or form), in rules-only mode too",
+   "A caller that sends no cookie, or a new one each time, is held to the address limits, and a request without a valid signed address gets no count and no jobs",
+   "An id that the server did not issue is never accepted, and a new id is issued when the first fact is stored, so a planted cookie value reads nothing the visitor typed",
    "No message text reaches a log, trace, audit row or table (scan test with planted markers)"
   ],
   "tests": [
@@ -6846,12 +6849,13 @@
   ],
   "hot": "packages/db/jobs",
   "title": "True counts: jobs that fit, and jobs that depend on an answer",
-  "delivers": "The two numbers in the chat (doc 21 section 4), over the search rows of T-961 (its parts 2 and 3 must be on main). For a set of start facts: how many open roles fit, how many depend on a fact we do not have, how many each unknown fact would settle alone and in pairs, what each widening adds, and up to five sample roles as facts only, following T-964's rules for crawled copies. Adds `needs_us_person` and `needs_clearance` to the search row from the stored knockouts, expand only. A role that states nothing about a fact fits. Results are cached briefly by a keyed hash of the facts. Opus designs the query and its plan; Sonnet builds it.",
+  "delivers": "The two numbers in the chat (doc 21 section 4), over the search rows of T-961 (its parts 2 and 3 must be on main). For a set of start facts: how many open roles fit, how many depend on a fact we do not have, how many each unknown fact would settle alone and in pairs, what each widening adds, and up to five sample roles as facts only, following T-964's rules for crawled copies. Adds `needs_us_person` and `needs_clearance` to the search row from the stored knockouts, and `work_type` from what the posting states (never a model guess), expand only. When a role depends on a fact is the table in doc 21 section 4, as built in T-864. Creates the read-only role `autopilot_start_count`, which can select from the search row and T-964's projection and nothing else, and runs every count as that role. Counts stop at 10,000. Results are cached briefly by a keyed hash of the facts. Opus designs the query and its plan; Sonnet builds it.",
   "acc": [
-   "On a seeded set, both numbers equal a brute-force count using the same rules, for 200 generated fact sets",
+   "On a seeded set, both numbers equal a brute-force count written from the table in doc 21 section 4, for 200 generated fact sets; above 10,000 both read as stopped (test with a lowered stop)",
+   "The count role cannot read the guest table or any user table (grant test)",
    "p95 is under 500 ms with 500,000 open roles on the benchmark machine, with no sequential scan on the search table",
-   "Answering a question moves every undecided role it settles to fits or out, and never changes a role it does not concern (property test)",
-   "A signed-out caller gets at most five roles per search, no cursor and no description text, and every count and every role shown is charged to the limits of T-863",
+   "Answering a question moves every undecided role it settles to fits or out, moves a fitting role to out only where the table says so, and changes no other role (property test)",
+   "A signed-out caller gets at most five roles per search, no cursor and no description text, and every count and every role shown is charged to the limits of T-863, and past them the route refuses in plain words",
    "Duplicates, closed and flagged roles are never counted"
   ],
   "tests": [
@@ -6886,11 +6890,12 @@
   ],
   "hot": "packages/llm-gateway/routes",
   "title": "Read what the visitor typed into facts",
-  "delivers": "Doc 21 section 3. Rules first: title catalogue, place gazetteer, pay, remote, level and work type parsers. Only when meaningful words are left over, one call to a new route `readStartMessage` (Sonnet 5.5, low effort) that returns a patch to the start facts, each value with the words it came from. Code checks every quote against the message, maps titles to the catalogue and drops the rest. An unclear title becomes a choice of up to three. Corrections work ('actually, not remote'). Nothing the model writes is shown. With AI off or the budget spent, the rules still answer.",
+  "delivers": "Doc 21 section 3. Rules first: title catalogue, place gazetteer, pay, remote, level and work type parsers. Only when meaningful words are left over, one call to a new route `readStartMessage` (Sonnet 5.5, low effort) that returns a patch to the start facts, each value with the words it came from. Code checks every quote against the message, maps titles to the catalogue and drops the rest. An unclear title becomes a choice of up to three. Corrections work ('actually, not remote'). Nothing the model writes is shown. With AI off, the budget spent, or S3 wording that the T-864 screen could not cut cleanly, no model call is made and the rules still answer.",
   "acc": [
    "On 400 labelled first messages, at least 95% of the facts returned are right and at least 90% of the facts present are found, across the 20 title families and with typos",
    "A fact whose words are not in the message is dropped, and the injection set changes no fact and shows no model text",
    "At least half of the labelled messages need no model call",
+   "A message whose S3 wording was not cut cleanly makes no model call (test)",
    "The recorded cost per model call stays under 1 cent, checked from the ledger in the eval"
   ],
   "tests": [
@@ -7003,7 +7008,7 @@
   "dec": [],
   "hot": "apps/api/auth",
   "title": "Sign-up keeps everything the visitor said",
-  "delivers": "Doc 21 section 6. 'Continue with Google' or 'Continue with email' starts the existing sign-in; the guest is then claimed in one transaction: creates the profile, titles, targets and answers, moves the resume, ticks the onboarding steps those facts finish, and deletes the guest. The claim is bound to the guest cookie and to this sign-in, and works once. Every person, with a new account too, first sees what will be saved and can discard it, because someone else may have used the same browser. For an account that already has a profile, nothing is written until the person picks a new profile or discards. Sponsorship, US person and clearance become saved answers only after the person confirms them. The full resume import starts when the AI question has been answered. Audited. Design note first (docs/design/T-869.md).",
+  "delivers": "Doc 21 section 6. 'Continue with Google' or 'Continue with email' starts the existing sign-in; the guest is then claimed in one transaction: creates the profile, titles, targets and answers, moves the resume, ticks the onboarding steps those facts finish, and deletes the guest. The claim is bound to the guest cookie and to this sign-in, and works once. Every person, with a new account too, first sees what will be saved and can discard it, because someone else may have used the same browser. The claim accepts only an id that the server issued (T-863). For an account that already has a profile, nothing is written until the person picks a new profile or discards. Sponsorship, US person and clearance become saved answers only after the person confirms them. The full resume import starts when the AI question has been answered. Audited. Design note first (docs/design/T-869.md).",
   "acc": [
    "After sign-up every confirmed fact is in the profile, and no onboarding step asks for it again",
    "A claim with another browser's cookie, a second claim, and a claim after expiry write nothing and still sign the person in",

@@ -28,10 +28,10 @@ One schema, `StartFacts`, in `packages/contracts`. Each fact has a value, where 
 |---|---|---|---|
 | Kind of work (1 to 5 catalogue titles) | S1 | the first count | always |
 | Place, or remote | S1 | the first count | always |
-| Level | S1 | a better count | when it matters |
-| Lowest pay | S1 | a better count | when it matters |
-| Work type (permanent, contract, internship) | S1 | a better count | when it matters |
-| Needs visa sponsorship, now or later | S2 | a better count | when it matters |
+| Level | S1 | a better count | when matching jobs depend on it (section 4) |
+| Lowest pay | S2 | a shorter list | when many jobs fit (section 4) |
+| Work type (permanent, contract, internship) | S1 | a better count | when matching jobs depend on it |
+| Needs visa sponsorship, now or later | S2 | a better count | when matching jobs depend on it |
 | US citizen or permanent resident; clearance | S2 | jobs that require it | only when matching jobs state it |
 | Resume file | S2 | ranking, and every application | offered at step 4, needed before the first application |
 | Legal name, contact, standard questions | S2 | the first application | after the account |
@@ -41,7 +41,7 @@ One schema, `StartFacts`, in `packages/contracts`. Each fact has a value, where 
 
 **Citizenship is asked narrowly.** The US Department of Justice says employers may generally ask about the right to work and the need for sponsorship, and recommends against asking for citizenship status itself ([IER FAQ](https://www.justice.gov/crt/frequently-asked-questions-faqs)). We are not the employer, but the same care applies: ask about sponsorship in general, and about "US person" status or clearance only when postings the person would otherwise match require it, and say how many. Counsel to confirm the wording.
 
-**What people volunteer.** Someone may type "I'm a disabled veteran" in the first box. A deterministic screen (`redactForModel` and new free-text rules for S3 wording) runs before anything is stored or sent. The S3 words are dropped, and the reply says: "I left out one personal detail. Employers sometimes ask for it, and you can answer privately later." The screen cannot catch every wording: T-864 allows it to miss 2% of its labelled set, and those words would reach the model. T-863 records that as an accepted risk, and the box's hint asks only for the work, the place and the pay.
+**What people volunteer.** Someone may type "I'm a disabled veteran" in the first box. A deterministic screen (`redactForModel` and new free-text rules for S3 wording) runs before anything is stored or sent. The S3 words are dropped, and the reply says: "I left out one personal detail. Employers sometimes ask for it, and you can answer privately later." When the screen finds such wording but cannot cut it out cleanly, the message gets no model call and is read by rules only. The screen cannot catch every wording: T-864 allows it to miss 2% of its labelled set, and those words would reach the model. T-863 records that as an accepted risk, and the box's hint asks only for the work, the place and the pay.
 
 ## 3. How a message becomes facts
 
@@ -57,15 +57,37 @@ The page says plainly that it is software. California law bans misleading people
 
 cole's line was "I've matched you to X jobs, but could optimize to Y if you answered these 2 questions". The numbers must be true, so they are defined like this over the open roles in `job_search`:
 
-- **Fits:** the role passes every fact we have, and states no requirement on a fact we do not have.
-- **Depends:** the role passes every fact we have, and states at least one requirement we cannot judge yet.
-- A role that states nothing about a fact counts as fitting, and its card says "pay not given" or "level not given".
+- **Fits:** the role passes every fact we have, and depends on no fact we do not have.
+- **Depends:** the role passes every fact we have, and depends on at least one fact we do not have.
 
-The reply is "**412 jobs fit that.** Another 236 depend on two answers." After the answers it reports what happened, up or down: "598 fit you now." It never says that an answer "unlocks" jobs, because an answer can also rule them out.
+Nearly every role has a level and a work type, so having one is not enough to depend on it. This table is the whole rule. T-864 holds it as code, and both the count and its brute-force test follow it.
 
-**Which questions.** For each askable fact, count the *depends* roles it would help settle. Take the pair that settles the most together; ties go to the less personal fact. Ask none that would settle fewer than 5 roles or 2% of the total. When nothing useful is left, offer one widening instead, with its real number: "Hybrid jobs in Austin would add 80."
+| Fact | While we do not know it, a role depends on it when | Once we know it, a role passes when | What an answer rules out |
+|---|---|---|---|
+| Level | it states a level other than mid or senior (junior, staff and above, any management level) | its level is the person's or one step either side on the same ladder; management counts only if the person said management | every other stated level, mid and senior roles included |
+| Lowest pay | never | the top of its stated yearly range is at or above the figure | roles whose whole range is below it |
+| Work type | it states contract, temporary or internship | its type is one the person chose | the types not chosen, permanent included |
+| Sponsorship | it states that it does not sponsor | the person needs none, or it does not say that it does not sponsor | if they need it, roles that state they do not sponsor |
+| US person | it states that it requires one | the person says yes, or it does not require it | if they say no, roles that require it |
+| Clearance | it states that it requires one | the person holds one, or it does not require it | if they hold none, roles that require it |
 
-**Few or none.** Under 20 matches, show them all and offer the widening that adds most. At zero, say so, offer the nearest titles, and offer an alert once there is an account (T-963). Counts above 10,000 read "10,000+" (T-961 D8).
+- A role that states nothing about a fact never depends on it and always passes it. Its card says "pay not given" or "level not given". Pay in another currency counts as not given.
+- An intern role depends on work type, not on level. The two ladders are junior, mid, senior, staff, principal, distinguished; and manager upwards.
+- A role can depend on two facts. It fits when both are answered and it passes both.
+- A skipped question leaves the fact unknown.
+- Titles and place are always known before the first count, so nothing depends on them.
+
+The reply is "**412 jobs fit that.** Another 236 depend on two answers." After the answers it reports what happened, up or down: "598 fit you now."
+
+The mock-up's numbers are possible under the table. For "Backend engineer, remote, $150k or more", 412 roles are mid, senior or give no level, and do not refuse sponsorship. Of the 236, 171 depend only on level and 65 only on sponsorship. "Senior" lets in the 121 staff roles and rules out the 50 junior, principal and management ones: 412 + 121 = 533. "No visa needed" lets in all 65: 598. "I need a visa" lets in none: 533. "Staff" would rule out the mid roles among the 412, and the reply would say so.
+
+The reply never says that an answer "unlocks" jobs, because an answer can also rule them out.
+
+**Which questions.** For each askable fact, count the *depends* roles it would help settle. Take the pair that settles the most together; ties go to the less personal fact, in the order of the table. Ask none that would settle fewer than 5 roles or 2% of the total (fits plus depends). Nothing depends on lowest pay, so it is asked for another reason: when a question is still free, more than 200 roles fit and at least half of them state pay. The question then says that it makes the list shorter. When nothing useful is left, offer one widening instead, with its real number: "Hybrid jobs in Austin would add 80."
+
+**Few or none.** Under 20 matches, show them all and offer the widening that adds most. At zero, say so, offer the nearest titles, and offer an alert once there is an account (T-963).
+
+**Very many.** Every count stops at 10,000 and then reads "10,000+" (`LIMIT 10001`, T-961 D8). That holds for the two numbers, for each fact and for each pair. The picker treats a stopped count as 10,000, so two stopped counts are a tie and the order of the table decides; the 2% rule uses the stopped total. When the number was stopped both before and after an answer, the reply says "still more than 10,000" and claims no change. A widening is not offered when the count is stopped.
 
 **Speed.** The count returns within 500 ms at the 95th percentile with 500,000 open roles.
 
@@ -76,10 +98,22 @@ This is the first time that a person we do not know can store something and caus
 - **A guest is not a user.** `guest_starts` is a separate table with its own database role. Nothing in `users` exists until sign-up. No other process can read it except the claim step.
 - **Contents.** The confirmed facts, sealed, and at most one resume file and its summary. Raw messages are read and dropped, never stored or logged.
 - **Lifetime.** Deleted 24 hours after the last action, on "Clear everything", or when claimed. The guest's key lives only in the shared key store (T-709) with a 24 hour expiry, never in the database, in any wrapped form. So a database backup, which can go back 35 days, holds only sealed text without its key. The key store takes no snapshots of these keys; if it loses one, the guest starts over. A restored database drops every guest row and file before it serves traffic, as a step of `docs/runbooks/restore.md`.
-- **The cookie** is random, `HttpOnly`, `Secure`, `SameSite=Lax` and holds no data. It is set when the first message is sent, not on arrival.
+- **The cookie** is a `__Host-` cookie: random, `HttpOnly`, `Secure`, `SameSite=Lax`, no data in it. It is set when the first message is sent, not on arrival. The server never accepts an id that it did not issue, and it issues a new id when the first fact is stored, whatever cookie came with the request. Otherwise someone who planted a cookie would know its value and could read what the next person types.
 - **Consent** (D-31). The line under the box names the provider and says that sending lets it read the message; the resume button has its own line. The version shown is recorded with the guest. After sign-up the full AI question (T-924) is asked once, because it covers more. The phone app keeps its explicit question first.
-- **Limits.** Per guest: 20 messages, 12 model calls, one resume read, 60 counts and 25 different jobs shown. A count is any request that recounts, whether it came from a message, a tapped answer, the panel or the form. Per signed client address (T-802) and hour: 30 new guests with model calls, 600 counts and 250 different jobs shown. For everyone together: a daily guest budget in dollars, separate from the users' budget. Past a message or model limit the page works by rules only. Past the job limit it shows counts and no more sample jobs. Past the count limit it keeps the last count and offers sign-up. It says so each time. Many people can share one address (a campus, a career fair, a phone network), so nobody is refused: the next visitor from a full address still gets answers, by rules only. The numbers are configuration; T-863 sets the first ones and T-874 tests them. The guest budget fails closed.
+- **Limits.** There are two kinds, and they end differently. The numbers are configuration; T-863 sets the first ones and T-874 tests them.
+
+  | Kind | Per guest | Per signed client address (T-802) and hour | For everyone | Past it |
+  |---|---|---|---|---|
+  | Model | 20 messages, 12 model calls, one resume read | 30 new guests with model calls | a daily guest budget in dollars, separate from the users' budget | the page goes on by rules only, and says so |
+  | Counts | 60 | 600 | | no new count: a plain refusal, the last count stays on the page, sign-up is offered |
+  | Jobs shown | 25 different jobs | 250 different jobs | | no new sample jobs: a plain refusal, counts go on, sign-up is offered |
+
+  A count is any request that recounts, whether it came from a message, a tapped answer, the panel or the form. Rules-only mode does not lift the count and job limits, because counting needs no model.
+- **No cookie, no way round.** A request without a cookie that the server issued is a new guest, and everything it gets is charged to its address as well. So a caller that drops its cookie each time meets the address limits. A request with no valid signed address gets no count and no jobs.
+- **Shared addresses.** Many people can share one address (a campus, a career fair, a phone network). The address numbers are ten or more times one guest's for that reason. Past the model limit, the next visitor there still gets answers, by rules only. Past the count limit, they get the refusal and sign-up until the hour is over. T-872 shows how often that happens, so the numbers can be raised.
+- **When the counters cannot be read,** the guest budget, the count limit and the job limit all fail closed.
 - **No CAPTCHA.** It would load a third party's script, which the page's security policy bans, and add a barrier.
+- **Who runs the count.** The guest role reads only `guest_starts`, so it cannot count. The API opens the facts as the guest role, then counts as a separate read-only role, `autopilot_start_count`, that can select from `job_search` and T-964's public projection and nothing else: no user table and no guest table. T-865 creates it.
 - **What a signed-out person sees** (D-32). Counts, and at most five jobs per search, as facts only, from the public projection of T-964. No paging and no descriptions. This narrows T-964's "no signed-out search", which was there to stop copying of the job database.
 
 **Cost** [Estimate, from prices in `packages/llm-gateway/src/models.ts` and assumed token counts]. A message that needs the model costs about half a cent (1,500 tokens in, 200 out). A resume summary costs about 1.5 cents (4,000 in, 600 out). A visitor who goes all the way costs 3 to 4 cents before they have an account. A $25 daily guest budget covers about 700 of them. The full resume read runs once, after sign-up.
@@ -114,7 +148,7 @@ One server-side check, `canStart`, sits between step 4 of section 7 and the pipe
 | T-857 (front door) | T-867 owns `/` for signed-out visitors. T-857 keeps every other public page and the shared `(public)` layout, footer and claims file. Whichever is built first creates the layout |
 | T-853 (onboarding) | Still built, for people who sign up another way and for the phone. T-870 reuses its server-ticked steps and its cards, so a step has one implementation |
 | T-852 (job card) | The sample jobs use its view model in a signed-out variant |
-| T-961 (search) | T-865 needs its parts 2 and 3, and adds two columns to the search row: needs a US person, needs a clearance |
+| T-961 (search) | T-865 needs its parts 2 and 3, and adds three columns to the search row: work type, needs a US person, needs a clearance |
 | T-964 (public pages) | T-865 reads its projection rules; sample jobs link to its pages once they exist |
 | T-925 (phone onboarding) | Unchanged: it builds the whole first run on the phone, step by step, and is what the store listing and phone launch gate (T-942, T-943) wait for. T-873 comes after it and puts the conversation in front, on T-925's screens. The phone launch does not wait for T-873 |
 | T-834 (full database) | The page opens to the public only when there are jobs to count (section 10) |
