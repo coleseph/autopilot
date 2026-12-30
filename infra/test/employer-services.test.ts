@@ -186,6 +186,7 @@ describe('T-965 part 5: employer services', { timeout: 120_000 }, () => {
       reviewerFunction: 'f',
       dbAuditLogGroup: 'g',
       notifyKeyArn: 'k',
+      tokenSigning: { signingAlias: 'alias/k', otherPublishedAliases: [] },
       kv: {
         endpoint: 'autopilot-dev-kv-abc123.serverless.use1.cache.amazonaws.com:6379',
         cacheName: 'autopilot-dev-kv',

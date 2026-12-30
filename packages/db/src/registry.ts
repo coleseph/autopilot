@@ -3,6 +3,7 @@
  * no network I/O inside that transaction. Boards are global rows; user-added companies record
  * `added_by_user_id` for the per-user quota.
  */
+import { notifyCrawlDue } from './crawl-lanes.js';
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 import {
@@ -82,7 +83,37 @@ export async function upsertBoards(
     )}::jsonb) AS t(company_id uuid, ats text, slug text, url text, via text)
     ON CONFLICT (ats, slug) DO NOTHING`);
   const created = inserted.rowCount ?? 0;
+  // A new board is due at once: wake the crawl's lane loops instead of waiting for their poll.
+  if (created > 0) await notifyCrawlDue(tx);
   return { created, existing: inputs.length - created };
+}
+
+/**
+ * Board rows for source feeds (T-951): a reader of an aggregator has no company, so the row has
+ * none. Existing (ats, slug) pairs are left untouched, so calling this every tick adds nothing.
+ */
+export async function ensureFeedBoards(
+  tx: Tx,
+  feeds: readonly { readonly ats: string; readonly slug: string }[],
+  off: readonly string[] = [],
+): Promise<number> {
+  // A reader whose flag is off keeps its row but is retired, so it is neither claimed nor counted
+  // in the lane backlog; turning the flag back on revives it.
+  if (off.length > 0)
+    await tx.execute(sql`
+      UPDATE company_boards SET retired_at = now()
+      WHERE discovered_via = 'feed' AND retired_at IS NULL AND ats IN (SELECT jsonb_array_elements_text(${JSON.stringify(off)}::jsonb))`);
+  if (feeds.length === 0) return 0;
+  await tx.execute(sql`
+    UPDATE company_boards SET retired_at = NULL
+    WHERE discovered_via = 'feed' AND retired_at IS NOT NULL
+      AND ats IN (SELECT jsonb_array_elements_text(${JSON.stringify(feeds.map((f) => f.ats))}::jsonb))`);
+  const r = await tx.execute(sql`
+    INSERT INTO company_boards (ats, slug, health, discovered_via)
+    SELECT t.ats, t.slug, 'unknown', 'feed'
+    FROM jsonb_to_recordset(${JSON.stringify(feeds)}::jsonb) AS t(ats text, slug text)
+    ON CONFLICT (ats, slug) DO NOTHING`);
+  return r.rowCount ?? 0;
 }
 
 /** Companies a user added (their quota counts these). */
@@ -171,6 +202,7 @@ export async function claimBoardsForHealthProbe(
     WHERE id IN (
       SELECT id FROM company_boards
       WHERE retired_at IS NULL AND due_at IS NULL
+        AND discovered_via IS DISTINCT FROM 'feed'
         AND (lease_until IS NULL OR lease_until <= now())
         AND (paused_until IS NULL OR paused_until <= now())
         AND (last_checked_at IS NULL OR last_checked_at <= now() - make_interval(secs =>

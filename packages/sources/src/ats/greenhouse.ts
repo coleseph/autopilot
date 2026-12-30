@@ -24,6 +24,8 @@ import {
   jsonBody,
   parseDate,
   publicApiTerms,
+  readEntries,
+  rejectedPart,
   remoteFromText,
   validators,
 } from './common.js';
@@ -49,7 +51,7 @@ const ListJob = z.looseObject({
   first_published: z.string().nullish(),
   content: z.string().nullish(),
 });
-const ListBody = z.looseObject({ jobs: z.array(ListJob) });
+const ListBody = z.looseObject({ jobs: z.array(z.unknown()) });
 
 const Option = z.looseObject({ label: z.string(), value: z.union([z.string(), z.number()]) });
 const FormFieldRaw = z.looseObject({
@@ -227,10 +229,11 @@ export const greenhouseConnector: SourceConnector = {
       signal,
     );
     if (res.notModified) return { notModified: true, postings: [] };
-    const body = ListBody.parse(res.json);
+    const { read, rejected } = readEntries(ListBody.parse(res.json).jobs, ListJob, 'id');
     return {
       notModified: false,
-      postings: body.jobs.map((job) => ({
+      ...rejectedPart(rejected),
+      postings: read.map((job) => ({
         externalId: job.id,
         url: job.absolute_url,
         payload: { slug, job } satisfies Payload,
@@ -266,6 +269,11 @@ export const greenhouseConnector: SourceConnector = {
       descriptionText: job.content ? htmlToText(job.content) : undefined,
       postedAt: posted,
     });
+  },
+
+  postingUrl(posting) {
+    const { slug, job } = payload(posting);
+    return `https://boards.greenhouse.io/${assertSlug(slug)}/jobs/${encodeURIComponent(job.id)}`;
   },
 
   formSchema(posting) {

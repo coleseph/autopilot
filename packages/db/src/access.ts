@@ -3,7 +3,12 @@
  * only; there is no raw pool or query method outside this package.
  */
 import { createDatabase, createPool, type PoolOptions } from './client.js';
-import { listenOutboxOn, type ListenOptions, type OutboxListener } from './outbox-listen.js';
+import {
+  CRAWL_CHANNEL,
+  listenOutboxOn,
+  type ListenOptions,
+  type OutboxListener,
+} from './outbox-listen.js';
 import {
   withSystemTx,
   withSystemTxIfAny,
@@ -22,6 +27,7 @@ import {
   type EmployerSignInInput,
 } from './tx.js';
 import type { OrgRole } from '@autopilot/contracts';
+import { importTitleCatalog, type ImportResult } from './seed/titles/import.js';
 
 export interface DataAccess {
   withUserTx<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T>;
@@ -39,6 +45,8 @@ export interface DataAccess {
    * are enqueued. Optional: a facade without it (tests, fakes) is polled only.
    */
   listenOutbox?(options: ListenOptions): Promise<OutboxListener>;
+  /** Holds one connection on `LISTEN crawl_due` (T-950 §D2): a lane loop wakes when a board may be due. */
+  listenCrawlDue?(options: Omit<ListenOptions, 'channel'>): Promise<OutboxListener>;
   close(): Promise<void>;
 }
 
@@ -59,6 +67,8 @@ export function createOpsDataAccess(options: PoolOptions): OpsDataAccess {
 
 /** What a composition root holds: the facade plus a liveness probe for /readyz (T-701). */
 export interface DataAccessHandle extends DataAccess {
+  /** Loads the curated job title list (T-989); the tables are global and hold no user data. */
+  loadTitleCatalog(): Promise<ImportResult>;
   /** `select 1` on a pooled connection; rejects when the database is unreachable. */
   ping(): Promise<void>;
 }
@@ -90,10 +100,12 @@ export function createDataAccess(options: DataAccessOptions): DataAccessHandle {
       withSystemTxIfAny(db, request, fn, count, systemRole),
     withGlobalReadTx: (fn) => withGlobalReadTx(db, fn, userRole),
     listenOutbox: (options) => listenOutboxOn(pool, options),
+    listenCrawlDue: (options) => listenOutboxOn(pool, { ...options, channel: CRAWL_CHANNEL }),
     close: () => pool.end(),
     ping: async () => {
       await pool.query('select 1');
     },
+    loadTitleCatalog: () => importTitleCatalog(pool),
   };
 }
 

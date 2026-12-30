@@ -5,7 +5,16 @@
 import { createFakeApi } from '@autopilot/app-client/testing';
 import { describe, expect, it } from 'vitest';
 import { decideInsight, loadInsights } from './insights-api.js';
-import { acceptMatch, loadFeed, loadProfiles, reportJob, skipMatch } from './jobs-api.js';
+import {
+  acceptMatch,
+  loadFeed,
+  loadProfiles,
+  loadShelf,
+  reportJob,
+  saveMatch,
+  skipMatch,
+  unskipMatch,
+} from './jobs-api.js';
 
 const ID = '018f0000-0000-7000-8000-0000000000a1';
 
@@ -42,6 +51,18 @@ describe('web shims for the moved sections', () => {
       `POST /v1/queue/${ID}/accept`,
       `POST /v1/queue/${ID}/skip`,
       `POST /v1/jobs/${ID}/report`,
+    ]);
+  });
+
+  it('T-852: the saved and skipped lists, keeping and bringing back', async () => {
+    const { api, deps: d } = deps();
+    expect(await loadShelf(d, ID, 'skipped')).toEqual({ ok: true, value: [] });
+    expect((await saveMatch(d, ID, true)).ok).toBe(true);
+    expect((await unskipMatch(d, ID)).ok).toBe(true);
+    expect(api.seen).toEqual([
+      `GET /v1/profiles/${ID}/queue/shelf`,
+      `POST /v1/queue/${ID}/save`,
+      `POST /v1/queue/${ID}/unskip`,
     ]);
   });
 });

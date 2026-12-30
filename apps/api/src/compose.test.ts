@@ -2,7 +2,9 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { FakeTokenKms } from '../test/fake-token-kms';
+import { signJwt, verifyJwt } from './auth/jwt';
 import { composeApi, CompositionError } from './compose';
 import { loadBootConfig, type BootConfig } from './config';
 
@@ -25,28 +27,83 @@ describe('composeApi guards (T-701)', () => {
     expect(() => composeApi({ ...LOCAL, ENV: env })).toThrow(CompositionError);
   });
 
-  it('refuses prod token signing until the KMS signer exists', () => {
-    const prod: BootConfig = {
-      ...LOCAL,
+  const versioned = `1:${Buffer.alloc(32, 7).toString('base64')}`;
+  const TOKEN_KEY = 'alias/autopilot/prod/token-signing-1';
+  /** Everything a prod task gets, through the real boot validation. */
+  const prodConfig = (): BootConfig =>
+    loadBootConfig({
       ENV: 'prod',
-      AUTH_PROVIDER: 'workos',
-      KMS_DATA_KEY_ID: 'alias/autopilot/prod/data',
+      AUTOPILOT_ENV: 'prod',
+      DATABASE_URL: 'postgres://autopilot@127.0.0.1:1/none',
+      API_ORIGIN: 'https://api.example.test',
+      WEB_ORIGIN: 'https://app.example.test',
       AWS_REGION: 'us-east-1',
+      AUTH_PROVIDER: 'workos',
       WORKOS_API_KEY: 'workos-key-0123456789',
       WORKOS_CLIENT_ID: 'client_0123456789',
       WORKOS_COOKIE_PASSWORD: k('cookie'),
-      AUTH_SIGNING_KMS_KEY_ID: 'alias/autopilot/prod/token',
-    };
-    expect(() => composeApi(prod)).toThrow(/KMS token signer/);
+      AUTH_GRANT_KEY: k('grant'),
+      AUTH_CSRF_KEY: k('csrf'),
+      AUTH_CONTEXT_KEY: k('context'),
+      AUTH_REFRESH_PEPPER: k('pepper'),
+      AUTH_COUNTER_KEY: k('counter'),
+      KMS_DATA_KEY_ID: 'alias/autopilot/prod/data',
+      S3_QUARANTINE_BUCKET: 'autopilot-prod-quarantine',
+      S3_DOCUMENTS_BUCKET: 'autopilot-prod-documents',
+      CONTACT_KEYS: versioned,
+      NOTIFY_KEYS: versioned,
+      EMAIL_FINGERPRINT_KEYS: versioned,
+      CLIENT_ASSERTION_KEYS: versioned,
+      KV_URL: 'rediss://127.0.0.1:1',
+      KV_KEY_SECRET: k('kv'),
+      KV_USER: 'autopilot-prod-api',
+      KV_CACHE_NAME: 'autopilot-prod-kv',
+      MOBILE_REDIRECT_URIS: 'none',
+      AUTH_SIGNING_KMS_KEY_ID: TOKEN_KEY,
+    });
+
+  it('composes with production settings and signs with KMS, no stand-in used (T-890 AC 1)', async () => {
+    const composed = composeApi(prodConfig(), { tokenKms: new FakeTokenKms(TOKEN_KEY) });
+    expect(composed.fallbacks).toEqual([]);
+    const { signer, verifierKeys } = composed.deps.auth;
+    await vi.waitFor(() => {
+      expect(verifierKeys.publicKeys.size).toBe(1);
+    });
+    const iat = Math.floor(Date.now() / 1000);
+    const token = await signJwt(signer, { aud: 'a', iss: 'i', iat, exp: iat + 60 });
+    const opts = { audience: 'a', issuer: 'i', nowSeconds: iat };
+    expect(verifyJwt(token, verifierKeys, opts)).toMatchObject({ aud: 'a' });
+    await composed.close();
+  });
+
+  it('fails the boot, naming no key, when KMS refuses the signing key (T-890 AC 4)', async () => {
+    const composed = composeApi(
+      { ...LOCAL, AUTH_SIGNING_KMS_KEY_ID: 'alias/gone', AWS_REGION: 'us-east-1' },
+      { tokenKms: new FakeTokenKms(TOKEN_KEY) },
+    );
+    await expect(composed.ready).rejects.toThrow(
+      new CompositionError('the token signing key could not be used'),
+    );
+    await composed.close();
+  });
+
+  it('refuses prod without a KMS signing key, or without the shared store, past validation (T-890 AC 1)', () => {
+    const noKey = { ...prodConfig(), AUTH_SIGNING_KMS_KEY_ID: undefined };
+    expect(() => composeApi(noKey)).toThrow(/signs tokens with a KMS key only/);
+    const pem = '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----';
+    expect(() => composeApi({ ...noKey, AUTH_SIGNING_KEY_PEM: pem })).toThrow(/KMS key only/);
+    const noKv = { ...prodConfig(), KV_URL: undefined };
+    const tokenKms = new FakeTokenKms(TOKEN_KEY);
+    expect(() => composeApi(noKv, { tokenKms })).toThrow(/per-process KV store/);
   });
 
   it('builds the full dev/test graph with every fallback named', () => {
     const composed = composeApi(LOCAL);
     expect(composed.fallbacks).toEqual([
       'local-kms',
+      'ephemeral-signing-key',
       'memory-kv',
       'fake-auth',
-      'ephemeral-signing-key',
       'ephemeral-email-fingerprint-key',
       'memory-object-store',
       'ephemeral-contact-key',

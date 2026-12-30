@@ -5,6 +5,7 @@
  * outbox and the DBOS system tables never hold S2/S3 values.
  */
 import { z } from 'zod';
+import { AtsKindSchema } from './sources.js';
 
 export const APPLICATION_STATES = [
   'discovered',
@@ -177,6 +178,11 @@ export const TRANSITION_REASONS = [
   'scam_flag',
   /** T-956: today's sending limit is reached (`defer_send`). */
   'daily_limit',
+  /**
+   * T-959 AC 3: the health monitor closed automatic sending on this hiring system, so a queued send
+   * went back to one click. Placement counts it under the T-956 `rollout` category, not a legal one.
+   */
+  'send_route_closed',
 ] as const;
 /** Reasons a user may give when skipping from review (T-708). */
 export const SKIP_REASONS = [
@@ -456,6 +462,23 @@ export const OUTBOX_PAYLOADS = {
    */
   'send_approval.withdrawn': z
     .object({ userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  /**
+   * T-959 D9: automatic sending on this hiring system was closed. Queued by the close definer, one
+   * row per user with a queued automatic send there. The worker moves those applications to one
+   * click through `transition()` and queues the notice. Ids and enums only.
+   */
+  'send_route.closed': z
+    .object({ userId: UUID, ats: AtsKindSchema, trace: TraceCarrierPayloadSchema.optional() })
+    .strict(),
+  /** T-959 D9: the notice for `send_route.closed`. A count only, never a job or company. */
+  'notify.send_route_paused': z
+    .object({
+      userId: UUID,
+      ats: AtsKindSchema,
+      count: z.int().min(1).max(10_000),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
     .strict(),
   /** A Gmail push or poll found new history for one connected mailbox (T-504). Ids only. */
   'gmail.sync': z

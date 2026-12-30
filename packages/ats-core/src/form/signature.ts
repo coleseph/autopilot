@@ -6,6 +6,7 @@
  * that name instead of the label, so the API schema and the hosted page always agree on them.
  * Pure and synchronous: it runs in the extension content script as well as on the server.
  */
+import { sha256Hex } from '@autopilot/core';
 import type { FieldFamily, FormHost } from './schema.js';
 
 export const SIGNATURE_VERSION = 'v1';
@@ -65,4 +66,60 @@ export function fieldSignature(input: SignatureInput): string {
     key,
     optionsDigest(input.family, input.options),
   ].join(':');
+}
+
+export const QUESTION_KEY_VERSION = 'q1';
+/** Normalized labels up to this length are kept whole in the key; longer ones are digested. */
+const QUESTION_KEY_TEXT = 200;
+
+/** As `normalizeLabel`, but never cut at MAX_KEY: a dropped tail word could change the answer. */
+function normalizeWhole(text: string): string {
+  let s = text
+    .slice(0, 2000)
+    .normalize('NFKD')
+    .toLowerCase()
+    .replaceAll('(required)', ' ')
+    .trimEnd();
+  while (s.endsWith('*')) s = s.slice(0, -1).trimEnd();
+  return s.replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/** The first 16 hex of SHA-256 (64 bits): unlike FNV, no one can craft a long label to meet another. */
+function wideDigest(text: string): string {
+  return sha256Hex(text).slice(0, 16);
+}
+
+/** Vendor-fixed names are short; a longer one keeps its head and a digest, so the key stays bounded. */
+const SYSTEM_NAME_MAX = 80;
+function boundedName(name: string): string {
+  const n = name.toLowerCase();
+  return n.length <= SYSTEM_NAME_MAX ? n : `${n.slice(0, SYSTEM_NAME_MAX - 17)}~${wideDigest(n)}`;
+}
+
+/**
+ * T-956 ask once: the question key, which is the same question on every ATS. It is the signature
+ * without the ATS part, with two differences that keep every answer-changing word (build
+ * condition 2): the label is never truncated (a long label keeps its first words and a digest of
+ * the whole), and the options digest covers every option in full. "Authorized to work in the US"
+ * and "...in Canada" get different keys, and so do two option sets that differ in one option.
+ * A vendor-fixed name stays vendor-specific, so it never matches another vendor's field.
+ */
+export function questionKey(
+  input: Omit<SignatureInput, 'ats'> & { readonly ats?: FormHost },
+): string {
+  const label = normalizeWhole(input.label);
+  const text =
+    label.length <= QUESTION_KEY_TEXT
+      ? label
+      : `${label.slice(0, QUESTION_KEY_TEXT - 18).trimEnd()}~${wideDigest(label)}`;
+  const key =
+    input.systemName !== undefined
+      ? `@${input.ats ?? 'any'}.${boundedName(input.systemName)}`
+      : text;
+  const options =
+    input.family === 'single' || input.family === 'multi'
+      ? [...new Set(input.options.map(normalizeWhole).filter((o) => o !== ''))].sort()
+      : [];
+  const digest = options.length ? `${wideDigest(options.join('|'))}.${options.length}` : '-';
+  return [QUESTION_KEY_VERSION, input.family, key, digest].join(':');
 }

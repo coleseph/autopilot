@@ -9,7 +9,7 @@ import {
 import { createDiscoveryRuntime, seedFromDirectory } from '@autopilot/sources';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { Readable } from 'node:stream';
-import { dbRegistryStore, runHealthPass } from './index.js';
+import { dbRegistryStore, runDirectorySeed, runHealthPass } from './index.js';
 
 import { originIt } from '@autopilot/observability/testing';
 
@@ -83,5 +83,21 @@ describe.skipIf(DATABASE_URL === undefined)('T-304 registry jobs', () => {
       "SELECT retired_at FROM company_boards WHERE slug = 'live-co'",
     );
     expect((live.rows[0] as { retired_at: Date | null }).retired_at).toBeNull();
+  });
+
+  it('T-951 AC 2: the operator import run twice adds nothing the second time and keeps the credit', async () => {
+    const directory = JSON.stringify([
+      { company: 'Import Co', ats: 'greenhouse', slug: 'import-co' },
+      { company: 'Import Two', ats: 'lever', slug: 'import-two' },
+    ]);
+    const first = await runDirectorySeed(data, directory);
+    const second = await runDirectorySeed(data, directory);
+    expect(first).toMatchObject({ created: 2, existing: 0 });
+    expect(second).toMatchObject({ created: 0, existing: 2 });
+    expect(second.attribution).toContain('CC BY 4.0');
+    const rows = await tdb.pool.query<{ n: string }>(
+      "SELECT count(*)::text AS n FROM company_boards WHERE slug IN ('import-co', 'import-two') AND discovered_via = 'directory'",
+    );
+    expect(rows.rows[0]?.n).toBe('2');
   });
 });

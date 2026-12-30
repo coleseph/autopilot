@@ -166,6 +166,21 @@ Tokens are kept only in `chrome.storage.session`, so closing the browser unpairs
 - **Status: PROPOSED 2026-12-25 — proceeding on the recommendation under D-22; cole can change it before T-975 merges.**
 Options: (a) **off by default, anonymous until the candidate accepts, renewed every 60 days** (recommended: a visible job search can cost someone their job); (b) on by default with an opt-out (larger pool at once, and the design that made Triplebyte withdraw its public profiles in 2020). Blocks T-975, T-976 and T-977.
 
+### D-29 — Who can host an event
+- **Status: PROPOSED 2026-12-28 — proceeding on the recommendation under D-22; cole can change it before T-836 merges.**
+Options: (a) **Autopilot staff, verified schools and student organisations, and verified employers** (recommended: 94% of career centres hold fairs in person and run them themselves, so a product only staff can host reaches few students; a school sees attendance totals and only what each student chooses to share); (b) staff only, as in the T-976 design (less to build and to check, but every event needs us). In-person events are in scope under (a). Blocks T-835, T-836 and T-840.
+
+### D-30 — What the website opens with
+- **Status: ACCEPTED 2026-12-30 by cole — a chat that asks "what jobs are you looking for?", shows matches, then offers the profile and automatic applying.** Matching happens before any account. Recorded in ADR-0036; design in doc 21.
+
+### D-31 — How a visitor without an account agrees to AI reading their words
+- **Status: PROPOSED 2026-12-30 — proceeding on the recommendation under D-22; cole can change it before T-863 merges.**
+Options: (a) **a clear line under the box naming the provider, where pressing the button is the agreement, recorded with its version; the full question from T-924 follows once at sign-up** (recommended: no extra step before the first answer; the wording waits for counsel before the page opens); (b) an Allow or Not now question before the first message, as in the phone app (the strictest reading, and the first barrier people meet); (c) rules only, no AI, until there is an account (no question needed, but free wording is understood worse). Blocks T-863 and T-866.
+
+### D-32 — What a visitor without an account can see
+- **Status: PROPOSED 2026-12-30 — proceeding on the recommendation under D-22; cole can change it before T-865 merges.**
+Options: (a) **counts, and up to five sample jobs per search as facts only** (recommended: enough to believe the number, too little to copy the database); (b) counts only; (c) every match, with paging. Narrows T-964's "no signed-out search". Blocks T-865.
+
 ## D. Setup questions for cole (not design, but blocking)
 
 ### D-17 — Local storage

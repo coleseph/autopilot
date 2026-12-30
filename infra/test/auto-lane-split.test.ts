@@ -49,6 +49,41 @@ function split(flat: Map<string, { type: string; properties: unknown }>): {
   return { security, rules: rules.sort(), others };
 }
 
+type Split = ReturnType<typeof split>;
+// CDK keeps one VPC default-security-group restrictor per stack: the platform copy lost the
+// statement for the runner VPC's default group and the lane's copy holds exactly that statement.
+const ROOT = 'Custom::VpcRestrictDefaultSGCustomResourceProvider/Role';
+const LANE =
+  'Autopilot-dev-platform/AutoLane:Custom::VpcRestrictDefaultSGCustomResourceProvider/Role';
+const HANDLER = LANE.replace('/Role', '/Handler');
+interface Restrictor {
+  properties: { Policies: { PolicyDocument: { Statement: unknown[] } }[] };
+}
+const statements = (r: unknown): unknown[] =>
+  (r as Restrictor).properties.Policies.flatMap((p) => p.PolicyDocument.Statement);
+const withoutDescription = (r: string): string => r.replace(/"Description":"[^"]*",/u, '');
+
+/**
+ * What the platform stack would hold if the lane were not a stack of its own: the fixture. It takes out
+ * only what the test below expects the split to add, so any other difference still fails there.
+ */
+function unsplit(now: Split): Split {
+  const { [ROOT]: root, [LANE]: lane, ...security } = now.security;
+  const { [HANDLER]: _handler, ...others } = now.others; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const joined = structuredClone(root) as Restrictor;
+  joined.properties.Policies[0]?.PolicyDocument.Statement.push(...statements(lane));
+  const extra = now.rules.find(
+    (r) =>
+      r.includes('"Description":"Load balancer to target"') &&
+      now.rules.some((o) => o !== r && withoutDescription(o) === withoutDescription(r)),
+  );
+  return {
+    security: { ...security, [ROOT]: joined },
+    rules: now.rules.filter((r) => r !== extra),
+    others,
+  };
+}
+
 const CONTEXT = { ...RUNNER_CONTEXT, ...SERVICES_CONTEXT, ...GMAIL_CONTEXT };
 
 describe('Auto lane nested stack', { timeout: 120_000 }, () => {
@@ -56,27 +91,17 @@ describe('Auto lane nested stack', { timeout: 120_000 }, () => {
     flatten(build(CONTEXT).stacks.dev.platform, ['AutoLane']);
 
   if (process.env.UPDATE_AUTO_LANE_FIXTURE === '1') {
+    // Run by `pnpm merge:prep` when main and a branch both changed the fixture (T-861).
     it('writes the fixture', () => {
       mkdirSync(dirname(FIXTURE), { recursive: true });
-      writeFileSync(FIXTURE, `${JSON.stringify(split(flat()), null, 1)}\n`);
+      writeFileSync(FIXTURE, `${JSON.stringify(unsplit(split(flat())), null, 1)}\n`);
     });
     return;
   }
 
   it('keeps every IAM, firewall, security group and key resource identical by content', () => {
-    const before = JSON.parse(readFileSync(FIXTURE, 'utf8')) as ReturnType<typeof split>;
+    const before = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Split;
     const after = split(flat());
-    // CDK keeps one VPC default-security-group restrictor per stack: the platform copy lost the
-    // statement for the runner VPC's default group and the lane's copy holds exactly that statement.
-    const ROOT = 'Custom::VpcRestrictDefaultSGCustomResourceProvider/Role';
-    const LANE =
-      'Autopilot-dev-platform/AutoLane:Custom::VpcRestrictDefaultSGCustomResourceProvider/Role';
-    const statements = (r: unknown): unknown[] =>
-      (
-        r as {
-          properties: { Policies: { PolicyDocument: { Statement: unknown[] } }[] };
-        }
-      ).properties.Policies.flatMap((p) => p.PolicyDocument.Statement);
     expect([...statements(after.security[ROOT]), ...statements(after.security[LANE])]).toEqual(
       statements(before.security[ROOT]),
     );
@@ -88,14 +113,13 @@ describe('Auto lane nested stack', { timeout: 120_000 }, () => {
     // tcp/8080 (it cannot see the existing one across the nested stack boundary). It is the same
     // direction, peer and port as an existing rule, so it widens nothing.
     expect(before.rules.filter((r) => !after.rules.includes(r))).toEqual([]);
-    const withoutDescription = (r: string): string => r.replace(/"Description":"[^"]*",/u, '');
     const added = after.rules.filter((r) => !before.rules.includes(r));
     expect(added).toHaveLength(1);
     expect(added[0]).toContain('"Description":"Load balancer to target"');
     expect(before.rules.map(withoutDescription)).toContain(withoutDescription(added[0] ?? ''));
     // The only other difference: the lane stack's own copy of the VPC default group restrictor's Lambda.
     expect(diff(before.others, after.others)).toEqual({
-      added: [`Autopilot-dev-platform/AutoLane:${ROOT.replace('/Role', '/Handler')}`],
+      added: [HANDLER],
       removed: [],
       changed: [],
     });

@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '813ba85de5cd53486b1176376d00f7c30a39bca441f891ddde4b9a990177a385';
+export const REGISTER_HASH = 'bd50033ace4fb4d23649e3ef9ad47fdcaea0c98461a64babab857952a3975bd9';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1353,6 +1353,105 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'field_mapping_confirmations',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'intent_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'question_answers',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'question_key',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'family',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'value',
+        cls: 'S2',
+        flags: 'F',
+      },
+      {
+        name: 'company_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'reuse_everywhere',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'application_answers',
     owner: 'user',
     retention: 'until the user deletes it or the account (crypto-shred, D-16)',
@@ -2085,6 +2184,16 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'pay_min',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_max',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'comp_currency',
         cls: 'S0',
         flags: '',
@@ -2226,6 +2335,21 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'repost_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'source_tier',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'content_changed_at',
         cls: 'S0',
         flags: '',
       },
@@ -2781,6 +2905,16 @@ export const REGISTER: readonly RegisterTable[] = [
         name: 'skip_reason',
         cls: 'S1',
         flags: 'F',
+      },
+      {
+        name: 'saved_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'skipped_at',
+        cls: 'S1',
+        flags: '',
       },
       {
         name: 'created_at',
@@ -7393,6 +7527,390 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'employer_jobs',
+    owner: 'system',
+    retention: 'with the organisation; removed with it, by hand',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'title',
+        cls: 'S1',
+        flags: 'U',
+      },
+      {
+        name: 'description',
+        cls: 'S1',
+        flags: 'U',
+      },
+      {
+        name: 'place_ids',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_policy',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_countries',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_min',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_max',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_currency',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_period',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_min_annual',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_max_annual',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closing_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'hold_codes',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'live_form_version_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'revision',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'checked_register_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'checked_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_form_drafts',
+    owner: 'system',
+    retention: 'with the organisation; removed with it, by hand',
+    columns: [
+      {
+        name: 'job_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'draft',
+        cls: 'S1',
+        flags: 'U',
+      },
+      {
+        name: 'updated_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_form_versions',
+    owner: 'system',
+    retention: 'while the job is kept, and while any application points at it',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'job_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'n',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'schema',
+        cls: 'S1',
+        flags: 'U',
+      },
+      {
+        name: 'self_id_block',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'content_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'certifies',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_self_id_tallies',
+    owner: 'system',
+    retention: "with the job; a candidate's deletion takes their answers back out (T-969)",
+    columns: [
+      {
+        name: 'job_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'block_version',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'question',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'answer_code',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'answers',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_self_id_snapshots',
+    owner: 'system',
+    retention: 'with the job',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'job_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'answers_counted',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'cells',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'taken_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'job_roles',
+    owner: 'global',
+    retention: 'kept; a merged role stays and points at its survivor',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'open',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'primary_job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'merged_into',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'split_from',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'job_role_events',
+    owner: 'global',
+    retention: 'kept as long as the role',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'other_role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'other_job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'occurred_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'send_routes',
     owner: 'system',
     retention: 'kept',
@@ -7649,6 +8167,483 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'set_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'send_route_health',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'route',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ran_on',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'window_start',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'window_end',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'n_auto',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirmed_auto',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'n_hand',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'confirmed_hand',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'incident',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'decision',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'upper_bound',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_auto_p25',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_auto_p50',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_auto_p75',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_hand_p25',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_hand_p50',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'fit_hand_p75',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'recorded_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'recorded_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_domain_claims',
+    owner: 'system',
+    retention: 'until the organisation is removed',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'domain',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'method',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'token_hash',
+        cls: 'S2',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'flags',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'evidence',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'fail_count',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'last_checked_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'verified_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_verification_disputes',
+    owner: 'system',
+    retention: 'until the organisation is removed',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'domain',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'holder_org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'claimant_org_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'status',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'resolved_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'resolved_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'company_page_requests',
+    owner: 'user',
+    retention: '30 days after it was checked; with the account',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'company',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'url',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'state',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'decided_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'claimed_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'posting_quarantine',
+    owner: 'global',
+    retention: 'until the posting reads again, leaves the listing, or its board is removed',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'source_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'external_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'field_path',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'first_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'job_search',
+    owner: 'global',
+    retention: 'rebuilt from jobs; deleted when the role closes',
+    columns: [
+      {
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'primary_job_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'doc',
+        cls: 'S0',
+        flags: 'U',
+      },
+      {
+        name: 'title_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'seniority',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_type',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'remote_countries',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_min_annual',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_max_annual',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pay_currency',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'place_ids',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'countries',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'source_tiers',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'source_keys',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'first_listed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'sponsorship',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'ghost_score',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'content_hash',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'refreshed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'indexed_seq',
         cls: 'S0',
         flags: '',
       },

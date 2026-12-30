@@ -246,6 +246,33 @@ describe('Today: answering a needs-you item', () => {
     expect(posts(api)[0]?.body).toEqual({ action: 'answer', text: 'Yes', save: true });
   });
 
+  it('T-956: a plain text question offers "for every employer" with a saved answer', async () => {
+    const api = await mount((a) => {
+      a.answer('GET /v1/needs-you', page([fieldItem(1, { reuseChoice: true })]));
+      a.answer(`POST /v1/needs-you/${id(1)}/resolve`, resolved(1, 'answered_saved', 'none'));
+    });
+    await fireEvent.changeText(await screen.findByLabelText('Your answer, required'), 'A story');
+    await fireEvent.press(screen.getByText('For every employer'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Use this answer' }));
+    await waitFor(() => {
+      expect(posts(api)).toHaveLength(1);
+    });
+    expect(posts(api)[0]?.body).toEqual({
+      action: 'answer',
+      text: 'A story',
+      save: true,
+      reuseEverywhere: true,
+    });
+  });
+
+  it('T-956: the employer choice is not offered without reuseChoice', async () => {
+    await mount((a) => {
+      a.answer('GET /v1/needs-you', page([fieldItem(1)]));
+    });
+    await screen.findByLabelText('Your answer, required');
+    expect(screen.queryByText('For every employer')).toBeNull();
+  });
+
   it('the suggestion opens from its own button and its text prefills the answer', async () => {
     await mount((a) => {
       a.answer(

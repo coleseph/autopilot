@@ -7,15 +7,15 @@ import { GreenhouseJobSchema, greenhouseApiToSchema } from '@autopilot/ats-adapt
 import type { FormSchema } from '@autopilot/ats-core';
 import {
   claimLeasedBoards,
+  ensureFeedBoards,
   ensureJobSources,
-  holdHost,
   LeaseLost,
   loadListingHashes,
   markPostingsSeen,
   reconcileBoardListing,
+  refreshRolesAfterListing,
   recordLeasedBoardCheck,
   recordPostingFormSchema,
-  releaseBoardLease,
   renewBoardLease,
   upsertDiscoveredJobs,
   withBoardLease,
@@ -26,6 +26,8 @@ import {
   type Tx,
 } from '@autopilot/db';
 import {
+  feedAtsOff,
+  feedBoardsIn,
   hostKeyOf,
   laneOf,
   runDiscoveryTick,
@@ -42,10 +44,26 @@ import {
   type UnchangedPosting,
 } from '@autopilot/sources';
 import { createHash, randomUUID } from 'node:crypto';
+import { listingPart, writeQuarantine } from './quarantine.js';
+import { releaseWithDeferral } from './release.js';
 
-import { currentOrigin } from '@autopilot/observability';
+import { currentOrigin, NoActiveSpanError, withSystemTrace } from '@autopilot/observability';
+
+/**
+ * A system query under the work's own trace. A lane's claim, renewal and release run outside any
+ * board's trace (and the scheduled passes run inside one), so with no origin in scope it opens one.
+ */
 function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return data.withSystemTx({ scope: 'discovery', reason, trace: currentOrigin() }, fn);
+  let trace: ReturnType<typeof currentOrigin>;
+  try {
+    trace = currentOrigin();
+  } catch (err) {
+    if (!(err instanceof NoActiveSpanError)) throw err;
+    return withSystemTrace('crawl_lane', (own) =>
+      data.withSystemTx({ scope: 'discovery', reason, trace: own }, fn),
+    );
+  }
+  return data.withSystemTx({ scope: 'discovery', reason, trace }, fn);
 }
 
 /** How long a claimed board's lease lasts unless renewed (one lane, the existing tick). */
@@ -117,9 +135,16 @@ export function dbBoardStore(
   ): Promise<void> =>
     commitBoard({ data, sourceIds, options, now: now() }, leaseOf(board), board, outcome, write);
   return {
-    claimDue: async (limit) => {
+    claimDue: async (limit, filter) => {
       const claimed = await sys(data, 'claim due boards', (tx) =>
-        claimLeasedBoards(tx, { worker, limit, leaseSeconds, lane: options.lane, now: now() }),
+        claimLeasedBoards(tx, {
+          worker,
+          limit,
+          leaseSeconds,
+          lane: options.lane,
+          now: now(),
+          skipHosts: filter?.skipHosts,
+        }),
       );
       return claimed.map(({ lease, ...board }) => {
         leases.set(board, lease);
@@ -206,31 +231,6 @@ function announcePause(
   ) {
     options.onPauseEvent?.({ kind: 'resumed', lane });
   }
-}
-
-/**
- * Gives a board's lease back. When the shared budget said when the host is open again, the board
- * comes due then and no lane claims the host's other boards before that (T-950 §D4).
- */
-async function releaseWithDeferral(
-  tx: Parameters<typeof releaseBoardLease>[0],
-  lease: BoardLease,
-  at: { host: string; worker: string; now: Date | null },
-  deferral: { readonly retryAtMs: number; readonly reason: 'paused' | 'hourly_cap' } | undefined,
-): Promise<void> {
-  if (deferral === undefined) {
-    await releaseBoardLease(tx, lease);
-    return;
-  }
-  const until = new Date(deferral.retryAtMs);
-  await releaseBoardLease(tx, lease, until);
-  await holdHost(tx, {
-    hostKey: at.host,
-    until,
-    reason: deferral.reason === 'paused' ? 'budget_paused' : 'hourly_cap',
-    setBy: at.worker,
-    now: at.now,
-  });
 }
 
 /**
@@ -392,12 +392,21 @@ export async function writeListing(
   for (const [key, seen] of seenBySource) {
     await markPostingsSeen(tx, { sourceId: sourceId(key), seen });
   }
+  await writeQuarantine(tx, { boardId, sourceId, write });
   // Closed detection (T-706): a job is closed only after two complete listings without it, six
   // hours apart, and a mass close (over max(5, half the board)) is held until a later listing confirms it. An empty list is
   // treated as an outage, not as "every job closed". Failed, blocked and not-modified listings
   // never reach this sink at all, and a listing cut short at a page cap closes nothing.
-  if (write.complete && jobs.length + unchanged.length > 0)
-    await reconcileBoardListing(tx, boardId);
+  const closed =
+    write.complete && jobs.length + unchanged.length + (write.quarantined?.length ?? 0) > 0
+      ? (await reconcileBoardListing(tx, boardId)).closedJobIds
+      : [];
+  // T-961 D4: in the same transaction, so a closed job leaves search within this crawl cycle.
+  await refreshRolesAfterListing(tx, {
+    boardId,
+    closedJobIds: closed,
+    traceId: currentOrigin().traceId,
+  });
 }
 
 /** The unfenced sink, for a store without leases. The crawl commits through `dbBoardStore`. */
@@ -408,21 +417,18 @@ export function dbJobSink(data: DataAccess, sourceIds: ReadonlyMap<string, strin
         writeListing(tx, board.id, sourceIds, {
           jobs,
           unchanged,
-          complete: listing?.complete ?? true,
+          ...listingPart(listing),
         }),
       ),
   };
 }
 
-/** Registers the connectors' sources, then runs one tick. */
-export async function runDiscovery(
+/** Registers the connectors' sources and returns their ids by key. */
+export function ensureSources(
   data: DataAccess,
   registry: ConnectorRegistry,
-  runtime: DiscoveryRuntime,
-  limit = 50,
-  options: BoardStoreOptions = {},
-): Promise<TickSummary> {
-  const sourceIds = await sys(data, 'register sources', (tx) =>
+): Promise<Map<string, string>> {
+  return sys(data, 'register sources', (tx) =>
     ensureJobSources(
       tx,
       registry
@@ -430,6 +436,28 @@ export async function runDiscovery(
         .map((s) => ({ key: s.key, name: s.name, terms: s.terms, licenceNote: s.licenceNote })),
     ),
   );
+}
+
+/** T-951: each aggregator reader that is on runs from one board row of its own. */
+export async function ensureFeedBoardRows(
+  data: DataAccess,
+  registry: ConnectorRegistry,
+): Promise<void> {
+  await sys(data, 'register feed boards', (tx) =>
+    ensureFeedBoards(tx, feedBoardsIn(registry), feedAtsOff(registry)),
+  );
+}
+
+/** Registers the connectors' sources and the feed boards of the aggregator readers, then runs one tick. */
+export async function runDiscovery(
+  data: DataAccess,
+  registry: ConnectorRegistry,
+  runtime: DiscoveryRuntime,
+  limit = 50,
+  options: BoardStoreOptions = {},
+): Promise<TickSummary> {
+  const sourceIds = await ensureSources(data, registry);
+  await ensureFeedBoardRows(data, registry);
   return runDiscoveryTick(
     {
       store: dbBoardStore(data, sourceIds, options),

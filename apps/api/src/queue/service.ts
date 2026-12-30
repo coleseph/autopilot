@@ -22,6 +22,7 @@ import {
   type Entitlements,
   type Limits,
   effectiveThreshold,
+  fitSummary,
   LIMITS_VERSION,
   rankQueue,
 } from '@autopilot/core';
@@ -33,12 +34,16 @@ import {
   loadQueueCandidates,
   loadQueueMatch,
   loadReservationUsage,
+  loadShelf,
   lockUserCaps,
   matchExists,
   reportPosting,
   reserveQueuedApplication,
+  setMatchSaved,
   skipMatch,
+  type PostingFacts,
   type Tx,
+  unskipMatch,
   userKnowsJob,
 } from '@autopilot/db';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
@@ -55,6 +60,18 @@ const CAP_MESSAGE = {
 } as const;
 
 type Clock = () => Date;
+
+/** T-852: the card's facts, from the posting's columns and the stored fit components. */
+function cardFacts(facts: PostingFacts, components: unknown, savedAt: Date | null) {
+  return {
+    ...facts,
+    pay: facts.pay === null ? null : { ...facts.pay },
+    // Postings do not store a work type yet (T-830).
+    workType: null,
+    ...fitSummary(components),
+    savedAt: savedAt?.toISOString() ?? null,
+  };
+}
 
 /** Plan limits (T-508): read from the worker-written entitlements row, never from the request. */
 const planLimits = (e: Entitlements): Limits => ({
@@ -84,19 +101,21 @@ async function listQueue(t: Tx, userId: string, profileId: string, limit: number
   return {
     items: ranked.items.map((i) => {
       const row = byMatch.get(i.matchId);
+      if (row === undefined) throw new AppError('internal', 'Ranked match has no candidate row');
       return {
         matchId: i.matchId,
         jobId: i.jobId,
-        title: row?.title ?? '',
-        company: row?.company ?? null,
+        title: row.title,
+        company: row.company,
+        ...cardFacts(row.facts, row.components, row.savedAt),
         fit: i.fit,
         strength: { score: i.strength.score, factors: { ...i.strength.factors } },
         lane: i.lane ?? 'manual',
-        laneReasons: [...(row?.laneReasons ?? [])],
+        laneReasons: [...row.laneReasons],
         ageDays: i.daysSincePosting,
-        ghostScore: row?.ghostScore ?? null,
-        ghostReasons: [...(row?.ghostReasons ?? [])],
-        knockouts: (row?.knockouts ?? []).flatMap((k) =>
+        ghostScore: row.ghostScore,
+        ghostReasons: [...row.ghostReasons],
+        knockouts: row.knockouts.flatMap((k) =>
           KNOCKOUT_KINDS.includes(k.kind)
             ? [{ kind: k.kind as KnockoutKind, detail: k.detail }]
             : [],
@@ -199,6 +218,30 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
           reason: 'user_request',
         });
       return { created };
+    },
+
+    async shelf(tx, userId, profileId, kind) {
+      const rows = await loadShelf(db(tx), userId, profileId, kind, now());
+      return rows.map((r) => ({
+        matchId: r.matchId,
+        jobId: r.jobId,
+        title: r.title,
+        company: r.company,
+        ...cardFacts(r.facts, r.components, r.savedAt),
+        fit: r.fit,
+        ageDays: r.ageDays,
+        skippedAt: r.skippedAt?.toISOString() ?? null,
+      }));
+    },
+
+    async save(tx, userId, matchId, saved) {
+      if (!(await setMatchSaved(db(tx), userId, matchId, saved)))
+        throw new AppError('not_found', 'Not found');
+    },
+
+    async unskip(tx, userId, matchId) {
+      if (!(await unskipMatch(db(tx), userId, matchId, now())))
+        throw new AppError('conflict', 'This job can no longer be brought back');
     },
 
     async skip(tx, userId, matchId, reason) {

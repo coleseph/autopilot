@@ -15,7 +15,6 @@ import {
   MIN_INTERVAL_S,
   nextInterval,
   postingHash,
-  sweepBucketOf,
   type ListingChange,
 } from './cadence.js';
 import { CrawlChallengeError } from './challenge.js';
@@ -27,13 +26,21 @@ import {
 } from './host-budget.js';
 import {
   discoveryClient,
-  toJobRecord,
   RobotsDisallowed,
   type BoardRef,
   type ConnectorRegistry,
   type JobRecord,
 } from './connector.js';
+import type { ClaimFilter } from './host-turns.js';
 import { laneOf } from './lanes.js';
+import { collectPostings, type UnchangedPosting } from './posting-collect.js';
+import {
+  createLinkProbe,
+  shapeChanged,
+  type LinkProbe,
+  type QuarantinedPosting,
+  type RepairCode,
+} from './posting-repair.js';
 import type { RobotsCache } from './robots.js';
 
 export const BOARD_REFRESH_MS = 60 * 60 * 1000;
@@ -66,6 +73,11 @@ export type BoardOutcome =
       readonly details: number;
       /** This refresh ran the day's detail sweep bucket. */
       readonly swept: boolean;
+      /** T-822: postings set aside because they could not be read; present when there are any. */
+      readonly quarantined?: number;
+      /** T-822: postings stored after a repair, and each repair made by code; present when any. */
+      readonly repaired?: number;
+      readonly repairs?: Partial<Record<RepairCode, number>>;
       readonly next: Cadence;
       /**
        * T-950 §D3: present only when the store commits a refresh itself (`BoardStore.commit`): the
@@ -95,13 +107,13 @@ export type BoardOutcome =
       readonly hostWide: boolean;
     }
   /**
-   * T-714: the shared host budget refused (hourly cap, a long pause, or the store is down). The
-   * board is not recorded: it stays claimed and comes due again after one interval, with its
-   * health and failure count untouched.
+   * T-714: the shared host budget refused (hourly cap, a pause, or the store is down), or the
+   * refresh was abandoned while it waited in the host's line (T-823, `waiting`). The board is not
+   * recorded: it is given back with its health and failure count untouched.
    */
   | {
       readonly status: 'deferred';
-      readonly reason: 'hourly_cap' | 'paused' | 'budget_unavailable';
+      readonly reason: 'hourly_cap' | 'paused' | 'waiting' | 'budget_unavailable';
       /** T-950 §D4: when the host is open again, epoch ms; absent when the budget is down. */
       readonly retryAtMs?: number;
     };
@@ -118,6 +130,11 @@ export interface RefreshWrite {
    * closed on this listing (the read-whole rule).
    */
   readonly complete: boolean;
+  /**
+   * T-822: postings the listing names but that could not be read. Each still counts as present,
+   * so one that was live is not closed. Absent when there are none.
+   */
+  readonly quarantined?: readonly QuarantinedPosting[];
 }
 
 /** Keeps a claimed board's lease alive while it is refreshed (T-950 §D3). */
@@ -129,8 +146,11 @@ export interface BoardGuard {
 }
 
 export interface BoardStore {
-  /** Claims up to `limit` due boards so no other worker refreshes them concurrently. */
-  claimDue(limit: number): Promise<readonly BoardRef[]>;
+  /**
+   * Claims up to `limit` due boards so no other worker refreshes them concurrently. T-823: boards
+   * of the filter's hosts are left alone (a lane's fair turns between hosts).
+   */
+  claimDue(limit: number, filter?: ClaimFilter): Promise<readonly BoardRef[]>;
   record(board: BoardRef, outcome: RecordedOutcome): Promise<void>;
   /**
    * T-714 §4: externalId -> stored listing hash for the board's jobs, in one query. Without it
@@ -148,33 +168,37 @@ export interface BoardStore {
   /**
    * T-950: a deferred board gives its lease back. With `retryAtMs` (the host budget said when the
    * host is open again) the board comes due then and the host is held until then (§D4), so no
-   * lane claims and releases the host's other boards in a loop. Otherwise it is released unchanged.
+   * lane claims and releases the host's other boards in a loop. Reason `waiting` (T-823: the
+   * refresh was abandoned in the host's line) sets the due time and holds nothing. Otherwise the
+   * board is released unchanged.
    */
   release?(
     board: BoardRef,
-    deferral?: { readonly retryAtMs: number; readonly reason: 'hourly_cap' | 'paused' },
+    deferral?: {
+      readonly retryAtMs: number;
+      readonly reason: 'hourly_cap' | 'paused' | 'waiting';
+    },
   ): Promise<void>;
 }
 
-/** A listed posting whose list entry is unchanged: the sink only marks it seen (T-714 §4). */
-export interface UnchangedPosting {
-  readonly sourceKey: string;
-  readonly externalId: string;
-  readonly listingHash: string;
-}
+export type { UnchangedPosting } from './posting-collect.js';
 
 export interface JobSink {
   /**
    * Every record carries termsFlags; the sink stores them on the job row. `unchanged` postings
    * were listed too: the sink marks them seen in the same transaction, without touching content.
    * `listing.complete` is false only for a listing cut short at a page cap (T-950): the sink
-   * stores it but closes nothing.
+   * stores it but closes nothing. `listing.quarantined` postings were listed but could not be read
+   * (T-822): they count as present.
    */
   upsert(
     board: BoardRef,
     jobs: readonly JobRecord[],
     unchanged?: readonly UnchangedPosting[],
-    listing?: { readonly complete: boolean },
+    listing?: {
+      readonly complete: boolean;
+      readonly quarantined?: readonly QuarantinedPosting[];
+    },
   ): Promise<void>;
 }
 
@@ -185,10 +209,20 @@ export interface TickDeps {
   readonly robots: RobotsCache;
   readonly sink: JobSink;
   readonly signal?: AbortSignal;
+  /**
+   * T-823: when this refresh's deadline runs out, on the limiter's clock. A host that only opens
+   * after it is not waited for: the board is deferred to that time instead of failing.
+   */
+  readonly deadlineAtMs?: number | undefined;
   /** T-714: when set, a tick checks the shared budget answers before it claims any board. */
   readonly shared?: Pick<SharedHostLimiter, 'ready'>;
   /** Jitter source for the next due time, [0, 1). Tests pin it. */
   readonly random?: () => number;
+  /**
+   * T-822: says whether an employer's host answers on https, to repair an `http` careers link.
+   * Default: one request per host and refresh through the crawl client. Tests pin it.
+   */
+  readonly linkProbe?: LinkProbe;
 }
 
 export interface TickSummary {
@@ -204,6 +238,9 @@ export interface TickSummary {
   /** True when the shared budget did not answer: nothing was claimed or fetched (fail closed). */
   readonly budgetUnavailable: boolean;
 }
+
+/** The stored error of a board whose listing is mostly unreadable (T-822). */
+export const SHAPE_CHANGED = 'ConnectorError:shape_changed';
 
 /** Error text safe to store: the error's class and code, never a body or URL. */
 function describe(err: unknown): string {
@@ -223,7 +260,12 @@ export async function refreshBoard(deps: TickDeps, board: BoardRef): Promise<Boa
         : deps.signal === undefined
           ? guard.signal
           : AbortSignal.any([deps.signal, guard.signal]);
-    return await refreshListed(deps, board, signal);
+    const { deadlineAtMs, fetcher } = deps;
+    const timed: TickDeps =
+      deadlineAtMs === undefined
+        ? deps
+        : { ...deps, fetcher: (req, sig) => fetcher({ ...req, deadlineAtMs }, sig) };
+    return await refreshListed(timed, board, signal);
   } finally {
     guard?.release();
   }
@@ -236,7 +278,7 @@ async function refreshListed(
 ): Promise<BoardOutcome> {
   const connector = deps.registry.forAts(board.ats);
   if (!connector) return { status: 'unsupported' };
-  const client = discoveryClient(deps.fetcher, connector.mode, deps.robots);
+  const client = discoveryClient(deps.fetcher, connector.mode, deps.robots, deps.deadlineAtMs);
   const cadence = (change: ListingChange): Cadence => {
     const intervalS = nextInterval(board.refreshIntervalS ?? MIN_INTERVAL_S, change, {
       hasDemand: board.hasDemand === true,
@@ -255,9 +297,11 @@ async function refreshListed(
     );
     if (listed.notModified) return { status: 'not_modified', next: cadence('unchanged') };
     const hashed = listed.postings.map((posting) => ({ posting, hash: postingHash(posting) }));
-    const boardHash = listingHash(
-      hashed.map(({ posting, hash }) => ({ externalId: posting.externalId, hash })),
-    );
+    const rejected = listed.rejected ?? [];
+    const boardHash = listingHash([
+      ...hashed.map(({ posting, hash }) => ({ externalId: posting.externalId, hash })),
+      ...rejected.map((r) => ({ externalId: r.externalId ?? '', hash: `rejected:${r.hash}` })),
+    ]);
     const changed = board.listingHash !== boardHash;
     if (!changed && !fullListing) {
       return {
@@ -271,34 +315,33 @@ async function refreshListed(
       connector.fetchDetail !== undefined && deps.store.listingHashes !== undefined
         ? await deps.store.listingHashes(board)
         : new Map();
-    const jobs: JobRecord[] = [];
-    const unchanged: UnchangedPosting[] = [];
-    let details = 0;
-    for (const { posting, hash } of hashed) {
-      if (connector.fetchDetail === undefined) {
-        jobs.push(toJobRecord(connector, posting, board, hash));
-        continue;
-      }
-      const due =
-        known.get(posting.externalId) !== hash ||
-        (sweeping && sweepBucketOf(posting.externalId) === sweepBucket);
-      if (!due) {
-        unchanged.push({
-          sourceKey: connector.source.key,
-          externalId: posting.externalId,
-          listingHash: hash,
-        });
-        continue;
-      }
-      const full = await connector.fetchDetail(posting, client, signal);
-      details += 1;
-      jobs.push(toJobRecord(connector, full, board, hash));
+    const got = await collectPostings(
+      connector,
+      client,
+      board,
+      { hashed, rejected },
+      {
+        known,
+        sweepBucket: sweeping ? sweepBucket : null,
+        probe:
+          deps.linkProbe ??
+          createLinkProbe(discoveryClient(deps.fetcher, 'crawl', deps.robots, deps.deadlineAtMs)),
+        signal,
+      },
+    );
+    // T-822: one bad posting never fails a board, but a listing that is mostly unreadable means
+    // the hiring system changed its shape: fail, store nothing and close nothing.
+    if (shapeChanged(got.bad, hashed.length + rejected.length)) {
+      return { status: 'failed', error: SHAPE_CHANGED };
     }
-    const complete = listed.complete !== false;
-    const write: RefreshWrite = { jobs, unchanged, complete };
+    const { jobs, unchanged, quarantined } = got;
+    // An entry without a readable id may be any job of the board: the listing closes nothing.
+    const complete = listed.complete !== false && rejected.every((r) => r.externalId !== undefined);
+    const aside = quarantined.length === 0 ? {} : { quarantined };
+    const write: RefreshWrite = { jobs, unchanged, complete, ...aside };
     if (deps.store.commit === undefined) {
-      if (complete) await deps.sink.upsert(board, jobs, unchanged);
-      else await deps.sink.upsert(board, jobs, unchanged, { complete });
+      if (complete && quarantined.length === 0) await deps.sink.upsert(board, jobs, unchanged);
+      else await deps.sink.upsert(board, jobs, unchanged, { complete, ...aside });
     }
     return {
       status: 'ok',
@@ -308,8 +351,10 @@ async function refreshListed(
       changed,
       jobs: jobs.length,
       unchanged: unchanged.length,
-      details,
+      details: got.details,
       swept: sweeping,
+      ...(got.bad === 0 ? {} : { quarantined: got.bad }),
+      ...(got.repaired === 0 ? {} : { repaired: got.repaired, repairs: got.repairs }),
       next: cadence(changed ? 'changed' : 'unchanged'),
       ...(deps.store.commit === undefined ? {} : { write }),
     };
@@ -346,6 +391,33 @@ const EMPTY_SUMMARY: TickSummary = {
   budgetUnavailable: false,
 };
 
+/**
+ * Refreshes one claimed board and settles it with the store: a commit (or a record), or, for a
+ * deferral, a release that gives the lease back. The tick runs it for every board it claimed, and a
+ * lane slot (T-950 §D2) runs it for the one board it claimed.
+ */
+export async function settleBoard(deps: TickDeps, board: BoardRef): Promise<BoardOutcome> {
+  const outcome = await refreshBoard(deps, board);
+  if (outcome.status === 'deferred') {
+    const { retryAtMs, reason } = outcome;
+    await deps.store.release?.(
+      board,
+      retryAtMs === undefined || reason === 'budget_unavailable'
+        ? undefined
+        : { retryAtMs, reason },
+    );
+  } else if (deps.store.commit !== undefined) {
+    await deps.store.commit(
+      board,
+      outcome,
+      outcome.status === 'ok' ? (outcome.write ?? null) : null,
+    );
+  } else {
+    await deps.store.record(board, outcome);
+  }
+  return outcome;
+}
+
 /** Runs one scheduler tick. Boards are refreshed concurrently; the host limiter paces them. */
 export async function runDiscoveryTick(deps: TickDeps, limit = 50): Promise<TickSummary> {
   if (deps.shared) {
@@ -357,29 +429,7 @@ export async function runDiscoveryTick(deps: TickDeps, limit = 50): Promise<Tick
     }
   }
   const boards = await deps.store.claimDue(limit);
-  const outcomes = await Promise.all(
-    boards.map(async (board) => {
-      const outcome = await refreshBoard(deps, board);
-      if (outcome.status === 'deferred') {
-        const { retryAtMs, reason } = outcome;
-        await deps.store.release?.(
-          board,
-          retryAtMs === undefined || reason === 'budget_unavailable'
-            ? undefined
-            : { retryAtMs, reason },
-        );
-      } else if (deps.store.commit !== undefined) {
-        await deps.store.commit(
-          board,
-          outcome,
-          outcome.status === 'ok' ? (outcome.write ?? null) : null,
-        );
-      } else {
-        await deps.store.record(board, outcome);
-      }
-      return outcome;
-    }),
-  );
+  const outcomes = await Promise.all(boards.map((board) => settleBoard(deps, board)));
   const count = (s: BoardOutcome['status']) => outcomes.filter((o) => o.status === s).length;
   return {
     boards: boards.length,

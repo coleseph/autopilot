@@ -39,3 +39,8 @@ export type AtsKind = z.infer<typeof AtsKindSchema>;
 /** Sites we never fetch or automate (brief, ADR-0011). */
 export const AGGREGATOR_SITES = ['linkedin', 'indeed', 'glassdoor'] as const;
 export type AggregatorSite = (typeof AGGREGATOR_SITES)[number];
+
+/** Credit the CC BY 4.0 company directory asks for wherever its data is shown (T-304, T-951). */
+export const DIRECTORY_ATTRIBUTION_TAG = 'lastround-directory-cc-by-4.0';
+export const DIRECTORY_ATTRIBUTION =
+  'ATS company directory by LastRound AI, licensed CC BY 4.0 (https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data/ats-directory)';

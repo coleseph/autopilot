@@ -31,4 +31,21 @@ describe('Needs you through a Call (T-905)', () => {
     expect(JSON.parse(api.bodies[1] ?? '')).toEqual({ action: 'answer', text: 'Once' });
     expect(JSON.parse(api.bodies[2] ?? '')).toEqual({ action: 'withdraw' });
   });
+  it('T-956: sends "use for every employer" only with a saved answer', async () => {
+    const { api, call } = setup();
+    await resolveNeedsYou(call, ID, {
+      action: 'answer',
+      text: 'A long story',
+      save: true,
+      reuseEverywhere: true,
+    });
+    await resolveNeedsYou(call, ID, { action: 'answer', text: 'Once', reuseEverywhere: true });
+    expect(JSON.parse(api.bodies[0] ?? '')).toEqual({
+      action: 'answer',
+      text: 'A long story',
+      save: true,
+      reuseEverywhere: true,
+    });
+    expect(JSON.parse(api.bodies[1] ?? '')).toEqual({ action: 'answer', text: 'Once' });
+  });
 });

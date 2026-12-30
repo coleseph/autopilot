@@ -63,8 +63,23 @@ export interface ListResult {
    * short listing: `list()` throws and the refresh fails.
    */
   readonly complete?: boolean;
+  /**
+   * T-822: list entries that do not have the shape the connector reads. They are set aside, the
+   * rest of the listing is stored, and each still counts as present on the board.
+   */
+  readonly rejected?: readonly RejectedEntry[];
   readonly etag?: string;
   readonly lastModified?: string;
+}
+
+/** A list entry the connector could not read (T-822). It carries no posting text. */
+export interface RejectedEntry {
+  /** The entry's id, when that much could still be read. */
+  readonly externalId?: string;
+  /** Where in the entry the first problem is, as a field path of the connector's own schema. */
+  readonly path: string;
+  /** Hash of the entry as served, so a corrected entry changes the listing hash. */
+  readonly hash: string;
 }
 
 export interface DiscoveryClient {
@@ -86,6 +101,11 @@ export interface SourceConnector {
   ): Promise<RawPosting>;
   /** Pure: no I/O. */
   normalize(posting: RawPosting, board: BoardRef): NormalizedJob;
+  /**
+   * Pure: the hiring system's own https page for the posting, used when the employer's careers
+   * link cannot be stored (T-822). Null when the system has none.
+   */
+  postingUrl?(posting: RawPosting, board: BoardRef): string | null;
   /** Pure: the application form, for ATSs whose API returns it (Greenhouse `questions=true`). */
   formSchema?(posting: RawPosting): FormSchema | null;
   /**
@@ -112,8 +132,8 @@ export const NormalizedJobSchema = z
     title: z.string().min(1).max(300),
     location: z.string().max(300).optional(),
     remoteType: z.enum(['onsite', 'hybrid', 'remote']).optional(),
-    compMin: z.number().int().nonnegative().optional(),
-    compMax: z.number().int().nonnegative().optional(),
+    compMin: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    compMax: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
     compCurrency: z
       .string()
       .regex(/^[A-Z]{3}$/)
@@ -142,7 +162,27 @@ export function toJobRecord(
   listingHash?: string,
 ): JobRecord {
   const job = NormalizedJobSchema.parse(connector.normalize(posting, board));
-  const formDetail = connector.formDetail?.(posting) ?? null;
+  return stampJobRecord(connector, job, posting, board, listingHash);
+}
+
+/** A form that cannot be read leaves the job without one; it never costs the posting (T-822). */
+function formDetailOf(connector: SourceConnector, posting: RawPosting): FormDetail | null {
+  try {
+    return connector.formDetail?.(posting) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Stamps a validated job with its source, board and terms flags (AC 3 of T-301). */
+export function stampJobRecord(
+  connector: SourceConnector,
+  job: NormalizedJob,
+  posting: RawPosting,
+  board: BoardRef,
+  listingHash?: string,
+): JobRecord {
+  const formDetail = formDetailOf(connector, posting);
   return {
     ...job,
     sourceKey: connector.source.key,
@@ -197,10 +237,13 @@ export function discoveryClient(
   fetcher: Fetcher,
   mode: SourceConnector['mode'],
   robots: RobotsCache,
+  deadlineAtMs?: number,
 ): DiscoveryClient {
   return {
     async fetch(req, signal) {
-      if (mode === 'crawl' && !(await robots.isAllowed(new URL(req.url)))) {
+      // T-823: the robots.txt request gets the refresh's signal and deadline, like the request itself.
+      const wait = { signal, deadlineAtMs: req.deadlineAtMs ?? deadlineAtMs };
+      if (mode === 'crawl' && !(await robots.isAllowed(new URL(req.url), wait))) {
         throw new RobotsDisallowed(new URL(req.url).pathname);
       }
       const res = await fetcher(req, signal);

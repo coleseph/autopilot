@@ -15,7 +15,7 @@ import { seedHotPaths, seedOutbox } from '@autopilot/db/seed-hot-paths';
 import { HOT_ROUTES, judgeAll } from './budgets';
 import { measureAll, type LoadUser } from './measure';
 
-import { currentOrigin } from '@autopilot/observability';
+import { withSystemTrace } from '@autopilot/observability';
 const num = (name: string, fallback: number) => Number(process.env[name] ?? fallback);
 const secret = (name: string) => `${name}-`.padEnd(40, 'k');
 
@@ -68,9 +68,10 @@ async function outboxThroughput(
   const t0 = performance.now();
   let claimed = 0;
   for (;;) {
-    const batch = await data.withSystemTx(
-      { scope: 'outbox_drain', reason: 'load baseline', trace: currentOrigin() },
-      (tx) => claimOutbox(tx, 50),
+    const batch = await withSystemTrace('outbox_drain', (trace) =>
+      data.withSystemTx({ scope: 'outbox_drain', reason: 'load baseline', trace }, (tx) =>
+        claimOutbox(tx, 50),
+      ),
     );
     if (batch.length === 0) break;
     claimed += batch.length;
@@ -153,7 +154,7 @@ try {
   console.log(
     `\nOutbox claim: ${drain.rows} rows in ${drain.ms} ms = ${drain.perSecond} rows/s (batches of 50, one connection)`,
   );
-  if (!ok) code = 1;
+  if (!ok && process.env['LOAD_JUDGE'] !== 'off') code = 1;
   await started.stop(0);
 } catch (err) {
   console.error(err instanceof Error ? (err.stack ?? err.message) : err);

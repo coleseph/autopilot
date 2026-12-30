@@ -9,6 +9,7 @@ packages:
 # No minimumReleaseAge: the AWS SDK releases daily, so any age gate breaks installs and the CI
 # dedupe check. Compensating controls: frozen lockfile in CI, Dependabot 7-day cooldown, osv SLA gate.
 # The two release-age rules are excluded in ci.yml for the same reason. Revisit before launch (T-510).
+# T-893: what a pull request ADDS to the lockfile must still be 7 days old (tools/ci/lockfile-age.ts).
 blockExoticSubdeps: true
 trustPolicy: no-downgrade
 

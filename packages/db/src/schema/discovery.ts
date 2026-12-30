@@ -20,12 +20,9 @@ import {
 } from 'drizzle-orm/pg-core';
 import { EMBEDDING_DIMENSIONS, TZ, pk, timestamps } from './columns.js';
 import { titleCatalog } from './catalog.js';
+import { payRangeCheck, sourceTierCheck, termsFlagsCheck } from './discovery-checks.js';
 import { users } from './identity.js';
 import { llmBatches } from './platform.js';
-
-/** Keys every terms_flags object must carry (T-301; full shape is TermsFlagsSchema in contracts). */
-const termsFlagsCheck = (col: AnyPgColumn) =>
-  sql`jsonb_typeof(${col}) = 'object' and ${col} ?& array['v', 'source', 'access', 'automatedApply', 'attributionRequired', 'rawRetentionDays', 'reviewedAt']`;
 
 /** job_sources (global, T-301). Retention: kept. */
 export const jobSources = pgTable(
@@ -147,6 +144,10 @@ export const jobs = pgTable(
     remoteType: text('remote_type'), // S0
     compMin: integer('comp_min'), // S0
     compMax: integer('comp_max'), // S0
+    // T-822 (F-48): the pay range in whole currency units, wide enough for any currency. The two
+    // 32-bit columns above stay until the release that reads these is live everywhere (contract).
+    payMin: bigint('pay_min', { mode: 'number' }), // S0
+    payMax: bigint('pay_max', { mode: 'number' }), // S0
     compCurrency: text('comp_currency'), // S0
     descriptionText: text('description_text'), // S0 U
     postedAt: timestamp('posted_at', TZ), // S0
@@ -188,9 +189,19 @@ export const jobs = pgTable(
     listingHash: text('listing_hash'), // S0
     /** CO-16 part 2: the content hash the scam score was last computed for. */
     scamScoredHash: text('scam_scored_hash'), // S0
+    /** T-961 D1: the role (copy group) this posting belongs to; every copy carries its root's. */
+    roleId: uuid('role_id'), // S0 (FK to job_roles in migration 0109; not declared here, which would make the schema files a cycle)
+    /** T-961 D3: where the posting came from. Derived by the workers, never typed in. */
+    sourceTier: text('source_tier'), // S0
+    contentChangedAt: timestamp('content_changed_at', TZ), // S0; T-961 D4, a touch keeps it
     ...timestamps(),
   },
   (t) => [
+    index('jobs_content_changed_idx')
+      .on(t.contentChangedAt)
+      .where(sql`role_id is not null`),
+    index('jobs_role_id_idx').on(t.roleId),
+    sourceTierCheck(t.sourceTier),
     index('jobs_enrich_batch_id_idx').on(t.enrichBatchId),
 
     uniqueIndex('jobs_source_external_key').on(t.sourceId, t.externalId),
@@ -203,6 +214,7 @@ export const jobs = pgTable(
     ),
     check('jobs_enrich_level_ck', sql`${t.enrichLevel} in ('none', 'basic', 'full')`),
     check('jobs_seniority_source_ck', sql`${t.senioritySource} in ('title', 'model', 'none')`),
+    payRangeCheck(t),
     check('jobs_comp_period_ck', sql`${t.compPeriod} in ('year', 'month', 'hour')`),
     check('jobs_comp_source_ck', sql`${t.compSource} in ('ats', 'text')`),
     index('jobs_enrich_batch_idx')

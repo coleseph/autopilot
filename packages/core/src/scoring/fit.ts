@@ -122,7 +122,7 @@ export function weightedSum(components: Components, w: FitWeights): number {
   return den === 0 ? 0 : num / den;
 }
 
-const LABEL: Readonly<Record<ComponentKey, string>> = {
+export const COMPONENT_LABEL: Readonly<Record<ComponentKey, string>> = {
   requirementCoverage: 'skills',
   seniorityFit: 'level',
   compFit: 'pay',
@@ -131,7 +131,7 @@ const LABEL: Readonly<Record<ComponentKey, string>> = {
   rerank: 'model review',
 };
 
-const KNOCKOUT_LABEL: Readonly<Record<KnockoutHit['kind'], string>> = {
+export const KNOCKOUT_LABEL: Readonly<Record<KnockoutHit['kind'], string>> = {
   citizenship: 'citizenship',
   clearance: 'security clearance',
   licence: 'licence',
@@ -155,8 +155,12 @@ export function explain(
     const c = components[k];
     if (k !== 'rerank' && c.value !== null) scored.push({ k, value: c.value, note: c.note });
   }
-  const strong = scored.filter((x) => x.value >= 0.8).map((x) => `${LABEL[x.k]} (${x.note})`);
-  const weak = scored.filter((x) => x.value < 0.5).map((x) => `${LABEL[x.k]} (${x.note})`);
+  const strong = scored
+    .filter((x) => x.value >= 0.8)
+    .map((x) => `${COMPONENT_LABEL[x.k]} (${x.note})`);
+  const weak = scored
+    .filter((x) => x.value < 0.5)
+    .map((x) => `${COMPONENT_LABEL[x.k]} (${x.note})`);
   const parts: string[] = [];
   if (strong.length > 0) parts.push(`Strong on ${strong.join(', ')}.`);
   if (weak.length > 0) parts.push(`Weaker on ${weak.join(', ')}.`);

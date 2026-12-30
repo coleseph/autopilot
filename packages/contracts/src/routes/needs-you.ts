@@ -29,6 +29,11 @@ export const NeedsYouItem = z.object({
   job: z.object({ title: z.string(), company: z.string().nullable() }).nullable(),
   /** The answer can also be saved to the answer bank for future applications. */
   canSave: z.boolean(),
+  /**
+   * T-956: a plain text question. A saved long answer is used only at this employer unless the
+   * person also chooses "use for every employer" (`reuseEverywhere` on resolve).
+   */
+  reuseChoice: z.boolean().optional(),
   /** A voluntary self-ID (S3) question: set it on the self-ID screen, then mark the item done. */
   sensitive: z.boolean(),
   createdAt: z.iso.datetime(),
@@ -61,11 +66,18 @@ export const needsYouResolve = defineContract({
     text: z.string().trim().min(1).max(4000).optional(),
     /** `answer` only: also save to the answer bank (else use once, for this application only). */
     save: z.boolean().optional(),
+    /**
+     * T-956: with `save`, a long answer to a plain question is used at every employer, not only
+     * this one. Short and closed answers already are.
+     */
+    reuseEverywhere: z.boolean().optional(),
   }).superRefine((b, ctx) => {
     if (b.action === 'answer' && b.text === undefined)
       ctx.addIssue({ code: 'custom', path: ['text'], message: 'An answer needs text' });
     if (b.action !== 'answer' && (b.text !== undefined || b.save !== undefined))
       ctx.addIssue({ code: 'custom', path: ['action'], message: 'Only an answer takes text' });
+    if (b.reuseEverywhere !== undefined && b.save !== true)
+      ctx.addIssue({ code: 'custom', path: ['reuseEverywhere'], message: 'Only a saved answer' });
   }),
   response: z.object({
     itemId: Id,

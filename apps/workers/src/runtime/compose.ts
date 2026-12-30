@@ -5,6 +5,7 @@
  * it, and a test pins that, so a new topic cannot silently stay pending in production.
  */
 import { sendApprovalWithdrawnHandler } from '../send-approval/withdrawn.js';
+import { sendRouteClosedHandler } from '../send/route-closed.js';
 import { SCHEDULED_JOBS, type OutboxTopic, type ScheduledJobName } from '@autopilot/contracts';
 import { filesScanHandler, type FilesScanInput } from '../files/workflow.js';
 import type { z } from 'zod';
@@ -32,10 +33,16 @@ import {
   type ReviewBroker,
   type ScheduleSummary,
 } from '../breakglass/index.js';
-import { runDedupePass, runScamPass } from '../dedupe/index.js';
+import {
+  runDedupePass,
+  runRoleBackfill,
+  runScamPass,
+  runSearchReconcile,
+} from '../dedupe/index.js';
 import { runMatchFanout, type MatchFanoutDeps, type MatchFanoutSummary } from '../match/fanout.js';
 import { runAuditExport, runAuditExportReconcile, type AuditExportDeps } from '../audit/export.js';
 import { runOpsSnapshot, type OpsSnapshotDeps } from '../ops/snapshot.js';
+import { runRouteHealth, type RouteHealthDeps } from '../send/route-health.js';
 import { runEmbedJobsPass, type EmbedDeps } from '../embed/index.js';
 import {
   runEnrichBatch,
@@ -60,9 +67,10 @@ import {
   type DataExportInput,
   type ExportDownloadCleanupInput,
 } from '../privacy/index.js';
-import { runClosedJobSweep, runDiscovery, type BoardStoreOptions } from '../discovery/index.js';
+import { runClosedJobSweep } from '../discovery/index.js';
 import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
+import { runTitleSeed } from '../titles/seed.js';
 import { runTermsWatch } from '../terms-watch/run.js';
 import { runRetentionPurge } from '../retention/index.js';
 import {
@@ -155,6 +163,8 @@ export interface WorkerWiring {
   readonly closedJobSweep?: boolean;
   /** T-728: seeds the Question Intent Library (general role). */
   readonly intentSeed?: boolean;
+  /** T-989: loads the curated job title list (general role). */
+  readonly titleSeed?: Parameters<typeof runTitleSeed>[0];
   /** T-953: the weekly terms watcher (general role). The fetcher reaches the register's terms hosts only. */
   readonly termsWatch?: {
     readonly fetcher: Fetcher;
@@ -191,19 +201,20 @@ export interface WorkerWiring {
   /** Mailbox sync handlers and the poll (`inbox.gmail_poll`). Only the gmail role sets it (CO-18). */
   readonly gmail?: GmailWorker;
   /**
-   * Board discovery (T-301, T-714): the crawl tick and the board health pass. The runtime must carry
-   * the shared per-host budget (built in discovery/runtime.ts), so N tasks stay within one budget.
+   * Board discovery (T-301, T-714): the board health pass (general role). The runtime must carry the
+   * shared per-host budget (built in discovery/runtime.ts), so N tasks stay within one budget.
    */
   readonly discovery?: {
     readonly registry: ConnectorRegistry;
     readonly runtime: DiscoveryRuntime & {
       readonly shared: NonNullable<DiscoveryRuntime['shared']>;
     };
-    /** T-950 §D3: called when a refresh found its lease taken over and wrote nothing. */
-    readonly onLeaseLost?: BoardStoreOptions['onLeaseLost'];
-    /** T-950 §D5: called after a board was paused, or resumed by a clean review. */
-    readonly onPauseEvent?: BoardStoreOptions['onPauseEvent'];
   };
+  /**
+   * T-950 §D2: the crawl's lane loops (crawl role only). Runs until the signal aborts and rejects
+   * when a loop fails, so the process stops instead of idling half alive.
+   */
+  readonly crawl?: { readonly run: (signal: AbortSignal) => Promise<void> };
   /** Job enrichment through the gateway (T-306). */
   readonly enrich?: EnrichDeps;
   /** Backlog enrichment through the Message Batches API (T-713 part 3b); absent unless ENRICH_BATCH is on. */
@@ -212,6 +223,8 @@ export interface WorkerWiring {
   readonly embed?: EmbedDeps;
   /** Dedupe and freshness pass (T-307); database only. */
   readonly dedupe?: boolean;
+  /** T-961: called with the number of search rows the reconcile job had to repair. */
+  readonly onSearchReconciled?: (fixed: number) => void;
   /**
    * Match fan-out (T-705): enqueues match runs for edited profiles and new jobs. Only with the
    * match workflow in the same role, so the rows it writes have a consumer.
@@ -221,6 +234,8 @@ export interface WorkerWiring {
   };
   /** Database gauges for the dashboard (T-718 D5); database only. */
   readonly opsSnapshot?: OpsSnapshotDeps;
+  /** T-959 part 2: the daily send route health measure. */
+  readonly routeHealth?: RouteHealthDeps;
   /** Copy of the audit trail to the Object Lock store (CO-20); present only with the bucket and key. */
   readonly auditExport?: AuditExportDeps;
   /** Nightly Stripe reconcile and the hourly meter report (T-508). */
@@ -266,6 +281,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
         }
       : {}),
     'send_approval.withdrawn': sendApprovalWithdrawnHandler(w.data),
+    'send_route.closed': sendRouteClosedHandler(w.data),
     ...(wf.billingSync ? { 'billing.sync': billingSyncHandler(wf.billingSync) } : {}),
     ...(wf.dataExport && wf.exportDownloadCleanup
       ? privacyExportHandlers({
@@ -307,6 +323,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'notify.ready_on_computer': 'alarm_only',
     'notify.new_sign_in': 'alarm_only',
     'notify.new_phone': 'alarm_only',
+    'notify.send_route_paused': 'alarm_only',
     'notify.new_sign_in_summary': 'alarm_only',
     'notify.billing_blocked': 'alarm_only',
     'notify.status_change': 'alarm_only',
@@ -315,6 +332,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'gmail.undo': 'alarm_only',
     'billing.sync': 'alarm_only',
     'send_approval.withdrawn': 'alarm_only',
+    'send_route.closed': 'alarm_only',
   });
 
 /** The dead hooks for the topics whose policy is `raise_needs_you` and whose handler is wired. */
@@ -388,6 +406,7 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
           },
         }
       : {}),
+    ...titleSeedJob(w),
     ...termsWatchJob(w),
     ...(filesSweep
       ? {
@@ -420,24 +439,24 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
   };
 }
 
+function titleSeedJob(w: WorkerWiring): ScheduledJobs {
+  const { titleSeed } = w;
+  if (titleSeed === undefined) return {};
+  return {
+    'titles.seed_catalog': {
+      run: async () => {
+        await runTitleSeed(titleSeed);
+      },
+    },
+  };
+}
+
 /** Periodic work outside privacy (T-703 part 2): discovery, enrichment, billing, the Gmail poll. */
 function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
   const { discovery, enrich, enrichBatch, embed, gmail, billingJobs } = w;
   return {
     ...(discovery
       ? {
-          'discovery.crawl': {
-            run: async () => {
-              await runDiscovery(w.data, discovery.registry, discovery.runtime, undefined, {
-                ...(discovery.onLeaseLost === undefined
-                  ? {}
-                  : { onLeaseLost: discovery.onLeaseLost }),
-                ...(discovery.onPauseEvent === undefined
-                  ? {}
-                  : { onPauseEvent: discovery.onPauseEvent }),
-              });
-            },
-          },
           'discovery.registry_health': {
             run: async (signal) => {
               await runHealthPass(w.data, discovery.runtime.fetcher, 200, signal);
@@ -477,11 +496,19 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'discovery.dedupe': {
             run: async () => {
               await runDedupePass(w.data);
+              // T-961: roles for every job that has none, after the pass and under its locks.
+              await runRoleBackfill(w.data);
             },
           },
           'discovery.scam_score': {
             run: async () => {
               await runScamPass(w.data);
+            },
+          },
+          'job_search.reconcile': {
+            run: async () => {
+              const fixed = await runSearchReconcile(w.data);
+              if (fixed > 0) w.onSearchReconciled?.(fixed);
             },
           },
         }
@@ -502,6 +529,15 @@ function generalScheduledJobs(w: WorkerWiring): ScheduledJobs {
           'ops.metrics_snapshot': {
             run: async () => {
               await runOpsSnapshot(w.opsSnapshot as OpsSnapshotDeps);
+            },
+          },
+        }
+      : {}),
+    ...(w.routeHealth
+      ? {
+          'send.route_health': {
+            run: async () => {
+              await runRouteHealth(w.routeHealth as RouteHealthDeps);
             },
           },
         }

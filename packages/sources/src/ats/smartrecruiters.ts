@@ -15,9 +15,18 @@ import type {
   ListResult,
   NormalizedJob,
   RawPosting,
+  RejectedEntry,
   SourceConnector,
 } from '../core/connector.js';
-import { assertSlug, defined, jsonBody, parseDate, publicApiTerms } from './common.js';
+import {
+  assertSlug,
+  defined,
+  jsonBody,
+  parseDate,
+  publicApiTerms,
+  readEntries,
+  rejectedPart,
+} from './common.js';
 import { htmlToText } from './html.js';
 
 export const SMARTRECRUITERS_SOURCE = 'smartrecruiters_api';
@@ -43,7 +52,7 @@ const ListItem = z.looseObject({
 const Page = z.looseObject({
   offset: z.number().int().nonnegative().nullish(),
   totalFound: z.number().int().nonnegative(),
-  content: z.array(ListItem),
+  content: z.array(z.unknown()),
 });
 const Section = z.looseObject({ text: z.string().nullish() }).nullish();
 const Detail = z.looseObject({
@@ -90,6 +99,7 @@ export const smartrecruitersConnector: SourceConnector = {
   async list(board: BoardRef, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
     const company = assertSlug(board.slug);
     const postings: RawPosting[] = [];
+    const rejected: RejectedEntry[] = [];
     let complete = false;
     for (let page = 0; page < SMARTRECRUITERS_MAX_PAGES; page++) {
       const offset = page * PAGE;
@@ -101,7 +111,9 @@ export const smartrecruitersConnector: SourceConnector = {
         signal,
       );
       const body = Page.parse(jsonBody(res, 'smartrecruiters list'));
-      for (const item of body.content) {
+      const entries = readEntries(body.content, ListItem, 'id');
+      rejected.push(...entries.rejected);
+      for (const item of entries.read) {
         postings.push({
           externalId: item.id,
           url: `https://jobs.smartrecruiters.com/${company}/${encodeURIComponent(item.id)}`,
@@ -113,7 +125,9 @@ export const smartrecruitersConnector: SourceConnector = {
         break;
       }
     }
-    return complete ? { notModified: false, postings } : { notModified: false, postings, complete };
+    return complete
+      ? { notModified: false, postings, ...rejectedPart(rejected) }
+      : { notModified: false, postings, complete, ...rejectedPart(rejected) };
   },
 
   async fetchDetail(posting, client, signal) {

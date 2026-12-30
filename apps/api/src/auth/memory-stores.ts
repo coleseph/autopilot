@@ -89,12 +89,15 @@ export class MemoryPairings implements PairingStore {
     deviceLabel: string;
     installationId?: string | undefined;
     tokenHash: Uint8Array;
+    ids?: { readonly pairingId: string; readonly familyId: string };
   }) {
     const audience = input.audience ?? 'extension';
     if ((audience === 'mobile') !== (input.deviceKey !== undefined))
       return Promise.reject(new Error('a mobile pairing needs a device key, and only it has one'));
-    const pairingId = randomUUID();
-    const familyId = randomUUID();
+    const { pairingId, familyId } = input.ids ?? {
+      pairingId: randomUUID(),
+      familyId: randomUUID(),
+    };
     const t = this.now();
     const replaced = new Set<string>();
     if (input.installationId !== undefined) {
@@ -210,6 +213,14 @@ export class MemoryPairings implements PairingStore {
     if (earlier.size >= policy.maxPerWindow) return null;
     for (const r of family) if (r.usedAt === undefined) r.revokedAt ??= t;
     return t - usedAt;
+  }
+
+  refreshRef(input: { audience: PairingAudience; userId: string; presentedHash: Uint8Array }) {
+    const hash = Buffer.from(input.presentedHash).toString('hex');
+    const row = this.rows.find(
+      (r) => r.hash === hash && r.userId === input.userId && audienceOf(r) === input.audience,
+    );
+    return Promise.resolve(row ? { pairingId: row.pairingId, familyId: row.familyId } : null);
   }
 
   deviceKey(input: {

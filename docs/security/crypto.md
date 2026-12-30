@@ -12,6 +12,7 @@ This document satisfies T-104 S1 (ASVS V11.1). The code is in `packages/crypto`,
 | `alias/autopilot/<env>/objects` | KMS, T-006 | S3 objects (SSE-KMS); trace/export objects are also DEK-encrypted before upload (T-109) | Via S3 only (`kms:ViaService`) | KMS automatic, yearly |
 | `alias/autopilot/<env>/secrets`, `.../telemetry` | KMS, T-006 | Secrets Manager values; logs and alarms | Per T-006 | KMS automatic, yearly |
 | `alias/autopilot/<env>/cache` | KMS, T-709 | ElastiCache Serverless (Valkey) storage: rate-limit counters and auth state, keys stored as `ap:`+HMAC | Via ElastiCache only; its own key so the ElastiCache service never touches the data key's policy or grants | KMS automatic, yearly |
+| `alias/autopilot/<env>/token-signing-<generation>` (asymmetric, ECC_NIST_P256) | KMS, T-890 | Signs device access tokens and phone step-up grants (ES256 JWTs); encrypts nothing | API task role only (`DeviceTokenSign`, ES256 over a digest); the key policy denies `kms:Sign` to everyone else | By hand, yearly, in three deploys (docs/runbooks/api-process.md); KMS cannot rotate asymmetric keys |
 | HMAC pepper (flag H) | Secrets Manager | Keyed hashes (`token_hash`, `ip_hash`, `subject_hash`, `email_hash`) | API, workers | Versioned in Secrets Manager; rehash on next write |
 | `AUTH_COUNTER_KEY` subkeys (T-510 CO-25) | Derived in memory with HKDF-SHA256 from the `api-auth-keys` secret (`apps/api/src/auth/subkeys.ts`) | `autopilot/lockout/v1`: lockout counter keys; `autopilot/audit-ip/v1`: `audit_events.ip_hash`; `autopilot/device/v1`: `known_devices.device_hash`. The raw key is read only in config and compose (a test enforces it) | API | Rotating the secret re-keys all three; see docs/runbooks/api-process.md |
 
@@ -70,6 +71,7 @@ Ciphertext envelope v1 (`packages/crypto/src/format.ts`): `'A' 'P' | 0x01 | alg 
 | Shared KV storage | AES-256 | ElastiCache | Cache CMK | T-709 |
 | Shared KV auth | SigV4 IAM token (15 min), TLS 1.2+ | @smithy/signature-v4 | API task role | T-709 |
 | TLS in transit | TLS 1.2+ (ALB policy, RDS `rds.force_ssl`) | AWS | ACM | T-006 |
+| Device access tokens, step-up grants | ES256 (ECDSA P-256, SHA-256) JWT | KMS signs; node:crypto verifies | Token signing key | T-103, T-890 |
 | Extension tokens | Random 256-bit, stored as HMAC | node:crypto | Pepper | T-103 |
 
-The application holds no asymmetric keys of its own. Signing and TLS keys live in AWS (ACM and KMS), and any asymmetric key added later must be generated in KMS, never in application code.
+The application holds no asymmetric keys of its own. Signing and TLS keys live in AWS (ACM and KMS; the token signing key is one), and any asymmetric key added later must be generated in KMS, never in application code.
