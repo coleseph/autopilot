@@ -2,7 +2,7 @@
  * T-863 AC 3 on real Postgres, as the API's login: visitors share one pot that 20 calls at once cannot
  * pass, and a user's budget is another row. (Who may use the pot: packages/db llm-guest.int.test.ts.)
  */
-import { MemoryKv } from '@autopilot/kv';
+import { createGuestNotice, MemoryKv } from '@autopilot/kv';
 import { currentOrigin } from '@autopilot/observability';
 import { originIt } from '@autopilot/observability/testing';
 import type { DataAccessHandle } from '@autopilot/db';
@@ -19,12 +19,7 @@ import { createDbLedger } from '../db-ledger.js';
 import { ZERO } from '../gateway-runtime.js';
 import { isLlmError } from '../errors.js';
 import { createGateway, type Gateway } from '../gateway.js';
-import {
-  createDbGuestPot,
-  createGuestNotice,
-  createGuestPorts,
-  GuestLimits,
-} from '../guest-budget.js';
+import { createDbGuestPot, createGuestPorts, GuestLimits } from '../guest-budget.js';
 import { guestWordsField, selectGuestWords } from '../guest-words.js';
 import { promptFromText } from '../prompts.js';
 import { defineLlmRoute } from '../route.js';

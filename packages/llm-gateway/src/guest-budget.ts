@@ -8,13 +8,11 @@ import type { KvStore } from '@autopilot/kv';
 import { withSystemTrace } from '@autopilot/observability';
 import * as z from 'zod/v4';
 import type { BudgetHold } from './budget.js';
-import type { GuestBudgetPort, GuestCallKind, GuestNoticePort, GuestPorts } from './guest.js';
+import type { GuestBudgetPort, GuestNoticePort, GuestPorts } from './guest.js';
 import { createLimiter } from './resilience.js';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
-/** A visitor's record lives this long after their last action (doc 21 section 5). */
-export const GUEST_IDLE_SECONDS = 86_400;
 
 const count = (dflt: number) => z.number().int().min(0).max(100_000).default(dflt);
 export const GuestLimits = z.strictObject({
@@ -99,52 +97,6 @@ export function createGuestBudget(deps: {
     },
     settle: (hold, actualMicros) => pot.settle(hold, actualMicros),
     release: (hold) => pot.release(hold),
-  };
-}
-
-const NoticeRecord = z.strictObject({
-  message: z.number().int().positive(),
-  resume: z.number().int().positive().nullable(),
-});
-
-/** The notice record of a visitor, kept beside their key for as long as the key (D5). */
-export interface GuestNotice extends GuestNoticePort {
-  /** Records the current version, once the caller has checked that it is the one the page showed; the resume button has a line of its own. */
-  record(guestId: string, kind: GuestCallKind): Promise<void>;
-  /** Moves the expiry with every action of the visitor, like their key (W2 on #871). */
-  touch(guestId: string): Promise<boolean>;
-  /** Part of "Clear everything". */
-  drop(guestId: string): Promise<void>;
-}
-
-export function createGuestNotice(deps: {
-  readonly kv: KvStore;
-  /** The current version (START_NOTICE in packages/contracts). A record of another one counts as none. */
-  readonly version: number;
-}): GuestNotice {
-  const { kv, version } = deps;
-  const key = (guestId: string) => `guest-notice:${guestId}`;
-  const load = async (guestId: string) => {
-    const raw = await kv.get(key(guestId));
-    return raw === null ? null : NoticeRecord.parse(JSON.parse(raw));
-  };
-  return {
-    async allows(guestId, kind) {
-      const seen = await load(guestId);
-      return seen?.[kind] === version;
-    },
-    async record(guestId, kind) {
-      const seen = await load(guestId).catch(() => null); // an unreadable record is replaced
-      const next =
-        kind === 'resume'
-          ? { message: seen?.message ?? version, resume: version }
-          : { message: version, resume: seen?.resume ?? null };
-      await kv.set(key(guestId), JSON.stringify(next), GUEST_IDLE_SECONDS);
-    },
-    touch: (guestId) => kv.touch(key(guestId), GUEST_IDLE_SECONDS),
-    drop: async (guestId) => {
-      await kv.delete(key(guestId));
-    },
   };
 }
 

@@ -1,18 +1,12 @@
 /** T-863 AC 2 and AC 3: visitors without an account in the gateway, over in-memory stores. */
 import { newTraceId } from '@autopilot/observability';
-import { MemoryKv, type KvStore } from '@autopilot/kv';
+import { createGuestNotice, GUEST_IDLE_SECONDS, MemoryKv, type KvStore } from '@autopilot/kv';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as z from 'zod/v4';
 import type { BudgetHold } from '../budget.js';
 import { isLlmError, LlmGatewayError } from '../errors.js';
 import { createGateway } from '../gateway.js';
-import {
-  createGuestNotice,
-  createGuestPorts,
-  GUEST_IDLE_SECONDS,
-  GuestLimits,
-  type GuestPot,
-} from '../guest-budget.js';
+import { createGuestPorts, GuestLimits, type GuestPot } from '../guest-budget.js';
 import { GUEST_WORDS, guestWordsField, selectGuestWords } from '../guest-words.js';
 import { createMemoryLedger } from '../ledger.js';
 import { startModelRefused } from '../metrics.js';
