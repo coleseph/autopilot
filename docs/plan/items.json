@@ -6564,7 +6564,7 @@
   "dec": [],
   "hot": "apps/web/public",
   "title": "A front door for each kind of visitor",
-  "delivers": "Closes F-84. A signed-out visitor gets a sign-in page and nothing else: no explanation of what Autopilot does, what it will never do, what it costs, or where an employer or school should go. Build public pages for job seekers, students, employers and schools, plus how it works, privacy in plain words, pricing from the billing config, help and contact, and accessibility. Claims match what is live (a page says 'coming' for what is not). Static, fast, no trackers, with the job pages of T-964 linked in.",
+  "delivers": "Closes F-84. A signed-out visitor gets a sign-in page and nothing else: no explanation of what Autopilot does, what it will never do, what it costs, or where an employer or school should go. Build public pages for job seekers, students, employers and schools, plus how it works, privacy in plain words, pricing from the billing config, help and contact, and accessibility. Claims match what is live (a page says 'coming' for what is not). Static, fast, no trackers, with the job pages of T-964 linked in. T-867 owns `/` for signed-out visitors; the split is in doc 21 section 9.",
   "acc": [
    "From the first page each of the four visitors reaches the right sign-up in two clicks",
    "Every factual claim on the pages is listed in a claims file with the feature or test that backs it (lint)",
@@ -6885,5 +6885,468 @@
   ],
   "why": "Opus decides the waiting period and the test lock rule; Sonnet makes the updates.",
   "round": 1
+ },
+ {
+  "id": "T-864",
+  "wave": 12,
+  "lane": "C",
+  "model": "OS",
+  "review": true,
+  "size": "M",
+  "pri": "CRITICAL",
+  "deps": [],
+  "dec": [],
+  "hot": "packages/core/start",
+  "title": "The facts a visitor gives, and the rules that pick the next question",
+  "delivers": "The shared base of the landing page chat (doc 21 sections 2 to 4), as pure code. `StartFacts` in contracts: each fact with its value, origin (said, tapped, resume) and confirmed flag, and the three stages it serves (first count, better count, first application). The table in doc 21 section 4 that says when a role depends on a fact, when it passes and what an answer rules out, as one pure function that the count and its test both use. The question picker: given the counts per unknown fact, choose at most two questions, or one widening, or none, with the rules for counts stopped at 10,000. The reply templates for every state, including few matches, none, over a limit and AI off. The screen that drops S3 wording (veteran, disability, health, age, ethnicity, religion, criminal history, ID numbers) from free text before anything stores or sends it, built on `redactForModel`. Its result is clean, cut, or 'found but not cut cleanly'; the last one means no model call. Opus fixes the schema, picker rules and screen in docs/design/T-864.md; Sonnet builds them.",
+  "acc": [
+   "The schema has no S3 field, and a type test fails if one is added",
+   "The picker returns the pair of questions that settles the most undecided jobs, never one below the threshold in doc 21, and gives the same answer for the same counts, stopped counts included (property test)",
+   "Every row of the doc 21 section 4 table has a test for depends, passes and ruled out, and the 412, 236, 533 and 598 example comes out of a seeded set",
+   "The screen removes the S3 wording in at least 98% of a 300-sentence labelled set and leaves at least 98% of ordinary job wording unchanged; the report gives misses and wrong removals as separate numbers",
+   "Every reply comes from a template whose numbers are inputs; no template claims that an answer adds jobs"
+  ],
+  "tests": [
+   "Property tests for the picker",
+   "Labelled set for the screen",
+   "Snapshot of every template"
+  ],
+  "files": [
+   "docs/design/T-864.md",
+   "packages/contracts/src/start.ts",
+   "packages/core/src/start/*",
+   "packages/core/src/experience/redact.ts"
+  ],
+  "why": "Opus settles the contract every other W12 item uses and the S3 line; the rest is pure functions.",
+  "round": 1
+ },
+ {
+  "id": "T-863",
+  "wave": 12,
+  "lane": "S",
+  "model": "O",
+  "review": true,
+  "size": "L",
+  "pri": "CRITICAL",
+  "deps": [
+   "T-864"
+  ],
+  "dec": [
+   "D-31"
+  ],
+  "hot": "packages/db/guest",
+  "title": "A safe place for visitors without an account",
+  "delivers": "The first time that a person we do not know can store something and cause a model call (doc 21 section 5). A `guest_starts` table and its own database role, sealed facts with a key per guest, a random `__Host-` cookie set on the first message, and deletion after 24 idle hours, on request and on claim. The guest key is kept only in the shared key store with an expiry, never in the database. Limits per guest and per address for messages, model calls, counts and different jobs shown, with the first numbers from doc 21 section 5, chosen for shared addresses such as a campus or career fair, and what the next visitor gets past each: rules only past a model limit, a plain refusal with sign-up offered past a count or job limit. The design records the share of S3 wording the T-864 screen may miss as an accepted risk. A guest subject for the LLM gateway beside the user subject: its own consent port that reads the notice version recorded with the guest, its own caps per guest and a separate daily budget for all guests that fails closed to rules only. A `guest` route policy in contracts with its own rate classes keyed on the signed client address (T-802). Threat model, abuse cases, data register and retention rows in the same item. Design note first (docs/design/T-863.md).",
+  "acc": [
+   "The guest role can read and write only its own table, the user roles cannot read it, and one guest cannot read another's row (database tests)",
+   "A gateway call for a guest without a recorded current notice version is refused before the cache, the budget and the transport",
+   "When the daily guest budget or a guest's cap is spent, no further model call is made for guests, users are unaffected, and the route answers with a rules-only flag",
+   "A guest row, its key and its file are gone within one hour of 24 idle hours, and at once on request",
+   "No form of the guest key is in the database, and a restored database drops every guest row and file before it serves traffic (restore test)",
+   "Past the count limit or the job limit of doc 21 section 5, for a guest or an address, the route returns a plain refusal that offers sign-up and no new count or no new jobs, whichever way the request was made (message, answer, panel or form), in rules-only mode too",
+   "A caller that sends no cookie, or a new one each time, is held to the address limits, and a request without a valid signed address gets no count and no jobs",
+   "An id that the server did not issue is never accepted, and a new id is issued when the first fact is stored, so a planted cookie value reads nothing the visitor typed",
+   "No message text reaches a log, trace, audit row or table (scan test with planted markers)"
+  ],
+  "tests": [
+   "RLS and grant tests on real Postgres",
+   "Gateway tests for consent and budget",
+   "Authorization matrix rows for the guest policy",
+   "Retention test on a simulated clock"
+  ],
+  "files": [
+   "docs/design/T-863.md",
+   "packages/db/src/schema/*",
+   "packages/db/migrations/*",
+   "packages/contracts/src/route.ts",
+   "packages/llm-gateway/src/*",
+   "packages/kv/src/*",
+   "apps/api/src/start/*",
+   "docs/security/register/*",
+   "docs/runbooks/restore.md"
+  ],
+  "why": "New trust boundary, new gateway subject and money at risk from anonymous traffic.",
+  "round": 2
+ },
+ {
+  "id": "T-865",
+  "wave": 12,
+  "lane": "D",
+  "model": "OS",
+  "review": true,
+  "size": "L",
+  "pri": "CRITICAL",
+  "deps": [
+   "T-863",
+   "T-864",
+   "T-961"
+  ],
+  "dec": [
+   "D-32"
+  ],
+  "hot": "packages/db/jobs",
+  "title": "True counts: jobs that fit, and jobs that depend on an answer",
+  "delivers": "The two numbers in the chat (doc 21 section 4), over the search rows of T-961 (its parts 2 and 3 must be on main). For a set of start facts: how many open roles fit, how many depend on a fact we do not have, how many each unknown fact would settle alone and in pairs, what each widening adds, and up to five sample roles as facts only, following T-964's rules for crawled copies. Adds `needs_us_person` and `needs_clearance` to the search row from the stored knockouts, and `work_type` from what the posting states (never a model guess), expand only. When a role depends on a fact is the table in doc 21 section 4, as built in T-864. Creates the read-only role `autopilot_start_count`, which can select from the search row and T-964's projection and nothing else, and runs every count as that role. Counts stop at 10,000. Results are cached briefly by a keyed hash of the facts. Opus designs the query and its plan; Sonnet builds it.",
+  "acc": [
+   "On a seeded set, both numbers equal a brute-force count written from the table in doc 21 section 4, for 200 generated fact sets; above 10,000 both read as stopped (test with a lowered stop)",
+   "The count role cannot read the guest table or any user table (grant test)",
+   "p95 is under 500 ms with 500,000 open roles on the benchmark machine, with no sequential scan on the search table",
+   "Answering a question moves every undecided role it settles to fits or out, moves a fitting role to out only where the table says so, and changes no other role (property test)",
+   "A signed-out caller gets at most five roles per search, no cursor and no description text, and every count and every role shown is charged to the limits of T-863, and past them the route refuses in plain words",
+   "Duplicates, closed and flagged roles are never counted"
+  ],
+  "tests": [
+   "Brute-force comparison on real Postgres",
+   "Benchmark with EXPLAIN assertions",
+   "Response contract test"
+  ],
+  "files": [
+   "docs/design/T-865.md",
+   "packages/db/src/job-search.ts",
+   "packages/db/migrations/*",
+   "packages/contracts/src/routes/start.ts",
+   "apps/api/src/start/*"
+  ],
+  "why": "A wrong number here is the product's first promise broken; Opus designs the counting, Sonnet builds.",
+  "round": 3
+ },
+ {
+  "id": "T-866",
+  "wave": 12,
+  "lane": "C",
+  "model": "OS",
+  "review": true,
+  "size": "M",
+  "pri": "HIGH",
+  "deps": [
+   "T-863",
+   "T-864"
+  ],
+  "dec": [
+   "D-31"
+  ],
+  "hot": "packages/llm-gateway/routes",
+  "title": "Read what the visitor typed into facts",
+  "delivers": "Doc 21 section 3. Rules first: title catalogue, place gazetteer, pay, remote, level and work type parsers. Only when meaningful words are left over, one call to a new route `readStartMessage` (Sonnet 5.5, low effort) that returns a patch to the start facts, each value with the words it came from. Code checks every quote against the message, maps titles to the catalogue and drops the rest. An unclear title becomes a choice of up to three. Corrections work ('actually, not remote'). Nothing the model writes is shown. With AI off, the budget spent, or S3 wording that the T-864 screen could not cut cleanly, no model call is made and the rules still answer.",
+  "acc": [
+   "On 400 labelled first messages, at least 95% of the facts returned are right and at least 90% of the facts present are found, across the 20 title families and with typos",
+   "A fact whose words are not in the message is dropped, and the injection set changes no fact and shows no model text",
+   "At least half of the labelled messages need no model call",
+   "A message whose S3 wording was not cut cleanly makes no model call (test)",
+   "The recorded cost per model call stays under 1 cent, checked from the ledger in the eval"
+  ],
+  "tests": [
+   "Eval set in replay mode",
+   "Injection set",
+   "Rules-only test"
+  ],
+  "files": [
+   "docs/design/T-866.md",
+   "packages/llm-gateway/src/routes/read-start-message.ts",
+   "packages/core/src/start/*",
+   "packages/evals/**",
+   "fixtures/evals/read-start-message/*"
+  ],
+  "why": "Opus fixes the prompt, schema and checks; Sonnet builds the parsers and the labelled set.",
+  "round": 3
+ },
+ {
+  "id": "T-867",
+  "wave": 12,
+  "lane": "U",
+  "model": "S",
+  "review": true,
+  "size": "L",
+  "pri": "CRITICAL",
+  "deps": [
+   "T-863",
+   "T-864",
+   "T-865",
+   "T-866"
+  ],
+  "dec": [],
+  "hot": "apps/web/public",
+  "title": "The landing page chat",
+  "delivers": "The page at `/` for signed-out visitors, behind the flag `start_chat` (doc 21 sections 1 and 9, and the mock-up linked there). One question, one box, three examples and 'Start with my resume' (shown once T-868 is on main). Then the conversation: one question at a time with tappable answers, free text and Skip; the count; up to five sample jobs; the panel 'What I know so far' with edit, remove and clear; 'Use a form instead'; and the save card. Says it is software, names the AI provider under the box, no typing delay. A signed-in person still gets Today at `/`. **Shared files:** T-857 has the other public pages and the `(public)` layout, footer and claims file (whichever item is first creates the layout); T-852 has the job card view model, reused in a signed-out variant; `apps/web/src/proxy.ts` is touched by both this and T-857.",
+  "acc": [
+   "A first-time visitor gets a count after one message with no account, email or dialog in between (browser test)",
+   "The whole conversation works with a keyboard and a screen reader (each reply announced once), at 390px, with reduced motion, and passes axe",
+   "It works without JavaScript as a form that posts and shows the same count",
+   "The page meets the web performance budget and loads nothing from a third party",
+   "With the flag off, `/` behaves exactly as today; with it on, a signed-in person sees Today"
+  ],
+  "tests": [
+   "Browser tests with axe",
+   "No-JavaScript test",
+   "Budget check",
+   "Parity row"
+  ],
+  "files": [
+   "apps/web/src/app/(public)/start/**",
+   "apps/web/src/proxy.ts",
+   "packages/app-client/src/start/*",
+   "packages/ui/src/*",
+   "docs/plan/mobile/tools/parity.py"
+  ],
+  "why": "Screens against finished APIs and a fixed design; reviewed because it is the first public, unauthenticated write.",
+  "round": 4
+ },
+ {
+  "id": "T-868",
+  "wave": 12,
+  "lane": "U",
+  "model": "OS",
+  "review": true,
+  "size": "M",
+  "pri": "HIGH",
+  "deps": [
+   "T-863",
+   "T-866"
+  ],
+  "dec": [
+   "D-31"
+  ],
+  "hot": "apps/workers/resume",
+  "title": "A resume before the account",
+  "delivers": "The visitor adds a PDF or Word file in the chat and the best matches move to the top. The file goes through the same scan and the same sandboxed text extraction as today (T-109, T-203), under the guest's key. A short read, `readStartResume` (Sonnet 5.5, low effort, contact details and S3 lines removed first), returns recent titles, level, years and up to 30 skills, each found in the text; the full resume read runs only after sign-up. The strong-match count uses title, level and skills. Starting with the resume and no message works too. Opus designs the guest path through the file store and the sandbox; Sonnet builds it.",
+  "acc": [
+   "A resume alone gives a first count, and the person can correct every fact it filled in",
+   "The file, its text and its summary are deleted with the guest, and are moved, not copied, on claim",
+   "A second resume read by the same guest, a file over the limit and a file that fails the scan are refused with a plain message",
+   "Every skill and title shown is found in the resume text (test)"
+  ],
+  "tests": [
+   "Integration test through the scan and the sandbox",
+   "Deletion test",
+   "Eval set in replay mode"
+  ],
+  "files": [
+   "docs/design/T-868.md",
+   "apps/workers/src/resume/*",
+   "apps/api/src/start/*",
+   "packages/files/src/*",
+   "packages/llm-gateway/src/routes/read-start-resume.ts"
+  ],
+  "why": "Untrusted files from anonymous people; Opus designs the path, Sonnet reuses the pieces.",
+  "round": 4
+ },
+ {
+  "id": "T-869",
+  "wave": 12,
+  "lane": "S",
+  "model": "O",
+  "review": true,
+  "size": "M",
+  "pri": "CRITICAL",
+  "deps": [
+   "T-863",
+   "T-864"
+  ],
+  "dec": [],
+  "hot": "apps/api/auth",
+  "title": "Sign-up keeps everything the visitor said",
+  "delivers": "Doc 21 section 6. 'Continue with Google' or 'Continue with email' starts the existing sign-in; the guest is then claimed in one transaction: creates the profile, titles, targets and answers, moves the resume, ticks the onboarding steps those facts finish, and deletes the guest. The claim is bound to the guest cookie and to this sign-in, and works once. Every person, with a new account too, first sees what will be saved and can discard it, because someone else may have used the same browser. The claim accepts only an id that the server issued (T-863). For an account that already has a profile, nothing is written until the person picks a new profile or discards. Sponsorship, US person and clearance become saved answers only after the person confirms them. The full resume import starts when the AI question has been answered. Audited. Design note first (docs/design/T-869.md).",
+  "acc": [
+   "After sign-up every confirmed fact is in the profile, and no onboarding step asks for it again",
+   "A claim with another browser's cookie, a second claim, and a claim after expiry write nothing and still sign the person in",
+   "Facts or a resume from a guest cookie that someone else planted are never written to an account, new or existing, before the person has seen them and chosen to keep them",
+   "A failure at any point leaves either the guest or the profile complete, never half of each (fault injection)",
+   "An eligibility answer that was not confirmed is never available to a form fill"
+  ],
+  "tests": [
+   "Integration tests on real Postgres with the fake identity provider",
+   "Fault injection",
+   "Audit test"
+  ],
+  "files": [
+   "docs/design/T-869.md",
+   "apps/api/src/auth/*",
+   "apps/api/src/start/*",
+   "packages/db/src/*",
+   "packages/core/src/onboarding/steps.ts"
+  ],
+  "why": "Moves data across a trust boundary during sign-in.",
+  "round": 3
+ },
+ {
+  "id": "T-870",
+  "wave": 12,
+  "lane": "U",
+  "model": "OS",
+  "review": true,
+  "size": "L",
+  "pri": "HIGH",
+  "deps": [
+   "T-853",
+   "T-867",
+   "T-868",
+   "T-869"
+  ],
+  "dec": [],
+  "hot": "apps/web/onboarding",
+  "title": "From saved profile to automatic applying in the same conversation",
+  "delivers": "Doc 21 section 7. After sign-up the conversation goes on, one card at a time and only for what is missing: AI use, the questions employers may ask (self-ID and standard questions), the resume facts to check, and how to send. Then the pipeline starts, and the closing message says from real state how many applications are being prepared, how many can go out by themselves and how many will need a click, and why. Gmail and the extension are offered when they first help. Self-ID cards post straight to the existing encrypted route and never enter the conversation's message stream. **Shared files:** T-853 owns `apps/web/src/app/(app)/onboarding/**` and `packages/core/src/onboarding/steps.ts`; this item reuses its cards and server-ticked steps and adds no second version of a step. Opus designs the order, the resume points and the closing states; Sonnet builds.",
+  "acc": [
+   "A person who leaves at any card comes back to the same card, on any device",
+   "No application is prepared before the resume facts are checked, and none is sent without the T-955 approval at its current version or the person's own click",
+   "No self-ID value appears in the conversation, a log, a trace or a model call (scan test)",
+   "The closing message matches the pipeline's state in every combination of approval, open hiring systems and limits (table test)",
+   "Consent, self-ID and send approval keep their current tests unchanged"
+  ],
+  "tests": [
+   "Browser journey",
+   "Table test of the closing states",
+   "Scan test"
+  ],
+  "files": [
+   "docs/design/T-870.md",
+   "apps/web/src/app/(app)/onboarding/**",
+   "apps/web/src/app/(public)/start/**",
+   "packages/core/src/start/*",
+   "apps/api/src/onboarding/*"
+  ],
+  "why": "Legal consent steps in a new order; Opus fixes the order and states, Sonnet builds the cards.",
+  "round": 5
+ },
+ {
+  "id": "T-871",
+  "wave": 12,
+  "lane": "P",
+  "model": "S",
+  "review": true,
+  "size": "S",
+  "pri": "LOW",
+  "deps": [
+   "T-870"
+  ],
+  "dec": [],
+  "hot": "apps/api/billing",
+  "title": "A place for the paywall, switched off",
+  "delivers": "Doc 21 section 8. One server-side check, `canStart`, between 'how to send' and the start of the pipeline, that reads the plan rules of T-508 and a configuration with one setting: off, or which plan is needed. A plan card in the conversation with price, what stays free and a way back, shown only when the check says so. Ships off; turning it on needs cole's price (ADR-0018).",
+  "acc": [
+   "With the setting off, no request or screen differs from before this item",
+   "With it on in a test, a person without the plan cannot start the pipeline through any route, and one who already started is not stopped",
+   "The price and what stays free are shown before any payment page"
+  ],
+  "tests": [
+   "API tests for both settings",
+   "Browser test of the plan card"
+  ],
+  "files": [
+   "packages/core/src/billing/*",
+   "apps/api/src/billing/*",
+   "apps/web/src/app/(app)/onboarding/**"
+  ],
+  "why": "Small check on finished entitlement code; reviewed because it gates money and access.",
+  "round": 6
+ },
+ {
+  "id": "T-872",
+  "wave": 12,
+  "lane": "I",
+  "model": "S",
+  "review": false,
+  "size": "M",
+  "pri": "HIGH",
+  "deps": [
+   "T-867",
+   "T-869"
+  ],
+  "dec": [],
+  "hot": "apps/admin/funnel",
+  "title": "See where visitors stop",
+  "delivers": "Counts and times for each step of doc 21 section 1: page opened, first message, first count, questions answered or skipped, resume added, account made, each card done, pipeline started, first application prepared. First-party events with a closed list of names and no content, facts, address or cookie value in them. An operator page with the steps by day and by device, the times against the targets in doc 21, model cost per visitor and per new account, and how often the rules-only mode was used. Alarms when the guest budget passes 80% and when the step from message to count drops sharply.",
+  "acc": [
+   "Every step in doc 21 section 1 has an event, and an unknown event name or field is refused",
+   "No event can be tied to a person or a guest row (schema test)",
+   "The page shows time to first count and time to start at the median and p90, and cost per new account",
+   "Both alarms fire in a test"
+  ],
+  "tests": [
+   "Contract test",
+   "Alarm tests",
+   "Operator page authorization test"
+  ],
+  "files": [
+   "packages/contracts/src/client-events.ts",
+   "apps/web/src/lib/*",
+   "apps/admin/src/routes/*",
+   "infra/src/constructs/observability.ts"
+  ],
+  "why": "Known patterns (T-817, T-936) with a closed schema.",
+  "round": 5
+ },
+ {
+  "id": "T-873",
+  "wave": 12,
+  "lane": "U",
+  "model": "S",
+  "review": false,
+  "size": "M",
+  "pri": "MEDIUM",
+  "deps": [
+   "T-870"
+  ],
+  "dec": [],
+  "hot": "apps/mobile/onboarding",
+  "title": "The same start in the phone app",
+  "delivers": "The conversation on the phone, on the shared client code of T-867 and T-870, as the first thing a new person sees after sign-in, in front of the screens that T-925 has built. The app asks the AI question before the first message (Apple guideline 5.1.2) and starts signed in; a person who began on the website finds their facts there. Accessible with VoiceOver and TalkBack. The split with T-925: T-925 builds the full step-by-step first run and lands first; this item adds the conversation, opens T-925's screens for each card, and leaves the step list as the way to resume. T-942 and T-943 wait for T-925 and not for this item.",
+  "acc": [
+   "A new person in the app gets a count after the AI question and one message",
+   "A start begun on the web and claimed there goes on in the app at the same card",
+   "Self-ID cards follow the phone's S3 screen rules (T-911)",
+   "Every acceptance test of T-925 still passes",
+   "Parity rows are done"
+  ],
+  "tests": [
+   "jest-expo screen tests",
+   "Emulator journey",
+   "Parity check"
+  ],
+  "files": [
+   "apps/mobile/src/**",
+   "packages/app-client/src/start/*",
+   "docs/plan/mobile/parity-status/*"
+  ],
+  "why": "Screens on shared, finished logic.",
+  "round": 6
+ },
+ {
+  "id": "T-874",
+  "wave": 12,
+  "lane": "U",
+  "model": "O",
+  "review": true,
+  "size": "M",
+  "pri": "HIGH",
+  "deps": [
+   "T-828",
+   "T-834",
+   "T-870",
+   "T-872"
+  ],
+  "dec": [],
+  "hot": "tools/journeys",
+  "title": "Exit gate: a stranger starts applying in one sitting",
+  "delivers": "Proves the wave and opens the page (doc 21 section 10). Full journeys against the fixtures: a stranger with a resume, one without, a student, a person who needs sponsorship, a person who says no to AI, a person with an account already, and a screen reader user. An abuse rehearsal: scripted visitors from many addresses, hostile messages, attempts to copy the job list, planted cookies. A runbook to turn `start_chat` on and off. The wording for counsel (consent line, software notice, eligibility questions) goes in docs/legal/review.json.",
+  "acc": [
+   "Each journey passes in the system test within its step budget, and the first reaches 'Autopilot is on' with no fact typed twice",
+   "In the rehearsal guest spending never passes the daily budget, signed-in people see no slowdown beyond their route budgets, and scripted visitors who change facts by message, answer, panel and form stay inside the count and job limits of T-863, per guest and per address",
+   "Counts shown on the page equal the search results the same person gets after sign-up, on the same data",
+   "The flag cannot be turned on in prod while a condition in doc 21 section 10 is unmet (test)"
+  ],
+  "tests": [
+   "System journeys",
+   "Abuse rehearsal script",
+   "Flag guard test"
+  ],
+  "files": [
+   "tools/system-test/**",
+   "tools/load/start-abuse.ts",
+   "docs/runbooks/start-chat.md",
+   "docs/legal/review.json"
+  ],
+  "why": "Decides whether strangers may use it; needs adversarial judgement.",
+  "round": 6
  }
 ]

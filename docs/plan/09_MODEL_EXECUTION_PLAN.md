@@ -12,11 +12,11 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 ## 2. Counts
 
-- Pure Opus 5.5: **51** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **48** items
-- Pure Sonnet 5.5: **104** items
-- Sonnet work that gets an Opus 5.5 review before merge: **87** items
-- Sonnet writes the code for **152 of 203** items; Opus designs or owns **99**.
+- Pure Opus 5.5: **54** items
+- Opus 5.5 design → Sonnet 5.5 implementation: **53** items
+- Pure Sonnet 5.5: **108** items
+- Sonnet work that gets an Opus 5.5 review before merge: **94** items
+- Sonnet writes the code for **161 of 215** items; Opus designs or owns **107**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 125 Opus 5.5 sessions, 185 Sonnet 5.5 sessions, and 87 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 134 Opus 5.5 sessions, 197 Sonnet 5.5 sessions, and 94 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -296,3 +296,20 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-891 | A first-deploy guide that works in order, with a tested permissions file | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | HIGH | Opus sets the permission boundary of the deploy role and the order; Sonnet writes the file, test and guide. |
 | T-892 | The deploy workflow passes every setting, and production can follow dev | Sonnet 5.5 (Opus review) | S | HIGH | Mechanical once the comparison test exists; Opus reviews because it is the deploy workflow. |
 | T-893 | Dependency updates arrive and can land | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | HIGH | Opus decides the waiting period and the test lock rule; Sonnet makes the updates. |
+
+### W12 — Landing page chat: matches before an account
+
+| ID | Title | Model | Size | Priority | Why |
+|---|---|---|---|---|---|
+| T-864 | The facts a visitor gives, and the rules that pick the next question | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | CRITICAL | Opus settles the contract every other W12 item uses and the S3 line; the rest is pure functions. |
+| T-863 | A safe place for visitors without an account | Opus 5.5 | L | CRITICAL | New trust boundary, new gateway subject and money at risk from anonymous traffic. |
+| T-865 | True counts: jobs that fit, and jobs that depend on an answer | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | CRITICAL | A wrong number here is the product's first promise broken; Opus designs the counting, Sonnet builds. |
+| T-866 | Read what the visitor typed into facts | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | Opus fixes the prompt, schema and checks; Sonnet builds the parsers and the labelled set. |
+| T-867 | The landing page chat | Sonnet 5.5 (Opus review) | L | CRITICAL | Screens against finished APIs and a fixed design; reviewed because it is the first public, unauthenticated write. |
+| T-868 | A resume before the account | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | Untrusted files from anonymous people; Opus designs the path, Sonnet reuses the pieces. |
+| T-869 | Sign-up keeps everything the visitor said | Opus 5.5 | M | CRITICAL | Moves data across a trust boundary during sign-in. |
+| T-870 | From saved profile to automatic applying in the same conversation | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | HIGH | Legal consent steps in a new order; Opus fixes the order and states, Sonnet builds the cards. |
+| T-871 | A place for the paywall, switched off | Sonnet 5.5 (Opus review) | S | LOW | Small check on finished entitlement code; reviewed because it gates money and access. |
+| T-872 | See where visitors stop | Sonnet 5.5 | M | HIGH | Known patterns (T-817, T-936) with a closed schema. |
+| T-873 | The same start in the phone app | Sonnet 5.5 | M | MEDIUM | Screens on shared, finished logic. |
+| T-874 | Exit gate: a stranger starts applying in one sitting | Opus 5.5 | M | HIGH | Decides whether strangers may use it; needs adversarial judgement. |
