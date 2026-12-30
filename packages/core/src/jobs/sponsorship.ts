@@ -31,12 +31,14 @@ const NEGATION = /\b(?:no|not|never|neither|nor|cannot|unable|without|unless|exc
 const sentences = (text: string): string[] =>
   text.split(/(?<=[.!?;])\s|\n(?=[^\S\n]*[\p{Lu}\d•*-])|\n[^\S\n]*\n|•/u);
 /** Words that make an offer uncertain or narrow. */
-const HEDGE = /\b(?:if|whether|only|few|rarely|may|might|limited)\b/i;
+const HEDGE =
+  /\b(?:if|whether|only|few|rarely|hardly|seldom|may|might|limited|exceptions?|exceptional)\b|\bn\/a\b|\bnot\s+applicable\b/i;
 
 /** A sentence offers sponsorship only if it is about visas or people, negates and hedges nothing. */
 function statementOf(sentence: string): SponsorshipStatement {
   const aboutVisas = VISA.test(sentence) || PERSON.test(sentence);
-  if (NEGATION.test(sentence)) {
+  // "no matter where you are" is an idiom, not a refusal.
+  if (NEGATION.test(sentence.replace(/\bno\s+matter\b/gi, ' '))) {
     return aboutVisas && /sponsor/i.test(sentence) ? 'stated_no' : 'unknown';
   }
   if (sentence.trimEnd().endsWith('?') || HEDGE.test(sentence)) return 'unknown';

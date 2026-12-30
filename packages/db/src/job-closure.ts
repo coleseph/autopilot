@@ -15,6 +15,7 @@
  * A job that reappears is reopened by `upsertDiscoveredJobs`.
  */
 import { sql } from 'drizzle-orm';
+import { holdMissingDetails } from './crawl-detail.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
@@ -81,6 +82,8 @@ export async function reconcileBoardListing(
         toMark.map((r) => sql`${r.id}::uuid`),
         sql`, `,
       )})`);
+  // T-821 D4: no detail is asked for a job that may have closed, and none is kept for a closed one.
+  await holdMissingDetails(tx, { missingJobIds: toMark.map((r) => r.id), closedJobIds: due });
   await tx.execute(sql`UPDATE company_boards SET listing_held_at = NULL WHERE id = ${boardId}`);
   return {
     closedJobIds: due,

@@ -88,11 +88,6 @@
     "reason": "T-935 lands in parts (part 1 is the pure logic: kinds, permission plan, badge); the part that proves this criterion names it in a test title and replaces this entry",
     "until": "2026-12-31"
   },
-  "T-953 AC 4": {
-    "kind": "later-part",
-    "reason": "T-953 part 2d builds the 14-day open-task alarm and a database-side host check on the watcher's writers (watchdog ruling on #797); parts 2b and 2c test the task and the admin view, and this entry goes when 2d lands",
-    "until": "2026-12-31"
-  },
   "T-928 AC 4": {
     "kind": "later-part",
     "reason": "T-928 is built in three parts (part 1 is the pure recorder machine); the part that builds the typed fallback on the practice screen names this criterion in a test title and removes this entry",
@@ -138,11 +133,6 @@
     "reason": "T-961 builds in four parts after its design; part 4 (counts and the benchmark) names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
-  "T-961 AC 4": {
-    "kind": "later-part",
-    "reason": "T-961 builds in four parts after its design; part 3 (query and API, stable paging) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-961 AC 5": {
     "kind": "later-part",
     "reason": "T-961 builds in four parts after its design; part 4 (the escaping table across the consumers) names this criterion in a test title and removes this entry",
@@ -169,5 +159,10 @@
   "T-835 AC 3": {
     "kind": "design-only",
     "reason": "Section 11 gives the build parts of T-976 and T-836 to T-843, and section 12 says nothing is left open; the reviewers check it"
+  },
+  "T-991 AC 7": {
+    "kind": "later-part",
+    "reason": "T-991 builds in three parts; the last part (the operator page) lists every caller of the code creator, names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
   }
 }

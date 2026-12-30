@@ -1,5 +1,5 @@
 {
-  "id": "c70fa6c7-ae54-4aad-8844-573a50f117ce",
+  "id": "de303758-3d21-4f7c-b4dd-1941c1856f10",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6819,6 +6819,234 @@
         "crawl_host_holds_reason_known": {
           "name": "crawl_host_holds_reason_known",
           "value": "\"crawl_host_holds\".\"reason\" IN ('budget_paused', 'hourly_cap', 'robots_disallowed', 'bot_check')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.posting_detail_queue": {
+      "name": "posting_detail_queue",
+      "schema": "",
+      "columns": {
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "board_id": {
+          "name": "board_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "crawl_lane": {
+          "name": "crawl_lane",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "host_key": {
+          "name": "host_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "detail_ref": {
+          "name": "detail_ref",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "listing_hash": {
+          "name": "listing_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'waiting'"
+        },
+        "priority": {
+          "name": "priority",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "queued_at": {
+          "name": "queued_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claim_at": {
+          "name": "claim_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unreadable_count": {
+          "name": "unreadable_count",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "transit_failures": {
+          "name": "transit_failures",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "lease_seq": {
+          "name": "lease_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "leased_by": {
+          "name": "leased_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "posting_detail_queue_claim_idx": {
+          "name": "posting_detail_queue_claim_idx",
+          "columns": [
+            {
+              "expression": "crawl_lane",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "host_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "priority",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "claim_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "board_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"posting_detail_queue\".\"state\" = 'waiting'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "posting_detail_queue_board_idx": {
+          "name": "posting_detail_queue_board_idx",
+          "columns": [
+            {
+              "expression": "board_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "posting_detail_queue_leased_idx": {
+          "name": "posting_detail_queue_leased_idx",
+          "columns": [
+            {
+              "expression": "board_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"posting_detail_queue\".\"lease_until\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "posting_detail_queue_job_id_jobs_id_fk": {
+          "name": "posting_detail_queue_job_id_jobs_id_fk",
+          "tableFrom": "posting_detail_queue",
+          "tableTo": "jobs",
+          "columnsFrom": [
+            "job_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "posting_detail_queue_board_id_company_boards_id_fk": {
+          "name": "posting_detail_queue_board_id_company_boards_id_fk",
+          "tableFrom": "posting_detail_queue",
+          "tableTo": "company_boards",
+          "columnsFrom": [
+            "board_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "posting_detail_queue_reason_known": {
+          "name": "posting_detail_queue_reason_known",
+          "value": "\"posting_detail_queue\".\"reason\" IN ('new', 'changed', 'sweep')"
+        },
+        "posting_detail_queue_state_known": {
+          "name": "posting_detail_queue_state_known",
+          "value": "\"posting_detail_queue\".\"state\" IN ('waiting', 'given_up', 'gone')"
+        },
+        "posting_detail_queue_priority_range": {
+          "name": "posting_detail_queue_priority_range",
+          "value": "\"posting_detail_queue\".\"priority\" BETWEEN 0 AND 3"
+        },
+        "posting_detail_queue_ref_small": {
+          "name": "posting_detail_queue_ref_small",
+          "value": "pg_column_size(\"posting_detail_queue\".\"detail_ref\") <= 1024"
         }
       },
       "isRLSEnabled": false

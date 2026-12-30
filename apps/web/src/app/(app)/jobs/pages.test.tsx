@@ -57,6 +57,7 @@ const queueItem = (over: Partial<QueueItem> = {}): QueueItem =>
     knockouts: [{ kind: 'clearance', detail: null }],
     ghostScore: 0.9,
     ghostReasons: [],
+    formState: 'ready',
     ...over,
   }) as QueueItem;
 
@@ -94,6 +95,24 @@ describe('T-852 AC 1 the jobs page', () => {
       'Work type',
     ])
       expect(out).toContain(text);
+  });
+
+  it('T-821 AC 4: says the form is still being read and does not offer adding the job yet', async () => {
+    feed([queueItem({ formState: 'reading' })]);
+    const reading = await page();
+    expect(reading).toContain('We are still reading this job’s application form.');
+    expect(reading).not.toContain('Add to my applications');
+    // Saving and skipping still work while the form is read.
+    expect(reading).toContain('Save for later');
+
+    feed([queueItem({ formState: 'gone' })]);
+    const gone = await page();
+    expect(gone).toContain('This job may have closed.');
+    expect(gone).not.toContain('Add to my applications');
+
+    // No stored form: the person applies on the employer's page, so adding is offered.
+    feed([queueItem({ formState: 'on_page' })]);
+    expect(await page()).toContain('Add to my applications');
   });
 
   it('pages a long list and offers to loosen filters that hide everything', async () => {

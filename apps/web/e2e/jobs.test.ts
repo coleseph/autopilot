@@ -36,6 +36,7 @@ const queueItem = (n: number, over: object) => ({
   ghostScore: null,
   ghostReasons: [],
   knockouts: [],
+  formState: 'ready',
   ...over,
 });
 

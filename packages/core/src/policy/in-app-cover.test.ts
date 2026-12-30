@@ -33,6 +33,7 @@ const facts: SendFacts = {
   duplicate: false,
   companyBlocked: false,
   employerOrg: null,
+  formBeingRead: false,
 };
 
 describe('coversSend: in-app refusals (T-969 D11 and condition 2)', () => {

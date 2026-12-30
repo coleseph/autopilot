@@ -261,8 +261,45 @@ export * from './dedupe.js';
 export * from './job-roles.js';
 export * from './job-roles-backfill.js';
 export * from './job-search.js';
+export * from './job-search-query.js';
+export * from './job-search-view.js';
 export * from './job-closure.js';
 export * from './pay.js';
+export {
+  DETAIL_GIVE_UP_AFTER,
+  enqueueDetails,
+  formStateOf,
+  postingFormState,
+  usableFormSchemaId,
+  applicationFormState,
+  type DetailEnqueue,
+  type DetailReason,
+  type DetailRef,
+  type DetailState,
+  type PostingFormState,
+} from './crawl-detail.js';
+export {
+  claimDetailBatch,
+  renewDetailLease,
+  type DetailBatch,
+  type DetailClaim,
+  type DetailItem,
+  type DetailLease,
+} from './crawl-detail-claim.js';
+export {
+  commitDetailBatch,
+  type DetailColumns,
+  type DetailCommitSummary,
+  type DetailResult,
+} from './crawl-detail-commit.js';
+export { refuseDetailBatch, type DetailRefusal } from './crawl-detail-pause.js';
+export {
+  DETAIL_PROMOTE_WINDOW,
+  detailBacklog,
+  promoteWantedDetails,
+  type DetailBacklog,
+  type DetailPromotion,
+} from './crawl-detail-gauges.js';
 export * from './posting-quarantine.js';
 export * from './match-fanout.js';
 export * from './audit-export.js';

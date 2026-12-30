@@ -9,6 +9,7 @@
  * calls this: the count and the `submit_intent` write are then one atomic step (condition 2).
  */
 import { sql } from 'drizzle-orm';
+import { FORM_USABLE_J } from './crawl-detail.js';
 import type { Tx } from './tx.js';
 
 export interface SendFactRow {
@@ -30,6 +31,12 @@ export interface RawSendFacts {
   readonly provenancePassed: boolean;
   readonly scamFlag: boolean;
   readonly duplicate: boolean;
+  /**
+   * T-821 D8: the job's form is still being read by the crawl, or its last read ended without one
+   * (the posting answered 404, or the read was given up). The stored form, if any, is from an older
+   * listing and is not loaded, so the missing-form rule above refuses the send as well.
+   */
+  readonly formBeingRead: boolean;
   /** The T-975 block list is not built yet, so no company is blocked; T-975 wires it here (T-969 D11). */
   readonly companyBlocked: boolean;
   /**
@@ -51,6 +58,7 @@ interface Head extends Record<string, unknown> {
   duplicate: boolean;
   provenance: boolean;
   native: boolean;
+  form_reading: boolean;
 }
 
 /**
@@ -72,7 +80,7 @@ async function unmappedFields(
       FROM (SELECT DISTINCT f.value ->> 'signature' AS sig
               FROM applications a
               JOIN jobs j ON j.id = a.job_id
-              JOIN form_schemas fs ON fs.id = j.form_schema_id
+              JOIN form_schemas fs ON fs.id = j.form_schema_id AND ${FORM_USABLE_J}
              CROSS JOIN LATERAL jsonb_array_elements(
                    CASE WHEN jsonb_typeof(fs.schema -> 'fields') = 'array'
                         THEN fs.schema -> 'fields' ELSE '[]'::jsonb END) AS f
@@ -89,6 +97,26 @@ async function coveredToday(tx: Tx, userId: string, utcDayStart: Date): Promise<
      WHERE user_id = ${userId} AND event = 'start_submit' AND approval_id IS NOT NULL
        AND created_at >= ${utcDayStart.toISOString()}`);
   return Number(today.rows[0]?.n ?? 0);
+}
+
+/** One fact per stored answer row of the application: its intent, risk and whether it is confirmed. */
+async function answerFacts(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+): Promise<readonly SendFactRow[]> {
+  const answers = await tx.execute<{
+    intent: string | null;
+    risky: boolean;
+    confirmed: boolean;
+  }>(sql`
+    SELECT aa.intent_key AS intent,
+           (qi.key IS NULL OR qi.risk_class = 'risky' OR qi.sensitivity IN ('S2', 'S3')) AS risky,
+           (aa.decision = 'stored') AS confirmed
+      FROM application_answers aa
+      LEFT JOIN question_intents qi ON qi.key = aa.intent_key
+     WHERE aa.application_id = ${applicationId} AND aa.user_id = ${userId}`);
+  return answers.rows;
 }
 
 /** null when the application has no profile or job (nothing to cover). `utcDayStart` is the start of today in UTC. */
@@ -117,7 +145,8 @@ export async function loadSendFacts(
                         SELECT 1 FROM unnest(d.cited_fact_ids) AS cf(id)
                          LEFT JOIN experience_facts x ON x.id = cf.id AND x.user_id = a.user_id
                          WHERE x.id IS NULL OR x.never_use OR x.updated_at > d.updated_at)) AS provenance,
-           coalesce(fs.schema ->> 'ats' = 'autopilot', false) AS native
+           coalesce(fs.schema ->> 'ats' = 'autopilot', false) AS native,
+           NOT (${FORM_USABLE_J}) AS form_reading
       FROM applications a
       JOIN jobs j ON j.id = a.job_id
       LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id LEFT JOIN jobs dj ON dj.id = j.duplicate_of
@@ -125,17 +154,7 @@ export async function loadSendFacts(
      WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
   const h = head.rows[0];
   if (h === undefined || h.profile_id === null) return null;
-  const answers = await tx.execute<{
-    intent: string | null;
-    risky: boolean;
-    confirmed: boolean;
-  }>(sql`
-    SELECT aa.intent_key AS intent,
-           (qi.key IS NULL OR qi.risk_class = 'risky' OR qi.sensitivity IN ('S2', 'S3')) AS risky,
-           (aa.decision = 'stored') AS confirmed
-      FROM application_answers aa
-      LEFT JOIN question_intents qi ON qi.key = aa.intent_key
-     WHERE aa.application_id = ${applicationId} AND aa.user_id = ${userId}`);
+  const answers = await answerFacts(tx, userId, applicationId);
   const unmapped = await unmappedFields(tx, userId, applicationId);
   return {
     profileId: h.profile_id,
@@ -144,10 +163,11 @@ export async function loadSendFacts(
     profileDailyCap: h.daily_cap,
     profileFitThreshold: h.fit_threshold,
     coveredToday: await coveredToday(tx, userId, utcDayStart),
-    fields: [...answers.rows, ...unmapped],
+    fields: [...answers, ...unmapped],
     provenancePassed: h.provenance,
     scamFlag: h.scam,
     duplicate: h.duplicate,
+    formBeingRead: h.form_reading,
     companyBlocked: false,
     employerOrg: h.native ? { verifiedDaysAgo: null } : null,
   };

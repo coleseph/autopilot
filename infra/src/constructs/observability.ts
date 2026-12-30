@@ -362,6 +362,53 @@ export class Observability extends Construct {
       'CrawlBoardShapeFailed',
       { dimensions: { Vendor: '$.vendor' }, crawl: 'only' },
     );
+    // T-821 D9: the detail queue. Ages are read as a maximum over the lanes; the counters by
+    // hiring system. `crawl.detail.gave_up` is the detail side of the shape alarm's question.
+    for (const [name, event] of [
+      ['CrawlDetailOldestWantedAge', METRIC_EVENTS.crawlDetailOldestWantedAge],
+      ['CrawlDetailOldestNewAge', METRIC_EVENTS.crawlDetailOldestNewAge],
+      ['CrawlDetailOldestSweepAge', METRIC_EVENTS.crawlDetailOldestSweepAge],
+    ] as const) {
+      filter(name, metricFilterPattern(event), NS.workers, name, {
+        metricValue: '$.ageSeconds',
+        crawl: 'only',
+      });
+    }
+    filter(
+      'CrawlDetailWaiting',
+      metricFilterPattern(METRIC_EVENTS.crawlDetailWaiting),
+      NS.workers,
+      'CrawlDetailWaiting',
+      { metricValue: '$.count', dimensions: { Lane: '$.lane' }, crawl: 'only' },
+    );
+    for (const [name, event] of [
+      ['CrawlDetailRead', METRIC_EVENTS.crawlDetailRead],
+      ['CrawlDetailSuperseded', METRIC_EVENTS.crawlDetailSuperseded],
+      ['CrawlDetailGaveUp', METRIC_EVENTS.crawlDetailGaveUp],
+      ['CrawlDetailGone', METRIC_EVENTS.crawlDetailGone],
+      ['CrawlDetailBlockedChanged', METRIC_EVENTS.crawlDetailBlockedChanged],
+    ] as const) {
+      filter(name, metricFilterPattern(event), NS.workers, name, {
+        metricValue: '$.count',
+        dimensions: { Vendor: '$.vendor' },
+        crawl: 'only',
+      });
+    }
+    filter(
+      'CrawlDetailDeferred',
+      metricFilterPattern(METRIC_EVENTS.crawlDetailDeferred),
+      NS.workers,
+      'CrawlDetailDeferred',
+      { dimensions: { Vendor: '$.vendor' }, crawl: 'only' },
+    );
+    // T-821 D9: an application held over an hour because its job's form is still being read.
+    filter(
+      'ApplicationsHeldFormReading',
+      metricFilterPattern(METRIC_EVENTS.applicationsHeldFormReading),
+      NS.workers,
+      'ApplicationsHeldFormReading',
+      { workersOnly: true },
+    );
     filter(
       'EnrichBacklog',
       metricFilterPattern(METRIC_EVENTS.enrichBacklog),
@@ -463,6 +510,29 @@ export class Observability extends Construct {
       },
     );
 
+    // T-953 D5: a terms review task has stayed open for 14 days (the weekly watcher logs one line per task).
+    filter(
+      'TermsTaskOverdue',
+      metricFilterPattern(METRIC_EVENTS.termsTaskOverdue),
+      NS.workers,
+      'TermsTaskOverdue',
+      { workersOnly: true },
+    );
+    alarm(
+      'terms-task-overdue',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'TermsTaskOverdue',
+        statistic: 'Sum',
+        period: Duration.days(1),
+      }),
+      {
+        threshold: 1,
+        description:
+          'A terms review task has been open for 14 days; an operator must close it in the admin console',
+      },
+    );
+
     // T-714 §6.4: an ATS API host above 80% of its hourly cap for 3 hours; grow the cap or cadence.
     alarm(
       'crawl-host-budget-high',
@@ -520,6 +590,41 @@ export class Observability extends Construct {
         'Ticket: over 50 boards are paused on one host (a bot check or a robots rule). Find the host in the ' +
         'crawl.paused_per_host log line and read docs/runbooks/crawl.md before clearing any pause',
     });
+    // T-821 D9: the detail queue, counting only details that can be claimed now.
+    alarm(
+      'crawl-detail-wanted-old',
+      crawlMetric('CrawlDetailOldestWantedAge', 'Maximum', Duration.minutes(5)),
+      {
+        threshold: CRAWL_ALARMS.detailWantedAgeSeconds,
+        periods: CRAWL_ALARMS.detailWantedMinutes / 5,
+        operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+        description:
+          'Ticket: a posting someone wants has waited over an hour for its application form to be read, for ' +
+          '30 minutes. Its job says the form is still being read. Runbook: docs/runbooks/crawl.md',
+      },
+    );
+    alarm(
+      'crawl-detail-new-old',
+      crawlMetric('CrawlDetailOldestNewAge', 'Maximum', Duration.hours(1)),
+      {
+        threshold: CRAWL_ALARMS.detailNewAgeSeconds,
+        operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+        description:
+          'Ticket: a new posting has waited over 7 days for its detail to be read: the detail queue is not ' +
+          'draining. Runbook: docs/runbooks/crawl.md',
+      },
+    );
+    alarm(
+      'crawl-detail-sweep-old',
+      crawlMetric('CrawlDetailOldestSweepAge', 'Maximum', Duration.hours(1)),
+      {
+        threshold: CRAWL_ALARMS.detailSweepAgeSeconds,
+        operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+        description:
+          'Ticket: a weekly re-read of a stored form has waited over 14 days, so stored forms may be older ' +
+          'than a week. Runbook: docs/runbooks/crawl.md',
+      },
+    );
     // T-822: one alarm per hiring system, never one per board. Its boards store nothing new and
     // close nothing while their listings are unreadable, so this is a ticket for the connector.
     for (const vendor of CRAWL_SHAPE_VENDORS) {
