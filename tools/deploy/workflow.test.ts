@@ -255,6 +255,11 @@ describe('settings the deploy workflow passes to cdk (T-892)', () => {
   const NOT_PASSED: Record<string, string> = {
     Region: 'every environment is us-east-1, which the workflow and its registry assume',
   };
+  /** Passed as a fixed value in the workflow, not from a repository variable. */
+  const FIXED: Record<string, string> = {
+    // Phone pairing stays off until the mobile launch gate (T-943); prod needs an explicit value.
+    MobileRedirectUris: 'none',
+  };
   const config = readFileSync(root('infra/src/config.ts'), 'utf8');
 
   /** Names as config.ts writes them, plus what a run records, so a conditional lookup counts too. */
@@ -280,7 +285,8 @@ describe('settings the deploy workflow passes to cdk (T-892)', () => {
     const missing = settings().filter((name) => {
       const variable = `${env.toUpperCase()}${snake(name)}`;
       const github = name === 'Account' ? `${variable}_ID` : variable;
-      const line = `CDK_${variable}: \${{ vars.AWS_${github} }}\n`;
+      const value = FIXED[name] ?? `\${{ vars.AWS_${github} }}`;
+      const line = `CDK_${variable}: ${value}\n`;
       // The account ids sit in the workflow-wide env: every synth needs all three.
       return !(name === 'Account' ? workflow : job(env)).includes(line);
     });

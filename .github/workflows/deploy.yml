@@ -29,6 +29,8 @@ permissions:
 
 env:
   CDK_DISABLE_CLI_TELEMETRY: 'true'
+  # Every job passes `none` for the phone return links: phone pairing stays off until the mobile launch
+  # gate (T-943). Prod refuses to boot without an explicit value, so the line cannot be left out.
   # Every environment's account goes to every synth: the app refuses a configuration where one is
   # missing once staging or prod exists (an unset account would deploy into the caller's account).
   CDK_DEV_ACCOUNT: ${{ vars.AWS_DEV_ACCOUNT_ID }}
@@ -103,7 +105,7 @@ jobs:
       CDK_DEV_AUTO_RUNNER_API_URL: ${{ vars.AWS_DEV_AUTO_RUNNER_API_URL }}
       CDK_DEV_AUTO_RUNNER_API_CERTIFICATE_ARN: ${{ vars.AWS_DEV_AUTO_RUNNER_API_CERTIFICATE_ARN }}
       CDK_DEV_MAIL_DOMAIN: ${{ vars.AWS_DEV_MAIL_DOMAIN }}
-      CDK_DEV_MOBILE_REDIRECT_URIS: ${{ vars.AWS_DEV_MOBILE_REDIRECT_URIS }}
+      CDK_DEV_MOBILE_REDIRECT_URIS: none
       CDK_DEV_MOBILE_IOS_TEAM_ID: ${{ vars.AWS_DEV_MOBILE_IOS_TEAM_ID }}
       CDK_DEV_MOBILE_ANDROID_CERT_SHA256: ${{ vars.AWS_DEV_MOBILE_ANDROID_CERT_SHA256 }}
       CDK_DEV_VAPID_PUBLIC_KEY: ${{ vars.AWS_DEV_VAPID_PUBLIC_KEY }}
@@ -228,7 +230,7 @@ jobs:
       CDK_STAGING_AUTO_RUNNER_API_URL: ${{ vars.AWS_STAGING_AUTO_RUNNER_API_URL }}
       CDK_STAGING_AUTO_RUNNER_API_CERTIFICATE_ARN: ${{ vars.AWS_STAGING_AUTO_RUNNER_API_CERTIFICATE_ARN }}
       CDK_STAGING_MAIL_DOMAIN: ${{ vars.AWS_STAGING_MAIL_DOMAIN }}
-      CDK_STAGING_MOBILE_REDIRECT_URIS: ${{ vars.AWS_STAGING_MOBILE_REDIRECT_URIS }}
+      CDK_STAGING_MOBILE_REDIRECT_URIS: none
       CDK_STAGING_MOBILE_IOS_TEAM_ID: ${{ vars.AWS_STAGING_MOBILE_IOS_TEAM_ID }}
       CDK_STAGING_MOBILE_ANDROID_CERT_SHA256: ${{ vars.AWS_STAGING_MOBILE_ANDROID_CERT_SHA256 }}
       CDK_STAGING_VAPID_PUBLIC_KEY: ${{ vars.AWS_STAGING_VAPID_PUBLIC_KEY }}
@@ -330,7 +332,7 @@ jobs:
       CDK_PROD_AUTO_RUNNER_API_URL: ${{ vars.AWS_PROD_AUTO_RUNNER_API_URL }}
       CDK_PROD_AUTO_RUNNER_API_CERTIFICATE_ARN: ${{ vars.AWS_PROD_AUTO_RUNNER_API_CERTIFICATE_ARN }}
       CDK_PROD_MAIL_DOMAIN: ${{ vars.AWS_PROD_MAIL_DOMAIN }}
-      CDK_PROD_MOBILE_REDIRECT_URIS: ${{ vars.AWS_PROD_MOBILE_REDIRECT_URIS }}
+      CDK_PROD_MOBILE_REDIRECT_URIS: none
       CDK_PROD_MOBILE_IOS_TEAM_ID: ${{ vars.AWS_PROD_MOBILE_IOS_TEAM_ID }}
       CDK_PROD_MOBILE_ANDROID_CERT_SHA256: ${{ vars.AWS_PROD_MOBILE_ANDROID_CERT_SHA256 }}
       CDK_PROD_VAPID_PUBLIC_KEY: ${{ vars.AWS_PROD_VAPID_PUBLIC_KEY }}
