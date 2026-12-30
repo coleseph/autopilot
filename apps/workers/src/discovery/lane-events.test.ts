@@ -3,7 +3,8 @@
  * reported once per failed board under its hiring system, so the alarm is one per system (the
  * metric's only dimension), never one per board.
  */
-import { SHAPE_CHANGED, type BoardOutcome } from '@autopilot/sources';
+import { CRAWL_SHAPE_VENDORS } from '@autopilot/observability/alert-rules';
+import { boardConnectors, SHAPE_CHANGED, type BoardOutcome } from '@autopilot/sources';
 import { describe, expect, it } from 'vitest';
 import { reportPostings, type LaneEvent } from './lane-loop.js';
 
@@ -49,5 +50,15 @@ describe('T-822 AC 4: a shape change is reported per hiring system', () => {
     expect(report('ashby', ok({ quarantined: 2, repaired: 1, repairs: { title_cut: 1 } }))).toEqual(
       [{ kind: 'postings', lane: 'ats_feed', ats: 'ashby', quarantined: 2, repaired: 1 }],
     );
+  });
+});
+
+describe('T-822: the alarm list names every board connector', () => {
+  it('has one vendor for each hiring system the crawl reads', () => {
+    const systems = ['greenhouse', 'lever', 'ashby', 'smartrecruiters', 'recruitee', 'workable'];
+    const registry = boardConnectors();
+    expect(systems.filter((ats) => registry.forAts(ats) !== undefined)).toEqual(systems);
+    expect(registry.sources()).toHaveLength(systems.length);
+    expect([...CRAWL_SHAPE_VENDORS]).toEqual(systems);
   });
 });

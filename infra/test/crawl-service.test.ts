@@ -3,6 +3,7 @@
  */
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
+import { CRAWL_SHAPE_VENDORS } from '@autopilot/observability/alert-rules';
 import { SCHEDULED_JOBS } from '@autopilot/contracts';
 import { CRAWL_ALARMS, CRAWL_SCALING } from '../src/constructs/crawl-metrics.js';
 import { CRAWL_WORKERS_MAX_TASKS } from '../src/constructs/service-env.js';
@@ -184,5 +185,42 @@ describe('T-950: the crawl service', { timeout: 120_000 }, () => {
       Threshold: CRAWL_ALARMS.pausedPerHost,
       EvaluationPeriods: CRAWL_ALARMS.pausedMinutes / 5,
     });
+  });
+
+  it('T-822 AC 4: a shape change raises one alarm per hiring system, never one per board', () => {
+    const platform = prodBuilt.stacks.prod.platform;
+    const stacks = [platform, ...nestedStacks(platform)].map((s) => Template.fromStack(s));
+    const alarms = stacks
+      .flatMap((t) => Object.values(t.findResources('AWS::CloudWatch::Alarm')))
+      .map((a) => (a as { Properties: Props }).Properties)
+      .filter((p) => p['MetricName'] === 'CrawlBoardShapeFailed');
+    expect(alarms.map((a) => a['AlarmName']).sort()).toEqual(
+      [...CRAWL_SHAPE_VENDORS].map((v) => `autopilot-prod-crawl-shape-changed-${v}`).sort(),
+    );
+    for (const a of alarms) {
+      expect(a).toMatchObject({
+        Namespace: 'Autopilot/Workers',
+        Statistic: 'Sum',
+        Period: CRAWL_ALARMS.shapeFailedMinutes * 60,
+        Threshold: CRAWL_ALARMS.shapeFailedBoards,
+        EvaluationPeriods: 1,
+      });
+      // The hiring system is the metric's only dimension: nothing can tell two boards apart.
+      expect(a['Dimensions']).toEqual([
+        { Name: 'Vendor', Value: String(a['AlarmName']).replace(/^.*crawl-shape-changed-/u, '') },
+      ]);
+    }
+    // The metric is counted from the crawl fleet's log group, by the same dimension.
+    const filters = stacks
+      .flatMap((t) => Object.values(t.findResources('AWS::Logs::MetricFilter')))
+      .map((f) => (f as { Properties: Props }).Properties)
+      .filter((p) => JSON.stringify(p).includes('CrawlBoardShapeFailed'));
+    expect(filters.length).toBeGreaterThan(0);
+    for (const f of filters) {
+      expect(JSON.stringify(f['MetricTransformations'])).toContain(
+        '"Key":"Vendor","Value":"$.vendor"',
+      );
+      expect(f['FilterPattern']).toContain('crawl.board.shape_failed');
+    }
   });
 });

@@ -33,6 +33,12 @@ export const CRAWL_ALARMS = {
   /** Ticket: more boards than this paused on one host needs a person to look at the host. */
   pausedPerHost: 50,
   pausedMinutes: 15,
+  /**
+   * Ticket (T-822): this many boards of one hiring system failed within an hour because most of
+   * their listing was unreadable. One board can be odd; five means the system changed its shape.
+   */
+  shapeFailedBoards: 5,
+  shapeFailedMinutes: 60,
 } as const;
 
 export const crawlMetric = (
@@ -41,3 +47,13 @@ export const crawlMetric = (
   statistic: 'Maximum' | 'Sum',
   period: Duration,
 ): cw.Metric => new cw.Metric({ namespace: CRAWL_METRIC_NAMESPACE, metricName, statistic, period });
+
+/** T-822: boards of one hiring system whose listing was mostly unreadable, summed over `period`. */
+export const crawlShapeFailedMetric = (vendor: string, period: Duration): cw.Metric =>
+  new cw.Metric({
+    namespace: CRAWL_METRIC_NAMESPACE,
+    metricName: 'CrawlBoardShapeFailed',
+    dimensionsMap: { Vendor: vendor },
+    statistic: 'Sum',
+    period,
+  });

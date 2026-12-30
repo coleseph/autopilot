@@ -329,3 +329,17 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'mobile.crashes': [['crash_kind', 'platform']],
   'mobile.cold_start': [['platform']],
 };
+
+/**
+ * T-822: the hiring systems whose boards the crawl reads, as the `vendor` of
+ * `crawl.board.shape_failed`. Infra builds one alarm for each (never one per board), and
+ * apps/workers pins the list to the registered board connectors.
+ */
+export const CRAWL_SHAPE_VENDORS = [
+  'greenhouse',
+  'lever',
+  'ashby',
+  'smartrecruiters',
+  'recruitee',
+  'workable',
+] as const;

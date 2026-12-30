@@ -12,6 +12,33 @@ import { WorkerCompositionError, type WorkerCtx } from './boot-context.js';
 import { discoveryParts } from './boot-discovery.js';
 import type { WorkerWiring } from './compose.js';
 
+/** T-822: what a refresh set aside or repaired, per hiring system (`vendor`); the shape alarm reads it. */
+function logPostings(
+  ctx: WorkerCtx,
+  e: Extract<LaneEvent, { kind: 'shape_failed' | 'postings' }>,
+): void {
+  const fields = { lane: e.lane, vendor: e.ats };
+  if (e.kind === 'shape_failed') {
+    ctx.log.warn('crawl board shape failed', {
+      event: METRIC_EVENTS.crawlBoardShapeFailed,
+      ...fields,
+    });
+    return;
+  }
+  if (e.quarantined > 0)
+    ctx.log.info('crawl postings set aside', {
+      event: METRIC_EVENTS.crawlPostingsSetAside,
+      ...fields,
+      count: e.quarantined,
+    });
+  if (e.repaired > 0)
+    ctx.log.info('crawl postings repaired', {
+      event: METRIC_EVENTS.crawlPostingsRepaired,
+      ...fields,
+      count: e.repaired,
+    });
+}
+
 /** The lane's counters as log lines (`crawl.lane.*`); the alarms and scaling in part 4 read them. */
 function laneLogger(ctx: WorkerCtx): (event: LaneEvent) => void {
   return (e) => {
@@ -31,27 +58,8 @@ function laneLogger(ctx: WorkerCtx): (event: LaneEvent) => void {
         });
         return;
       case 'shape_failed':
-        ctx.log.warn('crawl board shape failed', {
-          event: METRIC_EVENTS.crawlBoardShapeFailed,
-          lane: e.lane,
-          vendor: e.ats,
-        });
-        return;
       case 'postings':
-        if (e.quarantined > 0)
-          ctx.log.info('crawl postings set aside', {
-            event: METRIC_EVENTS.crawlPostingsSetAside,
-            lane: e.lane,
-            vendor: e.ats,
-            count: e.quarantined,
-          });
-        if (e.repaired > 0)
-          ctx.log.info('crawl postings repaired', {
-            event: METRIC_EVENTS.crawlPostingsRepaired,
-            lane: e.lane,
-            vendor: e.ats,
-            count: e.repaired,
-          });
+        logPostings(ctx, e);
         return;
       case 'lease_lost':
         ctx.log.warn('crawl lane lease lost', {
