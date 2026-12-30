@@ -44,6 +44,12 @@ export class Database extends Construct {
         ssl_min_protocol_version: 'TLSv1.2',
         log_statement: 'ddl',
         log_min_duration_statement: '1000',
+        // The logs keep three months and go to CloudWatch: no bound values in a statement's log or
+        // an error's, and terse errors (the default detail names the clashing value, such as an
+        // email behind a unique rule). Pinned in infra/test/db-log-values.test.ts.
+        log_parameter_max_length: '0',
+        log_parameter_max_length_on_error: '0',
+        log_error_verbosity: 'terse',
         'pgaudit.log': 'ddl,role',
         shared_preload_libraries: 'pg_stat_statements,pgaudit',
       },
