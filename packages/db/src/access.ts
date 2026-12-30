@@ -27,6 +27,7 @@ import {
   type EmployerSignInInput,
 } from './tx.js';
 import type { OrgRole } from '@autopilot/contracts';
+import { importTitleCatalog, type ImportResult } from './seed/titles/import.js';
 
 export interface DataAccess {
   withUserTx<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T>;
@@ -66,6 +67,8 @@ export function createOpsDataAccess(options: PoolOptions): OpsDataAccess {
 
 /** What a composition root holds: the facade plus a liveness probe for /readyz (T-701). */
 export interface DataAccessHandle extends DataAccess {
+  /** Loads the curated job title list (T-989); the tables are global and hold no user data. */
+  loadTitleCatalog(): Promise<ImportResult>;
   /** `select 1` on a pooled connection; rejects when the database is unreachable. */
   ping(): Promise<void>;
 }
@@ -102,6 +105,7 @@ export function createDataAccess(options: DataAccessOptions): DataAccessHandle {
     ping: async () => {
       await pool.query('select 1');
     },
+    loadTitleCatalog: () => importTitleCatalog(pool),
   };
 }
 

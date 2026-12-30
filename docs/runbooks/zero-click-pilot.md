@@ -58,8 +58,37 @@ phrase lists the answer engine uses for `accuracy_attestation` and `ai_use_attes
 A check counts as passive only when it asks nothing of a person (a script badge, hidden frames, a hidden
 response field). Anything uncertain is interactive, so the interactive share is an upper bound.
 
+## Reading the forms: does our reader meet real ones (T-990, CO-6)
+
+`--read-forms` runs the same tool in reader mode. It keeps every rule above, and adds: each form is read
+with the parser the extension and the runner use, and for Greenhouse it is compared with the questions
+the public posting data lists (one more GET per posting, after robots.txt and within the same per-host
+interval). Lever and Ashby publish no questions, so for them a missed field is a control on the page
+that the reader did not turn into a field. A page with an interactive bot check or a sign-in wall is
+counted (`interactiveCheck`) and left unread. Only the first step of a multi-step form is seen, because
+nothing is clicked. No test, runner or schedule starts it.
+
+An operator runs it with `postings.json` as above, 50 postings per system (the default in this mode):
+
+```
+pnpm tsx tools/form-census/cli.ts --live --read-forms --contact-origin https://<our site> \
+  --urls postings.json --out docs/pilot/form-reading-YYYY-MM-DD.json
+```
+
+The report holds, per system, `forms`, `unread`, `readWhole`, `compared`, `compareRefused`,
+`compareFailed`, `missedRequired` (question labels) and `unknownKinds` (such as `input:range`):
+counts, kinds and labels, never a value, URL or employer. A label that only one employer's forms
+carried is counted as `(single employer)`, because it may hold that employer's name. The tool prints
+those labels on the terminal only: read them there, and do not paste them into the repository.
+
+**CO-6 closes** when, for each of the three systems, at least 40 forms were read, at least 95% of them
+were read whole (a form in `unread` is one the parser could not read at all, and is never whole), for
+Greenhouse `compared` is at least 30, and every label (named or withheld), every kind in
+`unknownKinds` and every unread form has a fix or an issue that says why it stays a needs-you
+question. Commit the report with the change that closes it.
+
 ## Tests
 
 Fixtures only: `tools/form-census/census.test.ts` (classification, sampling, politeness, the read-only
-surface) and `census.e2e.test.ts` (the fake Greenhouse, Lever and Ashby sites in a real browser, a POST
+surface), `reader.test.ts`, `reader.e2e.test.ts` (reader mode) and `census.e2e.test.ts` (the fake Greenhouse, Lever and Ashby sites in a real browser, a POST
 blocked at the browser, and the refusal to start a live run without its flags).

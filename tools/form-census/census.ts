@@ -67,6 +67,18 @@ export const systemPolicy: CensusPolicy = {
 };
 
 /** What the census may do to a page. There is deliberately nothing else: no type, upload or click. */
+/** The hosts of each system's public posting data, the only addresses it may be asked for at. */
+const DATA_HOSTS: Readonly<Record<CensusSystem, readonly string[]>> = Object.freeze({
+  greenhouse: ['boards-api.greenhouse.io', 'boards-api.eu.greenhouse.io'],
+  lever: [],
+  ashby: [],
+});
+
+export const postingDataPolicy: CensusPolicy = {
+  allows: (system, url) =>
+    url.protocol === 'https:' && DATA_HOSTS[system].includes(url.hostname.toLowerCase()),
+};
+
 export interface ReadOnlyPage {
   /**
    * Loads the page with GET only and returns its snapshot, or null when it did not load. The page
