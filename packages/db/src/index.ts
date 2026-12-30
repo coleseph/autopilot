@@ -175,7 +175,14 @@ export {
   type ListenOptions,
   type OutboxListener,
 } from './outbox-listen.js';
-export { laneBacklog, nextDueAt, notifyCrawlDue, type LaneBacklog } from './crawl-lanes.js';
+export {
+  laneBacklog,
+  mostPausedHost,
+  nextDueAt,
+  notifyCrawlDue,
+  type LaneBacklog,
+  type PausedHost,
+} from './crawl-lanes.js';
 export {
   BOARD_BACKOFF_MAX_SECONDS,
   BOARD_REFRESH_SECONDS,

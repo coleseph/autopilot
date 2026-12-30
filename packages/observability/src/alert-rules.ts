@@ -122,6 +122,10 @@ export const METRIC_EVENTS = {
   crawlPostingsSetAside: 'crawl.postings.set_aside',
   /** T-822: postings of one refresh stored after a harmless repair (`vendor`, `count`). */
   crawlPostingsRepaired: 'crawl.postings.repaired',
+  /** T-950 part 4: a backlog gauge sample failed and will be retried; the lanes keep running. */
+  crawlLaneGaugeFailed: 'crawl.lane.gauge_failed',
+  /** T-950 part 4: the most boards paused on one host (`count`, `host`); more than 50 is a ticket. */
+  crawlPausedPerHost: 'crawl.paused_per_host',
   /** T-714 §6.4: a host's use of its hourly cap (`ratio`, 0..1) by `hostClass`, after each start. */
   crawlHostBudgetUsed: 'crawl.host.budget_used',
   /** T-713 section 6: open jobs waiting for the model, per pass; `level` is pending or basic. */

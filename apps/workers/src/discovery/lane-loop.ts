@@ -11,10 +11,12 @@
  */
 import {
   laneBacklog,
+  mostPausedHost,
   nextDueAt,
   type BoardLease,
   type DataAccess,
   type LaneBacklog,
+  type PausedHost,
 } from '@autopilot/db';
 import { currentOrigin, withSystemTrace } from '@autopilot/observability';
 import {
@@ -83,7 +85,9 @@ export type LaneEvent =
       readonly quarantined: number;
       readonly repaired: number;
     }
-  | { readonly kind: 'backlog'; readonly backlog: LaneBacklog };
+  | { readonly kind: 'backlog'; readonly backlog: LaneBacklog }
+  | { readonly kind: 'paused_host'; readonly host: PausedHost | null }
+  | { readonly kind: 'gauge_error' };
 
 export interface LaneRunOptions extends Pick<BoardStoreOptions, 'onLeaseLost' | 'onPauseEvent'> {
   readonly data: DataAccess;
@@ -260,17 +264,36 @@ async function sleepMs(
   return Math.min(maxMs, Math.max(LANE_IDLE_MIN_MS, wait));
 }
 
+async function sampleGauges(opts: LaneRunOptions, now: Date): Promise<void> {
+  // The lanes run outside any request or job span, so each query opens its own system trace.
+  const rows = await withSystemTrace('crawl_lane', () =>
+    opts.data.withSystemTx(
+      { scope: 'discovery', reason: 'lane backlog', trace: currentOrigin() },
+      (tx) => laneBacklog(tx, now),
+    ),
+  );
+  for (const backlog of rows) opts.onEvent?.({ kind: 'backlog', backlog });
+  const host = await withSystemTrace('crawl_lane', () =>
+    opts.data.withSystemTx(
+      { scope: 'discovery', reason: 'paused hosts', trace: currentOrigin() },
+      (tx) => mostPausedHost(tx, now),
+    ),
+  );
+  opts.onEvent?.({ kind: 'paused_host', host });
+}
+
+/**
+ * A metrics query must never stop the lanes (a bad gauge query once ended every loop): an error is
+ * reported as a `gauge_error` event and the next sample tries again.
+ */
 async function gaugeLoop(opts: LaneRunOptions, clock: LaneClock): Promise<void> {
   const every = opts.gaugeEveryMs ?? 60_000;
   while (!opts.signal.aborted) {
-    const now = clock.now();
-    const rows = await withSystemTrace('crawl_lane', () =>
-      opts.data.withSystemTx(
-        { scope: 'discovery', reason: 'lane backlog', trace: currentOrigin() },
-        (tx) => laneBacklog(tx, now),
-      ),
-    );
-    for (const backlog of rows) opts.onEvent?.({ kind: 'backlog', backlog });
+    try {
+      await sampleGauges(opts, clock.now());
+    } catch {
+      opts.onEvent?.({ kind: 'gauge_error' });
+    }
     await clock.sleep(every, opts.signal);
   }
 }
