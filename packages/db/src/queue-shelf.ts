@@ -76,6 +76,15 @@ export const UNSKIP_DAYS = 30;
 
 export type ShelfKind = 'saved' | 'skipped';
 
+/** When a match was skipped. A skip with no time recorded counts from the row's last change. */
+const skippedAt = sql`coalesce(m.skipped_at, m.updated_at)`;
+
+/** T-952: an application on any copy of the role hides the role. `m` is the match. */
+export const notApplied = (userId: string) => sql`NOT EXISTS (SELECT 1 FROM applications a2
+                        WHERE a2.user_id = ${userId}
+                          AND (a2.job_id = m.job_id
+                               OR a2.job_id IN (SELECT d.id FROM jobs d WHERE d.duplicate_of = m.job_id)))`;
+
 export interface ShelfRow {
   readonly matchId: string;
   readonly jobId: string;
@@ -105,8 +114,8 @@ export async function loadShelf(
   const which =
     kind === 'saved'
       ? sql`m.saved_at IS NOT NULL AND m.status <> 'skipped'`
-      : sql`m.status = 'skipped' AND m.skipped_at >= ${since}`;
-  const at = kind === 'saved' ? sql`m.saved_at` : sql`m.skipped_at`;
+      : sql`m.status = 'skipped' AND ${skippedAt} >= ${since}`;
+  const at = kind === 'saved' ? sql`m.saved_at` : skippedAt;
   const res = await tx.execute<
     FactColumns & {
       match_id: string;
@@ -120,14 +129,14 @@ export async function loadShelf(
   >(sql`
     SELECT m.id AS match_id, m.job_id, j.title, c.name AS company, m.score,
            coalesce(j.posted_at, j.first_seen_at)::text AS posted, ${factColumns}, m.components,
-           m.saved_at::text AS saved_at, m.skipped_at::text AS skipped_at
+           m.saved_at::text AS saved_at,
+           CASE WHEN m.status = 'skipped' THEN ${skippedAt}::text END AS skipped_at
     FROM matches m
     JOIN jobs j ON j.id = m.job_id
     LEFT JOIN companies c ON c.id = j.company_id
     WHERE m.user_id = ${userId} AND m.profile_id = ${profileId} AND ${which}
       AND j.closed_at IS NULL AND j.duplicate_of IS NULL
-      AND NOT EXISTS (SELECT 1 FROM applications a
-                      WHERE a.user_id = ${userId} AND a.job_id = m.job_id)
+      AND ${notApplied(userId)}
       AND NOT EXISTS (SELECT 1 FROM posting_reports r
                       WHERE r.user_id = ${userId} AND r.job_id = m.job_id)
       AND ${notAutoFlagged('j')}
@@ -161,7 +170,11 @@ export async function setMatchSaved(
   return res.rows.length > 0;
 }
 
-/** Undoes a skip made in the last 30 days. Already back in the queue counts as done. */
+/**
+ * Undoes a skip made in the last 30 days. Already back in the queue counts as done. A skipped
+ * match is never marked `filtered`, so a job brought back can fail the profile's hard filters,
+ * with its old score, until the next match run.
+ */
 export async function unskipMatch(
   tx: Tx,
   userId: string,
@@ -170,9 +183,9 @@ export async function unskipMatch(
 ): Promise<boolean> {
   const since = new Date(now.getTime() - UNSKIP_DAYS * DAY_MS).toISOString();
   const res = await tx.execute(sql`
-    UPDATE matches SET status = 'scored', skip_reason = NULL, skipped_at = NULL, updated_at = now()
-    WHERE id = ${matchId} AND user_id = ${userId}
-      AND (status = 'scored' OR (status = 'skipped' AND skipped_at >= ${since}))
-    RETURNING id`);
+    UPDATE matches m SET status = 'scored', skip_reason = NULL, skipped_at = NULL, updated_at = now()
+    WHERE m.id = ${matchId} AND m.user_id = ${userId}
+      AND (m.status = 'scored' OR (m.status = 'skipped' AND ${skippedAt} >= ${since}))
+    RETURNING m.id`);
   return res.rows.length > 0;
 }

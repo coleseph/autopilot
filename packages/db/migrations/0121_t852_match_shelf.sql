@@ -2,8 +2,8 @@
 -- columns on a user table that already has row security. Old code ignores both.
 ALTER TABLE "matches" ADD COLUMN "saved_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "matches" ADD COLUMN "skipped_at" timestamp with time zone;--> statement-breakpoint
--- Skips made before this column: the row's last change is the best known time of the skip.
-UPDATE "matches" SET "skipped_at" = "updated_at" WHERE "status" = 'skipped';--> statement-breakpoint
+-- No backfill: matches forces row security, so the migrate task would change no rows. A skip with
+-- no time (older rows, or code still running during a rollout) is read as its last change.
 COMMENT ON COLUMN "matches"."saved_at" IS 'class=S1 flags=';--> statement-breakpoint
 COMMENT ON COLUMN "matches"."skipped_at" IS 'class=S1 flags=';
 --> statement-breakpoint

@@ -7,6 +7,7 @@ import {
   feedSearch,
   parseFeedState,
   payText,
+  yearlyPay,
   PAGE_SIZE,
   type FeedState,
 } from './feed.js';
@@ -105,6 +106,13 @@ describe('T-852 filters, sorting and paging', () => {
     expect(ids({ place: 'austin' })).toEqual(['low', 'none']);
     expect(ids({ work: 'remote' })).toEqual(['hourly']);
     expect(ids({ age: 7 })).toEqual(['low']);
+  });
+
+  it('never compares another currency as dollars', () => {
+    const rupees = { min: null, max: 2_400_000, currency: 'INR', period: 'year' } as const;
+    expect(yearlyPay(rupees)).toBeNull();
+    expect(applyFeed([item('inr', { pay: rupees })], state({ pay: 200_000 })).total).toBe(0);
+    expect(yearlyPay({ min: null, max: 50, currency: null, period: 'hour' })).toBe(104_000);
   });
 
   it('sorts by best (as ranked), newest or highest pay, unknowns last', () => {

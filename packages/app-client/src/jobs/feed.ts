@@ -141,10 +141,14 @@ export function factLines(job: CardFacts): { label: string; value: string }[] {
 
 const PER_YEAR = { year: 1, month: 12, hour: 2080 } as const;
 
-/** The top of the range as yearly pay; null when the posting gives none. */
+/**
+ * The top of the range as yearly pay in US dollars; null when the posting gives none or uses
+ * another currency, which is never compared as if it were dollars. No currency reads as dollars.
+ */
 export function yearlyPay(pay: QueueItem['pay']): number | null {
-  const top = pay?.max ?? pay?.min ?? null;
-  return top === null ? null : top * PER_YEAR[pay?.period ?? 'year'];
+  if (pay === null || (pay.currency !== null && pay.currency !== 'USD')) return null;
+  const top = pay.max ?? pay.min;
+  return top === null ? null : top * PER_YEAR[pay.period ?? 'year'];
 }
 
 interface Filter {
