@@ -169,15 +169,5 @@
   "T-835 AC 3": {
     "kind": "design-only",
     "reason": "Section 11 gives the build parts of T-976 and T-836 to T-843, and section 12 says nothing is left open; the reviewers check it"
-  },
-  "T-864 AC 4": {
-    "kind": "later-part",
-    "reason": "T-864 lands in two parts (part 1 is the facts, table, picker and state); part 2 delivers the replies and the S3 screen, names this criterion in a test title and replaces this entry",
-    "until": "2027-01-06"
-  },
-  "T-864 AC 5": {
-    "kind": "later-part",
-    "reason": "T-864 lands in two parts (part 1 is the facts, table, picker and state); part 2 delivers the replies and the S3 screen, names this criterion in a test title and replaces this entry",
-    "until": "2027-01-06"
   }
 }
