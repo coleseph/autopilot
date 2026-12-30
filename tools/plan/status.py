@@ -3,7 +3,8 @@
 
 Item ids come from the `### T-xxx — title` headings in docs/plan/08_IMPLEMENTATION_ROADMAP.md
 and docs/plan/mobile/04_ROADMAP.md (the mobile plan, T-9xx).
-A commit subject `T-xxx: ...` (also `T-xxx part 2: ...`) counts as build work. A subject
+A commit subject `T-xxx: ...` (also `T-xxx part 2: ...`, or `T-xxx, T-yyy: ...` for both) counts as
+build work. A subject
 `T-xxx-design: ...` counts as design work and is kept apart, so an item whose design merged but
 whose build did not (how T-409 was missed) shows as `design only`. `merged` means at least one
 build commit; a multi-part item may still have parts left, so read the commit counts too.
@@ -29,7 +30,15 @@ ROOT = Path(__file__).resolve().parents[2]
 ROADMAP = ROOT / "docs/plan/08_IMPLEMENTATION_ROADMAP.md"
 MOBILE_ROADMAP = ROOT / "docs/plan/mobile/04_ROADMAP.md"
 HEADING = re.compile(r"^### (T-\d+) — (.+)$", re.M)
-SUBJECT = re.compile(r"^(T-\d+)(-design)?(?=[: ])")
+# One id or a comma separated list of them: `T-891, T-892: ...` counts for both.
+SUBJECT = re.compile(r"^T-\d+(?:-design)?(?:, ?T-\d+(?:-design)?)*(?=[: ])")
+ID = re.compile(r"(T-\d+)(-design)?")
+
+
+def subject_ids(subject: str) -> list[tuple[str, bool]]:
+    """(item id, is design work) for each id a commit subject starts with."""
+    m = SUBJECT.match(subject.strip())
+    return [(i, bool(d)) for i, d in ID.findall(m.group(0))] if m else []
 
 
 def roadmap_items(text: str) -> list[tuple[str, str]]:
@@ -41,10 +50,9 @@ def classify(subjects: list[str], ids: list[str]) -> dict[str, dict[str, object]
     build = {i: 0 for i in ids}
     design = {i: 0 for i in ids}
     for s in subjects:
-        m = SUBJECT.match(s.strip())
-        if not m or m.group(1) not in build:
-            continue
-        (design if m.group(2) else build)[m.group(1)] += 1
+        for i, is_design in subject_ids(s):
+            if i in build:
+                (design if is_design else build)[i] += 1
     out: dict[str, dict[str, object]] = {}
     for i in ids:
         state = "merged" if build[i] else "design only" if design[i] else "not started"

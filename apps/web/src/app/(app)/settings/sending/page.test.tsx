@@ -1,6 +1,6 @@
 /** The Sending page shows the person's choice, a notice or error from the last action, or why it could not load. */
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const loads = {
   view: { ok: true, value: { marker: 'view' } } as unknown,
@@ -22,9 +22,13 @@ const html = async (q: Record<string, string> = {}): Promise<string> =>
   renderToStaticMarkup(await SendingPage({ searchParams: Promise.resolve(q) }));
 
 describe('Sending page (T-955)', () => {
-  it('shows the panel, and a notice only for a known code', async () => {
+  // A test that makes a load fail must not leave it failing for the next one, in any order.
+  beforeEach(() => {
     loads.view = { ok: true, value: {} };
     loads.profiles = { ok: true, value: [] };
+  });
+
+  it('shows the panel, and a notice only for a known code', async () => {
     expect(await html({ sending: 'withdrawn' })).toContain('Automatic sending is off.');
     const plain = await html({ sending: 'nonsense' });
     expect(plain).toContain('data-panel="/settings/sending"');
