@@ -53,7 +53,6 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`company_boards`](#company_boards) | Discovery | global | no | S0 | T-304 | kept; retired flag |
 | [`crawl_host_holds`](#crawl_host_holds) | Discovery | global | no | S0 | T-950 | overwritten; an expired row is ignored |
 | [`crawl_board_events`](#crawl_board_events) | Discovery | global | no | S0 | T-950 | 1 year |
-| [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
 | [`job_sources`](#job_sources) | Discovery | global | no | S0 | T-301 | kept |
 | [`jobs`](#jobs) | Discovery | global | no | S0 | T-306 | closed jobs kept 2 years for analytics |
 | [`job_locations`](#job_locations) | Discovery | global | no | S0 | T-306 | with the job |
@@ -160,6 +159,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`send_route_health`](#send_route_health) | Platform | system | yes | S1 | T-959 | kept |
 | [`employer_domain_claims`](#employer_domain_claims) | Employer | system | yes | S2 | T-966 | until the organisation is removed |
 | [`employer_verification_disputes`](#employer_verification_disputes) | Employer | system | yes | S1 | T-966 | until the organisation is removed |
+| [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
 
 ## 3. Columns by table
 
@@ -782,23 +782,6 @@ Append-only (no UPDATE, DELETE or TRUNCATE). Holds no user data.
 | `lease_seq` | S0 |  |  |
 | `trace_id` | S0 |  |  |
 | `created_at` | S0 |  |  |
-
-#### posting_quarantine
-
-Owner **global** · RLS **no** · item T-822 · retention: until the posting reads again, leaves the listing, or its board is removed
-
-Postings a board lists but that could not be read. Never holds posting text. Holds no user data.
-
-| Column | Class | Flags | Note |
-|---|---|---|---|
-| `id` | S0 |  | uuid v7 |
-| `board_id` | S0 |  |  |
-| `source_id` | S0 |  |  |
-| `external_id` | S0 |  | the hiring system's own id of the posting |
-| `reason` | S0 |  | entry_unreadable, normalize_failed, record_invalid or no_link |
-| `field_path` | S0 |  | a field path of our own schemas; letters, digits, dot, dash, underscore |
-| `first_seen_at` | S0 |  |  |
-| `last_seen_at` | S0 |  |  |
 
 #### job_sources
 
@@ -2794,4 +2777,23 @@ Staff-only. The employer role holds no privilege on it; opened when a second org
 | `resolved_at` | S1 |  |  |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
+
+### Discovery
+
+#### posting_quarantine
+
+Owner **global** · RLS **no** · item T-822 · retention: until the posting reads again, leaves the listing, or its board is removed
+
+Postings a board lists but that could not be read. Never holds posting text. Holds no user data.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S0 |  | uuid v7 |
+| `board_id` | S0 |  |  |
+| `source_id` | S0 |  |  |
+| `external_id` | S0 |  | the hiring system's own id of the posting |
+| `reason` | S0 |  | entry_unreadable, normalize_failed, record_invalid or no_link |
+| `field_path` | S0 |  | a field path of our own schemas; letters, digits, dot, dash, underscore |
+| `first_seen_at` | S0 |  |  |
+| `last_seen_at` | S0 |  |  |
 

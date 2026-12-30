@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '9bc0a34972860b6ccaff199af1068449e496d41a81ba7b5e426c43263e5b2acf';
+export const REGISTER_HASH = '90b366ba0e9f87b1df253f1f16965ef6a0bcaec4c85f244ff875c8c8b58cd701';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2061,53 +2061,6 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'created_at',
-        cls: 'S0',
-        flags: '',
-      },
-    ],
-  },
-  {
-    name: 'posting_quarantine',
-    owner: 'global',
-    retention: 'until the posting reads again, leaves the listing, or its board is removed',
-    columns: [
-      {
-        name: 'id',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'board_id',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'source_id',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'external_id',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'reason',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'field_path',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'first_seen_at',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'last_seen_at',
         cls: 'S0',
         flags: '',
       },
@@ -8456,6 +8409,53 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'updated_at',
         cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'posting_quarantine',
+    owner: 'global',
+    retention: 'until the posting reads again, leaves the listing, or its board is removed',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'source_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'external_id',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'field_path',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'first_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'last_seen_at',
+        cls: 'S0',
         flags: '',
       },
     ],
