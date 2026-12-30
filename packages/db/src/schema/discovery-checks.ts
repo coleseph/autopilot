@@ -1,6 +1,6 @@
-/** Check constraints of the discovery tables, kept beside them (the schema file is at its size limit). */
+/** Check constraints and queue indexes of the discovery tables, kept beside them (the schema file is at its size limit). */
 import { sql } from 'drizzle-orm';
-import { check, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { check, index, type AnyPgColumn, type ExtraConfigColumn } from 'drizzle-orm/pg-core';
 
 /** Keys every terms_flags object must carry (T-301; full shape is TermsFlagsSchema in contracts). */
 export const termsFlagsCheck = (col: AnyPgColumn) =>
@@ -19,3 +19,20 @@ export const sourceTierCheck = (tier: AnyPgColumn) =>
     'jobs_source_tier_ck',
     sql`${tier} is null or ${tier} in ('employer_posted', 'employer_claimed', 'company_site', 'job_board')`,
   );
+
+const RULES_NOT_RUN = sql.raw(
+  "enrich_status = 'pending' AND content_hash IS NOT NULL AND enriched_hash IS DISTINCT FROM content_hash",
+);
+/** T-824: the queues of the rules step and of the dedupe pass (processing-stages.ts). */
+export const processingQueueIndexes = (
+  t: Record<'id' | 'lastSeenAt' | 'firstSeenAt', ExtraConfigColumn>,
+) => [
+  index('jobs_rules_waiting_idx')
+    .on(t.lastSeenAt.desc().nullsLast(), t.id)
+    .where(sql`${RULES_NOT_RUN}`),
+  index('jobs_roles_waiting_idx')
+    .on(t.firstSeenAt, t.id)
+    .where(
+      sql`dedupe_fingerprint IS NULL AND normalized_title IS NOT NULL AND description_text IS NOT NULL AND NOT (${RULES_NOT_RUN})`,
+    ),
+];

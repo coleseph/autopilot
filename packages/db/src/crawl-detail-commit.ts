@@ -9,7 +9,7 @@ import type { DetailLease } from './crawl-detail-claim.js';
 import { DETAIL_GIVE_UP_AFTER, dropUnreadDetails } from './crawl-detail.js';
 import { clockAt } from './discovery.js';
 import { recordFormSchema } from './fill-session.js';
-import { refreshRolesOfJobs } from './job-roles.js';
+import { refreshRolesOfJobs } from './role-refresh.js';
 import { int4OrNull } from './pay.js';
 import { uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';

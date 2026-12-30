@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authorityTier, chooseRoleState, type AuthorityTier, type RoleCopy } from './job-roles.js';
+import { authorityTier, chooseRoleState, type AuthorityTier, type RoleCopy } from './role-state.js';
 
 const copy = (
   id: string,

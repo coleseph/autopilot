@@ -26,9 +26,14 @@ export const EMBEDDING_MODEL = 'voyage-4-lite' as const;
 export const EMBEDDING_DIMENSIONS = 1024;
 /** $0.02 per million tokens (D-09), expressed as micro-dollars per token. */
 export const EMBEDDING_MICROS_PER_TOKEN = 0.02;
-/** Texts per provider call and characters kept per text (about 4k tokens, far under the context). */
-export const EMBED_BATCH_SIZE = 64;
+/** Characters kept per text (about 4k tokens, far under the context). */
 export const EMBED_MAX_CHARS = 16_000;
+/**
+ * T-824: a provider call is filled up to the first of these: texts, and estimated tokens. Short
+ * postings then share a call by the hundred, and long ones never make one that is too large.
+ */
+export const EMBED_BATCH_SIZE = 128;
+export const EMBED_BATCH_TOKENS = 100_000;
 
 export type EmbedInputType = 'document' | 'query';
 
@@ -58,8 +63,32 @@ export interface EmbeddingTransport {
   embed(request: EmbeddingRequest): Promise<EmbeddingResponse>;
 }
 
+const estimateTokensOf = (chars: number): number => Math.ceil(Math.min(chars, EMBED_MAX_CHARS) / 3);
+
 export function estimateEmbedTokens(texts: readonly string[]): number {
-  return texts.reduce((sum, t) => sum + Math.ceil(Math.min(t.length, EMBED_MAX_CHARS) / 3), 0);
+  return texts.reduce((sum, t) => sum + estimateTokensOf(t.length), 0);
+}
+
+/** Cuts a list into provider calls by both limits, keeping its order. `chars` is a text's length. */
+export function embedBatches<T>(items: readonly T[], chars: (item: T) => number): T[][] {
+  const out: T[][] = [];
+  let open: T[] = [];
+  let tokens = 0;
+  for (const item of items) {
+    const mine = estimateTokensOf(chars(item));
+    if (
+      open.length > 0 &&
+      (open.length >= EMBED_BATCH_SIZE || tokens + mine > EMBED_BATCH_TOKENS)
+    ) {
+      out.push(open);
+      open = [];
+      tokens = 0;
+    }
+    open.push(item);
+    tokens += mine;
+  }
+  if (open.length > 0) out.push(open);
+  return out;
 }
 
 export function embedCostMicros(tokens: number): number {
@@ -296,8 +325,7 @@ export function createEmbedder(deps: EmbedderDeps): Embedder {
       const vectors: (readonly number[])[] = [];
       let tokens = 0;
       let cost = 0;
-      for (let i = 0; i < clipped.length; i += EMBED_BATCH_SIZE) {
-        const batch = clipped.slice(i, i + EMBED_BATCH_SIZE);
+      for (const batch of embedBatches(clipped, (t) => t.length)) {
         await checkBudget(ctx, embedCostMicros(estimateEmbedTokens(batch)));
         let res: EmbeddingResponse;
         try {
