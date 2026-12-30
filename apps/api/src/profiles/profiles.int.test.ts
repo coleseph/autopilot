@@ -3,6 +3,7 @@
  * Skipped when DATABASE_URL is unset (see docs/design/T-003.md section 7).
  */
 import { createCatalogService } from '../catalog/service.js';
+import { createJobSearchService } from '../job-search/service.js';
 import { createApplicationsService } from '../applications/service';
 import { createDrizzleFilesRepo } from '../files/drizzle-repo';
 import { createFilesService } from '../files/service';
@@ -152,6 +153,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-202 profiles API (real Postgres)'
         companyPages: fakeCompanyPages,
         sendApproval: fakeSendApproval,
         catalog: createCatalogService(),
+        jobSearch: createJobSearchService({
+          cursor: Buffer.alloc(32, 1),
+          filter: Buffer.alloc(32, 2),
+        }),
         gmail: fakeGmail,
         answers: fakeAnswers,
         experience: fakeExperience,

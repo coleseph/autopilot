@@ -399,7 +399,7 @@ The action queue: items that need an answer (save to the bank or use once), appl
 
 Per-profile feed in the Auto, One-tap and Manual lanes with fit score, reasons, lane reason, posting age and ghost risk. Start, skip with a reason, and report a posting. Shows what is left of the daily and weekly caps. Swipe actions are a shortcut only: each one also has a button and an undo or confirm.
 
-**Parity rows:** Jobs feed by profile and lane.
+**Parity rows:** Jobs feed by profile and lane; Search all jobs.
 
 **Acceptance**
 

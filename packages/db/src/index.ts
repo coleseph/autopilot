@@ -266,6 +266,8 @@ export * from './role-state.js';
 export * from './role-placement.js';
 export * from './job-roles-backfill.js';
 export * from './job-search.js';
+export * from './job-search-query.js';
+export * from './job-search-view.js';
 export * from './job-closure.js';
 export * from './pay.js';
 export {
