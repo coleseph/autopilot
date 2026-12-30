@@ -47,12 +47,17 @@ export interface ComputeProps {
  * alone may unwrap user DEKs, so the fleets that parse hostile input (email, crawled pages) cannot.
  * `gmailWorkers` runs it with `WORKER_ROLE=gmail` (CO-18, TM-INB-01): it alone opens Gmail refresh
  * tokens in normal operation, so a crawler, ATS or resume compromise in `workers` cannot.
+ * `crawlWorkers` runs it with `WORKER_ROLE=crawl` (T-950): the board crawl's lane loops, which fetch
+ * hostile pages. Its task role holds the database login, the crawl budget cache and nothing else:
+ * no bucket, no key, no user DEK, no Gmail token, so a compromise through a crawled page reaches
+ * only the crawl's own database access and the shared host budget.
  */
 export type ServiceName =
   | 'api'
   | 'workers'
   | 'privacyWorkers'
   | 'gmailWorkers'
+  | 'crawlWorkers'
   | 'web'
   | 'admin'
   | 'scanner'
@@ -71,6 +76,8 @@ export const DB_LOGIN_BY_SERVICE = {
   privacyWorkers: 'autopilot_privacy_login',
   // CO-18: its own login on the autopilot_worker group, as the privacy fleet has (migration co18).
   gmailWorkers: 'autopilot_gmail_login',
+  // T-950: the crawl fleet's own login on the autopilot_worker group, as the gmail fleet has.
+  crawlWorkers: 'autopilot_crawl_login',
   admin: 'autopilot_support_login',
   // T-965 D4: a member of autopilot_employer only; no grant on any candidate table.
   employerApi: 'autopilot_employer_login',
@@ -119,6 +126,9 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
   privacyWorkers: ['workos-api-key', 'google-oauth-client', 'stripe-secret-key'],
   // Gmail sync, undo, disconnect and the poll (CO-18): the token refresh and the mail classifier.
   gmailWorkers: ['anthropic-api-key', 'google-oauth-client'],
+  // The board crawl (T-950): the shared host budget's key HMAC and nothing else. No model, billing,
+  // Google or contact secret: it fetches hostile pages and holds nothing worth taking.
+  crawlWorkers: ['crawl-key-secret'],
   // The web app holds no credential of its own beyond the key that signs the visitor address for
   // the API (T-802): the only secret it reads, and one only the API shares.
   web: ['client-assertion-key'],
@@ -225,6 +235,7 @@ export class Compute extends Construct {
       workers: mkLogs('Workers'),
       privacyWorkers: mkLogs('PrivacyWorkers'),
       ...(gmail ? { gmailWorkers: mkLogs('GmailWorkers') } : {}),
+      crawlWorkers: mkLogs('CrawlWorkers'),
       web: mkLogs('Web'),
       admin: mkLogs('Admin'),
       scanner: mkLogs('Scanner'),
@@ -249,6 +260,7 @@ export class Compute extends Construct {
             gmailWorkers: this.createExecutionRole('GmailWorkers', 'gmailWorkers', ecsTasks, props),
           }
         : {}),
+      crawlWorkers: this.createExecutionRole('CrawlWorkers', 'crawlWorkers', ecsTasks, props),
       web: this.createExecutionRole('Web', 'web', ecsTasks, props),
       admin: this.createExecutionRole('Admin', 'admin', ecsTasks, props),
       scanner: this.createExecutionRole('Scanner', 'scanner', ecsTasks, props),
@@ -546,6 +558,16 @@ export class Compute extends Construct {
       }),
     );
 
+    // Crawl workers (T-950): the board crawl's lane loops. The database login and, through the
+    // platform stack, the crawl budget cache; no bucket, no KMS statement of any kind (no data key,
+    // no credentials key), no function, no secret beyond its execution role's `crawl-key-secret`.
+    const crawlWorkers = this.mkTaskRole(
+      'CrawlWorkers',
+      assumedBy,
+      'Crawl workers: board crawl lanes; database login and crawl budget cache only, no key or bucket',
+    );
+    crawlWorkers.addToPolicy(dbConnect(DB_LOGIN_BY_SERVICE.crawlWorkers));
+
     // The web app reaches the API only; it holds no AWS permission at all (T-702 5.1).
     const web = this.mkTaskRole(
       'Web',
@@ -585,6 +607,7 @@ export class Compute extends Construct {
       workers,
       privacyWorkers,
       gmailWorkers,
+      crawlWorkers,
       web,
       admin,
       scanner,
@@ -597,6 +620,7 @@ export class Compute extends Construct {
       workers,
       privacyWorkers,
       ...(gmailWorkers === undefined ? {} : { gmailWorkers }),
+      crawlWorkers,
       web,
       admin,
       scanner,
@@ -888,6 +912,7 @@ export class Compute extends Construct {
       workers: mkSg('Workers', 'Workers: no ingress'),
       privacyWorkers: mkSg('PrivacyWorkers', 'Privacy workers: no ingress'),
       ...(gmail ? { gmailWorkers: mkSg('GmailWorkers', 'Gmail workers: no ingress') } : {}),
+      crawlWorkers: mkSg('CrawlWorkers', 'Crawl workers: no ingress'),
       web: mkSg('Web', 'Web tasks: ingress from the load balancer only'),
       admin: mkSg('Admin', 'Admin console: ingress from the internal load balancer only'),
       scanner: mkSg('Scanner', 'ClamAV: ingress from the services that scan, on 3310 only'),

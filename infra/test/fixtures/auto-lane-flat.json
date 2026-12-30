@@ -1587,6 +1587,279 @@
         ]
       }
     },
+    "Compute/CrawlWorkersExecutionRole/DefaultPolicy/Resource": {
+      "type": "AWS::IAM::Policy",
+      "properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:BatchGetImage",
+                "ecr:GetDownloadUrlForLayer"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/autopilot/*"
+            },
+            {
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "getAtt": ["Compute/CrawlWorkersLogs/Resource", "Arn"]
+                    },
+                    ":*"
+                  ]
+                ]
+              }
+            },
+            {
+              "Action": ["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue"],
+              "Effect": "Allow",
+              "Resource": {
+                "ref": "Secrets/crawl-key-secret/Resource"
+              }
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "secretsmanager.us-east-1.amazonaws.com"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "getAtt": ["Keys/Secrets/Resource", "Arn"]
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "PolicyName": "ComputeCrawlWorkersExecutionRoleDefaultPolicyF07E1694",
+        "Roles": [
+          {
+            "ref": "Compute/CrawlWorkersExecutionRole/Resource"
+          }
+        ]
+      }
+    },
+    "Compute/CrawlWorkersExecutionRole/Resource": {
+      "type": "AWS::IAM::Role",
+      "properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:ecs:us-east-1:111111111111:*"
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Description": "ECS task execution (CrawlWorkers): image pull, logs, its own secrets",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot"
+          },
+          {
+            "Key": "env",
+            "Value": "dev"
+          }
+        ]
+      }
+    },
+    "Compute/CrawlWorkersSg/Resource": {
+      "type": "AWS::EC2::SecurityGroup",
+      "properties": {
+        "GroupDescription": "Crawl workers: no ingress",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "0.0.0.0/0",
+            "Description": "HTTPS egress",
+            "FromPort": 443,
+            "IpProtocol": "tcp",
+            "ToPort": 443
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot"
+          },
+          {
+            "Key": "env",
+            "Value": "dev"
+          }
+        ],
+        "VpcId": {
+          "ref": "Network/Vpc/Resource"
+        }
+      }
+    },
+    "Compute/CrawlWorkersTaskRole/DefaultPolicy/Resource": {
+      "type": "AWS::IAM::Policy",
+      "properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "rds-db:connect",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
+                    {
+                      "getAtt": ["Database/Postgres/Resource", "DbiResourceId"]
+                    },
+                    "/autopilot_crawl_login"
+                  ]
+                ]
+              },
+              "Sid": "RdsIamAuth"
+            },
+            {
+              "Action": [
+                "cloudtrail:DeleteTrail",
+                "cloudtrail:PutEventSelectors",
+                "cloudtrail:StopLogging",
+                "cloudtrail:UpdateTrail",
+                "logs:Delete*",
+                "logs:PutRetentionPolicy",
+                "s3:BypassGovernanceRetention",
+                "s3:DeleteObject*",
+                "s3:PutBucket*",
+                "s3:PutLifecycleConfiguration",
+                "s3:PutObjectLegalHold",
+                "s3:PutObjectRetention"
+              ],
+              "Effect": "Deny",
+              "Resource": [
+                "arn:aws:cloudtrail:us-east-1:111111111111:trail/*",
+                "arn:aws:logs:us-east-1:111111111111:log-group:*",
+                {
+                  "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
+                },
+                {
+                  "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
+                },
+                {
+                  "getAtt": ["Storage/LogArchive/Resource", "Arn"]
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "getAtt": ["Storage/AccessLogs/Resource", "Arn"]
+                      },
+                      "/*"
+                    ]
+                  ]
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "getAtt": ["Storage/AlbLogs/Resource", "Arn"]
+                      },
+                      "/*"
+                    ]
+                  ]
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "getAtt": ["Storage/LogArchive/Resource", "Arn"]
+                      },
+                      "/*"
+                    ]
+                  ]
+                }
+              ],
+              "Sid": "DenyLogTampering"
+            },
+            {
+              "Action": "elasticache:Connect",
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:elasticache:us-east-1:111111111111:user:autopilot-dev-workers",
+                {
+                  "getAtt": ["Cache/Valkey", "ARN"]
+                }
+              ],
+              "Sid": "KvConnect"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "PolicyName": "ComputeCrawlWorkersTaskRoleDefaultPolicy02E23B0E",
+        "Roles": [
+          {
+            "ref": "Compute/CrawlWorkersTaskRole/Resource"
+          }
+        ]
+      }
+    },
+    "Compute/CrawlWorkersTaskRole/Resource": {
+      "type": "AWS::IAM::Role",
+      "properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:ecs:us-east-1:111111111111:*"
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Description": "Crawl workers: board crawl lanes; database login and crawl budget cache only, no key or bucket",
+        "RoleName": "autopilot-dev-crawl-workers-task",
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "autopilot"
+          },
+          {
+            "Key": "env",
+            "Value": "dev"
+          }
+        ]
+      }
+    },
     "Compute/GmailWorkersExecutionRole/DefaultPolicy/Resource": {
       "type": "AWS::IAM::Policy",
       "properties": {
@@ -4263,6 +4536,9 @@
             "ref": "Compute/GmailWorkersTaskRole/Resource"
           },
           {
+            "ref": "Compute/CrawlWorkersTaskRole/Resource"
+          },
+          {
             "ref": "Compute/WebTaskRole/Resource"
           },
           {
@@ -4282,6 +4558,9 @@
           },
           {
             "ref": "Compute/GmailWorkersExecutionRole/Resource"
+          },
+          {
+            "ref": "Compute/CrawlWorkersExecutionRole/Resource"
           },
           {
             "ref": "Compute/WebExecutionRole/Resource"
@@ -4723,6 +5002,9 @@
                   },
                   {
                     "getAtt": ["Compute/ApiExecutionRole/Resource", "Arn"]
+                  },
+                  {
+                    "getAtt": ["Compute/CrawlWorkersExecutionRole/Resource", "Arn"]
                   },
                   {
                     "getAtt": ["Compute/GmailWorkersExecutionRole/Resource", "Arn"]
@@ -5959,12 +6241,14 @@
     "AWS::EC2::SecurityGroupEgress {\"Description\":\"Postgres for the port forward\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Bastion/Sg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":5432}",
     "AWS::EC2::SecurityGroupEgress {\"Description\":\"Postgres\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Compute/AdminSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":5432}",
     "AWS::EC2::SecurityGroupEgress {\"Description\":\"Postgres\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Compute/ApiSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":5432}",
+    "AWS::EC2::SecurityGroupEgress {\"Description\":\"Postgres\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Compute/CrawlWorkersSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":5432}",
     "AWS::EC2::SecurityGroupEgress {\"Description\":\"Postgres\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Compute/GmailWorkersSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":5432}",
     "AWS::EC2::SecurityGroupEgress {\"Description\":\"Postgres\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Compute/MigrateSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":5432}",
     "AWS::EC2::SecurityGroupEgress {\"Description\":\"Postgres\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Compute/PrivacyWorkersSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":5432}",
     "AWS::EC2::SecurityGroupEgress {\"Description\":\"Postgres\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Compute/WorkersSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":5432}",
     "AWS::EC2::SecurityGroupEgress {\"Description\":\"To the internal ALB\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"AttemptApi/AlbSg/Resource\",\"GroupId\"]},\"FromPort\":443,\"GroupId\":{\"getAtt\":[\"AttemptApi/NlbSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":443}",
     "AWS::EC2::SecurityGroupEgress {\"Description\":\"Valkey\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"Cache/Sg/Resource\",\"GroupId\"]},\"FromPort\":6379,\"GroupId\":{\"getAtt\":[\"Compute/ApiSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":6379}",
+    "AWS::EC2::SecurityGroupEgress {\"Description\":\"Valkey\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"Cache/Sg/Resource\",\"GroupId\"]},\"FromPort\":6379,\"GroupId\":{\"getAtt\":[\"Compute/CrawlWorkersSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":6379}",
     "AWS::EC2::SecurityGroupEgress {\"Description\":\"Valkey\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"Cache/Sg/Resource\",\"GroupId\"]},\"FromPort\":6379,\"GroupId\":{\"getAtt\":[\"Compute/WorkersSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":6379}",
     "AWS::EC2::SecurityGroupEgress {\"Description\":\"Web to API (Service Connect)\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"Compute/ApiSg/Resource\",\"GroupId\"]},\"FromPort\":8080,\"GroupId\":{\"getAtt\":[\"Compute/WebSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":8080}",
     "AWS::EC2::SecurityGroupEgress {\"Description\":\"workers to clamd\",\"DestinationSecurityGroupId\":{\"getAtt\":[\"Compute/ScannerSg/Resource\",\"GroupId\"]},\"FromPort\":3310,\"GroupId\":{\"getAtt\":[\"Compute/WorkersSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"ToPort\":3310}",
@@ -5976,6 +6260,7 @@
     "AWS::EC2::SecurityGroupIngress {\"Description\":\"HTTPS from the bastion port forward\",\"FromPort\":443,\"GroupId\":{\"getAtt\":[\"AdminEndpoint/Sg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"Bastion/Sg/Resource\",\"GroupId\"]},\"ToPort\":443}",
     "AWS::EC2::SecurityGroupIngress {\"Description\":\"Internal ALB to admin\",\"FromPort\":8090,\"GroupId\":{\"getAtt\":[\"Compute/AdminSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"AdminEndpoint/Sg/Resource\",\"GroupId\"]},\"ToPort\":8090}",
     "AWS::EC2::SecurityGroupIngress {\"Description\":\"Postgres from API tasks\",\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"Compute/ApiSg/Resource\",\"GroupId\"]},\"ToPort\":5432}",
+    "AWS::EC2::SecurityGroupIngress {\"Description\":\"Postgres from crawl workers\",\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"Compute/CrawlWorkersSg/Resource\",\"GroupId\"]},\"ToPort\":5432}",
     "AWS::EC2::SecurityGroupIngress {\"Description\":\"Postgres from gmail workers\",\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"Compute/GmailWorkersSg/Resource\",\"GroupId\"]},\"ToPort\":5432}",
     "AWS::EC2::SecurityGroupIngress {\"Description\":\"Postgres from privacy workers\",\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"Compute/PrivacyWorkersSg/Resource\",\"GroupId\"]},\"ToPort\":5432}",
     "AWS::EC2::SecurityGroupIngress {\"Description\":\"Postgres from the admin console\",\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"Compute/AdminSg/Resource\",\"GroupId\"]},\"ToPort\":5432}",
@@ -5983,6 +6268,7 @@
     "AWS::EC2::SecurityGroupIngress {\"Description\":\"Postgres from the migrate task\",\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"Compute/MigrateSg/Resource\",\"GroupId\"]},\"ToPort\":5432}",
     "AWS::EC2::SecurityGroupIngress {\"Description\":\"Postgres from workers\",\"FromPort\":5432,\"GroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"Compute/WorkersSg/Resource\",\"GroupId\"]},\"ToPort\":5432}",
     "AWS::EC2::SecurityGroupIngress {\"Description\":\"Valkey from API tasks\",\"FromPort\":6379,\"GroupId\":{\"getAtt\":[\"Cache/Sg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"Compute/ApiSg/Resource\",\"GroupId\"]},\"ToPort\":6379}",
+    "AWS::EC2::SecurityGroupIngress {\"Description\":\"Valkey from crawl tasks (budget)\",\"FromPort\":6379,\"GroupId\":{\"getAtt\":[\"Cache/Sg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"Compute/CrawlWorkersSg/Resource\",\"GroupId\"]},\"ToPort\":6379}",
     "AWS::EC2::SecurityGroupIngress {\"Description\":\"Valkey from worker tasks (crawl budget)\",\"FromPort\":6379,\"GroupId\":{\"getAtt\":[\"Cache/Sg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"Compute/WorkersSg/Resource\",\"GroupId\"]},\"ToPort\":6379}",
     "AWS::EC2::SecurityGroupIngress {\"Description\":\"clamd from workers\",\"FromPort\":3310,\"GroupId\":{\"getAtt\":[\"Compute/ScannerSg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"Compute/WorkersSg/Resource\",\"GroupId\"]},\"ToPort\":3310}",
     "AWS::EC2::SecurityGroupIngress {\"Description\":\"from AutopilotdevplatformDatabasePostgresRotationSingleUserSecurityGroup2539DDD2:{IndirectPort}\",\"FromPort\":{\"getAtt\":[\"Database/Postgres/Resource\",\"Endpoint.Port\"]},\"GroupId\":{\"getAtt\":[\"Database/Sg/Resource\",\"GroupId\"]},\"IpProtocol\":\"tcp\",\"SourceSecurityGroupId\":{\"getAtt\":[\"Database/Postgres/RotationSingleUser/SecurityGroup/Resource\",\"GroupId\"]},\"ToPort\":{\"getAtt\":[\"Database/Postgres/Resource\",\"Endpoint.Port\"]}}"
@@ -6045,6 +6331,7 @@
     "Compute/ApiLogs/Resource": "AWS::Logs::LogGroup 1b61041dc1265427",
     "Compute/Cluster/DefaultServiceDiscoveryNamespace/Resource": "AWS::ServiceDiscovery::HttpNamespace 092aeb0b7b829bb8",
     "Compute/Cluster/Resource": "AWS::ECS::Cluster 25d1c4fe464a68c2",
+    "Compute/CrawlWorkersLogs/Resource": "AWS::Logs::LogGroup 1b61041dc1265427",
     "Compute/ExecLogs/Resource": "AWS::Logs::LogGroup 1b61041dc1265427",
     "Compute/GmailWorkersLogs/Resource": "AWS::Logs::LogGroup 1b61041dc1265427",
     "Compute/MigrateLogs/Resource": "AWS::Logs::LogGroup d9bf8e87a3c574ce",
@@ -6140,9 +6427,12 @@
     "Observability/audit-export-lag-audit/Resource": "AWS::CloudWatch::Alarm 100cbbd8cf904949",
     "Observability/audit-export-lag-staff/Resource": "AWS::CloudWatch::Alarm 033e5d74f624de37",
     "Observability/authz-denial-spike/Resource": "AWS::CloudWatch::Alarm 6b8e5668483a6066",
+    "Observability/crawl-backlog-old/Resource": "AWS::CloudWatch::Alarm 7b83d3f3645683ac",
     "Observability/crawl-budget-unavailable/Resource": "AWS::CloudWatch::Alarm 3a537dbaff4909aa",
     "Observability/crawl-host-budget-high/Resource": "AWS::CloudWatch::Alarm 76e6a5492fc36bd1",
-    "Observability/Dashboard/Resource": "AWS::CloudWatch::Dashboard bd0500301759159d",
+    "Observability/crawl-host-paused/Resource": "AWS::CloudWatch::Alarm b1d667d222f7afc6",
+    "Observability/crawl-lease-lost-high/Resource": "AWS::CloudWatch::Alarm 4537e39f106f0d67",
+    "Observability/Dashboard/Resource": "AWS::CloudWatch::Dashboard c9e1b916db865612",
     "Observability/email-reuse/Resource": "AWS::CloudWatch::Alarm d1566dbf762a9f6d",
     "Observability/error-rate/Resource": "AWS::CloudWatch::Alarm 8cb115c19bfabd74",
     "Observability/kv-unavailable/Resource": "AWS::CloudWatch::Alarm 2b248657d06672d8",
@@ -6161,21 +6451,29 @@
     "Observability/MetricFilters/CrawlBudgetUnavailable0": "AWS::Logs::MetricFilter 91d17d1bfa653ce0",
     "Observability/MetricFilters/CrawlBudgetUnavailable1": "AWS::Logs::MetricFilter 5b85f8e2178033f6",
     "Observability/MetricFilters/CrawlBudgetUnavailable2": "AWS::Logs::MetricFilter 98a07a0f9c9d5dc3",
+    "Observability/MetricFilters/CrawlBudgetUnavailable3": "AWS::Logs::MetricFilter 2e7229a79cb09f86",
     "Observability/MetricFilters/CrawlHostBudgetUsed0": "AWS::Logs::MetricFilter 0609f620e094822b",
     "Observability/MetricFilters/CrawlHostBudgetUsed1": "AWS::Logs::MetricFilter b4f2ece0be16328d",
     "Observability/MetricFilters/CrawlHostBudgetUsed2": "AWS::Logs::MetricFilter 183dfdced2e2fc58",
+    "Observability/MetricFilters/CrawlHostBudgetUsed3": "AWS::Logs::MetricFilter 1481c598998e6d08",
+    "Observability/MetricFilters/CrawlLaneLeaseLost0": "AWS::Logs::MetricFilter aba6c8c2c8d92227",
+    "Observability/MetricFilters/CrawlLaneOldestDueAge0": "AWS::Logs::MetricFilter e511bf94aa102958",
+    "Observability/MetricFilters/CrawlLaneRefreshes0": "AWS::Logs::MetricFilter 8d69f98362d7af95",
+    "Observability/MetricFilters/CrawlPausedPerHost0": "AWS::Logs::MetricFilter a030ff5a30ebebdc",
     "Observability/MetricFilters/EmailReuse0": "AWS::Logs::MetricFilter af56c67d947122a0",
     "Observability/MetricFilters/EmailReuse1": "AWS::Logs::MetricFilter daea6b5d8269ff0d",
     "Observability/MetricFilters/EmailReuse2": "AWS::Logs::MetricFilter a9fdf318e9bf7887",
     "Observability/MetricFilters/EmailReuse3": "AWS::Logs::MetricFilter ef3b2ddeac68006e",
-    "Observability/MetricFilters/EmailReuse4": "AWS::Logs::MetricFilter 2f7f95389e0f1fbe",
-    "Observability/MetricFilters/EmailReuse5": "AWS::Logs::MetricFilter 4d7e2e0b87d2beb3",
+    "Observability/MetricFilters/EmailReuse4": "AWS::Logs::MetricFilter eb6544f18b20eb80",
+    "Observability/MetricFilters/EmailReuse5": "AWS::Logs::MetricFilter 2f7f95389e0f1fbe",
+    "Observability/MetricFilters/EmailReuse6": "AWS::Logs::MetricFilter 4d7e2e0b87d2beb3",
     "Observability/MetricFilters/EmailReusePair0": "AWS::Logs::MetricFilter 4d5815e7a7e7de81",
     "Observability/MetricFilters/EmailReusePair1": "AWS::Logs::MetricFilter 75e0a4fc4be26d7d",
     "Observability/MetricFilters/EmailReusePair2": "AWS::Logs::MetricFilter 3f4b0ee358fca50a",
     "Observability/MetricFilters/EmailReusePair3": "AWS::Logs::MetricFilter 3569e11a65399e30",
-    "Observability/MetricFilters/EmailReusePair4": "AWS::Logs::MetricFilter 1804d64a2d29db3c",
-    "Observability/MetricFilters/EmailReusePair5": "AWS::Logs::MetricFilter 1c0ceb9d959b113b",
+    "Observability/MetricFilters/EmailReusePair4": "AWS::Logs::MetricFilter f2f58733d4a21a1b",
+    "Observability/MetricFilters/EmailReusePair5": "AWS::Logs::MetricFilter 1804d64a2d29db3c",
+    "Observability/MetricFilters/EmailReusePair6": "AWS::Logs::MetricFilter 1c0ceb9d959b113b",
     "Observability/MetricFilters/EnrichBacklog0": "AWS::Logs::MetricFilter 810e6f38d316b17c",
     "Observability/MetricFilters/EnrichBacklog1": "AWS::Logs::MetricFilter f7fbfef0c06a4241",
     "Observability/MetricFilters/EnrichBacklog2": "AWS::Logs::MetricFilter 86d8455e3f8df59b",
@@ -6183,38 +6481,44 @@
     "Observability/MetricFilters/Errors1": "AWS::Logs::MetricFilter 7962769683e52fb8",
     "Observability/MetricFilters/Errors2": "AWS::Logs::MetricFilter 6c87d1eb3bc001b6",
     "Observability/MetricFilters/Errors3": "AWS::Logs::MetricFilter 6a8c5e11f55960af",
-    "Observability/MetricFilters/Errors4": "AWS::Logs::MetricFilter 4d616399a9194042",
-    "Observability/MetricFilters/Errors5": "AWS::Logs::MetricFilter 857b4b7d19c60b0a",
+    "Observability/MetricFilters/Errors4": "AWS::Logs::MetricFilter 9af674cdec9d5577",
+    "Observability/MetricFilters/Errors5": "AWS::Logs::MetricFilter 4d616399a9194042",
+    "Observability/MetricFilters/Errors6": "AWS::Logs::MetricFilter 857b4b7d19c60b0a",
     "Observability/MetricFilters/Funnel0": "AWS::Logs::MetricFilter fedc9768f015c6e2",
     "Observability/MetricFilters/Funnel1": "AWS::Logs::MetricFilter f56c58753244ee1e",
     "Observability/MetricFilters/Funnel2": "AWS::Logs::MetricFilter a5eb92c361062f0d",
     "Observability/MetricFilters/Funnel3": "AWS::Logs::MetricFilter fe0d3442ce90b534",
-    "Observability/MetricFilters/Funnel4": "AWS::Logs::MetricFilter a6c20255e5d88368",
-    "Observability/MetricFilters/Funnel5": "AWS::Logs::MetricFilter 6a3b0535b9634d0f",
+    "Observability/MetricFilters/Funnel4": "AWS::Logs::MetricFilter 293eb0777e1796f3",
+    "Observability/MetricFilters/Funnel5": "AWS::Logs::MetricFilter a6c20255e5d88368",
+    "Observability/MetricFilters/Funnel6": "AWS::Logs::MetricFilter 6a3b0535b9634d0f",
     "Observability/MetricFilters/KvUnavailable0": "AWS::Logs::MetricFilter 980b1fef70ad3b53",
     "Observability/MetricFilters/KvUnavailable1": "AWS::Logs::MetricFilter 20423f60b3136e81",
     "Observability/MetricFilters/KvUnavailable2": "AWS::Logs::MetricFilter 5753f2c4bedfcf79",
     "Observability/MetricFilters/KvUnavailable3": "AWS::Logs::MetricFilter 7d311744d1ccce15",
-    "Observability/MetricFilters/KvUnavailable4": "AWS::Logs::MetricFilter e8454decf66b2b72",
-    "Observability/MetricFilters/KvUnavailable5": "AWS::Logs::MetricFilter ee03a96b43102765",
+    "Observability/MetricFilters/KvUnavailable4": "AWS::Logs::MetricFilter e88e8d0ae43971e3",
+    "Observability/MetricFilters/KvUnavailable5": "AWS::Logs::MetricFilter e8454decf66b2b72",
+    "Observability/MetricFilters/KvUnavailable6": "AWS::Logs::MetricFilter ee03a96b43102765",
     "Observability/MetricFilters/LlmBudgetSettleFailed0": "AWS::Logs::MetricFilter 79b4001e29af8050",
     "Observability/MetricFilters/LlmBudgetSettleFailed1": "AWS::Logs::MetricFilter 14b8eff215475816",
     "Observability/MetricFilters/LlmBudgetSettleFailed2": "AWS::Logs::MetricFilter 35db3e41987551a9",
     "Observability/MetricFilters/LlmBudgetSettleFailed3": "AWS::Logs::MetricFilter cd8e8adb1c5f68fe",
-    "Observability/MetricFilters/LlmBudgetSettleFailed4": "AWS::Logs::MetricFilter df4252a444bfec9e",
-    "Observability/MetricFilters/LlmBudgetSettleFailed5": "AWS::Logs::MetricFilter 575442eaff08114a",
+    "Observability/MetricFilters/LlmBudgetSettleFailed4": "AWS::Logs::MetricFilter f0d4aa633a0c8119",
+    "Observability/MetricFilters/LlmBudgetSettleFailed5": "AWS::Logs::MetricFilter df4252a444bfec9e",
+    "Observability/MetricFilters/LlmBudgetSettleFailed6": "AWS::Logs::MetricFilter 575442eaff08114a",
     "Observability/MetricFilters/LlmCost0": "AWS::Logs::MetricFilter 2fa2464a871e9854",
     "Observability/MetricFilters/LlmCost1": "AWS::Logs::MetricFilter b4b3ba530f407c85",
     "Observability/MetricFilters/LlmCost2": "AWS::Logs::MetricFilter ade9476c11520202",
     "Observability/MetricFilters/LlmCost3": "AWS::Logs::MetricFilter 6c61157d16b788d4",
-    "Observability/MetricFilters/LlmCost4": "AWS::Logs::MetricFilter 6de506b9d37ee8ff",
-    "Observability/MetricFilters/LlmCost5": "AWS::Logs::MetricFilter 514131e4a2566625",
+    "Observability/MetricFilters/LlmCost4": "AWS::Logs::MetricFilter 63ec40a13872ca12",
+    "Observability/MetricFilters/LlmCost5": "AWS::Logs::MetricFilter 6de506b9d37ee8ff",
+    "Observability/MetricFilters/LlmCost6": "AWS::Logs::MetricFilter 514131e4a2566625",
     "Observability/MetricFilters/LlmCostTotal0": "AWS::Logs::MetricFilter 2e521f5ccfb6fba9",
     "Observability/MetricFilters/LlmCostTotal1": "AWS::Logs::MetricFilter f8d0d87396535c13",
     "Observability/MetricFilters/LlmCostTotal2": "AWS::Logs::MetricFilter 2b49f13d33c2ac16",
     "Observability/MetricFilters/LlmCostTotal3": "AWS::Logs::MetricFilter 17cfd234b926ca5f",
-    "Observability/MetricFilters/LlmCostTotal4": "AWS::Logs::MetricFilter 251e48e805141b16",
-    "Observability/MetricFilters/LlmCostTotal5": "AWS::Logs::MetricFilter 377abade084b1261",
+    "Observability/MetricFilters/LlmCostTotal4": "AWS::Logs::MetricFilter a2cbbfe46f70cade",
+    "Observability/MetricFilters/LlmCostTotal5": "AWS::Logs::MetricFilter 251e48e805141b16",
+    "Observability/MetricFilters/LlmCostTotal6": "AWS::Logs::MetricFilter 377abade084b1261",
     "Observability/MetricFilters/NotifySenderUnavailable0": "AWS::Logs::MetricFilter 2fd562f2c35ae63e",
     "Observability/MetricFilters/NotifySenderUnavailable1": "AWS::Logs::MetricFilter 73159858bd42aad8",
     "Observability/MetricFilters/NotifySenderUnavailable2": "AWS::Logs::MetricFilter c339625e54e74a99",
@@ -6228,14 +6532,16 @@
     "Observability/MetricFilters/QueueAge1": "AWS::Logs::MetricFilter 15381fb67e54eb00",
     "Observability/MetricFilters/QueueAge2": "AWS::Logs::MetricFilter 9fa5127f3a98782e",
     "Observability/MetricFilters/QueueAge3": "AWS::Logs::MetricFilter 68ac991ac23bf3a8",
-    "Observability/MetricFilters/QueueAge4": "AWS::Logs::MetricFilter b6d1582d79e4bf27",
-    "Observability/MetricFilters/QueueAge5": "AWS::Logs::MetricFilter b4996b3603a50c14",
+    "Observability/MetricFilters/QueueAge4": "AWS::Logs::MetricFilter cb9ddc3cc05b4fcc",
+    "Observability/MetricFilters/QueueAge5": "AWS::Logs::MetricFilter b6d1582d79e4bf27",
+    "Observability/MetricFilters/QueueAge6": "AWS::Logs::MetricFilter b4996b3603a50c14",
     "Observability/MetricFilters/QueueDepth0": "AWS::Logs::MetricFilter 80f5251729bff754",
     "Observability/MetricFilters/QueueDepth1": "AWS::Logs::MetricFilter 3c9ef0e7e3679519",
     "Observability/MetricFilters/QueueDepth2": "AWS::Logs::MetricFilter 6cdf5f56f8040f9a",
     "Observability/MetricFilters/QueueDepth3": "AWS::Logs::MetricFilter 1f66467deb679c47",
-    "Observability/MetricFilters/QueueDepth4": "AWS::Logs::MetricFilter e9e8c9f27e74785c",
-    "Observability/MetricFilters/QueueDepth5": "AWS::Logs::MetricFilter 57ec5f86f3277920",
+    "Observability/MetricFilters/QueueDepth4": "AWS::Logs::MetricFilter 5c1a9f1e594b5112",
+    "Observability/MetricFilters/QueueDepth5": "AWS::Logs::MetricFilter e9e8c9f27e74785c",
+    "Observability/MetricFilters/QueueDepth6": "AWS::Logs::MetricFilter 57ec5f86f3277920",
     "Observability/MetricFilters/SchedulerAbandoned0": "AWS::Logs::MetricFilter 7aaf6a5a70aa0409",
     "Observability/MetricFilters/SchedulerAbandoned1": "AWS::Logs::MetricFilter 38dbb425c3f970b6",
     "Observability/MetricFilters/SchedulerAbandoned2": "AWS::Logs::MetricFilter b0f4f8132532427f",
@@ -6258,38 +6564,44 @@
     "Observability/MetricFilters/Secauthz-denial-spike1": "AWS::Logs::MetricFilter 02088d135b22f8f5",
     "Observability/MetricFilters/Secauthz-denial-spike2": "AWS::Logs::MetricFilter 0db8c5b04ceea5ef",
     "Observability/MetricFilters/Secauthz-denial-spike3": "AWS::Logs::MetricFilter 771d561778524f4e",
-    "Observability/MetricFilters/Secauthz-denial-spike4": "AWS::Logs::MetricFilter c35f6aa4a00888ab",
-    "Observability/MetricFilters/Secauthz-denial-spike5": "AWS::Logs::MetricFilter 12adcae1dd30beda",
+    "Observability/MetricFilters/Secauthz-denial-spike4": "AWS::Logs::MetricFilter 59abe98398f706ff",
+    "Observability/MetricFilters/Secauthz-denial-spike5": "AWS::Logs::MetricFilter c35f6aa4a00888ab",
+    "Observability/MetricFilters/Secauthz-denial-spike6": "AWS::Logs::MetricFilter 12adcae1dd30beda",
     "Observability/MetricFilters/Secllm-cap-ceiling-hit0": "AWS::Logs::MetricFilter e95df39ca5688287",
     "Observability/MetricFilters/Secllm-cap-ceiling-hit1": "AWS::Logs::MetricFilter 122ce440ba3039e9",
     "Observability/MetricFilters/Secllm-cap-ceiling-hit2": "AWS::Logs::MetricFilter 2ffb390d2dbec4b6",
     "Observability/MetricFilters/Secllm-cap-ceiling-hit3": "AWS::Logs::MetricFilter 00eeb69a9c9b7b67",
-    "Observability/MetricFilters/Secllm-cap-ceiling-hit4": "AWS::Logs::MetricFilter 3a48f26193e365fa",
-    "Observability/MetricFilters/Secllm-cap-ceiling-hit5": "AWS::Logs::MetricFilter 0b3ad872f9c4ae24",
+    "Observability/MetricFilters/Secllm-cap-ceiling-hit4": "AWS::Logs::MetricFilter badc3e7de0f2a354",
+    "Observability/MetricFilters/Secllm-cap-ceiling-hit5": "AWS::Logs::MetricFilter 3a48f26193e365fa",
+    "Observability/MetricFilters/Secllm-cap-ceiling-hit6": "AWS::Logs::MetricFilter 0b3ad872f9c4ae24",
     "Observability/MetricFilters/Secnever-llm-guard-hit0": "AWS::Logs::MetricFilter 40c04e59ab9ddd23",
     "Observability/MetricFilters/Secnever-llm-guard-hit1": "AWS::Logs::MetricFilter 970d508bb414a3d7",
     "Observability/MetricFilters/Secnever-llm-guard-hit2": "AWS::Logs::MetricFilter e060bb49b7869eb9",
     "Observability/MetricFilters/Secnever-llm-guard-hit3": "AWS::Logs::MetricFilter f0035a66267522ae",
-    "Observability/MetricFilters/Secnever-llm-guard-hit4": "AWS::Logs::MetricFilter d47bc67125a03ed1",
-    "Observability/MetricFilters/Secnever-llm-guard-hit5": "AWS::Logs::MetricFilter 32d91db50397418c",
+    "Observability/MetricFilters/Secnever-llm-guard-hit4": "AWS::Logs::MetricFilter 21d37054140e19d1",
+    "Observability/MetricFilters/Secnever-llm-guard-hit5": "AWS::Logs::MetricFilter d47bc67125a03ed1",
+    "Observability/MetricFilters/Secnever-llm-guard-hit6": "AWS::Logs::MetricFilter 32d91db50397418c",
     "Observability/MetricFilters/Secreal-employer-guard-block0": "AWS::Logs::MetricFilter 960c4a219b277d61",
     "Observability/MetricFilters/Secreal-employer-guard-block1": "AWS::Logs::MetricFilter e5808a6ff4e836d7",
     "Observability/MetricFilters/Secreal-employer-guard-block2": "AWS::Logs::MetricFilter 9129157bfc56e511",
     "Observability/MetricFilters/Secreal-employer-guard-block3": "AWS::Logs::MetricFilter c6cb090aeacae513",
-    "Observability/MetricFilters/Secreal-employer-guard-block4": "AWS::Logs::MetricFilter 76c20fe99d7f9436",
-    "Observability/MetricFilters/Secreal-employer-guard-block5": "AWS::Logs::MetricFilter d64670dbad6c87fd",
+    "Observability/MetricFilters/Secreal-employer-guard-block4": "AWS::Logs::MetricFilter c808bf09d14032ea",
+    "Observability/MetricFilters/Secreal-employer-guard-block5": "AWS::Logs::MetricFilter 76c20fe99d7f9436",
+    "Observability/MetricFilters/Secreal-employer-guard-block6": "AWS::Logs::MetricFilter d64670dbad6c87fd",
     "Observability/MetricFilters/Secrls-violation0": "AWS::Logs::MetricFilter 89041537c875c64b",
     "Observability/MetricFilters/Secrls-violation1": "AWS::Logs::MetricFilter 343c36ffc6d0a3cf",
     "Observability/MetricFilters/Secrls-violation2": "AWS::Logs::MetricFilter 61baee492921a5e7",
     "Observability/MetricFilters/Secrls-violation3": "AWS::Logs::MetricFilter 0368fcad168f71e6",
-    "Observability/MetricFilters/Secrls-violation4": "AWS::Logs::MetricFilter 6f66e0478df6b137",
-    "Observability/MetricFilters/Secrls-violation5": "AWS::Logs::MetricFilter f866a880e62dc423",
+    "Observability/MetricFilters/Secrls-violation4": "AWS::Logs::MetricFilter d23e32f7ffaa32fe",
+    "Observability/MetricFilters/Secrls-violation5": "AWS::Logs::MetricFilter 6f66e0478df6b137",
+    "Observability/MetricFilters/Secrls-violation6": "AWS::Logs::MetricFilter f866a880e62dc423",
     "Observability/MetricFilters/Secvalidation-bypass-rejected0": "AWS::Logs::MetricFilter 8724a0cfbaeff654",
     "Observability/MetricFilters/Secvalidation-bypass-rejected1": "AWS::Logs::MetricFilter 1a4a1436daec15f1",
     "Observability/MetricFilters/Secvalidation-bypass-rejected2": "AWS::Logs::MetricFilter 6cd53b4d8bef17ff",
     "Observability/MetricFilters/Secvalidation-bypass-rejected3": "AWS::Logs::MetricFilter 66255282fd633798",
-    "Observability/MetricFilters/Secvalidation-bypass-rejected4": "AWS::Logs::MetricFilter a37c1e63f55811c6",
-    "Observability/MetricFilters/Secvalidation-bypass-rejected5": "AWS::Logs::MetricFilter 3a7a5b6140ac5959",
+    "Observability/MetricFilters/Secvalidation-bypass-rejected4": "AWS::Logs::MetricFilter aec9565b29c3a5b8",
+    "Observability/MetricFilters/Secvalidation-bypass-rejected5": "AWS::Logs::MetricFilter a37c1e63f55811c6",
+    "Observability/MetricFilters/Secvalidation-bypass-rejected6": "AWS::Logs::MetricFilter 3a7a5b6140ac5959",
     "Observability/MetricFilters/SpendForecastRatio0": "AWS::Logs::MetricFilter 837b67a1596a6c35",
     "Observability/MetricFilters/SpendForecastRatio1": "AWS::Logs::MetricFilter 7546836ebd2e5700",
     "Observability/MetricFilters/SpendForecastRatio2": "AWS::Logs::MetricFilter 49b7518c0c21120f",
@@ -6316,6 +6628,12 @@
     "Observability/Slo/SloAlarms/board-freshness-low/Resource": "AWS::CloudWatch::Alarm 5f387fdc5626905f",
     "Observability/Slo/SloAlarms/csp-violations-sustained/Resource": "AWS::CloudWatch::Alarm 00dbf2f4fdbd71e5",
     "Observability/Slo/SloAlarms/llm-refusals-high/Resource": "AWS::CloudWatch::Alarm b4392b829506ab6b",
+    "Observability/Slo/SloAlarms/mobile-cold-start-android/Resource": "AWS::CloudWatch::Alarm c561abcc9101fc76",
+    "Observability/Slo/SloAlarms/mobile-cold-start-ios/Resource": "AWS::CloudWatch::Alarm 63ac092ff449f54d",
+    "Observability/Slo/SloAlarms/mobile-crash-free-android/Resource": "AWS::CloudWatch::Alarm fdd8270065929d9b",
+    "Observability/Slo/SloAlarms/mobile-crash-free-ios/Resource": "AWS::CloudWatch::Alarm 9d5d37ea6a10c963",
+    "Observability/Slo/SloAlarms/mobile-crash-loop-android/Resource": "AWS::CloudWatch::Alarm a46c3265457b8054",
+    "Observability/Slo/SloAlarms/mobile-crash-loop-ios/Resource": "AWS::CloudWatch::Alarm ef1993ec33e9c202",
     "Observability/Slo/SloAlarms/ops-snapshot-missing/Resource": "AWS::CloudWatch::Alarm 35af96290156fc1d",
     "Observability/Slo/SloAlarms/outbox-lag/Resource": "AWS::CloudWatch::Alarm f90e164f16279849",
     "Observability/Slo/SloAlarms/review-backlog-old/Resource": "AWS::CloudWatch::Alarm 18980df049e2198c",
@@ -6448,7 +6766,7 @@
     "Secrets/client-assertion-key/Resource": "AWS::SecretsManager::Secret 85cfdeb0c6bfb12f",
     "Secrets/contact-keys/Policy/Resource": "AWS::SecretsManager::ResourcePolicy 35409e4d6476ea4b",
     "Secrets/contact-keys/Resource": "AWS::SecretsManager::Secret 440682dd62c9ee9d",
-    "Secrets/crawl-key-secret/Policy/Resource": "AWS::SecretsManager::ResourcePolicy 16025a69d2951973",
+    "Secrets/crawl-key-secret/Policy/Resource": "AWS::SecretsManager::ResourcePolicy 4acb18a3587015b4",
     "Secrets/crawl-key-secret/Resource": "AWS::SecretsManager::Secret 0951ae476a4be7bc",
     "Secrets/email-fingerprint-key/Policy/Resource": "AWS::SecretsManager::ResourcePolicy 85af27bd156263eb",
     "Secrets/email-fingerprint-key/Resource": "AWS::SecretsManager::Secret d3e046a4c7ca2439",
@@ -6490,6 +6808,8 @@
     "Storage/Documents/Resource": "AWS::S3::Bucket 1c44cab92acb8810",
     "Storage/LogArchive/Policy/Resource": "AWS::S3::BucketPolicy 6a51efaa01cd307c",
     "Storage/LogArchive/Resource": "AWS::S3::Bucket adec7c3108020aab",
+    "Storage/MobileSymbols/Policy/Resource": "AWS::S3::BucketPolicy c09a33e62fde5be8",
+    "Storage/MobileSymbols/Resource": "AWS::S3::Bucket 4d09d49c4b29d193",
     "Storage/PracticeAudio/Policy/Resource": "AWS::S3::BucketPolicy ff537ba1b2b54fea",
     "Storage/PracticeAudio/Resource": "AWS::S3::Bucket fa1a4d578de797d0",
     "Storage/Quarantine/Policy/Resource": "AWS::S3::BucketPolicy f369b8e53120815e",

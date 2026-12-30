@@ -10,12 +10,14 @@ import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import { SERVICE_NAMESPACE, forService, type ServiceName } from '../constructs/compute.js';
 import type { ImageDigests, ImageName } from '../constructs/registry.js';
+import { CRAWL_SCALING, crawlMetric } from '../constructs/crawl-metrics.js';
 import { enableServiceConnectTls } from '../constructs/service-connect-tls.js';
 import { emfMetric } from '../constructs/slo-alarms.js';
 import {
   ADMIN_PORT,
   API_PORT,
   CLAMD_PORT,
+  CRAWL_WORKERS_MAX_TASKS,
   EMPLOYER_API_INTERNAL_HOST,
   EMPLOYER_API_PORT,
   EMPLOYER_WEB_PORT,
@@ -57,6 +59,8 @@ const SIZE: Record<ServiceName, Sizing> = {
   workers: { cpu: 1024, memoryMiB: 2048 },
   privacyWorkers: { cpu: 256, memoryMiB: 512 },
   gmailWorkers: { cpu: 256, memoryMiB: 512 },
+  // T-950: three lanes of I/O-bound fetches (26 slots) and HTML parsing; scale out, not up.
+  crawlWorkers: { cpu: 512, memoryMiB: 1024 },
   admin: { cpu: 256, memoryMiB: 512 },
   scanner: { cpu: 512, memoryMiB: 2048 },
   employerApi: { cpu: 256, memoryMiB: 512 },
@@ -152,6 +156,9 @@ export class ServicesStack extends Stack {
       this.inputs.gmail === undefined
         ? undefined
         : this.appService('gmailWorkers', 'gmail-workers', images.workers);
+    // T-950: the board crawl's lane loops. Always built: the general workers no longer schedule
+    // `discovery.crawl`, so without this service no board would ever be refreshed.
+    const crawlWorkers = this.appService('crawlWorkers', 'crawl-workers', images.workers);
     const admin = this.appService('admin', 'admin', images.admin);
     // T-965 part 5: the employer API runs the api image's employer.js; the employer web its own image.
     const employer =
@@ -169,6 +176,7 @@ export class ServicesStack extends Stack {
       workers: workers.taskDefinition,
       privacyWorkers: privacyWorkers.taskDefinition,
       ...(gmailWorkers === undefined ? {} : { gmailWorkers: gmailWorkers.taskDefinition }),
+      crawlWorkers: crawlWorkers.taskDefinition,
       admin: admin.taskDefinition,
       scanner: scanner.taskDefinition,
       ...(employer === undefined
@@ -184,6 +192,7 @@ export class ServicesStack extends Stack {
       workers,
       privacyWorkers,
       ...(gmailWorkers === undefined ? {} : { gmailWorkers }),
+      crawlWorkers,
       admin,
       scanner,
       ...(employer ?? {}),
@@ -192,6 +201,8 @@ export class ServicesStack extends Stack {
     this.scale(api, web);
     if (employer !== undefined) this.routeEmployer(employer.employerWeb);
     this.scaleWorkers(workers);
+    this.scaleCrawl(crawlWorkers);
+    this.crawlAlarms(crawlWorkers);
     this.scannerAlarm(scanner);
     if (gmailWorkers !== undefined) this.gmailWorkersAlarm(gmailWorkers);
   }
@@ -573,6 +584,84 @@ export class ServicesStack extends Stack {
     inn.addAlarmAction(step('In', -1, Duration.seconds(300)));
   }
 
+  /**
+   * Crawl workers (T-950 D7): one to ten tasks, stepped on the oldest due board of any lane (the
+   * `crawl.lane.oldest_due_age_s` line). +2 tasks when it has been over twice the minimum refresh
+   * interval for 10 minutes; -1 when it has been under half of it for 30 minutes. The tasks share one
+   * budget per host, so more tasks cannot raise any host's request rate: they only finish the
+   * boards that are waiting. Missing data never scales in: no report counts as not below the bound.
+   */
+  private scaleCrawl(crawl: ecs.FargateService): void {
+    if (!this.prod) return;
+    const target = crawl.autoScaleTaskCount({
+      minCapacity: CRAWL_SCALING.minTasks,
+      maxCapacity: CRAWL_WORKERS_MAX_TASKS,
+    });
+    const step = (id: string, change: number, cooldown: Duration): ApplicationScalingAction => {
+      const action = new appscaling.StepScalingAction(this, `Crawl${id}Action`, {
+        scalingTarget: target,
+        adjustmentType: appscaling.AdjustmentType.CHANGE_IN_CAPACITY,
+        metricAggregationType: appscaling.MetricAggregationType.MAXIMUM,
+        cooldown,
+      });
+      action.addAdjustment(
+        change > 0 ? { lowerBound: 0, adjustment: change } : { upperBound: 0, adjustment: change },
+      );
+      return new ApplicationScalingAction(action);
+    };
+    const age = crawlMetric('CrawlLaneOldestDueAge', 'Maximum', Duration.minutes(1));
+    const out = new cw.Alarm(this, 'CrawlBacklogHigh', {
+      alarmDescription:
+        'The oldest due board has waited over twice the minimum refresh interval for 10 minutes: add 2 crawl tasks.',
+      metric: age,
+      threshold: CRAWL_SCALING.outAboveSeconds,
+      comparisonOperator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      evaluationPeriods: CRAWL_SCALING.outMinutes,
+      datapointsToAlarm: CRAWL_SCALING.outMinutes,
+      treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+    });
+    out.addAlarmAction(step('Out', 2, Duration.seconds(300)));
+    const inn = new cw.Alarm(this, 'CrawlBacklogLow', {
+      alarmDescription:
+        'The oldest due board has waited under half the minimum refresh interval for 30 minutes: remove a crawl task.',
+      metric: age,
+      threshold: CRAWL_SCALING.inBelowSeconds,
+      comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+      evaluationPeriods: CRAWL_SCALING.inMinutes,
+      datapointsToAlarm: CRAWL_SCALING.inMinutes,
+      treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+    });
+    inn.addAlarmAction(step('In', -1, Duration.seconds(600)));
+  }
+
+  /**
+   * No running crawl task means no board is refreshed: the general workers no longer schedule the
+   * crawl, so nothing else will do it. Page after five minutes, as for the gmail workers.
+   */
+  private crawlAlarms(crawl: ecs.FargateService): void {
+    const alarm = new cw.Alarm(this, 'CrawlWorkersDown', {
+      alarmDescription:
+        'Page: fewer than one crawl worker task is running, so no board is refreshed (T-950). Check the ' +
+        'service events and the crawl-workers logs; docs/runbooks/crawl.md.',
+      metric: new cw.Metric({
+        namespace: 'ECS/ContainerInsights',
+        metricName: 'RunningTaskCount',
+        dimensionsMap: {
+          ClusterName: this.platform.compute.cluster.clusterName,
+          ServiceName: crawl.serviceName,
+        },
+        statistic: 'Minimum',
+        period: Duration.minutes(1),
+      }),
+      threshold: CRAWL_SCALING.minTasks,
+      comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+      evaluationPeriods: 5,
+      datapointsToAlarm: 5,
+      treatMissingData: cw.TreatMissingData.BREACHING,
+    });
+    alarm.addAlarmAction(new SnsAction(this.platform.alarmTopic));
+  }
+
   private targetGroup(id: string): elbv2.ApplicationTargetGroup {
     const group = this.groups.get(id);
     if (group === undefined) throw new Error(`no target group ${id}`);
@@ -643,6 +732,7 @@ function healthProbe(service: AppService): string[] {
     case 'workers':
     case 'privacyWorkers':
     case 'gmailWorkers':
+    case 'crawlWorkers':
       return ['/app/healthcheck.mjs', `http://127.0.0.1:${String(WORKERS_HEALTH_PORT)}/readyz`];
     case 'admin':
       return [
@@ -663,6 +753,7 @@ const IMAGE_OF: Record<AppService, ImageName> = {
   workers: 'workers',
   privacyWorkers: 'workers',
   gmailWorkers: 'workers',
+  crawlWorkers: 'workers',
   web: 'web',
   admin: 'admin',
   employerApi: 'api',

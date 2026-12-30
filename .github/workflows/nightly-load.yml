@@ -15,6 +15,9 @@ jobs:
   load:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # T-833: the report names the step that failed.
+    outputs:
+      failed: ${{ steps.bench.outcome == 'failure' && 'Database hot paths' || steps.api.outcome == 'failure' && 'API load baseline' || '' }}
     permissions:
       contents: read
     services:
@@ -42,12 +45,14 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Database hot paths (p95 budget 50 ms)
+        id: bench
         run: pnpm --filter @autopilot/db bench
         env:
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
           BENCH_JOBS: '200000'
           BENCH_USERS: '2000'
       - name: API load baseline (route budgets)
+        id: api
         run: pnpm load
         env:
           DATABASE_URL: postgres://autopilot:autopilot@localhost:5432/autopilot
@@ -77,4 +82,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ needs.load.result }}
-        run: bash tools/ci/scheduled-issue.sh "nightly load" "$RESULT"
+          FAILED_STEP: ${{ needs.load.outputs.failed }}
+        run: bash tools/ci/scheduled-issue.sh "nightly load" "$RESULT" "$FAILED_STEP"

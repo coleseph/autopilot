@@ -13,6 +13,10 @@ export const OUTBOX_CHANNEL = 'outbox_ready';
 /** T-950 §D2: a board became due (new boards, "check now"); no payload, like the outbox's. */
 export const CRAWL_CHANNEL = 'crawl_due';
 
+/** The only channels `LISTEN` is ever issued for: the name goes into SQL text, so it is never free text. */
+type ListenChannel = typeof OUTBOX_CHANNEL | typeof CRAWL_CHANNEL;
+const CHANNELS: ReadonlySet<string> = new Set<ListenChannel>([OUTBOX_CHANNEL, CRAWL_CHANNEL]);
+
 export interface OutboxListener {
   /** Whether a LISTEN connection is open right now (for readiness and tests). */
   readonly listening: boolean;
@@ -27,14 +31,17 @@ export interface ListenOptions {
   /** First reconnect delay; doubles up to `maxBackoffMs`. */
   readonly backoffMs?: number;
   readonly maxBackoffMs?: number;
-  /** The channel to LISTEN on; the outbox's by default. */
-  readonly channel?: string;
+  /** The channel to LISTEN on; the outbox's by default. Only the two named channels (T-950 part 4). */
+  readonly channel?: typeof OUTBOX_CHANNEL | typeof CRAWL_CHANNEL;
 }
 
 export function listenOutboxOn(pool: pg.Pool, options: ListenOptions): Promise<OutboxListener> {
   const base = options.backoffMs ?? 1000;
   const max = options.maxBackoffMs ?? 30_000;
   const channel = options.channel ?? OUTBOX_CHANNEL;
+  // Callers outside the type system (plain JS, a cast) cannot reach the SQL text with another name.
+  if (!CHANNELS.has(channel) || !/^[a-z_]{1,63}$/u.test(channel))
+    return Promise.reject(new Error(`unknown listen channel ${channel}`));
   let client: pg.PoolClient | null = null;
   let closed = false;
   // Read through a function: `close` can run while `connect` awaits.

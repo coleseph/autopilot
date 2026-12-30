@@ -13,6 +13,7 @@ import {
 } from '../src/constructs/service-env.js';
 import { DB_LOGIN_BY_SERVICE, SECRETS_BY_SERVICE } from '../src/constructs/compute.js';
 import { GMAIL_WORKERS_MIN_TASKS } from '../src/stacks/services-stack.js';
+import { CRAWL_WORKERS_MAX_TASKS } from '../src/constructs/service-env.js';
 // Deploy-time contract test: the infra package is not a runtime package and reads the apps' own boot
 // validation (dependency-cruiser scans only apps/ and packages/).
 /* eslint-disable no-restricted-imports */
@@ -133,7 +134,9 @@ describe('services stack', { timeout: 60_000 }, () => {
         (x) =>
           x.StepScalingPolicyConfiguration as { StepAdjustments: { ScalingAdjustment: number }[] },
       );
-    expect(steps.map((x) => x.StepAdjustments[0]?.ScalingAdjustment).sort()).toEqual([-1, 1]);
+    expect(steps.map((x) => x.StepAdjustments[0]?.ScalingAdjustment).sort()).toEqual([
+      -1, -1, 1, 2,
+    ]);
     const alarms = Object.values(prod.findResources('AWS::CloudWatch::Alarm')).map(
       (r) =>
         (
@@ -174,14 +177,14 @@ describe('services stack', { timeout: 60_000 }, () => {
     expect(build(TEST_CONTEXT).stacks.dev.services).toBeUndefined();
   });
 
-  it('runs six services, one task definition each', () => {
-    expect(Object.keys(t.findResources('AWS::ECS::Service'))).toHaveLength(6);
+  it('runs seven services, one task definition each', () => {
+    expect(Object.keys(t.findResources('AWS::ECS::Service'))).toHaveLength(7);
     expect(
       taskDefs()
         .map((d) => d.Family)
         .sort(),
     ).toEqual(
-      ['api', 'web', 'workers', 'privacy-workers', 'admin', 'scanner']
+      ['api', 'web', 'workers', 'privacy-workers', 'crawl-workers', 'admin', 'scanner']
         .map((n) => `autopilot-dev-${n}`)
         .sort(),
     );
@@ -440,7 +443,7 @@ describe('services stack', { timeout: 60_000 }, () => {
       pushSubscription: 'projects/autopilot-gmail/subscriptions/gmail-push',
     };
     const envOf = (
-      svc: 'api' | 'workers' | 'privacyWorkers' | 'gmailWorkers' | 'admin',
+      svc: 'api' | 'workers' | 'privacyWorkers' | 'gmailWorkers' | 'crawlWorkers' | 'admin',
       withNotify = false,
       withGmail = false,
     ): Record<string, string> => {
@@ -551,6 +554,28 @@ describe('services stack', { timeout: 60_000 }, () => {
       expect(user(envOf('privacyWorkers'))).toBe(DB_LOGIN_BY_SERVICE.privacyWorkers);
       expect(user(envOf('gmailWorkers', false, true))).toBe(DB_LOGIN_BY_SERVICE.gmailWorkers);
       expect(user(envOf('admin'))).toBe(DB_LOGIN_BY_SERVICE.admin);
+    });
+    it('T-950 AC 2: the crawl service boots the crawl role with the shared budget and its own login', () => {
+      const crawl = loadWorkerConfig(envOf('crawlWorkers'));
+      expect(crawl.WORKER_ROLE).toBe('crawl');
+      expect(crawl.CRAWL_KV_URL).toBe(
+        'rediss://autopilot-dev-kv-abc123.serverless.use1.cache.amazonaws.com:6379',
+      );
+      expect(crawl.CRAWL_KV_USER).toBe('autopilot-dev-workers');
+      expect(crawl.CRAWL_KV_KEY_SECRET).toBe(distinct(21));
+      expect(envOf('crawlWorkers').WORKER_MAX_SLOTS).toBe(String(2 * CRAWL_WORKERS_MAX_TASKS));
+      expect(DB_LOGIN_BY_SERVICE.crawlWorkers).toBe('autopilot_crawl_login');
+      expect(decodeURIComponent(new URL(envOf('crawlWorkers').DATABASE_URL ?? '').username)).toBe(
+        'autopilot_crawl_login',
+      );
+      // The only secret is the budget's key HMAC: no model, billing, Google, contact or notify key.
+      expect(secretEnvFor('crawlWorkers', { notify: true, gmail: true })).toEqual([
+        { secret: 'crawl-key-secret', name: 'CRAWL_KV_KEY_SECRET' },
+      ]);
+      expect(SECRETS_BY_SERVICE.crawlWorkers).toEqual(['crawl-key-secret']);
+      // No bucket, key or function setting of any kind.
+      const names = Object.keys(envOf('crawlWorkers'));
+      for (const n of names) expect(n, n).not.toMatch(/^(KMS_|S3_|AUDIT_|CLAMD_|RESUME_|NOTIFY_)/u);
     });
     it('T-902: the API and the web get the same phone return links, and the web the app-link ids', () => {
       const link = 'https://app.dev.example.test/m/callback';
