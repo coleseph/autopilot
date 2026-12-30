@@ -6797,7 +6797,7 @@
   "dec": [],
   "hot": "docs/runbooks/infra.md",
   "title": "A first-deploy guide that works in order, with a tested permissions file",
-  "delivers": "Closes F-121. Step 1 of docs/runbooks/infra.md describes the CloudFormation execution policy `autopilot-cfn-exec` in prose. Its service list leaves out CloudTrail, CloudWatch, ECR, ElastiCache, DynamoDB, Service Discovery, ACM Private CA and SSM parameters, all used by a dev synth with services (2026-12-30), so the first deploy would stop on missing permissions. The order is also impossible: the guide sets secret values and runs `ops:db-bootstrap` before the platform stack that creates the secrets and the database, and the first workflow run would fail at the migrate step. Commit the policy as a generated file, test it against the synthesized stacks, and rewrite the guide as one numbered list from an empty account to a passing smoke test, with who does each step, how the operator reaches the private database, and the monthly fixed cost of dev beside its 150 USD budget.",
+  "delivers": "Closes F-121. Step 1 of docs/runbooks/infra.md describes the CloudFormation execution policy `autopilot-cfn-exec` in prose. Its service list leaves out CloudTrail, CloudWatch, ECR, ElastiCache, DynamoDB, Service Discovery, ACM Private CA and SSM parameters, all used by a dev synth with services (2026-12-30), so the first deploy would stop on missing permissions. The order is also impossible: the guide sets secret values and runs `ops:db-bootstrap` before the platform stack that creates the secrets and the database, and the first workflow run would fail at the migrate step. Commit the policy as a generated file, test it against the synthesized stacks, and rewrite the guide as one numbered list from an empty account to a passing smoke test, with who does each step, how the operator reaches the private database, and the monthly fixed cost of dev beside its 150 USD budget. The guides also tell the operator to store the account ids as variables of a GitHub environment. The deploy workflow reads them in job conditions and in its top-level `env`, before a job starts, and environment variables exist only once a job runs, so every deploy job would skip without an error: say repository variables, and set the account id last because it switches deploys on. Name two more first-deploy needs: production needs a live Stripe key to start, and a new AWS account starts with at most 6 Fargate vCPUs per region while production runs about 4 and more during a rollout.",
   "acc": [
    "A test fails when a synthesized stack of any environment, services included, contains a resource type whose service the policy file does not allow",
    "The policy still denies `iam:CreateUser` and `iam:CreateAccessKey` and limits IAM to the Autopilot roles",
@@ -6828,20 +6828,24 @@
   "deps": [],
   "dec": [],
   "hot": ".github/workflows/deploy.yml",
-  "title": "The deploy workflow passes every setting the stacks read",
-  "delivers": "Closes F-122. infra/src/config.ts reads settings that .github/workflows/deploy.yml never passes: the phone return links (`MobileRedirectUris`, which the API and web require to start in production), the iOS team id and Android fingerprint, the employer WorkOS client, the VAPID public key, the three FCM values and the two test-recipient lists. Set in GitHub, they would be dropped without a word: production would not start, and dev and staging would send no notification to a test account. Pass them for every environment, and add a test that compares the names config.ts looks up with the names each deploy job passes.",
+  "title": "The deploy workflow passes every setting, and production can follow dev",
+  "delivers": "Closes F-122. infra/src/config.ts reads settings that .github/workflows/deploy.yml never passes: the phone return links (`MobileRedirectUris`, which the API and web require to start in production), the iOS team id and Android fingerprint, the employer WorkOS client, the VAPID public key, the three FCM values and the two test-recipient lists. Set in GitHub, they would be dropped without a word: production would not start, and dev and staging would send no notification to a test account. Pass them for every environment, and add a test that compares the names config.ts looks up with the names each deploy job passes. Second, let production be promoted from dev while no staging account exists. Today the prod job needs a successful staging job, and `neighbour()` in infra/src/app.ts gives dev and prod no link to each other without a staging account, so production could not pull the images. With no staging account, prod takes the commit and digests from dev; once one is set, prod goes through staging again with no other change. The provenance check, the digest check, the critical-finding gate, the main-and-ci check and the required reviewer on prod all stay.",
   "acc": [
    "Every setting name that loadConfig looks up is passed by the dev, staging and prod jobs, or sits on a short list with a reason",
    "The test fails when a new lookup is added to config.ts without the workflow",
-   "The configuration section of docs/runbooks/deploy.md lists the same names"
+   "The configuration section of docs/runbooks/deploy.md lists the same names",
+   "With no staging account, prod is promoted from dev by digest with every check kept, and dev grants its registry to the prod deploy role only",
+   "With a staging account set, prod never runs unless staging succeeded, a failed, cancelled or skipped staging job included"
   ],
   "tests": [
-   "tools/deploy/workflow.test.ts"
+   "tools/deploy/workflow.test.ts",
+   "infra/test cases for the promotion link with and without staging"
   ],
   "files": [
    ".github/workflows/deploy.yml",
    "tools/deploy/workflow.test.ts",
    "infra/src/config.ts",
+   "infra/src/app.ts",
    "docs/runbooks/deploy.md"
   ],
   "why": "Mechanical once the comparison test exists; Opus reviews because it is the deploy workflow.",
