@@ -40,9 +40,10 @@ case "$mode" in
     cp "$dir/$inner/$name" "$out/$name"
     if cmp -s "$out/$name" "$locks/$name"; then
       echo "drift=false"
-    elif [ "$platform" = android ] && [ -s "$locks/$name" ] && [ -z "$(comm -23 <(pins "$out/$name") <(pins "$locks/$name"))" ]; then
+    elif [ "$platform" = android ] && [ -s "$locks/$name" ] && [ -n "$(pins "$out/$name")" ] && [ -z "$(comm -23 <(pins "$out/$name") <(pins "$locks/$name"))" ]; then
       # Gradle writes only what this run downloaded, so a resolve that skipped an artifact the lock
-      # already pins is not drift; a new artifact or another hash for a known one is.
+      # already pins is not drift; a new artifact or another hash for a known one is, and so is a
+      # file with no pin at all (it proves nothing about the lock).
       echo "drift=false"
     else
       echo "drift=true"
