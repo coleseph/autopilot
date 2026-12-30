@@ -84,3 +84,11 @@ After the first deploy that carries migration 0106, a contract migration can set
 `host_key` NOT NULL (the trigger already fills them on insert and when a board's address changes).
 The compat gate needs `-- @contract set-not-null company_boards.crawl_lane released-in <deployed commit>`
 for each column, so it waits for that deploy.
+
+Pay columns (T-822): `jobs.pay_min` and `pay_max` (bigint) are the expand step for `comp_min` and
+`comp_max`. Readers take `coalesce(comp, pay)`: a task on the old image still writes only `comp_*`,
+so that column is the fresher one while a deploy rolls or after a rollback, and the new image leaves
+it empty only when the figure does not fit 32 bits or there is none. One case stays: when a task on
+the old image removes a job's pay, readers show the previous figure until a new task refreshes the
+job. This is accepted: it ends by itself. The contract migration that drops `comp_min` and
+`comp_max` waits for the first deploy.

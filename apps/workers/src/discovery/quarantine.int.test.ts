@@ -5,7 +5,7 @@
  */
 import { Readable } from 'node:stream';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
-import { claimPendingJobs, type DataAccess } from '@autopilot/db';
+import { claimPendingJobs, paySql, type DataAccess } from '@autopilot/db';
 import {
   createTestDatabase,
   DATABASE_URL,
@@ -25,7 +25,8 @@ import { runDiscovery } from './tick.js';
 const it = originIt(vitestIt);
 
 interface Entry {
-  readonly id: string;
+  /** null stands for an entry whose id cannot be read. */
+  readonly id: string | null;
   readonly title: string;
   readonly pay?: { readonly min: number; readonly max: number; readonly currency: string };
 }
@@ -55,17 +56,25 @@ const connector: SourceConnector = {
     const jobs = JSON.parse(res.body.toString()) as Entry[];
     return {
       notModified: false,
-      postings: jobs.map((j) => ({
-        externalId: j.id,
-        url: `https://board.fixture-ats.test/${board.slug}/jobs/${j.id}`,
-        payload: j,
-      })),
+      postings: jobs.flatMap((j) =>
+        j.id === null
+          ? []
+          : [
+              {
+                externalId: j.id,
+                url: `https://board.fixture-ats.test/${board.slug}/jobs/${j.id}`,
+                payload: j,
+              },
+            ],
+      ),
+      // What the real connectors report for an entry they cannot read: a path and a hash, no id.
+      rejected: jobs.filter((j) => j.id === null).map((j) => ({ path: 'id', hash: j.title })),
     };
   },
   normalize(p) {
     const j = p.payload as Entry;
     return {
-      externalId: j.id,
+      externalId: j.id ?? '',
       canonicalUrl: p.url,
       title: j.title,
       ...(j.pay === undefined
@@ -224,5 +233,66 @@ describe.skipIf(DATABASE_URL === undefined)('T-822 AC 3: a quarantined posting s
     );
     const one = pending.find((j) => j.title === 'Platform Engineer v4');
     expect(one).toMatchObject({ compMin: 2_400_000_000, compMax: 2_600_000_000 });
+  });
+
+  it('reads the figure an older release wrote to the 32-bit columns only', async () => {
+    // The release before this one updates comp_* on an existing row and knows no pay_* columns.
+    await tdb.pool.query(
+      "UPDATE jobs SET comp_min = 95000, comp_max = 125000 WHERE external_id = '5'",
+    );
+    const read = await tdb.pool.query<{ min: number; max: number }>(
+      `SELECT ${paySql('min')} AS min, ${paySql('max', 'j')} AS max FROM jobs j
+        WHERE external_id = '5'`,
+    );
+    expect(read.rows).toEqual([{ min: 95_000, max: 125_000 }]);
+  });
+
+  it('T-822 AC 3: closes nothing while an entry of the list has no readable id', async () => {
+    listing = [
+      { id: '1', title: 'Platform Engineer v4' },
+      { id: '5', title: 'Analyst' },
+      { id: '6', title: 'Recruiter' },
+    ];
+    expect(await refresh()).toMatchObject({ ok: 1, failed: 0 });
+    const open = async () =>
+      (await jobs()).filter((j) => ['1', '5', '6'].includes(j.id)).map((j) => [j.id, j.open]);
+    expect(await open()).toEqual([
+      ['1', true],
+      ['5', true],
+      ['6', true],
+    ]);
+
+    // Posting 6 is still on the list, but its id can no longer be read: we cannot tell which job
+    // the entry is, so the listing counts as incomplete. Two such listings, seven hours apart.
+    listing = [
+      { id: '1', title: 'Platform Engineer v4' },
+      { id: '5', title: 'Analyst' },
+      { id: null, title: 'Recruiter' },
+    ];
+    expect(await refresh()).toMatchObject({ ok: 1, failed: 0 });
+    await tdb.pool.query(
+      `UPDATE jobs SET first_missing_at = first_missing_at - interval '7 hours',
+                       last_seen_at = last_seen_at - interval '7 hours'`,
+    );
+    expect(await refresh()).toMatchObject({ ok: 1, failed: 0 });
+    expect(await open()).toEqual([
+      ['1', true],
+      ['5', true],
+      ['6', true],
+    ]);
+
+    // Once the entry is gone for real, the usual rule closes the job.
+    listing = listing.slice(0, 2);
+    expect(await refresh()).toMatchObject({ ok: 1, failed: 0 });
+    await tdb.pool.query(
+      `UPDATE jobs SET first_missing_at = first_missing_at - interval '7 hours',
+                       last_seen_at = last_seen_at - interval '7 hours'`,
+    );
+    expect(await refresh()).toMatchObject({ ok: 1, failed: 0 });
+    expect(await open()).toEqual([
+      ['1', true],
+      ['5', true],
+      ['6', false],
+    ]);
   });
 });

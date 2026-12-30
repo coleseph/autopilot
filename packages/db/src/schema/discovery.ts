@@ -27,7 +27,6 @@ import { llmBatches } from './platform.js';
 const termsFlagsCheck = (col: AnyPgColumn) =>
   sql`jsonb_typeof(${col}) = 'object' and ${col} ?& array['v', 'source', 'access', 'automatedApply', 'attributionRequired', 'rawRetentionDays', 'reviewedAt']`;
 
-/** job_sources (global, T-301). Retention: kept. */
 const JS_SAFE_MAX = sql.raw('9007199254740991');
 /** T-822: a pay figure is a whole number a JavaScript reader holds exactly. */
 const payRangeCheck = (t: { payMin: AnyPgColumn; payMax: AnyPgColumn }) =>
@@ -36,6 +35,7 @@ const payRangeCheck = (t: { payMin: AnyPgColumn; payMax: AnyPgColumn }) =>
     sql`(${t.payMin} is null or ${t.payMin} between 0 and ${JS_SAFE_MAX}) and (${t.payMax} is null or ${t.payMax} between 0 and ${JS_SAFE_MAX})`,
   );
 
+/** job_sources (global, T-301). Retention: kept. */
 export const jobSources = pgTable(
   'job_sources',
   {

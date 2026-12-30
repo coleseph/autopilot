@@ -6,6 +6,7 @@
  * are stored, never posting text.
  */
 import { sql, type SQL } from 'drizzle-orm';
+import { paySql } from './pay.js';
 import type { Tx } from './tx.js';
 
 /** Mirrors the CHECK in migration 0082 and `SCAM_SIGNALS` in the scam score (packages/core/src/jobs/scam.ts). */
@@ -86,8 +87,8 @@ export async function listScamCandidates(tx: Tx, limit: number): Promise<ScamCan
     content_hash: string;
   }>(sql`
     SELECT j.id, j.title, j.description_text, j.canonical_url, c.domain, b.ats, j.seniority,
-           coalesce(j.pay_min, j.comp_min)::float8 AS comp_min,
-           coalesce(j.pay_max, j.comp_max)::float8 AS comp_max, j.comp_period, j.comp_currency, j.content_hash
+           ${sql.raw(paySql('min', 'j'))} AS comp_min,
+           ${sql.raw(paySql('max', 'j'))} AS comp_max, j.comp_period, j.comp_currency, j.content_hash
     FROM jobs j
     LEFT JOIN companies c ON c.id = j.company_id
     LEFT JOIN company_boards b ON b.id = j.board_id

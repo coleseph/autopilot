@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { CrawlChallengeError } from '../challenge.js';
 import type { DiscoveryClient } from '../connector.js';
 import type { FetchResult } from '../fetcher.js';
-import { createLinkProbe, cutAtWord, safePath, shapeChanged } from '../posting-repair.js';
+import {
+  createLinkProbe,
+  cutAtWord,
+  neverAsked,
+  PROBE_HOSTS_MAX,
+  safePath,
+  shapeChanged,
+} from '../posting-repair.js';
 
 const answer = (status: number): FetchResult => ({
   status,
@@ -80,6 +87,48 @@ describe('createLinkProbe', () => {
       expect(await probe.answersHttps(url('/b'))).toBe(false);
       expect(calls).toBe(1);
     }
+  });
+
+  it('never asks LinkedIn, Indeed or Glassdoor, whatever the subdomain or country', async () => {
+    let calls = 0;
+    const client: DiscoveryClient = {
+      fetch: () => {
+        calls += 1;
+        return Promise.resolve(answer(200));
+      },
+    };
+    const probe = createLinkProbe(client);
+    for (const link of [
+      'https://www.linkedin.com/jobs/view/1',
+      'https://uk.indeed.com/viewjob?jk=1',
+      'https://www.glassdoor.co.uk/job-listing/1',
+      'https://LinkedIn.com/jobs/view/2',
+      'https://lnkd.in/abc',
+    ]) {
+      expect(await probe.answersHttps(new URL(link))).toBe(false);
+    }
+    expect(calls).toBe(0);
+    expect(neverAsked('careers.linkedin-like.test')).toBe(false);
+  });
+
+  it('checks at most five hosts in one refresh and says no for the rest without asking', async () => {
+    const seen: string[] = [];
+    const client: DiscoveryClient = {
+      fetch: (req) => {
+        seen.push(new URL(req.url).hostname);
+        return Promise.resolve(answer(200));
+      },
+    };
+    const probe = createLinkProbe(client);
+    const answers: boolean[] = [];
+    for (let i = 0; i < PROBE_HOSTS_MAX + 20; i += 1) {
+      answers.push(await probe.answersHttps(new URL(`https://careers${String(i)}.acme.test/jobs`)));
+    }
+    expect(seen).toHaveLength(PROBE_HOSTS_MAX);
+    expect(answers.filter(Boolean)).toHaveLength(PROBE_HOSTS_MAX);
+    // A host already checked still answers from the first check.
+    expect(await probe.answersHttps(new URL('https://careers0.acme.test/other'))).toBe(true);
+    expect(seen).toHaveLength(PROBE_HOSTS_MAX);
   });
 
   it('lets an aborted refresh end instead of answering', async () => {

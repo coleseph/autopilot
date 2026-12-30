@@ -315,7 +315,8 @@ async function refreshListed(
       return { status: 'failed', error: SHAPE_CHANGED };
     }
     const { jobs, unchanged, quarantined } = got;
-    const complete = listed.complete !== false;
+    // An entry without a readable id may be any job of the board: the listing closes nothing.
+    const complete = listed.complete !== false && rejected.every((r) => r.externalId !== undefined);
     const aside = quarantined.length === 0 ? {} : { quarantined };
     const write: RefreshWrite = { jobs, unchanged, complete, ...aside };
     if (deps.store.commit === undefined) {

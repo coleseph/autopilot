@@ -9,7 +9,9 @@
  * - a pay range that cannot be read (negative, not a number, minimum over maximum, or outside the
  *   sanity range of its currency) becomes no pay;
  * - an `http` careers link becomes `https` when the host answers on https, and otherwise the hiring
- *   system's own page for the posting; an unusable apply link is dropped.
+ *   system's own page for the posting; an unusable apply link is dropped;
+ * - a link to LinkedIn, Indeed or Glassdoor is never requested, and on a hiring system's board it
+ *   is replaced by the system's own page.
  */
 import { z } from 'zod';
 import {
@@ -21,6 +23,7 @@ import {
   type RawPosting,
   type SourceConnector,
 } from './connector.js';
+import { aggregatorSite } from './resolver.js';
 
 export const TITLE_MAX = 300;
 export const DESCRIPTION_MAX = 100_000;
@@ -86,16 +89,35 @@ export interface LinkProbe {
 }
 
 /**
+ * True when the host belongs to a site the crawler never requests: LinkedIn, Indeed or Glassdoor
+ * (CLAUDE.md, ADR-0011), under any subdomain or country ending, and LinkedIn's short links.
+ */
+export function neverAsked(host: string): boolean {
+  return aggregatorSite(host) !== undefined || host.toLowerCase().split('.').includes('lnkd');
+}
+
+/**
+ * The most different hosts one board refresh checks. The postings choose these hosts, so without a
+ * cap one listing could aim a request at each of thousands of hosts; past the cap the answer is
+ * "no" without a request, and the hiring system's own page is used.
+ */
+export const PROBE_HOSTS_MAX = 5;
+
+/**
  * A probe that asks each host once: one GET of the https form of the first link seen for it,
  * through the crawl client (robots.txt, SSRF policy and the host budget all apply). A refusal, a
- * bot check, an error or a status of 400 or more all mean "no": nothing is retried.
+ * bot check, an error or a status of 400 or more all mean "no": nothing is retried. It never asks
+ * LinkedIn, Indeed or Glassdoor, and never more than `PROBE_HOSTS_MAX` hosts.
  */
-export function createLinkProbe(client: DiscoveryClient): LinkProbe {
+export function createLinkProbe(client: DiscoveryClient, maxHosts = PROBE_HOSTS_MAX): LinkProbe {
   const byHost = new Map<string, Promise<boolean>>();
   return {
     answersHttps(url, signal) {
-      const known = byHost.get(url.host);
+      const host = url.hostname.toLowerCase();
+      if (neverAsked(host)) return Promise.resolve(false);
+      const known = byHost.get(host);
       if (known !== undefined) return known;
+      if (byHost.size >= maxHosts) return Promise.resolve(false);
       const asked = client.fetch({ url: url.href, accept: 'text/html' }, signal).then(
         (res) => res.status < 400,
         (err: unknown) => {
@@ -105,7 +127,7 @@ export function createLinkProbe(client: DiscoveryClient): LinkProbe {
           return false;
         },
       );
-      byHost.set(url.host, asked);
+      byHost.set(host, asked);
       return asked;
     },
   };
@@ -113,6 +135,16 @@ export function createLinkProbe(client: DiscoveryClient): LinkProbe {
 
 const HttpsUrl = z.url({ protocol: /^https$/u }).max(2048);
 const isHttps = (v: unknown): v is string => HttpsUrl.safeParse(v).success;
+
+/** An https link to a site we never request (see `neverAsked`). */
+function pointsAtNeverAsked(value: unknown): boolean {
+  if (!isHttps(value)) return false;
+  try {
+    return neverAsked(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+}
 
 /** The https form of an http link, or null when the value is not an http link at all. */
 function upgraded(value: unknown): URL | null {
@@ -164,7 +196,23 @@ async function repairLinks(
   repairs: RepairCode[],
 ): Promise<boolean> {
   const answers = async (url: URL | null): Promise<boolean> =>
-    url !== null && ctx.probe !== undefined && (await ctx.probe.answersHttps(url, ctx.signal));
+    url !== null &&
+    ctx.probe !== undefined &&
+    // Whatever probe is passed in, the three sites are never asked and never upgraded to.
+    !neverAsked(url.hostname) &&
+    (await ctx.probe.answersHttps(url, ctx.signal));
+  // A posting of a hiring system that links to LinkedIn, Indeed or Glassdoor gets the system's own
+  // page instead: the stored link is the one later steps open.
+  if (fallback !== null && isHttps(fallback)) {
+    if (pointsAtNeverAsked(draft['canonicalUrl'])) {
+      draft['canonicalUrl'] = fallback;
+      repairs.push('link_replaced');
+    }
+    if (pointsAtNeverAsked(draft['applyUrl'])) {
+      delete draft['applyUrl'];
+      repairs.push('apply_link_dropped');
+    }
+  }
   if (!isHttps(draft['canonicalUrl'])) {
     const https = upgraded(draft['canonicalUrl']);
     if (https !== null && (await answers(https))) {
