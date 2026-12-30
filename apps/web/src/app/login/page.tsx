@@ -6,8 +6,8 @@ export const metadata: Metadata = { title: 'Sign in' };
 const NOTICES: Readonly<Record<string, string>> = {
   link_pending: 'Confirm or decline linking your Google account before continuing.',
   unavailable: 'Sign-in is unavailable right now. Try again in a minute.',
-  invite:
-    'Autopilot is invite-only for now. Enter a working invite code to create an account. Nothing about you was kept.',
+  invite: 'Autopilot is invite-only for now. Enter a working invite code to create an account.',
+  invite_ready: 'Your code is in. Continue to create your account.',
 };
 
 export default async function LoginPage({

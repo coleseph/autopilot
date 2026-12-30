@@ -39,6 +39,19 @@ function redirect(to: string, request: Request, setCookies: readonly string[]): 
 const failed = (request: Request, reason: string, cookies: readonly string[] = []) =>
   redirect(`/login?reason=${reason}`, request, cookies);
 
+/**
+ * For a form post: a relative `location` stays on the origin the browser posted to. Building it
+ * from `request.url` can name another host, which `form-action 'self'` blocks.
+ */
+function seeOther(path: string, setCookies: readonly string[] = []): Response {
+  const res = new Response(null, {
+    status: 303,
+    headers: { location: path, 'cache-control': 'no-store' },
+  });
+  for (const c of setCookies) res.headers.append('set-cookie', c);
+  return res;
+}
+
 /** The only page outside this app that sign-in may send the browser to (ASVS V3.7.2). */
 const PROVIDER_AUTHORIZE = new URL(WORKOS_AUTHORIZE_URL);
 
@@ -93,13 +106,15 @@ export async function startSignIn(request: Request, deps: AuthFlowDeps): Promise
 
 /**
  * `POST /auth/invite` (T-991): hands the typed code to the API, which keeps only its hash in a
- * cookie, then starts the sign-in. The code is in the request body, never in an address or a log.
+ * cookie, then returns to `/login`, whose link starts the sign-in. It must not redirect on to the
+ * provider: the browser applies `form-action 'self'` to every redirect after a form post. The code
+ * is in the request body, never in an address or a log.
  */
 export async function enterInvite(request: Request, deps: AuthFlowDeps): Promise<Response> {
-  if (deps.apiOrigin === undefined) return failed(request, 'unavailable');
+  if (deps.apiOrigin === undefined) return seeOther('/login?reason=unavailable');
   const code = (await request.formData()).get('code');
   if (typeof code !== 'string' || code.trim() === '' || code.length > 64)
-    return failed(request, 'invite');
+    return seeOther('/login?reason=invite');
   const doFetch = deps.fetch ?? fetch;
   try {
     const res = await doFetch(`${deps.apiOrigin}${authInvite.path}`, {
@@ -111,10 +126,10 @@ export async function enterInvite(request: Request, deps: AuthFlowDeps): Promise
       },
       body: JSON.stringify({ code }),
     });
-    if (!res.ok) return failed(request, 'unavailable');
-    return redirect('/auth/login', request, res.headers.getSetCookie());
+    if (!res.ok) return seeOther('/login?reason=unavailable');
+    return seeOther('/login?reason=invite_ready', res.headers.getSetCookie());
   } catch {
-    return failed(request, 'unavailable');
+    return seeOther('/login?reason=unavailable');
   }
 }
 

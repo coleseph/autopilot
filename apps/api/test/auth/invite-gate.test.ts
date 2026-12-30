@@ -13,6 +13,10 @@ const closed = async (...codes: string[]): Promise<Stack> => {
     );
   return stack;
 };
+/** Past the route's own one-minute limit, so that only the lockout is under test. */
+const nextMinute = (stack: Stack): void => {
+  stack.auth.advance(61_000);
+};
 const enter = (stack: Stack, jar: Jar, code: string) =>
   request(stack, jar, 'POST', '/v1/auth/invite', { body: { code } });
 
@@ -65,5 +69,38 @@ describe('sign-up by invitation (T-991)', () => {
     expect(held).not.toContain('SECRETCODE42');
     await signIn(stack, jar, person(), 'passkey');
     expect(JSON.stringify(stack.auth.audit.events)).not.toContain('SECRETCODE42');
+  });
+
+  it('T-991 AC 3: refused strangers never lock out someone who has an account', async () => {
+    const stack = await makeStack();
+    await signIn(stack, new Jar(), person(), 'passkey');
+    stack.auth.identities.publicSignup = false;
+    for (let n = 2; n < 14; n += 1) {
+      await signIn(stack, new Jar(), person(n), 'passkey');
+      nextMinute(stack);
+    }
+    const back = await signIn(stack, new Jar(), person(), 'passkey');
+    expect(back.json()).toEqual({ status: 'signed_in' });
+  });
+
+  it('T-991 AC 1: refused tries are limited, and a locked address makes no account', async () => {
+    const stack = await closed('AAAA-BBBB-CCCC');
+    for (let n = 1; n < 12; n += 1) {
+      await signIn(stack, new Jar(), person(n), 'passkey');
+      nextMinute(stack);
+    }
+    const jar = new Jar();
+    await enter(stack, jar, 'AAAA-BBBB-CCCC');
+    const res = await signIn(stack, jar, person(20), 'passkey');
+    expect(res.statusCode).toBe(429);
+    expect(res.body).toContain('Too many attempts');
+    expect(await stack.auth.identities.findUserId(person(20).idp)).toBeNull();
+  });
+
+  it('T-991 AC 4: a refusal is recorded even when ending the provider session fails', async () => {
+    const stack = await closed();
+    stack.auth.provider.revokeSession = () => Promise.reject(new Error('down'));
+    await signIn(stack, new Jar(), person(), 'passkey');
+    expect(stack.auth.audit.events.map((e) => e.detail)).toContain('invite_required');
   });
 });

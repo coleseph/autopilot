@@ -1,4 +1,4 @@
-/** T-991: the typed code goes to the API in a body, and only then does sign-in start. */
+/** T-991: the typed code goes to the API in a body, and the answer stays on this app. */
 import { describe, expect, it, vi } from 'vitest';
 import { enterInvite } from './auth-flow.js';
 
@@ -17,7 +17,7 @@ describe('entering an invitation (T-991)', () => {
     );
     const res = await enterInvite(post('SECRET-CODE'), { apiOrigin: api, fetch });
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe('https://app.autopilot.test/auth/login');
+    expect(res.headers.get('location')).toBe('/login?reason=invite_ready');
     expect(res.headers.getSetCookie()).toEqual(['__Host-ap_invite=x; Path=/']);
     const [url, init] = fetch.mock.calls[0] ?? [];
     expect(url).toBe(`${api}/v1/auth/invite`);

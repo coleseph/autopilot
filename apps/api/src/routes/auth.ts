@@ -45,7 +45,7 @@ import type { Principal } from '../deps';
 import { requireStepUp } from '../routing/authz';
 import { defineRoute } from '../routing/defineRoute';
 import { registerExtensionRoutes } from './extension-routes.js';
-import { refuseUninvited, registerInviteRoute } from './invite-routes.js';
+import { assertMayTryInvite, refuseUninvited, registerInviteRoute } from './invite-routes.js';
 import { mobileActor, registerMobileRoutes } from './mobile-routes.js';
 import { registerSessionRoutes } from './session-routes.js';
 
@@ -212,6 +212,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       if (state.su !== undefined && userId !== state.su) return failure('step_up_wrong_user');
       // D3: only the callback that creates the user row is a sign-up; zero known devices is not.
       const signUp = userId === null;
+      if (signUp) await assertMayTryInvite(svc, ctx.ip, result.session.sid);
       try {
         userId ??= await svc.identities.createUser({
           providerUserId: result.user.id,
