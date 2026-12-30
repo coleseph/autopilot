@@ -175,8 +175,8 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 2 | T-968 | Create a job and its application in the app | parts 3 to 5 | L | HIGH | T-961 (S10), T-966 |
 | 3 | T-975 | Candidates choose if employers can find them | land #820 (part 1; conflicts with main), then parts 2 to 4 | L | MEDIUM | — |
 | 4 | T-970 | Applicant inbox for employers | all of it | L | HIGH | T-969 (O7) |
-| 5 | T-976 | Virtual job fairs | all six parts, as amended by T-835 | XL | MEDIUM | T-970, T-975, T-835 (O7) |
-| 6 | T-836 | Schools and employers run their own events | all of it | L | HIGH | T-835 (O7), T-966 |
+| 5 | T-976 | Virtual job fairs | all six parts, as amended by T-835; can start once part 1 of T-837, the core migration, is on main | XL | MEDIUM | T-970, T-975, T-835 (O7), T-837 (S11) |
+| 6 | T-836 | Schools and employers run their own events | can start once part 1 of T-837, the core migration, is on main | L | HIGH | T-835 (O7), T-966, T-837 (S11) |
 | 7 | T-967 | Employers claim or link the jobs they already have | all of it | L | HIGH | T-951 (S9), T-961 (S10), T-966 |
 | 8 | T-858 | An employer's first hour, for a recruiter and for a shop owner | all of it | M | HIGH | T-968, T-969 (O7), T-970 |
 | 9 | T-843 | Run the day: absent reps, access needs and help | all of it | M | MEDIUM | T-976, T-836 |
