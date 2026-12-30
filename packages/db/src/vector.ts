@@ -15,6 +15,7 @@
 import { sql } from 'drizzle-orm';
 import { chunks } from './batch.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
+import { idArray, waitsForVector } from './processing-stages.js';
 import type { Tx } from './tx.js';
 
 export const EMBEDDING_DIMS = 1024;
@@ -43,28 +44,64 @@ export async function pruneClosedJobEmbeddings(tx: Tx): Promise<number> {
   return res.rowCount ?? 0;
 }
 
-/** Open jobs with text and no vector for `model` that matches their current content hash. */
-export async function listJobsToEmbed(tx: Tx, model: string, limit: number): Promise<JobToEmbed[]> {
+/** A job at the provider is left alone for this long; a worker that died gives it back then. */
+export const EMBED_LEASE_SECONDS = 300;
+
+const embedLeaseFree = (alias: string) => {
+  const at = sql.raw(`${alias}.embed_claimed_at`);
+  return sql`(${at} IS NULL OR ${at} < now() - make_interval(secs => ${EMBED_LEASE_SECONDS}))`;
+};
+
+/** Open jobs with no vector for `model` that matches their current text, with the text's length. */
+export async function listJobsToEmbed(
+  tx: Tx,
+  model: string,
+  limit: number,
+): Promise<{ readonly id: string; readonly chars: number }[]> {
+  const res = await tx.execute<{ id: string; chars: number }>(sql`
+    WITH due AS MATERIALIZED (
+      SELECT j.id, j.last_seen_at FROM jobs j
+       WHERE ${waitsForVector('j', model)} AND ${embedLeaseFree('j')}
+       ORDER BY j.last_seen_at DESC NULLS LAST, j.id LIMIT ${limit})
+    SELECT due.id, length(j.title) + length(j.description_text) AS chars
+      FROM due JOIN jobs j ON j.id = due.id
+     ORDER BY due.last_seen_at DESC NULLS LAST, due.id`);
+  return res.rows;
+}
+
+/**
+ * T-824: leases those of `ids` that still need a vector and that no other worker holds, and returns
+ * their text. The text goes to the provider outside any transaction, so the lease is a column.
+ */
+export async function claimJobsToEmbed(
+  tx: Tx,
+  model: string,
+  ids: readonly string[],
+): Promise<JobToEmbed[]> {
   const res = await tx.execute<{
     id: string;
     title: string;
     description_text: string;
     content_hash: string;
   }>(sql`
-    SELECT j.id, j.title, j.description_text, j.content_hash
-    FROM jobs j
-    WHERE j.closed_at IS NULL AND j.content_hash IS NOT NULL
-      AND j.description_text IS NOT NULL AND btrim(j.description_text) <> ''
-      AND NOT EXISTS (SELECT 1 FROM job_embeddings e
-        WHERE e.job_id = j.id AND e.model = ${model} AND e.content_hash = j.content_hash)
-    ORDER BY j.last_seen_at DESC NULLS LAST, j.id
-    LIMIT ${limit}`);
+    UPDATE jobs SET embed_claimed_at = now()
+     WHERE id IN (
+       SELECT j.id FROM jobs j
+        WHERE j.id = ANY(${idArray(ids)}) AND ${waitsForVector('j', model)}
+          AND ${embedLeaseFree('j')} AND btrim(j.description_text) <> ''
+        ORDER BY j.id FOR UPDATE SKIP LOCKED)
+    RETURNING id, title, description_text, content_hash`);
   return res.rows.map((r) => ({
     id: r.id,
     title: r.title,
     descriptionText: r.description_text,
     contentHash: r.content_hash,
   }));
+}
+
+/** Ends the lease, whether the vector was stored or the provider did not take the text. */
+export async function releaseEmbedClaims(tx: Tx, ids: readonly string[]): Promise<void> {
+  await tx.execute(sql`UPDATE jobs SET embed_claimed_at = NULL WHERE id = ANY(${idArray(ids)})`);
 }
 
 export interface JobEmbeddingWrite {

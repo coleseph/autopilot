@@ -1,20 +1,23 @@
 /**
  * Embedding passes (T-308). Jobs: prune closed jobs' vectors, list open jobs whose vector is
- * missing or built from older text, embed them through the gateway, then write the vectors in one
- * transaction. Facts: the same for one user's unembedded facts. The model call never happens inside
+ * missing or built from older text, embed them through the gateway, then write the vectors, one
+ * provider call and one transaction at a time. Facts: the same for one user's unembedded facts. The model call never happens inside
  * a database transaction, and a failed pass leaves everything it did not finish still listed, so the
  * next pass picks it up.
  */
 import {
+  claimJobsToEmbed,
   listFactsToEmbed,
   listJobsToEmbed,
   pruneClosedJobEmbeddings,
+  releaseEmbedClaims,
   setFactEmbedding,
   upsertJobEmbeddings,
   type DataAccess,
   type Tx,
 } from '@autopilot/db';
-import { EMBEDDING_MODEL, isLlmError, type Embedder } from '@autopilot/llm-gateway';
+import { drain, halves } from '../processing/drain.js';
+import { EMBEDDING_MODEL, embedBatches, isLlmError, type Embedder } from '@autopilot/llm-gateway';
 
 import { currentOrigin } from '@autopilot/observability';
 export interface EmbedDeps {
@@ -52,47 +55,106 @@ function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): P
 const isBudget = (err: unknown): boolean =>
   isLlmError(err, 'over_budget') || isLlmError(err, 'budget_unavailable');
 
+export interface EmbedJobsOptions {
+  /** Jobs listed at most in this run; default: until none waits. */
+  readonly limit?: number;
+  readonly width?: number;
+  readonly budgetMs?: number;
+  readonly signal?: AbortSignal;
+}
+
+const WINDOW = 5_000;
+/**
+ * Provider calls under way at once. 300,000 postings in two hours is 42 a second; four calls of up
+ * to 128 postings reach that even when each takes ten seconds.
+ */
+const DEFAULT_WIDTH = 4;
+/** Halving a full call down to one posting takes seven failures; more means the provider is down. */
+const MAX_PROVIDER_FAILURES = 9;
+
+/**
+ * T-824: embeds until no open job lacks a current vector. A unit is one provider call, filled by
+ * size. Its jobs are leased first, so two workers never pay for the same posting.
+ */
 export async function runEmbedJobsPass(
   deps: EmbedDeps,
-  options: { readonly limit?: number; readonly signal?: AbortSignal } = {},
+  options: EmbedJobsOptions = {},
 ): Promise<EmbedSummary> {
   const { data, embedder } = deps;
-  const { pruned, jobs } = await sys(data, 'list jobs to embed', async (tx) => ({
-    pruned: await pruneClosedJobEmbeddings(tx),
-    jobs: await listJobsToEmbed(tx, EMBEDDING_MODEL, options.limit ?? DEFAULT_LIMIT),
-  }));
-  // Also stop before the model call once the scheduler's timeout fired; the jobs stay listed.
-  if (jobs.length === 0 || options.signal?.aborted === true) {
-    return { embedded: 0, pruned, costUsdMicros: 0, budgetExhausted: false, skippedStale: 0 };
-  }
-  const texts = jobs.map((j) => jobEmbeddingText(j.title, j.descriptionText));
-  let result;
-  try {
-    result = await embedder.embed('jobText', { userId: null }, texts, 'document');
-  } catch (err) {
-    if (isBudget(err)) {
-      return { embedded: 0, pruned, costUsdMicros: 0, budgetExhausted: true, skippedStale: 0 };
+  const pruned = await sys(data, 'prune closed jobs', (tx) => pruneClosedJobEmbeddings(tx));
+  const aside = new Set<string>();
+  let left = options.limit ?? Number.POSITIVE_INFINITY;
+  let costUsdMicros = 0;
+  let budgetExhausted = false;
+
+  const embedUnit = async (ids: readonly string[]): Promise<number> => {
+    const jobs = await sys(data, 'claim jobs to embed', (tx) =>
+      claimJobsToEmbed(tx, EMBEDDING_MODEL, ids),
+    );
+    if (jobs.length === 0) return 0;
+    try {
+      const result = await embedder.embed(
+        'jobText',
+        { userId: null },
+        jobs.map((j) => jobEmbeddingText(j.title, j.descriptionText)),
+        'document',
+      );
+      await sys(data, 'store job embeddings', async (tx) => {
+        await upsertJobEmbeddings(
+          tx,
+          jobs.map((j, i) => ({
+            jobId: j.id,
+            model: EMBEDDING_MODEL,
+            vector: result.vectors[i] as readonly number[],
+            contentHash: j.contentHash,
+          })),
+        );
+        await releaseEmbedClaims(
+          tx,
+          jobs.map((j) => j.id),
+        );
+      });
+      costUsdMicros += result.costUsdMicros;
+      return jobs.length;
+    } catch (err) {
+      await sys(data, 'release jobs not embedded', (tx) =>
+        releaseEmbedClaims(
+          tx,
+          jobs.map((j) => j.id),
+        ),
+      );
+      if (!isBudget(err)) throw err;
+      budgetExhausted = true;
+      return 0;
     }
-    throw err;
-  }
-  await sys(data, 'store job embeddings', (tx) =>
-    upsertJobEmbeddings(
-      tx,
-      jobs.map((j, i) => ({
-        jobId: j.id,
-        model: EMBEDDING_MODEL,
-        vector: result.vectors[i] as readonly number[],
-        contentHash: j.contentHash,
-      })),
-    ),
-  );
-  return {
-    embedded: jobs.length,
-    pruned,
-    costUsdMicros: result.costUsdMicros,
-    budgetExhausted: false,
-    skippedStale: 0,
   };
+
+  const s = await drain<readonly string[]>({
+    list: async () => {
+      if (left <= 0 || budgetExhausted) return [];
+      const due = await sys(data, 'list jobs to embed', (tx) =>
+        listJobsToEmbed(tx, EMBEDDING_MODEL, Math.min(WINDOW, left)),
+      );
+      left -= due.length;
+      return embedBatches(
+        due.filter((d) => !aside.has(d.id)),
+        (d) => d.chars,
+      ).map((unit) => unit.map((d) => d.id));
+    },
+    process: embedUnit,
+    split: halves,
+    setAside: (ids) => {
+      for (const id of ids) aside.add(id);
+      return Promise.resolve();
+    },
+    width: options.width ?? DEFAULT_WIDTH,
+    budgetMs: options.budgetMs ?? 5 * 60_000,
+    maxFailures: MAX_PROVIDER_FAILURES,
+    signal: options.signal,
+  });
+  // Nothing went through: the provider is down, and the run must say so.
+  if (s.done === 0 && s.lastError !== undefined) throw s.lastError as Error;
+  return { embedded: s.done, pruned, costUsdMicros, budgetExhausted, skippedStale: 0 };
 }
 
 /** Embeds one user's facts that have no vector yet. Runs for the user, inside their RLS scope. */

@@ -6,7 +6,14 @@
  * reporting its last count.
  */
 import { OUTBOX_TOPICS, SCHEDULED_JOBS } from '@autopilot/contracts';
-import { readOpsSnapshot, type DataAccess, type OpsSnapshot } from '@autopilot/db';
+import {
+  PROCESSING_STAGES,
+  readOpsSnapshot,
+  readStageLag,
+  type DataAccess,
+  type OpsSnapshot,
+} from '@autopilot/db';
+import { EMBEDDING_MODEL } from '@autopilot/llm-gateway';
 import { defineGauge } from '@autopilot/observability';
 
 import { currentOrigin } from '@autopilot/observability';
@@ -60,6 +67,15 @@ export const reviewBacklogOldest = defineGauge({
   ttlMs: SNAPSHOT_TTL_MS,
 });
 
+/** T-824: the steps after the crawl (packages/db processing-stages.ts); 0 when nothing waits. */
+export const processingOldestWaiting = defineGauge({
+  name: 'processing.oldest_waiting_seconds',
+  description: 'Age of the oldest job waiting at each step after the crawl',
+  unit: 's',
+  attributes: ['stage'],
+  ttlMs: SNAPSHOT_TTL_MS,
+});
+
 const isJob = (name: string): name is keyof typeof SCHEDULED_JOBS =>
   Object.prototype.hasOwnProperty.call(SCHEDULED_JOBS, name);
 
@@ -88,5 +104,11 @@ export async function runOpsSnapshot(deps: OpsSnapshotDeps): Promise<OpsSnapshot
     (tx) => readOpsSnapshot(tx),
   );
   setOpsGauges(snapshot);
+  // After the gauges above, so a slow read of the job table never blanks them.
+  const lag = await deps.data.withSystemTx(
+    { scope: 'discovery', reason: 'read processing lag', trace: currentOrigin() },
+    (tx) => readStageLag(tx, EMBEDDING_MODEL),
+  );
+  for (const stage of PROCESSING_STAGES) processingOldestWaiting.set(lag[stage], { stage });
   return snapshot;
 }

@@ -15,8 +15,9 @@ import {
   type DetailReason,
 } from './crawl-detail.js';
 import { ensureJobSources, upsertDiscoveredJobs, type DiscoveredJob } from './discovery.js';
-import { claimPendingJobs } from './enrichment.js';
+import { lockForRules } from './enrichment.js';
 import { reconcileBoardListing } from './job-closure.js';
+import { listRulesWaiting } from './processing-stages.js';
 import type { Tx } from './tx.js';
 import {
   createTestDatabase,
@@ -357,7 +358,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 posting detail outcomes (real
   it("enrichment waits for a new posting's first detail, and stops waiting when the row ends", async () => {
     await list([1, 2], [want(1)], new Date());
     const pending = async () =>
-      (await sys((tx) => claimPendingJobs(tx, 10))).map((j) => j.title).sort();
+      (await sys(async (tx) => lockForRules(tx, await listRulesWaiting(tx, 10)))).map((j) => j.title).sort();
     expect(await pending()).toEqual(['Engineer 2']);
     await tdb.pool.query('UPDATE jobs SET enrich_claimed_at = NULL, enrich_attempts = 0');
     // A day after it was first queued, enrichment goes ahead with what is stored.

@@ -249,6 +249,19 @@ export function badMinutesAt(burn: number, target: number, windowMinutes: number
   return Math.max(1, Math.ceil(Number((burn * (1 - target) * windowMinutes).toFixed(6))));
 }
 
+/**
+ * T-824: how long the oldest job may wait at each step after the crawl before somebody looks, and
+ * for how long that must last. 300,000 stored jobs are searchable within two hours, so `rules` and
+ * `roles` together stay inside that; `model` follows the day's budget, so it gets a day.
+ */
+export const PROCESSING_LAG = {
+  rules: { seconds: 3_600, minutes: 15 },
+  roles: { seconds: 3_600, minutes: 15 },
+  embed: { seconds: 2 * 3_600, minutes: 30 },
+  model: { seconds: 24 * 3_600, minutes: 24 * 60 },
+} as const;
+export const PROCESSING_LAG_STAGES = Object.keys(PROCESSING_LAG) as (keyof typeof PROCESSING_LAG)[];
+
 /** T-718 §5.1 threshold alarms on the EMF metrics. */
 export const OPS_ALARMS = {
   outboxLagSeconds: 300,
@@ -319,6 +332,7 @@ export const T718_ALARM_IDS = [
   'ops-snapshot-missing',
   'board-freshness-low',
   'review-backlog-old',
+  ...PROCESSING_LAG_STAGES.map((s) => `processing-lag-${s}`),
   'workflow-failures',
   'llm-refusals-high',
   'scan-failures',
@@ -342,6 +356,7 @@ export const EMF_DIMENSION_SETS: Readonly<Record<string, readonly (readonly stri
   'outbox.oldest_pending_seconds': [[]],
   'discovery.boards_fresh_ratio': [[]],
   'review.backlog_oldest_seconds': [[]],
+  'processing.oldest_waiting_seconds': [['stage']],
   'workflow.runs': [['outcome', 'workflow'], ['outcome']],
   'llm.calls': [['model', 'outcome'], ['outcome']],
   'files.scans': [['outcome']],

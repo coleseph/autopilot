@@ -1,28 +1,22 @@
 /**
- * Enrichment pass (T-306 section 4.2). Claim pending jobs, normalize deterministically, take the
- * model enrichment from the shared job_enrichments table or call the gateway once per content
- * hash, then write everything for the job in one transaction. No model call happens inside a
+ * The model pass (T-306 section 4.2). Since T-824 a job arrives here only after the rules step
+ * (rules.ts), when somebody targets its title. Claim such jobs, take the enrichment from the shared
+ * job_enrichments table or call the gateway once per content hash, then write everything for the
+ * job in one transaction. The pass is paced by the day's budget; nothing else waits for it. No model call happens inside a
  * database transaction, and no posting text is ever logged.
  */
 import {
   ENRICHMENT_VERSION,
-  fromModelSeniority,
-  normalizeJob,
-  placeNamesNeeded,
   validateKnockouts,
   validateRequirements,
-  type GeoIndex,
-  type NormalizedJobFields,
 } from '@autopilot/core';
 import {
   activeDemandTitleIds,
   applyEnrichment,
   refreshRolesOfJobs,
-  claimPendingJobs,
+  claimForModel,
   getEnrichments,
   insertEnrichment,
-  loadGeoIndex,
-  mapTitlesToCatalog,
   releaseClaims,
   enrichBacklog,
   meanEnrichmentCostMicros,
@@ -44,6 +38,8 @@ import {
 } from '@autopilot/llm-gateway';
 import { type Logger } from '@autopilot/observability';
 import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
+import { prepareJobs, type PreparedJob } from './prepare.js';
+import { COMBINED_ROUTE_NAMES, ROUTE_NAMES, writeOf } from './rules.js';
 import {
   demandShare,
   pacedClaimLimit,
@@ -103,11 +99,6 @@ export interface EnrichSummary {
 const DEFAULT_LIMIT = 50;
 const DEFAULT_CONCURRENCY = 4;
 export const BUDGET_PAUSE_MS = 10 * 60_000;
-const ROUTE_NAMES = { requirements: 'extractRequirements', knockouts: 'extractKnockouts' } as const;
-const COMBINED_ROUTE_NAMES = {
-  requirements: 'extractJobFacts',
-  knockouts: 'extractJobFacts',
-} as const;
 const pacedRoutes = (combined: boolean): readonly string[] =>
   combined ? ['extractJobFacts'] : [ROUTE_NAMES.requirements, ROUTE_NAMES.knockouts];
 
@@ -116,12 +107,6 @@ function sys<T>(data: DataAccess, reason: string, fn: (tx: Tx) => Promise<T>): P
 }
 
 class BudgetStop extends Error {}
-
-interface Prepared {
-  readonly job: PendingJob;
-  readonly norm: NormalizedJobFields;
-  readonly title: { titleId: string; score: number } | null;
-}
 
 function emptyEnrichment(job: PendingJob): EnrichmentRow {
   return {
@@ -266,8 +251,9 @@ async function reportMetrics(
         ]) / worst;
       const forecast = spendForecastMicros({
         settledTodayMicros: Math.max(0, limit - (remaining[route] ?? limit)),
-        pending: backlog.pending,
-        basicInDemand: backlog.basicInDemand,
+        // T-824: what waits for the model is all in demand, so it counts whole.
+        pending: backlog.pending - backlog.pendingModel,
+        basicInDemand: backlog.basicInDemand + backlog.pendingModel,
         demandShare: share,
         meanCostPerJobMicros: mean * weight,
         batchShare: 0,
@@ -343,53 +329,15 @@ async function claimAndEnrich(
 ): Promise<EnrichSummary> {
   const { data, gateway } = deps;
   const jobs = await sys(data, 'claim pending jobs', (tx) =>
-    claimPendingJobs(tx, limit, options.only),
+    claimForModel(tx, limit, options.only),
   );
   const retried: Record<string, number> = {};
   const totals = { enriched: 0, cacheHits: 0, basic: 0, modelCalls: 0, costUsdMicros: 0 };
   let budgetExhausted = false;
   if (jobs.length === 0) return { claimed: 0, ...totals, retried, budgetExhausted };
 
-  // Deterministic prep: one gazetteer lookup and one catalog pass for the whole batch.
-  const geo: GeoIndex = await sys(data, 'load gazetteer', (tx) =>
-    loadGeoIndex(
-      tx,
-      placeNamesNeeded(jobs.flatMap((j) => (j.location === null ? [] : [j.location]))),
-    ),
-  );
-  const normalized = jobs.map((job) => ({
-    job,
-    norm: normalizeJob(
-      {
-        title: job.title,
-        locations: job.location === null || job.location === '' ? [] : [job.location],
-        workplace: job.remoteType,
-        description: job.descriptionText,
-        comp: {
-          min: job.compMin ?? undefined,
-          max: job.compMax ?? undefined,
-          currency: job.compCurrency ?? undefined,
-        },
-      },
-      geo,
-    ),
-  }));
-  // T-714 §5: one statement maps every title, one reads the enrichment cache for every hash.
-  const prepared: Prepared[] = await sys(
-    data,
-    'map titles and read the enrichment cache',
-    async (tx) => {
-      const titles = await mapTitlesToCatalog(
-        tx,
-        normalized.map(({ norm }) => norm.catalogQuery).filter((q) => q !== ''),
-      );
-      return normalized.map(({ job, norm }) => ({
-        job,
-        norm,
-        title: norm.catalogQuery === '' ? null : (titles.get(norm.catalogQuery) ?? null),
-      }));
-    },
-  );
+  // The rules again (cheap), because the model's level fills in only where the title says none.
+  const prepared = await sys(data, 'read claimed jobs by the rules', (tx) => prepareJobs(tx, jobs));
   const cached = await sys(data, 'read the enrichment cache', (tx) =>
     getEnrichments(
       tx,
@@ -404,7 +352,7 @@ async function claimAndEnrich(
   if (options.enrichAll !== true)
     for (const id of await sys(data, 'read demanded titles', (tx) => activeDemandTitleIds(tx)))
       demand.add(id);
-  const inDemand = (p: Prepared): boolean =>
+  const inDemand = (p: PreparedJob): boolean =>
     options.enrichAll === true || (p.title !== null && demand.has(p.title.titleId));
 
   // One model enrichment per content hash, even when two claimed jobs share it.
@@ -412,8 +360,8 @@ async function claimAndEnrich(
   const refunded: string[] = [];
   const failed: string[] = [];
 
-  const handle = async (p: Prepared): Promise<void> => {
-    const { job, norm } = p;
+  const handle = async (p: PreparedJob): Promise<void> => {
+    const { job } = p;
     if (budgetExhausted) {
       refunded.push(job.id);
       return;
@@ -448,25 +396,12 @@ async function claimAndEnrich(
       }
     }
     const shared = enrichment;
-    const modelSeniority = fromModelSeniority(shared?.modelSeniority ?? null);
-    const seniority = norm.seniority ?? modelSeniority;
     const wrote = await sys(data, 'write enrichment', async (tx) => {
       const stored = shared === null ? null : await insertEnrichment(tx, shared);
-      const applied = await applyEnrichment(tx, {
-        jobId: job.id,
-        contentHash: job.contentHash,
-        titleId: p.title?.titleId ?? null,
-        titleMatchScore: p.title?.score ?? null,
-        seniority,
-        senioritySource:
-          norm.seniority !== null ? 'title' : modelSeniority !== null ? 'model' : 'none',
-        remoteType: norm.remoteType,
-        comp: norm.comp,
-        locations: norm.locations.map((l) => ({ ...l })),
-        level: stored === null ? 'basic' : 'full',
-        enrichment: stored,
-        route: deps.combinedRoute === true ? COMBINED_ROUTE_NAMES : ROUTE_NAMES,
-      });
+      const applied = await applyEnrichment(
+        tx,
+        writeOf(p, stored, deps.combinedRoute === true ? COMBINED_ROUTE_NAMES : ROUTE_NAMES),
+      );
       // T-961 D4: new requirements, knockouts or title change what search shows.
       if (applied)
         await refreshRolesOfJobs(tx, {

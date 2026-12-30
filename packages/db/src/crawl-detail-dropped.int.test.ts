@@ -12,10 +12,12 @@ import { claimDetailBatch, type DetailBatch } from './crawl-detail-claim.js';
 import { commitDetailBatch, type DetailResult } from './crawl-detail-commit.js';
 import { enqueueDetails, usableFormSchemaId, type DetailEnqueue } from './crawl-detail.js';
 import { ensureJobSources, upsertDiscoveredJobs, type DiscoveredJob } from './discovery.js';
-import { claimPendingJobs } from './enrichment.js';
+import { lockForRules } from './enrichment.js';
 import { reconcileBoardListing } from './job-closure.js';
-import { createRole, refreshRole } from './job-roles.js';
+import { createRole } from './job-roles.js';
+import { refreshRole } from './role-refresh.js';
 import { staleSearchRoles } from './job-search.js';
+import { listRulesWaiting } from './processing-stages.js';
 import type { Tx } from './tx.js';
 import {
   createTestDatabase,
@@ -302,7 +304,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 details dropped unread (real 
       await tdb.pool.query(
         "UPDATE jobs SET enrich_status = 'pending', enrich_claimed_at = NULL, enrich_attempts = 0",
       );
-      const [j] = await sys((tx) => claimPendingJobs(tx, 10));
+      const [j] = await sys(async (tx) => lockForRules(tx, await listRulesWaiting(tx, 10)));
       return { compMin: j?.compMin ?? null, compMax: j?.compMax ?? null };
     };
     await tdb.pool.query(

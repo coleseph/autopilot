@@ -2,8 +2,9 @@
  * Dedupe, freshness and ghost-risk queries (T-307). Global tables only (`jobs`, `companies`,
  * `job_locations`); run under system scope `discovery`.
  */
-import { and, asc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
-import { companies, jobLocations, jobs } from './schema/index.js';
+import { sql } from 'drizzle-orm';
+import { idArray, waitsForRoles } from './processing-stages.js';
+import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
 export interface FingerprintCandidate {
@@ -16,6 +17,7 @@ export interface FingerprintCandidate {
   canonicalUrl: string | null;
   postedAt: Date | null;
   firstSeenAt: Date | null;
+  closedAt: Date | null;
   /** What `duplicate_of` is before this pass runs (T-961: tells a split from a first placement). */
   duplicateOf: string | null;
   locations: Array<{
@@ -26,61 +28,62 @@ export interface FingerprintCandidate {
   }>;
 }
 
-/** Jobs that have been normalized (T-306) but not fingerprinted yet, oldest first. */
-export async function listFingerprintCandidates(
+/**
+ * T-824: the named jobs that still wait for their role, oldest first, with their places. The rows
+ * are locked for the transaction and one that another worker holds is left out. The caller holds the
+ * company's lock (`tryCompanyLocks`).
+ */
+export async function lockForRoles(
   tx: Tx,
-  limit: number,
+  ids: readonly string[],
 ): Promise<FingerprintCandidate[]> {
-  const rows = await tx
-    .select({
-      id: jobs.id,
-      company: companies.name,
-      companyDomain: companies.domain,
-      normalizedTitle: jobs.normalizedTitle,
-      rawLocation: jobs.location,
-      description: jobs.descriptionText,
-      canonicalUrl: jobs.canonicalUrl,
-      postedAt: jobs.postedAt,
-      firstSeenAt: jobs.firstSeenAt,
-      duplicateOf: jobs.duplicateOf,
-    })
-    .from(jobs)
-    .leftJoin(companies, eq(companies.id, jobs.companyId))
-    .where(
-      and(
-        isNull(jobs.dedupeFingerprint),
-        isNotNull(jobs.normalizedTitle),
-        isNotNull(jobs.descriptionText),
-      ),
-    )
-    .orderBy(asc(jobs.firstSeenAt), asc(jobs.id))
-    .limit(limit);
-  const out: FingerprintCandidate[] = [];
-  for (const r of rows) {
-    const locations = await tx
-      .select({
-        city: jobLocations.city,
-        region: jobLocations.region,
-        country: jobLocations.country,
-        kind: jobLocations.kind,
-      })
-      .from(jobLocations)
-      .where(eq(jobLocations.jobId, r.id));
-    out.push({
-      id: r.id,
-      company: r.company ?? '',
-      companyDomain: r.companyDomain,
-      normalizedTitle: r.normalizedTitle ?? '',
-      rawLocation: r.rawLocation,
-      description: r.description ?? '',
-      canonicalUrl: r.canonicalUrl,
-      postedAt: r.postedAt,
-      firstSeenAt: r.firstSeenAt,
-      duplicateOf: r.duplicateOf,
-      locations,
-    });
+  const jobs = await tx.execute<{
+    id: string;
+    company: string | null;
+    domain: string | null;
+    normalized_title: string;
+    location: string | null;
+    description_text: string;
+    canonical_url: string | null;
+    posted_at: string | null;
+    first_seen_at: string | null;
+    closed_at: string | null;
+    duplicate_of: string | null;
+  }>(sql`
+    SELECT j.id, c.name AS company, c.domain, j.normalized_title, j.location, j.description_text,
+           j.canonical_url, j.posted_at, j.first_seen_at, j.closed_at, j.duplicate_of
+      FROM jobs j LEFT JOIN companies c ON c.id = j.company_id
+     WHERE j.id = ANY(${idArray(ids)}) AND ${waitsForRoles('j')}
+     ORDER BY j.first_seen_at, j.id FOR UPDATE OF j SKIP LOCKED`);
+  const places = await tx.execute<{
+    job_id: string;
+    city: string | null;
+    region: string | null;
+    country: string | null;
+    kind: string;
+  }>(sql`
+    SELECT job_id, city, region, country, kind FROM job_locations
+     WHERE job_id = ANY(${idArray(jobs.rows.map((r) => r.id))})`);
+  const by = new Map<string, FingerprintCandidate['locations']>();
+  for (const { job_id, ...place } of places.rows) {
+    const list = by.get(job_id);
+    if (list === undefined) by.set(job_id, [place]);
+    else list.push(place);
   }
-  return out;
+  return jobs.rows.map((r) => ({
+    id: r.id,
+    company: r.company ?? '',
+    companyDomain: r.domain,
+    normalizedTitle: r.normalized_title,
+    rawLocation: r.location,
+    description: r.description_text,
+    canonicalUrl: r.canonical_url,
+    postedAt: date(r.posted_at),
+    firstSeenAt: date(r.first_seen_at),
+    closedAt: date(r.closed_at),
+    duplicateOf: r.duplicate_of,
+    locations: by.get(r.id) ?? [],
+  }));
 }
 
 export interface BlockPeer {
@@ -92,31 +95,46 @@ export interface BlockPeer {
   repostCount: number;
 }
 
-/** Other jobs in the same block (company, title and location). `block` is 16 hex characters. */
+/**
+ * Every fingerprinted job in these blocks (company, title and location), oldest first, by block. A
+ * block is 16 hex characters.
+ */
 export async function findBlockPeers(
   tx: Tx,
-  block: string,
-  excludeId: string,
-): Promise<BlockPeer[]> {
-  if (!/^[0-9a-f]{16}$/.test(block)) throw new Error('invalid dedupe block');
-  const rows = await tx
-    .select({
-      id: jobs.id,
-      fingerprint: jobs.dedupeFingerprint,
-      firstSeenAt: jobs.firstSeenAt,
-      closedAt: jobs.closedAt,
-      duplicateOf: jobs.duplicateOf,
-      repostCount: jobs.repostCount,
-    })
-    .from(jobs)
-    .where(and(sql`left(${jobs.dedupeFingerprint}, 16) = ${block}`, ne(jobs.id, excludeId)))
-    .orderBy(asc(jobs.firstSeenAt), asc(jobs.id));
-  return rows.flatMap((r) =>
-    r.fingerprint === null ? [] : [{ ...r, fingerprint: r.fingerprint }],
-  );
+  blocks: readonly string[],
+): Promise<Map<string, BlockPeer[]>> {
+  if (blocks.some((b) => !/^[0-9a-f]{16}$/.test(b))) throw new Error('invalid dedupe block');
+  const res = await tx.execute<{
+    id: string;
+    dedupe_fingerprint: string;
+    first_seen_at: string | null;
+    closed_at: string | null;
+    duplicate_of: string | null;
+    repost_count: number;
+  }>(sql`
+    SELECT id, dedupe_fingerprint, first_seen_at, closed_at, duplicate_of, repost_count
+      FROM jobs WHERE left(dedupe_fingerprint, 16) = ANY(${textArray(blocks)})
+     ORDER BY first_seen_at, id`);
+  const out = new Map<string, BlockPeer[]>();
+  for (const r of res.rows) {
+    const block = r.dedupe_fingerprint.slice(0, 16);
+    const peer: BlockPeer = {
+      id: r.id,
+      fingerprint: r.dedupe_fingerprint,
+      firstSeenAt: date(r.first_seen_at),
+      closedAt: date(r.closed_at),
+      duplicateOf: r.duplicate_of,
+      repostCount: r.repost_count,
+    };
+    const list = out.get(block);
+    if (list === undefined) out.set(block, [peer]);
+    else list.push(peer);
+  }
+  return out;
 }
 
 export interface DedupeResult {
+  id: string;
   fingerprint: string;
   duplicateOf: string | null;
   repostCount: number;
@@ -124,34 +142,43 @@ export interface DedupeResult {
   ghostReasons: string[];
 }
 
-export async function applyDedupeResult(tx: Tx, id: string, r: DedupeResult): Promise<void> {
-  await tx
-    .update(jobs)
-    .set({
-      dedupeFingerprint: r.fingerprint,
-      duplicateOf: r.duplicateOf,
-      repostCount: r.repostCount,
-      ghostScore: r.ghostScore,
-      ghostReasons: r.ghostReasons,
-      // T-961 D4: the search row's safety net looks at postings whose facts moved.
-      contentChangedAt: sql`CASE WHEN ${jobs.duplicateOf} IS DISTINCT FROM ${r.duplicateOf}::uuid
-        OR ${jobs.ghostScore} IS DISTINCT FROM ${r.ghostScore}::double precision
-        THEN now() ELSE ${jobs.contentChangedAt} END`,
-    })
-    .where(eq(jobs.id, id));
+export async function applyDedupeResults(tx: Tx, results: readonly DedupeResult[]): Promise<void> {
+  if (results.length === 0) return;
+  await tx.execute(sql`
+    UPDATE jobs SET
+      dedupe_fingerprint = r.fingerprint, duplicate_of = r.duplicate_of,
+      repost_count = r.repost_count, ghost_score = r.ghost_score, ghost_reasons = r.ghost_reasons,
+      -- T-961 D4: the search row's safety net looks at postings whose facts moved.
+      content_changed_at = CASE WHEN jobs.duplicate_of IS DISTINCT FROM r.duplicate_of
+                                  OR jobs.ghost_score IS DISTINCT FROM r.ghost_score
+                                THEN now() ELSE jobs.content_changed_at END
+    FROM jsonb_to_recordset(${JSON.stringify(
+      results.map((r) => ({
+        id: r.id,
+        fingerprint: r.fingerprint,
+        duplicate_of: r.duplicateOf,
+        repost_count: r.repostCount,
+        ghost_score: r.ghostScore,
+        ghost_reasons: r.ghostReasons,
+      })),
+    )}::jsonb) AS r(id uuid, fingerprint text, duplicate_of uuid, repost_count integer,
+                    ghost_score double precision, ghost_reasons text[])
+    WHERE jobs.id = r.id`);
 }
 
-/** Points the given jobs at `canonicalId` (used when an older posting is fingerprinted after newer ones). */
+/** Points each job at its new original (an older posting was fingerprinted after newer ones). */
 export async function repointDuplicates(
   tx: Tx,
-  ids: readonly string[],
-  canonicalId: string,
+  roots: ReadonlyMap<string, string>,
 ): Promise<void> {
-  for (const id of ids) {
-    if (id === canonicalId) continue;
-    await tx
-      .update(jobs)
-      .set({ duplicateOf: canonicalId, contentChangedAt: sql`now()` })
-      .where(eq(jobs.id, id));
-  }
+  const rows = [...roots].filter(([id, root]) => id !== root);
+  if (rows.length === 0) return;
+  await tx.execute(sql`
+    UPDATE jobs SET duplicate_of = r.root, content_changed_at = now()
+      FROM jsonb_to_recordset(${JSON.stringify(
+        rows.map(([id, root]) => ({ id, root })),
+      )}::jsonb) AS r(id uuid, root uuid)
+     WHERE jobs.id = r.id`);
 }
+
+const date = (v: string | Date | null): Date | null => (v === null ? null : new Date(v));

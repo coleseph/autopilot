@@ -175,6 +175,7 @@ export const jobs = pgTable(
     enrichedHash: text('enriched_hash'), // S0
     enrichedAt: timestamp('enriched_at', TZ), // S0
     enrichClaimedAt: timestamp('enrich_claimed_at', TZ), // S0
+    embedClaimedAt: timestamp('embed_claimed_at', TZ), // S0; T-824, the embedding step's lease
     /** T-713 part 3: the batch this job's enrichment is in flight in; cleared on collect or expiry. */
     enrichBatchId: uuid('enrich_batch_id').references(() => llmBatches.id, {
       onDelete: 'set null',
@@ -208,6 +209,17 @@ export const jobs = pgTable(
     index('jobs_enrich_pending_idx')
       .on(t.enrichStatus, t.lastSeenAt)
       .where(sql`enrich_status = 'pending'`),
+    // T-824: the queues of the rules step and of the dedupe pass (processing-stages.ts).
+    index('jobs_rules_waiting_idx')
+      .on(t.lastSeenAt.desc().nullsLast(), t.id)
+      .where(
+        sql`enrich_status = 'pending' AND content_hash IS NOT NULL AND enriched_hash IS DISTINCT FROM content_hash`,
+      ),
+    index('jobs_roles_waiting_idx')
+      .on(t.firstSeenAt, t.id)
+      .where(
+        sql`dedupe_fingerprint IS NULL AND normalized_title IS NOT NULL AND description_text IS NOT NULL AND NOT (enrich_status = 'pending' AND content_hash IS NOT NULL AND enriched_hash IS DISTINCT FROM content_hash)`,
+      ),
     check(
       'jobs_enrich_status_ck',
       sql`${t.enrichStatus} in ('pending', 'done', 'failed', 'skipped')`,

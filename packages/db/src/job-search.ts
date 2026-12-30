@@ -7,8 +7,9 @@
 import { createHash } from 'node:crypto';
 import { sponsorshipStatement, type SponsorshipStatement } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
+import { chunks } from './batch.js';
 import { paySql } from './pay.js';
-import { textArray, uuidArray } from './sql-arrays.js';
+import { idArray } from './processing-stages.js';
 import type { Tx } from './tx.js';
 
 const DESCRIPTION_CHARS = 8_000;
@@ -133,17 +134,32 @@ export function searchContentHash(row: SearchRow): string {
   return createHash('sha256').update(JSON.stringify(row)).digest('hex');
 }
 
-async function loadRow(tx: Tx, roleId: string, primaryJobId: string) {
-  const copies = await tx.execute<CopyRow>(sql`
-    SELECT j.id, j.posted_at::text, j.first_seen_at::text, j.last_seen_at::text, j.ghost_score,
-           j.source_tier, s.key AS source_key,
+interface LiveRole {
+  readonly roleId: string;
+  readonly primaryJobId: string;
+}
+
+async function loadCopies(tx: Tx, roleIds: readonly string[]): Promise<Map<string, CopyRow[]>> {
+  const res = await tx.execute<CopyRow & { role_id: string }>(sql`
+    SELECT j.role_id, j.id, j.posted_at::text, j.first_seen_at::text, j.last_seen_at::text,
+           j.ghost_score, j.source_tier, s.key AS source_key,
            (SELECT array_agg(l.geo_place_id::text) FROM job_locations l
              WHERE l.job_id = j.id AND l.geo_place_id IS NOT NULL) AS place_ids,
            (SELECT array_agg(l.country) FROM job_locations l WHERE l.job_id = j.id) AS countries
     FROM jobs j LEFT JOIN job_sources s ON s.id = j.source_id
-    WHERE j.role_id = ${roleId}`);
-  const primary = await tx.execute<PrimaryRow>(sql`
-    SELECT j.company_id, c.name AS company, j.title, j.normalized_title, j.title_id,
+    WHERE j.role_id = ANY(${idArray(roleIds)})`);
+  const out = new Map<string, CopyRow[]>();
+  for (const row of res.rows) {
+    const list = out.get(row.role_id);
+    if (list === undefined) out.set(row.role_id, [row]);
+    else list.push(row);
+  }
+  return out;
+}
+
+async function loadPrimaries(tx: Tx, jobIds: readonly string[]): Promise<Map<string, PrimaryRow>> {
+  const res = await tx.execute<PrimaryRow & { id: string }>(sql`
+    SELECT j.id, j.company_id, c.name AS company, j.title, j.normalized_title, j.title_id,
            t.synonyms, j.seniority, j.description_text AS description, j.remote_type,
            (SELECT array_agg(l.country) FROM job_locations l
              WHERE l.job_id = j.id AND l.kind = 'remote') AS remote_countries,
@@ -156,26 +172,57 @@ async function loadRow(tx: Tx, roleId: string, primaryJobId: string) {
     FROM jobs j
     LEFT JOIN companies c ON c.id = j.company_id
     LEFT JOIN title_catalog t ON t.id = j.title_id
-    WHERE j.id = ${primaryJobId}`);
-  return { primary: primary.rows[0], copies: copies.rows };
+    WHERE j.id = ANY(${idArray(jobIds)})`);
+  return new Map(res.rows.map((r) => [r.id, r]));
 }
 
-async function writeRow(tx: Tx, roleId: string, row: SearchRow, lastSeen: string | null) {
-  const hash = searchContentHash(row);
-  const doc = sql`setweight(to_tsvector('english', ${`${row.title} ${row.companyName}`}), 'A')
-    || setweight(to_tsvector('english', ${row.synonyms}), 'B')
-    || setweight(to_tsvector('english', ${row.skills}), 'C')
-    || setweight(to_tsvector('english', ${row.description}), 'D')`;
+interface PendingRow {
+  readonly roleId: string;
+  readonly row: SearchRow;
+  readonly hash: string;
+  readonly lastSeen: string | null;
+}
+
+/** Writes the rows whose content moved; the others are only marked as looked at. */
+async function writeRows(tx: Tx, rows: readonly PendingRow[]): Promise<number> {
+  if (rows.length === 0) return 0;
+  const have = await tx.execute<{ role_id: string; content_hash: string }>(sql`
+    SELECT role_id, content_hash FROM job_search
+     WHERE role_id = ANY(${idArray(rows.map((r) => r.roleId))})`);
+  const hashes = new Map(have.rows.map((r) => [r.role_id, r.content_hash]));
+  const same = rows.filter((r) => hashes.get(r.roleId) === r.hash);
+  // Nothing visible moved: note that it was looked at, without rebuilding the search text.
+  if (same.length > 0)
+    await tx.execute(sql`
+      UPDATE job_search SET last_seen_at = x.last_seen, refreshed_at = now()
+        FROM jsonb_to_recordset(${JSON.stringify(
+          same.map((r) => ({ role_id: r.roleId, last_seen: r.lastSeen })),
+        )}::jsonb) AS x(role_id uuid, last_seen timestamptz)
+       WHERE job_search.role_id = x.role_id`);
+  const moved = rows.filter((r) => hashes.get(r.roleId) !== r.hash);
+  if (moved.length === 0) return 0;
   const written = await tx.execute(sql`
     INSERT INTO job_search (role_id, primary_job_id, company_id, doc, title_id, seniority,
       remote_type, remote_countries, pay_min_annual, pay_max_annual, pay_currency, place_ids,
       countries, source_tiers, source_keys, first_listed_at, last_seen_at, sponsorship,
       ghost_score, content_hash)
-    VALUES (${roleId}, ${row.primaryJobId}, ${row.companyId}, ${doc}, ${row.titleId},
-      ${row.seniority}, ${row.remoteType}, ${textArray(row.remoteCountries)}, ${row.payMin},
-      ${row.payMax}, ${row.payCurrency}, ${uuidArray(row.placeIds)}, ${textArray(row.countries)},
-      ${textArray(row.sourceTiers)}, ${textArray(row.sourceKeys)}, ${row.firstListedAt}, ${lastSeen},
-      ${row.sponsorship}, ${row.ghostScore}, ${hash})
+    SELECT role_id, primary_job_id, company_id,
+           setweight(to_tsvector('english', title || ' ' || company_name), 'A')
+             || setweight(to_tsvector('english', synonyms), 'B')
+             || setweight(to_tsvector('english', skills), 'C')
+             || setweight(to_tsvector('english', description), 'D'),
+           title_id, seniority, remote_type, remote_countries, pay_min, pay_max, pay_currency,
+           place_ids, countries, source_tiers, source_keys, first_listed_at, last_seen_at,
+           sponsorship, ghost_score, content_hash
+      FROM jsonb_to_recordset(${JSON.stringify(moved.map(recordOf))}::jsonb) AS x(
+        role_id uuid, primary_job_id uuid, company_id uuid, title text, company_name text,
+        synonyms text, skills text, description text, title_id uuid, seniority text,
+        remote_type text, remote_countries text[], pay_min double precision,
+        pay_max double precision, pay_currency text, place_ids uuid[], countries text[],
+        source_tiers text[], source_keys text[], first_listed_at timestamptz,
+        last_seen_at timestamptz, sponsorship text, ghost_score double precision,
+        content_hash text)
+     ORDER BY role_id
     ON CONFLICT (role_id) DO UPDATE SET
       primary_job_id = EXCLUDED.primary_job_id, company_id = EXCLUDED.company_id,
       doc = EXCLUDED.doc, title_id = EXCLUDED.title_id, seniority = EXCLUDED.seniority,
@@ -188,12 +235,40 @@ async function writeRow(tx: Tx, roleId: string, row: SearchRow, lastSeen: string
       ghost_score = EXCLUDED.ghost_score, content_hash = EXCLUDED.content_hash, refreshed_at = now()
     WHERE job_search.content_hash <> EXCLUDED.content_hash
     RETURNING role_id`);
-  if (written.rows.length > 0) return true;
-  // Nothing visible moved: note that it was looked at, without rebuilding the search text.
-  await tx.execute(sql`
-    UPDATE job_search SET last_seen_at = ${lastSeen}, refreshed_at = now() WHERE role_id = ${roleId}`);
-  return false;
+  return written.rows.length;
 }
+
+function recordOf({ roleId, row, hash, lastSeen }: PendingRow) {
+  return {
+    role_id: roleId,
+    primary_job_id: row.primaryJobId,
+    company_id: row.companyId,
+    title: row.title,
+    company_name: row.companyName,
+    synonyms: row.synonyms,
+    skills: row.skills,
+    description: row.description,
+    title_id: row.titleId,
+    seniority: row.seniority,
+    remote_type: row.remoteType,
+    remote_countries: row.remoteCountries,
+    pay_min: row.payMin,
+    pay_max: row.payMax,
+    pay_currency: row.payCurrency,
+    place_ids: row.placeIds,
+    countries: row.countries,
+    source_tiers: row.sourceTiers,
+    source_keys: row.sourceKeys,
+    first_listed_at: row.firstListedAt,
+    last_seen_at: lastSeen,
+    sponsorship: row.sponsorship,
+    ghost_score: row.ghostScore,
+    content_hash: hash,
+  };
+}
+
+/** Rows built and sent together: each carries up to 8,000 characters of posting text. */
+const SEARCH_CHUNK = 200;
 
 /**
  * Brings the search rows of these roles up to date, in the caller's transaction, and deletes the
@@ -205,25 +280,41 @@ export async function refreshRoleSearch(
   now: Date = new Date(),
 ): Promise<number> {
   let changed = 0;
-  for (const roleId of [...new Set(roleIds)].sort()) {
-    const role = await tx.execute<{ primary_job_id: string | null; live: boolean }>(sql`
-      SELECT primary_job_id, (open AND merged_into IS NULL) AS live
-      FROM job_roles WHERE id = ${roleId}`);
-    const r = role.rows[0];
-    const loaded =
-      r?.live === true && r.primary_job_id !== null
-        ? await loadRow(tx, roleId, r.primary_job_id)
-        : undefined;
-    if (r?.primary_job_id == null || loaded?.primary === undefined) {
+  for (const ids of chunks([...new Set(roleIds)].sort(), SEARCH_CHUNK)) {
+    const roles = await tx.execute<{ id: string; primary_job_id: string }>(sql`
+      SELECT id, primary_job_id FROM job_roles
+       WHERE id = ANY(${idArray(ids)}) AND open AND merged_into IS NULL
+         AND primary_job_id IS NOT NULL ORDER BY id`);
+    const live: LiveRole[] = roles.rows.map((r) => ({
+      roleId: r.id,
+      primaryJobId: r.primary_job_id,
+    }));
+    const primaries = await loadPrimaries(
+      tx,
+      live.map((r) => r.primaryJobId),
+    );
+    const copies = await loadCopies(
+      tx,
+      live.map((r) => r.roleId),
+    );
+    const rows: PendingRow[] = [];
+    for (const { roleId, primaryJobId } of live) {
+      const primary = primaries.get(primaryJobId);
+      if (primary === undefined) continue;
+      const mine = copies.get(roleId) ?? [];
+      const row = buildSearchRow(primaryJobId, primary, mine, now);
+      const lastSeen = latest(mine.map((c) => c.last_seen_at));
+      rows.push({ roleId, row, hash: searchContentHash(row), lastSeen });
+    }
+    const shown = new Set(rows.map((r) => r.roleId));
+    const hidden = ids.filter((id) => !shown.has(id));
+    if (hidden.length > 0) {
       const gone = await tx.execute(
-        sql`DELETE FROM job_search WHERE role_id = ${roleId} RETURNING role_id`,
+        sql`DELETE FROM job_search WHERE role_id = ANY(${idArray(hidden)}) RETURNING role_id`,
       );
       changed += gone.rows.length;
-      continue;
     }
-    const row = buildSearchRow(r.primary_job_id, loaded.primary, loaded.copies, now);
-    const lastSeen = latest(loaded.copies.map((c) => c.last_seen_at));
-    if (await writeRow(tx, roleId, row, lastSeen)) changed += 1;
+    changed += await writeRows(tx, rows);
   }
   return changed;
 }

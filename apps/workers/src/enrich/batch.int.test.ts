@@ -32,7 +32,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it as vitestIt } from 'vitest';
 import { runEnrichBatch } from './batch.js';
-import { runEnrichPass } from './pass.js';
+import { readThenEnrich as runEnrichPass } from './test-steps.js';
 
 import { originHook, originIt } from '@autopilot/observability/testing';
 
