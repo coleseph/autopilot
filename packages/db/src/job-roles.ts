@@ -239,7 +239,8 @@ export async function reconcileRoleSearch(
 ): Promise<number> {
   const stale = await staleSearchRoles(tx, input.limit);
   let fixed = 0;
-  for (const roleId of stale) {
+  // Id order, as the crawl locks roles, so the two cannot deadlock.
+  for (const roleId of [...stale].sort()) {
     await refreshRoleState(tx, { roleId, reason: 'reconcile', traceId: input.traceId });
     fixed += await refreshRoleSearch(tx, [roleId]);
   }
@@ -356,7 +357,11 @@ export async function placeJobInRole(tx: Tx, input: PlaceInput): Promise<string>
       target = await createRole(tx, { jobId: duplicateOf, traceId, reason });
       await tx.execute(sql`UPDATE jobs SET role_id = ${target} WHERE id = ${duplicateOf}`);
     }
-    if (own === target) return target;
+    if (own === target) {
+      // Nothing moved, but the pass may have changed what the copy shows (its ghost score).
+      await refreshRole(tx, { roleId: target, reason, traceId });
+      return target;
+    }
     await tx.execute(sql`UPDATE jobs SET role_id = ${target} WHERE id = ${jobId}`);
     if (own !== null) {
       const left = await tx.execute<{ n: number }>(

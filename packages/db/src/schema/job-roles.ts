@@ -8,7 +8,6 @@ import {
   customType,
   doublePrecision,
   index,
-  integer,
   pgSequence,
   pgTable,
   text,
@@ -88,8 +87,8 @@ export const jobSearch = pgTable(
     seniority: text('seniority'), // S0
     remoteType: text('remote_type'), // S0
     remoteCountries: text('remote_countries').array().default(emptyUuids).notNull(), // S0
-    payMinAnnual: integer('pay_min_annual'), // S0
-    payMaxAnnual: integer('pay_max_annual'), // S0
+    payMinAnnual: bigint('pay_min_annual', { mode: 'number' }), // S0
+    payMaxAnnual: bigint('pay_max_annual', { mode: 'number' }), // S0
     payCurrency: text('pay_currency'), // S0
     placeIds: uuid('place_ids').array().default(emptyUuids).notNull(), // S0
     countries: text('countries').array().default(emptyUuids).notNull(), // S0

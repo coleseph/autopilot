@@ -7,12 +7,12 @@
 import { createHash } from 'node:crypto';
 import { sponsorshipStatement, type SponsorshipStatement } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
+import { paySql } from './pay.js';
 import { textArray, uuidArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
 const DESCRIPTION_CHARS = 8_000;
 const PER_YEAR: Readonly<Record<string, number>> = { year: 1, month: 12, hour: 2080 };
-const MAX_PAY = 2_000_000_000;
 
 interface CopyRow extends Record<string, unknown> {
   id: string;
@@ -73,11 +73,8 @@ export interface SearchRow {
 const distinct = (values: readonly (string | null | undefined)[]): string[] =>
   [...new Set(values.filter((v): v is string => typeof v === 'string' && v !== ''))].sort();
 
-const annual = (v: number | null, period: string | null): number | null => {
-  if (v === null) return null;
-  const per = PER_YEAR[period ?? 'year'] ?? 1;
-  return Math.min(MAX_PAY, v * per);
-};
+const annual = (v: number | null, period: string | null): number | null =>
+  v === null ? null : v * (PER_YEAR[period ?? 'year'] ?? 1);
 
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
@@ -96,8 +93,8 @@ const latest = (values: readonly (string | null)[]): string | null => {
 function statedPay(p: PrimaryRow) {
   const stated = p.comp_source === 'ats' || p.comp_source === 'text';
   return {
-    payMin: stated ? annual(p.comp_min ?? p.comp_max, p.comp_period) : null,
-    payMax: stated ? annual(p.comp_max ?? p.comp_min, p.comp_period) : null,
+    payMin: stated ? annual(p.comp_min, p.comp_period) : null,
+    payMax: stated ? annual(p.comp_max, p.comp_period) : null,
     payCurrency: stated ? p.comp_currency : null,
   };
 }
@@ -126,7 +123,8 @@ export function buildSearchRow(
     countries: distinct(copies.flatMap((c) => c.countries ?? [])),
     sourceTiers: distinct(copies.map((c) => c.source_tier)),
     sourceKeys: distinct(copies.map((c) => c.source_key)),
-    firstListedAt: earliest(copies.map((c) => c.posted_at ?? c.first_seen_at)) ?? now.toISOString(),
+    firstListedAt:
+      earliest(copies.flatMap((c) => [c.posted_at, c.first_seen_at])) ?? now.toISOString(),
     sponsorship: sponsorshipStatement(primary.description ?? '', primary.refuses_sponsorship),
     ghostScore: ghosts.length === 0 ? null : Math.min(...ghosts),
   };
@@ -151,7 +149,8 @@ async function loadRow(tx: Tx, roleId: string, primaryJobId: string) {
            t.synonyms, j.seniority, j.description_text AS description, j.remote_type,
            (SELECT array_agg(l.country) FROM job_locations l
              WHERE l.job_id = j.id AND l.kind = 'remote') AS remote_countries,
-           j.comp_min, j.comp_max, j.comp_currency, j.comp_period, j.comp_source,
+           ${sql.raw(paySql('min', 'j'))} AS comp_min,
+           ${sql.raw(paySql('max', 'j'))} AS comp_max, j.comp_currency, j.comp_period, j.comp_source,
            (SELECT array_agg(r.text ORDER BY r.text) FROM job_requirements r
              WHERE r.job_id = j.id AND r.kind = 'skill') AS skills,
            EXISTS (SELECT 1 FROM job_knockouts k
@@ -233,7 +232,7 @@ export async function refreshRoleSearch(
 
 /**
  * The roles the safety net should look at again (D4): an open role with no row, a row whose role is
- * no longer open, or a posting whose content changed after the row was last refreshed.
+ * no longer open, or a posting that changed or closed after the row was last refreshed.
  */
 export async function staleSearchRoles(tx: Tx, limit: number): Promise<string[]> {
   const res = await tx.execute<{ id: string }>(sql`
@@ -245,7 +244,7 @@ export async function staleSearchRoles(tx: Tx, limit: number): Promise<string[]>
       WHERE NOT r.open OR r.merged_into IS NOT NULL LIMIT ${limit})
     UNION
     (SELECT s.role_id FROM job_search s JOIN jobs j ON j.role_id = s.role_id
-      WHERE j.content_changed_at > s.refreshed_at LIMIT ${limit})
+      WHERE j.content_changed_at > s.refreshed_at OR j.closed_at > s.refreshed_at LIMIT ${limit})
     LIMIT ${limit}`);
   return res.rows.map((r) => r.id);
 }

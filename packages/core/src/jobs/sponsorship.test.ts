@@ -30,6 +30,22 @@ describe('T-961 sponsorshipStatement', () => {
     expect(sponsorshipStatement(text, false)).toBe('stated_yes');
   });
 
+  it.each([
+    'We do not currently offer visa sponsorship.',
+    'No H1B sponsorship available.',
+    'No relocation or visa sponsorship available.',
+    'Neither relocation nor visa sponsorship is available.',
+    'Unfortunately we no longer offer visa sponsorship.',
+    'We never offer visa sponsorship.',
+    'At this time we do not provide or offer visa sponsorship.',
+    'Visa sponsorship is available for some roles but not this one.',
+    'We will sponsor your conference travel.',
+    'We do sponsor local meetups.',
+    'Executive sponsorship is provided.',
+  ])('%s is never read as an offer', (text) => {
+    expect(sponsorshipStatement(text, false)).not.toBe('stated_yes');
+  });
+
   it('a refusal wins over an offer, a knockout wins over text, and silence is unknown', () => {
     expect(
       sponsorshipStatement('Visa sponsorship available for seniors. No visa sponsorship.', false),

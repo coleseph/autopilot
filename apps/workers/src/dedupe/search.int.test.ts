@@ -4,11 +4,14 @@
  * job repairs what a writer missed.
  */
 import {
+  applyDedupeResult,
   backfillRolesBatch,
+  placeJobInRole,
   reconcileBoardListing,
   refreshRolesAfterListing,
   refreshRolesOfJobs,
   refreshRoleSearch,
+  repointDuplicates,
   type DataAccess,
   type Tx,
 } from '@autopilot/db';
@@ -71,15 +74,19 @@ describe.skipIf(DATABASE_URL === undefined)('job search rows (T-961 part 2)', ()
     (
       await q<{
         doc: string;
-        pay_min_annual: number;
-        pay_max_annual: number;
+        pay_min_annual: number | null;
+        pay_max_annual: number | null;
         sponsorship: string;
         source_tiers: string[];
         content_hash: string;
         indexed_seq: string;
         last_seen_at: Date;
         refreshed_at: Date;
-      }>('SELECT *, doc::text FROM job_search WHERE role_id = $1', [role])
+      }>(
+        `SELECT *, doc::text, pay_min_annual::float8 AS pay_min_annual,
+                pay_max_annual::float8 AS pay_max_annual FROM job_search WHERE role_id = $1`,
+        [role],
+      )
     ).rows[0];
   const backfill = async () => {
     await runRoleBackfill(data);
@@ -188,12 +195,88 @@ describe.skipIf(DATABASE_URL === undefined)('job search rows (T-961 part 2)', ()
     expect(await runSearchReconcile(data)).toBe(1);
     expect((await row(role))?.doc).toContain("'ii':");
 
-    await q('UPDATE jobs SET closed_at = now() WHERE id = $1', [own]);
-    await q(`UPDATE jobs SET content_changed_at = now() + interval '2 seconds' WHERE id = $1`, [
-      own,
-    ]);
+    // A closure sets only closed_at; the safety net must still see it.
+    await q(`UPDATE jobs SET closed_at = now() + interval '2 seconds' WHERE id = $1`, [own]);
     expect(await runSearchReconcile(data)).toBe(1);
     expect(await row(role)).toBeUndefined();
+  });
+
+  it('shows pay that does not fit 32 bits, and keeps a missing end empty', async () => {
+    const big = await job({ title: 'Big Pay Engineer' });
+    await q(
+      `UPDATE jobs SET comp_min = NULL, comp_max = NULL, pay_min = 3000000000,
+                       pay_max = 4000000000, comp_period = 'year' WHERE id = $1`,
+      [big],
+    );
+    const upTo = await job({ title: 'Up To Engineer' });
+    await q(
+      `UPDATE jobs SET comp_min = NULL, comp_max = 150000, comp_period = 'year'
+              WHERE id = $1`,
+      [upTo],
+    );
+    await backfill();
+    expect(await row(await roleOf(big))).toMatchObject({
+      pay_min_annual: 3_000_000_000,
+      pay_max_annual: 4_000_000_000,
+    });
+    expect(await row(await roleOf(upTo))).toMatchObject({
+      pay_min_annual: null,
+      pay_max_annual: 150_000,
+    });
+  });
+
+  it('a repost does not look new: the earliest date of any copy stands', async () => {
+    const own = await job({ title: 'Reposted Engineer' });
+    await q(
+      `UPDATE jobs SET first_seen_at = now() - interval '90 days', posted_at = now() WHERE id = $1`,
+      [own],
+    );
+    await backfill();
+    const found = await q<{ days: number }>(
+      `SELECT extract(day FROM now() - first_listed_at)::int AS days FROM job_search
+        WHERE role_id = $1`,
+      [await roleOf(own)],
+    );
+    expect(found.rows[0]?.days).toBeGreaterThanOrEqual(89);
+  });
+
+  it('dedupe shows a new ghost score and marks what it changed', async () => {
+    const own = await job({ title: 'Ghost Engineer' });
+    const copy = await job({ title: 'Ghost Engineer', board: aggregatorBoard, duplicateOf: own });
+    await backfill();
+    const role = await roleOf(own);
+    const changedAt = async (jobId: string) =>
+      (await q<{ at: Date }>('SELECT content_changed_at AS at FROM jobs WHERE id = $1', [jobId]))
+        .rows[0]?.at;
+    const before = await changedAt(copy);
+    await tx(async (t) => {
+      await applyDedupeResult(t, copy, {
+        fingerprint: 'f',
+        duplicateOf: own,
+        repostCount: 0,
+        ghostScore: 0.1,
+        ghostReasons: [],
+      });
+      await placeJobInRole(t, {
+        jobId: copy,
+        previousDuplicateOf: own,
+        duplicateOf: own,
+        repointedIds: [],
+        traceId: currentOrigin().traceId,
+      });
+    });
+    const ghost = await q<{ g: number }>(
+      'SELECT ghost_score AS g FROM job_search WHERE role_id = $1',
+      [role],
+    );
+    expect(ghost.rows[0]?.g).toBeCloseTo(0.1);
+    expect((await changedAt(copy))?.getTime()).toBeGreaterThan(before?.getTime() ?? 0);
+
+    const other = await job({ title: 'Repointed Engineer' });
+    const root = await job({ title: 'Repointed Engineer' });
+    const was = await changedAt(other);
+    await tx((t) => repointDuplicates(t, [other], root));
+    expect((await changedAt(other))?.getTime()).toBeGreaterThan(was?.getTime() ?? 0);
   });
 
   it('the backfill batch makes the row, and an unknown role or no job changes nothing', async () => {

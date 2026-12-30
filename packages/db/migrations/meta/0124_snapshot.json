@@ -1,5 +1,5 @@
 {
-  "id": "e05bc333-a141-4511-878e-f95aafba732f",
+  "id": "c70fa6c7-ae54-4aad-8844-573a50f117ce",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -7284,13 +7284,13 @@
         },
         "pay_min_annual": {
           "name": "pay_min_annual",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
         "pay_max_annual": {
           "name": "pay_max_annual",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
