@@ -18,6 +18,12 @@ import {
 } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
 import { applyTransition } from './applications.js';
+import {
+  formStateOf,
+  type DetailReason,
+  type DetailState,
+  type PostingFormState,
+} from './crawl-detail.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
 import type { Tx } from './tx.js';
 
@@ -32,6 +38,8 @@ export interface QueueCandidateRow extends QueueCandidate {
   readonly ghostReasons: readonly string[];
   /** What the posting itself requires (T-306): shown so the user can check before applying. */
   readonly knockouts: readonly { readonly kind: string; readonly detail: string | null }[];
+  /** T-821: whether the crawl has read the application form for the stored listing. */
+  readonly formState: PostingFormState;
 }
 
 const counted = sql.join(
@@ -74,7 +82,23 @@ type CandidateDbRow = {
   ghost_reasons: string[] | null;
   knockouts: { kind: string; detail: string | null }[] | null;
   cooling: boolean;
+} & FormDbRow;
+
+type FormDbRow = {
+  has_form: boolean;
+  dq_state: DetailState | null;
+  dq_reason: DetailReason | null;
 };
+
+const FORM_COLUMNS = sql`(j.form_schema_id IS NOT NULL) AS has_form, dq.state AS dq_state, dq.reason AS dq_reason`;
+const FORM_JOIN = sql`LEFT JOIN posting_detail_queue dq ON dq.job_id = j.id`;
+
+function formStateFrom(r: FormDbRow): PostingFormState {
+  return formStateOf(
+    r.dq_state === null || r.dq_reason === null ? null : { state: r.dq_state, reason: r.dq_reason },
+    r.has_form,
+  );
+}
 
 function candidateFrom(r: CandidateDbRow, now: Date): QueueCandidateRow {
   return {
@@ -94,6 +118,7 @@ function candidateFrom(r: CandidateDbRow, now: Date): QueueCandidateRow {
     ghostReasons: r.ghost_reasons ?? [],
     knockouts: r.knockouts ?? [],
     companyCoolingDown: r.cooling,
+    formState: formStateFrom(r),
   };
 }
 
@@ -145,9 +170,11 @@ export async function loadQueueCandidates(
     SELECT t.match_id, t.job_id, j.title, j.company_id, c.name AS company, t.score,
            coalesce(j.posted_at, j.first_seen_at)::text AS posted, t.lane, t.lane_reasons,
            j.ghost_score, j.ghost_reasons, kn.knockouts,
-           (j.company_id IS NOT NULL AND j.company_id::text IN (SELECT k FROM recent)) AS cooling
+           (j.company_id IS NOT NULL AND j.company_id::text IN (SELECT k FROM recent)) AS cooling,
+           ${FORM_COLUMNS}
     FROM top t
     JOIN jobs j ON j.id = t.job_id
+    ${FORM_JOIN}
     LEFT JOIN companies c ON c.id = j.company_id
     LEFT JOIN LATERAL (
       SELECT json_agg(json_build_object('kind', k.kind, 'detail', k.detail) ORDER BY k.kind, k.id) AS knockouts
@@ -209,6 +236,7 @@ export interface QueueMatch {
   readonly ats: string | null;
   readonly jobClosed: boolean;
   readonly profileArchived: boolean;
+  readonly formState: PostingFormState;
 }
 
 export async function loadQueueMatch(
@@ -216,23 +244,27 @@ export async function loadQueueMatch(
   userId: string,
   matchId: string,
 ): Promise<QueueMatch | null> {
-  const res = await tx.execute<{
-    profile_id: string;
-    job_id: string;
-    status: string;
-    score: number | null;
-    lane: string | null;
-    company_id: string | null;
-    company: string | null;
-    board_id: string | null;
-    ats: string | null;
-    closed: boolean;
-    archived: boolean;
-  }>(sql`
+  const res = await tx.execute<
+    {
+      profile_id: string;
+      job_id: string;
+      status: string;
+      score: number | null;
+      lane: string | null;
+      company_id: string | null;
+      company: string | null;
+      board_id: string | null;
+      ats: string | null;
+      closed: boolean;
+      archived: boolean;
+    } & FormDbRow
+  >(sql`
     SELECT m.profile_id, m.job_id, m.status, m.score, m.lane, j.company_id, c.name AS company,
-           j.board_id, cb.ats, j.closed_at IS NOT NULL AS closed, p.archived_at IS NOT NULL AS archived
+           j.board_id, cb.ats, j.closed_at IS NOT NULL AS closed, p.archived_at IS NOT NULL AS archived,
+           ${FORM_COLUMNS}
     FROM matches m
     JOIN jobs j ON j.id = m.job_id
+    ${FORM_JOIN}
     JOIN profiles p ON p.id = m.profile_id
     LEFT JOIN companies c ON c.id = j.company_id
     LEFT JOIN company_boards cb ON cb.id = j.board_id
@@ -252,6 +284,7 @@ export async function loadQueueMatch(
     ats: r.ats,
     jobClosed: r.closed,
     profileArchived: r.archived,
+    formState: formStateFrom(r),
   };
 }
 
@@ -334,4 +367,23 @@ export async function skipMatch(
     WHERE id = ${matchId} AND user_id = ${userId} AND status = 'scored'
     RETURNING id`);
   return res.rows.length > 0;
+}
+
+/** At most this many postings move to the front of the detail queue per queue view (T-821 D5). */
+export const DETAIL_REQUESTS_PER_VIEW = 20;
+
+/**
+ * T-821: asks the crawl to read these jobs' forms first. Runs in the user's transaction; the
+ * definer function acts only on jobs this user has a match for. Returns how many rows moved.
+ */
+export async function requestPostingDetails(tx: Tx, jobIds: readonly string[]): Promise<number> {
+  const ids = jobIds.slice(0, DETAIL_REQUESTS_PER_VIEW);
+  if (ids.length === 0) return 0;
+  const res = await tx.execute<{ moved: boolean }>(sql`
+    SELECT app_request_posting_detail(x.id) AS moved
+      FROM unnest(ARRAY[${sql.join(
+        ids.map((i) => sql`${i}::uuid`),
+        sql`, `,
+      )}]) AS x(id)`);
+  return res.rows.filter((r) => r.moved).length;
 }

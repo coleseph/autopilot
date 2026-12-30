@@ -351,4 +351,81 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
     times.sort((a, b) => a - b);
     expect(times[Math.ceil(0.95 * times.length) - 1]).toBeLessThan(300);
   }, 120_000);
+
+  it('T-821 AC 4: a job whose form is still being read says so, cannot be accepted, and moves to the front', async () => {
+    const u = randomUUID();
+    await q('INSERT INTO users (id, workos_user_id, email) VALUES ($1, $2, $3)', [
+      u,
+      `w_${u}`,
+      `${u}@x.test`,
+    ]);
+    await q(
+      `INSERT INTO entitlements (user_id, plan_key, catalog_version, daily_cap, weekly_cap,
+                                 voice_minutes_month, agent_drafts_week, stripe_subscription_id, source)
+       VALUES ($1, 'pro', 1, 25, 100, 300, 20, $2, 'stripe')`,
+      [u, `sub_test_${u}`],
+    );
+    const p = await profile(u, 'Forms', 10);
+    const jobOf = async (m: string) => one('SELECT job_id AS id FROM matches WHERE id = $1', [m]);
+    const queued = async (m: string, state: string, reason: string) => {
+      const job = await jobOf(m);
+      await q(
+        `INSERT INTO posting_detail_queue (job_id, board_id, crawl_lane, host_key, detail_ref,
+           listing_hash, reason, state, priority, queued_at, claim_at, lease_seq)
+         SELECT j.id, j.board_id, 'ats_feed', 'greenhouse', '{"v":1,"slug":"s","id":"1"}', 'h',
+                $2, $3, 1, now(), now(), nextval('posting_detail_lease_seq')
+           FROM jobs j WHERE j.id = $1`,
+        [job, reason, state],
+      );
+      return job;
+    };
+    const reading = await match(u, p, { fit: 95 });
+    const givenUp = await match(u, p, { fit: 90 });
+    const gone = await match(u, p, { fit: 88 });
+    const plain = await match(u, p, { fit: 86 });
+    const readingJob = await queued(reading, 'waiting', 'new');
+    await queued(givenUp, 'given_up', 'changed');
+    await queued(gone, 'gone', 'new');
+    // Somebody else's job that is also being read: this user's view must not move it.
+    const other = await match(A, await profile(A, 'Other forms', 10), { fit: 95 });
+    const otherJob = await queued(other, 'waiting', 'new');
+    const priority = async (job: string) =>
+      (
+        await q<{ priority: number }>(
+          'SELECT priority FROM posting_detail_queue WHERE job_id = $1',
+          [job],
+        )
+      ).rows[0]?.priority;
+
+    const listed = await call(u, 'GET', `/v1/profiles/${p}/queue`);
+    expect(listed.json()).toMatchObject({ items: expect.any(Array) as unknown });
+    const list = listed.json<{ items: { matchId: string; formState: string }[] }>();
+    const state = new Map(list.items.map((i) => [i.matchId, i.formState]));
+    expect(state.get(reading)).toBe('reading');
+    expect(state.get(givenUp)).toBe('on_page');
+    expect(state.get(gone)).toBe('gone');
+    expect(state.get(plain)).toBe('on_page');
+    // Looking at the queue asked the crawl to read this form first, and only this user's.
+    expect(await priority(readingJob)).toBe(0);
+    expect(await priority(otherJob)).toBe(1);
+
+    const refused = await call(u, 'POST', `/v1/queue/${reading}/accept`);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json<{ error: { details: { code: string }[] } }>().error.details).toEqual([
+      { path: 'job', code: 'form_being_read' },
+    ]);
+    const closed = await call(u, 'POST', `/v1/queue/${gone}/accept`);
+    expect(closed.statusCode).toBe(409);
+    expect(closed.json<{ error: { details: { code: string }[] } }>().error.details).toEqual([
+      { path: 'job', code: 'posting_gone' },
+    ]);
+    const apps = await q('SELECT 1 FROM applications WHERE user_id = $1', [u]);
+    expect(apps.rows).toHaveLength(0);
+
+    // A form the crawl gave up on is applied to on the page, as for a system with no form API.
+    expect((await call(u, 'POST', `/v1/queue/${givenUp}/accept`)).statusCode).toBe(200);
+    // Once the detail is read the row is gone and the job can be accepted.
+    await q('DELETE FROM posting_detail_queue WHERE job_id = $1', [readingJob]);
+    expect((await call(u, 'POST', `/v1/queue/${reading}/accept`)).statusCode).toBe(200);
+  });
 });

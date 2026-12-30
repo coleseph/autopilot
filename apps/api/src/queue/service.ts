@@ -5,7 +5,7 @@
  * profile caps, per-board daily limit), then the insert and the `queue` transition. Concurrent
  * accepts therefore cannot exceed a cap (AC 1, AB-01).
  */
-import { AppError, type QueueItem } from '@autopilot/contracts';
+import { AppError, type PostingFormState, type QueueItem } from '@autopilot/contracts';
 
 type KnockoutKind = QueueItem['knockouts'][number]['kind'];
 const KNOCKOUT_KINDS: readonly string[] = [
@@ -36,6 +36,7 @@ import {
   lockUserCaps,
   matchExists,
   reportPosting,
+  requestPostingDetails,
   reserveQueuedApplication,
   skipMatch,
   type Tx,
@@ -74,6 +75,18 @@ async function remaining(tx: Tx, userId: string, profileId: string, caps: Window
   return { day: left.day, week: left.week };
 }
 
+/** T-821 AC 4: no application starts on a form the crawl has not read for the stored listing. */
+function refuseUnreadForm(state: PostingFormState): void {
+  if (state === 'reading')
+    throw new AppError('conflict', "We are still reading this job's application form", [
+      { path: 'job', code: 'form_being_read' },
+    ]);
+  if (state === 'gone')
+    throw new AppError('conflict', 'This job may have closed', [
+      { path: 'job', code: 'posting_gone' },
+    ]);
+}
+
 async function listQueue(t: Tx, userId: string, profileId: string, limit: number, now: Clock) {
   const loaded = await loadProfileSettings(t, userId, profileId);
   if (loaded === null) throw new AppError('not_found', 'Not found');
@@ -81,6 +94,11 @@ async function listQueue(t: Tx, userId: string, profileId: string, limit: number
   const candidates = await loadQueueCandidates(t, userId, profileId, now());
   const ranked = rankQueue(candidates, { fitThreshold: settings.fitThreshold, limit });
   const byMatch = new Map(candidates.map((c) => [c.matchId, c]));
+  // T-821: the forms this person is looking at are read first (at most 20 a view, best first).
+  await requestPostingDetails(
+    t,
+    ranked.items.flatMap((i) => (byMatch.get(i.matchId)?.formState === 'reading' ? [i.jobId] : [])),
+  );
   return {
     items: ranked.items.map((i) => {
       const row = byMatch.get(i.matchId);
@@ -101,6 +119,7 @@ async function listQueue(t: Tx, userId: string, profileId: string, limit: number
             ? [{ kind: k.kind as KnockoutKind, detail: k.detail }]
             : [],
         ),
+        formState: row?.formState ?? 'ready',
       };
     }),
     remaining: await remaining(
@@ -148,6 +167,7 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
         throw new AppError('conflict', 'This job is no longer in your queue');
       if (match.fit < effectiveThreshold(settings.fitThreshold))
         throw new AppError('conflict', 'This job is below your fit threshold');
+      refuseUnreadForm(match.formState);
       // The lane on a match is provisional (T-310 match stage, never Auto); the draft stage
       // classifies again with the form, and SubmitGate again at submit time.
       // Never trust a stored Auto here: only the draft stage and SubmitGate may grant it.

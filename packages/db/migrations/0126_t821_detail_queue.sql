@@ -97,3 +97,75 @@ SELECT j."id", b."id", b."crawl_lane", b."host_key",
    AND j."form_schema_id" IS NULL AND j."listing_hash" IS NOT NULL AND j."external_id" IS NOT NULL
    AND b."crawl_lane" IS NOT NULL AND b."host_key" IS NOT NULL AND b."retired_at" IS NULL
 ON CONFLICT ("job_id") DO NOTHING;
+--> statement-breakpoint
+-- A user who is looking at a job whose form is still being read moves that posting to the front
+-- (D5). The API role may only read the queue, so it calls one SECURITY DEFINER function. The
+-- function acts only for a signed-in user and only on a job that user has a match for; matches are
+-- read behind a new gate, `app.detail_request`, that only this function opens and every other
+-- definer function pins. It changes and notifies only when the row is not already at the front.
+GRANT SELECT ("user_id", "job_id") ON "matches" TO autopilot_migrator;
+--> statement-breakpoint
+GRANT SELECT ("job_id", "state", "priority"), UPDATE ("priority") ON "posting_detail_queue" TO autopilot_migrator;
+--> statement-breakpoint
+CREATE POLICY "matches_detail_request_gate" ON "matches" FOR SELECT TO autopilot_migrator
+  USING (current_setting('app.detail_request', true) = 'on');
+--> statement-breakpoint
+CREATE FUNCTION app_request_posting_detail(p_job uuid) RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.support_user = '' SET app.support_scope = '' SET app.support_check = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
+  SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
+  SET app.crawl_demand = '' SET app.detail_request = ''
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_user uuid := app_current_user_id();
+  v_seen boolean;
+  v_moved integer;
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'a detail request needs a signed-in user' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_job IS NULL THEN
+    RETURN false;
+  END IF;
+  PERFORM set_config('app.detail_request', 'on', true);
+  SELECT EXISTS (SELECT 1 FROM "matches" m WHERE m."user_id" = v_user AND m."job_id" = p_job) INTO v_seen;
+  PERFORM set_config('app.detail_request', '', true);
+  IF NOT v_seen THEN
+    RETURN false;
+  END IF;
+  UPDATE "posting_detail_queue" SET "priority" = 0
+   WHERE "job_id" = p_job AND "state" = 'waiting' AND "priority" > 0;
+  GET DIAGNOSTICS v_moved = ROW_COUNT;
+  IF v_moved > 0 THEN
+    PERFORM pg_notify('crawl_due', '');
+  END IF;
+  RETURN v_moved > 0;
+END $$;
+--> statement-breakpoint
+ALTER FUNCTION app_request_posting_detail(uuid) OWNER TO autopilot_migrator;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_request_posting_detail(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app_request_posting_detail(uuid) TO autopilot_app;
+--> statement-breakpoint
+-- The new gate is pinned on every definer function, this one included: it opens it in its own body.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT p.oid::regprocedure::text AS fn
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.prosecdef
+       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+  LOOP
+    EXECUTE format('ALTER FUNCTION %s SET app.detail_request = ''''', r.fn);
+  END LOOP;
+END $$;
