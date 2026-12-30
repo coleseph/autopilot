@@ -9,7 +9,7 @@ import type { FitResult, JobFacts, JobPlace, JobRequirement, KnockoutKind } from
 import type { TraceOrigin } from '@autopilot/contracts';
 import type { LaneDecision } from '@autopilot/core';
 import { sql, type SQL } from 'drizzle-orm';
-import { PAY_MAX, PAY_MIN } from './discovery.js';
+import { PAY_MAX, PAY_MIN } from './pay.js';
 import { InvalidReferenceError } from './experience.js';
 import { enqueueOutbox } from './outbox.js';
 import { chunks } from './batch.js';

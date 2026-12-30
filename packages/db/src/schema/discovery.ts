@@ -28,6 +28,14 @@ const termsFlagsCheck = (col: AnyPgColumn) =>
   sql`jsonb_typeof(${col}) = 'object' and ${col} ?& array['v', 'source', 'access', 'automatedApply', 'attributionRequired', 'rawRetentionDays', 'reviewedAt']`;
 
 /** job_sources (global, T-301). Retention: kept. */
+const JS_SAFE_MAX = sql.raw('9007199254740991');
+/** T-822: a pay figure is a whole number a JavaScript reader holds exactly. */
+const payRangeCheck = (t: { payMin: AnyPgColumn; payMax: AnyPgColumn }) =>
+  check(
+    'jobs_pay_range_ck',
+    sql`(${t.payMin} is null or ${t.payMin} between 0 and ${JS_SAFE_MAX}) and (${t.payMax} is null or ${t.payMax} between 0 and ${JS_SAFE_MAX})`,
+  );
+
 export const jobSources = pgTable(
   'job_sources',
   {
@@ -216,10 +224,7 @@ export const jobs = pgTable(
     ),
     check('jobs_enrich_level_ck', sql`${t.enrichLevel} in ('none', 'basic', 'full')`),
     check('jobs_seniority_source_ck', sql`${t.senioritySource} in ('title', 'model', 'none')`),
-    check(
-      'jobs_pay_range_ck',
-      sql`(${t.payMin} is null or ${t.payMin} between 0 and 9007199254740991) and (${t.payMax} is null or ${t.payMax} between 0 and 9007199254740991)`,
-    ),
+    payRangeCheck(t),
     check('jobs_comp_period_ck', sql`${t.compPeriod} in ('year', 'month', 'hour')`),
     check('jobs_comp_source_ck', sql`${t.compSource} in ('ats', 'text')`),
     index('jobs_enrich_batch_idx')

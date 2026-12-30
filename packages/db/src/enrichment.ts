@@ -4,7 +4,7 @@
  * knockouts. Call inside withSystemTx(scope 'discovery'); never call a model inside the transaction.
  */
 import { sql } from 'drizzle-orm';
-import { int4OrNull, PAY_MAX, PAY_MIN } from './discovery.js';
+import { int4OrNull, PAY_MAX, PAY_MIN } from './pay.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
