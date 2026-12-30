@@ -7370,6 +7370,44 @@
   "round": 1
  },
  {
+  "id": "T-982",
+  "wave": 11,
+  "lane": "A",
+  "model": "S",
+  "review": true,
+  "size": "M",
+  "pri": "MEDIUM",
+  "deps": [],
+  "dec": [],
+  "hot": "apps/workers/draft",
+  "title": "Write a cover letter only when the form can take one",
+  "delivers": "Closes F-144. cole decided this on 2026-12-30: write a cover letter only when the form takes one, or when the form allows additional attachments. Today the draft step writes a letter for every application (apps/workers/src/draft/draft.ts); it loads the saved form but uses it only for field labels, so a letter is written also where nothing can carry it. The letter is an estimated 40% of an application's model cost, about $1 a user a month; how many forms have no place for a letter is not known, so the tool also counts it. Deliver: one deterministic rule, with no model call, that reads the saved form (`FormSchemaSchema`, packages/ats-core/src/form/schema.ts) and answers whether it has a cover letter field (a file or a text field) or a field for additional attachments; the draft step writes the letter only on a yes. When no form is saved or it cannot be read, the letter is written as today. Where a letter goes in as an additional attachment, the fill attaches it there. The review screen, web and phone, says 'This form has no place for a cover letter' instead of showing an empty letter, and the insight that advises attaching a letter is not given for such a form. Count drafts with and without a letter per hiring system.",
+  "acc": [
+   "A form with a cover letter field, as a file or as text, gets a letter, and so does a form with only an additional-attachments field, where the letter is attached to that field",
+   "A form with neither gets no letter and makes no cover letter model call (counting transport)",
+   "With no saved form, or one that does not parse, a letter is written as today",
+   "The rule is one pure function with fixture forms from Greenhouse, Lever and Ashby, and makes no model call",
+   "Review on web and phone says why there is no letter, approve and send work without one, and parity rows are updated",
+   "A metric counts drafts with and without a letter per hiring system"
+  ],
+  "tests": [
+   "Rule unit tests on fixture forms",
+   "Draft integration test with a counting transport",
+   "Review screen tests, web and phone"
+  ],
+  "files": [
+   "apps/workers/src/draft/*",
+   "apps/workers/src/cover/*",
+   "packages/ats-core/src/form/*",
+   "packages/core/src/**",
+   "apps/web/src/review/*",
+   "apps/mobile/src/**",
+   "docs/plan/mobile/tools/parity.py"
+  ],
+  "why": "A known structure read by a rule; Opus reviews because it changes what goes into an application.",
+  "round": 1
+ },
+ {
   "id": "T-864",
   "wave": 12,
   "lane": "C",

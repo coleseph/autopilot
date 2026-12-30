@@ -14,9 +14,9 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 
 - Pure Opus 5.5: **54** items
 - Opus 5.5 design → Sonnet 5.5 implementation: **58** items
-- Pure Sonnet 5.5: **116** items
-- Sonnet work that gets an Opus 5.5 review before merge: **107** items
-- Sonnet writes the code for **174 of 228** items; Opus designs or owns **112**.
+- Pure Sonnet 5.5: **117** items
+- Sonnet work that gets an Opus 5.5 review before merge: **108** items
+- Sonnet writes the code for **175 of 229** items; Opus designs or owns **112**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 139 Opus 5.5 sessions, 215 Sonnet 5.5 sessions, and 107 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 139 Opus 5.5 sessions, 216 Sonnet 5.5 sessions, and 108 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -308,6 +308,7 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-979 | Score a match with the model once, and again only when it changes | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | Opus decides what makes a stored score stale and proves single-job scoring with the eval; Sonnet builds the store and the workflow change. |
 | T-980 | Model budgets that fit the plan and grow with users | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | The budget is the cost guard for every model call; Opus sets the shares and the ceiling, Sonnet wires them. |
 | T-981 | AWS budgets above the real floor, and fewer idle endpoints | Sonnet 5.5 (Opus review) | S | MEDIUM | Config and one construct with tests; Opus reviews because it changes network paths. |
+| T-982 | Write a cover letter only when the form can take one | Sonnet 5.5 (Opus review) | M | MEDIUM | A known structure read by a rule; Opus reviews because it changes what goes into an application. |
 
 ### W12 — Landing page chat: matches before an account
 

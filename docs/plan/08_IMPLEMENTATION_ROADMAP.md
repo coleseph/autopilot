@@ -20,9 +20,9 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
 | W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
 | W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 9 / 13 |
-| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 58 | 13 | 9 | 36 | 9 / 35 / 14 / 0 | 6 / 37 |
+| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 59 | 13 | 9 | 37 | 9 / 36 / 14 / 0 | 6 / 37 |
 | W12 — Landing page chat: matches before an account | 13 | 3 | 5 | 5 | 1 / 8 / 4 / 0 | 5 / 6 |
-| **Total** | **228** | **54** | **58** | **116** | 28 / 135 / 62 / 3 | 59 / 112 |
+| **Total** | **229** | **54** | **58** | **117** | 28 / 136 / 62 / 3 | 59 / 112 |
 
 ## Wave gates
 
@@ -2832,6 +2832,18 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Infra floor-against-budget test | Infra endpoint tests and snapshots
 - **Files likely affected:** `infra/src/config.ts`, `infra/src/constructs/network.ts`, `infra/src/constructs/budget.ts`, `infra/test/*`, `docs/runbooks/infra.md`, `docs/runbooks/capacity.md`
 - **Why this model:** Config and one construct with tests; Opus reviews because it changes network paths.
+
+### T-982 — Write a cover letter only when the form can take one
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** A (Apply engine)
+- **Depends on:** —
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/draft`
+- **Delivers:** Closes F-144. cole decided this on 2026-12-30: write a cover letter only when the form takes one, or when the form allows additional attachments. Today the draft step writes a letter for every application (apps/workers/src/draft/draft.ts); it loads the saved form but uses it only for field labels, so a letter is written also where nothing can carry it. The letter is an estimated 40% of an application's model cost, about $1 a user a month; how many forms have no place for a letter is not known, so the tool also counts it. Deliver: one deterministic rule, with no model call, that reads the saved form (`FormSchemaSchema`, packages/ats-core/src/form/schema.ts) and answers whether it has a cover letter field (a file or a text field) or a field for additional attachments; the draft step writes the letter only on a yes. When no form is saved or it cannot be read, the letter is written as today. Where a letter goes in as an additional attachment, the fill attaches it there. The review screen, web and phone, says 'This form has no place for a cover letter' instead of showing an empty letter, and the insight that advises attaching a letter is not given for such a form. Count drafts with and without a letter per hiring system.
+- **Acceptance criteria:** (1) A form with a cover letter field, as a file or as text, gets a letter, and so does a form with only an additional-attachments field, where the letter is attached to that field (2) A form with neither gets no letter and makes no cover letter model call (counting transport) (3) With no saved form, or one that does not parse, a letter is written as today (4) The rule is one pure function with fixture forms from Greenhouse, Lever and Ashby, and makes no model call (5) Review on web and phone says why there is no letter, approve and send work without one, and parity rows are updated (6) A metric counts drafts with and without a letter per hiring system
+- **Tests:** Rule unit tests on fixture forms | Draft integration test with a counting transport | Review screen tests, web and phone
+- **Files likely affected:** `apps/workers/src/draft/*`, `apps/workers/src/cover/*`, `packages/ats-core/src/form/*`, `packages/core/src/**`, `apps/web/src/review/*`, `apps/mobile/src/**`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** A known structure read by a rule; Opus reviews because it changes what goes into an application.
 
 
 ---

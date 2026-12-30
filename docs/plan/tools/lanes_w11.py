@@ -46,7 +46,7 @@ LANES = {
   ("T-962", ""), ("T-917", ""),
   ("T-924", "the phone consent screen (`settings/privacy`). Also check the two open T-910 parity rows (sign in, sign out): add the status file if the screen is built, or say what is missing. Same for the open T-905 and T-910 entries in `docs/plan/trace-reasons.json`, which lapse on 12-31"),
   ("T-935", "part 3, the notification settings screen"), ("T-928", "part 3, the practice screen"), ("T-964", "all four parts of the design"),
-  ("T-963", ""), ("T-855", ""), ("T-992", ""), ("T-979", "build, after its design"), ("T-980", "build, after its design"), ("T-981", ""), ("T-938", ""), ("T-960", ""), ("T-925", ""), ("T-937", ""), ("T-942", "")]),
+  ("T-963", ""), ("T-855", ""), ("T-992", ""), ("T-979", "build, after its design"), ("T-980", "build, after its design"), ("T-981", ""), ("T-982", ""), ("T-938", ""), ("T-960", ""), ("T-925", ""), ("T-937", ""), ("T-942", "")]),
  "S11": ("S", "Interview preparation, and events for candidates", [
   ("T-847", ""), ("T-845", ""), ("T-837", ""), ("T-846", ""), ("T-840", ""), ("T-848", "build, after its design"), ("T-838", ""),
   ("T-849", ""), ("T-851", ""), ("T-850", ""), ("T-842", ""), ("T-841", "")]),

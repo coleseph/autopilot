@@ -40,7 +40,7 @@ cole asked for this on 2026-12-30, so lanes may start sub-agents for it. Items a
 
 ## Why this many runners
 
-What is left adds up to 207 size units (S=1, M=2, L=3, XL=5) in 100 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 40 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
+What is left adds up to 209 size units (S=1, M=2, L=3, XL=5) in 101 tasks, without W12. The longest chain that has to be built one after the other is 19 units: T-961 → T-968 → T-969 → T-970 → T-976 → T-841 → T-859. With these 7 lanes, each keeping to its own list, the plan simulates to 40 units (`lanes_w11.py`). An earlier version with 13 builders came to 21, before the rest of T-953, T-956 and T-959 was added. The simulation counts building time only; it leaves out W12, reviews and CI waits.
 
 - Two builders on the larger models and five on Sonnet is the best split of seven: most of what is left is Sonnet work, and Sonnet costs about a third as much per lane.
 - **The usage limit is the other ceiling.** From 12-19 to 12-27, eleven lanes and two reviewers used the whole weekly allowance. Fewer lanes and short threads make it last longer.
@@ -139,7 +139,7 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 19 | T-972 | Read jobs from company websites | all of it | L | MEDIUM | T-950 (O4), T-971, T-821 (O4), T-822 (O4), T-823 (O4) |
 | 20 | T-973 | More hiring systems, each after its terms are read | all of it | L | MEDIUM | T-950 (O4), T-821 (O4), T-822 (O4), T-823 (O4) |
 
-### S10 — Job search and job board, then the phone app (Sonnet 5.5; 21 tasks, load 36)
+### S10 — Job search and job board, then the phone app (Sonnet 5.5; 22 tasks, load 38)
 
 | # | Task | Title | What is left | Size | Priority | Waits on |
 |---|---|---|---|---|---|---|
@@ -159,11 +159,12 @@ Doc 22 adds the Opus tasks of W12 to this lane. T-864-design and then T-863 come
 | 14 | T-979 | Score a match with the model once, and again only when it changes | build, after its design | M | HIGH | T-979-design (O7) |
 | 15 | T-980 | Model budgets that fit the plan and grow with users | build, after its design | M | HIGH | T-980-design (O7) |
 | 16 | T-981 | AWS budgets above the real floor, and fewer idle endpoints | all of it | S | MEDIUM | — |
-| 17 | T-938 | Performance budgets | all of it | M | MEDIUM | T-917 |
-| 18 | T-960 | Show what was sent, what is waiting and why | all of it | M | HIGH | T-957 (O4) |
-| 19 | T-925 | First-run onboarding on the phone | all of it | M | HIGH | T-924, T-853 (L1) |
-| 20 | T-937 | Accessibility and device coverage | all of it | M | HIGH | T-917, T-925, T-928, T-935 |
-| 21 | T-942 | Store listings and review package | all of it | M | HIGH | T-924, T-925, T-939 |
+| 17 | T-982 | Write a cover letter only when the form can take one | all of it | M | MEDIUM | — |
+| 18 | T-938 | Performance budgets | all of it | M | MEDIUM | T-917 |
+| 19 | T-960 | Show what was sent, what is waiting and why | all of it | M | HIGH | T-957 (O4) |
+| 20 | T-925 | First-run onboarding on the phone | all of it | M | HIGH | T-924, T-853 (L1) |
+| 21 | T-937 | Accessibility and device coverage | all of it | M | HIGH | T-917, T-925, T-928, T-935 |
+| 22 | T-942 | Store listings and review package | all of it | M | HIGH | T-924, T-925, T-939 |
 
 ### S11 — Interview preparation, and events for candidates (Sonnet 5.5; 12 tasks, load 26)
 
