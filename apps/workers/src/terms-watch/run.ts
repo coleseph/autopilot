@@ -9,14 +9,19 @@ import { createHash } from 'node:crypto';
 import type { Fetcher } from '@autopilot/sources';
 import {
   termsWatchLast,
+  termsWatchOverdue,
   termsWatchOpenTask,
   termsWatchRecord,
   type DataAccess,
 } from '@autopilot/db';
 import { currentOrigin, type Logger } from '@autopilot/observability';
+import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
 import { normaliseTermsHtml } from './normalise.js';
 import { planPageTasks, type FetchOutcome } from './plan.js';
 import { termsWatchTargets, type TermsWatchTarget } from './targets.js';
+
+/** A review task open this many days raises the overdue alarm (T-953 D5). */
+const TERMS_TASK_OVERDUE_DAYS = 14;
 
 /** The longest the stored text is kept, in characters. The hash covers the whole text. */
 const TERMS_TEXT_CAP = 262_144;
@@ -95,6 +100,16 @@ export async function runTermsWatch(deps: TermsWatchDeps): Promise<TermsWatchSum
       },
     );
   }
+  const overdue = await deps.data.withSystemTx(
+    { scope: 'terms_watch', reason: 'list overdue terms review tasks', trace },
+    (tx) => termsWatchOverdue(tx, now, TERMS_TASK_OVERDUE_DAYS),
+  );
+  for (const t of overdue)
+    deps.log.warn('terms review task overdue', {
+      event: METRIC_EVENTS.termsTaskOverdue,
+      outcome: t.kind,
+      ageSeconds: Math.floor((now.getTime() - t.openedAt.getTime()) / 1000),
+    });
   const summary = { pages: targets.length, failed, opened };
   deps.log.info('terms watch run', { event: 'terms_watch.run', ...summary });
   return summary;
