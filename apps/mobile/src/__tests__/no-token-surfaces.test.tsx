@@ -1,0 +1,60 @@
+/**
+ * T-910 AC 2, the surfaces that need the app: after a sign-in, a refresh, a failure and a
+ * sign-out, the access token and the refresh token appear in no rendered screen or link target
+ * (the navigation state is the links and redirects the screens render), and in no crash report
+ * even when the error that crashed the app carries them in its message and stack. The logs,
+ * console, views, errors, persisted vault fields and request URLs are scanned by
+ * session/no-token.test.ts.
+ */
+import { callRoute, filesGet } from '@autopilot/contracts';
+import { FILE_ID } from '@autopilot/app-client/testing';
+import { render, screen } from '@testing-library/react-native';
+import Index from '../app/index';
+import { AppData } from '../shell/app-data';
+import { sessionSource } from '../shell/testing/app-source';
+import { crashDraft } from '../telemetry/crash';
+
+const bytes = (n: number) => Uint8Array.from({ length: n }, (_, i) => i + 1);
+
+describe('T-910 AC 2: no token on a screen, in a link or in a crash report', () => {
+  it('scans every rendered state and the crash path for the issued tokens', async () => {
+    const rig = await sessionSource({ signIn: true });
+    const opts = await rig.source.session.transport.options();
+    rig.api.expireAccess();
+    await callRoute(filesGet, { params: { id: FILE_ID } }, opts);
+    const access = rig.api.issued.access;
+    const refresh = rig.api.issued.refresh;
+    expect(access.length).toBeGreaterThanOrEqual(2);
+    expect(refresh.length).toBeGreaterThanOrEqual(2);
+
+    const rendered: string[] = [];
+    const mount = async () => {
+      await render(
+        <AppData source={rig.source} screen="/" openLink={jest.fn()} randomBytes={bytes}>
+          <Index />
+        </AppData>,
+      );
+      rendered.push(JSON.stringify(screen.toJSON()));
+      await screen.unmount();
+    };
+    await rig.source.session.signOut();
+    await mount();
+    rig.api.revoke();
+    await mount();
+
+    const tokens = [...access, ...refresh];
+    const leaky = new Error(`refresh failed for ${tokens.join(' ')}`);
+    leaky.stack = tokens.map((t) => `at ${t} (index.android.bundle:12:34)`).join('\n');
+    const places = {
+      screens: rendered.join('\n'),
+      crash: JSON.stringify(crashDraft(leaky, 'js_fatal', '(tabs)/today/index', 1500)),
+    };
+    for (const [where, text] of Object.entries(places)) {
+      expect(text.length).toBeGreaterThan(2);
+      for (const t of tokens)
+        expect({ where, leaked: text.includes(t) }).toEqual({ where, leaked: false });
+      expect({ where, mrt: text.includes('ap_mrt_') }).toEqual({ where, mrt: false });
+      expect({ where, jwt: /eyJ[\w-]+\.[\w-]+/u.test(text) }).toEqual({ where, jwt: false });
+    }
+  });
+});
