@@ -32,7 +32,7 @@ LANES = {
   ("T-957", "all three parts of the design"), ("T-959", "part 3: the pilot runbook, `gate.ts routes`, the admin read views and an alarm for a hold that lasts past a day (project memory send-routes-pilot.md)"), ("T-827", ""), ("T-978", ""), ("T-859", "")]),
  "O7": ("O", "Merge path, job processing, designs, landing page (Opus part), phone gates", [
   ("T-890", ""), ("T-861", ""), ("T-824", ""), ("T-835", ""), ("T-844", ""), ("T-969", "parts 2 to 4 of the design"),
-  ("T-828-design", "`docs/design/T-828.md` only"), ("T-848-design", "`docs/design/T-848.md` only"), ("T-994-design", "`docs/design/T-994.md` only"), ("T-993-design", "`docs/design/T-993.md` only, after the beta"), ("T-979-design", "`docs/design/T-979.md` only"), ("T-980-design", "`docs/design/T-980.md` only"), ("T-941", ""), ("T-943", "")]),
+  ("T-828-design", "`docs/design/T-828.md` only"), ("T-848-design", "`docs/design/T-848.md` only"), ("T-994-design", "`docs/design/T-994.md` only"), ("T-993-design", "`docs/design/T-993.md` only, after the beta"), ("T-979-design", "`docs/design/T-979.md` only"), ("T-980-design", "`docs/design/T-980.md` only"), ("T-749-design", "`docs/design/T-749.md` only"), ("T-746-design", "`docs/design/T-746.md` only"), ("T-747-design", "`docs/design/T-747.md` only"), ("T-751-design", "`docs/design/T-751.md` only, last"), ("T-941", ""), ("T-943", "")]),
  "S9": ("S", "Crawler: sources, growth and health", [
   ("T-891", ""), ("T-892", ""),
   ("T-833", "all of it, and the `nightly-flake` run, cut off by its 30 minute limit since 12-27"),
@@ -46,16 +46,16 @@ LANES = {
   ("T-962", ""), ("T-998", "after #820 is on main, and before the extension sends by itself"), ("T-917", ""),
   ("T-924", "the phone consent screen (`settings/privacy`). Also check the two open T-910 parity rows (sign in, sign out): add the status file if the screen is built, or say what is missing. Same for the open T-905 and T-910 entries in `docs/plan/trace-reasons.json`, which lapse on 12-31"),
   ("T-935", "part 3, the notification settings screen"), ("T-928", "part 3, the practice screen"), ("T-964", "all four parts of the design"),
-  ("T-963", ""), ("T-855", ""), ("T-992", ""), ("T-743", ""), ("T-979", "build, after its design"), ("T-980", "build, after its design"), ("T-981", ""), ("T-982", ""), ("T-938", ""), ("T-960", ""), ("T-925", ""), ("T-937", ""), ("T-942", ""), ("T-742", "after the launch, not before 2027-03-24")]),
+  ("T-963", ""), ("T-753", ""), ("T-855", ""), ("T-992", ""), ("T-743", ""), ("T-979", "build, after its design"), ("T-980", "build, after its design"), ("T-981", ""), ("T-982", ""), ("T-938", ""), ("T-960", ""), ("T-925", ""), ("T-937", ""), ("T-942", ""), ("T-742", "after the launch, not before 2027-03-24"), ("T-752", "after the launch, not before 2027-03-24")]),
  "S11": ("S", "Interview preparation, and events for candidates", [
   ("T-847", ""), ("T-845", ""), ("T-837", ""), ("T-846", ""), ("T-840", ""), ("T-848", "build, after its design"), ("T-838", ""),
-  ("T-849", ""), ("T-851", ""), ("T-850", ""), ("T-842", ""), ("T-841", "")]),
+  ("T-849", ""), ("T-851", ""), ("T-850", ""), ("T-842", ""), ("T-841", ""), ("T-748", ""), ("T-747", "build, after its design; the LinkedIn app needs the final name"), ("T-751", "build, after its design; ends with the switch off")]),
  "S12": ("S", "Employers, visibility, and events for hosts", [
   ("T-966", "the rest of part 2 (2b), then parts 3 and 4"), ("T-968", "parts 3 to 5"),
   ("T-975", "land #820 (part 1; conflicts with main), then parts 2 to 4"), ("T-970", ""),
   ("T-976", "all six parts, as amended by T-835; can start once part 1 of T-837, the core migration, is on main"), ("T-836", "can start once part 1 of T-837, the core migration, is on main"), ("T-967", ""), ("T-858", ""), ("T-843", ""), ("T-839", ""),
   ("T-974", "all parts of the design"), ("T-977", "all parts of the design"), ("T-993", "build, after its design and after the beta")]),
- "L1": ("S", "Landing page and first run", [("T-991", "first: nobody outside may sign up before it is built"), ("T-857", ""), ("T-853", ""), ("T-856", ""), ("T-745", "before T-870, the first application"), ("T-741", ""), ("T-740", "before automatic sending opens to users"), ("T-994", "build, after its design"), ("T-995", ""), ("T-996", "")]),
+ "L1": ("S", "Landing page and first run", [("T-991", "first: nobody outside may sign up before it is built"), ("T-857", ""), ("T-853", ""), ("T-856", ""), ("T-745", "before T-870, the first application"), ("T-741", ""), ("T-740", "before automatic sending opens to users"), ("T-994", "build, after its design"), ("T-995", ""), ("T-996", ""), ("T-749", "build, after its design and before T-750"), ("T-750", ""), ("T-746", "build, after its design")]),
 }
 base = lambda t: t.replace("-design", "")
 where = {}

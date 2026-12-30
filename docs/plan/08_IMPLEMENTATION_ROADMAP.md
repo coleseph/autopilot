@@ -20,9 +20,9 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
 | W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
 | W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 9 / 13 |
-| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 65 | 13 | 9 | 43 | 11 / 39 / 15 / 0 | 6 / 41 |
+| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 73 | 13 | 13 | 47 | 11 / 41 / 21 / 0 | 6 / 43 |
 | W12 — Landing page chat: matches before an account | 14 | 3 | 6 | 5 | 1 / 8 / 5 / 0 | 5 / 6 |
-| **Total** | **236** | **54** | **59** | **123** | 30 / 139 / 64 / 3 | 59 / 116 |
+| **Total** | **244** | **54** | **63** | **127** | 30 / 141 / 70 / 3 | 59 / 118 |
 
 ## Wave gates
 
@@ -1040,6 +1040,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** HAR + golden
 - **Files likely affected:** `packages/agents/src/outreach/*`
 - **Why this model:** Opus designs sourcing and anti-spam rules; Sonnet builds.
+- **Unblocks:** T-748, T-749
 
 ### T-605 — Portfolio / personal site generator
 
@@ -1066,6 +1067,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Golden
 - **Files likely affected:** `packages/agents/src/content/*`
 - **Why this model:** Bounded.
+- **Unblocks:** T-746, T-747
 
 
 ---
@@ -1889,7 +1891,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Integration tests on real Postgres | Benchmark with EXPLAIN assertions
 - **Files likely affected:** `docs/design/T-961.md`, `packages/db/src/**`, `packages/db/migrations/*`, `packages/contracts/src/**`, `apps/api/src/**`
 - **Why this model:** Opus settles the canonical model that search, matching and employer posts share; Sonnet builds the queries.
-- **Unblocks:** T-962, T-963, T-964, T-967, T-968, T-865
+- **Unblocks:** T-962, T-963, T-964, T-967, T-968, T-752, T-865
 
 ### T-962 — Job board screens
 
@@ -1902,7 +1904,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Browser tests | Component tests
 - **Files likely affected:** `apps/web/src/**`, `packages/app-client/**`, `docs/plan/mobile/tools/parity.py`
 - **Why this model:** Screens against a finished API.
-- **Unblocks:** T-978
+- **Unblocks:** T-978, T-753
 
 ### T-963 — Saved searches and alerts
 
@@ -2236,7 +2238,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Connector fixtures | Search and filter tests
 - **Files likely affected:** `packages/sources/src/ats/*`, `packages/db/src/schema/discovery.ts`, `packages/db/migrations/*`, `packages/core/src/jobs/*`
 - **Why this model:** Many small mapping rules over six connectors with a schema change.
-- **Unblocks:** T-854
+- **Unblocks:** T-753, T-854
 
 ### T-831 — Matching finds the right jobs among 500,000
 
@@ -2360,7 +2362,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Send gate tests | Integration test for a company added later | Browser journey for the three kinds of people
 - **Files likely affected:** `packages/core/src/policy/*`, `packages/core/src/preferences/company.ts`, `packages/db/src/send-facts.ts`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `docs/security/register/*`, `apps/api/src/**`, `apps/web/src/app/**`, `apps/mobile/src/**`, `docs/plan/mobile/tools/parity.py`
 - **Why this model:** The rules are settled here; Opus reviews because it guards the send gate and adds a user table.
-- **Unblocks:** T-740
+- **Unblocks:** T-740, T-748, T-749
 
 ### T-740 — Ask someone you know before we apply
 
@@ -2368,11 +2370,12 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Depends on:** T-998
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/core/queue`
-- **Delivers:** Closes F-170. Recommended people reach interviews far more often, and at some companies applying first cancels the recommendation, so applying within minutes can cost a person their best chance. The person types companies where they know someone (a first name if they like, and how they know them). A job there that fits is held before the send queue, one hold per company, with 'Ask before you apply?' and a short message made from fixed sentences that they send themselves. After three days, or sooner when the posting may close, we ask again; nothing goes out by itself unless they chose 'apply for me'. If the other person helps: use the company's own link and the person submits, or stop and watch the inbox, or put the name in the form's question. Many holds show as one line with 'Apply to all of these now', about one question a day, and one email when the time runs out that names no person or company. Someone who approves each application sees a line on the job in place of a hold, and the current employer (T-998) has nothing to hold. We never write to anyone and import nothing from LinkedIn. Names belong to people who agreed to nothing and follow the data class Security picks for the typed employer of T-998: no model, log or event holds them, and they leave with the account. The bonus for knowing someone exists in core/scoring/strength.ts but core/queue/rank.ts always passes false; feed it from this list. Screens: page 10 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), notes in design/p10-ask-first. Built before automatic sending opens to users.
+- **Delivers:** Closes F-170. Recommended people reach interviews far more often, and at some companies applying first cancels the recommendation, so applying within minutes can cost a person their best chance. The person types companies where they know someone (a first name if they like, and how they know them). A job there that fits is held before the send queue, one hold per company, with 'Ask before you apply?' and a short message made from fixed sentences that they send themselves. After three days, or sooner when the posting may close, we ask again; nothing goes out by itself unless they chose 'apply for me'. If the other person helps: use the company's own link and the person submits, or stop and watch the inbox, or put the name in the form's question. Many holds show as one line with 'Apply to all of these now', about one question a day, and one email when the time runs out that names no person or company. Someone who approves each application sees a line on the job in place of a hold, and the current employer (T-998) has nothing to hold. This item writes to nobody (T-750 adds that for people who turn it on) and imports nothing from LinkedIn. Names belong to people who agreed to nothing and follow the data class Security picks for the typed employer of T-998: no model, log or event holds them, and they leave with the account. The bonus for knowing someone exists in core/scoring/strength.ts but core/queue/rank.ts always passes false; feed it from this list. Screens: page 10 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), notes in design/p10-ask-first. Built before automatic sending opens to users.
 - **Acceptance criteria:** (1) A held job is refused by the send gate until the person chooses, takes none of the day's places, and is never sent by itself unless they chose that (tests) (2) With 25 companies on the list, held jobs show in one line that can be released at once (3) A posting that closes while held is shown as closed, and the time limit sends exactly one email without a name (4) No model call, log or event holds a typed name (planted-value test), and deleting the account removes the list (5) Web and phone, with parity rows, WCAG 2.2 AA
 - **Tests:** Send gate and queue tests | Planted-value leak test | Browser journeys with automatic sending on and off | Deletion test
 - **Files likely affected:** `packages/core/src/queue/*`, `packages/core/src/policy/*`, `packages/db/migrations/*`, `apps/api/src/**`, `apps/web/src/app/**`, `apps/mobile/src/**`, `docs/plan/mobile/tools/parity.py`
 - **Why this model:** Fixed screens over the existing queue and gate; Opus reviews the hold and the privacy of names.
+- **Unblocks:** T-749
 
 ### T-741 — Start without a resume, from one thing you have done
 
@@ -2422,6 +2425,105 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Files likely affected:** `apps/api/src/applications/review-actions.ts`, `apps/web/src/app/(app)/applications/**`, `packages/app-client/src/**`, `apps/mobile/src/review/*`
 - **Why this model:** Joins two existing approvals; Opus reviews because approval guards sending.
 
+### T-746 — A blog on the portfolio page that keeps going
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
+- **Depends on:** T-995, T-606
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/portfolio`
+- **Delivers:** Closes F-176. cole approved this on 2026-12-30: posts go online by themselves, a day after the person is told, unless they stop it. The person picks topics from their public facts and how often (weekly, every two weeks, monthly), or chooses that every post waits for a yes. The content agent (T-606) writes the post; today it only makes a draft to copy or export. Every sentence cites a confirmed fact marked public, with the source list beside it. What the person tells us for a post first becomes such a fact: they confirm it and mark it public, and the sentence then cites it. A post about the current job always waits for a yes, and when the current employer is not known (T-998) every post waits. With no new facts, skip the week or ask for one sentence; never repeat or invent. The person can stop, change, publish now, take down and pause, on the web and the phone. No post says that they are looking for a job, and the setup says who can read it. Posts follow the page's own choice of who can find it and its takedown path (T-994); the first post waits for the same staff look as a first page. ADR-0039 allows this for the person's own page only. LinkedIn is not part of this item. Opus writes docs/design/T-746.md (the standing approval, what counts as about the current job, abuse limits). Screens: page 12 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), notes in design/p12-reach.
+- **Acceptance criteria:** (1) A post goes online 24 hours after the notice was sent and not before, and one stopped, changed or paused in that time does not go online by itself (clock test) (2) If the notice was not delivered, the post waits (3) A post that uses a fact of the current job never goes online without its own yes, and with no known employer no post does (planted facts) (4) Every sentence carries the ids of confirmed public facts and passes the provenance validator; a sentence without one, or a number or name not in its facts, stops the post (5) With no unused public facts nothing is published, and the person is asked once (6) Making a fact private takes down or holds every post that uses it, and deleting the account removes all posts (7) The kill switch for content and a staff takedown stop publishing at once
+- **Tests:** Workflow tests with a simulated clock | Provenance and current-job evals with planted facts | Browser journey for stop, change, yes and take down | Deletion test
+- **Files likely affected:** `docs/design/T-746.md`, `packages/agents/src/content/*`, `apps/workers/src/site/*`, `apps/api/src/**`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `docs/security/register/*`, `apps/web/src/app/(app)/portfolio/**`, `apps/mobile/src/**`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** Text about a person that goes online without a press: Opus designs the approval, Sonnet builds.
+
+### T-747 — Post to LinkedIn with one press
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** MEDIUM · **Lane:** S (Security)
+- **Depends on:** T-606
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/agents/content`
+- **Delivers:** Closes F-177. cole approved this on 2026-12-30. A post is written each week from the person's public facts or their latest blog post (T-746, not needed first). The person reads it in a box they can edit and presses once; that press posts that text once, through LinkedIn's official member permission `w_member_social`. LinkedIn's API terms (section 3.1, item 26, read 2026-12-30) forbid using the API to automate posting, so nothing is ever scheduled, queued for later or posted without a press, and ADR-0011 stays. Build the LinkedIn consent, sealed token storage, disconnect and expiry, and enable the `linkedin_share` channel that `packages/agents` refuses today. We ask only for what posting needs and never read the feed, messages or connections, never like, comment, connect or message. A failed post is not tried again by itself and the text is kept; copying the text always works without a connection. The page says who can read a post, and a post never says the person is looking for a job. Re-check the terms and the permission before building and record them in the terms register. Opus writes docs/design/T-747.md (consent, tokens, one press means one post, terms); Sonnet builds. cole creates the LinkedIn developer app, which needs the final product name. Screens: page 12 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), notes in design/p12-reach.
+- **Acceptance criteria:** (1) One press makes at most one post, also on a double press, a retry or two open tabs, and the posted text equals the text in the box (2) No worker, schedule or agent can reach the posting call; only a signed-in request that carries the approval of that exact text can (test that lists every caller) (3) The only LinkedIn calls in the code are sign-in consent and create post (egress test) (4) Tokens are sealed, never logged, gone on disconnect and on account deletion, and an expired one asks to connect again without losing the text (5) Tests and staging never call LinkedIn (6) A refused or failed post is shown as not online and is not repeated by itself
+- **Tests:** Contract tests against a fake LinkedIn server | Caller and egress tests | Browser journey: connect, edit, post, fail, disconnect
+- **Files likely affected:** `docs/design/T-747.md`, `packages/agents/src/*`, `apps/api/src/**`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `docs/security/register/*`, `docs/legal/*`, `apps/web/src/app/(app)/agents/**`, `apps/mobile/src/**`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** A new account connection and a site whose terms are strict; Opus designs, Sonnet builds.
+
+### T-752 — Start without knowing which job to look for
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** LOW · **Lane:** U (User-facing UI)
+- **Depends on:** T-854, T-856, T-961
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/core/start-titles`
+- **Delivers:** cole approved this on 2026-12-30, for after the launch. Every start asks for a job title, which many students and people who change field cannot name. Next to 'job titles' the person can choose 'I don't know yet' and answer six to eight taps from fixed choices: what they studied, what work or activities they have done, people or numbers, office or field, travel, fixed or performance pay. The answer is five to eight titles from our catalogue in plain words, each with why it fits (naming the answers that led to it), what people in it do all day, what is still missing, and how many are open near them now. They pick the ones they like, and the normal profile and search start with those. Fixed, versioned rules over the catalogue and the skills data we already load choose the titles; no model takes part. We never show a percentage or say 'match', because we cannot back one up, and a title without open jobs says so. No question touches age, health, family, origin or any other self-ID topic. It uses 'Where are you now?' from T-854 and the neighbouring titles of T-856, and adds no second place that stores them. Opus reviews the questions and the title table for unfair steering. Screens and draft questions: page 13 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ).
+- **Acceptance criteria:** (1) From the first tap to a chosen title takes no typing and at most eight questions, on web and phone, with a parity row (2) Every suggested title names the answers that led to it, and the same answers always give the same titles (golden set of 40 made-up people, read by a reviewer) (3) Two people who differ only in name or school get the same titles (test) (4) No percentage or score is shown, the open-job count comes from the job search, and zero is shown as zero (5) The chosen titles are saved like titles picked elsewhere, the answers can be deleted, and no answer is in a log or model call (6) No question or choice is on the self-ID or S3 list (register check)
+- **Tests:** Golden set and equal-treatment tests | Browser journey from 'I don't know yet' to a list of jobs | Register check
+- **Files likely affected:** `packages/core/src/start-titles/*`, `packages/db/src/seed/titles/*`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `packages/contracts/src/routes/*`, `apps/api/src/profiles/*`, `apps/web/src/app/(app)/onboarding/**`, `apps/mobile/src/profiles/*`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** Fixed rules over data we have; Opus reviews the questions for unfair steering.
+
+### T-753 — Sales jobs: base pay and total pay shown apart
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** MEDIUM · **Lane:** C (Coach & agents)
+- **Depends on:** T-830, T-852, T-962
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/core/jobs/comp`
+- **Delivers:** cole approved this on 2026-12-30. `packages/core/src/jobs/comp.ts` treats commission and on-target earnings (OTE) as traps and drops the figure, so a sales person sees one number at best and cannot tell base from total. Read them as separate facts by rules, without a model: base range, total at target, commission only, and when stated travel share, territory, outside or inside sales. Each keeps the sentence it came from. The base range stays the pay everything else uses; a total is never shown or sorted as base. The job card shows 'Base' and 'Total at target' side by side, 'not stated' where the posting is silent, and never an estimate. For people with a sales title, search and the profile get three settings: minimum base (the pay floor that exists), minimum total, and hide commission-only jobs. The queue and automatic applying obey the settings saved in the profile. A filter on the Jobs page changes only that page; it shows both side by side and offers one press, with undo, to save the filter for automatic applying too. The profile's pay basis (`compBasis`, base or total) would say the same twice, so for sales titles an existing 'total' floor moves to the minimum total, with its value unchanged. A commission-only job has no base, so any minimum base leaves it out. A job that states only a total below the minimum base is left out too, because its base cannot be higher. Any other missing figure follows the rule the pay floor has today, and the setting says so. Screens: page 3 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), the states that start with 'Sales jobs'.
+- **Acceptance criteria:** (1) On 200 labelled sales postings, base and total are never swapped, and at least 95% of the stated figures are read (2) Commission-only is set only from words that say so, with at least 98% precision on the labelled set; an unclear one is 'not stated' (3) Every shown figure opens the sentence it came from (4) A job below a set minimum, commission-only when hidden or under a minimum base, or with a stated total under the minimum base is not queued or sent automatically (policy tests) (5) A page filter changes automatic applying only after the press that says so, and an existing total floor keeps its value after the move (migration test) (6) Postings that are not for sales give exactly the pay they give today (golden set) (7) Works on web and phone, with parity rows
+- **Tests:** Labelled set and golden set | Lane policy tests | Browser journey: hide commission-only
+- **Files likely affected:** `packages/core/src/jobs/*`, `packages/core/src/policy/*`, `packages/db/src/job-search.ts`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `packages/contracts/src/routes/*`, `apps/web/src/app/(app)/jobs/**`, `apps/web/src/app/(app)/profiles/**`, `apps/mobile/src/jobs/*`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** Rules over text we already read; review because a wrong figure steers automatic applying.
+
+### T-748 — Three people worth a note this week
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** LOW · **Lane:** C (Coach & agents)
+- **Depends on:** T-604, T-998
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/agents/outreach`
+- **Delivers:** Closes F-178 with T-751. cole approved this on 2026-12-30 with the LinkedIn answer: we suggest and write, the person sends. Once a week, up to three people the person does not know yet, each with the reason (a job on their list, a shared topic, an open event) and where we found them. They come only from sources the outreach agent (T-604) already may use, company pages and public GitHub organisations, and from events in our own app; never from LinkedIn, and we never look for private addresses. A short first note built from the person's facts can be edited and copied; the person sends it where they like and presses 'I sent it'. We never contact these people. 'Not this person' is final, opt-outs hold, nobody at the current employer (T-998) is suggested, nobody at all while that employer is unknown, and fewer than three good ones means fewer than three. Uses the run, caps and suppression list that exist. Screens: page 12 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), 'Three people this week'.
+- **Acceptance criteria:** (1) No LinkedIn, Indeed or Glassdoor host is fetched, and no message leaves the product (egress test) (2) Every suggestion shows its source and reason, and one without both is not shown (3) A person who opted out, was refused, was suggested before or works at the current employer never appears, and with no answer about the employer nobody does (4) The note uses only confirmed facts and passes the provenance check (5) Works on web and phone, with a parity row
+- **Tests:** Egress and suppression tests | Golden notes | Browser journey
+- **Files likely affected:** `packages/agents/src/outreach/*`, `apps/workers/src/agents/*`, `apps/api/src/outreach/*`, `apps/web/src/app/(app)/agents/**`, `apps/mobile/src/agents/*`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** A weekly view over the outreach agent that exists.
+- **Unblocks:** T-751
+
+### T-749 — Send a person's own message from their Gmail under one approval
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** S (Security)
+- **Depends on:** T-604, T-998, T-740
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/agents`
+- **Delivers:** Closes F-179 with T-750. ADR-0039 (cole, 2026-12-30): emails to people the person knows may go out without a press for each. This item builds the sending side in `packages/agents`, which refuses the `gmail_send` channel today. One versioned approval with an end date (three months to start) covers fixed words, a list of people the person typed in, when each is written to, and a weekly limit. Turning it on and any change to it needs a step-up, sends the person an email with a way to stop everything, and holds sending for 24 hours; stopping never needs a step-up. The words are the person's own with only first name, company, job and link filled in; no model text, and links go only to the job. Every message can be stopped for ten minutes, names the sender and ends with a line on how to get no more, without our product's name. Kept from T-607: one message per person in 30 days, also when the first was about the same application, the opt-out list `contact_suppressions`, the kill switch, an audit event for each send. An answer in the thread of our own message ends everything for that person, and an unclear answer counts as a stop; this is disclosed. Sending pauses by itself after returned emails or stop requests. Only for people who connected the inbox, because without reading we cannot see an answer; everybody else sends each message themselves, as today. Google must accept the changed scope text, disclosure, privacy policy and demo video before the first real send, since our CASA text says that nothing is sent, and a lawyer confirms the wording; until both, the channel stays off for everyone, cole's own account included. If Google refuses, messages stay drafts. Opus writes docs/design/T-749.md and re-reviews AB-02, AB-14 and TM-AGT-01; Sonnet builds.
+- **Acceptance criteria:** (1) No message goes out without a current approval that covers its exact words, person, address, trigger and limit; a changed or expired one refuses (test for each) (2) A session without step-up can neither turn it on nor change it, but can always stop it, and nothing is sent in the 24 hours after a change (clock test) (3) A message carries only the approved words with the four filled values, and a value or link from a posting cannot add text, a second address or a header (injection set) (4) An address not typed by the person, on the opt-out list, at the current employer (T-998) or written to within 30 days is refused (5) An answer, a stop request or a returned email ends sending to that person before the next message, and an unreadable mailbox pauses everything (6) A crash or retry never sends twice, and an unclear result is not repeated (7) The kill switch stops messages in their ten minutes, tests and staging never send, and no address, name or text is in a log, event or model call (8) The channel cannot be turned on for anyone, cole included, while the record of Google's acceptance or the lawyer's is missing (boot test)
+- **Tests:** Fake Gmail contract and crash tests | Step-up and hold tests on a simulated clock | Injection set for the filled values | RLS and authorization matrix rows
+- **Files likely affected:** `docs/design/T-749.md`, `docs/adr/*`, `docs/security/register/*`, `docs/security/casa/*`, `packages/agents/src/*`, `apps/workers/src/agents/*`, `apps/api/src/agents/*`, `packages/db/src/schema/*`, `packages/db/migrations/*`
+- **Why this model:** Email in a person's name without a press each time; Opus designs, Sonnet builds.
+- **Unblocks:** T-750
+
+### T-750 — Tell people you know before or after you apply
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-749
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/agents`
+- **Delivers:** Closes F-179 with T-749. The setup and the daily view for automatic messages. Setup is three screens: people (typed or pasted, how you know them, and before I apply, after I applied, both or never; with both, the one after applying is left out when that person got one in the last 30 days), words with a preview for each person, limits with the separate yes for sending. Before applying: the message goes out and the application waits for up to three days in the hold of T-740, then is sent or asks, as the person chose; when the 30 days or a limit blocks the message, the application goes out as usual and Today says so. After applying: only once the application is confirmed, never on our own click. For future jobs: 'tell me when something opens', once per person ever, only when nothing at that company fits today. After an answer the application waits for the person, also when they chose 'apply for me', and one email goes out before the posting closes that names nobody. Somebody met once or twice starts as never. One person per company and job. Nobody at the current employer is written to, even if applying there is allowed. The contacts and page 10 words that promise we never send change only for people who turned this on. Someone who refuses reading Gmail gets each message on Today to send by hand. Screens: page 12 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), notes in design/p12-reach.
+- **Acceptance criteria:** (1) From setup to a sent message before applying, an answer, and the person's own choice in one browser test with a fake mailbox, by keyboard too (2) The message after applying goes out only for a confirmed application, and never for one with an unclear result (3) An application is never lost to a message: stopped, blocked, returned, disconnected and answered each lead to a state that the person can act on (one test each) (4) A held application is never sent while an answer waits for the person (5) A placeholder that cannot be filled stops setup, and pasted lines that cannot be read stay visible (6) The words 'I never send' do not appear for someone who turned it on, and do for everyone else (7) Web and phone, with parity rows, and axe passes at 320 pixels wide
+- **Tests:** Browser journeys for before, after and future jobs | State tests for each way a message can end | axe
+- **Files likely affected:** `apps/web/src/app/(app)/agents/**`, `apps/web/src/app/(app)/page.tsx`, `packages/core/src/queue/*`, `apps/api/src/agents/*`, `packages/app-client/src/**`, `apps/mobile/src/agents/*`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** Drawn screens over T-749 and the hold of T-740; Opus reviews when an application waits or goes.
+- **Unblocks:** T-751
+
+### T-751 — Write to recruiters and employees we found, switched off until cleared
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** LOW · **Lane:** S (Security)
+- **Depends on:** T-750, T-748
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `packages/agents/outreach`
+- **Delivers:** Closes F-178 with T-748. cole chose 'Yes, and to strangers too' on 2026-12-30; the card said that a lawyer must clear it first. Extends T-749 to people the person does not know, behind its own approval, its own global switch and ADR-0039. Security's limits: US only; the address is published by the company on its own site and domain for that named person, never guessed, bought or taken from a page whose robots.txt or notice excludes such use; one message per found person in 30 days across all our users, for any job, counted on the keyed hash and never shown to another user; a weekly cap per company and at most two a week per user; no follow-up. The person reads the first five, exact words and recipient, before any goes by itself; changed words start the five again; fixed words only, no model text. Any opt-out blocks that person for all users, and an opt-out, a returned email or a Google send error stops this part for the user; the design says if and how it can start again, and until then the screen offers no way back. Each note can be stopped for a day. Building ends with the switch off. It may go on only when all of this is recorded: a lawyer's written answer (is it commercial mail, address harvesting, whose postal address goes in, our liability, proof of US only, notice to the people whose data we hold); Google's written acceptance of exactly this use, described as mail to people who did not ask; cole's yes to the risk that Google restricts our Gmail access and with it the inbox feature for every user; 30 days of T-749 with returned emails and opt-outs under a limit cole sets; AB-02 and AB-14 rated again. Then cole turns it on, for a small group first. Until then T-748 holds: the person sends. Opus writes docs/design/T-751.md; Sonnet builds. Screens: page 12 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ).
+- **Acceptance criteria:** (1) With the switch off, unreadable, or any of the records missing, no message to a found person can be sent by any path (test on each path) (2) Fifty users who find the same recruiter send that person one message in 30 days together, also when they race, and no user can tell that another wrote (3) An address that is guessed, bought, on another domain or from an excluded page is refused with its reason (4) The first five go only after the person approved each exact text and recipient, and any change of words starts the five again (5) An opt-out blocks the person for all users at once, and a returned email or a send error stops this part for the user (6) Turning this part off leaves messages to people the person knows running, and the general kill switch stops both
+- **Tests:** Fail-closed tests for the switch and the records | Race test on the cap across users | Source rules on recorded pages | Browser journey for the first five
+- **Files likely affected:** `docs/design/T-751.md`, `docs/security/register/*`, `packages/agents/src/outreach/*`, `packages/agents/src/*`, `apps/workers/src/agents/*`, `apps/api/src/agents/*`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `apps/web/src/app/(app)/agents/**`, `apps/mobile/src/agents/*`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** Mail to people who did not ask, with a legal and a platform risk for every user; Opus designs, Sonnet builds.
+
 ### T-994 — Publish and take down portfolio pages safely
 
 - **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** S (Security)
@@ -2446,7 +2548,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Browser journeys for two personas | Provenance test | axe
 - **Files likely affected:** `apps/web/src/app/(app)/portfolio/**`, `apps/api/src/**`, `packages/app-client/src/**`, `apps/mobile/src/**`, `docs/plan/mobile/tools/parity.py`
 - **Why this model:** Fixed design over finished APIs.
-- **Unblocks:** T-997
+- **Unblocks:** T-746, T-997
 
 ### T-996 — Portfolio pages that look good, with pictures of the work
 
@@ -2686,7 +2788,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Contract and view tests | Browser test with axe | Parity rows
 - **Files likely affected:** `packages/contracts/src/routes/queue.ts`, `packages/app-client/src/jobs/*`, `apps/web/src/app/(app)/jobs/**`, `apps/api/src/queue/*`, `packages/db/migrations/*`
 - **Why this model:** The most used screen; small API and data changes.
-- **Unblocks:** T-853, T-855
+- **Unblocks:** T-753, T-853, T-855
 
 ### T-853 — Onboarding that shows jobs in five minutes
 
@@ -2712,7 +2814,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Labelled classifier eval | Browser journey for a student | Register check
 - **Files likely affected:** `packages/core/src/jobs/*`, `apps/web/src/app/(app)/onboarding/**`, `apps/web/src/app/(app)/profiles/**`, `packages/db/migrations/*`
 - **Why this model:** Known patterns across several screens; Opus reviews the data-sensitivity line.
-- **Unblocks:** T-859
+- **Unblocks:** T-752, T-859
 
 ### T-855 — Honest signals for people who need sponsorship
 
@@ -2737,6 +2839,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Fixture personas | Cap tests | Browser tests
 - **Files likely affected:** `packages/core/src/scoring/*`, `apps/web/src/app/(app)/profiles/**`, `apps/web/src/app/(app)/page.tsx`
 - **Why this model:** Uses existing scoring with new explanations.
+- **Unblocks:** T-752
 
 ### T-857 — A front door for each kind of visitor
 
