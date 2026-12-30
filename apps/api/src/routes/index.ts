@@ -4,6 +4,7 @@ import { registerAiConsentRoutes } from '../ai-consent/routes';
 import { registerCompanyPagesRoutes } from '../company-pages/routes';
 import { registerSendApprovalRoutes } from '../send-approval/routes';
 import { registerCatalogRoutes } from '../catalog/routes';
+import { registerJobSearchRoutes } from '../job-search/routes';
 import { registerFileRoutes } from '../files/routes';
 import { registerHealthRoutes } from './health';
 import { registerJwksRoute } from './jwks';
@@ -52,6 +53,7 @@ export function registerRoutes(app: FastifyInstance): void {
   registerOnboardingRoutes(app);
   registerPreferenceRoutes(app);
   registerCatalogRoutes(app);
+  registerJobSearchRoutes(app);
   registerInboxRoutes(app);
   registerAnswerRoutes(app);
   registerExperienceRoutes(app);

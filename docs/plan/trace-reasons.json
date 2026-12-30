@@ -133,11 +133,6 @@
     "reason": "T-961 builds in four parts after its design; part 4 (counts and the benchmark) names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
-  "T-961 AC 4": {
-    "kind": "later-part",
-    "reason": "T-961 builds in four parts after its design; part 3 (query and API, stable paging) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-961 AC 5": {
     "kind": "later-part",
     "reason": "T-961 builds in four parts after its design; part 4 (the escaping table across the consumers) names this criterion in a test title and removes this entry",
