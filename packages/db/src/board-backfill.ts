@@ -1,6 +1,6 @@
 /**
  * T-894 D8: corrects the rows that `upsertBoards` wrote before the change. Safe to run again.
- * Each unconfirmed user board gets a company of its own named from the board (`nameOf`), its jobs
+ * Each unconfirmed user board sits alone on a company named from the board (`nameOf`), its jobs
  * follow, and `user_boards` rows are made from `companies.added_by_user_id` and from the decided
  * requests that still exist (`boardOfUrl` says which board an address gives). Run in scope
  * `discovery`. It does not use the network.
@@ -20,19 +20,52 @@ interface UserBoardRow extends Record<string, unknown> {
   readonly company_id: string | null;
   readonly name: string | null;
   readonly added_by_user_id: string | null;
+  readonly n_boards: number;
 }
 
 async function unconfirmedUserBoards(tx: Tx): Promise<UserBoardRow[]> {
   const r = await tx.execute<UserBoardRow>(sql`
-    SELECT b.id, b.ats, b.slug, b.company_id, c.name, c.added_by_user_id
+    SELECT b.id, b.ats, b.slug, b.company_id, c.name, c.added_by_user_id,
+           (SELECT count(*)::int FROM company_boards x WHERE x.company_id = b.company_id) AS n_boards
     FROM company_boards b LEFT JOIN companies c ON c.id = b.company_id
     WHERE b.discovered_via = 'user' AND b.confirmed_via IS NULL
     ORDER BY b.created_at, b.id`);
   return r.rows;
 }
 
-async function giveOwnCompany(tx: Tx, b: UserBoardRow, names: BackfillNames): Promise<void> {
+/** A board that already sits alone on a company of its own, named by the board. */
+function isCorrect(b: UserBoardRow, names: BackfillNames): boolean {
+  return (
+    b.company_id !== null &&
+    b.added_by_user_id === null &&
+    b.n_boards === 1 &&
+    b.name === names.nameOf(b).name
+  );
+}
+
+async function addAdder(tx: Tx, b: UserBoardRow): Promise<void> {
+  if (b.added_by_user_id === null) return;
+  await tx.execute(sql`
+    INSERT INTO user_boards (user_id, board_id) VALUES (${b.added_by_user_id}, ${b.id})
+    ON CONFLICT DO NOTHING`);
+}
+
+/**
+ * A company a user created that holds only this board is kept and renamed: answers saved for it and
+ * exclusion lists (arrays with no foreign key) point at its id, and a delete would cascade into the
+ * answers and silently break the exclusions. Any other board gets a company of its own.
+ */
+async function correct(tx: Tx, b: UserBoardRow, names: BackfillNames): Promise<string | null> {
   const { name, normalized } = names.nameOf(b);
+  if (b.company_id !== null && b.added_by_user_id !== null && b.n_boards === 1) {
+    await tx.execute(sql`
+      UPDATE companies SET name = ${name}, normalized_name = ${normalized}, added_by_user_id = NULL
+      WHERE id = ${b.company_id}`);
+    await tx.execute(sql`
+      UPDATE jobs SET dedupe_fingerprint = NULL, content_changed_at = now() WHERE board_id = ${b.id}`);
+    await addAdder(tx, b);
+    return null;
+  }
   const c = await tx.execute<{ id: string }>(sql`
     INSERT INTO companies (name, normalized_name) VALUES (${name}, ${normalized}) RETURNING id`);
   const id = c.rows[0]?.id ?? null;
@@ -40,33 +73,24 @@ async function giveOwnCompany(tx: Tx, b: UserBoardRow, names: BackfillNames): Pr
   await tx.execute(sql`
     UPDATE jobs SET company_id = ${id}, dedupe_fingerprint = NULL, content_changed_at = now()
     WHERE board_id = ${b.id}`);
-  if (b.added_by_user_id !== null)
-    await tx.execute(sql`
-      INSERT INTO user_boards (user_id, board_id) VALUES (${b.added_by_user_id}, ${b.id})
-      ON CONFLICT DO NOTHING`);
+  await addAdder(tx, b);
+  return b.added_by_user_id !== null ? b.company_id : null;
 }
 
-/** An old company that a user created: deleted when nothing refers to it, else named by its oldest board. */
-async function retireOldCompany(tx: Tx, companyId: string, names: BackfillNames): Promise<void> {
+/** A user-created company that other boards still use: it is named by its oldest board, no longer by the typed name. */
+async function renameShared(tx: Tx, companyId: string, names: BackfillNames): Promise<void> {
   const left = await tx.execute<{ ats: string; slug: string }>(sql`
     SELECT ats, slug FROM company_boards WHERE company_id = ${companyId}
     ORDER BY created_at, id LIMIT 1`);
   const oldest = left.rows[0];
-  if (oldest !== undefined) {
-    const { name, normalized } = names.nameOf(oldest);
-    await tx.execute(sql`
-      UPDATE companies SET name = ${name}, normalized_name = ${normalized}, added_by_user_id = NULL
-      WHERE id = ${companyId}`);
+  if (oldest === undefined) {
+    await tx.execute(sql`UPDATE companies SET added_by_user_id = NULL WHERE id = ${companyId}`);
     return;
   }
-  await tx.execute(sql`SAVEPOINT backfill_old_company`);
-  try {
-    await tx.execute(sql`DELETE FROM companies WHERE id = ${companyId}`);
-    await tx.execute(sql`RELEASE SAVEPOINT backfill_old_company`);
-  } catch {
-    await tx.execute(sql`ROLLBACK TO SAVEPOINT backfill_old_company`);
-    await tx.execute(sql`UPDATE companies SET added_by_user_id = NULL WHERE id = ${companyId}`);
-  }
+  const { name, normalized } = names.nameOf(oldest);
+  await tx.execute(sql`
+    UPDATE companies SET name = ${name}, normalized_name = ${normalized}, added_by_user_id = NULL
+    WHERE id = ${companyId}`);
 }
 
 async function addRequestedBoards(tx: Tx, names: BackfillNames): Promise<void> {
@@ -87,20 +111,16 @@ export async function backfillUserBoards(
   tx: Tx,
   names: BackfillNames,
 ): Promise<{ fixed: number; remaining: number }> {
-  const old = new Set<string>();
+  const shared = new Set<string>();
   let fixed = 0;
   for (const b of await unconfirmedUserBoards(tx)) {
-    const expected = names.nameOf(b).name;
-    if (b.company_id !== null && b.added_by_user_id === null && b.name === expected) continue;
-    await giveOwnCompany(tx, b, names);
-    if (b.company_id !== null && b.added_by_user_id !== null) old.add(b.company_id);
+    if (isCorrect(b, names)) continue;
+    const old = await correct(tx, b, names);
+    if (old !== null) shared.add(old);
     fixed += 1;
   }
   await addRequestedBoards(tx, names);
-  for (const id of old) await retireOldCompany(tx, id, names);
-  const left = await unconfirmedUserBoards(tx);
-  const remaining = left.filter(
-    (b) => b.company_id === null || b.added_by_user_id !== null || b.name !== names.nameOf(b).name,
-  ).length;
+  for (const id of shared) await renameShared(tx, id, names);
+  const remaining = (await unconfirmedUserBoards(tx)).filter((b) => !isCorrect(b, names)).length;
   return { fixed, remaining };
 }

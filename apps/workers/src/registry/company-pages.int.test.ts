@@ -42,7 +42,7 @@ function respond(req: TransportRequest): { status: number; type: string; body: s
       : { status: 404, type: 'text/plain', body: '' };
   }
   if (hostname === 'boards-api.greenhouse.io') {
-    const jobs = /\/(busy|linked|twice)-co\//u.test(pathname) ? [JOB] : [];
+    const jobs = /\/(busy|linked|twice|marker)-co\//u.test(pathname) ? [JOB] : [];
     return { status: 200, type: 'application/json', body: JSON.stringify({ jobs }) };
   }
   // A company's own page that links its board, and one that only carries JobPosting markup.
@@ -152,6 +152,31 @@ describe.skipIf(DATABASE_URL === undefined)('company pages checked by a worker (
     const id = await ask('Markup Only', 'https://markup.example/careers');
     await runCompanyPages(data, discoveryConnectors(), runtime());
     expect(await outcome(id)).toEqual({ state: 'rejected', reason: 'unsupported' });
+  });
+
+  it('T-894 AC 1: the name a user types reaches no table but their own request row', async () => {
+    const marker = 'zzmarker-typed-name-4711';
+    const id = await ask(`Stripe ${marker}`, 'https://boards.greenhouse.io/marker-co');
+    await runCompanyPages(data, discoveryConnectors(), runtime());
+    expect(await outcome(id)).toEqual({ state: 'added', reason: null });
+    const cols = await tdb.pool.query<{ t: string; c: string }>(
+      `SELECT table_name AS t, column_name AS c FROM information_schema.columns
+       WHERE table_schema = 'public' AND data_type IN ('text', 'character varying', 'jsonb', 'ARRAY')
+         AND table_name IN (SELECT table_name FROM information_schema.tables WHERE table_type = 'BASE TABLE')`,
+    );
+    const holding: string[] = [];
+    for (const { t, c } of cols.rows) {
+      const r = await tdb.pool.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM "${t}" WHERE "${c}"::text ILIKE $1`,
+        [`%${marker}%`],
+      );
+      if (r.rows[0]?.n !== '0') holding.push(`${t}.${c}`);
+    }
+    expect(holding).toEqual(['company_page_requests.company']);
+    const name = await tdb.pool.query<{ name: string }>(
+      "SELECT c.name FROM company_boards b JOIN companies c ON c.id = b.company_id WHERE b.slug = 'marker-co'",
+    );
+    expect(name.rows).toEqual([{ name: 'marker-co' }]);
   });
 
   it('writes each outcome once: a second run finds nothing pending', async () => {

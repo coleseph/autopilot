@@ -55,48 +55,61 @@ async function knownBoards(tx: Tx, inputs: readonly BoardUpsert[]): Promise<Know
   return r.rows;
 }
 
+/** Existing companies by domain. A name alone never matches (T-894 D2). */
+async function companiesByDomain(tx: Tx, domains: readonly string[]): Promise<Map<string, string>> {
+  if (domains.length === 0) return new Map();
+  const found = await tx.execute<{ id: string; domain: string }>(sql`
+    SELECT DISTINCT ON (lower(domain)) id, lower(domain) AS domain FROM companies
+    WHERE lower(domain) IN (SELECT jsonb_array_elements_text(${JSON.stringify(domains)}::jsonb))
+    ORDER BY lower(domain), created_at`);
+  return new Map(found.rows.map((r) => [r.domain, r.id]));
+}
+
+const boardKey = (i: { ats: string; slug: string }): string => `${i.ats}/${i.slug}`;
+
 /**
- * The company an import attaches a board to (T-894 D2): an existing one only when both have the same
- * domain, otherwise a new one. A name on its own never attaches anything. Boards of one batch that
- * share a name and a domain share the company.
+ * The company each new board of an import gets (T-894 D2): the existing one with the same domain,
+ * else a new one. Boards of one batch share a company only through the same domain; a board with no
+ * domain gets a company of its own, whatever its name.
  */
 async function importCompanies(
   tx: Tx,
-  inputs: readonly BoardUpsert[],
+  fresh: readonly BoardUpsert[],
 ): Promise<Map<string, string>> {
-  const key = (i: BoardUpsert): string => `${i.normalizedName}|${SAME_DOMAIN(i.domain) ?? ''}`;
+  const domains = [...new Set(fresh.flatMap((i) => SAME_DOMAIN(i.domain) ?? []))];
+  const byDomain = await companiesByDomain(tx, domains);
   const ids = new Map<string, string>();
-  const withDomain = inputs.filter((i) => SAME_DOMAIN(i.domain) !== null);
-  if (withDomain.length > 0) {
-    const found = await tx.execute<{ id: string; normalized_name: string; domain: string }>(sql`
-      SELECT DISTINCT ON (c.normalized_name, lower(c.domain)) c.id, c.normalized_name, lower(c.domain) AS domain
-      FROM companies c
-      JOIN jsonb_to_recordset(${JSON.stringify(
-        withDomain.map((i) => ({ n: i.normalizedName, d: SAME_DOMAIN(i.domain) })),
-      )}::jsonb) AS t(n text, d text) ON c.normalized_name = t.n AND lower(c.domain) = t.d
-      ORDER BY c.normalized_name, lower(c.domain), c.created_at`);
-    for (const r of found.rows) ids.set(`${r.normalized_name}|${r.domain}`, r.id);
-  }
-  for (const i of inputs) {
-    if (ids.has(key(i))) continue;
+  for (const i of fresh) {
+    const domain = SAME_DOMAIN(i.domain);
+    const shared = domain === null ? undefined : byDomain.get(domain);
+    if (shared !== undefined) {
+      ids.set(boardKey(i), shared);
+      continue;
+    }
     const r = await tx.execute<{ id: string }>(sql`
       INSERT INTO companies (name, normalized_name, domain)
-      VALUES (${i.company}, ${i.normalizedName}, ${SAME_DOMAIN(i.domain)}) RETURNING id`);
+      VALUES (${i.company}, ${i.normalizedName}, ${domain}) RETURNING id`);
     const id = r.rows[0]?.id;
-    if (id !== undefined) ids.set(key(i), id);
+    if (id === undefined) continue;
+    ids.set(boardKey(i), id);
+    if (domain !== null) byDomain.set(domain, id);
   }
   return ids;
 }
 
-/** The import lists a board that a user added first: it takes the company of the import (D2). */
+/**
+ * The import lists a board that a user added first: it joins the company with the import's domain
+ * if there is one, and otherwise keeps its own company, which takes the import's name and domain
+ * (D2). No company is made for it.
+ */
 async function confirmByImport(
   tx: Tx,
   board: KnownBoard,
   input: BoardUpsert,
-  companyId: string | undefined,
+  byDomain: ReadonlyMap<string, string>,
 ): Promise<void> {
   const domain = SAME_DOMAIN(input.domain);
-  const attach = domain !== null ? companyId : undefined;
+  const attach = domain === null ? undefined : byDomain.get(domain);
   const own = board.company_id;
   if (attach === undefined && own !== null) {
     await tx.execute(sql`
@@ -108,9 +121,9 @@ async function confirmByImport(
 
 /**
  * Inserts missing boards (and their companies, T-894 D2). Existing (ats, slug) pairs are left
- * untouched, except that an import confirms a board nobody had confirmed yet and has not been
- * withdrawn by staff. Boards written here are confirmed (`import`); a user's board goes through
- * `addUserBoardRow`.
+ * untouched, except that a directory import confirms a board nobody had confirmed yet and that
+ * staff have not withdrawn. Only a directory import writes `confirmed_via`; a board found any other
+ * way is not confirmed. A user's board goes through `addUserBoardRow`.
  */
 export async function upsertBoards(
   tx: Tx,
@@ -118,33 +131,31 @@ export async function upsertBoards(
 ): Promise<{ created: number; existing: number }> {
   if (inputs.length === 0) return { created: 0, existing: 0 };
   const known = await knownBoards(tx, inputs);
-  const have = new Set(known.map((r) => `${r.ats}/${r.slug}`));
-  const fresh = inputs.filter((i, n) => {
-    const key = `${i.ats}/${i.slug}`;
-    return !have.has(key) && inputs.findIndex((o) => `${o.ats}/${o.slug}` === key) === n;
-  });
+  const have = new Set(known.map(boardKey));
+  const fresh = inputs.filter(
+    (i, n) => !have.has(boardKey(i)) && inputs.findIndex((o) => boardKey(o) === boardKey(i)) === n,
+  );
   const unconfirmed = known.filter(
     (b) => b.confirmed_via === null && b.confirm_blocked_at === null,
   );
-  const toCompany = [
-    ...fresh,
-    ...inputs.filter((i) => unconfirmed.some((b) => b.ats === i.ats && b.slug === i.slug)),
-  ];
-  if (toCompany.length === 0) return { created: 0, existing: inputs.length };
-  const companyIds = await importCompanies(tx, toCompany);
-  const idOf = (i: BoardUpsert): string | undefined =>
-    companyIds.get(`${i.normalizedName}|${SAME_DOMAIN(i.domain) ?? ''}`);
-  for (const b of unconfirmed) {
-    const input = inputs.find((i) => i.ats === b.ats && i.slug === b.slug);
-    if (input) await confirmByImport(tx, b, input, idOf(input));
-  }
+  const ids = await importCompanies(tx, fresh);
+  const lookups = unconfirmed.flatMap((b) => {
+    const input = inputs.find((i) => boardKey(i) === boardKey(b));
+    return input !== undefined && input.discoveredVia === 'directory' ? [{ b, input }] : [];
+  });
+  const byDomain = await companiesByDomain(
+    tx,
+    lookups.flatMap((l) => SAME_DOMAIN(l.input.domain) ?? []),
+  );
+  for (const { b, input } of lookups) await confirmByImport(tx, b, input, byDomain);
   if (fresh.length === 0) return { created: 0, existing: inputs.length };
   const inserted = await tx.execute(sql`
     INSERT INTO company_boards (company_id, ats, slug, url, health, discovered_via, confirmed_via)
-    SELECT t.company_id, t.ats, t.slug, t.url, 'unknown', t.via, 'import'
+    SELECT t.company_id, t.ats, t.slug, t.url, 'unknown', t.via,
+           CASE WHEN t.via = 'directory' THEN 'import' END
     FROM jsonb_to_recordset(${JSON.stringify(
       fresh.map((r) => ({
-        company_id: idOf(r) ?? null,
+        company_id: ids.get(boardKey(r)) ?? null,
         ats: r.ats,
         slug: r.slug,
         url: r.url ?? null,
@@ -162,7 +173,7 @@ export type BoardConfirmation = 'import' | 'domain_link' | 'staff';
 
 /**
  * T-894 D7 (steps 1 and 2): a board becomes its company's own. Locks the board, sets its company and
- * `confirmed_via`, and moves its jobs to that company with the dedupe fingerprint cleared, so the
+ * `confirmed_via`, and moves its jobs to that company and always clears their dedupe fingerprint (the key holds the company's name, which an import may just have changed), so the
  * next dedupe pass groups them under the right key. Refuses `import` and `domain_link` while staff
  * have withdrawn the board (`confirm_blocked_at`); this is the one place that is checked.
  */
@@ -182,7 +193,7 @@ export async function setBoardConfirmation(
     UPDATE company_boards SET company_id = ${company}, confirmed_via = ${via} WHERE id = ${boardId}`);
   await tx.execute(sql`
     UPDATE jobs SET company_id = ${company}, dedupe_fingerprint = NULL, content_changed_at = now()
-    WHERE board_id = ${boardId} AND company_id IS DISTINCT FROM ${company}`);
+    WHERE board_id = ${boardId}`);
   return 'confirmed';
 }
 
