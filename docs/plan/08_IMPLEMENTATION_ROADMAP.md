@@ -20,9 +20,9 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
 | W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
 | W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 9 / 13 |
-| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 50 | 13 | 5 | 32 | 7 / 34 / 9 / 0 | 6 / 33 |
-| W12 — Landing page chat: matches before an account | 12 | 3 | 5 | 4 | 1 / 7 / 4 / 0 | 5 / 5 |
-| **Total** | **219** | **54** | **54** | **111** | 26 / 133 / 57 / 3 | 59 / 107 |
+| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 55 | 13 | 7 | 35 | 8 / 33 / 14 / 0 | 6 / 35 |
+| W12 — Landing page chat: matches before an account | 13 | 3 | 5 | 5 | 1 / 8 / 4 / 0 | 5 / 6 |
+| **Total** | **225** | **54** | **56** | **115** | 27 / 133 / 62 / 3 | 59 / 110 |
 
 ## Wave gates
 
@@ -352,7 +352,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Search relevance test set (50 queries)
 - **Files likely affected:** `packages/db/seed/titles/*`, `apps/api/src/catalog/*`
 - **Why this model:** Data import and search; bounded.
-- **Unblocks:** T-207, T-208, T-306
+- **Unblocks:** T-207, T-208, T-306, T-992
 
 ### T-202 — Profiles (personas) with inheritance
 
@@ -917,7 +917,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Stripe test-mode integration tests
 - **Files likely affected:** `apps/api/src/billing/*`
 - **Why this model:** Money and entitlements; Opus design.
-- **Unblocks:** T-510
+- **Unblocks:** T-510, T-993
 
 ### T-509 — Notifications
 
@@ -1053,6 +1053,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Snapshot tests
 - **Files likely affected:** `apps/workers/src/site/*`
 - **Why this model:** Bounded.
+- **Unblocks:** T-994
 
 ### T-606 — Content agent (LinkedIn and blog drafts)
 
@@ -1895,8 +1896,8 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Depends on:** T-961, T-894
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/jobs`
-- **Delivers:** A Jobs section: search box, filters kept in the URL, results with pay, location, age, where it was posted and whether it can be sent automatically, and a job page with the details, the company's other roles, the user's fit with reasons, and Apply, Save, Hide and Report. Apply enters the same pipeline as the queue. It works before a user has finished their profile, with a prompt for what applying still needs.
-- **Acceptance criteria:** (1) A new user can search and open a job before finishing onboarding (2) A shared URL restores the same search (3) Apply on a job already applied to, or on its duplicate, says so and does not apply again (4) Works at 390px and passes axe; parity rows added (5) A job of an unconfirmed user-added board shows only to the people who added it, never under a name a user typed (T-894)
+- **Delivers:** A Jobs section: search box, filters kept in the URL, results with pay, location, age, where it was posted and whether it can be sent automatically, and a job page with the details, the company's other roles, the user's fit with reasons, and Apply, Save, Hide and Report. Apply enters the same pipeline as the queue. It works before a user has finished their profile, with a prompt for what applying still needs. cole approved on 2026-12-30: the tabs are For you, All jobs, Saved and Hidden, in place of Auto, One-tap and Manual, and each job says in one sentence how it gets sent ('I can send this one for you' only when that is true today for this person and hiring system). Design: mock-up piece 3 (project folder design/p3-job-board).
+- **Acceptance criteria:** (1) A new user can search and open a job before finishing onboarding (2) A shared URL restores the same search (3) The four tabs replace the lane tabs on web and phone, old lane addresses open For you, and the sentence on each job matches the lane decision for every lane, approval setting and open or closed route (table test) (4) A hidden job can be brought back (5) Apply on a job already applied to, or on its duplicate, says so and does not apply again (6) Works at 390px and passes axe; parity rows added (7) A job of an unconfirmed user-added board shows only to the people who added it, never under a name a user typed (T-894)
 - **Tests:** Browser tests | Component tests
 - **Files likely affected:** `apps/web/src/**`, `packages/app-client/**`, `docs/plan/mobile/tools/parity.py`
 - **Why this model:** Screens against a finished API.
@@ -2320,6 +2321,69 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Callback tests for each code state and for existing users | Two-connection race on one code and on the two-code limit | RLS and authorization matrix rows for the new table and routes | Config and infra tests for the setting
 - **Files likely affected:** `apps/api/src/auth/*`, `apps/api/src/routes/auth.ts`, `apps/api/src/config.ts`, `apps/admin/src/**`, `apps/web/src/app/**`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `infra/src/constructs/service-env.ts`, `.github/workflows/deploy.yml`, `docs/plan/mobile/tools/parity.py`
 - **Why this model:** The design is settled in T-510 section 8; Opus reviews because it guards account creation.
+- **Unblocks:** T-993
+
+### T-992 — Find civilian job titles from a military job
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** S · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
+- **Depends on:** T-201
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/profiles`
+- **Delivers:** Closes F-163. Someone leaving the military knows their service job, not the civilian title to search for. Next to title search, a small separate box: type a service job or its code, see matching civilian titles from our catalogue, pick the ones that fit. The data is the military crosswalk published by the O*NET Resource Center (Department of Labor); check and record that file's own licence first, and show its attribution like T-201 does. Security's rules (2026-12-30), because a service job reveals veteran status, which is S3: the map is a static file that loads for everyone who opens title search, whether or not they open this box, because a request made only by people who use it would itself be a logged veteran signal; it is searched in the browser, so the text never leaves the device; no trace attribute, log, cache or analytics event holds it; only the picked civilian titles are saved, exactly like titles picked elsewhere, with no mark of where they came from; it is never in a chat box; it never prefills or suggests the veteran self-ID answer and changes no score. Phone: the same box in the phone's title search, reading a bundled copy. Screens: page 9 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ).
+- **Acceptance criteria:** (1) '11B' and 'infantryman' both return catalogue titles, and an unknown code says so and offers normal search (2) Opening the box, typing and picking send no request that a person who never opened it would not also send, apart from saving the picked titles, and none holds the typed text, the code or a source marker (browser test compares all requests) (3) A saved title picked here is byte for byte the same as one picked in normal search (4) The map file loads for everyone who opens title search, after the page is usable, and stays inside the page budget (5) Attribution and licence are shown and recorded
+- **Tests:** Import test on the crosswalk file | Browser test that inspects requests | Budget check
+- **Files likely affected:** `packages/db/src/seed/titles/*`, `apps/web/src/app/(app)/profiles/**`, `apps/mobile/src/**`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** A lookup over public data; Opus reviews the privacy rules.
+
+### T-993 — Employers buy seats for people they lay off
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** LOW · **Lane:** P (Platform)
+- **Depends on:** T-508, T-991
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/api/billing`
+- **Delivers:** Closes F-164. cole approved this on 2026-12-30 for after the beta. An employer buys a pack of seats with a card, with no sales call, and gets one code per seat to hand out; it never gives us a name. A person enters the code in their own account and has the full paid plan for three months, which ends by itself. Today a paid plan can come only from the person's own Stripe subscription (packages/core/src/billing/entitlements.ts), so a grant from a code is a second, separate source of the same plan. Before entering a code the person reads exactly what the employer can see: how many seats of the pack are used, and nothing else. The goal is that the number never tells the employer that a certain person used a code, also when codes are handed out one at a time: no number until at least five seats are used (whatever the pack size), then an update at most once a day, and never a number that says every seat is used, because that names everyone. The design may choose stricter figures; the mock-up (page 8 of https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ) uses steps of five, once a week. Steps alone do not close it: an employer that has handed out only five codes and reads 'at least 5' knows that all five were used. If the design finds no rule that holds in that case, the employer sees no number at all. The design must also decide how an employer that tries a code it handed out learns nothing about whether it was used. The employer cannot cancel a seat in use. Codes reuse the keyed-hash, single-use pattern of T-991. The price is a config value that cole sets before this opens; cole decides prices after the beta, so nothing is sold until then (flag off). Opus designs the grant, the purchase, refunds and the count rule (docs/design/T-993.md); Sonnet builds.
+- **Acceptance criteria:** (1) A seat gives the paid plan for three months and then the free plan, whatever subscription the person also has, and neither shortens the other (2) No employer route, export, email or log returns who used a seat or when (planted-value test); no count shows until five seats are used, it then changes at most once a day, and a test that hands out codes one at a time learns nothing from it, from asking for a refund, or from trying a code again (3) Two people racing on one code give one seat, and a replayed Stripe webhook creates no second pack (4) The purchase uses the hosted Stripe page, and a whole pack can be refunded while its codes are unopened; after that no refund, and no refusal of one, depends on whether seats are used (5) With the flag off, no page sells a seat
+- **Tests:** Stripe test-mode integration tests | Two-connection race | Authorization matrix and leak test | Browser journey for buyer and user
+- **Files likely affected:** `docs/design/T-993.md`, `packages/core/src/billing/*`, `packages/db/migrations/*`, `apps/api/src/billing/*`, `apps/web/src/app/**`
+- **Why this model:** Money, entitlements and a privacy promise; Opus designs, Sonnet builds on T-508 and T-991.
+
+### T-994 — Publish and take down portfolio pages safely
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** S (Security)
+- **Depends on:** T-605
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/site`
+- **Delivers:** Closes F-165 and what audit 1 called T-605b. The T-605 code renders a page, checks its links and has a takedown path, but nothing publishes: no bucket, no `SitePublisher`, no route, nothing writes `portfolio_sites`, and the link blocklist has no feed (`KNOWN_GAPS` in tools/ci/dead-factories.ts). Build it. Pages live on a separate registrable domain that cole buys, never on the app's. Publishing needs an account with a confirmed email; a first page and any page with an outside link the scanner is unsure about wait for a person. T-860 may not exist by then, so this item brings its own small review page in the operator console, with a staff role, an audit event for each decision and an alarm for a page that waits too long; T-860 takes it over later. Two ways to be found: only people with the link (the default, an unguessable address and noindex) or open to search. Taking a page offline works at once and says how many sent applications carry the link. Account deletion and export cover pages and their pictures. A page stays online whatever the person pays. Opus designs the domain, CDN, abuse limits, takedown and the threat model update (docs/design/T-994.md); Sonnet builds.
+- **Acceptance criteria:** (1) A published page and its files are on the separate domain with a CSP that allows no script, and no app cookie is ever sent there (2) A fact not marked public never appears in a published file (planted-value test), and contact details need their own confirmation (3) Unpublish and takedown remove the page from the CDN within 60 seconds, and a taken-down address cannot be published again (4) A first page is not online until a staff member with the role approves it, each decision is audited, and an overdue one raises an alarm (5) An unconfirmed email, a blocked link and the per-account and per-address limits each stop a publish with a plain message (6) Deleting the account removes every page, picture and cached copy, and the hook no longer fails closed (7) The dead-factory gap entry is removed
+- **Tests:** Integration tests with a fake CDN | Planted-value leak test | CDK snapshot and policy tests | Deletion test
+- **Files likely affected:** `docs/design/T-994.md`, `apps/workers/src/site/*`, `apps/api/src/**`, `packages/db/migrations/*`, `infra/src/**`, `apps/admin/src/routes/*`, `docs/runbooks/site-takedown.md`, `tools/ci/dead-factories.ts`
+- **Why this model:** User content on the open web is the main abuse risk of this feature; Opus designs, Sonnet builds.
+- **Unblocks:** T-995, T-996
+
+### T-995 — Build my page: from a person's facts to a page online
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-994
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/portfolio`
+- **Delivers:** Closes F-166. The screens of mock-up piece 7 (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ, notes in the project folder design/p7-portfolio). Start from the facts we hold, a resume, three questions, or LinkedIn text that the person pastes or uploads; nothing is fetched from LinkedIn. Tick what people may see: everything starts private, and phone, email and address sit apart behind their own warning. Choose a design, change the first sentence, see a live preview, pick an address and who can find it, confirm the email, publish. The words come from the person's facts and pass the provenance validator; when someone rewrites a story, a short line made from the old text goes away. Four faults of the mock-up are fixed here, not copied: a link-only page gets a random address (a plain name only with open to search); 'Tick everything' leaves out the current job and asks once whether to show it; changing the address names the sent applications that carry the old one and keeps it leading to the new one; a wrong job title or employer can be corrected, not only the dates. An intro video is only a link to a video hosted elsewhere, optional, never suggested as better, and never read by a model or used in matching. The phone app shows, shares and takes the page offline; building there comes later.
+- **Acceptance criteria:** (1) A person with a resume and one with three answers each get from start to a published page in one browser test, by keyboard too (2) Nothing is public until ticked, and the preview equals the published page (3) Each generated sentence carries fact ids; an edited one is the person's own and drops lines made from the old text (4) A link-only address cannot be guessed from the name; 'Tick everything' leaves the current job private until its own yes; after an address change the old link opens the new page while that is online; a job title and employer can be corrected (one test each) (5) Every state in the mock-up notes has a screen and a test, including address taken, link that does not open, nothing ticked and offline (6) WCAG 2.2 AA with axe on builder and page, at 320 pixels wide too
+- **Tests:** Browser journeys for two personas | Provenance test | axe
+- **Files likely affected:** `apps/web/src/app/(app)/portfolio/**`, `apps/api/src/**`, `packages/app-client/src/**`, `apps/mobile/src/**`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** Fixed design over finished APIs.
+- **Unblocks:** T-997
+
+### T-996 — Portfolio pages that look good, with pictures of the work
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** MEDIUM · **Lane:** U (User-facing UI)
+- **Depends on:** T-994
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/workers/site/themes`
+- **Delivers:** Closes F-167. The three themes today are one column of text in three color sets. Replace them with the three designs of mock-up piece 7: Statement (one sentence and results first), Casebook (work first; without a picture the result fills the space) and Long read (calm text), three colors each. All three must look finished with no pictures at all. Pictures of work: uploaded through the existing scan, re-encoded so that hidden data such as location is gone, sized for phones, with a text description asked for and a yes to 'I made this, and I may show it'. Fixed templates only: no user HTML, CSS or script.
+- **Acceptance criteria:** (1) Each design passes visual tests with pictures, without pictures, with one fact and with twenty roles, at 320 and 1280 pixels (2) A picture's metadata is gone in the published file, and a file that fails the scan or is not a picture is refused (3) A page without scripts loads in under one second on the budget profile and meets WCAG 2.2 AA in every color (4) A picture cannot be published without the ownership yes, and one without a description asks for it
+- **Tests:** Visual snapshots | Metadata and scan tests | axe and budget check
+- **Files likely affected:** `apps/workers/src/site/*`, `packages/files/src/*`, `apps/web/src/app/(app)/portfolio/**`
+- **Why this model:** Templates and picture handling on known patterns; Opus reviews the upload path.
 
 ### T-835 — Design: events for students, schools and employers
 
@@ -2476,12 +2540,12 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 ### T-847 — Every interview is linked, on the calendar and in the right time zone
 
-- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** C (Coach & agents)
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** C (Coach & agents)
 - **Depends on:** —
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `packages/db/interviews`
-- **Delivers:** Closes F-74. An interview found in email is tied to an application only when the matcher is sure; otherwise it stays unlinked and no preparation starts, and there is no way to link it. Let the person pick the application (or name the company) in one step, and start the pack. Store the time zone; show and remind in the person's zone (today a reply deadline ends at midnight UTC, which is mid-afternoon in California). Read time, place, meeting link, format and interviewer names from the invitation's calendar part where present, held as data and never sent to a model beyond what the inbox rules allow. Offer a calendar file, a checklist for the day and changes when the employer reschedules or cancels.
-- **Acceptance criteria:** (1) An unlinked interview shows 'Which application is this?', and linking it starts the pack within a minute (2) A reply-by date ends at the end of that day in the person's zone, across a clock change (3) A rescheduled or cancelled invitation updates the one item and its reminders, never adds a second (4) Invitation content follows the retention rules for email data
+- **Delivers:** Closes F-74. An interview found in email is tied to an application only when the matcher is sure; otherwise it stays unlinked and no preparation starts, and there is no way to link it. Let the person pick the application (or name the company) in one step, and start the pack. Store the time zone; show and remind in the person's zone (today a reply deadline ends at midnight UTC, which is mid-afternoon in California). Read time, place, meeting link, format and interviewer names from the invitation's calendar part where present, held as data and never sent to a model beyond what the inbox rules allow. Offer a calendar file, a checklist for the day and changes when the employer reschedules or cancels. cole approved on 2026-12-30: Interviews becomes one list from invitation to offer with one next step on top, in place of the separate preparation (T-601) and practice (T-602) pages. This item builds that list and the page of one interview, which answers when it is in my zone, what kind it is and what to do in the days I have; T-845, T-846, T-848, T-849 and T-850 add their parts to it. Old addresses lead to the new page. Design: mock-up piece 6 (project folder design/p6-interviews).
+- **Acceptance criteria:** (1) An unlinked interview shows 'Which application is this?', and linking it starts the pack within a minute (2) A reply-by date ends at the end of that day in the person's zone, across a clock change (3) A rescheduled or cancelled invitation updates the one item and its reminders, never adds a second (4) Interviews, preparation, practice and offers are reached from one list; its top item names one next step for each stage from invitation to offer (table test); the old preparation and practice addresses open the right interview (5) Invitation content follows the retention rules for email data
 - **Tests:** Matcher and link integration tests | Time zone table test | Calendar parse fixtures, malformed ones included
 - **Files likely affected:** `packages/inbox/src/gmail/*`, `packages/db/src/interview-items.ts`, `packages/core/src/interviews/*`, `apps/web/src/app/(app)/interviews/**`, `apps/mobile/src/interviews/**`
 - **Why this model:** Bounded parsing with a table of cases; Opus reviews because the input is untrusted email.
@@ -2738,6 +2802,18 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 
 # W12 — Landing page chat: matches before an account
 
+### T-997 — From a finished page to applications that carry it
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-995, T-865, T-869, T-870
+- **Blocked by decisions:** —
+- **Hot files / collision group:** `apps/web/start`
+- **Delivers:** Closes F-168. 'Build my page' stands under the question on the front page as a second way in, using the same guest, claim and sign-up as the chat (T-863, T-869). After publishing, the person sees a true count from T-865 and 'Want me to prepare applications with your page?'; yes goes to the T-870 cards for only what is still missing. The words say 'prepare' and never promise sending where T-959 has not opened a hiring system. When no matching job asks for a page, it says so; when nothing fits, it offers an alert (T-963). The page's address becomes the saved portfolio answer once the person agrees, so forms that ask for one get it. T-872 gets the steps page started, page published, count shown and first application approved from a page, so we learn if this way in works. Pages never promise that they get anyone hired.
+- **Acceptance criteria:** (1) A visitor goes from the front page to a published page to a prepared application without entering a fact twice (browser test) (2) The count equals T-865's count for the same facts, and zero and 'no job asks for a page' have their own words (3) A form with a portfolio question gets the page's address, a form without one gets nothing extra, and an offline page is never sent (4) The four funnel events carry no content and no person
+- **Tests:** Browser journey | Fixture form tests on each hiring system | Event contract test
+- **Files likely affected:** `apps/web/src/app/(public)/**`, `apps/web/src/app/(app)/portfolio/**`, `packages/core/src/start/*`, `packages/contracts/src/client-events.ts`
+- **Why this model:** Connects finished parts.
+
 ### T-864 — The facts a visitor gives, and the rules that pick the next question
 
 - **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** CRITICAL · **Lane:** C (Coach & agents)
@@ -2775,7 +2851,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Brute-force comparison on real Postgres | Benchmark with EXPLAIN assertions | Response contract test
 - **Files likely affected:** `docs/design/T-865.md`, `packages/db/src/job-search.ts`, `packages/db/migrations/*`, `packages/contracts/src/routes/start.ts`, `apps/api/src/start/*`
 - **Why this model:** A wrong number here is the product's first promise broken; Opus designs the counting, Sonnet builds.
-- **Unblocks:** T-867
+- **Unblocks:** T-997, T-867
 
 ### T-866 — Read what the visitor typed into facts
 
@@ -2827,7 +2903,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Integration tests on real Postgres with the fake identity provider | Fault injection | Audit test
 - **Files likely affected:** `docs/design/T-869.md`, `apps/api/src/auth/*`, `apps/api/src/start/*`, `packages/db/src/*`, `packages/core/src/onboarding/steps.ts`
 - **Why this model:** Moves data across a trust boundary during sign-in.
-- **Unblocks:** T-870, T-872
+- **Unblocks:** T-997, T-870, T-872
 
 ### T-870 — From saved profile to automatic applying in the same conversation
 
@@ -2835,12 +2911,12 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Depends on:** T-853, T-867, T-868, T-869
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/web/onboarding`
-- **Delivers:** Doc 21 section 7. After sign-up the conversation goes on, one card at a time and only for what is missing: AI use, the questions employers may ask (self-ID and standard questions), the resume facts to check, and how to send. Then the pipeline starts, and the closing message says from real state how many applications are being prepared, how many can go out by themselves and how many will need a click, and why. Gmail and the extension are offered when they first help. Self-ID cards post straight to the existing encrypted route and never enter the conversation's message stream. **Shared files:** T-853 owns `apps/web/src/app/(app)/onboarding/**` and `packages/core/src/onboarding/steps.ts`; this item reuses its cards and server-ticked steps and adds no second version of a step. Opus designs the order, the resume points and the closing states; Sonnet builds.
-- **Acceptance criteria:** (1) A person who leaves at any card comes back to the same card, on any device (2) No application is prepared before the resume facts are checked, and none is sent without the T-955 approval at its current version or the person's own click (3) No self-ID value appears in the conversation, a log, a trace or a model call (scan test) (4) The closing message matches the pipeline's state in every combination of approval, open hiring systems and limits (table test) (5) Consent, self-ID and send approval keep their current tests unchanged
+- **Delivers:** Doc 21 section 7. After sign-up the conversation goes on, one card at a time and only for what is missing: AI use, the resume facts to check, one job to prepare first, the questions employers may ask while it is prepared (standard questions, then self-ID), that first application read, approved and sent by the person, and only then how to send the rest (order chosen by cole on 2026-12-30; mock-up piece 1). Then the pipeline starts for the rest, and the closing message says from real state how many applications are being prepared, how many can go out by themselves and how many will need a click, and why. Gmail and the extension are offered when they first help. Self-ID cards post straight to the existing encrypted route and never enter the conversation's message stream. **Shared files:** T-853 owns `apps/web/src/app/(app)/onboarding/**` and `packages/core/src/onboarding/steps.ts`; this item reuses its cards and server-ticked steps and adds no second version of a step. Opus designs the order, the resume points and the closing states; Sonnet builds.
+- **Acceptance criteria:** (1) A person who leaves at any card comes back to the same card, on any device (2) The question about automatic sending never shows before the person has sent one application, and is left for the next visit when the first one cannot be finished (3) No application is prepared before the resume facts are checked, and none is sent without the T-955 approval at its current version or the person's own click (4) No self-ID value appears in the conversation, a log, a trace or a model call (scan test) (5) The closing message matches the pipeline's state in every combination of approval, open hiring systems and limits (table test) (6) Consent, self-ID and send approval keep their current tests unchanged
 - **Tests:** Browser journey | Table test of the closing states | Scan test
 - **Files likely affected:** `docs/design/T-870.md`, `apps/web/src/app/(app)/onboarding/**`, `apps/web/src/app/(public)/start/**`, `packages/core/src/start/*`, `apps/api/src/onboarding/*`
 - **Why this model:** Legal consent steps in a new order; Opus fixes the order and states, Sonnet builds the cards.
-- **Unblocks:** T-871, T-873, T-874
+- **Unblocks:** T-997, T-871, T-873, T-874
 
 ### T-871 — A place for the paywall, switched off
 

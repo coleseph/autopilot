@@ -95,6 +95,11 @@ configured` with what stays off):
   review task when a page changed, failed three runs in a row, or an entry's re-read date is 30 days
   away. It never edits an entry or a confirmation. It needs an https `WEB_ORIGIN` for its contact page
   and is listed as disabled (`terms.watch`) without one. A person closes a task in the admin console.
+  The database refuses any page whose host is not on the register's list (`terms_watch_host_ok`; a
+  test ties it to `TERMS_WATCH_HOSTS`, so a register edit that adds a host needs a migration that adds it
+  there). A second change while a `changed` task is open moves that task to the newest hash. Each run logs
+  one `terms_watch.task_overdue` line (kind and age) per task open 14 days or more, and the `terms-task-overdue` alarm
+  pages on it (daily window). Close the task in the admin console to stop it.
 - Notifications (general, T-717): `KMS_NOTIFY_KEY_ID`, `NOTIFY_KEYS` (every retained K_notify as
   `1:<base64 of 32 bytes>,...`), `SES_FROM_ADDRESS`, `SES_CONFIGURATION_SET`,
   `NOTIFY_EVENTS_QUEUE_URL`, `NOTIFY_VAPID_SECRET_ID`. With all six, email goes through SES, push
