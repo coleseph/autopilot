@@ -66,16 +66,18 @@ describe('the Dependabot watcher', () => {
 describe('the dated dependency findings', () => {
   const read = (p: string): string => readFileSync(root(p), 'utf8');
 
-  it('T-893 AC 3: node-forge is at a fixed version', () => {
-    const versions = [...read('pnpm-lock.yaml').matchAll(/^ {2}node-forge@(\d+)\.(\d+)\./gmu)];
-    expect(versions.length).toBeGreaterThan(0);
-    for (const [, major, minor] of versions)
-      expect(Number(major) > 1 || Number(minor) >= 5).toBe(true);
-  });
-
-  it('T-893 AC 3: each domutils exception has a reason and an end date', () => {
+  it('T-893 AC 3: each domutils and node-forge exception has a reason and an end date', () => {
     const toml = read('osv-scanner.toml');
-    for (const id of ['GHSA-42h4-gpjh-8xhf', 'GHSA-67qx-9g9r-35qr'])
+    for (const id of [
+      'GHSA-42h4-gpjh-8xhf',
+      'GHSA-67qx-9g9r-35qr',
+      'GHSA-9qhm-wq3j-j774',
+      'GHSA-6jp5-wpxx-g65c',
+      'GHSA-q5xr-2c22-5qfr',
+      'GHSA-wh4r-fjr5-fj52',
+      'GHSA-7v6x-962f-pq9p',
+      'GHSA-54mv-5qqw-jjmg',
+    ])
       expect(toml).toMatch(
         new RegExp(`id = "${id}"\\nignoreUntil = \\d{4}-\\d{2}-\\d{2}\\nreason = "[^"]{40,}"`, 'u'),
       );

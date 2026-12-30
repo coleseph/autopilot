@@ -1,9 +1,4 @@
 {
-  "T-893 AC 1": {
-    "kind": "later-part",
-    "until": "2027-01-06",
-    "reason": "Needs a decision on the waiting period: pnpm refuses any lockfile version under 7 days old, so a run fails whenever someone recently updated a package by hand. Not built in this part"
-  },
   "T-891 AC 3": {
     "kind": "manual",
     "reason": "The order of the first deploy and who does each step is a runbook (docs/runbooks/infra.md); only a first deploy into an empty account can show that it works"

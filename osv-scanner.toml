@@ -18,3 +18,33 @@ reason = "domutils 3.2.2 arrives only through react-native-svg -> css-select 5 (
 id = "GHSA-67qx-9g9r-35qr"
 ignoreUntil = 2027-02-28
 reason = "domutils 3.2.2 arrives only through react-native-svg -> css-select 5 (apps/mobile). css-select needs domutils ^3 and the fix is 4.1, which changes its node types. Only react-native-svg/css loads it; the app imports Svg, Path and Circle from the main entry (a test keeps it so). Revisit when react-native-svg moves to a fixed css-select."
+
+[[IgnoredVulns]]
+id = "GHSA-9qhm-wq3j-j774"
+ignoreUntil = 2027-01-13
+reason = "node-forge 1.4.5 comes through @expo/cli, which signs on a developer machine or in CI, not in a running service. Every fixed version was published 12-27 or later, inside the 7-day waiting period. Update to 1.5.0 or later from 2027-01-03."
+
+[[IgnoredVulns]]
+id = "GHSA-6jp5-wpxx-g65c"
+ignoreUntil = 2027-01-13
+reason = "node-forge 1.4.5 comes through @expo/cli, which signs on a developer machine or in CI, not in a running service. Every fixed version was published 12-27 or later, inside the 7-day waiting period. Update to 1.5.0 or later from 2027-01-03."
+
+[[IgnoredVulns]]
+id = "GHSA-q5xr-2c22-5qfr"
+ignoreUntil = 2027-01-13
+reason = "node-forge 1.4.5 comes through @expo/cli, which signs on a developer machine or in CI, not in a running service. Every fixed version was published 12-27 or later, inside the 7-day waiting period. Update to 1.5.0 or later from 2027-01-03."
+
+[[IgnoredVulns]]
+id = "GHSA-wh4r-fjr5-fj52"
+ignoreUntil = 2027-01-13
+reason = "node-forge 1.4.5 comes through @expo/cli, which signs on a developer machine or in CI, not in a running service. Every fixed version was published 12-27 or later, inside the 7-day waiting period. Update to 1.5.0 or later from 2027-01-03."
+
+[[IgnoredVulns]]
+id = "GHSA-7v6x-962f-pq9p"
+ignoreUntil = 2027-01-13
+reason = "node-forge 1.4.5 comes through @expo/cli, which signs on a developer machine or in CI, not in a running service. Every fixed version was published 12-27 or later, inside the 7-day waiting period. Update to 1.5.0 or later from 2027-01-03."
+
+[[IgnoredVulns]]
+id = "GHSA-54mv-5qqw-jjmg"
+ignoreUntil = 2027-01-13
+reason = "node-forge 1.4.5 comes through @expo/cli, which signs on a developer machine or in CI, not in a running service. Every fixed version was published 12-27 or later, inside the 7-day waiting period. Update to 1.5.0 or later from 2027-01-03."
