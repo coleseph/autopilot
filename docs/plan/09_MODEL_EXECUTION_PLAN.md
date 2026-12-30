@@ -13,10 +13,10 @@ Same rule as BF Xcape: assign by **ambiguity, blast radius and correctness risk,
 ## 2. Counts
 
 - Pure Opus 5.5: **54** items
-- Opus 5.5 design → Sonnet 5.5 implementation: **53** items
+- Opus 5.5 design → Sonnet 5.5 implementation: **54** items
 - Pure Sonnet 5.5: **108** items
-- Sonnet work that gets an Opus 5.5 review before merge: **94** items
-- Sonnet writes the code for **161 of 215** items; Opus designs or owns **107**.
+- Sonnet work that gets an Opus 5.5 review before merge: **95** items
+- Sonnet writes the code for **162 of 216** items; Opus designs or owns **108**.
 
 ## 3. Standing Opus review rule
 
@@ -34,7 +34,7 @@ Any Sonnet change touching these invariant carriers gets an Opus 5.5 review of t
 
 ## 5. Session estimate
 
-Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 134 Opus 5.5 sessions, 197 Sonnet 5.5 sessions, and 94 short Opus 5.5 reviews.** [Estimate]
+Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design session per design→impl item: **about 135 Opus 5.5 sessions, 198 Sonnet 5.5 sessions, and 95 short Opus 5.5 reviews.** [Estimate]
 
 ## 6. Per-item assignment
 
@@ -296,6 +296,7 @@ Rough count, assuming S/M = 1 session, L = 2, XL = 3, and one short Opus design 
 | T-891 | A first-deploy guide that works in order, with a tested permissions file | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | HIGH | Opus sets the permission boundary of the deploy role and the order; Sonnet writes the file, test and guide. |
 | T-892 | The deploy workflow passes every setting the stacks read | Sonnet 5.5 (Opus review) | S | HIGH | Mechanical once the comparison test exists; Opus reviews because it is the deploy workflow. |
 | T-893 | Dependency updates arrive and can land | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | S | HIGH | Opus decides the waiting period and the test lock rule; Sonnet makes the updates. |
+| T-894 | A company a user adds cannot borrow another company's name | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | HIGH | Opus sets the confirmation and visibility rule, which decides whom a resume can reach; Sonnet builds it. |
 
 ### W12 — Landing page chat: matches before an account
 

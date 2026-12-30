@@ -1012,10 +1012,10 @@ item(id="T-961", wave=10, lane="D", model="OS", review=True, size="L", pri="HIGH
  tests=["Integration tests on real Postgres","Benchmark with EXPLAIN assertions"],
  files=["docs/design/T-961.md","packages/db/src/**","packages/db/migrations/*","packages/contracts/src/**","apps/api/src/**"],
  why="Opus settles the canonical model that search, matching and employer posts share; Sonnet builds the queries.")
-item(id="T-962", wave=10, lane="U", model="S", review=False, size="L", pri="HIGH", deps=["T-961"], dec=[], hot="apps/web/jobs",
+item(id="T-962", wave=10, lane="U", model="S", review=False, size="L", pri="HIGH", deps=["T-961","T-894"], dec=[], hot="apps/web/jobs",
  title="Job board screens",
  delivers="A Jobs section: search box, filters kept in the URL, results with pay, location, age, where it was posted and whether it can be sent automatically, and a job page with the details, the company's other roles, the user's fit with reasons, and Apply, Save, Hide and Report. Apply enters the same pipeline as the queue. It works before a user has finished their profile, with a prompt for what applying still needs.",
- acc=["A new user can search and open a job before finishing onboarding","A shared URL restores the same search","Apply on a job already applied to, or on its duplicate, says so and does not apply again","Works at 390px and passes axe; parity rows added"],
+ acc=["A new user can search and open a job before finishing onboarding","A shared URL restores the same search","Apply on a job already applied to, or on its duplicate, says so and does not apply again","Works at 390px and passes axe; parity rows added","A job of an unconfirmed user-added board shows only to the people who added it, never under a name a user typed (T-894)"],
  tests=["Browser tests","Component tests"],
  files=["apps/web/src/**","packages/app-client/**","docs/plan/mobile/tools/parity.py"],
  why="Screens against a finished API.")
@@ -1026,10 +1026,10 @@ item(id="T-963", wave=10, lane="U", model="S", review=True, size="M", pri="MEDIU
  tests=["Integration tests","Benchmark"],
  files=["packages/db/**","apps/workers/src/**","apps/api/src/**","apps/web/src/**"],
  why="Known pattern; Opus review for the RLS tables and the automatic option.")
-item(id="T-964", wave=10, lane="U", model="OS", review=True, size="M", pri="MEDIUM", deps=["T-961"], dec=[], hot="apps/web/public",
+item(id="T-964", wave=10, lane="U", model="OS", review=True, size="M", pri="MEDIUM", deps=["T-961","T-894"], dec=[], hot="apps/web/public",
  title="Public job and company pages",
  delivers="Pages anyone can open without an account, which is how people and employers find the board. Until a lawyer clears more, a crawled job shows facts, a short summary we write from the facts, and a link to the original, never the full description; a job the employer posted or claimed shows in full. Structured JobPosting data goes only on jobs the employer posted or claimed. Closed jobs say closed. A company page lists its open roles and carries 'Is this your company?'. Opus sets the indexing, caching, scraping-limit and takedown rules, using the existing takedown runbook.",
- acc=["A crawled job's full description never appears in public HTML, structured data or API output (test)","Public pages read through a role that can see no user table","A takedown request hides a job or company from pages, search and the sitemap within one hour","A closed job is out of the sitemap and marked closed"],
+ acc=["A crawled job's full description never appears in public HTML, structured data or API output (test)","Public pages read through a role that can see no user table","A takedown request hides a job or company from pages, search and the sitemap within one hour","A closed job is out of the sitemap and marked closed","No page, sitemap or API output shows a company or job of an unconfirmed user-added board (T-894)"],
  tests=["Browser tests signed out","Database role test"],
  files=["docs/design/T-964.md","apps/web/src/app/**","apps/api/src/**","docs/runbooks/site-takedown.md"],
  why="First signed-out surface over the catalogue; Opus sets exposure rules, Sonnet builds pages.")
@@ -1465,6 +1465,13 @@ item(id="T-893", wave=11, lane="P", model="OS", review=True, size="S", pri="HIGH
  tests=["tools/merge/test-lock.test.ts cases for update pull requests","tools/ci/osv-sla.test.ts stays unchanged"],
  files=[".github/dependabot.yml","pnpm-workspace.yaml","pnpm-lock.yaml","osv-scanner.toml",".trivyignore.yaml","tools/merge/test-lock.ts","docs/runbooks/branch-protection.md"],
  why="Opus decides the waiting period and the test lock rule; Sonnet makes the updates.")
+item(id="T-894", wave=11, lane="S", model="OS", review=True, size="M", pri="HIGH", deps=["T-951"], dec=[], hot="packages/db/registry",
+ title="A company a user adds cannot borrow another company's name",
+ delivers="Closes F-125 (raised in the second review of #819). When a user adds a careers page, the company name is the text they typed. `upsertBoards` (packages/db/src/registry.ts) writes it to the shared `companies` table, and when the normalized name already exists it attaches the new board to that company. The queue, drafts, application list and outreach read the name through the job's company, so everyone matched to such a job sees the typed name, and a stranger's board can appear as a real employer. People would then prepare and send applications, resume included, to it. Take the company name from the board's own data, or from its slug where the board states none, and keep the typed text only in the user's own request row. Never attach a board to an existing company by name alone: that needs a link from the company's known domain to the board, or a staff decision. Until a board is confirmed that way, its jobs show only to the person who added it. Say what happens to a second person who adds the same board, and correct rows written before the change.",
+ acc=["Typed text never reaches `companies` or any other user's screen, email, export or model input (test with two users)","Adding a board under the name of an existing company does not attach it to that company, and its jobs do not count, dedupe or filter as that company's","The jobs of an unconfirmed user-added board show only to the people who added it, in the queue, search and public pages","A board linked from the company's known domain is confirmed without staff, and a staff decision is audited"],
+ tests=["Integration tests with two users on real Postgres","Unit tests for the name taken from each reader's data"],
+ files=["docs/design/T-894.md","packages/db/src/registry.ts","packages/db/src/schema/*","packages/db/migrations/*","packages/sources/src/registry/*","apps/workers/src/registry/*"],
+ why="Opus sets the confirmation and visibility rule, which decides whom a resume can reach; Sonnet builds it.")
 
 # ================= W12 Landing page chat (doc 21, D-30 to D-32, 2026-12-30) =================
 item(id="T-864", wave=12, lane="C", model="OS", review=True, size="M", pri="CRITICAL", deps=[], dec=[], hot="packages/core/start",
