@@ -4032,90 +4032,6 @@
         ]
       }
     },
-    "Custom::VpcRestrictDefaultSGCustomResourceProvider/Role": {
-      "type": "AWS::IAM::Role",
-      "properties": {
-        "AssumeRolePolicyDocument": {
-          "Version": "2012-10-17",
-          "Statement": [
-            {
-              "Action": "sts:AssumeRole",
-              "Effect": "Allow",
-              "Principal": {
-                "Service": "lambda.amazonaws.com"
-              }
-            }
-          ]
-        },
-        "ManagedPolicyArns": [
-          {
-            "Fn::Sub": "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-          }
-        ],
-        "Policies": [
-          {
-            "PolicyName": "Inline",
-            "PolicyDocument": {
-              "Version": "2012-10-17",
-              "Statement": [
-                {
-                  "Effect": "Allow",
-                  "Action": [
-                    "ec2:AuthorizeSecurityGroupIngress",
-                    "ec2:AuthorizeSecurityGroupEgress",
-                    "ec2:RevokeSecurityGroupIngress",
-                    "ec2:RevokeSecurityGroupEgress"
-                  ],
-                  "Resource": [
-                    {
-                      "Fn::Join": [
-                        "",
-                        [
-                          "arn:",
-                          {
-                            "Ref": "AWS::Partition"
-                          },
-                          ":ec2:us-east-1:111111111111:security-group/",
-                          {
-                            "getAtt": ["Network/Vpc/Resource", "DefaultSecurityGroup"]
-                          }
-                        ]
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "Effect": "Allow",
-                  "Action": [
-                    "ec2:AuthorizeSecurityGroupIngress",
-                    "ec2:AuthorizeSecurityGroupEgress",
-                    "ec2:RevokeSecurityGroupIngress",
-                    "ec2:RevokeSecurityGroupEgress"
-                  ],
-                  "Resource": [
-                    {
-                      "Fn::Join": [
-                        "",
-                        [
-                          "arn:",
-                          {
-                            "Ref": "AWS::Partition"
-                          },
-                          ":ec2:us-east-1:111111111111:security-group/",
-                          {
-                            "getAtt": ["RunnerNetwork/Vpc/Resource", "DefaultSecurityGroup"]
-                          }
-                        ]
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          }
-        ]
-      }
-    },
     "Database/Postgres/MonitoringRole/Resource": {
       "type": "AWS::IAM::Role",
       "properties": {
@@ -5868,6 +5784,90 @@
           }
         ]
       }
+    },
+    "Custom::VpcRestrictDefaultSGCustomResourceProvider/Role": {
+      "type": "AWS::IAM::Role",
+      "properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              }
+            }
+          ]
+        },
+        "ManagedPolicyArns": [
+          {
+            "Fn::Sub": "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+          }
+        ],
+        "Policies": [
+          {
+            "PolicyName": "Inline",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "ec2:AuthorizeSecurityGroupIngress",
+                    "ec2:AuthorizeSecurityGroupEgress",
+                    "ec2:RevokeSecurityGroupIngress",
+                    "ec2:RevokeSecurityGroupEgress"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Join": [
+                        "",
+                        [
+                          "arn:",
+                          {
+                            "Ref": "AWS::Partition"
+                          },
+                          ":ec2:us-east-1:111111111111:security-group/",
+                          {
+                            "getAtt": ["Network/Vpc/Resource", "DefaultSecurityGroup"]
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "ec2:AuthorizeSecurityGroupIngress",
+                    "ec2:AuthorizeSecurityGroupEgress",
+                    "ec2:RevokeSecurityGroupIngress",
+                    "ec2:RevokeSecurityGroupEgress"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Join": [
+                        "",
+                        [
+                          "arn:",
+                          {
+                            "Ref": "AWS::Partition"
+                          },
+                          ":ec2:us-east-1:111111111111:security-group/",
+                          {
+                            "getAtt": ["RunnerNetwork/Vpc/Resource", "DefaultSecurityGroup"]
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
     }
   },
   "rules": [
@@ -6211,6 +6211,9 @@
     "Observability/MetricFilters/Secvalidation-bypass-rejected3": "AWS::Logs::MetricFilter 66255282fd633798",
     "Observability/MetricFilters/Secvalidation-bypass-rejected4": "AWS::Logs::MetricFilter a37c1e63f55811c6",
     "Observability/MetricFilters/Secvalidation-bypass-rejected5": "AWS::Logs::MetricFilter 3a7a5b6140ac5959",
+    "Observability/MetricFilters/SendRouteClosed0": "AWS::Logs::MetricFilter beec96155e7e697c",
+    "Observability/MetricFilters/SendRouteClosed1": "AWS::Logs::MetricFilter 8d190937024a08de",
+    "Observability/MetricFilters/SendRouteClosed2": "AWS::Logs::MetricFilter 8f1a566824a0383e",
     "Observability/MetricFilters/SpendForecastRatio0": "AWS::Logs::MetricFilter 837b67a1596a6c35",
     "Observability/MetricFilters/SpendForecastRatio1": "AWS::Logs::MetricFilter 7546836ebd2e5700",
     "Observability/MetricFilters/SpendForecastRatio2": "AWS::Logs::MetricFilter 49b7518c0c21120f",
@@ -6232,11 +6235,18 @@
     "Observability/scheduler-check-missing-privacy/Resource": "AWS::CloudWatch::Alarm cd2e253d66eaaefa",
     "Observability/scheduler-disabled/Resource": "AWS::CloudWatch::Alarm 6726606441151e94",
     "Observability/scheduler-stale/Resource": "AWS::CloudWatch::Alarm 24772ab0913ef950",
+    "Observability/send-route-closed/Resource": "AWS::CloudWatch::Alarm e029c3ba1df25ae6",
     "Observability/Slo/SloAlarms/api-latency-llm/Resource": "AWS::CloudWatch::Alarm 0ecc14536a9a8e2d",
     "Observability/Slo/SloAlarms/api-latency-standard/Resource": "AWS::CloudWatch::Alarm a3f9374582d85261",
     "Observability/Slo/SloAlarms/board-freshness-low/Resource": "AWS::CloudWatch::Alarm 5f387fdc5626905f",
     "Observability/Slo/SloAlarms/csp-violations-sustained/Resource": "AWS::CloudWatch::Alarm 00dbf2f4fdbd71e5",
     "Observability/Slo/SloAlarms/llm-refusals-high/Resource": "AWS::CloudWatch::Alarm b4392b829506ab6b",
+    "Observability/Slo/SloAlarms/mobile-cold-start-android/Resource": "AWS::CloudWatch::Alarm c561abcc9101fc76",
+    "Observability/Slo/SloAlarms/mobile-cold-start-ios/Resource": "AWS::CloudWatch::Alarm 63ac092ff449f54d",
+    "Observability/Slo/SloAlarms/mobile-crash-free-android/Resource": "AWS::CloudWatch::Alarm fdd8270065929d9b",
+    "Observability/Slo/SloAlarms/mobile-crash-free-ios/Resource": "AWS::CloudWatch::Alarm 9d5d37ea6a10c963",
+    "Observability/Slo/SloAlarms/mobile-crash-loop-android/Resource": "AWS::CloudWatch::Alarm a46c3265457b8054",
+    "Observability/Slo/SloAlarms/mobile-crash-loop-ios/Resource": "AWS::CloudWatch::Alarm ef1993ec33e9c202",
     "Observability/Slo/SloAlarms/ops-snapshot-missing/Resource": "AWS::CloudWatch::Alarm 35af96290156fc1d",
     "Observability/Slo/SloAlarms/outbox-lag/Resource": "AWS::CloudWatch::Alarm f90e164f16279849",
     "Observability/Slo/SloAlarms/review-backlog-old/Resource": "AWS::CloudWatch::Alarm 18980df049e2198c",
@@ -6411,6 +6421,8 @@
     "Storage/Documents/Resource": "AWS::S3::Bucket 1c44cab92acb8810",
     "Storage/LogArchive/Policy/Resource": "AWS::S3::BucketPolicy 6a51efaa01cd307c",
     "Storage/LogArchive/Resource": "AWS::S3::Bucket adec7c3108020aab",
+    "Storage/MobileSymbols/Policy/Resource": "AWS::S3::BucketPolicy c09a33e62fde5be8",
+    "Storage/MobileSymbols/Resource": "AWS::S3::Bucket 4d09d49c4b29d193",
     "Storage/PracticeAudio/Policy/Resource": "AWS::S3::BucketPolicy ff537ba1b2b54fea",
     "Storage/PracticeAudio/Resource": "AWS::S3::Bucket fa1a4d578de797d0",
     "Storage/Quarantine/Policy/Resource": "AWS::S3::BucketPolicy f369b8e53120815e",
@@ -6418,18 +6430,6 @@
     "Storage/Traces/Policy/Resource": "AWS::S3::BucketPolicy 807d71635058506c",
     "Storage/Traces/Resource": "AWS::S3::Bucket 79199b37a75e2cc0",
     "WorkersDekUnwrap/Alarm/Resource": "AWS::CloudWatch::Alarm 90d89c1c3ba96ab2",
-    "WorkersDekUnwrap/Filter/Resource": "AWS::Logs::MetricFilter afa5ee7019b823b0",
-    "Observability/Slo/SloAlarms/mobile-cold-start-android/Resource": "AWS::CloudWatch::Alarm c561abcc9101fc76",
-    "Observability/Slo/SloAlarms/mobile-cold-start-ios/Resource": "AWS::CloudWatch::Alarm 63ac092ff449f54d",
-    "Observability/Slo/SloAlarms/mobile-crash-free-android/Resource": "AWS::CloudWatch::Alarm fdd8270065929d9b",
-    "Observability/Slo/SloAlarms/mobile-crash-free-ios/Resource": "AWS::CloudWatch::Alarm 9d5d37ea6a10c963",
-    "Observability/Slo/SloAlarms/mobile-crash-loop-android/Resource": "AWS::CloudWatch::Alarm a46c3265457b8054",
-    "Observability/Slo/SloAlarms/mobile-crash-loop-ios/Resource": "AWS::CloudWatch::Alarm ef1993ec33e9c202",
-    "Storage/MobileSymbols/Policy/Resource": "AWS::S3::BucketPolicy c09a33e62fde5be8",
-    "Storage/MobileSymbols/Resource": "AWS::S3::Bucket 4d09d49c4b29d193",
-    "Observability/MetricFilters/SendRouteClosed0": "AWS::Logs::MetricFilter beec96155e7e697c",
-    "Observability/MetricFilters/SendRouteClosed1": "AWS::Logs::MetricFilter 8d190937024a08de",
-    "Observability/MetricFilters/SendRouteClosed2": "AWS::Logs::MetricFilter 8f1a566824a0383e",
-    "Observability/send-route-closed/Resource": "AWS::CloudWatch::Alarm e029c3ba1df25ae6"
+    "WorkersDekUnwrap/Filter/Resource": "AWS::Logs::MetricFilter afa5ee7019b823b0"
   }
 }
