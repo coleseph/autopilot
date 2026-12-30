@@ -308,3 +308,21 @@ describe('promotion moves the uploaded build and never uploads (T-939, AC 2)', (
     }
   });
 });
+
+describe('symbols leave CI only as a 1-day artifact the build attests (T-936, T-939)', () => {
+  it('bundles the Hermes maps, dSYM and R8 mapping apart from the store build', () => {
+    const uploads =
+      build.match(
+        /name: symbols-(?:android|ios)-\$\{\{ env\.EXPO_PUBLIC_BUILD_ID \}\}\n(?: {10}.*\n)+/gu,
+      ) ?? [];
+    expect(uploads).toHaveLength(2);
+    for (const u of uploads) expect(u).toContain('retention-days: 1\n');
+    expect(build).not.toMatch(/cp "\$map" out\//u);
+    expect(build).toContain('echo "EXPO_PUBLIC_BUILD_ID=${SHA:0:12}" >> "$GITHUB_ENV"');
+  });
+  it('attests the symbols bundles with the unsigned builds', () => {
+    expect(release).toContain(
+      "subject-path: 'unsigned/*/*.aab, unsigned/*/*.xcarchive.zip, symbols/*/*.tar.gz'",
+    );
+  });
+});
