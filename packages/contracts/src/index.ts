@@ -21,6 +21,7 @@ export * from './routes/interviews';
 export * from './routes/auto-attempt';
 export * from './routes/extension';
 export * from './routes/postings';
+export * from './routes/job-search';
 export * from './routes/csp';
 export * from './client-error';
 export * from './client-events';

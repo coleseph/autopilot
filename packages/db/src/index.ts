@@ -261,6 +261,8 @@ export * from './dedupe.js';
 export * from './job-roles.js';
 export * from './job-roles-backfill.js';
 export * from './job-search.js';
+export * from './job-search-query.js';
+export * from './job-search-view.js';
 export * from './job-closure.js';
 export * from './pay.js';
 export * from './posting-quarantine.js';
