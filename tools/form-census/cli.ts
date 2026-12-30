@@ -6,11 +6,13 @@
  *     --urls postings.json --out reports/form-census-YYYY-MM-DD.json [--per-system 200] [--seed 1]
  *
  * `postings.json` is `{ "greenhouse": [url...], "lever": [...], "ashby": [...] }`: application form
- * pages of open postings. See docs/runbooks/zero-click-pilot.md.
+ * pages of open postings. With `--read-forms` it reads the forms with the runner's own parser instead
+ * (T-990, CO-6) and reports what was read. See docs/runbooks/zero-click-pilot.md.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { z } from 'zod';
+import type { JsonFetcher } from '../../packages/ats-core/src/adapter.js';
 import { crawlerUserAgent } from '../../packages/sources/src/core/crawl-policy.js';
 import { createSafeFetcher } from '../../packages/sources/src/core/fetcher.js';
 import { HostLimiter } from '../../packages/sources/src/core/politeness.js';
@@ -26,6 +28,7 @@ import {
   sampleSpread,
   type CensusSystem,
 } from './census.js';
+import { DEFAULT_READ_PER_SYSTEM, runReader } from './reader.js';
 
 const Postings = z.object({
   greenhouse: z.array(z.string()).default([]),
@@ -36,6 +39,17 @@ const Postings = z.object({
 function flag(args: readonly string[], name: string): string | undefined {
   const i = args.indexOf(name);
   return i === -1 ? undefined : args[i + 1];
+}
+
+/** GET of a system's public posting data through the crawler's safe fetcher. */
+function postingFetcher(fetcher: ReturnType<typeof createSafeFetcher>): JsonFetcher {
+  return async (url) => {
+    const res = await fetcher({ url });
+    return {
+      status: res.status,
+      json: res.status === 200 ? JSON.parse(res.body.toString('utf8')) : null,
+    };
+  };
 }
 
 export async function main(args: readonly string[]): Promise<number> {
@@ -54,7 +68,10 @@ export async function main(args: readonly string[]): Promise<number> {
     );
     return 2;
   }
-  const perSystem = Number(flag(args, '--per-system') ?? DEFAULT_PER_SYSTEM);
+  const readForms = args.includes('--read-forms');
+  const perSystem = Number(
+    flag(args, '--per-system') ?? (readForms ? DEFAULT_READ_PER_SYSTEM : DEFAULT_PER_SYSTEM),
+  );
   const seed = Number(flag(args, '--seed') ?? 1);
   const minIntervalMs = Number(flag(args, '--min-interval-ms') ?? DEFAULT_MIN_INTERVAL_MS);
   if (![perSystem, seed, minIntervalMs].every(Number.isFinite) || perSystem < 1) {
@@ -67,23 +84,24 @@ export async function main(args: readonly string[]): Promise<number> {
   ) as Record<CensusSystem, string[]>;
 
   const userAgent = crawlerUserAgent(contact);
-  const robots = new RobotsCache(
-    createSafeFetcher({ transport: nodeHttpsTransport(), userAgent }),
-    'AutopilotBot',
-  );
+  const fetcher = createSafeFetcher({ transport: nodeHttpsTransport(), userAgent });
+  const robots = new RobotsCache(fetcher, 'AutopilotBot');
   const limiter = new HostLimiter({ maxConcurrent: 1, minIntervalMs });
   const browser = await chromium.launch();
   try {
-    const report = await runCensus(sample, {
+    const deps = {
       page: createReadOnlyPage(browser, { userAgent, policy: systemPolicy }),
       policy: systemPolicy,
       robots,
       limiter,
       today: new Date().toISOString().slice(0, 10),
-      progress: (system, outcome) => {
+      progress: (system: CensusSystem, outcome: string) => {
         console.error(`${system}: ${outcome}`);
       },
-    });
+    };
+    const report = readForms
+      ? await runReader(sample, { ...deps, http: postingFetcher(fetcher) })
+      : await runCensus(sample, deps);
     writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
     console.error(`form-census: wrote ${out}`);
     return 0;
