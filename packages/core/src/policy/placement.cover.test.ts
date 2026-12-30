@@ -18,6 +18,8 @@ describe('placeApplication coverage refusals (T-956)', () => {
       profile_not_covered: 'not_in_approval',
       answer_group_not_covered: 'not_in_approval',
       approval_unreadable: 'not_in_approval',
+      // T-821: a click is offered, and the submit path refuses it until the form is read.
+      form_being_read: 'not_in_approval',
       provenance_not_passed: 'draft_not_checked',
       duplicate: 'duplicate_applied',
       scam_flag: 'scam_flag',

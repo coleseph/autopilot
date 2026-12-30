@@ -13,8 +13,13 @@ export async function notifyCrawlDue(tx: Tx): Promise<void> {
 }
 
 /**
- * The time a board of the lane next comes due (never before a pause ends or a lease runs out), or
- * null when the lane has none. A loop with nothing to claim sleeps until then, at most 30 seconds.
+ * The time a board of the lane next comes due (never before a pause ends, a lease runs out or its
+ * host's hold ends), or null when the lane has none. A loop with nothing to claim sleeps until
+ * then, at most 30 seconds.
+ *
+ * T-821: the host's hold counts. Without it a lane whose due boards all sat on a held host (a
+ * hiring system at its hourly cap) read "due now" on every look and polled four times a second
+ * from every slot for as long as the hold lasted.
  */
 export async function nextDueAt(tx: Tx, lane: string, now?: Date | null): Promise<Date | null> {
   const at = clockAt(now);
@@ -25,9 +30,11 @@ export async function nextDueAt(tx: Tx, lane: string, now?: Date | null): Promis
            ELSE coalesce(last_checked_at, ${at} - interval '1 day') + make_interval(secs =>
                   least(${BOARD_REFRESH_SECONDS} * power(2, least(failure_count, 16)),
                         ${BOARD_BACKOFF_MAX_SECONDS})) END,
-      coalesce(paused_until, '-infinity'::timestamptz))) AS at
-    FROM company_boards
-    WHERE retired_at IS NULL AND crawl_lane = ${lane}`);
+      coalesce(paused_until, '-infinity'::timestamptz),
+      coalesce(h.until, '-infinity'::timestamptz))) AS at
+    FROM company_boards b
+    LEFT JOIN crawl_host_holds h ON h.host_key = b.host_key AND h.until > ${at}
+    WHERE b.retired_at IS NULL AND b.crawl_lane = ${lane}`);
   const v = r.rows[0]?.at;
   return v === null || v === undefined ? null : new Date(v);
 }

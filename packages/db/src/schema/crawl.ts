@@ -5,14 +5,16 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { TZ, pk } from './columns.js';
-import { companyBoards, jobSources } from './discovery.js';
+import { companyBoards, jobs, jobSources } from './discovery.js';
 
 /** crawl_host_holds (global, T-950 §D4). Claims skip every board on a held host. Overwritten, never purged. */
 export const crawlHostHolds = pgTable(
@@ -91,5 +93,51 @@ export const postingQuarantine = pgTable(
       sql`char_length(${t.externalId}) BETWEEN 1 AND 200`,
     ),
     check('posting_quarantine_field_path_safe', sql`${t.fieldPath} ~ '^[A-Za-z0-9_.-]{0,200}$'`),
+  ],
+);
+
+/**
+ * posting_detail_queue (global, T-821 D3). One row per posting whose detail (form, pay or text) is
+ * waiting to be read, or whose read ended in a final state (`given_up`, `gone`) that readers must
+ * still see. A row is deleted when its detail is read, and with its job or its board. `lease_seq`
+ * comes from the sequence `posting_detail_lease_seq`, so a number is never issued twice. Holds ids
+ * and hashes only, never posting text and no user data.
+ */
+export const postingDetailQueue = pgTable(
+  'posting_detail_queue',
+  {
+    jobId: uuid('job_id')
+      .primaryKey()
+      .references(() => jobs.id, { onDelete: 'cascade' }), // S0
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => companyBoards.id, { onDelete: 'cascade' }), // S0
+    crawlLane: text('crawl_lane').notNull(), // S0
+    hostKey: text('host_key').notNull(), // S0
+    detailRef: jsonb('detail_ref').notNull(), // S0
+    listingHash: text('listing_hash').notNull(), // S0
+    reason: text('reason').notNull(), // S0
+    state: text('state').default('waiting').notNull(), // S0
+    priority: smallint('priority').notNull(), // S0
+    queuedAt: timestamp('queued_at', TZ).notNull(), // S0
+    claimAt: timestamp('claim_at', TZ).notNull(), // S0
+    unreadableCount: smallint('unreadable_count').default(0).notNull(), // S0
+    transitFailures: smallint('transit_failures').default(0).notNull(), // S0
+    leaseSeq: bigint('lease_seq', { mode: 'number' }).notNull(), // S0
+    leasedBy: text('leased_by'), // S0
+    leaseUntil: timestamp('lease_until', TZ), // S0
+  },
+  (t) => [
+    index('posting_detail_queue_claim_idx')
+      .on(t.crawlLane, t.hostKey, t.priority, t.claimAt, t.boardId)
+      .where(sql`${t.state} = 'waiting'`),
+    index('posting_detail_queue_board_idx').on(t.boardId),
+    index('posting_detail_queue_leased_idx')
+      .on(t.boardId)
+      .where(sql`${t.leaseUntil} IS NOT NULL`),
+    check('posting_detail_queue_reason_known', sql`${t.reason} IN ('new', 'changed', 'sweep')`),
+    check('posting_detail_queue_state_known', sql`${t.state} IN ('waiting', 'given_up', 'gone')`),
+    check('posting_detail_queue_priority_range', sql`${t.priority} BETWEEN 0 AND 3`),
+    check('posting_detail_queue_ref_small', sql`pg_column_size(${t.detailRef}) <= 1024`),
   ],
 );

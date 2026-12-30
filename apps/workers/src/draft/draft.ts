@@ -39,6 +39,10 @@ export interface DraftDeps extends TailorDeps, CoverDeps {
     req: { readonly userId: string; readonly jobId: string },
   ) => Promise<TailorOutcome>;
   readonly cover?: (deps: CoverDeps, req: CoverRequest) => Promise<CoverOutcome>;
+  /** T-821: the wait between two looks at a form that is still being read; `DBOS.sleepms` unless a test sets it. */
+  readonly formWaitSleep?: (ms: number) => Promise<void>;
+  /** T-821: an application has been held over an hour by a form still being read. */
+  readonly onFormHeld?: () => void;
 }
 
 export interface DraftRequest {
@@ -48,7 +52,12 @@ export interface DraftRequest {
   readonly signoffName: string | null;
 }
 
-export type DraftNeedsYouReason = TailorNeedsYouReason | 'application_not_found' | 'no_job';
+export type DraftNeedsYouReason =
+  | TailorNeedsYouReason
+  | 'application_not_found'
+  | 'no_job'
+  /** T-821: the job's form was still being read after a day (draft/form-wait.ts). */
+  | 'form_being_read';
 
 export type DraftOutcome =
   | {

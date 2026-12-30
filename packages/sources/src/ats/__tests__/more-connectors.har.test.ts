@@ -57,20 +57,21 @@ async function tick(name: string, b: BoardRef) {
 }
 
 describe('SmartRecruiters', () => {
-  it('lists, fetches the description detail and normalizes (AC 1)', async () => {
+  it('lists, normalizes and queues the description detail (AC 1)', async () => {
     const { outcomes, jobs } = await tick('smartrecruiters', board('smartrecruiters', 'acme'));
-    expect(outcomes).toMatchObject([{ status: 'ok', etag: null, jobs: 2 }]);
+    // T-821: the tick stores from the list; the text comes with the detail (detail.har.test.ts).
+    expect(outcomes).toMatchObject([{ status: 'ok', etag: null, jobs: 2, details: 2 }]);
     const [ae, support] = jobs;
     expect(ae).toMatchObject({
       externalId: '743000000000001',
       canonicalUrl: 'https://jobs.smartrecruiters.com/acme/743000000000001',
-      applyUrl: 'https://jobs.smartrecruiters.com/acme/743000000000001?oga=true',
       title: 'Account Executive',
-      location: 'Berlin, BE, DE',
+      location: 'Berlin, DE',
       sourceKey: 'smartrecruiters_api',
+      detailAdds: ['text'],
     });
-    expect(ae?.descriptionText).toBe('Sell things.\n\n3 years\n\nBenefits.');
-    // closed between list and detail: list data only
+    // Text that only the detail has is absent, never an empty string.
+    expect(ae?.descriptionText).toBeUndefined();
     expect(support).toMatchObject({
       title: 'Remote Support Lead',
       remoteType: 'remote',

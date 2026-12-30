@@ -10,6 +10,13 @@ import { defineContract, withMobile, type AuthPolicy } from '../route';
  */
 const Code = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
 
+/**
+ * T-821: whether the application form of a posting has been read. `reading`: the crawl is still
+ * fetching it, so no application can start yet. `on_page`: there is no stored form and the person
+ * applies on the employer's page. `gone`: the posting stopped answering and may have closed.
+ */
+export const POSTING_FORM_STATES = ['ready', 'reading', 'on_page', 'gone'] as const;
+export type PostingFormState = (typeof POSTING_FORM_STATES)[number];
 export const WORK_STYLES = ['onsite', 'hybrid', 'remote'] as const;
 export type WorkStyle = (typeof WORK_STYLES)[number];
 
@@ -69,6 +76,8 @@ export const QueueItem = z.object({
       detail: z.string().nullable(),
     }),
   ),
+  /** T-821: accept answers 409 `form_being_read` or `posting_gone` unless `ready` or `on_page`. */
+  formState: z.enum(POSTING_FORM_STATES),
 });
 export type QueueItem = z.infer<typeof QueueItem>;
 

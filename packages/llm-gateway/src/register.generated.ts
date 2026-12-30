@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '91bc05d96584918c3017a49aba49009ddee3bed6c84955aa86caea0430bc194b';
+export const REGISTER_HASH = '0bcfc9fb01a90969e5755172e63fd8fa68bdb37ce164d4736a66b980b0501ac6';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -996,6 +996,22 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'portfolio_sites.theme': { cls: 'S1', flags: '' },
   'portfolio_sites.updated_at': { cls: 'S1', flags: '' },
   'portfolio_sites.user_id': { cls: 'S1', flags: '' },
+  'posting_detail_queue.board_id': { cls: 'S0', flags: '' },
+  'posting_detail_queue.claim_at': { cls: 'S0', flags: '' },
+  'posting_detail_queue.crawl_lane': { cls: 'S0', flags: '' },
+  'posting_detail_queue.detail_ref': { cls: 'S0', flags: '' },
+  'posting_detail_queue.host_key': { cls: 'S0', flags: '' },
+  'posting_detail_queue.job_id': { cls: 'S0', flags: '' },
+  'posting_detail_queue.lease_seq': { cls: 'S0', flags: '' },
+  'posting_detail_queue.lease_until': { cls: 'S0', flags: '' },
+  'posting_detail_queue.leased_by': { cls: 'S0', flags: '' },
+  'posting_detail_queue.listing_hash': { cls: 'S0', flags: '' },
+  'posting_detail_queue.priority': { cls: 'S0', flags: '' },
+  'posting_detail_queue.queued_at': { cls: 'S0', flags: '' },
+  'posting_detail_queue.reason': { cls: 'S0', flags: '' },
+  'posting_detail_queue.state': { cls: 'S0', flags: '' },
+  'posting_detail_queue.transit_failures': { cls: 'S0', flags: '' },
+  'posting_detail_queue.unreadable_count': { cls: 'S0', flags: '' },
   'posting_quarantine.board_id': { cls: 'S0', flags: '' },
   'posting_quarantine.external_id': { cls: 'S0', flags: '' },
   'posting_quarantine.field_path': { cls: 'S0', flags: '' },

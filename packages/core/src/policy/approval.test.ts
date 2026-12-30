@@ -39,6 +39,7 @@ const facts: SendFacts = {
   duplicate: false,
   companyBlocked: false,
   employerOrg: null,
+  formBeingRead: false,
 };
 const field = (f: Partial<SendFacts['fields'][number]>): SendFacts['fields'][number] => ({
   group: 'contact',
@@ -67,6 +68,8 @@ describe('coversSend (T-955 AC 1)', () => {
     ['below_min_fit', approval, { fit: 69 }],
     ['below_min_fit', approval, { fit: 75, profileFitThreshold: 76 }],
     ['daily_limit_reached', approval, { coveredToday: 5 }],
+    // T-821 AC 4: no form read for the listing now stored.
+    ['form_being_read', approval, { formBeingRead: true }],
     ['daily_limit_reached', approval, { coveredToday: 2, profileDailyCap: 2 }],
     ['certification_question', approval, { fields: [field({ certifies: true, group: 'never' })] }],
     ['answer_group_not_covered', approval, { fields: [field({ group: 'self_id' })] }],

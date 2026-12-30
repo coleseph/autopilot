@@ -17,6 +17,7 @@ import { savedLinks } from './schema/discovery.js';
 import { users } from './schema/identity.js';
 import { profileAnswerOverrides } from './schema/profiles.js';
 import { files } from './schema/storage.js';
+import { FORM_USABLE_J } from './crawl-detail.js';
 import type { Tx } from './tx.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -230,11 +231,13 @@ export async function findApplicationForPosting(
     form_schema_id: string | null;
     schema: unknown;
   }>(sql`
-    SELECT a.id, a.state, a.lane, a.profile_id, j.form_schema_id, fs.schema
+    SELECT a.id, a.state, a.lane, a.profile_id, fs.id AS form_schema_id, fs.schema
       FROM applications a
       JOIN jobs j ON j.id = a.job_id
       JOIN company_boards b ON b.id = j.board_id
-      LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id
+      -- T-821 D8: a form the crawl has not read for the listing now stored is not used; the
+      -- extension then reads the form from the page itself.
+      LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id AND ${FORM_USABLE_J}
      WHERE a.user_id = ${userId}
        AND a.ats = ${posting.ats}
        AND b.ats = ${posting.ats}
