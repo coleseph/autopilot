@@ -12,6 +12,7 @@ import { claimDetailBatch, type DetailBatch } from './crawl-detail-claim.js';
 import { commitDetailBatch, type DetailResult } from './crawl-detail-commit.js';
 import { enqueueDetails, usableFormSchemaId, type DetailEnqueue } from './crawl-detail.js';
 import { ensureJobSources, upsertDiscoveredJobs, type DiscoveredJob } from './discovery.js';
+import { claimPendingJobs } from './enrichment.js';
 import { reconcileBoardListing } from './job-closure.js';
 import { createRole, refreshRole } from './job-roles.js';
 import { staleSearchRoles } from './job-search.js';
@@ -287,5 +288,65 @@ describe.skipIf(DATABASE_URL === undefined)('T-821 details dropped unread (real 
     expect((await moved())?.job).toBe(false);
     await listed('Staff engineer', 'h-1b');
     expect((await moved())?.job).toBe(true);
+  });
+  it('pay read from the text keeps its mark through the next enrichment, and stated pay takes the mark over', async () => {
+    await list([1], [want(1)], T0);
+    await commit(await mustClaim(T0), T0, (jobId) => ({
+      jobId,
+      kind: 'read',
+      columns: { pay: {} },
+    }));
+    const source = async () =>
+      (await tx1<{ comp_source: string | null }>('SELECT comp_source FROM jobs', []))?.comp_source;
+    const claimed = async () => {
+      await tdb.pool.query(
+        "UPDATE jobs SET enrich_status = 'pending', enrich_claimed_at = NULL, enrich_attempts = 0",
+      );
+      const [j] = await sys((tx) => claimPendingJobs(tx, 10));
+      return { compMin: j?.compMin ?? null, compMax: j?.compMax ?? null };
+    };
+    await tdb.pool.query(
+      `UPDATE jobs SET pay_min = 120000, pay_max = 150000, comp_currency = 'USD', comp_source = 'text'`,
+    );
+    // A changed title queues enrichment again: the text is read again, its old figure is not
+    // handed over as pay the posting stated.
+    expect(await claimed()).toEqual({ compMin: null, compMax: null });
+    // A sweep whose detail has no pay leaves the text pay and its mark.
+    await list([], [want(1, 'sweep')], hours(1));
+    await commit(await mustClaim(hours(1)), hours(1), (jobId) => ({
+      jobId,
+      kind: 'read',
+      columns: { pay: {} },
+    }));
+    expect(await jobRow(1)).toMatchObject({ pay_min: '120000' });
+    expect(await source()).toBe('text');
+    // Pay the detail states is the posting's own: enrichment gets it.
+    await list([], [want(1, 'sweep')], hours(2));
+    await commit(await mustClaim(hours(2)), hours(2), (jobId) => ({
+      jobId,
+      kind: 'read',
+      columns: { pay: { min: 100_000, max: 110_000, currency: 'USD' } },
+    }));
+    expect(await source()).toBe('ats');
+    expect(await claimed()).toEqual({ compMin: 100_000, compMax: 110_000 });
+    // So is pay a list states (a connector whose list carries it).
+    await tdb.pool.query("UPDATE jobs SET comp_source = 'text'");
+    await sys((tx) =>
+      upsertDiscoveredJobs(tx, {
+        sourceId,
+        boardId,
+        jobs: [{ ...job(1), compMin: 95_000, compMax: 105_000, compCurrency: 'USD' }],
+      }),
+    );
+    expect(await source()).toBe('ats');
+    // Stated pay that the detail no longer states goes, with its mark.
+    await list([], [want(1, 'sweep')], hours(3));
+    await commit(await mustClaim(hours(3)), hours(3), (jobId) => ({
+      jobId,
+      kind: 'read',
+      columns: { pay: {} },
+    }));
+    expect((await jobRow(1)).pay_min).toBeNull();
+    expect(await source()).toBeNull();
   });
 });

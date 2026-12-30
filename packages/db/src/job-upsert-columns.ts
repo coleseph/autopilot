@@ -6,6 +6,9 @@ export const WHOLE_POSTING = sql`
         comp_min = EXCLUDED.comp_min, comp_max = EXCLUDED.comp_max,
         pay_min = EXCLUDED.pay_min, pay_max = EXCLUDED.pay_max,
         comp_currency = EXCLUDED.comp_currency, description_text = EXCLUDED.description_text,
+        -- T-821: pay the posting states is marked as such, also where it replaces pay read from the text.
+        comp_source = CASE WHEN EXCLUDED.pay_min IS NOT NULL OR EXCLUDED.pay_max IS NOT NULL
+                           THEN 'ats' ELSE jobs.comp_source END,
         description_hash = EXCLUDED.description_hash,
         content_hash = EXCLUDED.content_hash,
         -- T-961: only new text or a reopen counts as a change; a crawl touch never moves it.
@@ -35,6 +38,8 @@ export function listColumns(adds: readonly ('pay' | 'text' | 'form')[]) {
     ? sql`pay_min = jobs.pay_min`
     : sql`comp_min = EXCLUDED.comp_min, comp_max = EXCLUDED.comp_max,
         pay_min = EXCLUDED.pay_min, pay_max = EXCLUDED.pay_max,
+        comp_source = CASE WHEN EXCLUDED.pay_min IS NOT NULL OR EXCLUDED.pay_max IS NOT NULL
+                           THEN 'ats' ELSE jobs.comp_source END,
         comp_currency = EXCLUDED.comp_currency`;
   const text = adds.includes('text')
     ? sql`description_text = jobs.description_text`

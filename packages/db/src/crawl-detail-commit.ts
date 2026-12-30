@@ -96,6 +96,7 @@ const num = (v: string | null): number | undefined => (v === null ? undefined : 
 async function settleJob(tx: Tx, job: JobRow, columns: DetailColumns): Promise<void> {
   // Pay that enrichment read out of the text sits in the same columns. The posting did not state
   // it, so it is no part of the content hash, and a detail without pay leaves it where it is.
+  // Pay the detail states takes the mark over (`ats`), so the next enrichment gets it as stated.
   const fromText = job.comp_source === 'text';
   const stated = columns.pay !== undefined && !noPay(columns.pay) ? columns.pay : undefined;
   const keepPay = fromText && stated === undefined;
@@ -108,7 +109,8 @@ async function settleJob(tx: Tx, job: JobRow, columns: DetailColumns): Promise<v
     ? sql``
     : sql`pay_min = ${pay.min ?? null}, pay_max = ${pay.max ?? null},
       comp_min = ${int4OrNull(pay.min)}, comp_max = ${int4OrNull(pay.max)},
-      comp_currency = ${pay.currency ?? null},`;
+      comp_currency = ${pay.currency ?? null},
+      comp_source = ${columns.pay === undefined ? sql`comp_source` : stated === undefined ? null : 'ats'},`;
   const description =
     columns.text === undefined
       ? (job.description_text ?? undefined)

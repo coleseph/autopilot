@@ -82,8 +82,12 @@ export async function claimPendingJobs(
       ORDER BY last_seen_at DESC NULLS LAST
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED)
-    RETURNING id, title, location, remote_type, ${PAY_MIN} AS comp_min, ${PAY_MAX} AS comp_max,
-              comp_currency,
+    RETURNING id, title, location, remote_type,
+              -- T-821: pay an earlier enrichment read out of the text is not pay the posting
+              -- stated. It is not handed back, so the text is read again and keeps its mark.
+              CASE WHEN comp_source = 'text' THEN NULL ELSE ${PAY_MIN} END AS comp_min,
+              CASE WHEN comp_source = 'text' THEN NULL ELSE ${PAY_MAX} END AS comp_max,
+              CASE WHEN comp_source = 'text' THEN NULL ELSE comp_currency END AS comp_currency,
               description_text, content_hash, version, enriched_hash, enrich_attempts`);
   return res.rows.map((r) => ({
     id: r.id,

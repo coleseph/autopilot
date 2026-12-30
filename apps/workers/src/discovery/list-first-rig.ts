@@ -4,7 +4,6 @@
  */
 import { Readable } from 'node:stream';
 import { postingFormState, type DataAccess } from '@autopilot/db';
-import type { TestDatabase } from '@autopilot/db/testing';
 import {
   ConnectorRegistry,
   createDiscoveryRuntime,
@@ -91,53 +90,58 @@ function server(slug: string, postings: Map<number, Posting>) {
   return { transport, calls };
 }
 
+/** The test file's own query on its throwaway database: SQL is run there, not here. */
+type Query = (text: string, args?: unknown[]) => Promise<{ rows: unknown[] }>;
 interface Env {
-  readonly tdb: () => TestDatabase;
+  readonly q: Query;
   readonly data: () => DataAccess;
 }
-const query =
-  (env: Env) =>
-  <T extends object>(text: string, args: unknown[] = []) =>
-    env.tdb().pool.query<T>(text, args);
-type Query = ReturnType<typeof query>;
+interface JobRow {
+  external_id: string;
+  title: string;
+  pay_min: string | null;
+  version: number;
+  content_hash: string;
+  has_form: boolean;
+  description_text: string | null;
+}
+interface QueueRow {
+  external_id: string;
+  reason: string;
+  state: string;
+  leased: boolean;
+}
 
 /** What one board has stored and queued; posting ids are shown without the board's range. */
 function boardReaders(env: Env, q: Query, boardId: string, id: (n: number) => number) {
   const failures = () =>
-    q<{ external_id: string; transit_failures: number }>(
+    q(
       `SELECT (j.external_id::int % 1000)::text AS external_id, dq.transit_failures
          FROM posting_detail_queue dq JOIN jobs j ON j.id = dq.job_id
         WHERE dq.board_id = $1 AND dq.transit_failures > 0 ORDER BY j.external_id::int`,
       [boardId],
-    ).then((r) => r.rows);
+    ).then((r) => r.rows as { external_id: string; transit_failures: number }[]);
   const jobs = () =>
-    q<{
-      external_id: string;
-      title: string;
-      pay_min: string | null;
-      version: number;
-      content_hash: string;
-      has_form: boolean;
-      description_text: string | null;
-    }>(
+    q(
       `SELECT (external_id::int % 1000)::text AS external_id, title, pay_min, version, content_hash, description_text,
               form_schema_id IS NOT NULL AS has_form
          FROM jobs WHERE board_id = $1 ORDER BY external_id::int`,
       [boardId],
-    ).then((r) => r.rows);
+    ).then((r) => r.rows as JobRow[]);
   const queue = () =>
-    q<{ external_id: string; reason: string; state: string; leased: boolean }>(
+    q(
       `SELECT (j.external_id::int % 1000)::text AS external_id, dq.reason, dq.state, dq.leased_by IS NOT NULL AS leased
          FROM posting_detail_queue dq JOIN jobs j ON j.id = dq.job_id
         WHERE dq.board_id = $1 ORDER BY j.external_id::int`,
       [boardId],
-    ).then((r) => r.rows);
+    ).then((r) => r.rows as QueueRow[]);
   const formState = async (n: string) => {
-    const job = await q<{ id: string }>(
-      'SELECT id FROM jobs WHERE board_id = $1 AND external_id = $2',
-      [boardId, String(id(Number(n)))],
-    );
-    return sys(env.data(), 'test', (tx) => postingFormState(tx, job.rows[0]?.id ?? ''));
+    const job = await q('SELECT id FROM jobs WHERE board_id = $1 AND external_id = $2', [
+      boardId,
+      String(id(Number(n))),
+    ]);
+    const [row] = job.rows as { id: string }[];
+    return sys(env.data(), 'test', (tx) => postingFormState(tx, row?.id ?? ''));
   };
   return { failures, jobs, queue, formState };
 }
@@ -160,11 +164,11 @@ async function boardRig(env: Env, q: Query, base: number, slug: string, count: n
     resolve: () => Promise.resolve([{ address: '93.184.216.34', family: 4 }]),
     hostPolicy: { maxConcurrent: 4, minIntervalMs: 0 },
   });
-  const board = await q<{ id: string }>(
+  const board = await q(
     "INSERT INTO company_boards (ats, slug) VALUES ('greenhouse', $1) RETURNING id",
     [slug],
   );
-  const boardId = board.rows[0]?.id ?? '';
+  const boardId = (board.rows as { id: string }[])[0]?.id ?? '';
   const refresh = async () => {
     await q(
       'UPDATE company_boards SET last_checked_at = NULL, due_at = NULL, etag = NULL WHERE id = $1',
@@ -205,8 +209,8 @@ async function boardRig(env: Env, q: Query, base: number, slug: string, count: n
 /** Boards of one test file: every board gets its own range of posting ids. */
 export function listFirstRigs(env: Env) {
   let rigs = 0;
-  const q = query(env);
+  const { q } = env;
   // Posting ids are unique per hiring system, so every board of this file gets its own range.
   const rig = (slug: string, count: number) => boardRig(env, q, (rigs += 1) * 1000, slug, count);
-  return { rig, q };
+  return { rig };
 }

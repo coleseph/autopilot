@@ -21,7 +21,8 @@ const it = originIt(vitestIt);
 describe.skipIf(DATABASE_URL === undefined)('T-821 list first, details afterwards', () => {
   let tdb: TestDatabase;
   let data: DataAccess;
-  const { rig, q } = listFirstRigs({ tdb: () => tdb, data: () => data });
+  const q = <T extends object>(text: string, args: unknown[] = []) => tdb.pool.query<T>(text, args);
+  const { rig } = listFirstRigs({ q, data: () => data });
 
   beforeAll(async () => {
     tdb = await createTestDatabase();
