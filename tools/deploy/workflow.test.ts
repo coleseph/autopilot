@@ -5,21 +5,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { loadConfig, PROMOTION_ORDER } from '../../infra/src/config.js';
 
 const root = (p: string): string => fileURLToPath(new URL(`../../${p}`, import.meta.url));
 const workflow = readFileSync(root('.github/workflows/deploy.yml'), 'utf8');
+
+const job = (name: string): string => {
+  const start = workflow.indexOf(`\n  ${name}:\n`);
+  expect(start).toBeGreaterThan(0);
+  const next = /\n {2}[a-z]+:\n/u.exec(workflow.slice(start + 1));
+  return workflow.slice(start, next === null ? undefined : start + 1 + next.index);
+};
 
 describe('deploy workflow', () => {
   it('has no long-lived AWS keys and no secrets context', () => {
     expect(workflow).not.toMatch(/AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|secrets\./u);
   });
-
-  const job = (name: string): string => {
-    const start = workflow.indexOf(`\n  ${name}:\n`);
-    expect(start).toBeGreaterThan(0);
-    const next = /\n {2}[a-z]+:\n/u.exec(workflow.slice(start + 1));
-    return workflow.slice(start, next === null ? undefined : start + 1 + next.index);
-  };
 
   it('never runs on pull_request_target and only the three deploy jobs and attest get an OIDC token', () => {
     expect(workflow).not.toContain('pull_request_target');
@@ -242,5 +243,61 @@ describe('verify-commit.sh', () => {
         rmSync(dir, { recursive: true, force: true });
       }
     });
+  });
+});
+
+/**
+ * A setting that loadConfig reads but the deploy job does not pass is silently unset in every
+ * pipeline deploy, so a hand `cdk deploy` that set it is undone by the next merge (T-892).
+ */
+describe('settings the deploy workflow passes to cdk (T-892)', () => {
+  /** Looked up by loadConfig, deliberately not a workflow variable. */
+  const NOT_PASSED: Record<string, string> = {
+    Region: 'every environment is us-east-1, which the workflow and its registry assume',
+  };
+  /** Passed as a fixed value in the workflow, not from a repository variable. */
+  const FIXED: Record<string, string> = {
+    // Phone pairing stays off until the mobile launch gate (T-943); prod needs an explicit value.
+    MobileRedirectUris: 'none',
+  };
+  const config = readFileSync(root('infra/src/config.ts'), 'utf8');
+
+  /** Names as config.ts writes them, plus what a run records, so a conditional lookup counts too. */
+  const settings = (): string[] => {
+    const names = new Set([...config.matchAll(/`\$\{name\}([A-Z]\w*)`/gu)].map((m) => m[1] ?? ''));
+    for (const env of PROMOTION_ORDER) {
+      loadConfig(env, (key) => {
+        names.add(key.slice(env.length));
+        return undefined;
+      });
+    }
+    return [...names].filter((n) => !(n in NOT_PASSED)).sort();
+  };
+  const snake = (name: string): string => name.replace(/([A-Z])/gu, '_$1').toUpperCase();
+
+  it('T-892 AC 2: every lookup in config.ts has the form this test can read', () => {
+    expect(config.match(/\blookup\((?!`\$\{name\}[A-Z]\w*`\))[^)]*\)/gu)).toBeNull();
+    expect(settings()).toContain('MobileRedirectUris');
+    expect(settings()).toContain('GmailClientId');
+  });
+
+  it.each(PROMOTION_ORDER)('T-892 AC 1: the %s deploy gets every setting', (env) => {
+    const missing = settings().filter((name) => {
+      const variable = `${env.toUpperCase()}${snake(name)}`;
+      const github = name === 'Account' ? `${variable}_ID` : variable;
+      const value = FIXED[name] ?? `\${{ vars.AWS_${github} }}`;
+      const line = `CDK_${variable}: ${value}\n`;
+      // The account ids sit in the workflow-wide env: every synth needs all three.
+      return !(name === 'Account' ? workflow : job(env)).includes(line);
+    });
+    expect(missing).toEqual([]);
+  });
+
+  it('T-892 AC 3: the configuration section of the deploy runbook lists the same names', () => {
+    const runbook = readFileSync(root('docs/runbooks/deploy.md'), 'utf8');
+    const section = /\n## Configuration\n([\s\S]*?)\n## /u.exec(runbook)?.[1] ?? '';
+    const listed = [...section.matchAll(/`AWS_<ENV>_([A-Z0-9_]+)`/gu)].map((m) => m[1] ?? '');
+    const expected = settings().map((n) => snake(n).slice(1) + (n === 'Account' ? '_ID' : ''));
+    expect([...new Set(listed)].sort()).toEqual(expected.sort());
   });
 });
