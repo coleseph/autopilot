@@ -12,6 +12,9 @@ import { chunks } from './batch.js';
 import { int4OrNull } from './pay.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
+import { clockAt, holdHost, type PauseReason } from './crawl-hold.js';
+
+export { clockAt, holdHost, type HostHold } from './crawl-hold.js';
 
 export interface JobSourceDef {
   readonly key: string;
@@ -76,8 +79,6 @@ export type BoardCheck =
       readonly reason: PauseReason;
       readonly hostWide: boolean;
     };
-
-type PauseReason = 'robots_disallowed' | 'bot_check';
 
 /** A posting listed again with the same list entry: only its last-seen time moves (T-714 §4). */
 export interface SeenPosting {
@@ -176,11 +177,17 @@ export interface ClaimOptions {
   readonly lane?: string | undefined;
   /** The injected clock (T-950 §D3): null or absent reads the database's `now()`. */
   readonly now?: Date | null | undefined;
+  /**
+   * T-823: boards whose `host_key` is one of these are left alone. A lane passes the hosts that
+   * already hold their share of its slots, so one busy host cannot take every slot.
+   */
+  readonly skipHosts?: readonly string[] | undefined;
+  /**
+   * T-823: ask whether each claimed board is in demand (`app_crawl_board_demand`, migration 0126),
+   * which needs system scope `discovery`. Without it every board reports no demand.
+   */
+  readonly demand?: boolean | undefined;
 }
-
-/** `$now` of one statement: the injected time, or the database's own `now()` when there is none. */
-export const clockAt = (now: Date | null | undefined) =>
-  sql`coalesce(${now?.toISOString() ?? null}::timestamptz, now())`;
 
 /**
  * The claim behind `claimDueBoards` and the leased claim (`claimLeasedBoards`, crawl-lease.ts). A
@@ -194,6 +201,13 @@ export async function claimBoards(tx: Tx, opts: ClaimOptions): Promise<DueBoard[
       : sql`, lease_seq = lease_seq + 1, leased_by = ${opts.lease.worker},
             lease_until = ${at} + make_interval(secs => ${opts.lease.seconds})`;
   const lane = opts.lane === undefined ? sql`` : sql`AND crawl_lane = ${opts.lane}`;
+  const demand = opts.demand === true ? sql`app_crawl_board_demand(company_boards.id)` : sql`false`;
+  const skip = opts.skipHosts ?? [];
+  const hosts =
+    skip.length === 0
+      ? sql``
+      : sql`AND (host_key IS NULL OR host_key NOT IN (
+              SELECT jsonb_array_elements_text(${JSON.stringify(skip)}::jsonb)))`;
   const leaseOut =
     opts.lease === undefined
       ? sql``
@@ -202,7 +216,7 @@ export async function claimBoards(tx: Tx, opts: ClaimOptions): Promise<DueBoard[
     UPDATE company_boards SET last_checked_at = ${at}, due_at = NULL${leaseSet}
     WHERE id IN (
       SELECT id FROM company_boards
-      WHERE retired_at IS NULL ${lane}
+      WHERE retired_at IS NULL ${lane} ${hosts}
         AND (paused_until IS NULL OR paused_until <= ${at})
         AND NOT EXISTS (SELECT 1 FROM crawl_host_holds h
                         WHERE h.host_key = company_boards.host_key AND h.until > ${at})
@@ -222,7 +236,7 @@ export async function claimBoards(tx: Tx, opts: ClaimOptions): Promise<DueBoard[
       CASE WHEN detail_refreshed_at IS NULL
              OR detail_refreshed_at <= ${at} - make_interval(secs => ${DETAIL_SWEEP_EVERY_SECONDS})
            THEN detail_sweep_seq % ${DETAIL_SWEEP_BUCKETS} END AS "sweepBucket",
-      false AS "hasDemand",${leaseOut}
+      ${demand} AS "hasDemand",${leaseOut}
       EXISTS (SELECT 1 FROM jobs j WHERE j.board_id = company_boards.id
                 AND j.closed_at IS NULL AND j.missing_count >= 1) AS "closurePending"`);
   return r.rows;
@@ -354,29 +368,6 @@ export async function applyBoardCheck(
       now,
     });
   }
-}
-
-/** Why a host is held (T-950 §D4): the claim skips every board on it until `until`. */
-export interface HostHold {
-  readonly hostKey: string;
-  readonly until: Date;
-  readonly reason: 'budget_paused' | 'hourly_cap' | PauseReason;
-  readonly setBy: string;
-  readonly now?: Date | null | undefined;
-}
-
-/** Writes or extends a hold: the later of the old and new end wins. Never shortens one. */
-export async function holdHost(tx: Tx, hold: HostHold): Promise<void> {
-  await tx.execute(sql`INSERT INTO crawl_host_holds (host_key, until, reason, set_by, set_at)
-    VALUES (${hold.hostKey}, ${hold.until.toISOString()}, ${hold.reason}, ${hold.setBy},
-            ${clockAt(hold.now)})
-    ON CONFLICT (host_key) DO UPDATE SET
-      reason = CASE WHEN EXCLUDED.until >= crawl_host_holds.until THEN EXCLUDED.reason
-                    ELSE crawl_host_holds.reason END,
-      set_by = CASE WHEN EXCLUDED.until >= crawl_host_holds.until THEN EXCLUDED.set_by
-                    ELSE crawl_host_holds.set_by END,
-      set_at = EXCLUDED.set_at,
-      until = greatest(crawl_host_holds.until, EXCLUDED.until)`);
 }
 
 /** T-714 §4: externalId -> listing hash for the board's jobs that have one, in one query. */

@@ -9,14 +9,12 @@ import {
   claimLeasedBoards,
   ensureFeedBoards,
   ensureJobSources,
-  holdHost,
   LeaseLost,
   loadListingHashes,
   markPostingsSeen,
   reconcileBoardListing,
   recordLeasedBoardCheck,
   recordPostingFormSchema,
-  releaseBoardLease,
   renewBoardLease,
   upsertDiscoveredJobs,
   withBoardLease,
@@ -46,6 +44,7 @@ import {
 } from '@autopilot/sources';
 import { createHash, randomUUID } from 'node:crypto';
 import { listingPart, writeQuarantine } from './quarantine.js';
+import { releaseWithDeferral } from './release.js';
 
 import { currentOrigin, NoActiveSpanError, withSystemTrace } from '@autopilot/observability';
 
@@ -135,9 +134,16 @@ export function dbBoardStore(
   ): Promise<void> =>
     commitBoard({ data, sourceIds, options, now: now() }, leaseOf(board), board, outcome, write);
   return {
-    claimDue: async (limit) => {
+    claimDue: async (limit, filter) => {
       const claimed = await sys(data, 'claim due boards', (tx) =>
-        claimLeasedBoards(tx, { worker, limit, leaseSeconds, lane: options.lane, now: now() }),
+        claimLeasedBoards(tx, {
+          worker,
+          limit,
+          leaseSeconds,
+          lane: options.lane,
+          now: now(),
+          skipHosts: filter?.skipHosts,
+        }),
       );
       return claimed.map(({ lease, ...board }) => {
         leases.set(board, lease);
@@ -224,31 +230,6 @@ function announcePause(
   ) {
     options.onPauseEvent?.({ kind: 'resumed', lane });
   }
-}
-
-/**
- * Gives a board's lease back. When the shared budget said when the host is open again, the board
- * comes due then and no lane claims the host's other boards before that (T-950 §D4).
- */
-async function releaseWithDeferral(
-  tx: Parameters<typeof releaseBoardLease>[0],
-  lease: BoardLease,
-  at: { host: string; worker: string; now: Date | null },
-  deferral: { readonly retryAtMs: number; readonly reason: 'paused' | 'hourly_cap' } | undefined,
-): Promise<void> {
-  if (deferral === undefined) {
-    await releaseBoardLease(tx, lease);
-    return;
-  }
-  const until = new Date(deferral.retryAtMs);
-  await releaseBoardLease(tx, lease, until);
-  await holdHost(tx, {
-    hostKey: at.host,
-    until,
-    reason: deferral.reason === 'paused' ? 'budget_paused' : 'hourly_cap',
-    setBy: at.worker,
-    now: at.now,
-  });
 }
 
 /**

@@ -31,6 +31,7 @@ import {
   type ConnectorRegistry,
   type JobRecord,
 } from './connector.js';
+import type { ClaimFilter } from './host-turns.js';
 import { laneOf } from './lanes.js';
 import { collectPostings, type UnchangedPosting } from './posting-collect.js';
 import {
@@ -106,13 +107,13 @@ export type BoardOutcome =
       readonly hostWide: boolean;
     }
   /**
-   * T-714: the shared host budget refused (hourly cap, a long pause, or the store is down). The
-   * board is not recorded: it stays claimed and comes due again after one interval, with its
-   * health and failure count untouched.
+   * T-714: the shared host budget refused (hourly cap, a pause, or the store is down), or the
+   * refresh was abandoned while it waited in the host's line (T-823, `waiting`). The board is not
+   * recorded: it is given back with its health and failure count untouched.
    */
   | {
       readonly status: 'deferred';
-      readonly reason: 'hourly_cap' | 'paused' | 'budget_unavailable';
+      readonly reason: 'hourly_cap' | 'paused' | 'waiting' | 'budget_unavailable';
       /** T-950 §D4: when the host is open again, epoch ms; absent when the budget is down. */
       readonly retryAtMs?: number;
     };
@@ -145,8 +146,11 @@ export interface BoardGuard {
 }
 
 export interface BoardStore {
-  /** Claims up to `limit` due boards so no other worker refreshes them concurrently. */
-  claimDue(limit: number): Promise<readonly BoardRef[]>;
+  /**
+   * Claims up to `limit` due boards so no other worker refreshes them concurrently. T-823: boards
+   * of the filter's hosts are left alone (a lane's fair turns between hosts).
+   */
+  claimDue(limit: number, filter?: ClaimFilter): Promise<readonly BoardRef[]>;
   record(board: BoardRef, outcome: RecordedOutcome): Promise<void>;
   /**
    * T-714 §4: externalId -> stored listing hash for the board's jobs, in one query. Without it
@@ -164,11 +168,16 @@ export interface BoardStore {
   /**
    * T-950: a deferred board gives its lease back. With `retryAtMs` (the host budget said when the
    * host is open again) the board comes due then and the host is held until then (§D4), so no
-   * lane claims and releases the host's other boards in a loop. Otherwise it is released unchanged.
+   * lane claims and releases the host's other boards in a loop. Reason `waiting` (T-823: the
+   * refresh was abandoned in the host's line) sets the due time and holds nothing. Otherwise the
+   * board is released unchanged.
    */
   release?(
     board: BoardRef,
-    deferral?: { readonly retryAtMs: number; readonly reason: 'hourly_cap' | 'paused' },
+    deferral?: {
+      readonly retryAtMs: number;
+      readonly reason: 'hourly_cap' | 'paused' | 'waiting';
+    },
   ): Promise<void>;
 }
 
@@ -200,6 +209,11 @@ export interface TickDeps {
   readonly robots: RobotsCache;
   readonly sink: JobSink;
   readonly signal?: AbortSignal;
+  /**
+   * T-823: when this refresh's deadline runs out, on the limiter's clock. A host that only opens
+   * after it is not waited for: the board is deferred to that time instead of failing.
+   */
+  readonly deadlineAtMs?: number | undefined;
   /** T-714: when set, a tick checks the shared budget answers before it claims any board. */
   readonly shared?: Pick<SharedHostLimiter, 'ready'>;
   /** Jitter source for the next due time, [0, 1). Tests pin it. */
@@ -246,7 +260,12 @@ export async function refreshBoard(deps: TickDeps, board: BoardRef): Promise<Boa
         : deps.signal === undefined
           ? guard.signal
           : AbortSignal.any([deps.signal, guard.signal]);
-    return await refreshListed(deps, board, signal);
+    const { deadlineAtMs, fetcher } = deps;
+    const timed: TickDeps =
+      deadlineAtMs === undefined
+        ? deps
+        : { ...deps, fetcher: (req, sig) => fetcher({ ...req, deadlineAtMs }, sig) };
+    return await refreshListed(timed, board, signal);
   } finally {
     guard?.release();
   }
