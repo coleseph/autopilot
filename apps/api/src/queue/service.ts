@@ -138,7 +138,7 @@ async function listQueue(t: Tx, userId: string, profileId: string, limit: number
             ? [{ kind: k.kind as KnockoutKind, detail: k.detail }]
             : [],
         ),
-        formState: row?.formState ?? 'ready',
+        formState: row.formState,
       };
     }),
     remaining: await remaining(

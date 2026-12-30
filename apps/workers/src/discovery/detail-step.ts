@@ -59,7 +59,7 @@ export interface DetailStepOptions {
 }
 
 /** Why a batch stopped before its last posting. */
-export type DetailStop = 'deferred' | 'refused' | 'transit' | 'aborted';
+type DetailStop = 'deferred' | 'refused' | 'transit' | 'aborted';
 
 export interface DetailStepResult extends DetailCommitSummary {
   readonly ats: string;

@@ -9,11 +9,11 @@
 import { applicationFormState, type DataAccess } from '@autopilot/db';
 import { step } from '../workflows/steps.js';
 
-export const FORM_WAIT_FIRST_MS = 60_000;
-export const FORM_WAIT_STEP_MAX_MS = 30 * 60_000;
+const FORM_WAIT_FIRST_MS = 60_000;
+const FORM_WAIT_STEP_MAX_MS = 30 * 60_000;
 export const FORM_WAIT_MAX_MS = 24 * 3_600_000;
 /** `applications.held_form_reading`: reported once when an application has waited this long. */
-export const FORM_HELD_REPORT_MS = 3_600_000;
+const FORM_HELD_REPORT_MS = 3_600_000;
 
 /**
  * `usable`: draft now (the form is read, or the system has none and the page is used).

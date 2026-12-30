@@ -31,7 +31,7 @@ export interface DetailRef {
 /** A third unreadable answer ends the row in `given_up`. */
 export const DETAIL_GIVE_UP_AFTER = 3;
 /** A job counted missing by a listing is not asked for until the closure rule has decided. */
-export const DETAIL_MISSING_HOLD_HOURS = 6;
+const DETAIL_MISSING_HOLD_HOURS = 6;
 
 const PRIORITY: Readonly<Record<DetailReason, number>> = { new: 1, changed: 2, sweep: 3 };
 
