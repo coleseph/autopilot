@@ -14,15 +14,10 @@ import {
   TAXONOMY,
   taxonomyExemplars,
 } from '@autopilot/intents';
-import {
-  CRAWL_KEY_PREFIX,
-  createValkeyKv,
-  createValkeyKvWithIam,
-  iamTokenProvider,
-  MemoryKv,
-} from '@autopilot/kv';
 import { DEFAULT_LIMITS, type Gateway } from '@autopilot/llm-gateway';
-import { boardConnectors, crawlerUserAgent } from '@autopilot/sources';
+import { METRIC_EVENTS } from '@autopilot/observability/alert-rules';
+import { crawlerUserAgent } from '@autopilot/sources';
+import { createTermsFetcher } from '../terms-watch/fetcher.js';
 import { clamdScanner, createEicarScanner, type Scanner } from '@autopilot/files';
 import { createAwsTranscribeAdapter } from '@autopilot/speech';
 import { LambdaClient } from '@aws-sdk/client-lambda';
@@ -43,8 +38,6 @@ import { registerDraftWorkflow } from '../draft/workflow.js';
 import type { QuestionMatcher } from '../apply/fields.js';
 import { billingSignalHooks } from '../billing/signals.js';
 import { registerBillingSync } from '../billing/sync.js';
-import { createWorkerDiscoveryRuntime, deferredCrawlStore } from '../discovery/index.js';
-import { fixtureResolver, fixtureTransport } from '../discovery/fixture-transport.js';
 import { registerPrepPack } from '../coach/workflow.js';
 import { registerMatchProfile } from '../match/workflow.js';
 import {
@@ -68,6 +61,7 @@ import {
   type NotifyDeps,
   type QueueLike,
 } from '../notify/index.js';
+import { buildDiscovery } from './boot-discovery.js';
 import { createS3AuditSink } from '../audit/s3-sink.js';
 import { createS3AudioStore, registerPractice, type VoiceDeps } from '../practice/index.js';
 import { createLambdaExtractor, createS3ResumeReader } from '../resume/ports.js';
@@ -230,67 +224,20 @@ function buildBilling(ctx: WorkerCtx) {
   };
 }
 
-/** IAM over TLS (ElastiCache); a plain local Valkey only in dev and test (config checks the url). */
-function connectCrawlStore(ctx: WorkerCtx) {
-  const { cfg } = ctx;
-  const url = cfg.CRAWL_KV_URL ?? '';
-  const keySecret = cfg.CRAWL_KV_KEY_SECRET ?? '';
-  if (!url.startsWith('rediss://')) {
-    localOnly(ctx, 'a local crawl store without IAM', 'local-crawl-store');
-    return Promise.resolve(createValkeyKv({ url, keySecret, keyPrefix: CRAWL_KEY_PREFIX }));
-  }
-  const user = cfg.CRAWL_KV_USER ?? '';
-  return createValkeyKvWithIam({
-    url,
-    keySecret,
-    keyPrefix: CRAWL_KEY_PREFIX,
-    username: user,
-    token: iamTokenProvider({
-      cacheName: cfg.CRAWL_KV_CACHE_NAME ?? '',
-      userId: user,
-      region: cfg.AWS_REGION ?? '',
-    }),
-  });
-}
-
 /**
- * T-301/T-714: board crawling on the shared per-host budget. Off without the crawl store: N tasks
- * on per-process budgets would multiply the load on each ATS host (AB-04), so it never falls back.
+ * T-953: the weekly terms watcher. Its fetcher names a contact page on our domain like the
+ * crawler's, so a plain-http dev origin has none and the job is left off there.
  */
-function buildDiscovery(ctx: WorkerCtx): WorkerWiring['discovery'] {
-  const { cfg } = ctx;
-  const fixture = cfg.FIXTURE_NETWORK_ORIGIN;
-  if (fixture !== undefined && !workerGroupEnabled(cfg, 'crawl')) {
-    // T-728 D6 and review condition 6: on the fixture network only (dev/test, loopback, a fixed
-    // host list), so a per-process budget cannot add load to any real ATS host (AB-04). With a
-    // crawl store configured, the shared budget below is used as everywhere else.
-    localOnly(ctx, 'discovery on the fixture network', 'fixture-discovery');
-    return {
-      registry: boardConnectors(),
-      runtime: createWorkerDiscoveryRuntime({
-        userAgent: crawlerUserAgent(`https://${new URL(cfg.WEB_ORIGIN).host}`),
-        budgetStore: new MemoryKv(),
-        transport: fixtureTransport(fixture),
-        resolve: fixtureResolver,
-        log: ctx.log,
-      }),
-    };
+function termsWatchWiring(ctx: WorkerCtx): Pick<WorkerWiring, 'termsWatch'> {
+  if (new URL(ctx.cfg.WEB_ORIGIN).protocol !== 'https:') {
+    ctx.disabled.push('terms.watch');
+    return {};
   }
-  // The crawler names an https contact page on our domain (T-301 honest user agent); a plain-http
-  // dev origin has none, so dev crawls only with an https WEB_ORIGIN.
-  if (!workerGroupEnabled(cfg, 'crawl') || new URL(cfg.WEB_ORIGIN).protocol !== 'https:') {
-    ctx.disabled.push('discovery.crawl', 'discovery.registry_health');
-    return undefined;
-  }
-  const crawl = deferredCrawlStore(connectCrawlStore(ctx));
-  ctx.closers.push(() => crawl.close());
   return {
-    registry: boardConnectors(),
-    runtime: createWorkerDiscoveryRuntime({
-      userAgent: crawlerUserAgent(cfg.WEB_ORIGIN),
-      budgetStore: crawl.store,
+    termsWatch: {
+      fetcher: createTermsFetcher({ userAgent: crawlerUserAgent(ctx.cfg.WEB_ORIGIN) }),
       log: ctx.log,
-    }),
+    },
   };
 }
 
@@ -520,6 +467,8 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     ...(discovery ? { discovery } : {}),
     closedJobSweep: true,
     intentSeed: true,
+    titleSeed: { load: () => ctx.data.loadTitleCatalog() },
+    ...termsWatchWiring(ctx),
     enrich: {
       data,
       gateway,
@@ -530,6 +479,12 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     ...(ctx.cfg.ENRICH_BATCH === '1' ? { enrichBatch: { data, gateway } } : {}),
     embed: { data, embedder },
     dedupe: true,
+    onSearchReconciled: (fixed) => {
+      ctx.log.warn('job search rows repaired', {
+        event: METRIC_EVENTS.jobSearchReconcileFixed,
+        count: fixed,
+      });
+    },
     // T-705: the fan-out writes workflow.match_profile rows, consumed by this role's match workflow.
     matchFanout: {
       data,
@@ -546,6 +501,8 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     },
     // T-718: the database gauges, read once a minute.
     opsSnapshot: { data },
+    // T-959 part 2: the daily send route health measure; it can only close a route.
+    routeHealth: { data, log: ctx.log },
     ...(auditExport ? { auditExport } : {}),
     ...(billing ? { billingJobs: billing.jobs } : {}),
   };

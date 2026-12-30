@@ -86,6 +86,15 @@ describe('answers, self-ID and voice screens (T-722)', () => {
             source: 'user',
             confirmedAt: '2026-12-20T10:00:00.000Z',
           });
+        } else if (url === '/v1/answers/first_name' && req.method === 'PUT') {
+          json(200, {
+            intentKey: 'first_name',
+            label: 'First name',
+            answerType: 'text',
+            value: (body as { value: string }).value,
+            source: 'user',
+            confirmedAt: '2026-12-20T10:00:00.000Z',
+          });
         } else if (url === '/v1/self-id' && req.method === 'GET') {
           json(200, {
             complete: selfIdSaved !== null,
@@ -167,6 +176,29 @@ describe('answers, self-ID and voice screens (T-722)', () => {
     await page.getByRole('button', { name: 'Save Work authorization' }).click();
     await page.getByText('Answer saved.').waitFor();
     expect(answerValue).toBe('Citizen');
+    await context.close();
+  });
+
+  it('offers the standard questions that have no answer yet, and saves one', async () => {
+    const context = await signedIn();
+    const page = await context.newPage();
+    await page.goto(`${webBase}/answers`);
+    await page.getByRole('heading', { name: 'Standard questions to answer' }).waitFor();
+    await page.getByLabel('First name', { exact: true }).fill('Avery');
+    await page.getByRole('button', { name: 'Save First name' }).click();
+    await page.getByText('Answer saved.').waitFor();
+    expect(calls.at(-1)?.url).toMatch(/^\/v1\/answers\?/);
+    expect(calls).toContainEqual({
+      method: 'PUT',
+      url: '/v1/answers/first_name',
+      body: { value: 'Avery' },
+    });
+    // A legal question starts with no choice made.
+    expect(
+      await page.getByLabel('Will you now or in the future need visa sponsorship?').inputValue(),
+    ).toBe('');
+    // Already answered, so it is only in the saved list.
+    expect(await page.getByLabel(/legally authorized/).count()).toBe(0);
     await context.close();
   });
 

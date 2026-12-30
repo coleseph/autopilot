@@ -3,22 +3,40 @@ import { DB_LOGIN_BY_SERVICE, SERVICE_NAMESPACE } from './compute.js';
 import type { AppSecretName } from './secrets.js';
 
 /** The long-running application services (the scanner has no application configuration). */
-export type AppService = 'api' | 'workers' | 'privacyWorkers' | 'gmailWorkers' | 'web' | 'admin';
+export type AppService =
+  | 'api'
+  | 'workers'
+  | 'privacyWorkers'
+  | 'gmailWorkers'
+  | 'crawlWorkers'
+  | 'web'
+  | 'admin'
+  | 'employerApi'
+  | 'employerWeb';
 
 export const API_PORT = 8080;
 export const WEB_PORT = 3000;
 export const ADMIN_PORT = 8090;
 export const WORKERS_HEALTH_PORT = 8081;
+/** The most crawl tasks autoscaling runs (T-950 D7); WORKER_MAX_SLOTS is twice this. */
+export const CRAWL_WORKERS_MAX_TASKS = 10;
 export const CLAMD_PORT = 3310;
+/** T-965 part 5: the employer API (inside the cluster only) and the employer web. */
+export const EMPLOYER_API_PORT = 8090;
+export const EMPLOYER_WEB_PORT = 3100;
 
 /** The names clients use inside the cluster (Service Connect aliases). */
 export const API_INTERNAL_HOST = `api.${SERVICE_NAMESPACE}`;
 export const SCANNER_INTERNAL_HOST = `scanner.${SERVICE_NAMESPACE}`;
+/** Reachable only from the employer web (platform-stack); never a public host. */
+export const EMPLOYER_API_INTERNAL_HOST = `employer-api.${SERVICE_NAMESPACE}`;
 
 export interface ServiceHosts {
   readonly app: string;
   readonly api: string;
   readonly admin: string;
+  /** T-965 D1 and O1: the employer web's own origin. */
+  readonly employer: string;
 }
 
 export function serviceHosts(domain: string): ServiceHosts {
@@ -26,6 +44,7 @@ export function serviceHosts(domain: string): ServiceHosts {
     app: `app.${domain}`,
     api: `api.${domain}`,
     admin: `admin.${domain}`,
+    employer: `employers.${domain}`,
   };
 }
 
@@ -58,6 +77,11 @@ export interface EnvInputs {
   readonly reviewerFunction: string;
   readonly dbAuditLogGroup: string;
   readonly notifyKeyArn: string;
+  /** T-890: the key that signs device tokens, and the other keys whose tokens are accepted. */
+  readonly tokenSigning: {
+    readonly signingAlias: string;
+    readonly otherPublishedAliases: readonly string[];
+  };
   /**
    * The shared KV store (T-709 cache, wired into the API by T-810): its TLS endpoint, the cache name
    * IAM tokens are minted for, the API's own cache user (limited to `ap:` keys), and the general
@@ -68,6 +92,8 @@ export interface EnvInputs {
     readonly cacheName: string;
     readonly apiUser: string;
     readonly workersUser: string;
+    /** The employer API's cache user (`emp:` keys); set only where employer is configured. */
+    readonly employerUser?: string;
   };
   /**
    * Notification email and push (T-717 part 5c): `NotifyMail.workerEnvironment()`, present only when
@@ -121,6 +147,11 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         KMS_DATA_KEY_ID: i.dataKeyArn,
         KMS_CREDENTIALS_KEY_ID: i.credentialsKeyArn,
         KMS_IMPORT_KEY_ID: i.importKeyArn,
+        // T-890: every deployed environment signs with KMS, so dev and staging prove it before prod.
+        AUTH_SIGNING_KMS_KEY_ID: i.tokenSigning.signingAlias,
+        ...(i.tokenSigning.otherPublishedAliases.length === 0
+          ? {}
+          : { AUTH_SIGNING_KMS_PUBLISHED_KEY_IDS: i.tokenSigning.otherPublishedAliases.join(',') }),
         S3_QUARANTINE_BUCKET: i.quarantineBucket,
         S3_DOCUMENTS_BUCKET: i.documentsBucket,
         // T-810: rate limits, lockout and OAuth state shared by every API task, IAM over TLS.
@@ -221,6 +252,21 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         GMAIL_PUSH_TOPIC: gmail.pushTopic,
       };
     }
+    case 'crawlWorkers':
+      return {
+        ...common,
+        ...dbCommon(DB_LOGIN_BY_SERVICE.crawlWorkers),
+        WORKER_ROLE: 'crawl',
+        // Executor slots (T-702): twice the autoscaling maximum of ten tasks (CRAWL_WORKERS_MAX_TASKS).
+        WORKER_MAX_SLOTS: '20',
+        // The crawler's honest user agent names this origin (T-950).
+        WEB_ORIGIN: `https://${i.hosts.app}`,
+        // T-714/T-950: the shared per-host budget, IAM over TLS as the workers' cache user on
+        // `crawl:` keys. The role refuses to boot without it (never a per-task budget).
+        CRAWL_KV_URL: `rediss://${i.kv.endpoint}`,
+        CRAWL_KV_USER: i.kv.workersUser,
+        CRAWL_KV_CACHE_NAME: i.kv.cacheName,
+      };
     case 'admin':
       return {
         ...common,
@@ -255,6 +301,36 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         // T-902: the phone hand-off pages and the app-link association files.
         ...mobileEnv(services),
       };
+    case 'employerApi': {
+      // T-965 part 5: deployed only with services.employer (services-stack), so these are set.
+      const employer = services.employer;
+      const kvUser = i.kv.employerUser;
+      if (employer === undefined || kvUser === undefined)
+        throw new Error('the employer API needs the employer settings');
+      return {
+        ...common,
+        ...dbCommon(DB_LOGIN_BY_SERVICE.employerApi),
+        HOST: '0.0.0.0',
+        PORT: String(EMPLOYER_API_PORT),
+        // Its only caller is the employer web task, which signs the visitor (T-802); no proxy hop.
+        TRUST_PROXY_HOPS: '0',
+        EMPLOYER_WEB_ORIGIN: `https://${i.hosts.employer}`,
+        EMPLOYER_AUTH_PROVIDER: 'workos',
+        EMPLOYER_WORKOS_CLIENT_ID: employer.workosClientId,
+        KV_URL: `rediss://${i.kv.endpoint}`,
+        KV_USER: kvUser,
+        KV_CACHE_NAME: i.kv.cacheName,
+      };
+    }
+    case 'employerWeb':
+      return {
+        NODE_ENV: 'production',
+        // Boot refuses a deployed process without its assertion key (client-assertion-keys.ts).
+        EMPLOYER_DEPLOYED: '1',
+        EMPLOYER_API_INTERNAL_ORIGIN: `http://${EMPLOYER_API_INTERNAL_HOST}:${String(EMPLOYER_API_PORT)}`,
+        // T-802: the entry the load balancer appended to X-Forwarded-For is the visitor.
+        EMPLOYER_TRUST_PROXY_HOPS: '1',
+      };
   }
 }
 
@@ -287,12 +363,9 @@ function mobileEnv(services: {
 export interface SecretField {
   readonly secret: AppSecretName;
   readonly name: string;
-  /** Skip in these environments (the PEM signer is refused in prod, which signs with KMS). */
-  readonly notIn?: 'prod';
 }
 
-const field = (secret: AppSecretName, name: string, notIn?: 'prod'): SecretField =>
-  notIn === undefined ? { secret, name } : { secret, name, notIn };
+const field = (secret: AppSecretName, name: string): SecretField => ({ secret, name });
 
 export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
   api: [
@@ -303,7 +376,6 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('api-auth-keys', 'AUTH_REFRESH_PEPPER'),
     field('api-auth-keys', 'AUTH_COUNTER_KEY'),
     field('api-auth-keys', 'WORKOS_COOKIE_PASSWORD'),
-    field('api-auth-keys', 'AUTH_SIGNING_KEY_PEM', 'prod'),
     field('contact-keys', 'CONTACT_KEYS'),
     // T-717: K_notify, so the public unsubscribe route can hash tokens; the API boot requires it outside dev.
     field('notify-hmac-key', 'NOTIFY_KEYS'),
@@ -331,11 +403,23 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('anthropic-api-key', 'ANTHROPIC_API_KEY'),
     field('google-oauth-client', 'GOOGLE_OAUTH_CLIENT_SECRET'),
   ],
+  // T-950: the budget's key HMAC only.
+  crawlWorkers: [field('crawl-key-secret', 'CRAWL_KV_KEY_SECRET')],
   admin: [
     field('workos-api-key', 'WORKOS_API_KEY'),
     field('admin-session-secret', 'SESSION_SECRET'),
   ],
   web: [field('client-assertion-key', 'CLIENT_ASSERTION_KEYS')],
+  // T-965 part 5: the employer's own keys only. Each field is the variable it provides, so the
+  // WorkOS API key the employer client uses is its own field (docs/runbooks/employer.md).
+  employerApi: [
+    field('employer-auth-keys', 'EMPLOYER_WORKOS_API_KEY'),
+    field('employer-auth-keys', 'EMPLOYER_AUTH_KEY'),
+    field('employer-auth-keys', 'EMPLOYER_WORKOS_COOKIE_PASSWORD'),
+    field('employer-auth-keys', 'KV_KEY_SECRET'),
+    field('employer-client-assertion-key', 'EMPLOYER_CLIENT_ASSERTION_KEYS'),
+  ],
+  employerWeb: [field('employer-client-assertion-key', 'EMPLOYER_CLIENT_ASSERTION_KEYS')],
 };
 
 /**

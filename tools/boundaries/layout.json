@@ -1,7 +1,7 @@
 {
   "apps/admin": {
     "purpose": "Support console: audited, ticketed staff actions with no standing data access (T-512)",
-    "mayImport": ["ats-core", "config", "contracts", "db", "observability"]
+    "mayImport": ["ats-core", "config", "contracts", "core", "db", "observability"]
   },
   "apps/api": {
     "purpose": "Fastify API: routes, services, repositories; the only writer of user data",
@@ -22,6 +22,10 @@
       "kv",
       "observability"
     ]
+  },
+  "apps/employer": {
+    "purpose": "Next.js employer app on its own origin: renders and forwards to the employer API; no candidate code (T-965 D1, D11)",
+    "mayImport": ["contracts", "core", "ui"]
   },
   "apps/extension": {
     "purpose": "MV3 browser extension: content scripts per ATS and the review panel; never submits",
@@ -121,7 +125,7 @@
   },
   "packages/intents": {
     "purpose": "Question Intent Library: taxonomy, lexicon and matcher",
-    "mayImport": ["contracts", "core", "db", "llm-gateway", "observability"]
+    "mayImport": ["ats-core", "contracts", "core", "db", "llm-gateway", "observability"]
   },
   "packages/kv": {
     "purpose": "Shared key-value store (Valkey) for auth state and rate limits, fail-closed",

@@ -9,6 +9,7 @@ import * as sns from 'aws-cdk-lib/aws-sns';
 import * as subs from 'aws-cdk-lib/aws-sns-subscriptions';
 import { Construct } from 'constructs';
 import {
+  CRAWL_SHAPE_VENDORS,
   CRAWL_BUDGET_USED_ALARM_RATIO,
   EMAIL_REUSE_ALARM_PER_HOUR,
   AUDIT_EXPORT_LAG_ALARM_SECONDS,
@@ -27,6 +28,7 @@ import {
   SLO,
 } from '@autopilot/observability/alert-rules';
 import type { EnvConfig } from '../config.js';
+import { CRAWL_ALARMS, crawlMetric, crawlShapeFailedMetric } from './crawl-metrics.js';
 import { mobileHealthWidgets } from './mobile-health-widgets.js';
 import { emfMetric, SloAlarms } from './slo-alarms.js';
 
@@ -39,6 +41,8 @@ export interface ObservabilityProps {
    * their metric filters here alone: the platform stack is near CloudFormation's 500 resource cap.
    */
   readonly workerLogGroups: readonly logs.ILogGroup[];
+  /** The crawl fleet's group (T-950): it logs `crawl.*` and the host budget lines, and no scheduler or outbox ones. */
+  readonly crawlLogGroups: readonly logs.ILogGroup[];
   readonly loadBalancer: elbv2.IApplicationLoadBalancer;
 }
 
@@ -130,9 +134,19 @@ export class Observability extends Construct {
         metricValue?: string;
         dimensions?: Record<string, string>;
         workersOnly?: boolean;
+        /** Also (or only) on the crawl fleet's group. */
+        crawl?: 'also' | 'only';
       } = {},
     ): void => {
-      (extra.workersOnly ? props.workerLogGroups : props.logGroups).forEach((group, i) => {
+      const targets =
+        extra.crawl === 'only'
+          ? props.crawlLogGroups
+          : extra.crawl === 'also'
+            ? [...props.workerLogGroups, ...props.crawlLogGroups]
+            : extra.workersOnly
+              ? props.workerLogGroups
+              : props.logGroups;
+      targets.forEach((group, i) => {
         new logs.CfnMetricFilter(this.filters, `${name}${i}`, {
           logGroupName: group.logGroupName,
           filterPattern: pattern,
@@ -289,14 +303,64 @@ export class Observability extends Construct {
       metricFilterPattern(METRIC_EVENTS.crawlBudgetUnavailable),
       NS.workers,
       'CrawlBudgetUnavailable',
-      { workersOnly: true },
+      { workersOnly: true, crawl: 'also' },
+    );
+    filter(
+      'JobSearchReconcileFixed',
+      metricFilterPattern(METRIC_EVENTS.jobSearchReconcileFixed),
+      NS.workers,
+      'JobSearchReconcileFixed',
+      { metricValue: '$.count', workersOnly: true },
     );
     filter(
       'CrawlHostBudgetUsed',
       metricFilterPattern(METRIC_EVENTS.crawlHostBudgetUsed),
       NS.workers,
       'CrawlHostBudgetUsed',
-      { metricValue: '$.ratio', dimensions: { HostClass: '$.hostClass' }, workersOnly: true },
+      {
+        metricValue: '$.ratio',
+        dimensions: { HostClass: '$.hostClass' },
+        workersOnly: true,
+        crawl: 'also',
+      },
+    );
+    // T-950 part 4: the crawl lanes' counters (boot-crawl.ts). The oldest due age is read as a
+    // maximum over every lane (all lanes share the one-hour minimum interval), the rest as sums.
+    filter(
+      'CrawlLaneOldestDueAge',
+      metricFilterPattern(METRIC_EVENTS.crawlLaneOldestDueAge),
+      NS.workers,
+      'CrawlLaneOldestDueAge',
+      { metricValue: '$.ageSeconds', crawl: 'only' },
+    );
+    filter(
+      'CrawlLaneRefreshes',
+      metricFilterPattern(METRIC_EVENTS.crawlLaneRefreshes),
+      NS.workers,
+      'CrawlLaneRefreshes',
+      { crawl: 'only' },
+    );
+    filter(
+      'CrawlLaneLeaseLost',
+      metricFilterPattern(METRIC_EVENTS.crawlLaneLeaseLost),
+      NS.workers,
+      'CrawlLaneLeaseLost',
+      { crawl: 'only' },
+    );
+    filter(
+      'CrawlPausedPerHost',
+      metricFilterPattern(METRIC_EVENTS.crawlPausedPerHost),
+      NS.workers,
+      'CrawlPausedPerHost',
+      { metricValue: '$.count', crawl: 'only' },
+    );
+    // T-822: a board whose listing was mostly unreadable, counted under its hiring system.
+    filter(
+      'CrawlBoardShapeFailed',
+      metricFilterPattern(METRIC_EVENTS.crawlBoardShapeFailed),
+      NS.workers,
+      'CrawlBoardShapeFailed',
+      { dimensions: { Vendor: '$.vendor' }, crawl: 'only' },
     );
     filter(
       'EnrichBacklog',
@@ -345,6 +409,14 @@ export class Observability extends Construct {
       NS.workers,
       'AuditExportGapDays',
       { metricValue: '$.count', dimensions: streamDimension, workersOnly: true },
+    );
+    // T-959 D9: the route health monitor closed automatic sending on a system and route.
+    filter(
+      'SendRouteClosed',
+      metricFilterPattern(METRIC_EVENTS.sendRouteClosed),
+      NS.workers,
+      'SendRouteClosed',
+      { workersOnly: true },
     );
     filter(
       'LlmBudgetSettleFailed',
@@ -407,6 +479,62 @@ export class Observability extends Construct {
         description: 'An ATS API host has used over 80% of its hourly crawl cap for 3 hours',
       },
     );
+
+    // T-950 part 4: the crawl lanes. Autoscaling (services-stack) acts first; these tell a person.
+    alarm(
+      'crawl-backlog-old',
+      crawlMetric('CrawlLaneOldestDueAge', 'Maximum', Duration.minutes(5)),
+      {
+        threshold: CRAWL_ALARMS.backlogAgeSeconds,
+        periods: CRAWL_ALARMS.backlogMinutes / 5,
+        operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+        description:
+          'Ticket: a crawl lane has had a board due for over 2 hours for 30 minutes, with autoscaling at its ' +
+          'limit or not helping. Runbook: docs/runbooks/crawl.md',
+      },
+    );
+    alarm(
+      'crawl-lease-lost-high',
+      new cw.MathExpression({
+        expression: '100 * lost / refreshes',
+        usingMetrics: {
+          lost: crawlMetric('CrawlLaneLeaseLost', 'Sum', Duration.minutes(5)),
+          refreshes: crawlMetric('CrawlLaneRefreshes', 'Sum', Duration.minutes(5)),
+        },
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: CRAWL_ALARMS.leaseLostRatio * 100,
+        periods: CRAWL_ALARMS.leaseLostMinutes / 5,
+        operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+        description:
+          'Page: over 5% of crawl refreshes found their lease taken for 15 minutes: leases are too short or ' +
+          'workers are stalling, and boards are being refreshed twice. Runbook: docs/runbooks/crawl.md',
+      },
+    );
+    alarm('crawl-host-paused', crawlMetric('CrawlPausedPerHost', 'Maximum', Duration.minutes(5)), {
+      threshold: CRAWL_ALARMS.pausedPerHost,
+      periods: CRAWL_ALARMS.pausedMinutes / 5,
+      operator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      description:
+        'Ticket: over 50 boards are paused on one host (a bot check or a robots rule). Find the host in the ' +
+        'crawl.paused_per_host log line and read docs/runbooks/crawl.md before clearing any pause',
+    });
+    // T-822: one alarm per hiring system, never one per board. Its boards store nothing new and
+    // close nothing while their listings are unreadable, so this is a ticket for the connector.
+    for (const vendor of CRAWL_SHAPE_VENDORS) {
+      alarm(
+        `crawl-shape-changed-${vendor}`,
+        crawlShapeFailedMetric(vendor, Duration.minutes(CRAWL_ALARMS.shapeFailedMinutes)),
+        {
+          threshold: CRAWL_ALARMS.shapeFailedBoards,
+          description:
+            `Ticket: ${String(CRAWL_ALARMS.shapeFailedBoards)} or more ${vendor} boards failed in an hour because most of ` +
+            'their postings could not be read: the hiring system changed its response. Its boards keep ' +
+            'their jobs and close none until the connector is fixed. Runbook: docs/runbooks/crawl.md',
+        },
+      );
+    }
 
     // T-713 section 6: a route's forecast spend is over 80% of its daily limit for 3 passes. The
     // pass runs about every 15 minutes, so three 15-minute periods are three passes.
@@ -490,6 +618,38 @@ export class Observability extends Construct {
       {
         threshold: 1,
         description: 'An audit export run failed to write an object or to move its cursor (CO-20)',
+      },
+    );
+
+    // T-959 D9: automatic sending was closed on a system; queued sends went back to one click.
+    alarm(
+      'send-route-closed',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'SendRouteClosed',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: 1,
+        description:
+          'The route health monitor closed automatic sending on a hiring system (T-959; docs/design/T-959.md D9)',
+      },
+    );
+
+    // T-961 D4: a path that changes what a role shows did not refresh its search row.
+    alarm(
+      'job-search-reconcile-fixed',
+      new cw.Metric({
+        namespace: NS.workers,
+        metricName: 'JobSearchReconcileFixed',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      {
+        threshold: 1,
+        description:
+          'The search reconcile job had to repair rows: a writer is missing its refresh (T-961)',
       },
     );
 

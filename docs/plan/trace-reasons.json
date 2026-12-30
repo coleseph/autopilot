@@ -1,4 +1,16 @@
 {
+  "T-891 AC 3": {
+    "kind": "manual",
+    "reason": "The order of the first deploy and who does each step is a runbook (docs/runbooks/infra.md); only a first deploy into an empty account can show that it works"
+  },
+  "T-833 AC 1": {
+    "kind": "manual",
+    "reason": "Only the scheduled nightly-load run on main can show this; the fix itself is in T-880 (#836)"
+  },
+  "T-833 AC 2": {
+    "kind": "manual",
+    "reason": "apps/api/load/harness.int.test.ts, added by T-880 (#836), runs the harness at a tiny size in the integration job"
+  },
   "T-807 AC 1": {
     "kind": "manual",
     "reason": "Read from the integration job log: no 'already executing a query' warning is printed; the lint rule keeps the cause out"
@@ -66,39 +78,96 @@
     "reason": "T-910 lands in parts (part 1 is #612, the lost refresh response); the part that proves this criterion names it in a test title and replaces this entry",
     "until": "2026-12-31"
   },
-  "T-930 AC 3": {
+  "T-935 AC 3": {
     "kind": "later-part",
-    "reason": "T-930 is built in two parts after its design; the part that builds the screen names this criterion in a test title and removes this entry",
+    "reason": "T-935 lands in parts (part 1 is the pure logic: kinds, permission plan, badge); the part that proves this criterion names it in a test title and replaces this entry",
     "until": "2026-12-31"
   },
-  "T-922 AC 1": {
+  "T-935 AC 4": {
     "kind": "later-part",
-    "reason": "T-922 lands in three parts (docs/design/T-922.md): part 1 moves the section into app-client; part 3 builds the import and names this criterion in a test title, then removes this entry",
+    "reason": "T-935 lands in parts (part 1 is the pure logic: kinds, permission plan, badge); the part that proves this criterion names it in a test title and replaces this entry",
     "until": "2026-12-31"
   },
-  "T-922 AC 2": {
+  "T-953 AC 4": {
     "kind": "later-part",
-    "reason": "T-922 lands in three parts (docs/design/T-922.md): part 1 moves the section into app-client; part 3 builds the import and names this criterion in a test title, then removes this entry",
+    "reason": "T-953 part 2d builds the 14-day open-task alarm and a database-side host check on the watcher's writers (watchdog ruling on #797); parts 2b and 2c test the task and the admin view, and this entry goes when 2d lands",
     "until": "2026-12-31"
   },
-  "T-922 AC 3": {
+  "T-928 AC 4": {
     "kind": "later-part",
-    "reason": "T-922 lands in three parts (docs/design/T-922.md): part 1 moves the section into app-client; part 3 builds the import and names this criterion in a test title, then removes this entry",
+    "reason": "T-928 is built in three parts (part 1 is the pure recorder machine); the part that builds the typed fallback on the practice screen names this criterion in a test title and removes this entry",
     "until": "2026-12-31"
   },
-  "T-921 AC 1": {
+  "T-956 AC 3": {
     "kind": "later-part",
-    "reason": "T-921 is built in four parts after its design; the part that builds the form or guard this criterion is about names it in a test title and removes this entry",
+    "reason": "Part 2 adds the defer_send edge and applications.send_after (next UTC midnight, never earlier); part 4 adds the later-day sender that checks everything again, and its test names this criterion",
+    "until": "2027-01-01"
+  },
+  "T-956 AC 4": {
+    "kind": "later-part",
+    "reason": "Part 3 adds question_answers and the ask-once key; this PR only places new or unconfirmed questions as ask",
+    "until": "2027-01-01"
+  },
+  "T-968 AC 2": {
+    "kind": "later-part",
+    "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); parts 3 and 4 (the publish route refuses a blocked question, and the listing worker's embedding pass catches rewordings; part 1 only adds the register and its save-path test) names it in a test title and replaces this entry",
+    "until": "2027-01-02"
+  },
+  "T-968 AC 5": {
+    "kind": "later-part",
+    "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); part 4 (the listing worker runs the scam score, which part 1 moved to packages/core) names it in a test title and replaces this entry",
+    "until": "2027-01-02"
+  },
+  "T-969 AC 1": {
+    "kind": "later-part",
+    "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 3 (the delivery worker's kill-and-rerun integration test, on the part 2 unique copy and receipt) names it in a test title and replaces this entry",
+    "until": "2027-01-02"
+  },
+  "T-969 AC 3": {
+    "kind": "later-part",
+    "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 2 (the delivery definer refuses a call that does not follow start_submit, and the employer role has no grant on applications) names it in a test title and replaces this entry",
+    "until": "2027-01-02"
+  },
+  "T-969 AC 4": {
+    "kind": "later-part",
+    "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 2 (the withdraw and read definers refuse a withdrawn copy) names it in a test title and replaces this entry",
+    "until": "2027-01-02"
+  },
+  "T-961 AC 2": {
+    "kind": "later-part",
+    "reason": "T-961 builds in four parts after its design; part 4 (counts and the benchmark) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-961 AC 4": {
+    "kind": "later-part",
+    "reason": "T-961 builds in four parts after its design; part 3 (query and API, stable paging) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-961 AC 5": {
+    "kind": "later-part",
+    "reason": "T-961 builds in four parts after its design; part 4 (the escaping table across the consumers) names this criterion in a test title and removes this entry",
+    "until": "2027-01-06"
+  },
+  "T-966 AC 1": {
+    "kind": "later-part",
+    "reason": "T-966 is built in four parts (part 1 is the claim rules, tables and verifier role; part 2 the verifier worker and the requireVerifiedOrg gate); part 3 builds the routes and the route-table test, names this criterion in an API test title and removes this entry",
     "until": "2026-12-31"
   },
-  "T-921 AC 2": {
+  "T-966 AC 4": {
     "kind": "later-part",
-    "reason": "T-921 is built in four parts after its design; the part that builds the form or guard this criterion is about names it in a test title and removes this entry",
+    "reason": "T-966 is built in four parts. Part 2 names this criterion for the lapse, the restore and the live refusal at requireVerifiedOrg; part 3 adds the refusal on the apply route, the notice to candidates with an open application (the outbox definer and its FUNCTION_ALLOWLIST change, which need the candidate-to-job link), and removes this entry",
     "until": "2026-12-31"
   },
-  "T-921 AC 3": {
-    "kind": "later-part",
-    "reason": "T-921 is built in four parts after its design; the part that builds the form or guard this criterion is about names it in a test title and removes this entry",
-    "until": "2026-12-31"
+  "T-835 AC 1": {
+    "kind": "design-only",
+    "reason": "The design names every table (section 8), route (section 10), role (3.3) and state (section 2) with the matrix in 3.4; the matrix test is built with T-836"
+  },
+  "T-835 AC 2": {
+    "kind": "design-only",
+    "reason": "Section 12 maps stories E-1 to E-14 to the sections that serve them"
+  },
+  "T-835 AC 3": {
+    "kind": "design-only",
+    "reason": "Section 11 gives the build parts of T-976 and T-836 to T-843, and section 12 says nothing is left open; the reviewers check it"
   }
 }

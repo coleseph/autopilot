@@ -691,6 +691,8 @@ export const staffUsers = pgTable(
     role: text('role'), // S0
     disabledAt: timestamp('disabled_at', TZ), // S0
     sessionEpoch: integer('session_epoch').notNull().default(0), // S0
+    /** T-953: may confirm what a site's terms allow. Granted only by an admin, audited as terms.grant. */
+    termsConfirmer: boolean('terms_confirmer').notNull().default(false), // S0
     ...timestamps(),
   },
   (t) => [
@@ -754,6 +756,96 @@ export const staffAuditEvents = pgTable(
   (t) => [
     index('staff_audit_events_staff_idx').on(t.staffUserId, t.createdAt),
     index('staff_audit_events_export_idx').on(t.createdAt, t.id),
+  ],
+);
+
+/** submission_terms_confirmations (system, T-953). A person's confirmation of one register entry, bound to its content hash; only a withdrawal changes a row. Kept (proof of what allowed a send). */
+export const submissionTermsConfirmations = pgTable(
+  'submission_terms_confirmations',
+  {
+    id: pk(),
+    system: text('system').notNull(), // S0
+    employer: text('employer'), // S0
+    entryHash: text('entry_hash').notNull(), // S0
+    registerVersion: text('register_version').notNull(), // S0
+    capacity: text('capacity').notNull(), // S0
+    confirmedBy: uuid('confirmed_by')
+      .notNull()
+      .references(() => staffUsers.id), // S0
+    evidence: text('evidence').notNull(), // S1
+    withdrawnAt: timestamp('withdrawn_at', TZ), // S0
+    withdrawnBy: uuid('withdrawn_by').references(() => staffUsers.id), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('submission_terms_confirmations_active_key')
+      .on(t.system, sql`coalesce(${t.employer}, '')`, t.entryHash)
+      .where(sql`${t.withdrawnAt} IS NULL`),
+    index('submission_terms_confirmations_confirmed_by_idx').on(t.confirmedBy),
+    index('submission_terms_confirmations_withdrawn_by_idx').on(t.withdrawnBy),
+    check('submission_terms_confirmations_capacity_ck', sql`${t.capacity} in ('owner', 'counsel')`),
+    check(
+      'submission_terms_confirmations_hash_ck',
+      sql`${t.entryHash} ~ '^[0-9a-f]{64}$' AND length(${t.registerVersion}) between 1 and 40`,
+    ),
+    check(
+      'submission_terms_confirmations_evidence_ck',
+      sql`length(${t.evidence}) between 1 and 500`,
+    ),
+    check(
+      'submission_terms_confirmations_withdrawn_ck',
+      sql`(${t.withdrawnAt} IS NULL) = (${t.withdrawnBy} IS NULL)`,
+    ),
+  ],
+);
+
+/** terms_page_snapshots (system, T-953). One weekly fetch of a terms page: status, hash and the normalised text (capped at 256 KB). Retention: 1 year. */
+export const termsPageSnapshots = pgTable(
+  'terms_page_snapshots',
+  {
+    id: pk(),
+    url: text('url').notNull(), // S0
+    httpStatus: integer('http_status'), // S0
+    textHash: text('text_hash'), // S0
+    normalisedText: text('normalised_text'), // S0
+    fetchedAt: timestamp('fetched_at', TZ).notNull(), // S0
+    ...timestamps(),
+  },
+  (t) => [
+    index('terms_page_snapshots_url_idx').on(t.url, t.fetchedAt),
+    check(
+      'terms_page_snapshots_text_ck',
+      sql`(${t.textHash} IS NULL) = (${t.normalisedText} IS NULL) AND length(${t.normalisedText}) <= 262144`,
+    ),
+  ],
+);
+
+/** terms_review_tasks (system, T-953). A reason for a person to re-read a terms page. The watcher opens one; only staff close it, with a note. Kept. */
+export const termsReviewTasks = pgTable(
+  'terms_review_tasks',
+  {
+    id: pk(),
+    url: text('url').notNull(), // S0
+    kind: text('kind').notNull(), // S0
+    entries: text('entries').array().notNull(), // S0
+    oldHash: text('old_hash'), // S0
+    newHash: text('new_hash'), // S0
+    openedAt: timestamp('opened_at', TZ).notNull(), // S0
+    closedAt: timestamp('closed_at', TZ), // S0
+    closedBy: uuid('closed_by').references(() => staffUsers.id), // S0
+    note: text('note'), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('terms_review_tasks_open_key')
+      .on(t.url, t.kind)
+      .where(sql`${t.closedAt} IS NULL`),
+    index('terms_review_tasks_closed_by_idx').on(t.closedBy),
+    check('terms_review_tasks_kind_ck', sql`${t.kind} in ('changed', 'unreachable', 'reread_due')`),
+    check(
+      'terms_review_tasks_closed_ck',
+      sql`(${t.closedAt} IS NULL) = (${t.closedBy} IS NULL) AND (${t.closedAt} IS NULL) = (${t.note} IS NULL) AND (${t.note} IS NULL OR length(${t.note}) between 1 and 500)`,
+    ),
   ],
 );
 

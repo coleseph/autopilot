@@ -15,6 +15,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type pg from 'pg';
 import { createDatabase, createPool } from './client.js';
 import type { PoolAuth } from './pool-auth.js';
+import { setDeployedCommit } from './send-routes.js';
 
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../migrations', import.meta.url));
 
@@ -53,6 +54,9 @@ async function appliedCount(pool: pg.Pool): Promise<number> {
  * deploy log names them (names only, never SQL or data). Throws on any failure; each migration
  * runs in its own transaction, so a failure leaves the previous schema in place.
  *
+ * With `deployedCommit` it then records the commit the deploy runs (T-959: a pilot review must
+ * name it), through a definer only the migrator may run; `null` clears it, so no review counts.
+ *
  * It also throws when the journal has more migrations than the database applied afterwards:
  * drizzle silently skips a migration whose journal `when` is not later than the last applied one,
  * and a deploy must not go on as if that migration had run.
@@ -60,6 +64,7 @@ async function appliedCount(pool: pg.Pool): Promise<number> {
 export async function migrateAndReport(
   connectionString: string,
   auth?: PoolAuth,
+  deployedCommit?: string | null,
 ): Promise<string[]> {
   const pool = createPool({
     connectionString,
@@ -73,6 +78,7 @@ export async function migrateAndReport(
     const after = await appliedCount(pool);
     const tags = journalTags();
     if (after < tags.length) throw new MigrationSkippedError(tags.length - after);
+    if (deployedCommit !== undefined) await setDeployedCommit(pool, deployedCommit);
     return tags.slice(before, after);
   } finally {
     await pool.end();

@@ -105,6 +105,16 @@ describe('secure store (T-911 R2)', () => {
     expect(m.items.has(STORE_KEYS.appLock)).toBe(false);
   });
 
+  it('T-935 part 2: keeps "the system notification prompt was shown" as its own flag, never the token', async () => {
+    const m = memoryBackend();
+    const store = createSecureStore(m.backend);
+    expect(await store.pushAsked()).toBe(false);
+    await store.markPushAsked();
+    expect(m.items.get(STORE_KEYS.pushAsked)).toBe('1');
+    expect(await store.pushAsked()).toBe(true);
+    expect([...m.items.keys()]).toEqual([STORE_KEYS.pushAsked]);
+  });
+
   it('refuses any key it does not know, even a cast one', () => {
     expect(() => storeKey('profile.email')).toThrow(UnknownStoreKeyError);
     expect(storeKey(STORE_KEYS.appLock)).toBe(STORE_KEYS.appLock);

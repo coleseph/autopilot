@@ -1,0 +1,130 @@
+/**
+ * T-919: review an application on the phone, over the shared app-client review rules.
+ * TODO(T-919): screenshots at 390 wide (light, dark, 200% text) and the Maestro flow come once
+ * #647's T-908 harness is on main.
+ */
+import { screen, userEvent, waitFor } from '@testing-library/react-native';
+import { REVIEW_DONE_TEXT } from '@autopilot/app-client/review';
+import { clientKeyOf } from './copy';
+import { APPROVED, BASE, ok, review, rig } from './testing/rig';
+
+describe('review screen (T-919)', () => {
+  it('shows the requirements, the resume, the answers and never an S3 value', async () => {
+    await rig({ [`GET ${BASE}`]: ok(review()) });
+    expect(await screen.findByText('Backend Engineer at Example Co')).toBeOnTheScreen();
+    expect(screen.getByText('Covered')).toBeOnTheScreen();
+    expect(screen.getByText('Not covered')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Moved the orders database to PostgreSQL with no downtime.'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Are you authorized to work in the US?')).toBeOnTheScreen();
+    expect(screen.queryByText(/SECRET/u)).toBeNull();
+  });
+
+  it('answers a missing application with the not-found page', async () => {
+    await rig({
+      [`GET ${BASE}`]: {
+        status: 404,
+        body: { error: { code: 'not_found', message: 'x', traceId: 'f'.repeat(32) } },
+      },
+    });
+    expect(await screen.findByText('Page not found')).toBeOnTheScreen();
+  });
+});
+
+describe('cover letter and skip (T-919)', () => {
+  it('approves the first cover letter once, then approve turns on', async () => {
+    const pending = review({
+      coverLetter: {
+        text: 'I moved the orders database at Acme.',
+        factIds: ['fact-1'],
+        firstApprovalPending: true,
+      },
+    });
+    const approved = review({
+      coverLetter: {
+        text: 'I moved the orders database at Acme.',
+        factIds: ['fact-1'],
+        firstApprovalPending: false,
+      },
+    });
+    await rig({
+      [`GET ${BASE}`]: [ok(pending), ok(approved)],
+      [`POST ${BASE}/approve-cover`]: ok({ firstApprovalPending: false }),
+    });
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeDisabled();
+    await userEvent.press(screen.getByRole('button', { name: 'Approve this cover letter' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    });
+  });
+
+  it('skips with the fixed reason', async () => {
+    const { calls } = await rig({
+      [`GET ${BASE}`]: ok(review()),
+      [`POST ${BASE}/skip`]: ok({ state: 'skipped' }),
+    });
+    await userEvent.press(await screen.findByRole('button', { name: 'Skip' }));
+    expect(await screen.findByText(REVIEW_DONE_TEXT.skip)).toBeOnTheScreen();
+    expect(calls.find((c) => c.key === `POST ${BASE}/skip`)?.body).toMatchObject({
+      reason: 'skip_other',
+    });
+  });
+});
+
+describe('nothing submits (T-919 AC 3)', () => {
+  it('every control on the screen reaches only the review routes', async () => {
+    const { calls } = await rig({
+      [`GET ${BASE}`]: ok(
+        review({
+          coverLetter: { text: 'Letter.', factIds: ['fact-1'], firstApprovalPending: true },
+        }),
+      ),
+      [`POST ${BASE}/approve-cover`]: ok({ firstApprovalPending: false }),
+      [`POST ${BASE}/approve`]: APPROVED,
+      [`POST ${BASE}/skip`]: ok({ state: 'skipped' }),
+    });
+    await screen.findByRole('button', { name: 'Skip' });
+    for (const name of ['Approve this cover letter', 'Skip'])
+      await userEvent.press(screen.getByRole('button', { name }));
+    await waitFor(() => {
+      expect(calls.some((c) => c.key === `POST ${BASE}/skip`)).toBe(true);
+    });
+    const allowed = new Set([
+      `GET ${BASE}`,
+      `PUT ${BASE}/draft`,
+      `POST ${BASE}/approve-cover`,
+      `POST ${BASE}/approve`,
+      `POST ${BASE}/skip`,
+    ]);
+    for (const c of calls) expect(allowed.has(c.key)).toBe(true);
+    expect(calls.some((c) => /submit|fill|extension/u.test(c.key))).toBe(false);
+  });
+});
+
+describe('source facts for screen readers (T-919 AC 4)', () => {
+  it('opens on a tap from a named button that reports its state, and each fact is its own text', async () => {
+    await rig({ [`GET ${BASE}`]: ok(review()) });
+    const toggle = await screen.findByRole('button', { name: 'Source facts (1)' });
+    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(
+      screen.queryByText('Migrated the orders database to PostgreSQL with no downtime.'),
+    ).toBeNull();
+    await userEvent.press(toggle);
+    expect(
+      screen.getByRole('button', { name: 'Source facts (1)' }).props.accessibilityState,
+    ).toMatchObject({
+      expanded: true,
+    });
+    const fact = screen.getByText('Migrated the orders database to PostgreSQL with no downtime.');
+    expect(fact).toBeOnTheScreen();
+  });
+});
+
+describe('client key (T-919)', () => {
+  it('is a version 4 UUID made from the data layer key', () => {
+    expect(clientKeyOf('0123456789abcdef0123456789abcdef')).toBe(
+      '01234567-89ab-4def-8123-456789abcdef',
+    );
+  });
+});

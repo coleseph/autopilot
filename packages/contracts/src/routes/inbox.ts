@@ -94,7 +94,8 @@ export const gmailConnectStartMobile = defineContract({
   method: 'POST',
   path: '/v1/inbox/gmail/connect/mobile',
   body: strict({ clientChallenge: Challenge }),
-  response: z.object({ url: z.url() }),
+  /** `state` is the flow's handle for finish and cancel: the phone started it, so it may know it. */
+  response: z.object({ url: z.url(), state: MobileState }),
   auth: { kind: 'authenticated', audiences: ['mobile'] },
   rateLimit: 'auth',
   externalIo: true,

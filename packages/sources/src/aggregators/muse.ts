@@ -45,6 +45,7 @@ export const museConnector: SourceConnector = {
         ? ''
         : `&category=${encodeURIComponent(board.slug)}`;
     const postings: ListResult['postings'][number][] = [];
+    let complete = false;
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const res = await client.fetch(
         { url: `https://www.themuse.com/api/public/jobs?page=${String(page)}${category}` },
@@ -54,9 +55,12 @@ export const museConnector: SourceConnector = {
       for (const j of parsed.results) {
         postings.push({ externalId: String(j.id), url: j.refs.landing_page, payload: j });
       }
-      if (page + 1 >= parsed.page_count) break;
+      if (page + 1 >= parsed.page_count) {
+        complete = true;
+        break;
+      }
     }
-    return { notModified: false, postings };
+    return complete ? { notModified: false, postings } : { notModified: false, postings, complete };
   },
   normalize(posting) {
     const j = MuseJob.parse(posting.payload);

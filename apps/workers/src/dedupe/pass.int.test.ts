@@ -129,6 +129,36 @@ describe.skipIf(DATABASE_URL === undefined)('dedupe pass (T-307)', () => {
     expect((await row(elsewhere)).duplicate_of).toBeNull();
   });
 
+  it('T-952: a third copy points at the original, never at another copy (no chains)', async () => {
+    const root = await job({
+      text: TEXT(250),
+      firstSeen: '2026-12-01T00:00:00Z',
+      title: 'QA Lead',
+    });
+    const second = await job({
+      text: TEXT(250),
+      firstSeen: '2026-12-02T00:00:00Z',
+      title: 'QA Lead',
+    });
+    await runDedupePass(data);
+    const third = await job({
+      text: TEXT(250),
+      firstSeen: '2026-12-03T00:00:00Z',
+      title: 'QA Lead',
+    });
+    await runDedupePass(data);
+    expect((await row(second)).duplicate_of).toBe(root);
+    expect((await row(third)).duplicate_of).toBe(root);
+    // Fingerprinted out of order: the oldest posting arrives last and the copies are repointed.
+    const late = await job({ text: TEXT(260), firstSeen: '2026-12-09T00:00:00Z', title: 'PM' });
+    const early = await job({ text: TEXT(260), firstSeen: '2026-12-04T00:00:00Z', title: 'PM' });
+    await runDedupePass(data);
+    const rows = [await row(late), await row(early)];
+    expect(rows.map((r) => r.duplicate_of).filter((d) => d !== null)).toHaveLength(1);
+    const target = rows.find((r) => r.duplicate_of !== null)?.duplicate_of;
+    expect((await row(target as string)).duplicate_of).toBeNull();
+  });
+
   it('counts a republished posting and raises its ghost score', async () => {
     const first = await job({
       text: TEXT(300),

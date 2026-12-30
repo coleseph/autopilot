@@ -114,6 +114,12 @@ function FieldItem({ item }: { item: NeedsYouItem }) {
           <input type="radio" name="save" value="once" defaultChecked={!item.canSave} /> For this
           application only
         </label>
+        {item.reuseChoice === true ? (
+          <label>
+            <input type="checkbox" name="everywhere" value="yes" /> Use a saved long answer for
+            every employer (short answers already are)
+          </label>
+        ) : null}
       </fieldset>
     </ActionForm>
   );

@@ -12,6 +12,7 @@ const SRC = {
   api: d('a'),
   workers: d('b'),
   web: d('c'),
+  employer: d('7'),
   admin: d('d'),
   clamav: d('e'),
   runner: d('f'),
@@ -89,7 +90,7 @@ describe('promote-images.sh', () => {
     expect(r.code).toBe(0);
     expect(r.calls.some((c) => c.startsWith('skopeo copy'))).toBe(false);
     const fresh = run({});
-    expect(fresh.calls.filter((c) => c.startsWith('skopeo copy'))).toHaveLength(6);
+    expect(fresh.calls.filter((c) => c.startsWith('skopeo copy'))).toHaveLength(7);
     expect(fresh.calls.join('\n')).toContain('--preserve-digests');
   });
 
@@ -109,12 +110,12 @@ describe('promote-images.sh', () => {
     expect(run(SRC, { SRC_ACCOUNT: 'abc' }).code).toBe(1);
   });
 
-  it('verifies the provenance of the five built images, before anything is copied (CO-23)', () => {
+  it('verifies the provenance of the six built images, before anything is copied (CO-23)', () => {
     const r = run({});
     expect(r.code).toBe(0);
     const verifies = r.calls.filter((c) => c.startsWith('gh attestation verify'));
-    expect(verifies).toHaveLength(5);
-    for (const repo of ['api', 'workers', 'web', 'admin', 'runner']) {
+    expect(verifies).toHaveLength(6);
+    for (const repo of ['api', 'workers', 'web', 'employer', 'admin', 'runner']) {
       const call = verifies.find((c) =>
         c.includes(`/autopilot/${repo}@${SRC[repo as keyof typeof SRC]}`),
       );
@@ -134,7 +135,7 @@ describe('promote-images.sh', () => {
   });
 
   it('fails closed when any image has no valid attestation: nothing is copied', () => {
-    for (const bad of ['api', 'workers', 'web', 'admin', 'runner']) {
+    for (const bad of ['api', 'workers', 'web', 'employer', 'admin', 'runner']) {
       const r = run({}, { GH_FAIL_IMAGE: bad });
       expect(r.code, bad).toBe(1);
       expect(r.err).toContain(`refusing ${bad}`);

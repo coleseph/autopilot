@@ -36,6 +36,19 @@ describe('T-910 sign-in through the system browser', () => {
     expect(ports.deviceKey.publicJwk()).not.toBeNull();
   });
 
+  it('sends the platform with the pairing exchange when the config names one, and only then', async () => {
+    const withPlatform = rig({ config: { ...CONFIG, platform: 'ios' } });
+    await withPlatform.session.start();
+    await withPlatform.session.signIn();
+    const sent = (r: typeof withPlatform) =>
+      JSON.parse(
+        r.api.sent.find((s) => s.url.endsWith('/v1/auth/mobile/token'))?.body ?? '{}',
+      ) as Record<string, unknown>;
+    expect(sent(withPlatform).platform).toBe('ios');
+    const without = await signedIn();
+    expect('platform' in sent(without)).toBe(false);
+  });
+
   it('a pending Google link gives link_pending, and recheck moves on once it is done', async () => {
     const r = rig();
     r.api.linkPending(true);

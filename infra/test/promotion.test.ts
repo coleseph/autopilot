@@ -40,7 +40,7 @@ describe('image promotion', { timeout: 60_000 }, () => {
 
   it('dev lets only the staging deploy role pull, and only to read', () => {
     const statements = repoStatements(Template.fromStack(built.stacks.dev.platform));
-    expect(statements).toHaveLength(6); // one per repository
+    expect(statements).toHaveLength(7); // one per repository
     for (const s of statements) {
       expect(s.Sid).toBe('PromotionPull');
       const json = JSON.stringify(s);

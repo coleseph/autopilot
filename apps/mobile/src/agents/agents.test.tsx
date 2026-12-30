@@ -68,12 +68,13 @@ const stepUp = {
   },
 } as unknown as StepUp;
 
+let openGate: Promise<void> | null = null;
 const ports: AgentsPorts & { opened: string[]; copied: string[] } = {
   opened: [],
   copied: [],
   openUrl: (u) => {
     ports.opened.push(u);
-    return Promise.resolve();
+    return openGate ?? Promise.resolve();
   },
   copy: (t) => {
     ports.copied.push(t);
@@ -99,6 +100,7 @@ beforeEach(() => {
   grants.length = 0;
   ports.opened.length = 0;
   ports.copied.length = 0;
+  openGate = null;
   for (const m of Object.values(mockApi)) m.mockReset();
 });
 
@@ -192,5 +194,32 @@ describe('T-930 AC 2: the app never sends a message itself', () => {
       expect(screen.getByText(/Nothing was sent/)).toBeTruthy();
     });
     expect(ports.opened).toEqual([]);
+  });
+});
+
+describe('hand-over is single-flight (T-930 D5)', () => {
+  const approved = draft({ status: 'approved', expiresAt: null });
+
+  it('T-930 AC 2: a second tap on Get my message while the mail app is opening does nothing', async () => {
+    let release: () => void = () => undefined;
+    mockApi.execute.mockImplementation(() =>
+      Promise.resolve(
+        ok({ denied: null, value: { channel: 'mailto', url: 'mailto:jo@acme.com' } }),
+      ),
+    );
+    openGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await open([approved]);
+    await userEvent.press(screen.getByText('Get my message'));
+    await userEvent.press(screen.getByText('Get my message'));
+    await waitFor(() => {
+      expect(ports.opened).toHaveLength(1);
+    });
+    release();
+    await waitFor(() => {
+      expect(screen.getByText(/mail app is open/i)).toBeTruthy();
+    });
+    expect(mockApi.execute).toHaveBeenCalledTimes(1);
   });
 });

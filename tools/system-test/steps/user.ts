@@ -134,6 +134,19 @@ export async function postJobs(
   );
 }
 
+/** Waits until the scheduler has found `count` jobs on the fixture boards. */
+export async function jobsFound(pool: pg.Pool, count: number): Promise<void> {
+  await waitFor(`${String(count)} jobs found`, {
+    pool,
+    timeoutMs: 120_000,
+    probe: async () => {
+      const r = await pool.query<{ n: number }>('SELECT count(*)::int AS n FROM jobs');
+      const n = r.rows[0]?.n ?? 0;
+      return { done: n >= count, seen: `${String(n)} jobs` };
+    },
+  });
+}
+
 /** Waits until `count` items are in the profile's queue, and returns them. */
 export async function queued(api: Api, pool: pg.Pool, profileId: string, count: number) {
   const items = await waitFor(`queue has ${String(count)} item(s)`, {

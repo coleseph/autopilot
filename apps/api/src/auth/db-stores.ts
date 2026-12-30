@@ -7,6 +7,7 @@ import {
   createPairing,
   enqueueOutbox,
   findRefreshDeviceKey,
+  findRefreshRef,
   recordSignInDevice,
   insertUser,
   isPairingActive,
@@ -20,6 +21,7 @@ import {
   setAuthLinkPending,
   findUserIdByWorkosId,
   getExtensionMinVersion,
+  getMobileMinVersions,
   getNotBeforeFloors,
   type DataAccess,
   type Hmac,
@@ -32,6 +34,7 @@ import type { AuditSink, AuthEvent, Clock } from './types.js';
 import type { IdentityStore, PairingStore } from './services.js';
 import { createFloorGate, type FloorGate } from './not-before.js';
 import { createExtensionVersionGate, type ExtensionVersionGate } from './extension-version.js';
+import { createMobileVersionGate, type MobileVersionGate } from './mobile-version.js';
 
 const asHmac = (b: Uint8Array) => b as Hmac;
 
@@ -89,9 +92,11 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
           userId: input.userId,
           audience,
           ...(input.deviceKey ? { deviceKey: input.deviceKey } : {}),
+          platform: input.platform,
           deviceLabel: input.deviceLabel,
           installationId: input.installationId,
           tokenHash: asHmac(input.tokenHash),
+          ids: input.ids,
           now: at,
           absoluteMs: REFRESH_LIMITS_MS[audience].absoluteMs,
         });
@@ -125,6 +130,10 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
         )
         .catch(lockConflictIsTransient);
     },
+    refreshRef: (input) =>
+      access.withUserTx(input.userId, (tx) =>
+        findRefreshRef(tx, asHmac(input.presentedHash), input.audience),
+      ),
     deviceKey: (input) =>
       access.withUserTx(input.userId, (tx) =>
         findRefreshDeviceKey(tx, asHmac(input.presentedHash), 'mobile'),
@@ -134,6 +143,7 @@ export function createDbPairingStore(access: DataAccess, now: Clock = Date.now):
       return rows.map((r) => ({
         pairingId: r.pairingId,
         kind: r.audience === 'mobile' ? ('phone' as const) : ('extension' as const),
+        platform: r.platform,
         deviceLabel: r.deviceLabel,
         pairedAt: r.pairedAt.toISOString(),
         lastRefreshAt: r.lastRefreshAt.toISOString(),
@@ -201,6 +211,11 @@ export function createDbExtensionVersionGate(access: DataAccess): ExtensionVersi
   return createExtensionVersionGate(() =>
     access.withGlobalReadTx((tx) => getExtensionMinVersion(tx)),
   );
+}
+
+/** The minimum phone-app version per platform (T-914), read like the extension's, same cache. */
+export function createDbMobileVersionGate(access: DataAccess): MobileVersionGate {
+  return createMobileVersionGate(() => access.withGlobalReadTx((tx) => getMobileMinVersions(tx)));
 }
 
 /**

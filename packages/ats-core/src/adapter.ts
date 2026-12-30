@@ -5,6 +5,7 @@
  */
 import type { DomSnapshot } from './dom/snapshot.js';
 import type { BrowserDriver } from './driver/types.js';
+import { adapterKindOf } from './form/host.js';
 import type { AtsKind, AtsMatch, FormSchema } from './form/schema.js';
 import type { SubmitGate } from './guard/submit-gate.js';
 import { buildFillPlan } from './plan/build.js';
@@ -53,9 +54,16 @@ export function createAdapter(spec: AdapterSpec): AtsAdapter {
     detect: (url: URL) => spec.detect(url),
     fetchSchema: (job: AtsMatch, http: JsonFetcher) => spec.fetchSchema(job, http),
     parseForm: (dom: DomSnapshot) => spec.parseForm(dom),
-    plan: (schema: FormSchema, ctx: FillContext) => buildFillPlan(schema, ctx),
-    fill: (driver: BrowserDriver, plan: FillPlan, deps: ExecuteDeps) =>
-      executeFillPlan(driver, plan, spec, deps),
+    // A native form (T-968, `ats: 'autopilot'`) is delivered in the app (T-969 D3); no adapter plans
+    // or fills one. `adapterKindOf` throws for it.
+    plan: (schema: FormSchema, ctx: FillContext) => {
+      adapterKindOf(schema.ats);
+      return buildFillPlan(schema, ctx);
+    },
+    fill: (driver: BrowserDriver, plan: FillPlan, deps: ExecuteDeps) => {
+      adapterKindOf(plan.ats);
+      return executeFillPlan(driver, plan, spec, deps);
+    },
     verify: (driver: BrowserDriver) => verifyPage(driver, spec),
     submit: (driver: BrowserDriver, gate: SubmitGate, req: SubmitRequestInput) =>
       submitForm(driver, gate, spec, req),

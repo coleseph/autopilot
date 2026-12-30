@@ -45,6 +45,11 @@ export interface FetchRequest {
   readonly etag?: string;
   readonly lastModified?: string;
   readonly accept?: string;
+  /**
+   * T-823: when the caller's own deadline runs out, on the limiter's clock. A host whose budget
+   * only opens after it is not waited for (the limiters throw `HostBudgetExhausted`).
+   */
+  readonly deadlineAtMs?: number | undefined;
 }
 
 export interface FetchResult {

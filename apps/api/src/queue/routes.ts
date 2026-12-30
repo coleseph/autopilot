@@ -1,4 +1,13 @@
-import { AppError, postingsReport, queueAccept, queueList, queueSkip } from '@autopilot/contracts';
+import {
+  AppError,
+  postingsReport,
+  queueAccept,
+  queueList,
+  queueSave,
+  queueShelf,
+  queueSkip,
+  queueUnskip,
+} from '@autopilot/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Principal, UserTx } from '../deps';
 import { defineRoute } from '../routing/defineRoute';
@@ -41,6 +50,26 @@ export function registerQueueRoutes(app: FastifyInstance): void {
     handler: async (c) => {
       await svc().skip(tx(c), uid(c), c.params.matchId, c.body.reason);
       return { matchId: c.params.matchId, skipped: true as const };
+    },
+  });
+  defineRoute(app, queueShelf, {
+    ownership: (t, principal, id) => svc().ownsProfile(t, principal.userId, id),
+    handler: async (c) => ({
+      items: await svc().shelf(tx(c), uid(c), c.params.profileId, c.query.kind),
+    }),
+  });
+  defineRoute(app, queueSave, {
+    ownership: (t, principal, id) => svc().ownsMatch(t, principal.userId, id),
+    handler: async (c) => {
+      await svc().save(tx(c), uid(c), c.params.matchId, c.body.saved);
+      return { matchId: c.params.matchId, saved: c.body.saved };
+    },
+  });
+  defineRoute(app, queueUnskip, {
+    ownership: (t, principal, id) => svc().ownsMatch(t, principal.userId, id),
+    handler: async (c) => {
+      await svc().unskip(tx(c), uid(c), c.params.matchId);
+      return { matchId: c.params.matchId, restored: true as const };
     },
   });
 }

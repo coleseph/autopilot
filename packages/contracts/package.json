@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./employer": "./src/employer.ts",
     "./auto-egress": "./src/auto-egress.ts",
     "./testing": "./src/trace-testing.ts"
   },

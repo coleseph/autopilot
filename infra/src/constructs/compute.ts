@@ -26,6 +26,7 @@ export interface ComputeProps {
     readonly importKey: kms.IKey;
     readonly notify: kms.IKey;
     readonly auditExport: kms.IKey;
+    readonly tokenSigning: { readonly published: readonly kms.IKey[] };
   };
   readonly buckets: {
     readonly documents: s3.IBucket;
@@ -46,9 +47,24 @@ export interface ComputeProps {
  * alone may unwrap user DEKs, so the fleets that parse hostile input (email, crawled pages) cannot.
  * `gmailWorkers` runs it with `WORKER_ROLE=gmail` (CO-18, TM-INB-01): it alone opens Gmail refresh
  * tokens in normal operation, so a crawler, ATS or resume compromise in `workers` cannot.
+ * `crawlWorkers` runs it with `WORKER_ROLE=crawl` (T-950): the board crawl's lane loops, which fetch
+ * hostile pages. Its task role holds the database login, the crawl budget cache and nothing else:
+ * no bucket, no key, no user DEK, no Gmail token, so a compromise through a crawled page reaches
+ * only the crawl's own database access and the shared host budget.
  */
 export type ServiceName =
-  'api' | 'workers' | 'privacyWorkers' | 'gmailWorkers' | 'web' | 'admin' | 'scanner';
+  | 'api'
+  | 'workers'
+  | 'privacyWorkers'
+  | 'gmailWorkers'
+  | 'crawlWorkers'
+  | 'web'
+  | 'admin'
+  | 'scanner'
+  | 'employerApi'
+  | 'employerWeb';
+// T-965 part 5: employerApi (the api image's employer.js) and employerWeb exist only where the
+// employer product is configured (`services.employer`), like gmailWorkers with Gmail.
 
 /**
  * The database login each task role may connect as (T-702 part 2, migration 0057). One login per role:
@@ -60,7 +76,11 @@ export const DB_LOGIN_BY_SERVICE = {
   privacyWorkers: 'autopilot_privacy_login',
   // CO-18: its own login on the autopilot_worker group, as the privacy fleet has (migration co18).
   gmailWorkers: 'autopilot_gmail_login',
+  // T-950: the crawl fleet's own login on the autopilot_worker group, as the gmail fleet has.
+  crawlWorkers: 'autopilot_crawl_login',
   admin: 'autopilot_support_login',
+  // T-965 D4: a member of autopilot_employer only; no grant on any candidate table.
+  employerApi: 'autopilot_employer_login',
 } as const satisfies Partial<Record<ServiceName, string>>;
 export const MIGRATOR_LOGIN = 'autopilot_migrator_login';
 /** The Service Connect namespace: `api.autopilot.internal`, `scanner.autopilot.internal`. */
@@ -106,6 +126,9 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
   privacyWorkers: ['workos-api-key', 'google-oauth-client', 'stripe-secret-key'],
   // Gmail sync, undo, disconnect and the poll (CO-18): the token refresh and the mail classifier.
   gmailWorkers: ['anthropic-api-key', 'google-oauth-client'],
+  // The board crawl (T-950): the shared host budget's key HMAC and nothing else. No model, billing,
+  // Google or contact secret: it fetches hostile pages and holds nothing worth taking.
+  crawlWorkers: ['crawl-key-secret'],
   // The web app holds no credential of its own beyond the key that signs the visitor address for
   // the API (T-802): the only secret it reads, and one only the API shares.
   web: ['client-assertion-key'],
@@ -113,6 +136,10 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
   admin: ['workos-api-key', 'admin-session-secret'],
   // ClamAV needs nothing and is never handed a credential.
   scanner: [],
+  // T-965 part 5: the employer's own secrets only. No candidate key, auth secret or HMAC.
+  employerApi: ['employer-auth-keys', 'employer-client-assertion-key'],
+  // Signs the visitor's address for the employer API, as the candidate web does (T-802).
+  employerWeb: ['employer-client-assertion-key'],
 };
 
 /**
@@ -148,13 +175,21 @@ const pushContext = {
   },
 };
 
-/** The services every environment runs; the gmail workers exist only where Gmail is configured. */
-export type CoreService = Exclude<ServiceName, 'gmailWorkers'>;
 /**
- * One value per service. `gmailWorkers` is present only where Gmail is configured (CO-18): its roles,
- * security group and log group do nothing without the service, and cost platform-stack resources.
+ * The services every environment runs; the gmail workers exist only where Gmail is configured, and
+ * the employer services only where the employer product is.
  */
-export type ServiceMap<T> = Readonly<Record<CoreService, T>> & { readonly gmailWorkers?: T };
+export type CoreService = Exclude<ServiceName, 'gmailWorkers' | 'employerApi' | 'employerWeb'>;
+/**
+ * One value per service. `gmailWorkers` is present only where Gmail is configured (CO-18), and the
+ * employer services only where the employer product is (T-965): their roles, security groups and
+ * log groups do nothing without the services, and cost platform-stack resources.
+ */
+export type ServiceMap<T> = Readonly<Record<CoreService, T>> & {
+  readonly gmailWorkers?: T;
+  readonly employerApi?: T;
+  readonly employerWeb?: T;
+};
 
 /** The value for a service, or a clear error when the service is not built in this environment. */
 export function forService<T>(map: ServiceMap<T>, service: ServiceName): T {
@@ -185,6 +220,7 @@ export class Compute extends Construct {
     super(scope, id);
     this.envName = props.config.name;
     const gmail = props.config.services.gmail !== undefined;
+    const employer = props.config.services.employer !== undefined;
     const removalPolicy = props.config.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
     this.cluster = this.createCluster(props, removalPolicy);
 
@@ -199,9 +235,13 @@ export class Compute extends Construct {
       workers: mkLogs('Workers'),
       privacyWorkers: mkLogs('PrivacyWorkers'),
       ...(gmail ? { gmailWorkers: mkLogs('GmailWorkers') } : {}),
+      crawlWorkers: mkLogs('CrawlWorkers'),
       web: mkLogs('Web'),
       admin: mkLogs('Admin'),
       scanner: mkLogs('Scanner'),
+      ...(employer
+        ? { employerApi: mkLogs('EmployerApi'), employerWeb: mkLogs('EmployerWeb') }
+        : {}),
     };
 
     const { account, region } = Stack.of(this);
@@ -220,12 +260,19 @@ export class Compute extends Construct {
             gmailWorkers: this.createExecutionRole('GmailWorkers', 'gmailWorkers', ecsTasks, props),
           }
         : {}),
+      crawlWorkers: this.createExecutionRole('CrawlWorkers', 'crawlWorkers', ecsTasks, props),
       web: this.createExecutionRole('Web', 'web', ecsTasks, props),
       admin: this.createExecutionRole('Admin', 'admin', ecsTasks, props),
       scanner: this.createExecutionRole('Scanner', 'scanner', ecsTasks, props),
+      ...(employer
+        ? {
+            employerApi: this.createExecutionRole('EmployerApi', 'employerApi', ecsTasks, props),
+            employerWeb: this.createExecutionRole('EmployerWeb', 'employerWeb', ecsTasks, props),
+          }
+        : {}),
     };
     this.taskRoles = this.createTaskRoles(ecsTasks, props);
-    this.securityGroups = this.createSecurityGroups(props.vpc, gmail);
+    this.securityGroups = this.createSecurityGroups(props.vpc, gmail, employer);
     this.migrate = this.createMigrate(ecsTasks, props, removalPolicy);
   }
 
@@ -386,6 +433,30 @@ export class Compute extends Construct {
       }),
     );
 
+    // Device tokens (T-890): the API alone signs, ES256 over a digest only. Every published key, not
+    // just the current one, because during a rotation's deploy the old tasks still sign with the old.
+    const tokenKeys = keys.tokenSigning.published.map((k) => k.keyArn);
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'DeviceTokenSign',
+        actions: ['kms:Sign'],
+        resources: tokenKeys,
+        conditions: {
+          StringEquals: {
+            'kms:SigningAlgorithm': 'ECDSA_SHA_256',
+            'kms:MessageType': 'DIGEST',
+          },
+        },
+      }),
+    );
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'DeviceTokenPublicKeys',
+        actions: ['kms:GetPublicKey'],
+        resources: tokenKeys,
+      }),
+    );
+
     // Workers get the objects key only, and only through S3 for their buckets.
     const workers = this.mkTaskRole(
       'Workers',
@@ -487,6 +558,16 @@ export class Compute extends Construct {
       }),
     );
 
+    // Crawl workers (T-950): the board crawl's lane loops. The database login and, through the
+    // platform stack, the crawl budget cache; no bucket, no KMS statement of any kind (no data key,
+    // no credentials key), no function, no secret beyond its execution role's `crawl-key-secret`.
+    const crawlWorkers = this.mkTaskRole(
+      'CrawlWorkers',
+      assumedBy,
+      'Crawl workers: board crawl lanes; database login and crawl budget cache only, no key or bucket',
+    );
+    crawlWorkers.addToPolicy(dbConnect(DB_LOGIN_BY_SERVICE.crawlWorkers));
+
     // The web app reaches the API only; it holds no AWS permission at all (T-702 5.1).
     const web = this.mkTaskRole(
       'Web',
@@ -503,16 +584,49 @@ export class Compute extends Construct {
     admin.addToPolicy(dbConnect(DB_LOGIN_BY_SERVICE.admin));
     // ClamAV makes outbound signature fetches only (freshclam); it needs no AWS permission.
     const scanner = this.mkTaskRole('Scanner', assumedBy, 'ClamAV scanner: no AWS permissions');
-    for (const role of [api, workers, privacyWorkers, gmailWorkers, web, admin, scanner])
+    // T-965 part 5: the employer API connects as the employer login and nothing else in AWS (its
+    // cache connect is added by the platform stack, as for the API); the employer web has nothing.
+    const employer = props.config.services.employer !== undefined;
+    const employerApi = employer
+      ? this.mkTaskRole(
+          'EmployerApi',
+          assumedBy,
+          'Employer API: employer database login only; no bucket, key or candidate secret',
+        )
+      : undefined;
+    employerApi?.addToPolicy(dbConnect(DB_LOGIN_BY_SERVICE.employerApi));
+    const employerWeb = employer
+      ? this.mkTaskRole(
+          'EmployerWeb',
+          assumedBy,
+          'Employer web: thin client of the employer API; no AWS permissions',
+        )
+      : undefined;
+    for (const role of [
+      api,
+      workers,
+      privacyWorkers,
+      gmailWorkers,
+      crawlWorkers,
+      web,
+      admin,
+      scanner,
+      employerApi,
+      employerWeb,
+    ])
       role?.addToPolicy(this.denyLogTampering(props));
     return {
       api,
       workers,
       privacyWorkers,
       ...(gmailWorkers === undefined ? {} : { gmailWorkers }),
+      crawlWorkers,
       web,
       admin,
       scanner,
+      ...(employerApi === undefined || employerWeb === undefined
+        ? {}
+        : { employerApi, employerWeb }),
     };
   }
 
@@ -786,7 +900,11 @@ export class Compute extends Construct {
     });
   }
 
-  private createSecurityGroups(vpc: ec2.IVpc, gmail: boolean): ServiceMap<ec2.SecurityGroup> {
+  private createSecurityGroups(
+    vpc: ec2.IVpc,
+    gmail: boolean,
+    employer: boolean,
+  ): ServiceMap<ec2.SecurityGroup> {
     const mkSg = (name: string, description: string): ec2.SecurityGroup =>
       new ec2.SecurityGroup(this, `${name}Sg`, { vpc, description, allowAllOutbound: false });
     const sgs = {
@@ -794,9 +912,16 @@ export class Compute extends Construct {
       workers: mkSg('Workers', 'Workers: no ingress'),
       privacyWorkers: mkSg('PrivacyWorkers', 'Privacy workers: no ingress'),
       ...(gmail ? { gmailWorkers: mkSg('GmailWorkers', 'Gmail workers: no ingress') } : {}),
+      crawlWorkers: mkSg('CrawlWorkers', 'Crawl workers: no ingress'),
       web: mkSg('Web', 'Web tasks: ingress from the load balancer only'),
       admin: mkSg('Admin', 'Admin console: ingress from the internal load balancer only'),
       scanner: mkSg('Scanner', 'ClamAV: ingress from the services that scan, on 3310 only'),
+      ...(employer
+        ? {
+            employerApi: mkSg('EmployerApi', 'Employer API: ingress from the employer web only'),
+            employerWeb: mkSg('EmployerWeb', 'Employer web: ingress from the load balancer only'),
+          }
+        : {}),
     };
     // Egress: HTTPS out (AWS endpoints, Anthropic, Voyage, WorkOS, ATS pages, the signature mirror).
     // TODO(T-409): per-service egress allowlists and crawler egress through a

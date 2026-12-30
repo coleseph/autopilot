@@ -90,6 +90,15 @@ export const MESSAGES = {
   reviewFirst: 'Review and approve this application first.',
   reviewOpened: 'Opened the review page. Come back to fill once you approve it.',
   reviewFailed: 'Could not open the review page. Open it from the web app.',
+  sendingOn: 'Automatic sending is on.',
+  sendingPaused: 'Automatic sending is paused until you read the new wording in Settings.',
+  sendingOff: 'Automatic sending is off. You review every application.',
+  sendingUnknown: 'Could not check automatic sending. Open Settings in the web app.',
+  stopped:
+    'Automatic sending is off. Applications waiting to be sent are back in your review list.',
+  stoppedWithSending:
+    'Automatic sending is off. An application that was already being sent will finish.',
+  stopFailed: 'Could not stop automatic sending. Try again, or stop it in the web app.',
 } as const;
 
 /** One ready job as the panel shows it (T-732 §5). Text from the API, written with textContent. */
@@ -252,4 +261,34 @@ const OpenReviewReply = z.union([
 export function statusOfReview(raw: unknown): string {
   const r = OpenReviewReply.safeParse(raw);
   return r.success && 'ok' in r.data ? MESSAGES.reviewOpened : MESSAGES.reviewFailed;
+}
+
+const SendingReplySchema = z.union([
+  z.object({ sending: z.enum(['on', 'paused', 'off']) }),
+  z.object({ error: z.string().max(40) }),
+]);
+
+/** The send approval line and whether the Stop button shows (only while it is on). A malformed reply shows a fixed message. */
+export function sendingOf(raw: unknown): { readonly text: string; readonly canStop: boolean } {
+  const r = SendingReplySchema.safeParse(raw);
+  if (!r.success || 'error' in r.data) return { text: MESSAGES.sendingUnknown, canStop: false };
+  if (r.data.sending === 'on') return { text: MESSAGES.sendingOn, canStop: true };
+  return {
+    text: r.data.sending === 'paused' ? MESSAGES.sendingPaused : MESSAGES.sendingOff,
+    canStop: false,
+  };
+}
+
+const StopReplySchema = z.union([
+  z.object({ stopped: z.literal(true), alreadySending: z.number().int().min(0).max(1000) }),
+  z.object({ stopped: z.literal(false), error: z.string().max(40) }),
+]);
+
+export function statusOfStop(raw: unknown): string {
+  const r = StopReplySchema.safeParse(raw);
+  if (!r.success) return MESSAGES.stopFailed;
+  if (r.data.stopped)
+    return r.data.alreadySending > 0 ? MESSAGES.stoppedWithSending : MESSAGES.stopped;
+  // Nothing active means it is already off, which is what the person asked for.
+  return r.data.error === 'nothing_active' ? MESSAGES.sendingOff : MESSAGES.stopFailed;
 }

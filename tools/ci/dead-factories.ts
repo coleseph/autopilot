@@ -25,6 +25,7 @@ export const KNOWN_GAPS: Readonly<Record<string, string>> = Object.freeze({
   registerAutoAttempt: 'T-409: workflow.submit (UNCONSUMED_TOPICS) is wired with the launcher',
   createHostBlocklist:
     'T-605b: compose site publishing (sites bucket, publisher, route, blocklist feed)',
+  createRdapLookup: 'T-966: the verifier worker role (part 2b) builds its ports with it',
 });
 /** Where a live reference may come from: every app and package source tree. */
 const SEARCH = ['apps', 'packages', 'tools'];

@@ -6,6 +6,7 @@ export const ATTESTATIONS = group(
   [
     {
       key: 'ai_use_attestation',
+      certifies: 'application',
       label: 'AI use attestation',
       answerType: 'yes_no',
       exemplars: [
@@ -23,6 +24,7 @@ export const ATTESTATIONS = group(
     },
     {
       key: 'accuracy_attestation',
+      certifies: 'application',
       label: 'Information is true and complete',
       answerType: 'yes_no',
       exemplars: [

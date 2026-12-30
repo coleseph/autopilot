@@ -99,6 +99,28 @@ function withGmailWorker(specs: ProcessSpec[]): ProcessSpec[] {
   return [...specs, gmail];
 }
 
+/** The crawl worker's health port: next to the gmail worker's. */
+export const CRAWL_HEALTH_PORT = 8094;
+
+/**
+ * T-950 part 3: the crawl is not a scheduled job of the general worker any more; the journeys'
+ * boards are crawled by the crawl role's lane loops. The general worker's command and base env as
+ * role crawl (on the fixture network, with the same worker login), started once general has set up
+ * DBOS.
+ */
+function withCrawlWorker(specs: ProcessSpec[]): ProcessSpec[] {
+  const general = specs.find((s) => s.name === 'general');
+  if (general === undefined) return specs;
+  const crawl: ProcessSpec = {
+    ...general,
+    name: 'crawl',
+    env: { ...general.env, WORKER_ROLE: 'crawl', HEALTH_PORT: String(CRAWL_HEALTH_PORT) },
+    ready: `http://127.0.0.1:${String(CRAWL_HEALTH_PORT)}/readyz`,
+    stage: 2,
+  };
+  return [...specs, crawl];
+}
+
 /** A second API task with the first one's command and env on its own port (T-810 journey 7). */
 function withSecondApi(specs: ProcessSpec[], port: number | undefined): ProcessSpec[] {
   const api = specs.find((s) => s.name === 'api');
@@ -112,11 +134,22 @@ function withSecondApi(specs: ProcessSpec[], port: number | undefined): ProcessS
   return [...specs, api2];
 }
 
+function loginEnv(url: string | undefined): Record<string, string> {
+  return url === undefined ? {} : { DATABASE_URL: url };
+}
+
+function loginFor(opts: SystemStackOptions, role: string): string | undefined {
+  return opts.logins?.[role] ?? (role === 'crawl' ? opts.logins?.['general'] : undefined);
+}
+
 /** Adds the system-test settings to the dev-stack specs. Pure, so it is unit-tested. */
 export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
   const secrets = opts.secrets ?? mergeSecrets('').secrets;
   const scale = String(opts.scheduleScale ?? 600);
-  return withSecondApi(withGmailWorker(stackSpecs(opts.databaseUrl, secrets)), opts.secondApiPort)
+  return withSecondApi(
+    withCrawlWorker(withGmailWorker(stackSpecs(opts.databaseUrl, secrets))),
+    opts.secondApiPort,
+  )
     .filter((s) => !(opts.skip ?? []).includes(s.name))
     .map((spec) => {
       // The second API task is the API: same login, same settings, then its own overrides.
@@ -124,7 +157,8 @@ export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
       const env: Record<string, string> = {
         ...spec.env,
         NODE_OPTIONS: `--import ${GUARD}`,
-        ...(opts.logins?.[role] === undefined ? {} : { DATABASE_URL: opts.logins[role] }),
+        // The crawl worker connects as the general worker's login (the worker group role).
+        ...loginEnv(loginFor(opts, role)),
         ...(opts.extraEnv?.[role] ?? {}),
         ...(role === spec.name ? {} : (opts.extraEnv?.[spec.name] ?? {})),
       };
@@ -136,8 +170,7 @@ export function systemSpecs(opts: SystemStackOptions): ProcessSpec[] {
         env.FIXTURE_NETWORK_ORIGIN = opts.fixtureOrigin;
         env.DEV_OBJECT_DIR = opts.objectDir;
       }
-      if (spec.name === 'general' || spec.name === 'privacy' || spec.name === 'gmail')
-        env.SCHEDULE_SCALE = scale;
+      if (['general', 'privacy', 'gmail', 'crawl'].includes(spec.name)) env.SCHEDULE_SCALE = scale;
       // D8: the Gmail group on, pointed at the fixture Google (FIXTURE_NETWORK_ORIGIN routes it).
       if (role === 'api' || role === 'gmail') Object.assign(env, GMAIL_ENV[role]);
       // D12': the gmail worker's mail classifier uses the same deterministic responders.

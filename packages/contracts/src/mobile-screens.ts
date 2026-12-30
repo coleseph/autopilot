@@ -12,16 +12,37 @@ export const MOBILE_SCREENS = [
   '(tabs)/jobs/index',
   '(tabs)/applications/index',
   '(tabs)/interviews/index',
+  'interviews/[itemId]/prep',
   '(tabs)/more/index',
   '(tabs)/more/agents/index',
+  '(tabs)/more/agents/contacts',
   '(tabs)/more/answers/index',
+  '(tabs)/more/answers/selfid',
+  '(tabs)/more/answers/voice',
   '(tabs)/more/experience/index',
   '(tabs)/more/inbox/index',
   '(tabs)/more/insights/index',
   '(tabs)/more/profiles/index',
+  '(tabs)/more/profiles/[profileId]/index',
+  '(tabs)/more/profiles/[profileId]/preferences',
+  '(tabs)/more/profiles/[profileId]/answers',
   '(tabs)/more/settings/index',
   // T-918
   'applications/[applicationId]',
+  // T-920
+  'applications/[applicationId]/copy',
+  'applications/[applicationId]/copy/[fieldId]',
+  // T-931 settings pages
+  '(tabs)/more/settings/security',
+  '(tabs)/more/settings/support',
+  // T-932
+  '(tabs)/more/settings/data',
+  // T-933
+  '(tabs)/more/settings/billing',
+  // T-955
+  '(tabs)/more/settings/sending',
+  // T-919
+  'review/[applicationId]',
 ] as const;
 export type MobileScreen = (typeof MOBILE_SCREENS)[number];
 

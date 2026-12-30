@@ -18,6 +18,15 @@ import {
 } from '@autopilot/contracts';
 import { sql } from 'drizzle-orm';
 import { applyTransition } from './applications.js';
+import {
+  notApplied,
+  ageFrom,
+  factColumns,
+  factsFrom,
+  QUEUE_WINDOW,
+  type FactColumns,
+  type PostingFacts,
+} from './queue-shelf.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
 import type { Tx } from './tx.js';
 
@@ -32,6 +41,10 @@ export interface QueueCandidateRow extends QueueCandidate {
   readonly ghostReasons: readonly string[];
   /** What the posting itself requires (T-306): shown so the user can check before applying. */
   readonly knockouts: readonly { readonly kind: string; readonly detail: string | null }[];
+  readonly facts: PostingFacts;
+  /** The stored fit components (T-309); read with core's `fitSummary`. */
+  readonly components: unknown;
+  readonly savedAt: Date | null;
 }
 
 const counted = sql.join(
@@ -51,8 +64,7 @@ export async function lockUserCaps(tx: Tx, userId: string): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`cap:${userId}`}, 0))`);
 }
 
-/** Rows per window of the queue read (T-715): the ranker works on the best 100 by fit. */
-export const QUEUE_WINDOW = 100;
+export { QUEUE_WINDOW };
 
 /** Keyset cursor: the last row of the previous window (fit descending, then job id). */
 export interface QueueCursor {
@@ -74,7 +86,7 @@ type CandidateDbRow = {
   ghost_reasons: string[] | null;
   knockouts: { kind: string; detail: string | null }[] | null;
   cooling: boolean;
-};
+} & FactColumns;
 
 function candidateFrom(r: CandidateDbRow, now: Date): QueueCandidateRow {
   return {
@@ -84,16 +96,16 @@ function candidateFrom(r: CandidateDbRow, now: Date): QueueCandidateRow {
     company: r.company,
     companyKey: companyKeyFrom(r.company_id, r.company),
     fit: r.score,
-    daysSincePosting:
-      r.posted === null
-        ? null
-        : Math.max(0, Math.floor((now.getTime() - new Date(r.posted).getTime()) / DAY_MS)),
+    daysSincePosting: ageFrom(r.posted, now),
     lane: r.lane === null ? null : LaneSchema.parse(r.lane),
     laneReasons: r.lane_reasons ?? [],
     ghostScore: r.ghost_score,
     ghostReasons: r.ghost_reasons ?? [],
     knockouts: r.knockouts ?? [],
     companyCoolingDown: r.cooling,
+    facts: factsFrom(r),
+    components: r.components,
+    savedAt: r.saved_at === null ? null : new Date(r.saved_at),
   };
 }
 
@@ -126,13 +138,12 @@ export async function loadQueueCandidates(
         AND coalesce(a.submitted_at, a.created_at) >= ${since}
     ),
     top AS (
-      SELECT m.id AS match_id, m.job_id, m.score, m.lane, m.lane_reasons
+      SELECT m.id AS match_id, m.job_id, m.score, m.lane, m.lane_reasons, m.components, m.saved_at
       FROM matches m
       JOIN jobs j ON j.id = m.job_id
       WHERE m.user_id = ${userId} AND m.profile_id = ${profileId} AND m.status = 'scored'
-        AND m.score IS NOT NULL AND j.closed_at IS NULL ${afterClause}
-        AND NOT EXISTS (SELECT 1 FROM applications a2
-                        WHERE a2.user_id = ${userId} AND a2.job_id = m.job_id)
+        AND m.score IS NOT NULL AND j.closed_at IS NULL AND j.duplicate_of IS NULL ${afterClause}
+        AND ${notApplied(userId)}
         AND NOT EXISTS (SELECT 1 FROM posting_reports r
                         WHERE r.user_id = ${userId} AND r.job_id = m.job_id)
         AND ${notAutoFlagged('j')}
@@ -141,7 +152,8 @@ export async function loadQueueCandidates(
     )
     SELECT t.match_id, t.job_id, j.title, j.company_id, c.name AS company, t.score,
            coalesce(j.posted_at, j.first_seen_at)::text AS posted, t.lane, t.lane_reasons,
-           j.ghost_score, j.ghost_reasons, kn.knockouts,
+           j.ghost_score, j.ghost_reasons, kn.knockouts, ${factColumns}, t.components,
+           t.saved_at::text AS saved_at,
            (j.company_id IS NOT NULL AND j.company_id::text IN (SELECT k FROM recent)) AS cooling
     FROM top t
     JOIN jobs j ON j.id = t.job_id
@@ -274,7 +286,10 @@ export async function applicationForMatch(
     : { id: r.id, lane: r.lane === null ? null : LaneSchema.parse(r.lane) };
 }
 
-/** True when the user already has an application for this job from any profile (one per posting). */
+/**
+ * True when the user already has an application for this job from any profile (one per posting).
+ * The accept route uses `hasApplicationForRole` (T-952), which also counts the job's other copies.
+ */
 export async function hasApplicationForJob(
   tx: Tx,
   userId: string,
@@ -324,7 +339,8 @@ export async function skipMatch(
   reason: QueueSkipReason,
 ): Promise<boolean> {
   const res = await tx.execute(sql`
-    UPDATE matches SET status = 'skipped', skip_reason = ${reason}, updated_at = now()
+    UPDATE matches SET status = 'skipped', skip_reason = ${reason}, skipped_at = now(),
+                       updated_at = now()
     WHERE id = ${matchId} AND user_id = ${userId} AND status = 'scored'
     RETURNING id`);
   return res.rows.length > 0;

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id, strict } from '../common';
-import { defineContract, withMobile, type Audience, type AuthPolicy } from '../route';
+import { defineContract, withMobile, type CandidateAudience, type AuthPolicy } from '../route';
 
 /** Profile (persona) contracts, docs/design/T-202.md section 9. Identity (legal name, phone, address) is never on a profile (S2, AB-07). */
 export const Autonomy = z.enum(['manual', 'one_tap', 'auto']);
@@ -44,7 +44,7 @@ export type Profile = z.infer<typeof Profile>;
 
 const ProfileParams = strict({ profileId: Id });
 const AUTH_WEB: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
-const owner = (audiences: Audience[]): AuthPolicy => ({
+const owner = (audiences: CandidateAudience[]): AuthPolicy => ({
   kind: 'owner',
   audiences,
   resource: 'profile',

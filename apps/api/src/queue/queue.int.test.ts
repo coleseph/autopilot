@@ -351,4 +351,73 @@ describe.skipIf(DATABASE_URL === undefined)('T-311 ranked queue (real Postgres)'
     times.sort((a, b) => a - b);
     expect(times[Math.ceil(0.95 * times.length) - 1]).toBeLessThan(300);
   }, 120_000);
+
+  it('T-852 AC 1: the card carries the posting’s facts and the measured reason and gap', async () => {
+    const p = await profile(A, 'Facts', 10);
+    const m = await match(A, p);
+    const job = await one('SELECT job_id AS id FROM matches WHERE id = $1', [m]);
+    await q(
+      `UPDATE jobs SET location = 'Austin, TX', remote_type = 'hybrid', comp_min = 100000,
+                       comp_max = 120000, comp_currency = 'USD', comp_period = 'year',
+                       canonical_url = 'https://jobs.example.test/1' WHERE id = $1`,
+      [job],
+    );
+    await q('UPDATE matches SET components = $2 WHERE id = $1', [
+      m,
+      JSON.stringify({ compFit: { value: 0.2, note: 'below target' } }),
+    ]);
+    const res = await call(A, 'GET', `/v1/profiles/${p}/queue`);
+    expect(res.json<{ items: object[] }>().items[0]).toMatchObject({
+      location: 'Austin, TX',
+      workStyle: 'hybrid',
+      pay: { min: 100000, max: 120000, currency: 'USD', period: 'year' },
+      workType: null,
+      url: 'https://jobs.example.test/1',
+      reason: null,
+      gap: 'Pay: below target.',
+      savedAt: null,
+    });
+    // A link that is not a web address is not offered.
+    await q("UPDATE jobs SET canonical_url = 'javascript:alert(1)' WHERE id = $1", [job]);
+    const again = await call(A, 'GET', `/v1/profiles/${p}/queue`);
+    expect(again.json<{ items: { url: string | null }[] }>().items[0]?.url).toBeNull();
+  });
+
+  interface ShelfOut {
+    items: { matchId: string; savedAt: string | null; skippedAt: string | null }[];
+  }
+  const shelf = async (user: string, p: string, kind: 'saved' | 'skipped') =>
+    (await call(user, 'GET', `/v1/profiles/${p}/queue/shelf?kind=${kind}`)).json<ShelfOut>().items;
+
+  it('T-852 AC 2: a saved job stays saved, through a rescore and a fit below the threshold', async () => {
+    const p = await profile(A, 'Keep', 10);
+    const m = await match(A, p);
+    expect((await call(A, 'POST', `/v1/queue/${m}/save`, { saved: true })).statusCode).toBe(200);
+    await q('UPDATE matches SET score = 10 WHERE id = $1', [m]);
+    const kept = await shelf(A, p, 'saved');
+    expect(kept.map((i) => i.matchId)).toEqual([m]);
+    expect(kept[0]?.savedAt).not.toBeNull();
+    expect((await call(B, 'GET', `/v1/profiles/${p}/queue/shelf?kind=saved`)).statusCode).toBe(404);
+    expect((await call(B, 'POST', `/v1/queue/${m}/save`, { saved: false })).statusCode).toBe(404);
+    expect((await call(A, 'POST', `/v1/queue/${m}/save`, { saved: false })).statusCode).toBe(200);
+    expect(await shelf(A, p, 'saved')).toEqual([]);
+  });
+
+  it('T-852 AC 2: a skip can be undone for 30 days and no longer', async () => {
+    const p = await profile(A, 'Undo', 10);
+    const m = await match(A, p);
+    const old = await match(A, p);
+    for (const id of [m, old])
+      await call(A, 'POST', `/v1/queue/${id}/skip`, { reason: 'not_interested' });
+    await q("UPDATE matches SET skipped_at = now() - interval '31 days' WHERE id = $1", [old]);
+    expect((await shelf(A, p, 'skipped')).map((i) => i.matchId)).toEqual([m]);
+    expect((await call(B, 'POST', `/v1/queue/${m}/unskip`)).statusCode).toBe(404);
+    expect((await call(A, 'POST', `/v1/queue/${old}/unskip`)).statusCode).toBe(409);
+    expect((await call(A, 'POST', `/v1/queue/${m}/unskip`)).statusCode).toBe(200);
+    // Saying it twice is fine.
+    expect((await call(A, 'POST', `/v1/queue/${m}/unskip`)).statusCode).toBe(200);
+    const list = await call(A, 'GET', `/v1/profiles/${p}/queue`);
+    expect(list.json<ListOut>().items.map((i) => i.matchId)).toEqual([m]);
+    expect(await shelf(A, p, 'skipped')).toEqual([]);
+  });
 });

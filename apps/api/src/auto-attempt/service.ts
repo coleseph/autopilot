@@ -38,6 +38,7 @@ import {
   loadSubmitFacts,
   parseAttemptToken,
   attemptStartedAt,
+  flagPilotAttempt,
   recordRunnerTrace,
   peekAttempt,
   settleWithToken,
@@ -47,6 +48,7 @@ import {
 import { currentOrigin, writeAudit } from '@autopilot/observability';
 import { planWithContext } from '../fill/plan';
 import { snapshotSubmittedApplication } from '../fill/snapshot';
+import { checkSendCover } from '../send-approval/cover';
 import type { AutoAttemptOptions, AutoAttemptService, IntentDecision } from './types';
 
 const db = (tx: object): Tx => tx as Tx;
@@ -84,6 +86,8 @@ async function loadApplication(
 ): Promise<Loaded> {
   const row = await loadAutoApplication(tx, userId, applicationId);
   if (row === null || row.url === null) throw new AppError('not_found', 'Not found');
+  // T-952: another copy of this role already went out; no form is served for this one.
+  if (row.roleSent) throw new Refused(['unavailable'], 'Application cannot run');
   let url: URL;
   try {
     url = new URL(row.url);
@@ -126,6 +130,84 @@ class Refused extends AppError {
       reasons.map((code) => ({ path: 'auto', code })),
     );
   }
+}
+
+/**
+ * T-955: after the kill switch and before the lane re-check, the person's one approval must cover this send.
+ * The check holds the approval row lock until the caller's transaction ends, so a withdrawal cannot slip
+ * between it and the `submit_intent` write (conditions 1, 2 and 7). Returns the approval id, or null when not
+ * covered; an unreadable approval is not covered.
+ */
+async function coverSend(
+  tx: Tx,
+  userId: string,
+  applicationId: string,
+  at: Date,
+): Promise<string | null> {
+  try {
+    const cover = await checkSendCover(tx, userId, applicationId, at);
+    return cover.covered ? cover.approvalId : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Applies `start_submit` through the state machine, stamping the approval that covered the send (D2). */
+async function startSubmit(tx: Tx, applicationId: string, approvalId: string): Promise<void> {
+  try {
+    await applyTransition(tx, {
+      applicationId,
+      event: 'start_submit',
+      actor: 'worker:auto_runner',
+      reason: 'lane_policy',
+      trace: currentOrigin(),
+      approvalId,
+    });
+  } catch (err) {
+    // The row is locked and `auto_ready` was checked above, so this is a race with a user
+    // action on another connection: refuse, and let the transaction roll back the intent.
+    if (err instanceof InvalidTransitionError) throw new AppError('conflict', 'Not ready');
+    throw err;
+  }
+}
+
+/**
+ * May this user's application be sent automatically? A live target reads the T-959 switch for its
+ * system in `tx` (a throw counts as closed). A loopback fixture target, accepted only where
+ * `allowFixtureHosts` is set, reads the `auto_runner` flag as before.
+ */
+async function routeOpen(
+  opts: AutoAttemptOptions,
+  tx: object,
+  app: Pick<Loaded, 'ats' | 'applyUrl'>,
+  userId: string,
+): Promise<boolean> {
+  try {
+    if (isFixtureHost(new URL(app.applyUrl))) return await opts.autoAvailable(userId);
+    return (await opts.sendRouteAllows(tx, app.ats)).allowed;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * T-959: a pilot run that went wrong resets the system's watched count. The definer does nothing
+ * for anyone but the pilot owner. After the click, anything but a confirmed submit or a stopped
+ * challenge is unclear.
+ */
+async function flagPilotRun(
+  tx: Tx,
+  settled: { readonly attemptId: string; readonly hadIntent: boolean },
+  outcome: string,
+  anomaly: boolean,
+): Promise<void> {
+  const verdict = anomaly
+    ? ('wrong_submit' as const)
+    : settled.hadIntent && outcome !== 'submitted' && outcome !== 'challenge'
+      ? ('unclear' as const)
+      : null;
+  if (verdict !== null)
+    await flagPilotAttempt(tx, settled.attemptId, verdict, currentOrigin().traceId);
 }
 
 async function killed(opts: AutoAttemptOptions, tx: object): Promise<boolean> {
@@ -173,9 +255,6 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
   ): Promise<AutoBundle> {
     const { userId, applicationId, attemptId, targetHost } = claimed;
 
-    if (!(await opts.autoAvailable(userId))) {
-      throw new Refused(['auto_off'], 'Auto is not available');
-    }
     const key = await opts.keys.get(userId);
     const built = await opts.db.withUserTx(userId, async (t) => {
       const tx = db(t);
@@ -183,6 +262,9 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
         throw new Refused(['kill_switch'], 'Auto is not available');
       }
       const app = await loadApplication(tx, userId, applicationId, opts);
+      if (!(await routeOpen(opts, tx, app, userId))) {
+        throw new Refused(['auto_off'], 'Auto is not available');
+      }
       if (app.state !== 'auto_ready' || app.lane !== 'auto') {
         throw new Refused(['not_ready'], 'Application is not ready');
       }
@@ -238,13 +320,14 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       const attempt = await peekAttempt(tx, token, 'bundle_served');
       if (attempt === null) throw unauthorized();
       const { userId, applicationId } = attempt;
-
       const facts = await loadSubmitFacts(tx, userId, applicationId); // locks the application
       if (facts === null || facts.state !== 'auto_ready') return refusal('not_ready');
       if (await killed(opts, tx)) return refusal('kill_switch');
-      const available = await opts.autoAvailable(userId);
-
+      const cover = await coverSend(tx, userId, applicationId, now());
+      if (cover === null) return refusal('approval_not_covered');
       const app = await loadApplication(tx, userId, applicationId, opts);
+      // T-959: the per-system switch is read again here, at the click.
+      const available = await routeOpen(opts, tx, app, userId);
       const { plan, ctx } = await planWithContext(tx, userId, applicationId, app.schema, key);
       const pre = autoPreflight(app.schema, ctx, plan, AUTO_SETTINGS);
       if (!pre.ok || facts.profileId === null || facts.jobId === null)
@@ -273,20 +356,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
       if (decision.lane !== 'auto') return refusal('lane_not_auto');
 
       if ((await beginSubmitIntent(tx, token)) === null) throw unauthorized();
-      try {
-        await applyTransition(tx, {
-          applicationId,
-          event: 'start_submit',
-          actor: 'worker:auto_runner',
-          reason: 'lane_policy',
-          trace: currentOrigin(),
-        });
-      } catch (err) {
-        // The row is locked and `auto_ready` was checked above, so this is a race with a user
-        // action on another connection: refuse, and let the transaction roll back the intent.
-        if (err instanceof InvalidTransitionError) throw new AppError('conflict', 'Not ready');
-        throw err;
-      }
+      await startSubmit(tx, applicationId, cover);
       return { allowed: true as const, policyVersion: decision.policyVersion };
     });
   }
@@ -333,6 +403,7 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
           action: 'application.submit.anomaly',
           target: { type: 'application', id: settled.applicationId },
         });
+      await flagPilotRun(tx, settled, stored.outcome, anomaly);
       if (stored.outcome !== 'submitted') return;
       // The gate opened after the pre-check above (a concurrent click): no key was fetched, so
       // the snapshot cannot be written. Roll back and let the runner report again.
@@ -363,6 +434,8 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
   return { bundle, submitIntent, result };
 }
 
-function refusal(reason: 'kill_switch' | 'lane_not_auto' | 'not_ready'): IntentDecision {
+function refusal(
+  reason: 'kill_switch' | 'lane_not_auto' | 'approval_not_covered' | 'not_ready',
+): IntentDecision {
   return { allowed: false, reason };
 }

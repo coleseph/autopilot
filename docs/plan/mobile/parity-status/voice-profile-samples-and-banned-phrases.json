@@ -1,0 +1,5 @@
+{
+  "feature": "Voice profile: samples and banned phrases",
+  "screen": "apps/mobile/src/answers/VoiceScreen.tsx",
+  "test": "apps/mobile/src/answers/voice.test.tsx"
+}

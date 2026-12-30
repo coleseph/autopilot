@@ -1,5 +1,8 @@
 import {
   AI_CONSENT_VERSION,
+  SEND_APPROVAL_VERSION,
+  currentSendApprovalText,
+  type SendApprovalView,
   AppError,
   currentDisclosure,
   defineContract,
@@ -23,6 +26,8 @@ import type { SupportService } from '../src/support/types';
 import type { NotificationsService } from '../src/notifications/types';
 import type { PreferencesService } from '../src/preferences/types';
 import type { AiConsentService } from '../src/ai-consent/types';
+import type { CompanyPagesService } from '../src/company-pages/types';
+import type { SendApprovalService } from '../src/send-approval/types';
 import type { OnboardingService } from '../src/onboarding/types';
 import type { NotifyService } from '../src/notify/types';
 import type { OutreachService } from '../src/outreach/types';
@@ -199,6 +204,34 @@ export const fakeAiConsent: AiConsentService = {
       answeredAt: '2026-12-24T00:00:00.000Z',
       stopped: [...FAKE_CONSENT_VIEW.disclosure.without],
     }),
+};
+
+export const fakeCompanyPages: CompanyPagesService = {
+  list: () => Promise.resolve({ requests: [] }),
+  create: (_tx, _userId, input) =>
+    Promise.resolve({
+      id: '11111111-1111-4111-8111-111111111111',
+      company: input.company,
+      url: input.url,
+      state: 'pending',
+      reason: null,
+      createdAt: '2026-12-26T00:00:00.000Z',
+      decidedAt: null,
+    }),
+};
+
+const FAKE_SEND_VIEW: SendApprovalView = {
+  version: SEND_APPROVAL_VERSION,
+  text: currentSendApprovalText(),
+  approval: null,
+  ask: true,
+};
+export const fakeSendApproval: SendApprovalService = {
+  view: () => Promise.resolve(FAKE_SEND_VIEW),
+  status: () => Promise.resolve({ ask: true, status: 'none' }),
+  grant: () => Promise.resolve(FAKE_SEND_VIEW),
+  narrow: () => Promise.resolve(FAKE_SEND_VIEW),
+  withdraw: () => Promise.resolve({ withdrawnAt: '2026-12-26T00:00:00.000Z', alreadySending: 0 }),
 };
 
 /** Gmail stub for route-level tests; the real service is exercised in inbox/gmail.int.test.ts. */
@@ -507,6 +540,7 @@ export const fakeBilling: BillingService = {
       catalogVersion: 1,
       entitlements: { dailyCap: 3, weeklyCap: 10, voiceMinutesMonth: 20, agentDraftsWeek: 3 },
       subscription: null,
+      purchaseLinks: { ios: true, android: true },
     }),
   receiveStripeEvent: () => Promise.reject(new AppError('invalid_request', 'Invalid signature')),
   checkout: () => Promise.resolve({ url: 'https://checkout.stripe.com/c/pay/cs_test_fixture' }),
@@ -566,6 +600,9 @@ export const fakeQueue: QueueService = {
       remaining: { day: 9, week: 49 },
     }),
   skip: () => Promise.resolve(),
+  shelf: () => Promise.resolve([]),
+  save: () => Promise.resolve(),
+  unskip: () => Promise.resolve(),
 };
 
 export const fakeExperience: ExperienceService = {
@@ -618,6 +655,8 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     voice: fakeVoice,
     preferences: fakePreferences,
     aiConsent: fakeAiConsent,
+    companyPages: fakeCompanyPages,
+    sendApproval: fakeSendApproval,
     catalog: { searchTitles: () => Promise.resolve({ hits: [], attributions: [] }) },
     gmail: fakeGmail,
     answers: fakeAnswers,

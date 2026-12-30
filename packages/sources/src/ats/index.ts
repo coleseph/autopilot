@@ -1,4 +1,4 @@
-import { ConnectorRegistry } from '../core/connector.js';
+import { ConnectorRegistry, type SourceConnector } from '../core/connector.js';
 import { ashbyConnector } from './ashby.js';
 import { greenhouseConnector } from './greenhouse.js';
 import { leverConnector } from './lever.js';
@@ -16,14 +16,17 @@ export * from './recruitee.js';
 export * from './smartrecruiters.js';
 export * from './workable.js';
 
-/** The registry the discovery worker uses for the six supported ATSs. */
+/** The six supported ATS connectors. */
+export const BOARD_CONNECTORS: readonly SourceConnector[] = [
+  greenhouseConnector,
+  leverConnector,
+  ashbyConnector,
+  smartrecruitersConnector,
+  recruiteeConnector,
+  workableConnector,
+];
+
+/** The registry of the six supported ATSs. */
 export function boardConnectors(): ConnectorRegistry {
-  return new ConnectorRegistry([
-    greenhouseConnector,
-    leverConnector,
-    ashbyConnector,
-    smartrecruitersConnector,
-    recruiteeConnector,
-    workableConnector,
-  ]);
+  return new ConnectorRegistry(BOARD_CONNECTORS);
 }

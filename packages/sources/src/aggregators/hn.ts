@@ -63,6 +63,7 @@ export const hnConnector: SourceConnector = {
       throw new Error('hn board slug must be "latest" or a numeric story id');
     }
     const postings: ListResult['postings'][number][] = [];
+    let complete = false;
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const res = await client.fetch(
         {
@@ -81,9 +82,12 @@ export const hnConnector: SourceConnector = {
           payload: c,
         });
       }
-      if (page + 1 >= parsed.nbPages) break;
+      if (page + 1 >= parsed.nbPages) {
+        complete = true;
+        break;
+      }
     }
-    return { notModified: false, postings };
+    return complete ? { notModified: false, postings } : { notModified: false, postings, complete };
   },
   normalize(posting) {
     const p = Comments.shape.hits.element.parse(posting.payload);

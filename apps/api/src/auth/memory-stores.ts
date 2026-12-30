@@ -1,6 +1,6 @@
 /** In-memory IdentityStore and PairingStore for tests and local development. Semantics match packages/db auth-repo. */
 import { randomUUID } from 'node:crypto';
-import type { DeviceSummary } from '@autopilot/contracts';
+import type { DeviceSummary, MobilePlatform } from '@autopilot/contracts';
 import type { AccountStatus } from '@autopilot/db';
 import { uuidv7 } from '@autopilot/crypto';
 import { NEW_DEVICE_NOTICES_PER_HOUR, NEW_DEVICE_WINDOW_MS } from '@autopilot/db';
@@ -55,6 +55,7 @@ interface Row {
   /** Absent means 'extension' (older test fixtures push rows directly). */
   audience?: PairingAudience;
   deviceKey?: DeviceKey;
+  platform?: MobilePlatform;
   userId: string;
   installationId?: string;
   hash: string;
@@ -83,16 +84,20 @@ export class MemoryPairings implements PairingStore {
   create(input: {
     audience?: PairingAudience;
     deviceKey?: DeviceKey;
+    platform?: MobilePlatform | undefined;
     userId: string;
     deviceLabel: string;
     installationId?: string | undefined;
     tokenHash: Uint8Array;
+    ids?: { readonly pairingId: string; readonly familyId: string };
   }) {
     const audience = input.audience ?? 'extension';
     if ((audience === 'mobile') !== (input.deviceKey !== undefined))
       return Promise.reject(new Error('a mobile pairing needs a device key, and only it has one'));
-    const pairingId = randomUUID();
-    const familyId = randomUUID();
+    const { pairingId, familyId } = input.ids ?? {
+      pairingId: randomUUID(),
+      familyId: randomUUID(),
+    };
     const t = this.now();
     const replaced = new Set<string>();
     if (input.installationId !== undefined) {
@@ -111,6 +116,7 @@ export class MemoryPairings implements PairingStore {
     this.rows.push({
       audience,
       ...(input.deviceKey ? { deviceKey: input.deviceKey } : {}),
+      ...(input.platform ? { platform: input.platform } : {}),
       userId: input.userId,
       ...(input.installationId === undefined ? {} : { installationId: input.installationId }),
       hash: Buffer.from(input.tokenHash).toString('hex'),
@@ -209,6 +215,14 @@ export class MemoryPairings implements PairingStore {
     return t - usedAt;
   }
 
+  refreshRef(input: { audience: PairingAudience; userId: string; presentedHash: Uint8Array }) {
+    const hash = Buffer.from(input.presentedHash).toString('hex');
+    const row = this.rows.find(
+      (r) => r.hash === hash && r.userId === input.userId && audienceOf(r) === input.audience,
+    );
+    return Promise.resolve(row ? { pairingId: row.pairingId, familyId: row.familyId } : null);
+  }
+
   deviceKey(input: {
     userId: string;
     presentedHash: Uint8Array;
@@ -235,6 +249,7 @@ export class MemoryPairings implements PairingStore {
       [...byPairing].map(([pairingId, rs]) => ({
         pairingId,
         kind: rs[0] && audienceOf(rs[0]) === 'mobile' ? ('phone' as const) : ('extension' as const),
+        platform: rs.find((r) => r.platform !== undefined)?.platform ?? null,
         deviceLabel: rs[0]?.label ?? '',
         pairedAt: new Date(Math.min(...rs.map((r) => r.createdAt))).toISOString(),
         lastRefreshAt: new Date(Math.max(...rs.map((r) => r.createdAt))).toISOString(),

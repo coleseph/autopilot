@@ -18,12 +18,14 @@ const TX_TYPES = /^:?\s*Tx\b/u;
 /** Every `with*Tx` the db package exports; a test keeps this in step with packages/db/src. */
 export const TX_ENTRIES = new Set([
   'withAnalyticsTx',
+  'withEmployerTx',
   'withGlobalReadTx',
   'withOpsTx',
   'withStaffTx',
   'withSupportTx',
   'withSystemTx',
   'withUserTx',
+  'withVerifierTx',
 ]);
 
 function calleeName(callee) {

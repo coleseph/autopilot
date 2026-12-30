@@ -65,9 +65,12 @@ Every alarm name is `autopilot-<env>-<id>`. Its description links to the line be
   and the outbox and board SLOs are blind until it is back. Check `scheduler-stale` and
   `scheduler-check-missing-general`, and the `scheduler.run` lines for `ops.metrics_snapshot`
   (an `insufficient_privilege` error means the definer or its scope is wrong).
+- `job-search-reconcile-fixed`: the reconcile job had to repair search rows, so some path that
+  changes a job did not refresh them (`refreshRole`, packages/db). Find what wrote the jobs just
+  before; a single burst right after a first backfill is expected.
 - `board-freshness-low`: under 90 % of active boards have been refreshed within twice their
   cadence for 30 minutes. Check `crawl-budget-unavailable`, `crawl-host-budget-high` and the
-  `discovery.crawl` job; a provider outage shows as many boards with failures at once.
+  crawl role's lanes (`crawl.lane.oldest_due_age_s`, `crawl.lane.lease_lost`); a provider outage shows as many boards with failures at once.
 - `review-backlog-old`: an application has waited in queued or drafting for an hour or more, for
   15 minutes. Check the `workflow.draft_application` deliveries and `workflow-failures`, and the
   model gateway (`llm-refusals-high`, `llm-budget-settle-failed`).

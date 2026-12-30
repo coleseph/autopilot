@@ -1,0 +1,5 @@
+{
+  "feature": "Resume import",
+  "screen": "apps/mobile/src/experience/import-section.tsx",
+  "test": "apps/mobile/src/experience/import-section.test.tsx"
+}

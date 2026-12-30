@@ -41,6 +41,7 @@ export async function runWorkerProcess(opts: WorkerProcessOptions): Promise<Work
   const loops = Promise.all([
     runDrainLoop(worker, abort.signal, opts.idleMs),
     worker.runJobs(abort.signal, opts.log),
+    worker.runCrawl(abort.signal),
   ]);
   health.state.ready = true;
   let stopping: Promise<void> | undefined;

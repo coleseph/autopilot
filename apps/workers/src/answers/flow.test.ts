@@ -60,3 +60,29 @@ describe('prepFields (T-408)', () => {
     expect(f?.resolver).toEqual({});
   });
 });
+
+describe('T-956 ask once: S3 form fields get no saved-answer key', () => {
+  it('keys an unmapped S1 field, never an unmapped S3 one, even with neutral wording', () => {
+    const s3 = schema.fields.map((f, i) =>
+      i === 1 ? { ...f, label: 'Please select one', sensitivity: 'S3' as const } : f,
+    );
+    const fields = prepFields(
+      { ...schema, fields: s3 },
+      [],
+      new Map(),
+      new Map([
+        ['f:1', 'Green'],
+        ['f:2', 'Prefer not to say'],
+      ]),
+    );
+    expect(fields[0]?.asked).toEqual({
+      ats: 'greenhouse',
+      family: 'text',
+      label: 'Question f:1',
+      options: [],
+    });
+    expect(fields[0]?.saved).toBe('Green');
+    expect(fields[1]?.asked).toBeUndefined();
+    expect(fields[1]?.saved).toBeUndefined();
+  });
+});

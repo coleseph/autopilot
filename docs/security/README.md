@@ -2,7 +2,7 @@
 
 | File | What it is |
 |---|---|
-| [threat-model.md](threat-model.md) | Assets, data flows, 16 trust boundaries (web, extension and the mobile app), external services, STRIDE threats per component with controls and owning items, OWASP LLM Top 10 mapping, business limits, residual risks |
+| [threat-model.md](threat-model.md) | Assets, data flows, 17 trust boundaries (web, extension, the mobile app and the employer surface), external services, STRIDE threats per component with controls and owning items, OWASP LLM Top 10 mapping, business limits, residual risks |
 | [data-classification.md](data-classification.md) | Every planned table and column with its class (S0–S3), handling flags, owner, RLS and retention |
 | [asvs-map.md](asvs-map.md) | All 253 OWASP ASVS 5.0.0 Level 1 + 2 requirements, each mapped to roadmap items or N/A with a reason |
 | [masvs-map.md](masvs-map.md) | All 24 OWASP MASVS 2.1.0 controls for the mobile app, each mapped to roadmap items or N/A with a reason (T-940) |
@@ -13,7 +13,8 @@
 The source of truth is the Python register in `register/`; the markdown above is generated from it.
 
 ```
-register/classification.py   tables, columns, classes, flags, retention
+register/classification.py   what the classes and flags mean; loads register/tables/
+register/tables/*.py         tables, columns, classes, flags, retention, one file per area
 register/asvs_map.py         ASVS section/requirement -> items, or N/A reasons
 register/masvs_map.py        MASVS v2 control -> items, control and evidence, or N/A reason (mobile app)
 register/threats.py          components, trust boundaries, threats, abuse cases
@@ -38,7 +39,7 @@ cd docs/plan/tools && python3 gen.py ../   # re-render the roadmap with security
 
 ## When to update
 
-- **New table or column** (T-101 and later items): add it to `classification.py` in the same PR. T-101's schema test fails otherwise.
+- **New table or column** (T-101 and later items): add it under `register/tables/` in the same PR: a column in its table's file, new tables in a file of their own (nothing lists the files). T-101's schema test fails otherwise.
 - **New external service, route family or agent capability:** add threats and, if it is reachable by users at scale, an abuse case.
 - **Item split, renamed or removed:** `check.py` will name every register entry that points at it.
 - **Mobile items (T-9xx):** owners may come from either plan (`docs/plan/tools/items.py` or `docs/plan/mobile/tools/items_mobile.py`). A threat or abuse case owned only by mobile items is re-reviewed by the mobile launch gate (T-943), not by the public-beta G8. A new phone capability also updates `register/masvs_map.py`.

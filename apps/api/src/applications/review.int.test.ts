@@ -163,6 +163,44 @@ describe.skipIf(DATABASE_URL === undefined)('T-412 application review', () => {
     expect(r?.answers.find((x) => x.fieldLabel === 'Why us?')?.value).toBeNull();
   });
 
+  it('shows the value behind a saved answer, and hides one that is encrypted or S3', async () => {
+    const phone = await one(
+      "INSERT INTO question_intents (key, version, label, risk_class, sensitivity, answer_type) VALUES ('phone', 1, 'Phone', 'standard', 'S2', 'text') RETURNING id",
+    );
+    const crim = await one("SELECT id FROM question_intents WHERE key = 'criminal_history'");
+    const saved = await one(
+      "INSERT INTO answers (user_id, intent_id, value, source) VALUES ($1,$2,'555 0100','user') RETURNING id",
+      [a, phone],
+    );
+    const secret = await one(
+      "INSERT INTO answers (user_id, intent_id, enc_value, source) VALUES ($1,$2,'\\x01','user') RETURNING id",
+      [a, crim],
+    );
+    const file = await one(
+      "INSERT INTO files (user_id, purpose, original_filename, mime_sniffed, size_bytes, scan_status, object_key, sha256) VALUES ($1,'resume','cv.pdf','application/pdf',10,'clean','k1','x') RETURNING id",
+      [a],
+    );
+    const refs = [
+      ['z_email', 'phone', 'account:email'],
+      ['z_phone', 'phone', `answer:${saved}`],
+      ['z_file', 'phone', `file:${file}`],
+      ['z_secret', 'phone', `answer:${secret}`],
+    ] as const;
+    for (const [sig, intent, ref] of refs)
+      await tdb.pool.query(
+        `INSERT INTO application_answers (user_id, application_id, field_signature, intent_key, decision, status, answer_ref)
+         VALUES ($1,$2,$3,$4,'stored','ready',$5)`,
+        [a, app, sig, intent, ref],
+      );
+    const r = await data.withUserTx(a, (tx) => svc.review(tx, a, app));
+    expect(r?.answers.slice(-4).map((x) => [x.source, x.value, x.sensitive])).toEqual([
+      ['bank', 'a@example.test', false],
+      ['bank', '555 0100', false],
+      ['bank', 'cv.pdf', false],
+      ['bank', null, true],
+    ]);
+  });
+
   it('returns nothing for another user, and nothing before a draft exists', async () => {
     expect(await data.withUserTx(b, (tx) => svc.review(tx, b, app))).toBeNull();
     const bare = await one(

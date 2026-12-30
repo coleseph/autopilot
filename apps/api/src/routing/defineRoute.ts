@@ -3,6 +3,8 @@ import {
   clientBucket,
   DEFAULT_BODY_LIMIT_BYTES,
   EXTENSION_VERSION_HEADER,
+  MOBILE_PLATFORM_HEADER,
+  MOBILE_VERSION_HEADER,
   MOBILE_PROOF_HEADER,
   MOBILE_PROOF_PATHS,
   EXTERNAL_BEARER_PATHS,
@@ -28,7 +30,7 @@ export class RouteRegistrationError extends Error {
   }
 }
 
-const RATE_LIMITS = {
+export const RATE_LIMITS = {
   default: { max: 300, timeWindow: '1 minute' },
   auth: { max: 10, timeWindow: '1 minute' },
   /** Session lookup (T-801): once per page render and server action, still per user. */
@@ -45,6 +47,14 @@ const RATE_LIMITS = {
   csp: { max: 30, timeWindow: '1 minute' },
   /** Phone crash and health batches (T-936 D6): a flush a minute, more after a crash restart. Per user. */
   client_events: { max: 6, timeWindow: '1 minute' },
+  /** T-951: careers pages a user adds, refused ones included; per user, fails closed with the limiter. */
+  company_pages: { max: 20, timeWindow: '1 hour' },
+  /** T-965 D12, employer process only: organisations an employer user creates. Per user. */
+  employer_org: { max: 5, timeWindow: '1 hour' },
+  /** T-965 D12, employer process only: invitations sent, per organisation. */
+  employer_invite: { max: 50, timeWindow: '1 day' },
+  /** T-965 D12, employer process only: sign-in and invitation accept. */
+  employer_auth: { max: 10, timeWindow: '1 minute' },
 } as const;
 
 type Shape<S> = S extends z.ZodType ? z.output<S> : undefined;
@@ -63,6 +73,9 @@ export interface HandlerContext<C extends RouteContract> {
   userAgent: string;
   /** The browser extension's claimed version header (T-510 CO-8), or undefined. */
   extensionVersion: string | undefined;
+  /** The phone app's claimed build version and platform headers (T-914), or undefined. */
+  appVersion: string | undefined;
+  appPlatform: string | undefined;
   /** The mobile refresh proof header, only on MOBILE_PROOF_PATHS (T-901 T2b); undefined elsewhere. */
   mobileProof: string | undefined;
   /**
@@ -204,6 +217,8 @@ export function defineRoute<const C extends RouteContract>(
       cookies: parseCookies(req.headers.cookie),
       userAgent: req.client.ua,
       extensionVersion: singleHeader(req.headers[EXTENSION_VERSION_HEADER]),
+      appVersion: singleHeader(req.headers[MOBILE_VERSION_HEADER]),
+      appPlatform: singleHeader(req.headers[MOBILE_PLATFORM_HEADER]),
       mobileProof: (MOBILE_PROOF_PATHS as readonly string[]).includes(contract.path)
         ? singleHeader(req.headers[MOBILE_PROOF_HEADER])
         : undefined,

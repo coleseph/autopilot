@@ -10,6 +10,7 @@
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
+const WEEK_MS = 7 * DAY_MS;
 
 export type ScheduledJobRole = 'general' | 'privacy' | 'gmail';
 
@@ -102,12 +103,28 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 5 * MINUTE_MS,
     item: 'T-728',
   },
-  /** T-301/T-714: one discovery tick over due boards, under the shared per-host crawl budget. */
-  'discovery.crawl': {
+  /**
+   * T-989: loads the curated job title list, which the title search in the first steps reads. It writes
+   * only rows that differ; the first run after a deploy fills an empty database.
+   */
+  'titles.seed_catalog': {
     role: 'general',
-    everyMs: 5 * MINUTE_MS,
-    timeoutMs: 4 * MINUTE_MS,
-    item: 'T-301',
+    everyMs: HOUR_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-989',
+  },
+  // T-950 part 3: the crawl is no longer a scheduled job. The `crawl` worker role runs one loop per
+  // lane (apps/workers/src/discovery/lane-loop.ts); the health pass below leases boards the same way.
+  /**
+   * T-953: fetches each terms page the register names, stores a hash of its text, and opens a review
+   * task when a page changed, stays unreachable, or an entry's re-read date is near. It never changes
+   * an entry or a confirmation. Runs weekly; the first run after a deploy takes the baseline.
+   */
+  'terms.watch': {
+    role: 'general',
+    everyMs: WEEK_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    item: 'T-953',
   },
   /** T-304: board health pass (dead or moved boards), using the crawl runtime's fetcher. */
   'discovery.registry_health': {
@@ -154,6 +171,13 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 5 * MINUTE_MS,
     item: 'T-307',
   },
+  /** T-961 D4: refreshes search rows a writer missed; any repair alarms. */
+  'job_search.reconcile': {
+    role: 'general',
+    everyMs: 10 * MINUTE_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-961',
+  },
   /**
    * T-705: turns requested profiles and profiles with a newly enriched job on one of their titles
    * into match runs (app_match_fanout): per profile and database hour, at most one edit run and
@@ -177,15 +201,26 @@ export const SCHEDULED_JOBS = Object.freeze({
     item: 'T-718',
   },
   /**
+   * T-959 part 2 (D7): once a day, measures automatic sends against hand sends for each hiring
+   * system and route, records the day, and closes a route whose employer confirmations dropped or
+   * that had an incident. It never widens a route.
+   */
+  'send.route_health': {
+    role: 'general',
+    everyMs: DAY_MS,
+    timeoutMs: 5 * MINUTE_MS,
+    item: 'T-959',
+  } /**
    * CO-20: copies audit_events and staff_audit_events (pseudonymised) to the Object Lock store.
    * Registered only where AUDIT_EXPORT_BUCKET is set. Single writer: the scheduler lease.
-   */
+   */,
   'audit.export': {
     role: 'general',
     everyMs: 5 * MINUTE_MS,
     timeoutMs: 4 * MINUTE_MS,
     item: 'T-112',
   },
+
   /** CO-20: daily check that every audit row behind the export cursor was exported. */
   'audit.export_reconcile': {
     role: 'general',

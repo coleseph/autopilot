@@ -67,13 +67,28 @@ const STORED_SOURCES: readonly StoredSource[] = [
   'pack',
 ];
 
+/** Stored rows that carry the person's own typed text instead of a reference. */
+const TYPED_SOURCES: ReadonlySet<string> = new Set(['needs_you', 'question_answer']);
+
 function storedSource(s: string | null): StoredSource {
   return STORED_SOURCES.find((x) => x === s) ?? 'user_answer';
 }
 
-function prepared(a: ReadyAnswerLike): FieldAnswer['prepared'] {
+function prepared(
+  a: ReadyAnswerLike,
+  isS3Intent: ((key: string) => boolean) | undefined,
+): FieldAnswer['prepared'] {
   switch (a.decision) {
     case 'stored':
+      // T-410: an answer typed on the needs-you screen is stored as text, with no reference.
+      // T-956: so is the person's saved answer to the same question (intents savedAnswerFor).
+      if (a.answerRef === null && a.value !== null && TYPED_SOURCES.has(a.source ?? '')) {
+        // Typed text never answers an S3 intent, even on a field the form calls S1. Without the
+        // caller's S3 test, a typed answer to any mapped intent is refused (fail closed).
+        if (a.intentKey !== null && (isS3Intent === undefined || isS3Intent(a.intentKey)))
+          return { kind: 'needs_you', reason: 's3_not_exact' };
+        return { kind: 'value', value: a.value, source: 'user_answer', factIds: [] };
+      }
       if (a.answerRef === null) return { kind: 'needs_you', reason: 'ref_missing' };
       return { kind: 'ref', ref: a.answerRef, source: storedSource(a.source) };
     case 'derive':
@@ -131,6 +146,8 @@ export function fillContextFromAnswers(
     readonly mappings: ReadonlyMap<string, CachedMapping>;
     readonly refs: ReadonlyMap<string, RefValue>;
     readonly files: ReadonlyMap<string, FileHandle>;
+    /** Whether an intent is S3 (unknown keys must answer true). Typed text never fills one. */
+    readonly isS3Intent?: (key: string) => boolean;
   },
 ): FillContext {
   const fields = new Map(schema.fields.map((f) => [f.signature, f]));
@@ -143,7 +160,7 @@ export function fillContextFromAnswers(
       intent: a.intentKey,
       exact: isExactMapping(field, a.intentKey, mapping),
       trust: trustOf(field, a.intentKey, mapping),
-      prepared: prepared(a),
+      prepared: prepared(a, sources.isS3Intent),
     });
   }
   return { answers: out, refs: sources.refs, files: sources.files };

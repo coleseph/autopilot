@@ -143,3 +143,5 @@ export function mobileHref(slug: string): string {
 export function tapsTo(slug: string): number {
   return isMobileTab(slug) ? 1 : 2;
 }
+
+export { SETTINGS_PAGES, type SettingsPage } from './settings-pages.js';

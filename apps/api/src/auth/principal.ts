@@ -121,7 +121,11 @@ export function createPrincipalResolver(s: AuthServices): PrincipalResolver {
         const mobile = bearer ? await verifyMobileAccess(s, bearer) : { kind: 'none' as const };
         if (mobile.kind === 'inactive')
           throw new AppError('unauthenticated', 'Authentication required');
-        if (mobile.kind === 'ok') return mobilePrincipal(s, headers, mobile.claims, ctx);
+        if (mobile.kind === 'ok') {
+          // Before the account lookup: an outdated build is told to update (T-914).
+          await s.mobileVersion?.check(headers);
+          return mobilePrincipal(s, headers, mobile.claims, ctx);
+        }
         // Checked before the token: an outdated build is told to update, not to re-pair.
         await s.extensionVersion?.check(headers);
         const claims = bearer ? await verifyAccessToken(s, bearer) : null;

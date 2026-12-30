@@ -14,10 +14,12 @@ import { registerBilling } from './routes/billing.js';
 import { registerBreakglass } from './routes/breakglass.js';
 import { registerGrants } from './routes/grants.js';
 import { registerHome } from './routes/home.js';
+import { registerCrawl } from './routes/crawl.js';
 import { registerOutbox } from './routes/outbox.js';
 import { registerSessions } from './routes/sessions.js';
 import { registerSignin } from './routes/signin.js';
 import { registerStaff } from './routes/staff.js';
+import { registerTerms } from './routes/terms.js';
 
 export type { AdminDeps } from './routes/env.js';
 export { enrolmentCodeHash, hashEnrolmentCode, newEnrolmentCode } from './enrolment.js';
@@ -94,7 +96,9 @@ export async function buildAdminApp(deps: AdminDeps): Promise<FastifyInstance> {
   registerSessions(app, env);
   registerBilling(app, env);
   registerOutbox(app, env);
+  registerCrawl(app, env);
   registerBreakglass(app, env);
   registerStaff(app, env);
+  registerTerms(app, env);
   return app;
 }

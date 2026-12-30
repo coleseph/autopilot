@@ -9,13 +9,18 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type { Construct } from 'constructs';
 import type { EnvConfig } from '../config.js';
 import { SERVICE_NAMESPACE, forService, type ServiceName } from '../constructs/compute.js';
-import type { ImageDigests } from '../constructs/registry.js';
+import type { ImageDigests, ImageName } from '../constructs/registry.js';
+import { CRAWL_SCALING, crawlMetric } from '../constructs/crawl-metrics.js';
 import { enableServiceConnectTls } from '../constructs/service-connect-tls.js';
 import { emfMetric } from '../constructs/slo-alarms.js';
 import {
   ADMIN_PORT,
   API_PORT,
   CLAMD_PORT,
+  CRAWL_WORKERS_MAX_TASKS,
+  EMPLOYER_API_INTERNAL_HOST,
+  EMPLOYER_API_PORT,
+  EMPLOYER_WEB_PORT,
   secretEnvFor,
   WEB_PORT,
   WORKERS_HEALTH_PORT,
@@ -54,8 +59,12 @@ const SIZE: Record<ServiceName, Sizing> = {
   workers: { cpu: 1024, memoryMiB: 2048 },
   privacyWorkers: { cpu: 256, memoryMiB: 512 },
   gmailWorkers: { cpu: 256, memoryMiB: 512 },
+  // T-950: three lanes of I/O-bound fetches (26 slots) and HTML parsing; scale out, not up.
+  crawlWorkers: { cpu: 512, memoryMiB: 1024 },
   admin: { cpu: 256, memoryMiB: 512 },
   scanner: { cpu: 512, memoryMiB: 2048 },
+  employerApi: { cpu: 256, memoryMiB: 512 },
+  employerWeb: { cpu: 256, memoryMiB: 512 },
 };
 
 const ARM64: ecs.RuntimePlatform = {
@@ -63,8 +72,12 @@ const ARM64: ecs.RuntimePlatform = {
   operatingSystemFamily: ecs.OperatingSystemFamily.LINUX,
 };
 
-/** The gmail service exists only where Gmail is configured (CO-18); every other service always runs. */
-type Services<T> = Readonly<Record<Exclude<ServiceName, 'gmailWorkers'>, T> & { gmailWorkers?: T }>;
+/**
+ * The gmail service exists only where Gmail is configured (CO-18), and the employer services only
+ * where the employer product is (T-965 part 5); every other service always runs.
+ */
+type Optional = 'gmailWorkers' | 'employerApi' | 'employerWeb';
+type Services<T> = Readonly<Record<Exclude<ServiceName, Optional>, T> & { [K in Optional]?: T }>;
 
 /** The gmail workers' minimum running tasks: one, so mail sync never silently stops (CO-18). */
 export const GMAIL_WORKERS_MIN_TASKS = 1;
@@ -114,11 +127,15 @@ export class ServicesStack extends Stack {
       reviewerFunction: reviewer.functionName,
       dbAuditLogGroup: `/aws/rds/instance/${platform.database.instance.instanceIdentifier}/postgresql`,
       notifyKeyArn: platform.keys.notify.keyArn,
+      tokenSigning: platform.keys.tokenSigning,
       kv: {
         endpoint: `${platform.cache.cache.attrEndpointAddress}:${platform.cache.cache.attrEndpointPort}`,
         cacheName: platform.cache.cacheName,
         apiUser: platform.cache.userId,
         workersUser: platform.cache.workersUserId,
+        ...(platform.cache.employerUserId === undefined
+          ? {}
+          : { employerUser: platform.cache.employerUserId }),
       },
       ...(mail === undefined ? {} : { notify: mail.mail.workerEnvironment() }),
       ...(config.services.gmail === undefined ? {} : { gmail: config.services.gmail }),
@@ -139,7 +156,18 @@ export class ServicesStack extends Stack {
       this.inputs.gmail === undefined
         ? undefined
         : this.appService('gmailWorkers', 'gmail-workers', images.workers);
+    // T-950: the board crawl's lane loops. Always built: the general workers no longer schedule
+    // `discovery.crawl`, so without this service no board would ever be refreshed.
+    const crawlWorkers = this.appService('crawlWorkers', 'crawl-workers', images.workers);
     const admin = this.appService('admin', 'admin', images.admin);
+    // T-965 part 5: the employer API runs the api image's employer.js; the employer web its own image.
+    const employer =
+      config.services.employer === undefined
+        ? undefined
+        : {
+            employerApi: this.appService('employerApi', 'employer-api', images.api),
+            employerWeb: this.appService('employerWeb', 'employer-web', images.employer),
+          };
     const scanner = this.scannerService();
     enableServiceConnectTls(scanner, platform.serviceConnectTls.block());
     this.taskDefinitions = {
@@ -148,8 +176,15 @@ export class ServicesStack extends Stack {
       workers: workers.taskDefinition,
       privacyWorkers: privacyWorkers.taskDefinition,
       ...(gmailWorkers === undefined ? {} : { gmailWorkers: gmailWorkers.taskDefinition }),
+      crawlWorkers: crawlWorkers.taskDefinition,
       admin: admin.taskDefinition,
       scanner: scanner.taskDefinition,
+      ...(employer === undefined
+        ? {}
+        : {
+            employerApi: employer.employerApi.taskDefinition,
+            employerWeb: employer.employerWeb.taskDefinition,
+          }),
     };
     this.services = {
       api,
@@ -157,12 +192,17 @@ export class ServicesStack extends Stack {
       workers,
       privacyWorkers,
       ...(gmailWorkers === undefined ? {} : { gmailWorkers }),
+      crawlWorkers,
       admin,
       scanner,
+      ...(employer ?? {}),
     };
     this.route(api, web, admin);
     this.scale(api, web);
+    if (employer !== undefined) this.routeEmployer(employer.employerWeb);
     this.scaleWorkers(workers);
+    this.scaleCrawl(crawlWorkers);
+    this.crawlAlarms(crawlWorkers);
     this.scannerAlarm(scanner);
     if (gmailWorkers !== undefined) this.gmailWorkersAlarm(gmailWorkers);
   }
@@ -200,20 +240,20 @@ export class ServicesStack extends Stack {
       notify: this.inputs.notify !== undefined,
       gmail: this.inputs.gmail !== undefined,
     })) {
-      if (f.notIn === this.cfg.name) continue;
       secrets[f.name] = ecs.Secret.fromSecretsManager(
         this.platform.appSecrets.secrets[f.secret],
         f.name,
       );
     }
-    const workersImage = service === 'privacyWorkers' || service === 'gmailWorkers';
-    const image = registry.imageRef(workersImage ? 'workers' : service, digest);
+    const image = registry.imageRef(IMAGE_OF[service], digest);
     const linux = new ecs.LinuxParameters(this, `${family}Linux`, { initProcessEnabled: true });
     linux.dropCapabilities(ecs.Capability.ALL);
     const ports: Partial<Record<AppService, number>> = {
       api: API_PORT,
       web: WEB_PORT,
       admin: ADMIN_PORT,
+      employerApi: EMPLOYER_API_PORT,
+      employerWeb: EMPLOYER_WEB_PORT,
     };
     const port: number | undefined = ports[service];
     taskDef.addVolume({ name: 'tmp' });
@@ -224,6 +264,7 @@ export class ServicesStack extends Stack {
       readonlyRootFilesystem: true,
       linuxParameters: linux,
       stopTimeout: Duration.seconds(30),
+      ...(service === 'employerApi' ? { command: ['/app/employer.js'] } : {}),
       environment: plainEnvironment(service, this.inputs),
       secrets,
       logging: ecs.LogDrivers.awsLogs({
@@ -295,14 +336,24 @@ export class ServicesStack extends Stack {
         services: [{ portMappingName: family, dnsName: `api.${SERVICE_NAMESPACE}`, port }],
       };
     }
-    // web and workers call other services; admin, privacy and gmail workers call none.
-    if (service === 'web' || service === 'workers') return { namespace: SERVICE_NAMESPACE };
+    // T-965 part 5: the employer API is reachable inside the cluster only, from the employer web
+    // (platform-stack's rules); it has no public listener rule.
+    if (service === 'employerApi' && port !== undefined) {
+      return {
+        namespace: SERVICE_NAMESPACE,
+        services: [{ portMappingName: family, dnsName: EMPLOYER_API_INTERNAL_HOST, port }],
+      };
+    }
+    // web, the employer web and workers call other services; admin, privacy and gmail workers none.
+    if (service === 'web' || service === 'workers' || service === 'employerWeb')
+      return { namespace: SERVICE_NAMESPACE };
     return undefined;
   }
 
   private desiredCount(service: ServiceName): number {
     // Two tasks in every environment that has more than one AZ's worth of users to protect.
     if (service === 'api' || service === 'web') return this.cfg.name === 'dev' ? 1 : 2;
+    if (service === 'employerApi' || service === 'employerWeb') return this.prod ? 2 : 1;
     return 1;
   }
 
@@ -366,36 +417,43 @@ export class ServicesStack extends Stack {
     });
   }
 
+  /** One IP target group with the shared health check settings, remembered for scaling. */
+  private targetGroupFor(
+    id: string,
+    port: number,
+    svc: ecs.FargateService,
+    path: string,
+  ): elbv2.ApplicationTargetGroup {
+    const group = new elbv2.ApplicationTargetGroup(this, id, {
+      vpc: this.platform.network.vpc,
+      port,
+      protocol: elbv2.ApplicationProtocol.HTTP,
+      targetType: elbv2.TargetType.IP,
+      deregistrationDelay: Duration.seconds(30),
+      healthCheck: {
+        path,
+        healthyHttpCodes: '200',
+        healthyThresholdCount: 2,
+        unhealthyThresholdCount: 3,
+        interval: Duration.seconds(15),
+        timeout: Duration.seconds(5),
+      },
+    });
+    svc.attachToApplicationTargetGroup(group);
+    this.groups.set(id, group);
+    return group;
+  }
+
   /** Public host rules on the shared listener, and the admin rule on the internal one. */
   private route(api: ecs.FargateService, web: ecs.FargateService, admin: ecs.FargateService): void {
     const { edge, adminEndpoint, attemptApi } = this.platform;
-    const { vpc } = this.platform.network;
     const hosts = this.inputs.hosts;
     const tg = (
       id: string,
       port: number,
       svc: ecs.FargateService,
       path = '/readyz',
-    ): elbv2.ApplicationTargetGroup => {
-      const group = new elbv2.ApplicationTargetGroup(this, id, {
-        vpc,
-        port,
-        protocol: elbv2.ApplicationProtocol.HTTP,
-        targetType: elbv2.TargetType.IP,
-        deregistrationDelay: Duration.seconds(30),
-        healthCheck: {
-          path,
-          healthyHttpCodes: '200',
-          healthyThresholdCount: 2,
-          unhealthyThresholdCount: 3,
-          interval: Duration.seconds(15),
-          timeout: Duration.seconds(5),
-        },
-      });
-      svc.attachToApplicationTargetGroup(group);
-      this.groups.set(id, group);
-      return group;
-    };
+    ): elbv2.ApplicationTargetGroup => this.targetGroupFor(id, port, svc, path);
     const apiGroup = tg('ApiTargets', API_PORT, api);
     const webGroup = tg('WebTargets', WEB_PORT, web, '/healthz');
     const adminGroup = tg('AdminTargets', ADMIN_PORT, admin);
@@ -433,6 +491,28 @@ export class ServicesStack extends Stack {
     });
     // The runner's private attempt API terminates on the same API tasks (T-409 3b).
     if (attemptApi !== undefined) api.attachToApplicationTargetGroup(attemptApi.targetGroup);
+  }
+
+  /**
+   * T-965 part 5: `employers.<domain>` on the shared listener goes to the employer web only. The
+   * employer API has no public route at all; the WAF's employer sign-in rule is on the shared ACL.
+   */
+  private routeEmployer(employerWeb: ecs.FargateService): void {
+    const { edge } = this.platform;
+    if (edge.listener === undefined) throw new Error('services need the public certificate');
+    // Liveness only, as for web: the employer web must not restart while the employer API is down.
+    const group = this.targetGroupFor(
+      'EmployerWebTargets',
+      EMPLOYER_WEB_PORT,
+      employerWeb,
+      '/healthz',
+    );
+    new elbv2.ApplicationListenerRule(this, 'EmployerHost', {
+      listener: edge.listener,
+      priority: 25,
+      conditions: [elbv2.ListenerCondition.hostHeaders([this.inputs.hosts.employer])],
+      action: elbv2.ListenerAction.forward([group]),
+    });
   }
 
   /**
@@ -502,6 +582,84 @@ export class ServicesStack extends Stack {
       treatMissingData: cw.TreatMissingData.NOT_BREACHING,
     });
     inn.addAlarmAction(step('In', -1, Duration.seconds(300)));
+  }
+
+  /**
+   * Crawl workers (T-950 D7): one to ten tasks, stepped on the oldest due board of any lane (the
+   * `crawl.lane.oldest_due_age_s` line). +2 tasks when it has been over twice the minimum refresh
+   * interval for 10 minutes; -1 when it has been under half of it for 30 minutes. The tasks share one
+   * budget per host, so more tasks cannot raise any host's request rate: they only finish the
+   * boards that are waiting. Missing data never scales in: no report counts as not below the bound.
+   */
+  private scaleCrawl(crawl: ecs.FargateService): void {
+    if (!this.prod) return;
+    const target = crawl.autoScaleTaskCount({
+      minCapacity: CRAWL_SCALING.minTasks,
+      maxCapacity: CRAWL_WORKERS_MAX_TASKS,
+    });
+    const step = (id: string, change: number, cooldown: Duration): ApplicationScalingAction => {
+      const action = new appscaling.StepScalingAction(this, `Crawl${id}Action`, {
+        scalingTarget: target,
+        adjustmentType: appscaling.AdjustmentType.CHANGE_IN_CAPACITY,
+        metricAggregationType: appscaling.MetricAggregationType.MAXIMUM,
+        cooldown,
+      });
+      action.addAdjustment(
+        change > 0 ? { lowerBound: 0, adjustment: change } : { upperBound: 0, adjustment: change },
+      );
+      return new ApplicationScalingAction(action);
+    };
+    const age = crawlMetric('CrawlLaneOldestDueAge', 'Maximum', Duration.minutes(1));
+    const out = new cw.Alarm(this, 'CrawlBacklogHigh', {
+      alarmDescription:
+        'The oldest due board has waited over twice the minimum refresh interval for 10 minutes: add 2 crawl tasks.',
+      metric: age,
+      threshold: CRAWL_SCALING.outAboveSeconds,
+      comparisonOperator: cw.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      evaluationPeriods: CRAWL_SCALING.outMinutes,
+      datapointsToAlarm: CRAWL_SCALING.outMinutes,
+      treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+    });
+    out.addAlarmAction(step('Out', 2, Duration.seconds(300)));
+    const inn = new cw.Alarm(this, 'CrawlBacklogLow', {
+      alarmDescription:
+        'The oldest due board has waited under half the minimum refresh interval for 30 minutes: remove a crawl task.',
+      metric: age,
+      threshold: CRAWL_SCALING.inBelowSeconds,
+      comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+      evaluationPeriods: CRAWL_SCALING.inMinutes,
+      datapointsToAlarm: CRAWL_SCALING.inMinutes,
+      treatMissingData: cw.TreatMissingData.NOT_BREACHING,
+    });
+    inn.addAlarmAction(step('In', -1, Duration.seconds(600)));
+  }
+
+  /**
+   * No running crawl task means no board is refreshed: the general workers no longer schedule the
+   * crawl, so nothing else will do it. Page after five minutes, as for the gmail workers.
+   */
+  private crawlAlarms(crawl: ecs.FargateService): void {
+    const alarm = new cw.Alarm(this, 'CrawlWorkersDown', {
+      alarmDescription:
+        'Page: fewer than one crawl worker task is running, so no board is refreshed (T-950). Check the ' +
+        'service events and the crawl-workers logs; docs/runbooks/crawl.md.',
+      metric: new cw.Metric({
+        namespace: 'ECS/ContainerInsights',
+        metricName: 'RunningTaskCount',
+        dimensionsMap: {
+          ClusterName: this.platform.compute.cluster.clusterName,
+          ServiceName: crawl.serviceName,
+        },
+        statistic: 'Minimum',
+        period: Duration.minutes(1),
+      }),
+      threshold: CRAWL_SCALING.minTasks,
+      comparisonOperator: cw.ComparisonOperator.LESS_THAN_THRESHOLD,
+      evaluationPeriods: 5,
+      datapointsToAlarm: 5,
+      treatMissingData: cw.TreatMissingData.BREACHING,
+    });
+    alarm.addAlarmAction(new SnsAction(this.platform.alarmTopic));
   }
 
   private targetGroup(id: string): elbv2.ApplicationTargetGroup {
@@ -574,13 +732,32 @@ function healthProbe(service: AppService): string[] {
     case 'workers':
     case 'privacyWorkers':
     case 'gmailWorkers':
+    case 'crawlWorkers':
       return ['/app/healthcheck.mjs', `http://127.0.0.1:${String(WORKERS_HEALTH_PORT)}/readyz`];
     case 'admin':
       return [
         '/app/apps/admin/dist/healthcheck.mjs',
         `http://127.0.0.1:${String(ADMIN_PORT)}/readyz`,
       ];
+    case 'employerApi':
+      // The api image's own probe script, against the employer process's port.
+      return ['/app/healthcheck.mjs', `http://127.0.0.1:${String(EMPLOYER_API_PORT)}/readyz`];
+    case 'employerWeb':
+      return ['/app/healthcheck.mjs', `http://127.0.0.1:${String(EMPLOYER_WEB_PORT)}/healthz`];
   }
 }
+
+/** Which image each service runs: the worker fleets share one, and the employer API runs the api's. */
+const IMAGE_OF: Record<AppService, ImageName> = {
+  api: 'api',
+  workers: 'workers',
+  privacyWorkers: 'workers',
+  gmailWorkers: 'workers',
+  crawlWorkers: 'workers',
+  web: 'web',
+  admin: 'admin',
+  employerApi: 'api',
+  employerWeb: 'employer',
+};
 
 export { deployEnv };

@@ -1,0 +1,5 @@
+{
+  "feature": "Settings hub",
+  "screen": "apps/mobile/src/app/(tabs)/more/settings/index.tsx",
+  "test": "apps/mobile/src/settings/settings.test.tsx"
+}

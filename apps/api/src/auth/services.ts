@@ -1,8 +1,9 @@
 /** Wiring record for the auth module (T-103 section 2). Built once at startup, or by tests. */
-import type { DevicePublicJwk, DeviceSummary } from '@autopilot/contracts';
+import type { DevicePublicJwk, DeviceSummary, MobilePlatform } from '@autopilot/contracts';
 import type { AccountStatus } from '@autopilot/db';
 import type { DeviceStore } from './devices.js';
 import type { ExtensionVersionGate } from './extension-version.js';
+import type { MobileVersionGate } from './mobile-version.js';
 import type { TokenSigner, TokenVerifierKeys } from './jwt.js';
 import type { FloorGate } from './not-before.js';
 import type { KvStore } from '@autopilot/kv';
@@ -67,11 +68,14 @@ export interface PairingStore {
     audience?: PairingAudience;
     /** Required for, and only for, a mobile pairing. */
     deviceKey?: DeviceKey;
+    platform?: MobilePlatform | undefined;
     userId: string;
     deviceLabel: string;
     /** From the extension (T-726). Revokes the same user's older pairing of this install, atomically. */
     installationId?: string | undefined;
     tokenHash: Uint8Array;
+    /** Chosen by the caller, which signs the first access token before the pairing is written (T-890). */
+    ids?: { readonly pairingId: string; readonly familyId: string };
   }): Promise<{ pairingId: string; familyId: string; replaced: readonly string[] }>;
   rotate(input: {
     /** The endpoint's audience: a token of another audience is invalid there. Defaults to 'extension'. */
@@ -84,6 +88,15 @@ export interface PairingStore {
     /** T-910 section 5.3: device-bound tokens only, after the proof passed. */
     lateRetry?: { readonly windowMs: number; readonly maxPerWindow: number };
   }): Promise<RotateOutcome>;
+  /**
+   * The pairing and family a refresh token belongs to, or null. Reads only, and says nothing about
+   * whether the token is still good: `rotate` decides that (T-890).
+   */
+  refreshRef(input: {
+    audience: PairingAudience;
+    userId: string;
+    presentedHash: Uint8Array;
+  }): Promise<{ readonly pairingId: string; readonly familyId: string } | null>;
   /**
    * The device key a mobile refresh token is bound to, or null. Reads only: no lock, no write, so
    * a request whose proof fails leaves the token as it was (T-901 T2b).
@@ -125,6 +138,8 @@ export interface AuthServices {
   readonly floors?: FloorGate;
   /** Minimum extension version (T-510 CO-8). Absent means no minimum is enforced. */
   readonly extensionVersion?: ExtensionVersionGate;
+  /** Minimum phone-app version per platform (T-914). Absent means no minimum is enforced. */
+  readonly mobileVersion?: MobileVersionGate;
   /** CO-24 (AB-06): fingerprints the verified sign-in email. Absent (tests, dev): no signal. */
   readonly emailReuse?: { account(userId: string, email: string): Promise<void> };
 }

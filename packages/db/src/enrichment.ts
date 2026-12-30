@@ -4,6 +4,7 @@
  * knockouts. Call inside withSystemTx(scope 'discovery'); never call a model inside the transaction.
  */
 import { sql } from 'drizzle-orm';
+import { int4OrNull, PAY_MAX, PAY_MIN } from './pay.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 
@@ -74,7 +75,8 @@ export async function claimPendingJobs(
       ORDER BY last_seen_at DESC NULLS LAST
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED)
-    RETURNING id, title, location, remote_type, comp_min, comp_max, comp_currency,
+    RETURNING id, title, location, remote_type, ${PAY_MIN} AS comp_min, ${PAY_MAX} AS comp_max,
+              comp_currency,
               description_text, content_hash, version, enriched_hash, enrich_attempts`);
   return res.rows.map((r) => ({
     id: r.id,
@@ -314,11 +316,12 @@ export async function applyEnrichment(tx: Tx, w: EnrichedJobWrite): Promise<bool
       title_id = ${w.titleId}, title_match_score = ${w.titleMatchScore},
       seniority = ${w.seniority}, seniority_source = ${w.senioritySource},
       remote_type = ${w.remoteType},
-      comp_min = ${w.comp?.min ?? null}, comp_max = ${w.comp?.max ?? null},
+      comp_min = ${int4OrNull(w.comp?.min)}, comp_max = ${int4OrNull(w.comp?.max)},
+      pay_min = ${w.comp?.min ?? null}, pay_max = ${w.comp?.max ?? null},
       comp_currency = ${w.comp?.currency ?? null}, comp_period = ${w.comp?.period ?? null},
       comp_source = ${w.comp?.source ?? null},
       enrich_status = 'done', enrich_level = ${w.level}, enriched_hash = ${w.contentHash}, enriched_at = now(),
-      enrich_claimed_at = NULL
+      enrich_claimed_at = NULL, content_changed_at = now()
     WHERE id = ${w.jobId}`);
 
   await replaceLocations(tx, w);

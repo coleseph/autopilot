@@ -4,7 +4,8 @@ import { Button, DialogPanel, Sheet, Text } from '../../ui';
 import type { StepUp } from './controller';
 import { STEP_UP_COPY } from './copy';
 
-const Context = createContext<StepUp | null>(null);
+/** Exported so a screen test can supply its own StepUp. */
+export const StepUpContext = createContext<StepUp | null>(null);
 
 export function StepUpProvider({
   stepUp,
@@ -23,15 +24,15 @@ export function StepUpProvider({
     stepUp.screenChanged(screen);
   }, [stepUp, screen]);
   return (
-    <Context.Provider value={stepUp}>
+    <StepUpContext.Provider value={stepUp}>
       {children}
       <StepUpPrompt stepUp={stepUp} openLink={openLink} />
-    </Context.Provider>
+    </StepUpContext.Provider>
   );
 }
 
 export function useStepUp(): StepUp {
-  const found = useContext(Context);
+  const found = useContext(StepUpContext);
   if (found === null) throw new Error('useStepUp needs a StepUpProvider');
   return found;
 }

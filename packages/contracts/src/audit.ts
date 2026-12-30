@@ -81,6 +81,8 @@ export const AUDIT_ACTIONS = [
   'billing.entitlements_changed',
   'billing.duplicate_blocked',
   'billing.portal_opened',
+  /** T-933: the app opened Stripe Checkout; the target names the client and product, never a token. */
+  'billing.link_out',
   'billing.usage_credit_needed',
   'billing.usage_credit_cancelled',
   'support.billing.allow_card',
@@ -115,6 +117,15 @@ export const AUDIT_ACTIONS = [
   'ai_consent.grant',
   'ai_consent.decline',
   'ai_consent.withdraw',
+  /** T-955: the send approval. Target is `v<text version>` plus field names or counts, never text, companies or answers. */
+  'send_approval.grant',
+  'send_approval.widen',
+  'send_approval.narrow',
+  'send_approval.withdraw',
+  /** T-951: the user asked to add a company page. Target is the request id; the address is never in audit. */
+  'company_page.request',
+  /** T-951: a worker decided it. Target is the request id; the outcome is the state, never page content. */
+  'company_page.decided',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -191,6 +202,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'billing.entitlements_changed': 'T-508',
   'billing.duplicate_blocked': 'T-508',
   'billing.portal_opened': 'T-508',
+  'billing.link_out': 'T-933',
   'billing.usage_credit_needed': 'T-508',
   'billing.usage_credit_cancelled': 'T-508',
   'support.billing.allow_card': 'T-508',
@@ -213,6 +225,12 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'ai_consent.grant': 'T-924',
   'ai_consent.decline': 'T-924',
   'ai_consent.withdraw': 'T-924',
+  'company_page.request': 'T-951',
+  'company_page.decided': 'T-951',
+  'send_approval.grant': 'T-955',
+  'send_approval.widen': 'T-955',
+  'send_approval.narrow': 'T-955',
+  'send_approval.withdraw': 'T-955',
 };
 
 export const AUDIT_TARGET_TYPES = [
@@ -237,11 +255,17 @@ export const AUDIT_TARGET_TYPES = [
   'push_subscription',
   /** CO-24: `<own kind>~<other kind>:<bucket>`, never a hash or an address. */
   'email_reuse',
+  /** T-933: `<ios|android>:<product>`; never a token. */
+  'billing_link_out',
   'outbox',
   /** T-728 email outcomes: our own email_events uuid, never Gmail's message id. */
   'email_event',
   /** T-924: `v<disclosure version>`; never the disclosure text. */
   'ai_consent',
+  /** T-955: `v<text version>[:<field names or counts>]`; never the text, a company or an answer. */
+  'send_approval',
+  /** T-951: the company page request's own id; never the address. */
+  'company_page',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 
@@ -264,6 +288,8 @@ export const AUDIT_REASONS = [
   'client_web',
   'client_ios',
   'client_android',
+  /** T-955: a send approval stopped or narrowed from the browser extension (named from the auth audience). */
+  'client_extension',
   /** T-934: the push provider of a native token. */
   'push_apns',
   'push_fcm',

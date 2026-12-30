@@ -9,8 +9,12 @@ import { storedDescription, upsertHashes } from '@autopilot/core';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { chunks } from './batch.js';
+import { int4OrNull } from './pay.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
+import { clockAt, holdHost, type PauseReason } from './crawl-hold.js';
+
+export { clockAt, holdHost } from './crawl-hold.js';
 
 export interface JobSourceDef {
   readonly key: string;
@@ -35,6 +39,8 @@ export type DueBoard = {
   readonly hasDemand: boolean;
   /** An open job on the board is counting absences (T-706): the next listing must be complete. */
   readonly closurePending: boolean;
+  /** T-950 §D5: the board was paused: this claim is its review. Only a leased claim says. */
+  readonly reviewing?: boolean;
 };
 
 /** When the board is due next (T-714 §3.2): new interval and jittered delay, seconds. */
@@ -63,7 +69,16 @@ export type BoardCheck =
       readonly lastModified?: string;
     }
   | { readonly status: 'unsupported' }
-  | { readonly status: 'failed' };
+  | { readonly status: 'failed' }
+  /**
+   * T-950 §D5: a bot check or a robots.txt refusal. The board is not claimed again before its
+   * `paused_until` (7 days x 2^pause_count, at most 30 days); `hostWide` also holds the host.
+   */
+  | {
+      readonly status: 'paused';
+      readonly reason: PauseReason;
+      readonly hostWide: boolean;
+    };
 
 /** A posting listed again with the same list entry: only its last-seen time moves (T-714 §4). */
 export interface SeenPosting {
@@ -89,6 +104,9 @@ export interface DiscoveredJob {
 
 export const BOARD_REFRESH_SECONDS = 3600;
 export const BOARD_BACKOFF_MAX_SECONDS = 7 * 24 * 3600;
+/** T-950 §D5: a pause lasts 7 days x 2^pause_count, at most 30 days. */
+const PAUSE_BASE_SECONDS = 7 * 24 * 3600;
+const PAUSE_MAX_SECONDS = 30 * 24 * 3600;
 /** T-714 §4: a board's detail sweep runs at most once a day, one seventh of its postings each. */
 export const DETAIL_SWEEP_EVERY_SECONDS = 24 * 3600;
 export const DETAIL_SWEEP_BUCKETS = 7;
@@ -136,36 +154,112 @@ export async function ensureJobSources(
  * LOCKED) and a crashed worker's board comes due again after one interval. It also says whether
  * the day's detail sweep is due, and for which of the seven buckets, and whether a job on the
  * board is waiting for a second complete listing before it closes (T-706).
+ *
+ * T-950 §D3: a board whose lease has expired without being freed was abandoned by a worker that
+ * crashed or stalled, so it is due at once (its next lease number fences the old holder out)
+ * instead of after the backoff.
  */
 export async function claimDueBoards(tx: Tx, limit: number): Promise<DueBoard[]> {
-  const r = await tx.execute<DueBoard>(sql`
-    UPDATE company_boards SET last_checked_at = now(), due_at = NULL
+  return claimBoards(tx, { limit });
+}
+
+/** T-950 §D3: the lease a claim stamps on the board (`lease_seq` goes up by one). */
+interface ClaimLease {
+  readonly worker: string;
+  readonly seconds: number;
+}
+
+export interface ClaimOptions {
+  readonly limit: number;
+  /** Stamp a numbered lease on every claimed board. */
+  readonly lease?: ClaimLease | undefined;
+  /** Only boards of this lane (T-950 §D1). */
+  readonly lane?: string | undefined;
+  /** The injected clock (T-950 §D3): null or absent reads the database's `now()`. */
+  readonly now?: Date | null | undefined;
+  /**
+   * T-823: boards whose `host_key` is one of these are left alone. A lane passes the hosts that
+   * already hold their share of its slots, so one busy host cannot take every slot.
+   */
+  readonly skipHosts?: readonly string[] | undefined;
+  /**
+   * T-823: ask whether each claimed board is in demand (`app_crawl_board_demand`, migration 0126),
+   * which needs system scope `discovery`. Without it every board reports no demand.
+   */
+  readonly demand?: boolean | undefined;
+}
+
+/**
+ * The claim behind `claimDueBoards` and the leased claim (`claimLeasedBoards`, crawl-lease.ts). A
+ * board whose lease is still running is never claimed, whether or not this claim leases it.
+ */
+export async function claimBoards(tx: Tx, opts: ClaimOptions): Promise<DueBoard[]> {
+  const at = clockAt(opts.now);
+  const leaseSet =
+    opts.lease === undefined
+      ? sql``
+      : sql`, lease_seq = lease_seq + 1, leased_by = ${opts.lease.worker},
+            lease_until = ${at} + make_interval(secs => ${opts.lease.seconds})`;
+  const lane = opts.lane === undefined ? sql`` : sql`AND crawl_lane = ${opts.lane}`;
+  const demand = opts.demand === true ? sql`app_crawl_board_demand(company_boards.id)` : sql`false`;
+  const skip = opts.skipHosts ?? [];
+  const hosts =
+    skip.length === 0
+      ? sql``
+      : sql`AND (host_key IS NULL OR host_key NOT IN (
+              SELECT jsonb_array_elements_text(${JSON.stringify(skip)}::jsonb)))`;
+  const leaseOut =
+    opts.lease === undefined
+      ? sql``
+      : sql` lease_seq::text AS "leaseSeq", paused_until IS NOT NULL AS "reviewing",`;
+  const r = await tx.execute<DueBoard & { leaseSeq?: string }>(sql`
+    UPDATE company_boards SET last_checked_at = ${at}, due_at = NULL${leaseSet}
     WHERE id IN (
       SELECT id FROM company_boards
-      WHERE retired_at IS NULL
-        AND CASE WHEN due_at IS NOT NULL THEN due_at <= now()
-                 ELSE last_checked_at IS NULL OR last_checked_at <= now() - make_interval(secs =>
+      WHERE retired_at IS NULL ${lane} ${hosts}
+        AND (paused_until IS NULL OR paused_until <= ${at})
+        AND NOT EXISTS (SELECT 1 FROM crawl_host_holds h
+                        WHERE h.host_key = company_boards.host_key AND h.until > ${at})
+        AND (lease_until IS NULL OR lease_until <= ${at})
+        AND (lease_until IS NOT NULL OR CASE WHEN due_at IS NOT NULL THEN due_at <= ${at}
+                 ELSE last_checked_at IS NULL OR last_checked_at <= ${at} - make_interval(secs =>
                         least(${BOARD_REFRESH_SECONDS} * power(2, least(failure_count, 16)),
                               ${BOARD_BACKOFF_MAX_SECONDS}))
-            END
-      ORDER BY coalesce(due_at, last_checked_at) ASC NULLS FIRST
-      LIMIT ${limit}
+            END)
+      ORDER BY coalesce(due_at, last_checked_at) ASC NULLS FIRST, id
+      LIMIT ${opts.limit}
       FOR UPDATE SKIP LOCKED)
     RETURNING id, ats, slug, url, etag,
       last_modified AS "lastModified",
       listing_hash AS "listingHash",
       refresh_interval_s AS "refreshIntervalS",
       CASE WHEN detail_refreshed_at IS NULL
-             OR detail_refreshed_at <= now() - make_interval(secs => ${DETAIL_SWEEP_EVERY_SECONDS})
+             OR detail_refreshed_at <= ${at} - make_interval(secs => ${DETAIL_SWEEP_EVERY_SECONDS})
            THEN detail_sweep_seq % ${DETAIL_SWEEP_BUCKETS} END AS "sweepBucket",
-      false AS "hasDemand",
+      ${demand} AS "hasDemand",${leaseOut}
       EXISTS (SELECT 1 FROM jobs j WHERE j.board_id = company_boards.id
                 AND j.closed_at IS NULL AND j.missing_count >= 1) AS "closurePending"`);
   return r.rows;
 }
 
-const dueAt = (next: BoardCadence | undefined) =>
-  next === undefined ? sql`NULL` : sql`now() + make_interval(secs => ${clampDueIn(next.dueInS)})`;
+const dueAt = (next: BoardCadence | undefined, at: ReturnType<typeof clockAt>) =>
+  next === undefined ? sql`NULL` : sql`${at} + make_interval(secs => ${clampDueIn(next.dueInS)})`;
+
+/** The lease a fenced write holds (T-950 §D3): the board, the claim's number and its holder. */
+export interface BoardLease {
+  readonly boardId: string;
+  readonly seq: number;
+  readonly worker: string;
+}
+
+/** Thrown when a write finds the board's lease number or holder changed: nothing was written. */
+export class LeaseLost extends Error {
+  readonly code = 'lease_lost';
+  constructor(readonly lease: BoardLease) {
+    super('board lease lost');
+    this.name = 'LeaseLost';
+  }
+}
 
 /**
  * Records a check's outcome. The claim cleared due_at, so a due time present now was asked for by
@@ -173,47 +267,106 @@ const dueAt = (next: BoardCadence | undefined) =>
  * a "check now" is never overwritten (least ignores NULL).
  */
 export async function recordBoardCheck(tx: Tx, boardId: string, check: BoardCheck): Promise<void> {
+  await applyBoardCheck(tx, boardId, check, null, undefined);
+}
+
+/** The SET clause of a check's outcome (the `ok` and `not_modified` ones move the cadence). */
+function checkSet(check: BoardCheck, at: ReturnType<typeof clockAt>) {
   switch (check.status) {
     case 'ok': {
       const next = check.next;
-      await tx.execute(sql`UPDATE company_boards SET
-          health = 'ok', failure_count = 0, etag = ${check.etag},
+      return sql`health = 'ok', failure_count = 0, etag = ${check.etag},
           last_modified = ${storableLastModified(check.lastModified)},
           listing_hash = coalesce(${check.listingHash ?? null}, listing_hash),
-          last_changed_at = CASE WHEN ${check.changed === true} THEN now() ELSE last_changed_at END,
-          detail_refreshed_at = CASE WHEN ${check.swept === true} THEN now()
+          last_changed_at = CASE WHEN ${check.changed === true} THEN ${at} ELSE last_changed_at END,
+          detail_refreshed_at = CASE WHEN ${check.swept === true} THEN ${at}
                                      ELSE detail_refreshed_at END,
           detail_sweep_seq = CASE WHEN ${check.swept === true} THEN detail_sweep_seq + 1
                                   ELSE detail_sweep_seq END,
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
-          due_at = least(due_at, ${dueAt(next)})
-        WHERE id = ${boardId}`);
-      return;
+          due_at = least(due_at, ${dueAt(next, at)}),
+          paused_until = NULL, paused_reason = NULL, pause_count = 0`;
     }
     case 'not_modified': {
       const next = check.next;
-      await tx.execute(sql`UPDATE company_boards SET
-          health = 'ok', failure_count = 0,
+      return sql`health = 'ok', failure_count = 0,
           etag = coalesce(${check.etag ?? null}, etag),
           last_modified = coalesce(${storableLastModified(check.lastModified)}, last_modified),
           refresh_interval_s = coalesce(${next === undefined ? null : clampInterval(next.intervalS)}::int,
                                         refresh_interval_s),
-          due_at = least(due_at, ${dueAt(next)})
-        WHERE id = ${boardId}`);
-      return;
+          due_at = least(due_at, ${dueAt(next, at)}),
+          paused_until = NULL, paused_reason = NULL, pause_count = 0`;
+    }
+    // A paused board is due again when its pause ends (the review); its failures are untouched.
+    case 'paused': {
+      const until = sql`${at} + make_interval(secs => least(${PAUSE_BASE_SECONDS}::float8 *
+        power(2, least(pause_count, 6)), ${PAUSE_MAX_SECONDS}::float8))`;
+      return sql`paused_until = ${until}, paused_reason = ${check.reason},
+          pause_count = pause_count + 1, due_at = ${until}`;
     }
     // A failing board goes back to the backoff rule on last_checked_at (due_at NULL).
     case 'unsupported':
-      await tx.execute(sql`UPDATE company_boards
-        SET health = 'unsupported', failure_count = failure_count + 1, due_at = NULL
-        WHERE id = ${boardId}`);
-      return;
+      return sql`health = 'unsupported', failure_count = failure_count + 1, due_at = NULL`;
     case 'failed':
-      await tx.execute(sql`UPDATE company_boards
-        SET health = 'failing', failure_count = failure_count + 1, due_at = NULL
-        WHERE id = ${boardId}`);
-      return;
+      return sql`health = 'failing', failure_count = failure_count + 1, due_at = NULL`;
+  }
+}
+
+/**
+ * The one UPDATE behind `recordBoardCheck` and the fenced `recordLeasedBoardCheck` (crawl-lease.ts).
+ * With a lease the statement also matches the lease number and holder and clears the lease, in the
+ * same statement as the outcome (T-950 §D3), and no row matched means `LeaseLost`.
+ *
+ * T-950 §D5: a pause and a resume each leave a `crawl_board_events` row in the same transaction
+ * (only on the leased path, which carries the lease number and the caller's trace id), and a
+ * host-wide pause also holds the host. A clean answer from a board that was paused is the resume.
+ */
+export async function applyBoardCheck(
+  tx: Tx,
+  boardId: string,
+  check: BoardCheck,
+  lease: BoardLease | null,
+  now: Date | null | undefined,
+  trace?: string | null,
+): Promise<void> {
+  const at = clockAt(now);
+  const set = checkSet(check, at);
+  const clean = check.status === 'ok' || check.status === 'not_modified';
+  if (lease !== null && clean) {
+    await tx.execute(sql`INSERT INTO crawl_board_events
+        (board_id, kind, reason, pause_count, paused_until, lease_seq, trace_id, created_at)
+      SELECT id, 'resumed', paused_reason, pause_count, paused_until, lease_seq,
+             ${trace ?? null}, ${at}
+        FROM company_boards
+        WHERE id = ${boardId} AND paused_until IS NOT NULL
+          AND lease_seq = ${lease.seq} AND leased_by = ${lease.worker}`);
+  }
+  const where =
+    lease === null
+      ? sql`id = ${boardId}`
+      : sql`id = ${boardId} AND lease_seq = ${lease.seq} AND leased_by = ${lease.worker}`;
+  const leaseClear = lease === null ? sql`` : sql`, leased_by = NULL, lease_until = NULL`;
+  const r = await tx.execute<{ host_key: string | null; paused_until: Date | null }>(
+    sql`UPDATE company_boards SET ${set}${leaseClear} WHERE ${where}
+        RETURNING host_key, paused_until, pause_count`,
+  );
+  if (lease !== null && (r.rowCount ?? 0) === 0) throw new LeaseLost(lease);
+  if (check.status !== 'paused' || lease === null) return;
+  await tx.execute(sql`INSERT INTO crawl_board_events
+      (board_id, kind, reason, pause_count, paused_until, lease_seq, trace_id, created_at)
+    SELECT id, 'paused', paused_reason, pause_count, paused_until, lease_seq,
+           ${trace ?? null}, ${at}
+      FROM company_boards WHERE id = ${boardId}`);
+  const row = r.rows[0];
+  if (check.hostWide && row?.host_key != null && row.paused_until != null) {
+    await holdHost(tx, {
+      hostKey: row.host_key,
+      until: new Date(row.paused_until),
+      reason: check.reason,
+      setBy: lease.worker,
+      now,
+    });
   }
 }
 
@@ -238,7 +391,8 @@ export async function markPostingsSeen(
   if (input.seen.length === 0) return 0;
   const r = await tx.execute(sql`
     UPDATE jobs j SET last_seen_at = now(), closed_at = NULL, missing_count = 0,
-                      first_missing_at = NULL
+                      first_missing_at = NULL,
+                      content_changed_at = CASE WHEN j.closed_at IS NULL THEN j.content_changed_at ELSE now() END
     FROM unnest(${textArray(input.seen.map((p) => p.externalId))},
                 ${textArray(input.seen.map((p) => p.listingHash))}) AS s(external_id, listing_hash)
     WHERE j.source_id = ${input.sourceId} AND j.external_id = s.external_id
@@ -273,8 +427,11 @@ function discoveredRows(jobs: readonly DiscoveredJob[]) {
       title: job.title,
       location: job.location ?? null,
       remote_type: job.remoteType ?? null,
-      comp_min: job.compMin ?? null,
-      comp_max: job.compMax ?? null,
+      // T-822: the bigint columns always carry the pay; the 32-bit ones only a figure that fits.
+      pay_min: job.compMin ?? null,
+      pay_max: job.compMax ?? null,
+      comp_min: int4OrNull(job.compMin),
+      comp_max: int4OrNull(job.compMax),
       comp_currency: job.compCurrency ?? null,
       description_text: description,
       posted_at: job.postedAt?.toISOString() ?? null,
@@ -308,25 +465,27 @@ export async function upsertDiscoveredJobs(
   for (const chunk of chunks(rows)) {
     await tx.execute(sql`
       INSERT INTO jobs (source_id, board_id, company_id, external_id, canonical_url, title,
-                        location, remote_type, comp_min, comp_max, comp_currency,
-                        description_text, posted_at, first_seen_at, last_seen_at, terms_flags,
+                        location, remote_type, comp_min, comp_max, pay_min, pay_max,
+                        comp_currency, description_text, posted_at, first_seen_at, last_seen_at, terms_flags,
                         normalized_title, description_hash, content_hash, version, enrich_status,
-                        listing_hash)
+                        listing_hash, content_changed_at)
       SELECT ${input.sourceId}::uuid, ${input.boardId}::uuid,
              (SELECT company_id FROM company_boards WHERE id = ${input.boardId}),
              r.external_id, r.canonical_url, r.title, r.location, r.remote_type, r.comp_min,
-             r.comp_max, r.comp_currency, r.description_text, r.posted_at, now(), now(),
+             r.comp_max, r.pay_min, r.pay_max, r.comp_currency, r.description_text, r.posted_at, now(), now(),
              r.terms_flags, r.normalized_title, r.description_hash, r.content_hash, 1, 'pending',
-             r.listing_hash
+             r.listing_hash, now()
         FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS r(
                external_id text, canonical_url text, title text, location text, remote_type text,
-               comp_min integer, comp_max integer, comp_currency text, description_text text,
+               comp_min integer, comp_max integer, pay_min bigint, pay_max bigint,
+               comp_currency text, description_text text,
                posted_at timestamptz, terms_flags jsonb, normalized_title text,
                description_hash text, content_hash text, listing_hash text)
       ON CONFLICT (source_id, external_id) DO UPDATE SET
         canonical_url = EXCLUDED.canonical_url, title = EXCLUDED.title,
         location = EXCLUDED.location, remote_type = EXCLUDED.remote_type,
         comp_min = EXCLUDED.comp_min, comp_max = EXCLUDED.comp_max,
+        pay_min = EXCLUDED.pay_min, pay_max = EXCLUDED.pay_max,
         comp_currency = EXCLUDED.comp_currency, description_text = EXCLUDED.description_text,
         posted_at = EXCLUDED.posted_at, last_seen_at = now(), closed_at = NULL,
         missing_count = 0, first_missing_at = NULL,
@@ -335,6 +494,10 @@ export async function upsertDiscoveredJobs(
         description_hash = EXCLUDED.description_hash,
         content_hash = EXCLUDED.content_hash,
         listing_hash = EXCLUDED.listing_hash,
+        -- T-961: only new text or a reopen counts as a change; a crawl touch never moves it.
+        content_changed_at = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+                                    OR jobs.closed_at IS NOT NULL
+                                  THEN now() ELSE jobs.content_changed_at END,
         dedupe_fingerprint = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
                                   THEN NULL ELSE jobs.dedupe_fingerprint END,
         version = CASE WHEN jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
