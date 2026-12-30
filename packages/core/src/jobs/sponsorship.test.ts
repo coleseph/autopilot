@@ -53,8 +53,22 @@ describe('T-961 sponsorshipStatement', () => {
     'Visa sponsorship is offered only to current employees.',
     'Visa sponsorship may be available.',
     'Limited visa sponsorship is offered.',
+    'Visa sponsorship available: N/A',
+    'Visa sponsorship available: N/A.',
+    'We hardly ever offer visa sponsorship.',
+    'We offer visa sponsorship by exception.',
+    'Visa sponsorship is available by exception only.',
   ])('%s is never read as an offer', (text) => {
     expect(sponsorshipStatement(text, false)).not.toBe('stated_yes');
+  });
+
+  it('"no matter where you are" is not a refusal', () => {
+    expect(
+      sponsorshipStatement('We offer visa sponsorship, no matter where you are.', false),
+    ).not.toBe('stated_no');
+    expect(
+      sponsorshipStatement('Work from anywhere, no matter where you are. We sponsor visas.', false),
+    ).not.toBe('stated_no');
   });
 
   it('keeps an offer that stands on its own line or wraps mid sentence', () => {
