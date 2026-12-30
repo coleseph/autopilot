@@ -14,7 +14,7 @@ import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
 import { clockAt, holdHost, type PauseReason } from './crawl-hold.js';
 
-export { clockAt, holdHost, type HostHold } from './crawl-hold.js';
+export { clockAt, holdHost } from './crawl-hold.js';
 
 export interface JobSourceDef {
   readonly key: string;
