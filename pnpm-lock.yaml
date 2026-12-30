@@ -890,6 +890,9 @@ importers:
       '@autopilot/db':
         specifier: workspace:*
         version: link:../db
+      '@autopilot/kv':
+        specifier: workspace:*
+        version: link:../kv
       '@autopilot/observability':
         specifier: workspace:*
         version: link:../observability

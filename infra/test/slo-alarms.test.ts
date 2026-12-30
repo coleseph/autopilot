@@ -49,7 +49,7 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
     const n =
       Object.keys(t.findResources('AWS::CloudWatch::Alarm')).length +
       Object.keys(t.findResources('AWS::CloudWatch::CompositeAlarm')).length;
-    expect(n).toBe(12 + MOBILE_ALARM_IDS.length + BURN_SLOS.length * BURN_WINDOWS.length * 3);
+    expect(n).toBe(13 + MOBILE_ALARM_IDS.length + BURN_SLOS.length * BURN_WINDOWS.length * 3);
   });
 
   type MathAlarm = {
@@ -198,6 +198,13 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       Dimensions: [{ Name: 'outcome', Value: 'budget_refused' }],
       Period: 3600,
       Threshold: OPS_ALARMS.llmBudgetRefusals,
+    });
+    // T-863: the first refusal for the visitors' pot alarms.
+    expect(named('start-guest-pot-empty')).toMatchObject({
+      MetricName: 'start.model_refused',
+      Dimensions: [{ Name: 'outcome', Value: 'pot' }],
+      Period: OPS_ALARMS.guestPotMinutes * 60,
+      Threshold: 1,
     });
     for (const [cls, ms] of [
       ['standard', SLO.latencyStandardMs],
