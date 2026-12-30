@@ -347,7 +347,10 @@ export function createClient(opts: ClientOptions) {
     queue: {
       accept: (...a: ArgsTuple<R['queue.accept']>) => callRoute(routes['queue.accept'], a[0], opts),
       list: (...a: ArgsTuple<R['queue.list']>) => callRoute(routes['queue.list'], a[0], opts),
+      save: (...a: ArgsTuple<R['queue.save']>) => callRoute(routes['queue.save'], a[0], opts),
+      shelf: (...a: ArgsTuple<R['queue.shelf']>) => callRoute(routes['queue.shelf'], a[0], opts),
       skip: (...a: ArgsTuple<R['queue.skip']>) => callRoute(routes['queue.skip'], a[0], opts),
+      unskip: (...a: ArgsTuple<R['queue.unskip']>) => callRoute(routes['queue.unskip'], a[0], opts),
     },
     selfId: {
       get: (...a: ArgsTuple<R['selfId.get']>) => callRoute(routes['selfId.get'], a[0], opts),

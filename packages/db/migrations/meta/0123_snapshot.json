@@ -1,5 +1,5 @@
 {
-  "id": "020a4241-f0c8-4a9f-8b05-f0cf30f59e81",
+  "id": "ff740bfc-a591-4cef-80ab-cac9f88ce93e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -7287,6 +7287,18 @@
         "skip_reason": {
           "name": "skip_reason",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "saved_at": {
+          "name": "saved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "skipped_at": {
+          "name": "skipped_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
