@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '300985755dc8b4e2ed181fbe5668968cd2cb724408f634d126bf0a5b8db1e750';
+export const REGISTER_HASH = '594d74faf842748a94eaed9173e9865f168719fe8d68f2245a883b3ab8de600d';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -642,6 +642,14 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'gmail_connections.updated_at': { cls: 'S1', flags: '' },
   'gmail_connections.user_id': { cls: 'S1', flags: '' },
   'gmail_connections.watch_expires_at': { cls: 'S1', flags: '' },
+  'guest_starts.created_at': { cls: 'S0', flags: '' },
+  'guest_starts.enc_state': { cls: 'S2', flags: 'E' },
+  'guest_starts.file_id': { cls: 'S1', flags: 'P' },
+  'guest_starts.id': { cls: 'S1', flags: '' },
+  'guest_starts.last_seen_at': { cls: 'S0', flags: '' },
+  'guest_starts.notice_version': { cls: 'S0', flags: '' },
+  'guest_starts.resume_notice_version': { cls: 'S0', flags: '' },
+  'guest_starts.updated_at': { cls: 'S0', flags: '' },
   'intent_lexicon.created_at': { cls: 'S0', flags: '' },
   'intent_lexicon.id': { cls: 'S0', flags: '' },
   'intent_lexicon.intent_id': { cls: 'S0', flags: '' },
