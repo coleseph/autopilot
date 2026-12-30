@@ -1,6 +1,6 @@
 # ADR-0015 — Agents draft; every send needs per-message approval
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by ADR-0039
 - **Date:** 2026-12-19
 - **Deciders:** cole
 - **Source:** D-15

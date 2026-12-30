@@ -1,5 +1,5 @@
 {
-  "id": "0b3cab4e-2f44-4776-a9ad-945dbc4fa578",
+  "id": "dc5f8756-87bb-4b7b-ae8f-8dc8f414b50d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -6029,6 +6029,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "embed_claimed_at": {
+          "name": "embed_claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "enrich_batch_id": {
           "name": "enrich_batch_id",
           "type": "uuid",
@@ -6185,6 +6191,50 @@
           ],
           "isUnique": false,
           "where": "enrich_status = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "jobs_rules_waiting_idx": {
+          "name": "jobs_rules_waiting_idx",
+          "columns": [
+            {
+              "expression": "last_seen_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "enrich_status = 'pending' AND content_hash IS NOT NULL AND enriched_hash IS DISTINCT FROM content_hash",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "jobs_roles_waiting_idx": {
+          "name": "jobs_roles_waiting_idx",
+          "columns": [
+            {
+              "expression": "first_seen_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "dedupe_fingerprint IS NULL AND normalized_title IS NOT NULL AND description_text IS NOT NULL AND NOT (enrich_status = 'pending' AND content_hash IS NOT NULL AND enriched_hash IS DISTINCT FROM content_hash)",
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -16,26 +16,33 @@ export function tokenize(text: string): string[] {
     .filter((w) => w.length >= 2);
 }
 
-function hash64(s: string): bigint {
-  return createHash('sha256').update(s).digest().readBigUInt64BE(0);
+/** Adds one 32-bit half of a hash to its weights: +1 for each set bit, -1 for each clear one. */
+function weigh(weights: Int32Array, half: number, at: number): void {
+  for (let b = 0; b < 32; b += 1)
+    weights[at + b] = (weights[at + b] as number) + (((half >>> b) & 1) * 2 - 1);
 }
 
+/** The bits whose weight is above zero, as one 32-bit half. */
+function halfOf(weights: Int32Array, at: number): bigint {
+  let half = 0;
+  for (let b = 0; b < 32; b += 1) if ((weights[at + b] as number) > 0) half |= 1 << b;
+  return BigInt(half >>> 0);
+}
+
+/** T-824: the bits are counted in two 32-bit halves, because BigInt made this the crawl's slowest step. */
 export function simhash(text: string): bigint {
   const words = tokenize(text);
-  const grams: string[] = [];
-  if (words.length < SHINGLE) grams.push(words.join(' '));
+  const weights = new Int32Array(BITS);
+  const add = (gram: string): void => {
+    const digest = createHash('sha256').update(gram).digest();
+    weigh(weights, digest.readUInt32BE(4), 0);
+    weigh(weights, digest.readUInt32BE(0), 32);
+  };
+  if (words.length < SHINGLE) add(words.join(' '));
   else
     for (let i = 0; i + SHINGLE <= words.length; i += 1)
-      grams.push(words.slice(i, i + SHINGLE).join(' '));
-  const weights = new Array<number>(BITS).fill(0);
-  for (const g of grams) {
-    const h = hash64(g);
-    for (let b = 0; b < BITS; b += 1)
-      weights[b] = (weights[b] ?? 0) + ((h >> BigInt(b)) & 1n ? 1 : -1);
-  }
-  let out = 0n;
-  for (let b = 0; b < BITS; b += 1) if ((weights[b] ?? 0) > 0) out |= 1n << BigInt(b);
-  return out;
+      add(`${words[i] as string} ${words[i + 1] as string} ${words[i + 2] as string}`);
+  return (halfOf(weights, 32) << 32n) | halfOf(weights, 0);
 }
 
 export function hamming(a: bigint, b: bigint): number {
