@@ -5,6 +5,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { roleSentElsewhere } from './role.js';
+import { FORM_USABLE_J } from './crawl-detail.js';
 import type { Tx } from './tx.js';
 
 export interface SubmitFacts {
@@ -64,6 +65,11 @@ export interface AutoApplication {
   /** The stored FormSchema JSON (unparsed), or null when none was recorded. */
   readonly schema: unknown;
   readonly formSchemaId: string | null;
+  /**
+   * T-821 D8: the crawl has not read the form of the listing now stored (still reading, answered
+   * 404, or given up). `schema` and `formSchemaId` are then null: an older form is never used.
+   */
+  readonly formBeingRead: boolean;
   /** T-952: another copy of this role was already sent; no form may be opened. */
   readonly roleSent: boolean;
 }
@@ -80,11 +86,13 @@ export async function loadAutoApplication(
     url: string | null;
     schema: unknown;
     form_schema_id: string | null;
+    form_reading: boolean;
   }>(sql`
-    SELECT a.state, a.lane, j.canonical_url AS url, fs.schema, j.form_schema_id
+    SELECT a.state, a.lane, j.canonical_url AS url, fs.schema, fs.id AS form_schema_id,
+           NOT (${FORM_USABLE_J}) AS form_reading
       FROM applications a
       JOIN jobs j ON j.id = a.job_id
-      LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id
+      LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id AND ${FORM_USABLE_J}
      WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
   const r = res.rows[0];
   return r === undefined
@@ -95,6 +103,7 @@ export async function loadAutoApplication(
         url: r.url,
         schema: r.schema,
         formSchemaId: r.form_schema_id,
+        formBeingRead: r.form_reading,
         roleSent: await roleSentElsewhere(tx, applicationId),
       };
 }

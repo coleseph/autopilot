@@ -27,6 +27,7 @@ export type SendRefusal =
   | 'daily_limit_reached'
   | 'answer_group_not_covered'
   | 'unconfirmed_risky_answer'
+  | 'form_being_read'
   | 'certification_question'
   | 'provenance_not_passed'
   | 'scam_flag'
@@ -66,6 +67,8 @@ export const SendFacts = z.strictObject({
   provenancePassed: z.boolean(),
   scamFlag: z.boolean(),
   duplicate: z.boolean(),
+  /** T-821 D8: the crawl has not read the form of the listing now stored. Never sent. */
+  formBeingRead: z.boolean(),
   /** The job's company is on the person's T-975 block list (T-969 D11). */
   companyBlocked: z.boolean(),
   /**
@@ -126,6 +129,8 @@ const RULES: readonly Rule[] = [
     (s, f) =>
       f.coveredToday >= Math.min(s.dailyLimit, SEND_DAILY_MAX, f.profileDailyCap ?? SEND_DAILY_MAX),
   ],
+  // T-821: no form read for the listing now stored, so no answer can be known to fit it.
+  ['form_being_read', (_s, f) => f.formBeingRead],
   ['certification_question', (_s, f) => f.fields.some((x) => x.certifies || x.group === 'never')],
   [
     'answer_group_not_covered',

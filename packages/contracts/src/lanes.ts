@@ -91,6 +91,7 @@ export const COVER_REFUSALS = [
   'daily_limit_reached',
   'answer_group_not_covered',
   'unconfirmed_risky_answer',
+  'form_being_read',
   'certification_question',
   'provenance_not_passed',
   'scam_flag',

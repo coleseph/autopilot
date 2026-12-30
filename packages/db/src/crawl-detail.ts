@@ -132,6 +132,17 @@ export async function holdMissingDetails(
       WHERE job_id = ANY(${uuidArray([...input.missingJobIds].sort())}) AND state = 'waiting'`);
 }
 
+/**
+ * SQL over a `jobs` row aliased `j` (D8): true when the stored form may be used, which is when the
+ * job has no queue row, or only a sweep of a form that was read before. A posting still being
+ * read, one that answered 404, and one whose read was given up all make it false, so a reader that
+ * joins `form_schemas` on it never loads a form from an older listing.
+ */
+export const FORM_USABLE_J = sql`NOT EXISTS (
+  SELECT 1 FROM posting_detail_queue dq
+   WHERE dq.job_id = j.id
+     AND NOT (dq.state = 'waiting' AND dq.reason = 'sweep' AND j.form_schema_id IS NOT NULL))`;
+
 /** What a reader may do with a job's application form (D8). */
 export type PostingFormState = 'ready' | 'reading' | 'on_page' | 'gone';
 

@@ -9,6 +9,7 @@ import type { TraceOrigin } from '@autopilot/contracts';
 import type { IntentInfo, StoredAnswer } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
 import { enqueueOutbox } from './outbox.js';
+import { FORM_USABLE_J } from './crawl-detail.js';
 import type { Tx } from './tx.js';
 
 /**
@@ -26,6 +27,8 @@ export interface PrepApplication {
   readonly companyId: string | null;
   /** The job's stored FormSchema JSON (unparsed), or null when none was recorded. */
   readonly schema: unknown;
+  /** T-821 D8: the crawl has not read the form of the listing now stored; `schema` is then null. */
+  readonly formBeingRead: boolean;
 }
 
 /** The user's application with its job's stored form schema. Null when it is not the user's. */
@@ -41,11 +44,13 @@ export async function loadPrepApplication(
     job_id: string;
     company_id: string | null;
     schema: unknown;
+    form_reading: boolean;
   }>(sql`
-    SELECT a.id, a.state, a.profile_id, a.job_id, j.company_id, fs.schema
+    SELECT a.id, a.state, a.profile_id, a.job_id, j.company_id, fs.schema,
+           NOT (${FORM_USABLE_J}) AS form_reading
       FROM applications a
       JOIN jobs j ON j.id = a.job_id
-      LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id
+      LEFT JOIN form_schemas fs ON fs.id = j.form_schema_id AND ${FORM_USABLE_J}
      WHERE a.id = ${applicationId} AND a.user_id = ${userId}`);
   const r = res.rows[0];
   if (r === undefined) return null;
@@ -56,6 +61,7 @@ export async function loadPrepApplication(
     jobId: r.job_id,
     companyId: r.company_id,
     schema: r.schema,
+    formBeingRead: r.form_reading,
   };
 }
 
