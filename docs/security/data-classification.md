@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-142 tables, 1546 columns: 5 S3, 86 S2, 820 S1, 635 S0.
+143 tables, 1555 columns: 5 S3, 86 S2, 826 S1, 638 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -163,6 +163,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
+| [`user_boards`](#user_boards) | Discovery | user | yes | S1 | T-894 | with the account |
 
 ## 3. Columns by table
 
@@ -751,6 +752,9 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `paused_until` | S0 |  | a bot check or robots.txt refusal pauses the board until this time (T-950) |
 | `paused_reason` | S0 |  | robots_disallowed, bot_check or terms_withdrawn |
 | `pause_count` | S0 |  | consecutive pauses; doubles the next pause, zero after a clean review |
+| `confirmed_via` | S0 |  | import, domain_link or staff; null means not confirmed (T-894) |
+| `confirm_checked_at` | S0 |  | the weekly domain check |
+| `confirm_blocked_at` | S0 |  | set by a staff withdrawal; import and domain_link may not confirm while set |
 | `created_at` | S0 |  |  |
 | `updated_at` | S0 |  |  |
 
@@ -2877,4 +2881,19 @@ Crawl state: which postings still need their form, pay or text read. Holds no us
 | `lease_seq` | S0 |  | from the sequence posting_detail_lease_seq |
 | `leased_by` | S0 |  | worker id |
 | `lease_until` | S0 |  |  |
+
+#### user_boards
+
+Owner **user** · RLS **yes** · item T-894 · retention: with the account
+
+T-894 D3: kept apart from company_page_requests, whose rows go 30 days after the decision.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `user_id` | S1 |  |  |
+| `board_id` | S1 |  | the board the person added; their jobs show only to people with a row while the board is not confirmed |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
 

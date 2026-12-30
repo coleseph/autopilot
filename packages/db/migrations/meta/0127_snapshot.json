@@ -1,5 +1,5 @@
 {
-  "id": "b83249f4-10f7-4b6c-afde-36a3fb76bf22",
+  "id": "5494b2d0-2447-48d4-83e3-09ffa6341f70",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4495,6 +4495,24 @@
           "notNull": true,
           "default": 0
         },
+        "confirmed_via": {
+          "name": "confirmed_via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confirm_checked_at": {
+          "name": "confirm_checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confirm_blocked_at": {
+          "name": "confirm_blocked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4626,6 +4644,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "company_boards_confirmed_via_ck": {
+          "name": "company_boards_confirmed_via_ck",
+          "value": "\"company_boards\".\"confirmed_via\" IS NULL OR \"company_boards\".\"confirmed_via\" IN ('import', 'domain_link', 'staff')"
+        },
         "company_boards_refresh_interval_range": {
           "name": "company_boards_refresh_interval_range",
           "value": "\"company_boards\".\"refresh_interval_s\" BETWEEN 3600 AND 86400"
@@ -6658,6 +6680,89 @@
           "value": "char_length(\"company_page_requests\".\"company\") between 1 and 200 and char_length(\"company_page_requests\".\"url\") between 1 and 2000"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.user_boards": {
+      "name": "user_boards",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "board_id": {
+          "name": "board_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "user_boards_board_idx": {
+          "name": "user_boards_board_idx",
+          "columns": [
+            {
+              "expression": "board_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "user_boards_user_id_users_id_fk": {
+          "name": "user_boards_user_id_users_id_fk",
+          "tableFrom": "user_boards",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "user_boards_board_id_company_boards_id_fk": {
+          "name": "user_boards_board_id_company_boards_id_fk",
+          "tableFrom": "user_boards",
+          "tableTo": "company_boards",
+          "columnsFrom": [
+            "board_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "user_boards_user_id_board_id_pk": {
+          "name": "user_boards_user_id_board_id_pk",
+          "columns": [
+            "user_id",
+            "board_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.crawl_board_events": {

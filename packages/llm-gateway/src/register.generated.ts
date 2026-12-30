@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '0bcfc9fb01a90969e5755172e63fd8fa68bdb37ce164d4736a66b980b0501ac6';
+export const REGISTER_HASH = '627535a25827d6ccbabd15867e1964051fd5b0b662660ba1d0a2735c42a29b10';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -205,6 +205,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'companies.updated_at': { cls: 'S0', flags: '' },
   'company_boards.ats': { cls: 'S0', flags: '' },
   'company_boards.company_id': { cls: 'S0', flags: '' },
+  'company_boards.confirm_blocked_at': { cls: 'S0', flags: '' },
+  'company_boards.confirm_checked_at': { cls: 'S0', flags: '' },
+  'company_boards.confirmed_via': { cls: 'S0', flags: '' },
   'company_boards.crawl_lane': { cls: 'S0', flags: '' },
   'company_boards.created_at': { cls: 'S0', flags: '' },
   'company_boards.detail_refreshed_at': { cls: 'S0', flags: '' },
@@ -1513,6 +1516,11 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'user_audit_salts.salt': { cls: 'S2', flags: 'N' },
   'user_audit_salts.updated_at': { cls: 'S0', flags: '' },
   'user_audit_salts.user_id': { cls: 'S1', flags: '' },
+  'user_boards.board_id': { cls: 'S1', flags: '' },
+  'user_boards.created_at': { cls: 'S1', flags: '' },
+  'user_boards.id': { cls: 'S1', flags: '' },
+  'user_boards.updated_at': { cls: 'S1', flags: '' },
+  'user_boards.user_id': { cls: 'S1', flags: '' },
   'user_settings.created_at': { cls: 'S1', flags: '' },
   'user_settings.default_autonomy': { cls: 'S1', flags: '' },
   'user_settings.id': { cls: 'S1', flags: '' },
