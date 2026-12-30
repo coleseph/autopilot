@@ -3,6 +3,7 @@
  * job_enrichments cache. The writes are in enrichment-write.ts. Call inside withSystemTx(scope 'discovery'); never call a model inside the transaction.
  */
 import { sql } from 'drizzle-orm';
+import { jsonRows } from './json-rows.js';
 import { PAY_MAX, PAY_MIN } from './pay.js';
 import { idArray, waitsForModel, waitsForRules } from './processing-stages.js';
 import { textArray } from './sql-arrays.js';
@@ -218,8 +219,8 @@ export async function insertEnrichment(tx: Tx, e: EnrichmentRow): Promise<Enrich
   await tx.execute(sql`
     INSERT INTO job_enrichments (content_hash, enrichment_version, requirements, knockouts,
                                  model_seniority, prompt_versions, cost_usd_micros)
-    VALUES (${e.contentHash}, ${e.enrichmentVersion}, ${JSON.stringify(e.requirements)}::jsonb,
-            ${JSON.stringify(e.knockouts)}::jsonb, ${e.modelSeniority},
+    VALUES (${e.contentHash}, ${e.enrichmentVersion}, ${jsonRows(e.requirements)}::jsonb,
+            ${jsonRows(e.knockouts)}::jsonb, ${e.modelSeniority},
             ${JSON.stringify(e.promptVersions)}::jsonb, ${e.costUsdMicros})
     ON CONFLICT (content_hash, enrichment_version) DO NOTHING`);
   return (await getEnrichment(tx, e.contentHash, e.enrichmentVersion)) ?? e;

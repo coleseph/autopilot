@@ -3,6 +3,7 @@
  * `job_locations`); run under system scope `discovery`.
  */
 import { sql } from 'drizzle-orm';
+import { jsonRows } from './json-rows.js';
 import { idArray, waitsForRoles } from './processing-stages.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
@@ -152,7 +153,7 @@ export async function applyDedupeResults(tx: Tx, results: readonly DedupeResult[
       content_changed_at = CASE WHEN jobs.duplicate_of IS DISTINCT FROM r.duplicate_of
                                   OR jobs.ghost_score IS DISTINCT FROM r.ghost_score
                                 THEN now() ELSE jobs.content_changed_at END
-    FROM jsonb_to_recordset(${JSON.stringify(
+    FROM jsonb_to_recordset(${jsonRows(
       results.map((r) => ({
         id: r.id,
         fingerprint: r.fingerprint,
@@ -172,7 +173,7 @@ export async function repointDuplicates(tx: Tx, roots: ReadonlyMap<string, strin
   if (rows.length === 0) return;
   await tx.execute(sql`
     UPDATE jobs SET duplicate_of = r.root, content_changed_at = now()
-      FROM jsonb_to_recordset(${JSON.stringify(
+      FROM jsonb_to_recordset(${jsonRows(
         rows.map(([id, root]) => ({ id, root })),
       )}::jsonb) AS r(id uuid, root uuid)
      WHERE jobs.id = r.id`);

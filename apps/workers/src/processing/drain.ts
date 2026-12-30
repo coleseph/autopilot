@@ -5,8 +5,9 @@
  * takes), so a second process helps instead of repeating.
  *
  * One bad job never holds up the rest: a unit that fails is split in half until the job that breaks
- * it stands alone, and that one is set aside. A database that is down fails every unit, so a run
- * gives up after MAX_FAILURES in a row and throws the last error.
+ * it stands alone, and that one is set aside, however many such jobs lie side by side. A database or
+ * provider that is down fails every unit, so a run gives up after MAX_FAILURES in a row that do not
+ * speak of the data, and throws the last error.
  */
 export interface DrainOptions<U> {
   /** Waiting work, already cut into units. Called again after each window. */
@@ -20,7 +21,7 @@ export interface DrainOptions<U> {
   /** Units worked on at the same time. */
   readonly width: number;
   readonly budgetMs: number;
-  /** Failures in a row that end the run; default 30. */
+  /** Failures in a row, other than a refusal of the data itself, that end the run; default 30. */
   readonly maxFailures?: number;
   readonly signal?: AbortSignal | undefined;
   readonly now?: () => number;
@@ -47,6 +48,14 @@ function pgCode(err: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * SQLSTATE classes in which Postgres refuses the data of one row: wrong cardinality or value, a
+ * broken constraint, too large, or a trigger's own refusal. Everything else (no connection, no
+ * resources, a shutdown, a missing right, a provider's error) would meet the next job as well.
+ */
+const isBadData = (err: unknown): boolean =>
+  /^(?:21|22|23|54|P0)[0-9A-Z]{3}$/.test(pgCode(err) ?? '');
+
 export const isDeadlock = (err: unknown): boolean => DEADLOCK.has(pgCode(err) ?? '');
 
 export async function drain<U>(o: DrainOptions<U>): Promise<DrainSummary> {
@@ -61,7 +70,7 @@ export async function drain<U>(o: DrainOptions<U>): Promise<DrainSummary> {
   for (;;) {
     const queue = [...(await o.list())];
     if (queue.length === 0) return end(true);
-    const before = done;
+    const before = done + aside;
     const worker = async (): Promise<void> => {
       for (let unit = queue.shift(); unit !== undefined && !stopped(); unit = queue.shift()) {
         try {
@@ -70,7 +79,7 @@ export async function drain<U>(o: DrainOptions<U>): Promise<DrainSummary> {
           done += finished;
           failures = 0;
         } catch (err) {
-          failures += 1;
+          if (!isBadData(err)) failures += 1;
           if (failures > (o.maxFailures ?? MAX_FAILURES)) throw err;
           const halves = isDeadlock(err) ? [unit] : o.split(unit);
           if (halves === null) {
@@ -83,8 +92,8 @@ export async function drain<U>(o: DrainOptions<U>): Promise<DrainSummary> {
     };
     await Promise.all(Array.from({ length: Math.max(1, o.width) }, worker));
     if (stopped()) return end(false);
-    // A window that moved nothing is held by another worker or set aside: the next run looks again.
-    if (done === before) return end(true);
+    // A window that moved nothing is held by another worker: the next run looks again.
+    if (done + aside === before) return end(true);
   }
 }
 

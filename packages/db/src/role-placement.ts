@@ -8,6 +8,7 @@
  * `duplicate_of`.
  */
 import { sql } from 'drizzle-orm';
+import { jsonRows } from './json-rows.js';
 import { placeJobInRole } from './job-roles.js';
 import { idArray } from './processing-stages.js';
 import { refreshRoles } from './role-refresh.js';
@@ -51,7 +52,7 @@ export async function setRoles(tx: Tx, roles: ReadonlyMap<string, string>): Prom
   if (roles.size === 0) return;
   await tx.execute(sql`
     UPDATE jobs SET role_id = x.role_id
-      FROM jsonb_to_recordset(${JSON.stringify(
+      FROM jsonb_to_recordset(${jsonRows(
         [...roles].map(([id, role_id]) => ({ id, role_id })),
       )}::jsonb) AS x(id uuid, role_id uuid)
      WHERE jobs.id = x.id AND jobs.role_id IS DISTINCT FROM x.role_id`);

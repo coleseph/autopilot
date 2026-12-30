@@ -5,6 +5,7 @@
  * each other in a circle.
  */
 import { sql } from 'drizzle-orm';
+import { jsonRows } from './json-rows.js';
 import { refreshRoleSearch, staleSearchRoles } from './job-search.js';
 import { idArray } from './processing-stages.js';
 import {
@@ -133,7 +134,7 @@ async function refreshRoleStates(tx: Tx, input: RefreshInput): Promise<void> {
   if (moved.length === 0) return;
   await tx.execute(sql`
     UPDATE job_roles SET primary_job_id = x."primary", open = x.open, updated_at = now()
-      FROM jsonb_to_recordset(${JSON.stringify(moved)}::jsonb) AS x(id uuid, "primary" uuid, open boolean)
+      FROM jsonb_to_recordset(${jsonRows(moved)}::jsonb) AS x(id uuid, "primary" uuid, open boolean)
      WHERE job_roles.id = x.id`);
   await writeRoleEvents(tx, events);
 }

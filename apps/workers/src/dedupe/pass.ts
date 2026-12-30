@@ -277,13 +277,12 @@ export async function runDedupePass(
     list: async () => {
       if (left <= 0) return [];
       const work = await sys('list jobs to dedupe', (tx) =>
-        listRolesWaiting(tx, Math.min(WINDOW, left)),
+        // The ones set aside are still waiting: look past them.
+        listRolesWaiting(tx, Math.min(WINDOW, left) + aside.size),
       );
-      left -= work.reduce((n, w) => n + w.jobIds.length, 0);
-      return unitsOf(
-        work.map((w) => ({ ...w, jobIds: w.jobIds.filter((id) => !aside.has(id)) })),
-        options.unit ?? UNIT,
-      );
+      const fresh = work.map((w) => ({ ...w, jobIds: w.jobIds.filter((id) => !aside.has(id)) }));
+      left -= fresh.reduce((n, w) => n + w.jobIds.length, 0);
+      return unitsOf(fresh, options.unit ?? UNIT);
     },
     process: async (unit) => {
       // A company larger than a unit: its units go one after another, the lock would refuse them.

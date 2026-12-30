@@ -136,14 +136,13 @@ export async function runEmbedJobsPass(
   const s = await drain<readonly string[]>({
     list: async () => {
       if (left <= 0 || budgetExhausted) return [];
-      const due = await sys(data, 'list jobs to embed', (tx) =>
-        listJobsToEmbed(tx, EMBEDDING_MODEL, Math.min(WINDOW, left)),
-      );
+      const due = (
+        await sys(data, 'list jobs to embed', (tx) =>
+          listJobsToEmbed(tx, EMBEDDING_MODEL, Math.min(WINDOW, left) + aside.size),
+        )
+      ).filter((d) => !aside.has(d.id));
       left -= due.length;
-      return embedBatches(
-        due.filter((d) => !aside.has(d.id)),
-        (d) => d.chars,
-      ).map((unit) => unit.map((d) => d.id));
+      return embedBatches(due, (d) => d.chars).map((unit) => unit.map((d) => d.id));
     },
     process: embedUnit,
     split: halves,

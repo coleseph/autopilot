@@ -13,6 +13,7 @@
  * closed jobs lose their vectors at the start of each embed pass so the index stays mostly open.
  */
 import { sql } from 'drizzle-orm';
+import { jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
 import { idArray, waitsForVector } from './processing-stages.js';
@@ -137,7 +138,7 @@ export async function upsertJobEmbeddings(
     await tx.execute(sql`
       INSERT INTO job_embeddings (job_id, model, vector, content_hash)
       SELECT r.job_id, r.model, r.vector::vector, r.content_hash
-        FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb)
+        FROM jsonb_to_recordset(${jsonRows(chunk)}::jsonb)
              AS r(job_id uuid, model text, vector text, content_hash text)
       ON CONFLICT (job_id, model) DO UPDATE
         SET vector = EXCLUDED.vector, content_hash = EXCLUDED.content_hash`);

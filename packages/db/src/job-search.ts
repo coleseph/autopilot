@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { sponsorshipStatement, type SponsorshipStatement } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
+import { cutText, jsonRows } from './json-rows.js';
 import { chunks } from './batch.js';
 import { paySql } from './pay.js';
 import { idArray } from './processing-stages.js';
@@ -112,7 +113,7 @@ export function buildSearchRow(
     companyName: primary.company ?? '',
     synonyms: [primary.normalized_title ?? '', ...strings(primary.synonyms)].join(' '),
     skills: (primary.skills ?? []).join(' '),
-    description: (primary.description ?? '').slice(0, DESCRIPTION_CHARS),
+    description: cutText(primary.description ?? '', DESCRIPTION_CHARS),
     titleId: primary.title_id,
     seniority: primary.seniority,
     remoteType: primary.remote_type,
@@ -195,7 +196,7 @@ async function writeRows(tx: Tx, rows: readonly PendingRow[]): Promise<number> {
   if (same.length > 0)
     await tx.execute(sql`
       UPDATE job_search SET last_seen_at = x.last_seen, refreshed_at = now()
-        FROM jsonb_to_recordset(${JSON.stringify(
+        FROM jsonb_to_recordset(${jsonRows(
           same.map((r) => ({ role_id: r.roleId, last_seen: r.lastSeen })),
         )}::jsonb) AS x(role_id uuid, last_seen timestamptz)
        WHERE job_search.role_id = x.role_id`);
@@ -214,7 +215,7 @@ async function writeRows(tx: Tx, rows: readonly PendingRow[]): Promise<number> {
            title_id, seniority, remote_type, remote_countries, pay_min, pay_max, pay_currency,
            place_ids, countries, source_tiers, source_keys, first_listed_at, last_seen_at,
            sponsorship, ghost_score, content_hash
-      FROM jsonb_to_recordset(${JSON.stringify(moved.map(recordOf))}::jsonb) AS x(
+      FROM jsonb_to_recordset(${jsonRows(moved.map(recordOf))}::jsonb) AS x(
         role_id uuid, primary_job_id uuid, company_id uuid, title text, company_name text,
         synonyms text, skills text, description text, title_id uuid, seniority text,
         remote_type text, remote_countries text[], pay_min double precision,

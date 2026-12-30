@@ -13,6 +13,7 @@ import {
   importTitleCatalog,
   PROCESSING_STAGES,
   readStageLag,
+  refreshRolesAfterListing,
   upsertDiscoveredJobs,
   type DataAccess,
   type Tx,
@@ -129,10 +130,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-824 processing steps', () => {
       CREATE FUNCTION refuse_poison() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
         IF NEW.title LIKE 'Poison%' THEN RAISE EXCEPTION 'this posting cannot be written'; END IF;
+        IF TG_ARGV[0] = 'roles' AND NEW.title = 'Stuck' THEN RAISE EXCEPTION 'no role for it'; END IF;
         RETURN NEW;
       END $$;
       CREATE TRIGGER refuse_poison BEFORE UPDATE OF enriched_hash ON jobs
-        FOR EACH ROW EXECUTE FUNCTION refuse_poison()`);
+        FOR EACH ROW EXECUTE FUNCTION refuse_poison('rules');
+      CREATE TRIGGER refuse_stuck BEFORE UPDATE OF dedupe_fingerprint ON jobs
+        FOR EACH ROW EXECUTE FUNCTION refuse_poison('roles')`);
   });
   afterAll(async () => {
     await two.close();
@@ -233,6 +237,49 @@ describe.skipIf(DATABASE_URL === undefined)('T-824 processing steps', () => {
     const [poison] = await q("SELECT enrich_status FROM jobs WHERE external_id = 'p3007'");
     expect(poison).toEqual({ enrich_status: 'failed' });
     expect(await runRulesPass(one)).toMatchObject({ read: 0, setAside: 0 });
+  });
+
+  it('a cluster of postings that cannot be written holds up no good one, in the first run', async () => {
+    await store(4_000, 200);
+    // Side by side at the head of both lists: more than the failures in a row that end a run.
+    const bad = "external_id BETWEEN 'p4000' AND 'p4059'";
+    await q(`UPDATE jobs SET title = 'Poison pill', last_seen_at = now() + interval '1 hour'
+              WHERE ${bad}`);
+    expect(await runRulesPass(one, { unit: 20 })).toMatchObject({ read: 140, setAside: 60 });
+
+    await q(`UPDATE jobs SET title = 'Nurse', normalized_title = 'nurse' WHERE ${bad}`);
+    await runRulesPass(one);
+    await q(`UPDATE jobs SET title = 'Stuck', first_seen_at = now() - interval '2 days'
+              WHERE ${bad}`);
+    expect(await runDedupePass(one, { unit: 20 })).toMatchObject({
+      fingerprinted: 140,
+      setAside: 60,
+    });
+  });
+
+  it('a text whose cut falls inside an emoji gets its search row, and does not hold up its board', async () => {
+    const text = `${'a '.repeat(3_999)}a\u{1F680} and more words after it`;
+    const boardId = boards[0] ?? '';
+    // As the crawl does it: the listing and the search rows of its roles in one transaction.
+    const listing = (jobs: ReturnType<typeof posting>[]) =>
+      sys(async (tx) => {
+        await upsertDiscoveredJobs(tx, { sourceId, boardId, jobs });
+        await refreshRolesAfterListing(tx, { boardId, closedJobIds: [], traceId: 'trace-t824' });
+      });
+
+    await listing([{ ...posting(6_001), descriptionText: text }, posting(6_002)]);
+    await runRulesPass(one);
+    expect(await runDedupePass(one)).toMatchObject({ fingerprinted: 2, setAside: 0 });
+    expect(await q('SELECT count(*)::int AS n FROM job_search')).toEqual([{ n: 2 }]);
+
+    // Both postings change in one listing, the first one to a text like the one above.
+    await listing([
+      { ...posting(6_001), descriptionText: `${text} again` },
+      { ...posting(6_002), title: 'Forklift Operator' },
+    ]);
+    expect(await q("SELECT title FROM jobs WHERE external_id = 'p6002'")).toEqual([
+      { title: 'Forklift Operator' },
+    ]);
   });
 
   it('T-824 AC 4: each step reports how long its oldest job has waited, and zero once it is done', async () => {

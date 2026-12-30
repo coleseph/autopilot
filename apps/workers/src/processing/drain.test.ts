@@ -79,6 +79,33 @@ describe('T-824 drain', () => {
     await expect(drain(q.options)).rejects.toThrow('connection refused');
   });
 
+  it('works past a long run of jobs that cannot be written, in the same run', async () => {
+    // Everything listed first is bad, for more than the failure limit and more than a whole window.
+    const q = queueOf(100);
+    const { list, process } = q.options;
+    const s = await drain({
+      ...q.options,
+      list: async () => (await list()).slice(0, 5),
+      process: (unit) =>
+        unit.some((id) => id < 60)
+          ? Promise.reject(new Error('Failed query', { cause: { code: '22P02' } }))
+          : process(unit),
+      maxFailures: 5,
+    });
+    expect(s).toMatchObject({ done: 40, setAside: 60, drained: true });
+  });
+
+  it.each(['08006', '53300', '57P01', 'ECONNREFUSED', 'EPIPE', '42501'])(
+    'gives up on %s, which is not about one job',
+    async (code) => {
+      const q = queueOf(400, {
+        process: () => Promise.reject(new Error('Failed query', { cause: { code } })),
+        maxFailures: 5,
+      });
+      await expect(drain(q.options)).rejects.toThrow('Failed query');
+    },
+  );
+
   it('stops when the time is up or the scheduler aborts, and says work is left', async () => {
     let clock = 0;
     const late = queueOf(40, { width: 1, budgetMs: 3, now: () => clock });

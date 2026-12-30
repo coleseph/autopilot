@@ -136,7 +136,7 @@ export async function runRulesPass(
         demand = new Set(await sys('read demanded titles', (tx) => activeDemandTitleIds(tx)));
       const ids = (
         await sys('list jobs waiting for the rules', (tx) =>
-          listRulesWaiting(tx, Math.min(WINDOW, left)),
+          listRulesWaiting(tx, Math.min(WINDOW, left) + aside.size),
         )
       ).filter((id) => !aside.has(id));
       left -= ids.length;

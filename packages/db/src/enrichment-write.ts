@@ -4,6 +4,7 @@
  * import. Call inside withSystemTx(scope 'discovery').
  */
 import { sql } from 'drizzle-orm';
+import { jsonRows } from './json-rows.js';
 import type { EnrichmentRow } from './enrichment.js';
 import { int4OrNull } from './pay.js';
 import { idArray } from './processing-stages.js';
@@ -46,7 +47,7 @@ export interface EnrichedJobWrite {
   readonly awaitsModel?: boolean;
 }
 
-const json = (rows: readonly unknown[]) => sql`${JSON.stringify(rows)}::jsonb`;
+const json = (rows: readonly unknown[]) => sql`${jsonRows(rows)}::jsonb`;
 
 async function replaceLocations(tx: Tx, writes: readonly EnrichedJobWrite[]): Promise<void> {
   await tx.execute(

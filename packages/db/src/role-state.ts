@@ -3,6 +3,7 @@
  * open, and its history. Pure rules plus the one writer of `job_role_events`.
  */
 import { sql } from 'drizzle-orm';
+import { jsonRows } from './json-rows.js';
 import type { Tx } from './tx.js';
 
 /** A Postgres array literal for one bound parameter (a JS array would be spread into a tuple). */
@@ -94,7 +95,7 @@ export async function writeRoleEvents(tx: Tx, events: readonly RoleEvent[]): Pro
   await tx.execute(sql`
     INSERT INTO job_role_events (role_id, kind, other_role_id, other_job_id, reason, trace_id)
     SELECT role_id, kind, other_role_id, other_job_id, reason, trace_id
-      FROM jsonb_to_recordset(${JSON.stringify(
+      FROM jsonb_to_recordset(${jsonRows(
         events.map((e) => ({
           role_id: e.roleId,
           kind: e.kind,
