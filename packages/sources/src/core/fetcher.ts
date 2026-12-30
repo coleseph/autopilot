@@ -40,8 +40,20 @@ export const DEFAULT_LIMITS: FetchLimits = {
   maxRedirects: 3,
 };
 
+/**
+ * The most a response may decode to when the request asks for more than the default: the one
+ * answer in which a hiring system lists every posting of a large employer with its text. What
+ * arrives on the wire keeps its own, smaller limit.
+ */
+export const LIST_MAX_BYTES = 64 * 1024 * 1024;
+
 export interface FetchRequest {
   readonly url: string;
+  /**
+   * A larger limit on the decoded body for this request, at most LIST_MAX_BYTES. Only a
+   * connector's list read sets it; every other request keeps the fetcher's limit.
+   */
+  readonly maxBytes?: number | undefined;
   readonly etag?: string;
   readonly lastModified?: string;
   readonly accept?: string;
@@ -215,7 +227,11 @@ export function createSafeFetcher(options: SafeFetcherOptions): Fetcher {
   return async (req, outer) => {
     const deadline = AbortSignal.timeout(limits.timeoutMs);
     const signal = outer ? AbortSignal.any([outer, deadline]) : deadline;
-    const ctx: HopContext = { options, limits, resolve, signal };
+    const maxBytes =
+      req.maxBytes === undefined
+        ? limits.maxBytes
+        : Math.max(limits.maxBytes, Math.min(req.maxBytes, LIST_MAX_BYTES));
+    const ctx: HopContext = { options, limits: { ...limits, maxBytes }, resolve, signal };
     const redirects: string[] = [];
     const checked = (input: string | URL): URL => {
       const u = assertFetchableUrl(input);

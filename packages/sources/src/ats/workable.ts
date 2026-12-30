@@ -8,6 +8,7 @@
  * becomes ConnectorError `unknown_company`.
  */
 import { z } from 'zod';
+import { LIST_MAX_BYTES } from '../core/fetcher.js';
 import type {
   BoardRef,
   DiscoveryClient,
@@ -67,6 +68,7 @@ export const workableConnector: SourceConnector = {
         'workable list',
         board,
         signal,
+        LIST_MAX_BYTES,
       );
     } catch (err) {
       if (err instanceof ConnectorError && err.code === 'http_404') {

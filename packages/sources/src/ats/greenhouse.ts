@@ -9,6 +9,7 @@
  * key, so submission is never done through this API (the extension fills the form).
  */
 import { z } from 'zod';
+import { LIST_MAX_BYTES } from '../core/fetcher.js';
 import type {
   BoardRef,
   DiscoveryClient,
@@ -247,6 +248,7 @@ export const greenhouseConnector: SourceConnector = {
       'greenhouse list',
       board,
       signal,
+      LIST_MAX_BYTES,
     );
     if (res.notModified) return { notModified: true, postings: [] };
     const { read, rejected } = readEntries(ListBody.parse(res.json).jobs, ListJob, 'id');

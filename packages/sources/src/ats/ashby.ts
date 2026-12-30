@@ -7,6 +7,7 @@
  * Ashby has no public submit API; applying goes through the posting's page.
  */
 import { z } from 'zod';
+import { LIST_MAX_BYTES } from '../core/fetcher.js';
 import type {
   BoardRef,
   DiscoveryClient,
@@ -105,6 +106,7 @@ export const ashbyConnector: SourceConnector = {
       'ashby list',
       board,
       signal,
+      LIST_MAX_BYTES,
     );
     if (res.notModified) return { notModified: true, postings: [] };
     const { read, rejected } = readEntries(Body.parse(res.json).jobs, Job, 'id');

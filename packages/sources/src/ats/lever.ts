@@ -9,6 +9,7 @@
  * are not covered until the registry records the region (T-304).
  */
 import { z } from 'zod';
+import { LIST_MAX_BYTES } from '../core/fetcher.js';
 import type {
   BoardRef,
   DiscoveryClient,
@@ -93,6 +94,7 @@ export const leverConnector: SourceConnector = {
       'lever list',
       board,
       signal,
+      LIST_MAX_BYTES,
     );
     if (res.notModified) return { notModified: true, postings: [] };
     const { read, rejected } = readEntries(Body.parse(res.json), Posting, 'id');
