@@ -46,6 +46,18 @@ describe('the compatibility workflow (T-815)', () => {
     expect(gate).toContain("grep -qvxE 'success|skipped'");
   });
 
+  it('runs every shard it splits the suite into, here and in ci.yml', () => {
+    const gate = ci.slice(ci.indexOf('\n  integration:\n'), ci.indexOf('\n  coverage:\n'));
+    for (const [text, variable] of [
+      [compat, '$SHARD'],
+      [gate, '${SHARD}'],
+    ] as const) {
+      const shards = (/shard: \[([\d, ]+)\]/u.exec(text)?.[1] ?? '').split(',').map(Number);
+      expect(shards).toEqual(shards.map((_, i) => i + 1));
+      expect(text).toContain(`--shard="${variable}/${String(shards.length)}"`);
+    }
+  });
+
   it('grants only what it reads: contents and deployments, no secrets, no write access', () => {
     expect(compat).not.toMatch(/secrets\./u);
     expect(compat).not.toMatch(/(?<!issues): write/u);

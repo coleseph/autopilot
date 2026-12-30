@@ -15,6 +15,7 @@ describe('worker EMF dimension sets for alarms (T-718)', () => {
     'outbox.oldest_pending_seconds',
     'discovery.boards_fresh_ratio',
     'review.backlog_oldest_seconds',
+    'processing.oldest_waiting_seconds',
     'files.scans',
     'scanner.signature_age_seconds',
   ])('%s publishes its listed sets', (name) => {

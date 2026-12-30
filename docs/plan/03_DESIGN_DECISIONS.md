@@ -181,6 +181,10 @@ Options: (a) **a clear line under the box naming the provider, where pressing th
 - **Status: ACCEPTED 2026-12-30 by cole — option (a), "Yes, count and five jobs".** Recorded in ADR-0038.
 Options: (a) **counts, and up to five sample jobs per search as facts only** (recommended: enough to believe the number, too little to copy the database); (b) counts only; (c) every match, with paging. Narrows T-964's "no signed-out search". Blocks T-865.
 
+### D-33 — What may go out in a user's name without a press for each
+- **Status: ACCEPTED 2026-12-30 by cole — option (c) in steps, "Yes, and to strangers too", "Yes, one press per post", "Yes, with a day to stop each post".** Email to strangers stays off until a lawyer and Google accept it. Recorded in ADR-0039.
+Options: (a) nothing, agents only draft (ADR-0015); (b) **email to people the user knows and their own blog under one approval, one press for each LinkedIn post** (recommended: does what was asked where terms allow it); (c) the same, and email to people we find (more reach, with a risk of spam complaints and of Google restricting our access for every user). Blocks T-746 to T-751.
+
 ## D. Setup questions for cole (not design, but blocking)
 
 ### D-17 — Local storage

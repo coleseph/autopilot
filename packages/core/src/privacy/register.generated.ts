@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '518a2a2fd9aad7bd8935b54a3f516ba9e2a47f4dbefcda18a5fe013007a48d2f';
+export const REGISTER_HASH = 'de26c0ebc9a5505cb600f72e9dabed1dfc8203429381db30c2d4212507170250';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -2315,6 +2315,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'enrich_claimed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'embed_claimed_at',
         cls: 'S0',
         flags: '',
       },

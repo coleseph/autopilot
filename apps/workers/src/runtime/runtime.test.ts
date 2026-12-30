@@ -117,6 +117,7 @@ const GENERAL_JOBS = [
   'titles.seed_catalog',
   'terms.watch',
   'discovery.registry_health',
+  'discovery.rules',
   'discovery.enrich',
   'discovery.enrich_batch',
   'discovery.embed_jobs',

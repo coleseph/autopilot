@@ -14,6 +14,8 @@ import {
   MOBILE_ALARM_IDS,
   MOBILE_HEALTH,
   OPS_ALARMS,
+  PROCESSING_LAG,
+  PROCESSING_LAG_STAGES,
   SLO,
   T718_ALARM_IDS,
   badMinutesAt,
@@ -49,7 +51,8 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
     const n =
       Object.keys(t.findResources('AWS::CloudWatch::Alarm')).length +
       Object.keys(t.findResources('AWS::CloudWatch::CompositeAlarm')).length;
-    expect(n).toBe(12 + MOBILE_ALARM_IDS.length + BURN_SLOS.length * BURN_WINDOWS.length * 3);
+    const single = 12 + PROCESSING_LAG_STAGES.length + MOBILE_ALARM_IDS.length;
+    expect(n).toBe(single + BURN_SLOS.length * BURN_WINDOWS.length * 3);
   });
 
   type MathAlarm = {
@@ -129,6 +132,19 @@ describe('T-718 SLO alarms and dashboard', { timeout: 60_000 }, () => {
       TreatMissingData: 'notBreaching',
     });
   });
+
+  it.each(PROCESSING_LAG_STAGES)(
+    'T-824 AC 4: the %s step after the crawl alarms when its oldest job waits too long',
+    (stage) => {
+      expect(named(`processing-lag-${stage}`)).toMatchObject({
+        Namespace: EMF_NAMESPACE,
+        MetricName: 'processing.oldest_waiting_seconds',
+        Dimensions: [{ Name: 'stage', Value: stage }],
+        Threshold: PROCESSING_LAG[stage].seconds,
+        TreatMissingData: 'notBreaching',
+      });
+    },
+  );
 
   it('T-817 AC 3: has the web error-rate alarm on errors over requests, quiet periods count as 0', () => {
     const alarm = named('web-error-rate') as {

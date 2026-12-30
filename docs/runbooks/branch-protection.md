@@ -54,7 +54,7 @@ JSON
 | `lint`           | ESLint, Prettier or dependency-cruiser fails                                                                    |
 | `test-lock`      | an existing test, limit or gate changed without a reason in the PR body and the watchdog's approval             |
 | `unit`           | 3 shards: the Vitest unit or app-client project fails                                                           |
-| `integration`    | 3 shards, one database each (pinned by digest): tests fail on Postgres 16 + pgvector, or an outbound call works |
+| `integration`    | 5 shards, one database each (pinned by digest): tests fail on Postgres 16 + pgvector, or an outbound call works |
 | `semgrep`        | any custom rule in `.semgrep/` or an OWASP/TypeScript pack rule matches                                         |
 | `gitleaks`       | a secret appears in the PR's commit range                                                                       |
 | `deps`           | critical advisory older than 7 days, high older than 30 days, a banned package, or a disallowed licence         |
