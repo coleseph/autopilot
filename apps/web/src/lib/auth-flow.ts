@@ -3,7 +3,7 @@
  * handlers only carry them between the browser and the API. The WorkOS redirect URI must be this
  * app's `/auth/callback`, so the host-only cookies the API sets land on the web origin.
  */
-import { authCallback, authSignIn, WORKOS_AUTHORIZE_URL } from '@autopilot/contracts';
+import { authCallback, authInvite, authSignIn, WORKOS_AUTHORIZE_URL } from '@autopilot/contracts';
 import { forwardedCookies } from './api-session.js';
 import { signerFor } from './client-assertion.js';
 import { consumePending, PENDING_COOKIE, pendingCookie, resumeLocation } from './mobile-pair.js';
@@ -23,6 +23,7 @@ export const DESTINATIONS = {
   link_pending: '/',
   step_up_complete: '/',
   totp_required: '/?step_up=totp',
+  invite_required: '/login?reason=invite',
 } as const;
 
 /** Redirect with the API's Set-Cookie headers carried over unchanged. */
@@ -37,6 +38,19 @@ function redirect(to: string, request: Request, setCookies: readonly string[]): 
 
 const failed = (request: Request, reason: string, cookies: readonly string[] = []) =>
   redirect(`/login?reason=${reason}`, request, cookies);
+
+/**
+ * For a form post: a relative `location` stays on the origin the browser posted to. Building it
+ * from `request.url` can name another host, which `form-action 'self'` blocks.
+ */
+function seeOther(path: string, setCookies: readonly string[] = []): Response {
+  const res = new Response(null, {
+    status: 303,
+    headers: { location: path, 'cache-control': 'no-store' },
+  });
+  for (const c of setCookies) res.headers.append('set-cookie', c);
+  return res;
+}
 
 /** The only page outside this app that sign-in may send the browser to (ASVS V3.7.2). */
 const PROVIDER_AUTHORIZE = new URL(WORKOS_AUTHORIZE_URL);
@@ -91,6 +105,35 @@ export async function startSignIn(request: Request, deps: AuthFlowDeps): Promise
 }
 
 /**
+ * `POST /auth/invite` (T-991): hands the typed code to the API, which keeps only its hash in a
+ * cookie, then returns to `/login`, whose link starts the sign-in. It must not redirect on to the
+ * provider: the browser applies `form-action 'self'` to every redirect after a form post. The code
+ * is in the request body, never in an address or a log.
+ */
+export async function enterInvite(request: Request, deps: AuthFlowDeps): Promise<Response> {
+  if (deps.apiOrigin === undefined) return seeOther('/login?reason=unavailable');
+  const code = (await request.formData()).get('code');
+  if (typeof code !== 'string' || code.trim() === '' || code.length > 64)
+    return seeOther('/login?reason=invite');
+  const doFetch = deps.fetch ?? fetch;
+  try {
+    const res = await doFetch(`${deps.apiOrigin}${authInvite.path}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: forwardedCookies(request.headers.get('cookie') ?? ''),
+        ...signerFor(request.headers)('POST', authInvite.path),
+      },
+      body: JSON.stringify({ code }),
+    });
+    if (!res.ok) return seeOther('/login?reason=unavailable');
+    return seeOther('/login?reason=invite_ready', res.headers.getSetCookie());
+  } catch {
+    return seeOther('/login?reason=unavailable');
+  }
+}
+
+/**
  * `GET /auth/callback`: WorkOS sends the browser here with `code` and `state`. They go to the API
  * together with the state cookie; the API's session cookies come back and are set on this origin.
  * No error detail from the API is ever put in the URL.
@@ -124,9 +167,10 @@ export async function completeSignIn(request: Request, deps: AuthFlowDeps): Prom
     if (!res.ok) return failed(request, 'failed', cookies);
     const parsed = authCallback.response.safeParse(await res.json());
     if (!parsed.success) return failed(request, 'failed', cookies);
-    // Back to the hand-off page, unless the account link must be confirmed first.
-    if (handoff !== null && parsed.data.status !== 'link_pending')
-      return redirect(resumeLocation(handoff), request, cookies);
+    // Back to the hand-off page, unless the account link must be confirmed first or there is no
+    // account (T-991).
+    const stays = ['link_pending', 'invite_required'].includes(parsed.data.status);
+    if (handoff !== null && !stays) return redirect(resumeLocation(handoff), request, cookies);
     return redirect(DESTINATIONS[parsed.data.status], request, cookies);
   } catch {
     return failed(request, 'unavailable');
