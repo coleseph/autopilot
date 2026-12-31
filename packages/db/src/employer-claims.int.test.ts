@@ -3,7 +3,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DATABASE_URL } from './__tests__/db.js';
+import { DATABASE_URL, loginDatabase } from './__tests__/db.js';
 import { DENIED, ids, rows, stateOf, TRACE } from './__tests__/employer-world.js';
 import { TEXT, useClaimsWorld } from './__tests__/claims-world.js';
 import { withSystemTx } from './tx.js';
@@ -178,7 +178,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-967 claims and permissions', () =
   it('T-967: the sweep runs only in its scope, and the employer role has no door to jobs or other organisations’ rows', async () => {
     await expect(
       withSystemTx(
-        world.db,
+        await loginDatabase(world.tdb, 'worker'),
         { scope: 'visibility_stats', reason: 'x', trace: testTraceOrigin() },
         (tx) => tx.execute(sql`SELECT app_employer_claim_sweep(${TRACE})`),
       ),
