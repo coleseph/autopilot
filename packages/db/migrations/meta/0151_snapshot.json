@@ -1,5 +1,5 @@
 {
-  "id": "71b143e7-2dc4-444b-b984-9e719cc7ee57",
+  "id": "6cfcd6ad-97a2-4fe2-909a-7a0bd35f4f2a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -3051,6 +3051,153 @@
         "experience_items_precision_ck": {
           "name": "experience_items_precision_ck",
           "value": "coalesce(\"experience_items\".\"start_precision\", 'year') in ('year', 'month') and coalesce(\"experience_items\".\"end_precision\", 'year') in ('year', 'month')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.experience_notes": {
+      "name": "experience_notes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'reading'"
+        },
+        "round": {
+          "name": "round",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "asked": {
+          "name": "asked",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "enc_text": {
+          "name": "enc_text",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enc_reading": {
+          "name": "enc_reading",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wrapped_key": {
+          "name": "wrapped_key",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prompt_version": {
+          "name": "prompt_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "experience_notes_user_key": {
+          "name": "experience_notes_user_key",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "experience_notes_user_id_users_id_fk": {
+          "name": "experience_notes_user_id_users_id_fk",
+          "tableFrom": "experience_notes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "experience_notes_label_ck": {
+          "name": "experience_notes_label_ck",
+          "value": "\"experience_notes\".\"label\" in ('class_project', 'part_time_job', 'club', 'volunteering', 'other')"
+        },
+        "experience_notes_status_ck": {
+          "name": "experience_notes_status_ck",
+          "value": "\"experience_notes\".\"status\" in ('reading', 'question', 'ready', 'failed')"
+        },
+        "experience_notes_round_ck": {
+          "name": "experience_notes_round_ck",
+          "value": "\"experience_notes\".\"round\" in (1, 2)"
+        },
+        "experience_notes_asked_ck": {
+          "name": "experience_notes_asked_ck",
+          "value": "\"experience_notes\".\"asked\" is null or \"experience_notes\".\"asked\" in ('did', 'result')"
+        },
+        "experience_notes_error_ck": {
+          "name": "experience_notes_error_ck",
+          "value": "(\"experience_notes\".\"status\" = 'failed') = (\"experience_notes\".\"error_code\" is not null) and (\"experience_notes\".\"error_code\" is null or \"experience_notes\".\"error_code\" in ('nothing_found', 'read_failed', 'over_budget'))"
         }
       },
       "isRLSEnabled": false

@@ -13,9429 +13,9431 @@ export interface RegisterTable {
 export const REGISTER_HASH = '8964f64244de52534d12d8f3584dc0ab6512dc3393f57b033e8b6b85bc153724';
 export const REGISTER: readonly RegisterTable[] = [
   {
-    "name": "users",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'users',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "workos_user_id",
-        "cls": "S2",
-        "flags": "N"
+        name: 'workos_user_id',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "email",
-        "cls": "S2",
-        "flags": "N"
+        name: 'email',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "email_verified_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'email_verified_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "display_name",
-        "cls": "S2",
-        "flags": "N"
+        name: 'display_name',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "legal_name",
-        "cls": "S2",
-        "flags": "N"
+        name: 'legal_name',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "phone",
-        "cls": "S2",
-        "flags": "N"
+        name: 'phone',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "wrapped_dek",
-        "cls": "S2",
-        "flags": "K"
+        name: 'wrapped_dek',
+        cls: 'S2',
+        flags: 'K',
       },
       {
-        "name": "dek_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'dek_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "plus_tag",
-        "cls": "S1",
-        "flags": ""
+        name: 'plus_tag',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "auth_link_pending",
-        "cls": "S1",
-        "flags": ""
+        name: 'auth_link_pending',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "deleted_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'deleted_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "last_active_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'last_active_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "ai_consent",
-        "cls": "S1",
-        "flags": ""
+        name: 'ai_consent',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "ai_consent_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'ai_consent_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "ai_consent_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'ai_consent_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "user_settings",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'user_settings',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "timezone",
-        "cls": "S1",
-        "flags": ""
+        name: 'timezone',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "locale",
-        "cls": "S1",
-        "flags": ""
+        name: 'locale',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "notification_prefs",
-        "cls": "S1",
-        "flags": ""
+        name: 'notification_prefs',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "quiet_hours",
-        "cls": "S1",
-        "flags": ""
+        name: 'quiet_hours',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "default_autonomy",
-        "cls": "S1",
-        "flags": ""
+        name: 'default_autonomy',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "onboarding_steps",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'onboarding_steps',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "step",
-        "cls": "S1",
-        "flags": ""
+        name: 'step',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "outcome",
-        "cls": "S1",
-        "flags": ""
+        name: 'outcome',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "completed_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'completed_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "known_devices",
-    "owner": "user",
-    "retention": "400 days after last seen",
-    "columns": [
+    name: 'known_devices',
+    owner: 'user',
+    retention: '400 days after last seen',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "device_hash",
-        "cls": "S1",
-        "flags": "H"
+        name: 'device_hash',
+        cls: 'S1',
+        flags: 'H',
       },
       {
-        "name": "first_seen_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'first_seen_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "last_seen_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'last_seen_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "notified_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'notified_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "extension_pairings",
-    "owner": "user",
-    "retention": "90 days after revoke or expiry",
-    "columns": [
+    name: 'extension_pairings',
+    owner: 'user',
+    retention: '90 days after revoke or expiry',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "token_hash",
-        "cls": "S2",
-        "flags": "H"
+        name: 'token_hash',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "refresh_family_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'refresh_family_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "pairing_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'pairing_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "used_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'used_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "device_label",
-        "cls": "S2",
-        "flags": ""
+        name: 'device_label',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "installation_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'installation_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "audience",
-        "cls": "S1",
-        "flags": ""
+        name: 'audience',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "expires_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "revoked_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'revoked_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "device_public_jwk",
-        "cls": "S2",
-        "flags": ""
+        name: 'device_public_jwk',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "device_key_thumbprint",
-        "cls": "S2",
-        "flags": ""
+        name: 'device_key_thumbprint',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "platform",
-        "cls": "S1",
-        "flags": ""
+        name: 'platform',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "consents",
-    "owner": "user",
-    "retention": "life of account + 3 years (legal proof), then deleted",
-    "columns": [
+    name: 'consents',
+    owner: 'user',
+    retention: 'life of account + 3 years (legal proof), then deleted',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "purpose",
-        "cls": "S1",
-        "flags": ""
+        name: 'purpose',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "policy_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'policy_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "granted",
-        "cls": "S1",
-        "flags": ""
+        name: 'granted',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "granted_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'granted_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "revoked_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'revoked_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "source",
-        "cls": "S1",
-        "flags": ""
+        name: 'source',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "ip_hash",
-        "cls": "S2",
-        "flags": "H"
+        name: 'ip_hash',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "profiles",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'profiles',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "name",
-        "cls": "S1",
-        "flags": "F"
+        name: 'name',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "is_default",
-        "cls": "S1",
-        "flags": ""
+        name: 'is_default',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "autonomy",
-        "cls": "S1",
-        "flags": ""
+        name: 'autonomy',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "daily_cap",
-        "cls": "S1",
-        "flags": ""
+        name: 'daily_cap',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "weekly_cap",
-        "cls": "S1",
-        "flags": ""
+        name: 'weekly_cap',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "fit_threshold",
-        "cls": "S1",
-        "flags": ""
+        name: 'fit_threshold',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "contact_email_override",
-        "cls": "S2",
-        "flags": "N"
+        name: 'contact_email_override',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "archived_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'archived_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "cover_template_approved_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'cover_template_approved_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "match_requested_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'match_requested_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "match_enqueued_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'match_enqueued_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "last_matched_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'last_matched_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "profile_titles",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'profile_titles',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "profile_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'profile_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "title_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'title_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "seniority_level_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'seniority_level_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "priority",
-        "cls": "S1",
-        "flags": ""
+        name: 'priority',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "profile_preferences",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'profile_preferences',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "profile_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'profile_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "comp_floor",
-        "cls": "S2",
-        "flags": ""
+        name: 'comp_floor',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "comp_target",
-        "cls": "S2",
-        "flags": ""
+        name: 'comp_target',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "comp_currency",
-        "cls": "S1",
-        "flags": ""
+        name: 'comp_currency',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "comp_basis",
-        "cls": "S1",
-        "flags": ""
+        name: 'comp_basis',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "locations",
-        "cls": "S2",
-        "flags": ""
+        name: 'locations',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "home_geo",
-        "cls": "S2",
-        "flags": "N"
+        name: 'home_geo',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "work_modes",
-        "cls": "S1",
-        "flags": ""
+        name: 'work_modes',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "relocation_ok",
-        "cls": "S2",
-        "flags": ""
+        name: 'relocation_ok',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "company_sizes",
-        "cls": "S1",
-        "flags": ""
+        name: 'company_sizes',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "industries",
-        "cls": "S1",
-        "flags": ""
+        name: 'industries',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "excluded_company_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'excluded_company_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "visa_sponsorship_needed",
-        "cls": "S2",
-        "flags": ""
+        name: 'visa_sponsorship_needed',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "start_date",
-        "cls": "S1",
-        "flags": ""
+        name: 'start_date',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "profile_resume_variants",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'profile_resume_variants',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "profile_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'profile_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "file_id",
-        "cls": "S2",
-        "flags": "P"
+        name: 'file_id',
+        cls: 'S2',
+        flags: 'P',
       },
       {
-        "name": "label",
-        "cls": "S1",
-        "flags": "F"
+        name: 'label',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "is_primary",
-        "cls": "S1",
-        "flags": ""
+        name: 'is_primary',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "profile_answer_overrides",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'profile_answer_overrides',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "profile_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'profile_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "intent_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'intent_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "value",
-        "cls": "S2",
-        "flags": ""
+        name: 'value',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "enc_value",
-        "cls": "S3",
-        "flags": "EN"
+        name: 'enc_value',
+        cls: 'S3',
+        flags: 'EN',
       },
       {
-        "name": "confirmed_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "experience_items",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'experience_items',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "employer",
-        "cls": "S1",
-        "flags": "F"
+        name: 'employer',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "title",
-        "cls": "S1",
-        "flags": "F"
+        name: 'title',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "start_date",
-        "cls": "S1",
-        "flags": ""
+        name: 'start_date',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "end_date",
-        "cls": "S1",
-        "flags": ""
+        name: 'end_date',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "location",
-        "cls": "S2",
-        "flags": ""
+        name: 'location',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "employment_type",
-        "cls": "S1",
-        "flags": ""
+        name: 'employment_type',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "source_file_id",
-        "cls": "S2",
-        "flags": "P"
+        name: 'source_file_id',
+        cls: 'S2',
+        flags: 'P',
       },
       {
-        "name": "kind",
-        "cls": "S1",
-        "flags": ""
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "origin",
-        "cls": "S1",
-        "flags": ""
+        name: 'origin',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "source_import_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'source_import_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "header_start",
-        "cls": "S1",
-        "flags": ""
+        name: 'header_start',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "header_end",
-        "cls": "S1",
-        "flags": ""
+        name: 'header_end',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "match_key",
-        "cls": "S1",
-        "flags": "F"
+        name: 'match_key',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "start_precision",
-        "cls": "S1",
-        "flags": ""
+        name: 'start_precision',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "end_precision",
-        "cls": "S1",
-        "flags": ""
+        name: 'end_precision',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "is_current",
-        "cls": "S1",
-        "flags": ""
+        name: 'is_current',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "about_work_hash",
-        "cls": "S2",
-        "flags": ""
+        name: 'about_work_hash',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "experience_facts",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'experience_facts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "experience_item_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'experience_item_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "text",
-        "cls": "S1",
-        "flags": "F"
+        name: 'text',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "metric_value",
-        "cls": "S1",
-        "flags": ""
+        name: 'metric_value',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "metric_unit",
-        "cls": "S1",
-        "flags": ""
+        name: 'metric_unit',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "tools",
-        "cls": "S1",
-        "flags": "F"
+        name: 'tools',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "source_span",
-        "cls": "S1",
-        "flags": ""
+        name: 'source_span',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "never_use",
-        "cls": "S1",
-        "flags": ""
+        name: 'never_use',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "is_public",
-        "cls": "S1",
-        "flags": ""
+        name: 'is_public',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_verified_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_verified_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "embedding",
-        "cls": "S1",
-        "flags": "F"
+        name: 'embedding',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "origin",
-        "cls": "S1",
-        "flags": ""
+        name: 'origin',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "source_import_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'source_import_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "span_start",
-        "cls": "S1",
-        "flags": ""
+        name: 'span_start',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "span_end",
-        "cls": "S1",
-        "flags": ""
+        name: 'span_end',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "text_hash",
-        "cls": "S1",
-        "flags": ""
+        name: 'text_hash',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "about_work_hash",
-        "cls": "S2",
-        "flags": ""
+        name: 'about_work_hash',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "user_edited_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_edited_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "projects",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'projects',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "name",
-        "cls": "S1",
-        "flags": "F"
+        name: 'name',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "description",
-        "cls": "S1",
-        "flags": "F"
+        name: 'description',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "url",
-        "cls": "S1",
-        "flags": "F"
+        name: 'url',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "fact_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'fact_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "is_public",
-        "cls": "S1",
-        "flags": ""
+        name: 'is_public',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "source_import_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'source_import_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "skills",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'skills',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "name",
-        "cls": "S1",
-        "flags": "F"
+        name: 'name',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "level",
-        "cls": "S1",
-        "flags": ""
+        name: 'level',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "years",
-        "cls": "S1",
-        "flags": ""
+        name: 'years',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "source",
-        "cls": "S1",
-        "flags": ""
+        name: 'source',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "source_import_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'source_import_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "resume_imports",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'resume_imports',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "file_id",
-        "cls": "S2",
-        "flags": "P"
+        name: 'file_id',
+        cls: 'S2',
+        flags: 'P',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "error_code",
-        "cls": "S1",
-        "flags": ""
+        name: 'error_code',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "extractor_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'extractor_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "text_sha256",
-        "cls": "S1",
-        "flags": ""
+        name: 'text_sha256',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "enc_extracted_text",
-        "cls": "S2",
-        "flags": "EFU"
+        name: 'enc_extracted_text',
+        cls: 'S2',
+        flags: 'EFU',
       },
       {
-        "name": "text_length",
-        "cls": "S1",
-        "flags": ""
+        name: 'text_length',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "name_check",
-        "cls": "S1",
-        "flags": ""
+        name: 'name_check',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "stats",
-        "cls": "S1",
-        "flags": ""
+        name: 'stats',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "prompt_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'prompt_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "wrapped_key",
-        "cls": "S2",
-        "flags": "K"
+        name: 'wrapped_key',
+        cls: 'S2',
+        flags: 'K',
       },
       {
-        "name": "staged_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'staged_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "experience_notes",
-    "owner": "user",
-    "retention": "24 hours after it was started",
-    "columns": [
+    name: 'experience_notes',
+    owner: 'user',
+    retention: '24 hours after it was started',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "label",
-        "cls": "S1",
-        "flags": ""
+        name: 'label',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "round",
-        "cls": "S1",
-        "flags": ""
+        name: 'round',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "asked",
-        "cls": "S1",
-        "flags": ""
+        name: 'asked',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "error_code",
-        "cls": "S1",
-        "flags": ""
+        name: 'error_code',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "enc_text",
-        "cls": "S2",
-        "flags": "EFU"
+        name: 'enc_text',
+        cls: 'S2',
+        flags: 'EFU',
       },
       {
-        "name": "enc_reading",
-        "cls": "S2",
-        "flags": "EFU"
+        name: 'enc_reading',
+        cls: 'S2',
+        flags: 'EFU',
       },
       {
-        "name": "wrapped_key",
-        "cls": "S2",
-        "flags": "K"
+        name: 'wrapped_key',
+        cls: 'S2',
+        flags: 'K',
       },
       {
-        "name": "prompt_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'prompt_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "voice_profile",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'voice_profile',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "sample_file_ids",
-        "cls": "S1",
-        "flags": "P"
+        name: 'sample_file_ids',
+        cls: 'S1',
+        flags: 'P',
       },
       {
-        "name": "style_features",
-        "cls": "S1",
-        "flags": "F"
+        name: 'style_features',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "banned_phrases",
-        "cls": "S1",
-        "flags": "F"
+        name: 'banned_phrases',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "question_intents",
-    "owner": "global",
-    "retention": "versioned; never deleted",
-    "columns": [
+    name: 'question_intents',
+    owner: 'global',
+    retention: 'versioned; never deleted',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "key",
-        "cls": "S0",
-        "flags": ""
+        name: 'key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "version",
-        "cls": "S0",
-        "flags": ""
+        name: 'version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "label",
-        "cls": "S0",
-        "flags": ""
+        name: 'label',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "risk_class",
-        "cls": "S0",
-        "flags": ""
+        name: 'risk_class',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "sensitivity",
-        "cls": "S0",
-        "flags": ""
+        name: 'sensitivity',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "answer_type",
-        "cls": "S0",
-        "flags": ""
+        name: 'answer_type',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "inheritance_rule",
-        "cls": "S0",
-        "flags": ""
+        name: 'inheritance_rule',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "exemplars",
-        "cls": "S0",
-        "flags": ""
+        name: 'exemplars',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "intent_lexicon",
-    "owner": "global",
-    "retention": "versioned",
-    "columns": [
+    name: 'intent_lexicon',
+    owner: 'global',
+    retention: 'versioned',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "intent_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'intent_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pattern",
-        "cls": "S0",
-        "flags": ""
+        name: 'pattern',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S0",
-        "flags": ""
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "weight",
-        "cls": "S0",
-        "flags": ""
+        name: 'weight',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "version",
-        "cls": "S0",
-        "flags": ""
+        name: 'version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "answers",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'answers',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "intent_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'intent_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "value",
-        "cls": "S2",
-        "flags": ""
+        name: 'value',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "enc_value",
-        "cls": "S3",
-        "flags": "EN"
+        name: 'enc_value',
+        cls: 'S3',
+        flags: 'EN',
       },
       {
-        "name": "source",
-        "cls": "S1",
-        "flags": ""
+        name: 'source',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "fact_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'fact_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "confirmed_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "field_mapping_confirmations",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'field_mapping_confirmations',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "question_key",
-        "cls": "S0",
-        "flags": ""
+        name: 'question_key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "intent_key",
-        "cls": "S0",
-        "flags": ""
+        name: 'intent_key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "confirmed_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "question_answers",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'question_answers',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "question_key",
-        "cls": "S0",
-        "flags": ""
+        name: 'question_key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "family",
-        "cls": "S0",
-        "flags": ""
+        name: 'family',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "value",
-        "cls": "S2",
-        "flags": "F"
+        name: 'value',
+        cls: 'S2',
+        flags: 'F',
       },
       {
-        "name": "company_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'company_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "reuse_everywhere",
-        "cls": "S1",
-        "flags": ""
+        name: 'reuse_everywhere',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "confirmed_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'confirmed_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "application_answers",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'application_answers',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "field_signature",
-        "cls": "S0",
-        "flags": ""
+        name: 'field_signature',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "intent_key",
-        "cls": "S0",
-        "flags": ""
+        name: 'intent_key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "decision",
-        "cls": "S1",
-        "flags": ""
+        name: 'decision',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "answer_ref",
-        "cls": "S1",
-        "flags": ""
+        name: 'answer_ref',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "value",
-        "cls": "S2",
-        "flags": "F"
+        name: 'value',
+        cls: 'S2',
+        flags: 'F',
       },
       {
-        "name": "fact_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'fact_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "validator_report",
-        "cls": "S1",
-        "flags": "F"
+        name: 'validator_report',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "prompt_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'prompt_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "question_observations",
-    "owner": "user",
-    "retention": "18 months, then aggregated",
-    "columns": [
+    name: 'question_observations',
+    owner: 'user',
+    retention: '18 months, then aggregated',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "ats",
-        "cls": "S0",
-        "flags": ""
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "raw_text",
-        "cls": "S1",
-        "flags": "UF"
+        name: 'raw_text',
+        cls: 'S1',
+        flags: 'UF',
       },
       {
-        "name": "normalized_text",
-        "cls": "S1",
-        "flags": "UF"
+        name: 'normalized_text',
+        cls: 'S1',
+        flags: 'UF',
       },
       {
-        "name": "intent_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'intent_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "confidence",
-        "cls": "S1",
-        "flags": ""
+        name: 'confidence',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "method",
-        "cls": "S1",
-        "flags": ""
+        name: 'method',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "title_catalog",
-    "owner": "global",
-    "retention": "versioned",
-    "columns": [
+    name: 'title_catalog',
+    owner: 'global',
+    retention: 'versioned',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "title",
-        "cls": "S0",
-        "flags": ""
+        name: 'title',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "normalized",
-        "cls": "S0",
-        "flags": ""
+        name: 'normalized',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "onet_code",
-        "cls": "S0",
-        "flags": ""
+        name: 'onet_code',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "family_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'family_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "synonyms",
-        "cls": "S0",
-        "flags": ""
+        name: 'synonyms',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "source",
-        "cls": "S0",
-        "flags": ""
+        name: 'source',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "attribution",
-        "cls": "S0",
-        "flags": ""
+        name: 'attribution',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "title_families",
-    "owner": "global",
-    "retention": "versioned",
-    "columns": [
+    name: 'title_families',
+    owner: 'global',
+    retention: 'versioned',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "name",
-        "cls": "S0",
-        "flags": ""
+        name: 'name',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "track",
-        "cls": "S0",
-        "flags": ""
+        name: 'track',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "title_family_question_packs",
-    "owner": "global",
-    "retention": "versioned",
-    "columns": [
+    name: 'title_family_question_packs',
+    owner: 'global',
+    retention: 'versioned',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "family_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'family_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "intent_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'intent_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "prompt_text",
-        "cls": "S0",
-        "flags": ""
+        name: 'prompt_text',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "help_text",
-        "cls": "S0",
-        "flags": ""
+        name: 'help_text',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "answer_type",
-        "cls": "S0",
-        "flags": ""
+        name: 'answer_type',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "position",
-        "cls": "S0",
-        "flags": ""
+        name: 'position',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "version",
-        "cls": "S0",
-        "flags": ""
+        name: 'version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "seniority_levels",
-    "owner": "global",
-    "retention": "versioned",
-    "columns": [
+    name: 'seniority_levels',
+    owner: 'global',
+    retention: 'versioned',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "key",
-        "cls": "S0",
-        "flags": ""
+        name: 'key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "label",
-        "cls": "S0",
-        "flags": ""
+        name: 'label',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "rank",
-        "cls": "S0",
-        "flags": ""
+        name: 'rank',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "track",
-        "cls": "S0",
-        "flags": ""
+        name: 'track',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "companies",
-    "owner": "global",
-    "retention": "kept; retired flag",
-    "columns": [
+    name: 'companies',
+    owner: 'global',
+    retention: 'kept; retired flag',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "name",
-        "cls": "S0",
-        "flags": ""
+        name: 'name',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "normalized_name",
-        "cls": "S0",
-        "flags": ""
+        name: 'normalized_name',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "domain",
-        "cls": "S0",
-        "flags": ""
+        name: 'domain',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "size_band",
-        "cls": "S0",
-        "flags": ""
+        name: 'size_band',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "industry",
-        "cls": "S0",
-        "flags": ""
+        name: 'industry',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "added_by_user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'added_by_user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "company_boards",
-    "owner": "global",
-    "retention": "kept; retired flag",
-    "columns": [
+    name: 'company_boards',
+    owner: 'global',
+    retention: 'kept; retired flag',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "company_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "ats",
-        "cls": "S0",
-        "flags": ""
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "slug",
-        "cls": "S0",
-        "flags": ""
+        name: 'slug',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "url",
-        "cls": "S0",
-        "flags": ""
+        name: 'url',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "health",
-        "cls": "S0",
-        "flags": ""
+        name: 'health',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "last_checked_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'last_checked_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "etag",
-        "cls": "S0",
-        "flags": ""
+        name: 'etag',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "failure_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'failure_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "retired_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'retired_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "discovered_via",
-        "cls": "S0",
-        "flags": ""
+        name: 'discovered_via',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "listing_held_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'listing_held_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "listed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'listed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "refresh_interval_s",
-        "cls": "S0",
-        "flags": ""
+        name: 'refresh_interval_s',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "due_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'due_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "listing_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'listing_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "last_changed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'last_changed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "last_modified",
-        "cls": "S0",
-        "flags": ""
+        name: 'last_modified',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "detail_refreshed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'detail_refreshed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "detail_sweep_seq",
-        "cls": "S0",
-        "flags": ""
+        name: 'detail_sweep_seq',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "crawl_lane",
-        "cls": "S0",
-        "flags": ""
+        name: 'crawl_lane',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "host_key",
-        "cls": "S0",
-        "flags": ""
+        name: 'host_key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "lease_seq",
-        "cls": "S0",
-        "flags": ""
+        name: 'lease_seq',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "leased_by",
-        "cls": "S0",
-        "flags": ""
+        name: 'leased_by',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "lease_until",
-        "cls": "S0",
-        "flags": ""
+        name: 'lease_until',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "paused_until",
-        "cls": "S0",
-        "flags": ""
+        name: 'paused_until',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "paused_reason",
-        "cls": "S0",
-        "flags": ""
+        name: 'paused_reason',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pause_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'pause_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "confirmed_via",
-        "cls": "S0",
-        "flags": ""
+        name: 'confirmed_via',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "confirm_checked_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'confirm_checked_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "confirm_blocked_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'confirm_blocked_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "gone_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'gone_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "gone_first_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'gone_first_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "retired_reason",
-        "cls": "S0",
-        "flags": ""
+        name: 'retired_reason',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "crawl_host_holds",
-    "owner": "global",
-    "retention": "overwritten; an expired row is ignored",
-    "columns": [
+    name: 'crawl_host_holds',
+    owner: 'global',
+    retention: 'overwritten; an expired row is ignored',
+    columns: [
       {
-        "name": "host_key",
-        "cls": "S0",
-        "flags": ""
+        name: 'host_key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "until",
-        "cls": "S0",
-        "flags": ""
+        name: 'until',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "reason",
-        "cls": "S0",
-        "flags": ""
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "set_by",
-        "cls": "S0",
-        "flags": ""
+        name: 'set_by',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "set_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'set_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "crawl_board_events",
-    "owner": "global",
-    "retention": "1 year",
-    "columns": [
+    name: 'crawl_board_events',
+    owner: 'global',
+    retention: '1 year',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "board_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S0",
-        "flags": ""
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "reason",
-        "cls": "S0",
-        "flags": ""
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pause_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'pause_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "paused_until",
-        "cls": "S0",
-        "flags": ""
+        name: 'paused_until',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "lease_seq",
-        "cls": "S0",
-        "flags": ""
+        name: 'lease_seq',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "trace_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'trace_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "job_sources",
-    "owner": "global",
-    "retention": "kept",
-    "columns": [
+    name: 'job_sources',
+    owner: 'global',
+    retention: 'kept',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "key",
-        "cls": "S0",
-        "flags": ""
+        name: 'key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "name",
-        "cls": "S0",
-        "flags": ""
+        name: 'name',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "terms_flags",
-        "cls": "S0",
-        "flags": ""
+        name: 'terms_flags',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "licence_note",
-        "cls": "S0",
-        "flags": ""
+        name: 'licence_note',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "enabled",
-        "cls": "S0",
-        "flags": ""
+        name: 'enabled',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "jobs",
-    "owner": "global",
-    "retention": "closed jobs kept 2 years for analytics; the text of one nobody uses goes 30 days after it closed (T-827)",
-    "columns": [
+    name: 'jobs',
+    owner: 'global',
+    retention:
+      'closed jobs kept 2 years for analytics; the text of one nobody uses goes 30 days after it closed (T-827)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "source_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'source_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "company_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "board_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "external_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'external_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "canonical_url",
-        "cls": "S0",
-        "flags": "U"
+        name: 'canonical_url',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "title",
-        "cls": "S0",
-        "flags": "U"
+        name: 'title',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "title_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'title_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "seniority",
-        "cls": "S0",
-        "flags": ""
+        name: 'seniority',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "location",
-        "cls": "S0",
-        "flags": "U"
+        name: 'location',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "remote_type",
-        "cls": "S0",
-        "flags": ""
+        name: 'remote_type',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "comp_min",
-        "cls": "S0",
-        "flags": ""
+        name: 'comp_min',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "comp_max",
-        "cls": "S0",
-        "flags": ""
+        name: 'comp_max',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pay_min",
-        "cls": "S0",
-        "flags": ""
+        name: 'pay_min',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pay_max",
-        "cls": "S0",
-        "flags": ""
+        name: 'pay_max',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "comp_currency",
-        "cls": "S0",
-        "flags": ""
+        name: 'comp_currency',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "description_text",
-        "cls": "S0",
-        "flags": "U"
+        name: 'description_text',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "posted_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'posted_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "first_seen_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'first_seen_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "last_seen_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "closed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'closed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "closed_reason",
-        "cls": "S0",
-        "flags": ""
+        name: 'closed_reason',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "missing_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'missing_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "first_missing_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'first_missing_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "content_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'content_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "version",
-        "cls": "S0",
-        "flags": ""
+        name: 'version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "terms_flags",
-        "cls": "S0",
-        "flags": ""
+        name: 'terms_flags',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "ghost_score",
-        "cls": "S0",
-        "flags": ""
+        name: 'ghost_score',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "dedupe_fingerprint",
-        "cls": "S0",
-        "flags": ""
+        name: 'dedupe_fingerprint',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "form_schema_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'form_schema_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "normalized_title",
-        "cls": "S0",
-        "flags": "U"
+        name: 'normalized_title',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "title_match_score",
-        "cls": "S0",
-        "flags": ""
+        name: 'title_match_score',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "seniority_source",
-        "cls": "S0",
-        "flags": ""
+        name: 'seniority_source',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "comp_period",
-        "cls": "S0",
-        "flags": ""
+        name: 'comp_period',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "comp_source",
-        "cls": "S0",
-        "flags": ""
+        name: 'comp_source',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "description_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'description_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "enrich_status",
-        "cls": "S0",
-        "flags": ""
+        name: 'enrich_status',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "enrich_attempts",
-        "cls": "S0",
-        "flags": ""
+        name: 'enrich_attempts',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "enriched_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'enriched_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "enriched_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'enriched_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "enrich_claimed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'enrich_claimed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "embed_claimed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'embed_claimed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "enrich_level",
-        "cls": "S0",
-        "flags": ""
+        name: 'enrich_level',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "enrich_batch_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'enrich_batch_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "duplicate_of",
-        "cls": "S0",
-        "flags": ""
+        name: 'duplicate_of',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "repost_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'repost_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "role_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "source_tier",
-        "cls": "S0",
-        "flags": ""
+        name: 'source_tier',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "content_changed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'content_changed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "ghost_reasons",
-        "cls": "S0",
-        "flags": ""
+        name: 'ghost_reasons',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "listing_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'listing_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "scam_scored_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'scam_scored_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "job_locations",
-    "owner": "global",
-    "retention": "with the job",
-    "columns": [
+    name: 'job_locations',
+    owner: 'global',
+    retention: 'with the job',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "raw",
-        "cls": "S0",
-        "flags": "U"
+        name: 'raw',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "city",
-        "cls": "S0",
-        "flags": ""
+        name: 'city',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "region",
-        "cls": "S0",
-        "flags": ""
+        name: 'region',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "country",
-        "cls": "S0",
-        "flags": ""
+        name: 'country',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "geo_place_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'geo_place_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "lat",
-        "cls": "S0",
-        "flags": ""
+        name: 'lat',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "lon",
-        "cls": "S0",
-        "flags": ""
+        name: 'lon',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S0",
-        "flags": ""
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "geo_places",
-    "owner": "global",
-    "retention": "versioned; GeoNames cities15000 (CC BY 4.0)",
-    "columns": [
+    name: 'geo_places',
+    owner: 'global',
+    retention: 'versioned; GeoNames cities15000 (CC BY 4.0)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "name",
-        "cls": "S0",
-        "flags": ""
+        name: 'name',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "ascii_name",
-        "cls": "S0",
-        "flags": ""
+        name: 'ascii_name',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "region",
-        "cls": "S0",
-        "flags": ""
+        name: 'region',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "country",
-        "cls": "S0",
-        "flags": ""
+        name: 'country',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "lat",
-        "cls": "S0",
-        "flags": ""
+        name: 'lat',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "lon",
-        "cls": "S0",
-        "flags": ""
+        name: 'lon',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "population",
-        "cls": "S0",
-        "flags": ""
+        name: 'population',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "alt_names",
-        "cls": "S0",
-        "flags": ""
+        name: 'alt_names',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "job_enrichments",
-    "owner": "global",
-    "retention": "unreferenced rows deleted after 90 days (T-827)",
-    "columns": [
+    name: 'job_enrichments',
+    owner: 'global',
+    retention: 'unreferenced rows deleted after 90 days (T-827)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "content_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'content_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "enrichment_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'enrichment_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "requirements",
-        "cls": "S0",
-        "flags": "U"
+        name: 'requirements',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "knockouts",
-        "cls": "S0",
-        "flags": "U"
+        name: 'knockouts',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "model_seniority",
-        "cls": "S0",
-        "flags": ""
+        name: 'model_seniority',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "prompt_versions",
-        "cls": "S0",
-        "flags": ""
+        name: 'prompt_versions',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "cost_usd_micros",
-        "cls": "S0",
-        "flags": ""
+        name: 'cost_usd_micros',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "job_raw",
-    "owner": "global",
-    "retention": "90 days",
-    "columns": [
+    name: 'job_raw',
+    owner: 'global',
+    retention: '90 days',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "payload_sha256",
-        "cls": "S0",
-        "flags": ""
+        name: 'payload_sha256',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "object_key",
-        "cls": "S0",
-        "flags": "PU"
+        name: 'object_key',
+        cls: 'S0',
+        flags: 'PU',
       },
       {
-        "name": "fetched_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'fetched_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "http_status",
-        "cls": "S0",
-        "flags": ""
+        name: 'http_status',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "etag",
-        "cls": "S0",
-        "flags": ""
+        name: 'etag',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "job_requirements",
-    "owner": "global",
-    "retention": "with the job",
-    "columns": [
+    name: 'job_requirements',
+    owner: 'global',
+    retention: 'with the job',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S0",
-        "flags": ""
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "text",
-        "cls": "S0",
-        "flags": "U"
+        name: 'text',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "importance",
-        "cls": "S0",
-        "flags": ""
+        name: 'importance',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "route",
-        "cls": "S0",
-        "flags": ""
+        name: 'route',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "prompt_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'prompt_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "required",
-        "cls": "S0",
-        "flags": ""
+        name: 'required',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "years",
-        "cls": "S0",
-        "flags": ""
+        name: 'years',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "content_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'content_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "job_knockouts",
-    "owner": "global",
-    "retention": "with the job",
-    "columns": [
+    name: 'job_knockouts',
+    owner: 'global',
+    retention: 'with the job',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S0",
-        "flags": ""
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "text",
-        "cls": "S0",
-        "flags": "U"
+        name: 'text',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "confidence",
-        "cls": "S0",
-        "flags": ""
+        name: 'confidence',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "quote_start",
-        "cls": "S0",
-        "flags": ""
+        name: 'quote_start',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "quote_end",
-        "cls": "S0",
-        "flags": ""
+        name: 'quote_end',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "detail",
-        "cls": "S0",
-        "flags": "U"
+        name: 'detail',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "content_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'content_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "job_embeddings",
-    "owner": "global",
-    "retention": "with the job",
-    "columns": [
+    name: 'job_embeddings',
+    owner: 'global',
+    retention: 'with the job',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "model",
-        "cls": "S0",
-        "flags": ""
+        name: 'model',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "vector",
-        "cls": "S0",
-        "flags": ""
+        name: 'vector',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "half",
-        "cls": "S0",
-        "flags": ""
+        name: 'half',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "content_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'content_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "saved_links",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'saved_links',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "url",
-        "cls": "S1",
-        "flags": "UF"
+        name: 'url',
+        cls: 'S1',
+        flags: 'UF',
       },
       {
-        "name": "title",
-        "cls": "S1",
-        "flags": "UF"
+        name: 'title',
+        cls: 'S1',
+        flags: 'UF',
       },
       {
-        "name": "resolved_job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'resolved_job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "resolution_status",
-        "cls": "S1",
-        "flags": ""
+        name: 'resolution_status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "matches",
-    "owner": "user",
-    "retention": "until job closes + 1 year",
-    "columns": [
+    name: 'matches',
+    owner: 'user',
+    retention: 'until job closes + 1 year',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "profile_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'profile_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "score",
-        "cls": "S1",
-        "flags": ""
+        name: 'score',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "components",
-        "cls": "S1",
-        "flags": ""
+        name: 'components',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "explanation",
-        "cls": "S1",
-        "flags": "F"
+        name: 'explanation',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "lane",
-        "cls": "S1",
-        "flags": ""
+        name: 'lane',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "lane_reasons",
-        "cls": "S1",
-        "flags": ""
+        name: 'lane_reasons',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "policy_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'policy_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "weights_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'weights_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "skip_reason",
-        "cls": "S1",
-        "flags": "F"
+        name: 'skip_reason',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "saved_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'saved_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "skipped_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'skipped_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "rerank_key",
-        "cls": "S1",
-        "flags": "F"
+        name: 'rerank_key',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "rerank_tries",
-        "cls": "S1",
-        "flags": ""
+        name: 'rerank_tries',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "rerank_tried_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'rerank_tried_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "posting_reports",
-    "owner": "user",
-    "retention": "with the job",
-    "columns": [
+    name: 'posting_reports',
+    owner: 'user',
+    retention: 'with the job',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "reason",
-        "cls": "S1",
-        "flags": ""
+        name: 'reason',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "note",
-        "cls": "S1",
-        "flags": "F"
+        name: 'note',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "posting_report_flags",
-    "owner": "global",
-    "retention": "with the job",
-    "columns": [
+    name: 'posting_report_flags',
+    owner: 'global',
+    retention: 'with the job',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "report_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'report_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "established_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'established_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "flagged_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'flagged_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "auto_signals",
-        "cls": "S0",
-        "flags": ""
+        name: 'auto_signals',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "auto_flagged_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'auto_flagged_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "auto_cleared_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'auto_cleared_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "auto_content_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'auto_content_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "auto_cleared_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'auto_cleared_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "auto_cleared_ref",
-        "cls": "S1",
-        "flags": ""
+        name: 'auto_cleared_ref',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "auto_cleared_reason",
-        "cls": "S1",
-        "flags": ""
+        name: 'auto_cleared_reason',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "applications",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'applications',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "profile_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'profile_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "match_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'match_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "state",
-        "cls": "S1",
-        "flags": ""
+        name: 'state',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "state_changed_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'state_changed_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "lane",
-        "cls": "S1",
-        "flags": ""
+        name: 'lane',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "ats",
-        "cls": "S0",
-        "flags": ""
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "external_application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'external_application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "submitted_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'submitted_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "idempotency_key",
-        "cls": "S1",
-        "flags": ""
+        name: 'idempotency_key',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "approval_inputs",
-        "cls": "S1",
-        "flags": "H"
+        name: 'approval_inputs',
+        cls: 'S1',
+        flags: 'H',
       },
       {
-        "name": "send_after",
-        "cls": "S1",
-        "flags": ""
+        name: 'send_after',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "placement_reasons",
-        "cls": "S1",
-        "flags": ""
+        name: 'placement_reasons',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "application_events",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'application_events',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "from_state",
-        "cls": "S1",
-        "flags": ""
+        name: 'from_state',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "to_state",
-        "cls": "S1",
-        "flags": ""
+        name: 'to_state',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "event",
-        "cls": "S1",
-        "flags": ""
+        name: 'event',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "actor",
-        "cls": "S1",
-        "flags": ""
+        name: 'actor',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "reason",
-        "cls": "S1",
-        "flags": "F"
+        name: 'reason',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "trace_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "client_key",
-        "cls": "S1",
-        "flags": ""
+        name: 'client_key',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "approval_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'approval_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "send_approvals",
-    "owner": "user",
-    "retention": "with the account; the history is send_approval.* rows in audit_events",
-    "columns": [
+    name: 'send_approvals',
+    owner: 'user',
+    retention: 'with the account; the history is send_approval.* rows in audit_events',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "approval_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'approval_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "text_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'text_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "daily_limit",
-        "cls": "S1",
-        "flags": ""
+        name: 'daily_limit',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "min_fit",
-        "cls": "S1",
-        "flags": ""
+        name: 'min_fit',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "excluded_company_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'excluded_company_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "answer_groups",
-        "cls": "S1",
-        "flags": ""
+        name: 'answer_groups',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "granted_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'granted_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "changed_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'changed_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "withdrawn_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'withdrawn_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "granted_client",
-        "cls": "S0",
-        "flags": ""
+        name: 'granted_client',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "send_approval_profiles",
-    "owner": "user",
-    "retention": "with the approval",
-    "columns": [
+    name: 'send_approval_profiles',
+    owner: 'user',
+    retention: 'with the approval',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "profile_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'profile_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "artifacts",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'artifacts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S1",
-        "flags": ""
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "file_id",
-        "cls": "S2",
-        "flags": "P"
+        name: 'file_id',
+        cls: 'S2',
+        flags: 'P',
       },
       {
-        "name": "content_sha256",
-        "cls": "S1",
-        "flags": ""
+        name: 'content_sha256',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "fact_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'fact_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "prompt_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'prompt_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "validator_report",
-        "cls": "S1",
-        "flags": "F"
+        name: 'validator_report',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "application_drafts",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'application_drafts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "resume",
-        "cls": "S2",
-        "flags": "F"
+        name: 'resume',
+        cls: 'S2',
+        flags: 'F',
       },
       {
-        "name": "cover_letter",
-        "cls": "S2",
-        "flags": "F"
+        name: 'cover_letter',
+        cls: 'S2',
+        flags: 'F',
       },
       {
-        "name": "field_labels",
-        "cls": "S1",
-        "flags": "UF"
+        name: 'field_labels',
+        cls: 'S1',
+        flags: 'UF',
       },
       {
-        "name": "prompt_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'prompt_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "version",
-        "cls": "S1",
-        "flags": ""
+        name: 'version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "edited_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'edited_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "last_client_key",
-        "cls": "S1",
-        "flags": ""
+        name: 'last_client_key',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "cited_fact_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'cited_fact_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "application_snapshots",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'application_snapshots',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "resume_artifact_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'resume_artifact_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "cover_artifact_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'cover_artifact_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "form_schema_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'form_schema_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "enc_answers",
-        "cls": "S3",
-        "flags": "EN"
+        name: 'enc_answers',
+        cls: 'S3',
+        flags: 'EN',
       },
       {
-        "name": "answers_digest",
-        "cls": "S1",
-        "flags": ""
+        name: 'answers_digest',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "submitted_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'submitted_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "attempt",
-        "cls": "S1",
-        "flags": ""
+        name: 'attempt',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "form_schemas",
-    "owner": "global",
-    "retention": "versioned",
-    "columns": [
+    name: 'form_schemas',
+    owner: 'global',
+    retention: 'versioned',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "ats",
-        "cls": "S0",
-        "flags": ""
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "signature",
-        "cls": "S0",
-        "flags": ""
+        name: 'signature',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "schema",
-        "cls": "S0",
-        "flags": "U"
+        name: 'schema',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "source",
-        "cls": "S0",
-        "flags": ""
+        name: 'source',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "version",
-        "cls": "S0",
-        "flags": ""
+        name: 'version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "field_mappings",
-    "owner": "global",
-    "retention": "versioned",
-    "columns": [
+    name: 'field_mappings',
+    owner: 'global',
+    retention: 'versioned',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "signature",
-        "cls": "S0",
-        "flags": ""
+        name: 'signature',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "intent_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'intent_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "value_rule",
-        "cls": "S0",
-        "flags": ""
+        name: 'value_rule',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "confidence",
-        "cls": "S0",
-        "flags": ""
+        name: 'confidence',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "method",
-        "cls": "S0",
-        "flags": ""
+        name: 'method',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "evidence_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'evidence_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "reviewed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'reviewed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "needs_you_items",
-    "owner": "user",
-    "retention": "resolved items kept 1 year",
-    "columns": [
+    name: 'needs_you_items',
+    owner: 'user',
+    retention: 'resolved items kept 1 year',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S1",
-        "flags": ""
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "reason",
-        "cls": "S1",
-        "flags": "F"
+        name: 'reason',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "question_text",
-        "cls": "S1",
-        "flags": "UF"
+        name: 'question_text',
+        cls: 'S1',
+        flags: 'UF',
       },
       {
-        "name": "context",
-        "cls": "S1",
-        "flags": "UF"
+        name: 'context',
+        cls: 'S1',
+        flags: 'UF',
       },
       {
-        "name": "suggested_answer",
-        "cls": "S2",
-        "flags": "F"
+        name: 'suggested_answer',
+        cls: 'S2',
+        flags: 'F',
       },
       {
-        "name": "suggested_fact_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'suggested_fact_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "resolution",
-        "cls": "S2",
-        "flags": "F"
+        name: 'resolution',
+        cls: 'S2',
+        flags: 'F',
       },
       {
-        "name": "resolved_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'resolved_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "field_signature",
-        "cls": "S0",
-        "flags": ""
+        name: 'field_signature',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "intent_key",
-        "cls": "S0",
-        "flags": ""
+        name: 'intent_key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "workflow_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'workflow_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "resolution_kind",
-        "cls": "S1",
-        "flags": ""
+        name: 'resolution_kind',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "attempt_traces",
-    "owner": "user",
-    "retention": "30 days (D-16), S3 lifecycle rule",
-    "columns": [
+    name: 'attempt_traces',
+    owner: 'user',
+    retention: '30 days (D-16), S3 lifecycle rule',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "runtime",
-        "cls": "S1",
-        "flags": ""
+        name: 'runtime',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "trace_file_id",
-        "cls": "S3",
-        "flags": "P"
+        name: 'trace_file_id',
+        cls: 'S3',
+        flags: 'P',
       },
       {
-        "name": "outcome",
-        "cls": "S1",
-        "flags": ""
+        name: 'outcome',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "challenge_detected",
-        "cls": "S1",
-        "flags": ""
+        name: 'challenge_detected',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "started_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'started_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "ended_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'ended_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "auto_attempts",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'auto_attempts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "token_hash",
-        "cls": "S2",
-        "flags": ""
+        name: 'token_hash',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "target_host",
-        "cls": "S0",
-        "flags": ""
+        name: 'target_host',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "state",
-        "cls": "S1",
-        "flags": ""
+        name: 'state',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "submit_intent_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'submit_intent_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "task_arn",
-        "cls": "S0",
-        "flags": ""
+        name: 'task_arn',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "result",
-        "cls": "S1",
-        "flags": ""
+        name: 'result',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "expires_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "settled_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'settled_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "gmail_connections",
-    "owner": "user",
-    "retention": "purged on disconnect",
-    "columns": [
+    name: 'gmail_connections',
+    owner: 'user',
+    retention: 'purged on disconnect',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "google_sub",
-        "cls": "S2",
-        "flags": "N"
+        name: 'google_sub',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "email",
-        "cls": "S2",
-        "flags": "N"
+        name: 'email',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "enc_refresh_token",
-        "cls": "S2",
-        "flags": "KN"
+        name: 'enc_refresh_token',
+        cls: 'S2',
+        flags: 'KN',
       },
       {
-        "name": "enc_access_token",
-        "cls": "S2",
-        "flags": "KN"
+        name: 'enc_access_token',
+        cls: 'S2',
+        flags: 'KN',
       },
       {
-        "name": "scopes",
-        "cls": "S1",
-        "flags": ""
+        name: 'scopes',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "history_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'history_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "history_cursor",
-        "cls": "S1",
-        "flags": ""
+        name: 'history_cursor',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "last_sync_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'last_sync_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "last_push_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'last_push_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "watch_expires_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'watch_expires_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "mode",
-        "cls": "S1",
-        "flags": ""
+        name: 'mode',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "revoked_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'revoked_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "email_rules",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'email_rules',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S1",
-        "flags": ""
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "query",
-        "cls": "S2",
-        "flags": ""
+        name: 'query',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "label",
-        "cls": "S1",
-        "flags": ""
+        name: 'label',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "action",
-        "cls": "S1",
-        "flags": ""
+        name: 'action',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "version",
-        "cls": "S1",
-        "flags": ""
+        name: 'version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "email_events",
-    "owner": "user",
-    "retention": "18 months",
-    "columns": [
+    name: 'email_events',
+    owner: 'user',
+    retention: '18 months',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "gmail_message_id",
-        "cls": "S2",
-        "flags": ""
+        name: 'gmail_message_id',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "gmail_thread_id",
-        "cls": "S2",
-        "flags": ""
+        name: 'gmail_thread_id',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "sender_domain",
-        "cls": "S1",
-        "flags": ""
+        name: 'sender_domain',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "sender_address",
-        "cls": "S2",
-        "flags": "N"
+        name: 'sender_address',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "subject_hash",
-        "cls": "S2",
-        "flags": "H"
+        name: 'subject_hash',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "category",
-        "cls": "S1",
-        "flags": ""
+        name: 'category',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "confidence",
-        "cls": "S1",
-        "flags": ""
+        name: 'confidence',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "method",
-        "cls": "S1",
-        "flags": ""
+        name: 'method',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "action_taken",
-        "cls": "S1",
-        "flags": ""
+        name: 'action_taken',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "linked_application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'linked_application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "received_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'received_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "dry_run",
-        "cls": "S1",
-        "flags": ""
+        name: 'dry_run',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "undo_log",
-    "owner": "user",
-    "retention": "30 days",
-    "columns": [
+    name: 'undo_log',
+    owner: 'user',
+    retention: '30 days',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "email_event_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'email_event_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "action",
-        "cls": "S1",
-        "flags": ""
+        name: 'action',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "labels_before",
-        "cls": "S1",
-        "flags": ""
+        name: 'labels_before',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "labels_after",
-        "cls": "S1",
-        "flags": ""
+        name: 'labels_after',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "undone_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'undone_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "expires_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "outcome_facts",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'outcome_facts',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "profile_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'profile_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "lane",
-        "cls": "S1",
-        "flags": ""
+        name: 'lane',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "title_family_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'title_family_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "fit_band",
-        "cls": "S1",
-        "flags": ""
+        name: 'fit_band',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "source",
-        "cls": "S1",
-        "flags": ""
+        name: 'source',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "posting_age_days",
-        "cls": "S1",
-        "flags": ""
+        name: 'posting_age_days',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "resume_variant_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'resume_variant_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "cover_letter",
-        "cls": "S1",
-        "flags": ""
+        name: 'cover_letter',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "response",
-        "cls": "S1",
-        "flags": ""
+        name: 'response',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "time_to_response_h",
-        "cls": "S1",
-        "flags": ""
+        name: 'time_to_response_h',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "stage_reached",
-        "cls": "S1",
-        "flags": ""
+        name: 'stage_reached',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "recommendations",
-    "owner": "user",
-    "retention": "1 year",
-    "columns": [
+    name: 'recommendations',
+    owner: 'user',
+    retention: '1 year',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "rule_key",
-        "cls": "S1",
-        "flags": ""
+        name: 'rule_key',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "payload",
-        "cls": "S1",
-        "flags": ""
+        name: 'payload',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "stats_payload",
-        "cls": "S1",
-        "flags": ""
+        name: 'stats_payload',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "narrative",
-        "cls": "S1",
-        "flags": "F"
+        name: 'narrative',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "interview_items",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'interview_items',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "email_event_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'email_event_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "scheduling_url",
-        "cls": "S2",
-        "flags": "U"
+        name: 'scheduling_url',
+        cls: 'S2',
+        flags: 'U',
       },
       {
-        "name": "deadline_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'deadline_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "scheduled_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'scheduled_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "thank_you_sent_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'thank_you_sent_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "provider",
-        "cls": "S0",
-        "flags": ""
+        name: 'provider',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "sender_verified",
-        "cls": "S1",
-        "flags": ""
+        name: 'sender_verified',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "cancelled_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'cancelled_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "interview_invitations",
-    "owner": "user",
-    "retention": "18 months",
-    "columns": [
+    name: 'interview_invitations',
+    owner: 'user',
+    retention: '18 months',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "interview_item_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'interview_item_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "ical_uid",
-        "cls": "S2",
-        "flags": ""
+        name: 'ical_uid',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "sequence",
-        "cls": "S1",
-        "flags": ""
+        name: 'sequence',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "ends_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'ends_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "time_zone",
-        "cls": "S1",
-        "flags": ""
+        name: 'time_zone',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "location",
-        "cls": "S2",
-        "flags": ""
+        name: 'location',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "meeting_url",
-        "cls": "S2",
-        "flags": "U"
+        name: 'meeting_url',
+        cls: 'S2',
+        flags: 'U',
       },
       {
-        "name": "format",
-        "cls": "S1",
-        "flags": ""
+        name: 'format',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "interviewers",
-        "cls": "S2",
-        "flags": ""
+        name: 'interviewers',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "prep_packs",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'prep_packs',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "application_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'application_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "questions",
-        "cls": "S1",
-        "flags": "F"
+        name: 'questions',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "company_brief",
-        "cls": "S1",
-        "flags": "F"
+        name: 'company_brief',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "sources",
-        "cls": "S0",
-        "flags": "U"
+        name: 'sources',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "fact_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'fact_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "interview_item_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'interview_item_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "stage",
-        "cls": "S1",
-        "flags": ""
+        name: 'stage',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "brief_status",
-        "cls": "S1",
-        "flags": ""
+        name: 'brief_status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "brief",
-        "cls": "S1",
-        "flags": "F"
+        name: 'brief',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "prompt_versions",
-        "cls": "S0",
-        "flags": ""
+        name: 'prompt_versions',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pack_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'pack_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "story_bank",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'story_bank',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "title",
-        "cls": "S1",
-        "flags": "F"
+        name: 'title',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "situation",
-        "cls": "S1",
-        "flags": "F"
+        name: 'situation',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "task",
-        "cls": "S1",
-        "flags": "F"
+        name: 'task',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "action",
-        "cls": "S1",
-        "flags": "F"
+        name: 'action',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "result",
-        "cls": "S1",
-        "flags": "F"
+        name: 'result',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "fact_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'fact_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "question_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'question_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "item_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'item_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "story_key",
-        "cls": "S0",
-        "flags": ""
+        name: 'story_key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "competencies",
-        "cls": "S1",
-        "flags": ""
+        name: 'competencies',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "edited_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'edited_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "hidden_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'hidden_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "practice_sessions",
-    "owner": "user",
-    "retention": "audio 24 h; rest until deleted",
-    "columns": [
+    name: 'practice_sessions',
+    owner: 'user',
+    retention: 'audio 24 h; rest until deleted',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "prep_pack_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'prep_pack_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "question_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'question_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "audio_file_id",
-        "cls": "S2",
-        "flags": "P"
+        name: 'audio_file_id',
+        cls: 'S2',
+        flags: 'P',
       },
       {
-        "name": "audio_deleted_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'audio_deleted_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "transcript",
-        "cls": "S2",
-        "flags": "F"
+        name: 'transcript',
+        cls: 'S2',
+        flags: 'F',
       },
       {
-        "name": "rubric_scores",
-        "cls": "S1",
-        "flags": ""
+        name: 'rubric_scores',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "feedback",
-        "cls": "S1",
-        "flags": "F"
+        name: 'feedback',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "mode",
-        "cls": "S1",
-        "flags": ""
+        name: 'mode',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "question_key",
-        "cls": "S1",
-        "flags": ""
+        name: 'question_key',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "question_text",
-        "cls": "S1",
-        "flags": "F"
+        name: 'question_text',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "duration_ms",
-        "cls": "S1",
-        "flags": ""
+        name: 'duration_ms',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "metrics",
-        "cls": "S1",
-        "flags": ""
+        name: 'metrics',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "judgement",
-        "cls": "S2",
-        "flags": "F"
+        name: 'judgement',
+        cls: 'S2',
+        flags: 'F',
       },
       {
-        "name": "score_key",
-        "cls": "S0",
-        "flags": ""
+        name: 'score_key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "rubric_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'rubric_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "stt_provider",
-        "cls": "S0",
-        "flags": ""
+        name: 'stt_provider',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "stt_job_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'stt_job_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "failure",
-        "cls": "S1",
-        "flags": ""
+        name: 'failure',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "practice_schedule",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'practice_schedule',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "question_key",
-        "cls": "S1",
-        "flags": ""
+        name: 'question_key',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "box",
-        "cls": "S1",
-        "flags": ""
+        name: 'box',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "due_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'due_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "last_score",
-        "cls": "S1",
-        "flags": ""
+        name: 'last_score',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "last_session_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'last_session_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "system_checks",
-    "owner": "global",
-    "retention": "overwritten by each check",
-    "columns": [
+    name: 'system_checks',
+    owner: 'global',
+    retention: 'overwritten by each check',
+    columns: [
       {
-        "name": "name",
-        "cls": "S0",
-        "flags": ""
+        name: 'name',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "ok",
-        "cls": "S0",
-        "flags": ""
+        name: 'ok',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "checked_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'checked_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "detail_code",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'detail_code',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "agent_runs",
-    "owner": "user",
-    "retention": "1 year",
-    "columns": [
+    name: 'agent_runs',
+    owner: 'user',
+    retention: '1 year',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "agent_type",
-        "cls": "S1",
-        "flags": ""
+        name: 'agent_type',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "budget",
-        "cls": "S1",
-        "flags": ""
+        name: 'budget',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "started_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'started_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "ended_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'ended_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "killed_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'killed_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "request_key",
-        "cls": "S1",
-        "flags": ""
+        name: 'request_key',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "agent_actions",
-    "owner": "user",
-    "retention": "1 year",
-    "columns": [
+    name: 'agent_actions',
+    owner: 'user',
+    retention: '1 year',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "run_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'run_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S1",
-        "flags": ""
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "target",
-        "cls": "S2",
-        "flags": ""
+        name: 'target',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "draft_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'draft_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "approved_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'approved_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "approved_session_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'approved_session_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "executed_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'executed_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "outbound_drafts",
-    "owner": "user",
-    "retention": "1 year",
-    "columns": [
+    name: 'outbound_drafts',
+    owner: 'user',
+    retention: '1 year',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "action_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'action_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "channel",
-        "cls": "S1",
-        "flags": ""
+        name: 'channel',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "recipient_name",
-        "cls": "S2",
-        "flags": "N"
+        name: 'recipient_name',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "recipient_email",
-        "cls": "S2",
-        "flags": "N"
+        name: 'recipient_email',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "subject",
-        "cls": "S1",
-        "flags": "F"
+        name: 'subject',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "body",
-        "cls": "S1",
-        "flags": "F"
+        name: 'body',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "fact_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'fact_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "contacts",
-    "owner": "user",
-    "retention": "1 year after last use; deleted with the user",
-    "columns": [
+    name: 'contacts',
+    owner: 'user',
+    retention: '1 year after last use; deleted with the user',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "company_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "name",
-        "cls": "S2",
-        "flags": "N"
+        name: 'name',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "role_title",
-        "cls": "S1",
-        "flags": "F"
+        name: 'role_title',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "email",
-        "cls": "S2",
-        "flags": "N"
+        name: 'email',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "email_hash",
-        "cls": "S2",
-        "flags": "H"
+        name: 'email_hash',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "role_bucket",
-        "cls": "S1",
-        "flags": ""
+        name: 'role_bucket',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "last_used_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'last_used_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "source_url",
-        "cls": "S0",
-        "flags": ""
+        name: 'source_url',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "source",
-        "cls": "S1",
-        "flags": ""
+        name: 'source',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "suppressed",
-        "cls": "S1",
-        "flags": ""
+        name: 'suppressed',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "outreach_crawls",
-    "owner": "user",
-    "retention": "30 days",
-    "columns": [
+    name: 'outreach_crawls',
+    owner: 'user',
+    retention: '30 days',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "company_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "crawled_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'crawled_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "pages_read",
-        "cls": "S1",
-        "flags": ""
+        name: 'pages_read',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "found",
-        "cls": "S1",
-        "flags": ""
+        name: 'found',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "contact_suppressions",
-    "owner": "system",
-    "retention": "kept indefinitely (opt-out proof)",
-    "columns": [
+    name: 'contact_suppressions',
+    owner: 'system',
+    retention: 'kept indefinitely (opt-out proof)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "email_hash",
-        "cls": "S2",
-        "flags": "H"
+        name: 'email_hash',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "source",
-        "cls": "S0",
-        "flags": ""
+        name: 'source',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "key_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "portfolio_sites",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'portfolio_sites',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "hostname",
-        "cls": "S1",
-        "flags": "F"
+        name: 'hostname',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "theme",
-        "cls": "S1",
-        "flags": ""
+        name: 'theme',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "published_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'published_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "public_fact_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'public_fact_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "export_target",
-        "cls": "S1",
-        "flags": ""
+        name: 'export_target',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "files",
-    "owner": "user",
-    "retention": "with the owning record",
-    "columns": [
+    name: 'files',
+    owner: 'user',
+    retention: 'with the owning record',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "purpose",
-        "cls": "S1",
-        "flags": ""
+        name: 'purpose',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "object_key",
-        "cls": "S2",
-        "flags": "P"
+        name: 'object_key',
+        cls: 'S2',
+        flags: 'P',
       },
       {
-        "name": "original_filename",
-        "cls": "S2",
-        "flags": "U"
+        name: 'original_filename',
+        cls: 'S2',
+        flags: 'U',
       },
       {
-        "name": "mime_sniffed",
-        "cls": "S1",
-        "flags": ""
+        name: 'mime_sniffed',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "size_bytes",
-        "cls": "S1",
-        "flags": ""
+        name: 'size_bytes',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "sha256",
-        "cls": "S1",
-        "flags": ""
+        name: 'sha256',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "scan_status",
-        "cls": "S1",
-        "flags": ""
+        name: 'scan_status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "scan_engine_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'scan_engine_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "scan_requested_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'scan_requested_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "scan_version_id",
-        "cls": "S1",
-        "flags": "F"
+        name: 'scan_version_id',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "scan_attempts",
-        "cls": "S1",
-        "flags": ""
+        name: 'scan_attempts',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "dek_encrypted",
-        "cls": "S1",
-        "flags": ""
+        name: 'dek_encrypted',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "export_jobs",
-    "owner": "user",
-    "retention": "archive 7 days, row 1 year",
-    "columns": [
+    name: 'export_jobs',
+    owner: 'user',
+    retention: 'archive 7 days, row 1 year',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "file_id",
-        "cls": "S3",
-        "flags": "P"
+        name: 'file_id',
+        cls: 'S3',
+        flags: 'P',
       },
       {
-        "name": "expires_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "deletion_requests",
-    "owner": "system",
-    "retention": "3 years (proof of deletion)",
-    "columns": [
+    name: 'deletion_requests',
+    owner: 'system',
+    retention: '3 years (proof of deletion)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "requested_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'requested_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "scheduled_for",
-        "cls": "S0",
-        "flags": ""
+        name: 'scheduled_for',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "completed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'completed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S0",
-        "flags": ""
+        name: 'status',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "proof",
-        "cls": "S1",
-        "flags": ""
+        name: 'proof',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "audit_events",
-    "owner": "user",
-    "retention": "3 years; user-subject rows deleted with the user except deletion proof",
-    "columns": [
+    name: 'audit_events',
+    owner: 'user',
+    retention: '3 years; user-subject rows deleted with the user except deletion proof',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "actor",
-        "cls": "S1",
-        "flags": ""
+        name: 'actor',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "action",
-        "cls": "S1",
-        "flags": ""
+        name: 'action',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "target_type",
-        "cls": "S1",
-        "flags": ""
+        name: 'target_type',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "target_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'target_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "reason",
-        "cls": "S1",
-        "flags": "F"
+        name: 'reason',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "trace_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "ip_hash",
-        "cls": "S2",
-        "flags": "H"
+        name: 'ip_hash',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "session_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'session_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "llm_calls",
-    "owner": "user",
-    "retention": "18 months",
-    "columns": [
+    name: 'llm_calls',
+    owner: 'user',
+    retention: '18 months',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "route",
-        "cls": "S1",
-        "flags": ""
+        name: 'route',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "model",
-        "cls": "S1",
-        "flags": ""
+        name: 'model',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "effort",
-        "cls": "S1",
-        "flags": ""
+        name: 'effort',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "input_tokens",
-        "cls": "S1",
-        "flags": ""
+        name: 'input_tokens',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "output_tokens",
-        "cls": "S1",
-        "flags": ""
+        name: 'output_tokens',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "cost_usd_micros",
-        "cls": "S1",
-        "flags": ""
+        name: 'cost_usd_micros',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "prompt_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'prompt_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "cache_hit",
-        "cls": "S1",
-        "flags": ""
+        name: 'cache_hit',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "outcome",
-        "cls": "S1",
-        "flags": ""
+        name: 'outcome',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "trace_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "transport",
-        "cls": "S1",
-        "flags": ""
+        name: 'transport',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "job_runs",
-    "owner": "system",
-    "retention": "kept (one row per scheduled job)",
-    "columns": [
+    name: 'job_runs',
+    owner: 'system',
+    retention: 'kept (one row per scheduled job)',
+    columns: [
       {
-        "name": "name",
-        "cls": "S0",
-        "flags": ""
+        name: 'name',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "due_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'due_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "locked_by",
-        "cls": "S0",
-        "flags": ""
+        name: 'locked_by',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "locked_until",
-        "cls": "S0",
-        "flags": ""
+        name: 'locked_until',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "lease_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'lease_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "last_started_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'last_started_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "last_ok_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'last_ok_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "last_error_code",
-        "cls": "S0",
-        "flags": ""
+        name: 'last_error_code',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "worker_slots",
-    "owner": "system",
-    "retention": "kept (a handful of rows per worker role)",
-    "columns": [
+    name: 'worker_slots',
+    owner: 'system',
+    retention: 'kept (a handful of rows per worker role)',
+    columns: [
       {
-        "name": "role",
-        "cls": "S0",
-        "flags": ""
+        name: 'role',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "slot",
-        "cls": "S0",
-        "flags": ""
+        name: 'slot',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "holder",
-        "cls": "S0",
-        "flags": ""
+        name: 'holder',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "lease_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'lease_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "lease_until",
-        "cls": "S0",
-        "flags": ""
+        name: 'lease_until',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "last_seen_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "swept_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'swept_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "llm_spend_days",
-    "owner": "system",
-    "retention": "35 days (pruned by llm_budget_reserve)",
-    "columns": [
+    name: 'llm_spend_days',
+    owner: 'system',
+    retention: '35 days (pruned by llm_budget_reserve)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "route",
-        "cls": "S0",
-        "flags": ""
+        name: 'route',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "day",
-        "cls": "S0",
-        "flags": ""
+        name: 'day',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "spent_micros",
-        "cls": "S1",
-        "flags": ""
+        name: 'spent_micros',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "background_micros",
-        "cls": "S1",
-        "flags": ""
+        name: 'background_micros',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "llm_reservations",
-    "owner": "system",
-    "retention": "2 days (pruned by llm_budget_reserve)",
-    "columns": [
+    name: 'llm_reservations',
+    owner: 'system',
+    retention: '2 days (pruned by llm_budget_reserve)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "route",
-        "cls": "S0",
-        "flags": ""
+        name: 'route',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "day",
-        "cls": "S0",
-        "flags": ""
+        name: 'day',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "worst_micros",
-        "cls": "S1",
-        "flags": ""
+        name: 'worst_micros',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "actual_micros",
-        "cls": "S1",
-        "flags": ""
+        name: 'actual_micros',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "state",
-        "cls": "S0",
-        "flags": ""
+        name: 'state',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "expires_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'expires_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "batch",
-        "cls": "S0",
-        "flags": ""
+        name: 'batch',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "share",
-        "cls": "S0",
-        "flags": ""
+        name: 'share',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pot",
-        "cls": "S0",
-        "flags": ""
+        name: 'pot',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "llm_batches",
-    "owner": "system",
-    "retention": "30 days",
-    "columns": [
+    name: 'llm_batches',
+    owner: 'system',
+    retention: '30 days',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "route",
-        "cls": "S0",
-        "flags": ""
+        name: 'route',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "provider_batch_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'provider_batch_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "reservation_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'reservation_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "group_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'group_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "item_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'item_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "state",
-        "cls": "S0",
-        "flags": ""
+        name: 'state',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "collected_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'collected_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "llm_response_cache",
-    "owner": "system",
-    "retention": "30 days",
-    "columns": [
+    name: 'llm_response_cache',
+    owner: 'system',
+    retention: '30 days',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "cache_key",
-        "cls": "S0",
-        "flags": ""
+        name: 'cache_key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "route",
-        "cls": "S0",
-        "flags": ""
+        name: 'route',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "value",
-        "cls": "S1",
-        "flags": ""
+        name: 'value',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "expires_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'expires_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "usage_ledger",
-    "owner": "user",
-    "retention": "7 years (billing records)",
-    "columns": [
+    name: 'usage_ledger',
+    owner: 'user',
+    retention: '7 years (billing records)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "meter",
-        "cls": "S1",
-        "flags": ""
+        name: 'meter',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "quantity",
-        "cls": "S1",
-        "flags": ""
+        name: 'quantity',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "period",
-        "cls": "S1",
-        "flags": ""
+        name: 'period',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "meter_state",
-        "cls": "S1",
-        "flags": ""
+        name: 'meter_state',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "meter_sent_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'meter_sent_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "source_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'source_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "subscriptions",
-    "owner": "user",
-    "retention": "7 years (billing records)",
-    "columns": [
+    name: 'subscriptions',
+    owner: 'user',
+    retention: '7 years (billing records)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "stripe_customer_id",
-        "cls": "S2",
-        "flags": ""
+        name: 'stripe_customer_id',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "stripe_subscription_id",
-        "cls": "S2",
-        "flags": ""
+        name: 'stripe_subscription_id',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "plan",
-        "cls": "S1",
-        "flags": ""
+        name: 'plan',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "current_period_end",
-        "cls": "S1",
-        "flags": ""
+        name: 'current_period_end',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "price_lookup_key",
-        "cls": "S1",
-        "flags": ""
+        name: 'price_lookup_key',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "stripe_status",
-        "cls": "S1",
-        "flags": ""
+        name: 'stripe_status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "cancel_at_period_end",
-        "cls": "S1",
-        "flags": ""
+        name: 'cancel_at_period_end',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "period_end",
-        "cls": "S1",
-        "flags": ""
+        name: 'period_end',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "blocked_reason",
-        "cls": "S1",
-        "flags": ""
+        name: 'blocked_reason',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "synced_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'synced_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "entitlements",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'entitlements',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "plan_key",
-        "cls": "S1",
-        "flags": ""
+        name: 'plan_key',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "catalog_version",
-        "cls": "S1",
-        "flags": ""
+        name: 'catalog_version',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "daily_cap",
-        "cls": "S1",
-        "flags": ""
+        name: 'daily_cap',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "weekly_cap",
-        "cls": "S1",
-        "flags": ""
+        name: 'weekly_cap',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "voice_minutes_month",
-        "cls": "S1",
-        "flags": ""
+        name: 'voice_minutes_month',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "agent_drafts_week",
-        "cls": "S1",
-        "flags": ""
+        name: 'agent_drafts_week',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "stripe_subscription_id",
-        "cls": "S2",
-        "flags": ""
+        name: 'stripe_subscription_id',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "source",
-        "cls": "S1",
-        "flags": ""
+        name: 'source',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "computed_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'computed_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "billing_customers",
-    "owner": "system",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'billing_customers',
+    owner: 'system',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "stripe_customer_id",
-        "cls": "S2",
-        "flags": ""
+        name: 'stripe_customer_id',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "payment_fingerprints",
-    "owner": "system",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'payment_fingerprints',
+    owner: 'system',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "stripe_subscription_id",
-        "cls": "S2",
-        "flags": ""
+        name: 'stripe_subscription_id',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "fingerprint_hmac",
-        "cls": "S2",
-        "flags": "H"
+        name: 'fingerprint_hmac',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "key_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "active",
-        "cls": "S1",
-        "flags": ""
+        name: 'active',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "billing_card_exceptions",
-    "owner": "system",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'billing_card_exceptions',
+    owner: 'system',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "fingerprint_hmac",
-        "cls": "S2",
-        "flags": "H"
+        name: 'fingerprint_hmac',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "key_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "ticket_ref",
-        "cls": "S1",
-        "flags": ""
+        name: 'ticket_ref',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "granted_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'granted_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "stripe_webhook_events",
-    "owner": "system",
-    "retention": "90 days",
-    "columns": [
+    name: 'stripe_webhook_events',
+    owner: 'system',
+    retention: '90 days',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "stripe_event_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'stripe_event_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "type",
-        "cls": "S0",
-        "flags": ""
+        name: 'type',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "payload_sha256",
-        "cls": "S1",
-        "flags": ""
+        name: 'payload_sha256',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "processed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'processed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "stripe_created",
-        "cls": "S0",
-        "flags": ""
+        name: 'stripe_created',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "customer_id",
-        "cls": "S2",
-        "flags": ""
+        name: 'customer_id',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "attempts",
-        "cls": "S0",
-        "flags": ""
+        name: 'attempts',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "feature_flags",
-    "owner": "global",
-    "retention": "kept",
-    "columns": [
+    name: 'feature_flags',
+    owner: 'global',
+    retention: 'kept',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "key",
-        "cls": "S0",
-        "flags": ""
+        name: 'key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "description",
-        "cls": "S0",
-        "flags": ""
+        name: 'description',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "default_value",
-        "cls": "S0",
-        "flags": ""
+        name: 'default_value',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "rollout",
-        "cls": "S0",
-        "flags": ""
+        name: 'rollout',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "feature_flag_overrides",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'feature_flag_overrides',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "flag_key",
-        "cls": "S0",
-        "flags": ""
+        name: 'flag_key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "value",
-        "cls": "S1",
-        "flags": ""
+        name: 'value',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "set_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'set_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "outbox",
-    "owner": "system",
-    "retention": "7 days after delivery",
-    "columns": [
+    name: 'outbox',
+    owner: 'system',
+    retention: '7 days after delivery',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "topic",
-        "cls": "S0",
-        "flags": ""
+        name: 'topic',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "payload",
-        "cls": "S1",
-        "flags": ""
+        name: 'payload',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "idempotency_key",
-        "cls": "S1",
-        "flags": ""
+        name: 'idempotency_key',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S0",
-        "flags": ""
+        name: 'status',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "attempts",
-        "cls": "S0",
-        "flags": ""
+        name: 'attempts',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "available_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'available_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "last_error_code",
-        "cls": "S0",
-        "flags": ""
+        name: 'last_error_code',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "lease_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'lease_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "trace_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'trace_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "dbos_workflow_state",
-    "owner": "system",
-    "retention": "30 days after completion",
-    "columns": [
+    name: 'dbos_workflow_state',
+    owner: 'system',
+    retention: '30 days after completion',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "workflow_uuid",
-        "cls": "S1",
-        "flags": ""
+        name: 'workflow_uuid',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "inputs",
-        "cls": "S1",
-        "flags": ""
+        name: 'inputs',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "outputs",
-        "cls": "S1",
-        "flags": ""
+        name: 'outputs',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S0",
-        "flags": ""
+        name: 'status',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "notifications",
-    "owner": "user",
-    "retention": "90 days",
-    "columns": [
+    name: 'notifications',
+    owner: 'user',
+    retention: '90 days',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "channel",
-        "cls": "S1",
-        "flags": ""
+        name: 'channel',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S1",
-        "flags": ""
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "payload",
-        "cls": "S1",
-        "flags": ""
+        name: 'payload',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "dedupe_key",
-        "cls": "S1",
-        "flags": ""
+        name: 'dedupe_key',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "sent_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'sent_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "push_sent_to",
-        "cls": "S1",
-        "flags": ""
+        name: 'push_sent_to',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "push_subscriptions",
-    "owner": "user",
-    "retention": "until revoked or expired",
-    "columns": [
+    name: 'push_subscriptions',
+    owner: 'user',
+    retention: 'until revoked or expired',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "endpoint",
-        "cls": "S2",
-        "flags": ""
+        name: 'endpoint',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "p256dh",
-        "cls": "S2",
-        "flags": ""
+        name: 'p256dh',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "enc_auth_secret",
-        "cls": "S2",
-        "flags": "K"
+        name: 'enc_auth_secret',
+        cls: 'S2',
+        flags: 'K',
       },
       {
-        "name": "provider",
-        "cls": "S0",
-        "flags": ""
+        name: 'provider',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pairing_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'pairing_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "enc_device_token",
-        "cls": "S2",
-        "flags": "K"
+        name: 'enc_device_token',
+        cls: 'S2',
+        flags: 'K',
       },
       {
-        "name": "device_token_hash",
-        "cls": "S2",
-        "flags": "H"
+        name: 'device_token_hash',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "apns_env",
-        "cls": "S0",
-        "flags": ""
+        name: 'apns_env',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "email_fingerprints",
-    "owner": "user",
-    "retention": "with the user; a contact row with its profile",
-    "columns": [
+    name: 'email_fingerprints',
+    owner: 'user',
+    retention: 'with the user; a contact row with its profile',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S1",
-        "flags": ""
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "source_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'source_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "canon_hmac",
-        "cls": "S2",
-        "flags": "H"
+        name: 'canon_hmac',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "key_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "account_flags",
-    "owner": "system",
-    "retention": "with the user",
-    "columns": [
+    name: 'account_flags',
+    owner: 'system',
+    retention: 'with the user',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S1",
-        "flags": ""
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "cleared_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'cleared_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "cleared_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'cleared_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "cleared_ref",
-        "cls": "S1",
-        "flags": ""
+        name: 'cleared_ref',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "notification_unsubscribe_tokens",
-    "owner": "system",
-    "retention": "with the user (deleted with the account)",
-    "columns": [
+    name: 'notification_unsubscribe_tokens',
+    owner: 'system',
+    retention: 'with the user (deleted with the account)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "token_hash",
-        "cls": "S2",
-        "flags": "H"
+        name: 'token_hash',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "generation",
-        "cls": "S0",
-        "flags": ""
+        name: 'generation',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "key_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "email_suppressions",
-    "owner": "system",
-    "retention": "kept indefinitely (delivery proof)",
-    "columns": [
+    name: 'email_suppressions',
+    owner: 'system',
+    retention: 'kept indefinitely (delivery proof)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "address_hash",
-        "cls": "S2",
-        "flags": "H"
+        name: 'address_hash',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "reason",
-        "cls": "S0",
-        "flags": ""
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "source_message_id_hash",
-        "cls": "S1",
-        "flags": "H"
+        name: 'source_message_id_hash',
+        cls: 'S1',
+        flags: 'H',
       },
       {
-        "name": "key_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "email_soft_bounces",
-    "owner": "system",
-    "retention": "7 days (pruned on write)",
-    "columns": [
+    name: 'email_soft_bounces',
+    owner: 'system',
+    retention: '7 days (pruned on write)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "address_hash",
-        "cls": "S2",
-        "flags": "H"
+        name: 'address_hash',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "message_hash",
-        "cls": "S1",
-        "flags": "H"
+        name: 'message_hash',
+        cls: 'S1',
+        flags: 'H',
       },
       {
-        "name": "key_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'key_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "staff_users",
-    "owner": "system",
-    "retention": "employment + 1 year",
-    "columns": [
+    name: 'staff_users',
+    owner: 'system',
+    retention: 'employment + 1 year',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "auth_subject",
-        "cls": "S2",
-        "flags": ""
+        name: 'auth_subject',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "email",
-        "cls": "S2",
-        "flags": ""
+        name: 'email',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "role",
-        "cls": "S0",
-        "flags": ""
+        name: 'role',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "disabled_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'disabled_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "session_epoch",
-        "cls": "S0",
-        "flags": ""
+        name: 'session_epoch',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "terms_confirmer",
-        "cls": "S0",
-        "flags": ""
+        name: 'terms_confirmer',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "staff_security_keys",
-    "owner": "system",
-    "retention": "employment + 1 year",
-    "columns": [
+    name: 'staff_security_keys',
+    owner: 'system',
+    retention: 'employment + 1 year',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "staff_user_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'staff_user_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "credential_id",
-        "cls": "S2",
-        "flags": ""
+        name: 'credential_id',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "public_key",
-        "cls": "S2",
-        "flags": ""
+        name: 'public_key',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "aaguid",
-        "cls": "S0",
-        "flags": ""
+        name: 'aaguid',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "sign_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'sign_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "transports",
-        "cls": "S0",
-        "flags": ""
+        name: 'transports',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "revoked_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'revoked_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "staff_enrolments",
-    "owner": "system",
-    "retention": "30 days after expiry",
-    "columns": [
+    name: 'staff_enrolments',
+    owner: 'system',
+    retention: '30 days after expiry',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "staff_user_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'staff_user_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "code_hash",
-        "cls": "S2",
-        "flags": ""
+        name: 'code_hash',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "issued_by",
-        "cls": "S0",
-        "flags": ""
+        name: 'issued_by',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "expires_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'expires_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "consumed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'consumed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "staff_audit_events",
-    "owner": "system",
-    "retention": "3 years",
-    "columns": [
+    name: 'staff_audit_events',
+    owner: 'system',
+    retention: '3 years',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "staff_user_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'staff_user_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "action",
-        "cls": "S0",
-        "flags": ""
+        name: 'action',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "detail",
-        "cls": "S1",
-        "flags": ""
+        name: 'detail',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "trace_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'trace_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "submission_terms_confirmations",
-    "owner": "system",
-    "retention": "kept (proof of what allowed a send)",
-    "columns": [
+    name: 'submission_terms_confirmations',
+    owner: 'system',
+    retention: 'kept (proof of what allowed a send)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "system",
-        "cls": "S0",
-        "flags": ""
+        name: 'system',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "employer",
-        "cls": "S0",
-        "flags": ""
+        name: 'employer',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "entry_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'entry_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "register_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'register_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "capacity",
-        "cls": "S0",
-        "flags": ""
+        name: 'capacity',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "confirmed_by",
-        "cls": "S0",
-        "flags": ""
+        name: 'confirmed_by',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "evidence",
-        "cls": "S1",
-        "flags": ""
+        name: 'evidence',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "withdrawn_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'withdrawn_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "withdrawn_by",
-        "cls": "S0",
-        "flags": ""
+        name: 'withdrawn_by',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "terms_page_snapshots",
-    "owner": "system",
-    "retention": "newest 12 per page",
-    "columns": [
+    name: 'terms_page_snapshots',
+    owner: 'system',
+    retention: 'newest 12 per page',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "url",
-        "cls": "S0",
-        "flags": ""
+        name: 'url',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "http_status",
-        "cls": "S0",
-        "flags": ""
+        name: 'http_status',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "text_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'text_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "normalised_text",
-        "cls": "S0",
-        "flags": ""
+        name: 'normalised_text',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "fetched_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'fetched_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "terms_review_tasks",
-    "owner": "system",
-    "retention": "kept",
-    "columns": [
+    name: 'terms_review_tasks',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "url",
-        "cls": "S0",
-        "flags": ""
+        name: 'url',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S0",
-        "flags": ""
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "entries",
-        "cls": "S0",
-        "flags": ""
+        name: 'entries',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "old_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'old_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "new_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'new_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "opened_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'opened_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "closed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'closed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "closed_by",
-        "cls": "S0",
-        "flags": ""
+        name: 'closed_by',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "note",
-        "cls": "S1",
-        "flags": ""
+        name: 'note',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "user_audit_salts",
-    "owner": "system",
-    "retention": "deleted with the user (cascade)",
-    "columns": [
+    name: 'user_audit_salts',
+    owner: 'system',
+    retention: 'deleted with the user (cascade)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "salt",
-        "cls": "S2",
-        "flags": "N"
+        name: 'salt',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "audit_export_cursor",
-    "owner": "system",
-    "retention": "kept",
-    "columns": [
+    name: 'audit_export_cursor',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "stream",
-        "cls": "S0",
-        "flags": ""
+        name: 'stream',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "seq",
-        "cls": "S0",
-        "flags": ""
+        name: 'seq',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "after_created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'after_created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "after_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'after_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "last_sha256",
-        "cls": "S0",
-        "flags": ""
+        name: 'last_sha256',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "audit_export_days",
-    "owner": "system",
-    "retention": "kept",
-    "columns": [
+    name: 'audit_export_days',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "stream",
-        "cls": "S0",
-        "flags": ""
+        name: 'stream',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "day",
-        "cls": "S0",
-        "flags": ""
+        name: 'day',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "row_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'row_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "support_access_grants",
-    "owner": "user",
-    "retention": "3 years",
-    "columns": [
+    name: 'support_access_grants',
+    owner: 'user',
+    retention: '3 years',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "staff_user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'staff_user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "scope",
-        "cls": "S1",
-        "flags": ""
+        name: 'scope',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "scopes",
-        "cls": "S1",
-        "flags": ""
+        name: 'scopes',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "ticket_ref",
-        "cls": "S1",
-        "flags": ""
+        name: 'ticket_ref',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "reason",
-        "cls": "S1",
-        "flags": "F"
+        name: 'reason',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "expires_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "revoked_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'revoked_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "employer_users",
-    "owner": "system",
-    "retention": "until the organisation or the employer user is removed",
-    "columns": [
+    name: 'employer_users',
+    owner: 'system',
+    retention: 'until the organisation or the employer user is removed',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "provider_sub",
-        "cls": "S2",
-        "flags": "N"
+        name: 'provider_sub',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "email",
-        "cls": "S2",
-        "flags": "N"
+        name: 'email',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "display_name",
-        "cls": "S2",
-        "flags": "N"
+        name: 'display_name',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "employer_orgs",
-    "owner": "system",
-    "retention": "until the organisation or the employer user is removed",
-    "columns": [
+    name: 'employer_orgs',
+    owner: 'system',
+    retention: 'until the organisation or the employer user is removed',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "name",
-        "cls": "S1",
-        "flags": ""
+        name: 'name',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "verification_status",
-        "cls": "S1",
-        "flags": ""
+        name: 'verification_status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "employer_memberships",
-    "owner": "system",
-    "retention": "until the organisation or the employer user is removed",
-    "columns": [
+    name: 'employer_memberships',
+    owner: 'system',
+    retention: 'until the organisation or the employer user is removed',
+    columns: [
       {
-        "name": "org_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "employer_user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'employer_user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "role",
-        "cls": "S1",
-        "flags": ""
+        name: 'role',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "employer_invitations",
-    "owner": "system",
-    "retention": "7 days pending, then kept with the organisation",
-    "columns": [
+    name: 'employer_invitations',
+    owner: 'system',
+    retention: '7 days pending, then kept with the organisation',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "org_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "email",
-        "cls": "S2",
-        "flags": "N"
+        name: 'email',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "role",
-        "cls": "S1",
-        "flags": ""
+        name: 'role',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "token_hash",
-        "cls": "S2",
-        "flags": ""
+        name: 'token_hash',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "expires_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "accepted_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'accepted_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "accepted_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'accepted_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "revoked_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'revoked_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "invited_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'invited_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "employer_audit_events",
-    "owner": "system",
-    "retention": "3 years",
-    "columns": [
+    name: 'employer_audit_events',
+    owner: 'system',
+    retention: '3 years',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "org_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "employer_user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'employer_user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "action",
-        "cls": "S1",
-        "flags": ""
+        name: 'action',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "subject_kind",
-        "cls": "S1",
-        "flags": ""
+        name: 'subject_kind',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "subject_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'subject_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "trace_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'trace_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "shared_test_copies",
-    "owner": "system",
-    "retention": "none (no rows outside tests)",
-    "columns": [
+    name: 'shared_test_copies',
+    owner: 'system',
+    retention: 'none (no rows outside tests)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "org_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "share_state",
-        "cls": "S1",
-        "flags": ""
+        name: 'share_state',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "payload",
-        "cls": "S1",
-        "flags": "F"
+        name: 'payload',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "employer_jobs",
-    "owner": "system",
-    "retention": "with the organisation; removed with it, by hand",
-    "columns": [
+    name: 'employer_jobs',
+    owner: 'system',
+    retention: 'with the organisation; removed with it, by hand',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "org_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "title",
-        "cls": "S1",
-        "flags": "U"
+        name: 'title',
+        cls: 'S1',
+        flags: 'U',
       },
       {
-        "name": "description",
-        "cls": "S1",
-        "flags": "U"
+        name: 'description',
+        cls: 'S1',
+        flags: 'U',
       },
       {
-        "name": "place_ids",
-        "cls": "S0",
-        "flags": ""
+        name: 'place_ids',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "remote_policy",
-        "cls": "S0",
-        "flags": ""
+        name: 'remote_policy',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "remote_countries",
-        "cls": "S0",
-        "flags": ""
+        name: 'remote_countries',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pay_min",
-        "cls": "S0",
-        "flags": ""
+        name: 'pay_min',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pay_max",
-        "cls": "S0",
-        "flags": ""
+        name: 'pay_max',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pay_currency",
-        "cls": "S0",
-        "flags": ""
+        name: 'pay_currency',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pay_period",
-        "cls": "S0",
-        "flags": ""
+        name: 'pay_period',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pay_min_annual",
-        "cls": "S0",
-        "flags": ""
+        name: 'pay_min_annual',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pay_max_annual",
-        "cls": "S0",
-        "flags": ""
+        name: 'pay_max_annual',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "closing_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'closing_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "hold_codes",
-        "cls": "S1",
-        "flags": ""
+        name: 'hold_codes',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "live_form_version_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'live_form_version_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "revision",
-        "cls": "S0",
-        "flags": ""
+        name: 'revision',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "checked_register_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'checked_register_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "checked_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'checked_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "closed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'closed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "employer_form_drafts",
-    "owner": "system",
-    "retention": "with the organisation; removed with it, by hand",
-    "columns": [
+    name: 'employer_form_drafts',
+    owner: 'system',
+    retention: 'with the organisation; removed with it, by hand',
+    columns: [
       {
-        "name": "job_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "org_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "draft",
-        "cls": "S1",
-        "flags": "U"
+        name: 'draft',
+        cls: 'S1',
+        flags: 'U',
       },
       {
-        "name": "updated_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'updated_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "employer_form_versions",
-    "owner": "system",
-    "retention": "while the job is kept, and while any application points at it",
-    "columns": [
+    name: 'employer_form_versions',
+    owner: 'system',
+    retention: 'while the job is kept, and while any application points at it',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "job_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "org_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "n",
-        "cls": "S0",
-        "flags": ""
+        name: 'n',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "schema",
-        "cls": "S1",
-        "flags": "U"
+        name: 'schema',
+        cls: 'S1',
+        flags: 'U',
       },
       {
-        "name": "self_id_block",
-        "cls": "S0",
-        "flags": ""
+        name: 'self_id_block',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "content_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'content_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "certifies",
-        "cls": "S0",
-        "flags": ""
+        name: 'certifies',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "employer_self_id_tallies",
-    "owner": "system",
-    "retention": "with the job; a candidate's deletion takes their answers back out (T-969)",
-    "columns": [
+    name: 'employer_self_id_tallies',
+    owner: 'system',
+    retention: "with the job; a candidate's deletion takes their answers back out (T-969)",
+    columns: [
       {
-        "name": "job_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "block_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'block_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "question",
-        "cls": "S0",
-        "flags": ""
+        name: 'question',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "answer_code",
-        "cls": "S1",
-        "flags": ""
+        name: 'answer_code',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "answers",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'answers',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "employer_self_id_snapshots",
-    "owner": "system",
-    "retention": "with the job",
-    "columns": [
+    name: 'employer_self_id_snapshots',
+    owner: 'system',
+    retention: 'with the job',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "job_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "org_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "answers_counted",
-        "cls": "S1",
-        "flags": ""
+        name: 'answers_counted',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "cells",
-        "cls": "S1",
-        "flags": ""
+        name: 'cells',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "taken_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'taken_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "job_roles",
-    "owner": "global",
-    "retention": "kept; a merged role stays and points at its survivor",
-    "columns": [
+    name: 'job_roles',
+    owner: 'global',
+    retention: 'kept; a merged role stays and points at its survivor',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "open",
-        "cls": "S0",
-        "flags": ""
+        name: 'open',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "primary_job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'primary_job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "merged_into",
-        "cls": "S0",
-        "flags": ""
+        name: 'merged_into',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "split_from",
-        "cls": "S0",
-        "flags": ""
+        name: 'split_from',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "job_role_events",
-    "owner": "global",
-    "retention": "kept as long as the role",
-    "columns": [
+    name: 'job_role_events',
+    owner: 'global',
+    retention: 'kept as long as the role',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "role_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S0",
-        "flags": ""
+        name: 'kind',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "other_role_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'other_role_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "other_job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'other_job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "reason",
-        "cls": "S0",
-        "flags": ""
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "trace_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "occurred_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'occurred_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "send_routes",
-    "owner": "system",
-    "retention": "kept",
-    "columns": [
+    name: 'send_routes',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
       {
-        "name": "ats",
-        "cls": "S0",
-        "flags": ""
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "route",
-        "cls": "S0",
-        "flags": ""
+        name: 'route',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "audience",
-        "cls": "S0",
-        "flags": ""
+        name: 'audience',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "passive_checks",
-        "cls": "S0",
-        "flags": ""
+        name: 'passive_checks',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "closed_reason",
-        "cls": "S0",
-        "flags": ""
+        name: 'closed_reason',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "closed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'closed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "changed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'changed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "changed_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'changed_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "trace_id",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "send_pilot_owner",
-    "owner": "system",
-    "retention": "kept",
-    "columns": [
+    name: 'send_pilot_owner',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
       {
-        "name": "singleton",
-        "cls": "S0",
-        "flags": ""
+        name: 'singleton',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pilot_user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'pilot_user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "set_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'set_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "set_by",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'set_by',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "send_pilot_census",
-    "owner": "system",
-    "retention": "kept",
-    "columns": [
+    name: 'send_pilot_census',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "ats",
-        "cls": "S0",
-        "flags": ""
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "report_sha256",
-        "cls": "S0",
-        "flags": ""
+        name: 'report_sha256',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "sample",
-        "cls": "S0",
-        "flags": ""
+        name: 'sample',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "measured_on",
-        "cls": "S0",
-        "flags": ""
+        name: 'measured_on',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "recorded_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'recorded_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "trace_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "recorded_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'recorded_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "send_pilot_runs",
-    "owner": "system",
-    "retention": "kept",
-    "columns": [
+    name: 'send_pilot_runs',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "ats",
-        "cls": "S0",
-        "flags": ""
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "route",
-        "cls": "S0",
-        "flags": ""
+        name: 'route',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "attempt_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'attempt_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "pilot_user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'pilot_user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "verdict",
-        "cls": "S0",
-        "flags": ""
+        name: 'verdict',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "check_class",
-        "cls": "S0",
-        "flags": ""
+        name: 'check_class',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "confirmed_on_page",
-        "cls": "S0",
-        "flags": ""
+        name: 'confirmed_on_page',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "confirmed_by_email",
-        "cls": "S0",
-        "flags": ""
+        name: 'confirmed_by_email',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "recorded_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'recorded_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "trace_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "recorded_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'recorded_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "send_pilot_reviews",
-    "owner": "system",
-    "retention": "kept",
-    "columns": [
+    name: 'send_pilot_reviews',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "ats",
-        "cls": "S0",
-        "flags": ""
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "route",
-        "cls": "S0",
-        "flags": ""
+        name: 'route',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "commit_sha",
-        "cls": "S0",
-        "flags": ""
+        name: 'commit_sha',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "reviewed_on",
-        "cls": "S0",
-        "flags": ""
+        name: 'reviewed_on',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "recorded_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'recorded_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "trace_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "recorded_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'recorded_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "deploy_state",
-    "owner": "system",
-    "retention": "kept",
-    "columns": [
+    name: 'deploy_state',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
       {
-        "name": "singleton",
-        "cls": "S0",
-        "flags": ""
+        name: 'singleton',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "commit_sha",
-        "cls": "S0",
-        "flags": ""
+        name: 'commit_sha',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "set_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'set_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "send_route_health",
-    "owner": "system",
-    "retention": "kept",
-    "columns": [
+    name: 'send_route_health',
+    owner: 'system',
+    retention: 'kept',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "ats",
-        "cls": "S0",
-        "flags": ""
+        name: 'ats',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "route",
-        "cls": "S0",
-        "flags": ""
+        name: 'route',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "ran_on",
-        "cls": "S0",
-        "flags": ""
+        name: 'ran_on',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "window_start",
-        "cls": "S0",
-        "flags": ""
+        name: 'window_start',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "window_end",
-        "cls": "S0",
-        "flags": ""
+        name: 'window_end',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "n_auto",
-        "cls": "S0",
-        "flags": ""
+        name: 'n_auto',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "confirmed_auto",
-        "cls": "S0",
-        "flags": ""
+        name: 'confirmed_auto',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "n_hand",
-        "cls": "S0",
-        "flags": ""
+        name: 'n_hand',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "confirmed_hand",
-        "cls": "S0",
-        "flags": ""
+        name: 'confirmed_hand',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "incident",
-        "cls": "S0",
-        "flags": ""
+        name: 'incident',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "decision",
-        "cls": "S0",
-        "flags": ""
+        name: 'decision',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "reason",
-        "cls": "S0",
-        "flags": ""
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "upper_bound",
-        "cls": "S0",
-        "flags": ""
+        name: 'upper_bound',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "fit_auto_p25",
-        "cls": "S0",
-        "flags": ""
+        name: 'fit_auto_p25',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "fit_auto_p50",
-        "cls": "S0",
-        "flags": ""
+        name: 'fit_auto_p50',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "fit_auto_p75",
-        "cls": "S0",
-        "flags": ""
+        name: 'fit_auto_p75',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "fit_hand_p25",
-        "cls": "S0",
-        "flags": ""
+        name: 'fit_hand_p25',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "fit_hand_p50",
-        "cls": "S0",
-        "flags": ""
+        name: 'fit_hand_p50',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "fit_hand_p75",
-        "cls": "S0",
-        "flags": ""
+        name: 'fit_hand_p75',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "recorded_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'recorded_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "trace_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'trace_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "recorded_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'recorded_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "employer_domain_claims",
-    "owner": "system",
-    "retention": "until the organisation is removed",
-    "columns": [
+    name: 'employer_domain_claims',
+    owner: 'system',
+    retention: 'until the organisation is removed',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "org_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'org_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "domain",
-        "cls": "S1",
-        "flags": ""
+        name: 'domain',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "method",
-        "cls": "S1",
-        "flags": ""
+        name: 'method',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "token_hash",
-        "cls": "S2",
-        "flags": ""
+        name: 'token_hash',
+        cls: 'S2',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "flags",
-        "cls": "S1",
-        "flags": ""
+        name: 'flags',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "evidence",
-        "cls": "S1",
-        "flags": ""
+        name: 'evidence',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "fail_count",
-        "cls": "S1",
-        "flags": ""
+        name: 'fail_count',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "last_checked_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'last_checked_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "verified_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'verified_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "expires_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "employer_verification_disputes",
-    "owner": "system",
-    "retention": "until the organisation is removed",
-    "columns": [
+    name: 'employer_verification_disputes',
+    owner: 'system',
+    retention: 'until the organisation is removed',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "domain",
-        "cls": "S1",
-        "flags": ""
+        name: 'domain',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "holder_org_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'holder_org_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "claimant_org_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'claimant_org_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "resolved_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'resolved_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "reason",
-        "cls": "S1",
-        "flags": ""
+        name: 'reason',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "resolved_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'resolved_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "company_page_requests",
-    "owner": "user",
-    "retention": "30 days after it was checked; with the account",
-    "columns": [
+    name: 'company_page_requests',
+    owner: 'user',
+    retention: '30 days after it was checked; with the account',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "company",
-        "cls": "S1",
-        "flags": ""
+        name: 'company',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "url",
-        "cls": "S1",
-        "flags": ""
+        name: 'url',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "state",
-        "cls": "S1",
-        "flags": ""
+        name: 'state',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "reason",
-        "cls": "S1",
-        "flags": ""
+        name: 'reason',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "decided_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'decided_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "claimed_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'claimed_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "posting_quarantine",
-    "owner": "global",
-    "retention": "until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed",
-    "columns": [
+    name: 'posting_quarantine',
+    owner: 'global',
+    retention:
+      'until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed',
+    columns: [
       {
-        "name": "id",
-        "cls": "S0",
-        "flags": ""
+        name: 'id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "board_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "source_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'source_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "external_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'external_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "reason",
-        "cls": "S0",
-        "flags": ""
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "field_path",
-        "cls": "S0",
-        "flags": ""
+        name: 'field_path',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "first_seen_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'first_seen_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "last_seen_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "job_search",
-    "owner": "global",
-    "retention": "rebuilt from jobs; deleted when the role closes",
-    "columns": [
+    name: 'job_search',
+    owner: 'global',
+    retention: 'rebuilt from jobs; deleted when the role closes',
+    columns: [
       {
-        "name": "role_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "primary_job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'primary_job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "company_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'company_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "doc",
-        "cls": "S0",
-        "flags": "U"
+        name: 'doc',
+        cls: 'S0',
+        flags: 'U',
       },
       {
-        "name": "title_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'title_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "seniority",
-        "cls": "S0",
-        "flags": ""
+        name: 'seniority',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "remote_type",
-        "cls": "S0",
-        "flags": ""
+        name: 'remote_type',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "remote_countries",
-        "cls": "S0",
-        "flags": ""
+        name: 'remote_countries',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pay_min_annual",
-        "cls": "S0",
-        "flags": ""
+        name: 'pay_min_annual',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pay_max_annual",
-        "cls": "S0",
-        "flags": ""
+        name: 'pay_max_annual',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pay_currency",
-        "cls": "S0",
-        "flags": ""
+        name: 'pay_currency',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "place_ids",
-        "cls": "S0",
-        "flags": ""
+        name: 'place_ids',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "countries",
-        "cls": "S0",
-        "flags": ""
+        name: 'countries',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "source_tiers",
-        "cls": "S0",
-        "flags": ""
+        name: 'source_tiers',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "source_keys",
-        "cls": "S0",
-        "flags": ""
+        name: 'source_keys',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "first_listed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'first_listed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "last_seen_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "sponsorship",
-        "cls": "S0",
-        "flags": ""
+        name: 'sponsorship',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "ghost_score",
-        "cls": "S0",
-        "flags": ""
+        name: 'ghost_score',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "content_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'content_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "refreshed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'refreshed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "indexed_seq",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'indexed_seq',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "posting_detail_queue",
-    "owner": "global",
-    "retention": "until the detail is read, or its job or board is removed",
-    "columns": [
+    name: 'posting_detail_queue',
+    owner: 'global',
+    retention: 'until the detail is read, or its job or board is removed',
+    columns: [
       {
-        "name": "job_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'job_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "board_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'board_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "crawl_lane",
-        "cls": "S0",
-        "flags": ""
+        name: 'crawl_lane',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "host_key",
-        "cls": "S0",
-        "flags": ""
+        name: 'host_key',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "detail_ref",
-        "cls": "S0",
-        "flags": ""
+        name: 'detail_ref',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "listing_hash",
-        "cls": "S0",
-        "flags": ""
+        name: 'listing_hash',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "reason",
-        "cls": "S0",
-        "flags": ""
+        name: 'reason',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "state",
-        "cls": "S0",
-        "flags": ""
+        name: 'state',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "priority",
-        "cls": "S0",
-        "flags": ""
+        name: 'priority',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "queued_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'queued_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "claim_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'claim_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "unreadable_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'unreadable_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "transit_failures",
-        "cls": "S0",
-        "flags": ""
+        name: 'transit_failures',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "lease_seq",
-        "cls": "S0",
-        "flags": ""
+        name: 'lease_seq',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "leased_by",
-        "cls": "S0",
-        "flags": ""
+        name: 'leased_by',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "lease_until",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'lease_until',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "employer_answers",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'employer_answers',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "kind",
-        "cls": "S1",
-        "flags": ""
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "answer",
-        "cls": "S1",
-        "flags": ""
+        name: 'answer',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "employer_name",
-        "cls": "S2",
-        "flags": "FN"
+        name: 'employer_name',
+        cls: 'S2',
+        flags: 'FN',
       },
       {
-        "name": "name_key",
-        "cls": "S2",
-        "flags": "N"
+        name: 'name_key',
+        cls: 'S2',
+        flags: 'N',
       },
       {
-        "name": "company_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'company_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "guest_starts",
-    "owner": "system",
-    "retention": "24 hours after the last action",
-    "columns": [
+    name: 'guest_starts',
+    owner: 'system',
+    retention: '24 hours after the last action',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "enc_state",
-        "cls": "S2",
-        "flags": "E"
+        name: 'enc_state',
+        cls: 'S2',
+        flags: 'E',
       },
       {
-        "name": "notice_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'notice_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "resume_notice_version",
-        "cls": "S0",
-        "flags": ""
+        name: 'resume_notice_version',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "file_id",
-        "cls": "S1",
-        "flags": "P"
+        name: 'file_id',
+        cls: 'S1',
+        flags: 'P',
       },
       {
-        "name": "last_seen_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'last_seen_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "invites",
-    "owner": "system",
-    "retention": "kept; deleting either account unlinks the pair",
-    "columns": [
+    name: 'invites',
+    owner: 'system',
+    retention: 'kept; deleting either account unlinks the pair',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "code_hash",
-        "cls": "S2",
-        "flags": "H"
+        name: 'code_hash',
+        cls: 'S2',
+        flags: 'H',
       },
       {
-        "name": "created_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "staff_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'staff_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "expires_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "used_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'used_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "used_by",
-        "cls": "S1",
-        "flags": ""
+        name: 'used_by',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "cancelled_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'cancelled_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "user_boards",
-    "owner": "user",
-    "retention": "with the account",
-    "columns": [
+    name: 'user_boards',
+    owner: 'user',
+    retention: 'with the account',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "board_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'board_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "candidate_visibility",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'candidate_visibility',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "status",
-        "cls": "S1",
-        "flags": ""
+        name: 'status',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "chosen_facts",
-        "cls": "S1",
-        "flags": ""
+        name: 'chosen_facts',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "opted_in_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'opted_in_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "expires_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "withdrawn_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'withdrawn_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "card_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'card_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "reminders_sent",
-        "cls": "S1",
-        "flags": ""
+        name: 'reminders_sent',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "updated_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "candidate_visibility_blocks",
-    "owner": "user",
-    "retention": "until the user deletes it or the account (crypto-shred, D-16)",
-    "columns": [
+    name: 'candidate_visibility_blocks',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
       {
-        "name": "id",
-        "cls": "S1",
-        "flags": ""
+        name: 'id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "user_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "company_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'company_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "source",
-        "cls": "S1",
-        "flags": ""
+        name: 'source',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "created_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "shared_candidate_cards",
-    "owner": "system",
-    "retention": "until withdrawal or expiry (60 days), then deleted",
-    "columns": [
+    name: 'shared_candidate_cards',
+    owner: 'system',
+    retention: 'until withdrawal or expiry (60 days), then deleted',
+    columns: [
       {
-        "name": "card_id",
-        "cls": "S1",
-        "flags": ""
+        name: 'card_id',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "role_family_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'role_family_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "level_band",
-        "cls": "S0",
-        "flags": ""
+        name: 'level_band',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "skill_keys",
-        "cls": "S1",
-        "flags": "F"
+        name: 'skill_keys',
+        cls: 'S1',
+        flags: 'F',
       },
       {
-        "name": "region_code",
-        "cls": "S1",
-        "flags": ""
+        name: 'region_code',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "work_modes",
-        "cls": "S1",
-        "flags": ""
+        name: 'work_modes',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "relocation_ok",
-        "cls": "S1",
-        "flags": ""
+        name: 'relocation_ok',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "active_this_month",
-        "cls": "S1",
-        "flags": ""
+        name: 'active_this_month',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "visible",
-        "cls": "S1",
-        "flags": ""
+        name: 'visible',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "expires_at",
-        "cls": "S1",
-        "flags": ""
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "blocked_company_ids",
-        "cls": "S1",
-        "flags": ""
+        name: 'blocked_company_ids',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "blocked_domains",
-        "cls": "S1",
-        "flags": ""
+        name: 'blocked_domains',
+        cls: 'S1',
+        flags: '',
       },
       {
-        "name": "built_at",
-        "cls": "S1",
-        "flags": ""
-      }
-    ]
+        name: 'built_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "shared_candidate_card_stats",
-    "owner": "system",
-    "retention": "overwritten every 15 minutes",
-    "columns": [
+    name: 'shared_candidate_card_stats',
+    owner: 'system',
+    retention: 'overwritten every 15 minutes',
+    columns: [
       {
-        "name": "role_family_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'role_family_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "level_band",
-        "cls": "S0",
-        "flags": ""
+        name: 'level_band',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "region_code",
-        "cls": "S0",
-        "flags": ""
+        name: 'region_code',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "card_count",
-        "cls": "S0",
-        "flags": ""
+        name: 'card_count',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "refreshed_at",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
+        name: 'refreshed_at',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
   },
   {
-    "name": "start_roles",
-    "owner": "global",
-    "retention": "with its search row; deleted when the role closes",
-    "columns": [
+    name: 'start_roles',
+    owner: 'global',
+    retention: 'with its search row; deleted when the role closes',
+    columns: [
       {
-        "name": "role_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'role_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "title_id",
-        "cls": "S0",
-        "flags": ""
+        name: 'title_id',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "level",
-        "cls": "S0",
-        "flags": ""
+        name: 'level',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "work_type",
-        "cls": "S0",
-        "flags": ""
+        name: 'work_type',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "refuses_sponsor",
-        "cls": "S0",
-        "flags": ""
+        name: 'refuses_sponsor',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "needs_us_person",
-        "cls": "S0",
-        "flags": ""
+        name: 'needs_us_person',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "needs_clearance",
-        "cls": "S0",
-        "flags": ""
+        name: 'needs_clearance',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "pay_top_usd",
-        "cls": "S0",
-        "flags": ""
+        name: 'pay_top_usd',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "mode",
-        "cls": "S0",
-        "flags": ""
+        name: 'mode',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "remote_us",
-        "cls": "S0",
-        "flags": ""
+        name: 'remote_us',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "in_us",
-        "cls": "S0",
-        "flags": ""
+        name: 'in_us',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "place_ids",
-        "cls": "S0",
-        "flags": ""
+        name: 'place_ids',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "states",
-        "cls": "S0",
-        "flags": ""
+        name: 'states',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "first_listed_at",
-        "cls": "S0",
-        "flags": ""
+        name: 'first_listed_at',
+        cls: 'S0',
+        flags: '',
       },
       {
-        "name": "hidden",
-        "cls": "S0",
-        "flags": ""
-      }
-    ]
-  }
+        name: 'hidden',
+        cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
 ];
