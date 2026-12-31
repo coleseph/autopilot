@@ -144,7 +144,7 @@ export {
 export * from './employer.js';
 export * from './employer-verifier.js';
 export * from './employer-listing.js';
-export * from './in-app-delivery.js';
+export * from './in-app.js';
 export {
   applyTransition,
   ApplicationNotFoundError,
@@ -233,7 +233,6 @@ export {
 export * from './retention.js';
 export * from './board-confirmation.js';
 export * from './employer-claims.js';
-export * from './shared-copy-care.js';
 export * from './employer-job-reads.js';
 export {
   EMPLOYER_MAX_DRAFTS,

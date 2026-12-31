@@ -19,6 +19,7 @@ import {
 import { applications } from './applying.js';
 import { TZ, ciphertext, pk, timestamps, wrappedKey } from './columns.js';
 import { employerFormVersions, employerJobs } from './employer-jobs.js';
+import { employerOrgs, employerUsers } from './employer.js';
 import { users } from './identity.js';
 
 /**
@@ -93,5 +94,32 @@ export const applicationReceipts = pgTable(
     unique('application_receipts_application_key').on(t.applicationId),
     unique('application_receipts_copy_key').on(t.copyId),
     index('application_receipts_user_idx').on(t.userId),
+  ],
+);
+
+/**
+ * employer_application_stages (employer, T-969). The stage an organisation gave an application it
+ * received; written only by employer_set_stage. Retention: kept with the copy's name and dates.
+ */
+export const employerApplicationStages = pgTable(
+  'employer_application_stages',
+  {
+    copyId: uuid('copy_id')
+      .primaryKey()
+      .notNull()
+      .references(() => sharedApplications.id), // S1
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => employerOrgs.id), // S1
+    stage: text('stage').notNull(), // S1
+    changes: integer('changes').notNull().default(1), // S1
+    changedBy: uuid('changed_by')
+      .notNull()
+      .references(() => employerUsers.id), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    index('employer_application_stages_org_idx').on(t.orgId),
+    index('employer_application_stages_changed_by_idx').on(t.changedBy),
   ],
 );

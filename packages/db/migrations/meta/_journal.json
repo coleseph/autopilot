@@ -1051,6 +1051,13 @@
       "when": 1798728420106,
       "tag": "0153_t969_copy_care",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1798728421106,
+      "tag": "0154_t969_hiring_stages",
+      "breakpoints": true
     }
   ]
 }

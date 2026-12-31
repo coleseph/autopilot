@@ -64,6 +64,10 @@ export const TABLE_OWNERS: Readonly<
   email_rules: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-501)' },
   email_soft_bounces: { side: 'system', why: 'Platform: platform-internal (T-717)' },
   email_suppressions: { side: 'system', why: 'Platform: platform-internal (T-717)' },
+  employer_application_stages: {
+    side: 'employer',
+    why: 'employer side, scoped by organisation: the hiring stage of a copy it received (T-969)',
+  },
   employer_audit_events: {
     side: 'employer',
     why: 'employer side, scoped by organisation (T-965 D5)',

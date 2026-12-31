@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'f9b0d678da20fe4822df934a75d998a184a1c60bcf01f3add3807431fcc1edd3';
+export const REGISTER_HASH = 'c9e5ff769e217a2d4f5c71adca8fb18ff302b943dac1d3132f4d2c1b3c3c4e9b';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -392,6 +392,13 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'email_suppressions.reason': { cls: 'S0', flags: '' },
   'email_suppressions.source_message_id_hash': { cls: 'S1', flags: 'H' },
   'email_suppressions.updated_at': { cls: 'S0', flags: '' },
+  'employer_application_stages.changed_by': { cls: 'S1', flags: '' },
+  'employer_application_stages.changes': { cls: 'S1', flags: '' },
+  'employer_application_stages.copy_id': { cls: 'S1', flags: '' },
+  'employer_application_stages.created_at': { cls: 'S1', flags: '' },
+  'employer_application_stages.org_id': { cls: 'S1', flags: '' },
+  'employer_application_stages.stage': { cls: 'S1', flags: '' },
+  'employer_application_stages.updated_at': { cls: 'S1', flags: '' },
   'employer_audit_events.action': { cls: 'S1', flags: '' },
   'employer_audit_events.created_at': { cls: 'S1', flags: '' },
   'employer_audit_events.employer_user_id': { cls: 'S1', flags: '' },

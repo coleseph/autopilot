@@ -6,18 +6,20 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { SharedApplicationPayload } from '@autopilot/contracts';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
-import { setDeployEnv } from '@autopilot/db';
+import { employerSetStage, setDeployEnv } from '@autopilot/db';
 import { DATABASE_URL } from '@autopilot/db/testing';
 import { installTestTracer, originIt } from '@autopilot/observability/testing';
 import { sendInApp, type InAppSendOutcome } from '@autopilot/sending';
 import { afterAll, describe, expect, it as vitestIt } from 'vitest';
 import { formOf, library } from '../employer-listing/listing-rig.js';
 import { placeDrafted, sendRouteOpen } from '../draft/place.js';
+import { drainOutboxOnce } from '../workflows/dispatcher.js';
 import { configureEngine, launchEngine, shutdownEngine } from '../workflows/engine.js';
 import { forwarded, senderOf, type Sender } from './__tests__/delivery-rig.js';
 import { useInAppRig, type InAppRig } from './__tests__/in-app-rig.js';
 import { runSharedCopySweep, SHARED_FILE_MIN_AGE_MS } from './copy-sweep.js';
 import type { SharedFiles } from './shared-files.js';
+import { employerStageHandler } from './stage.js';
 import { registerInAppDelivery, type InAppDeliveryDeps } from './workflow.js';
 
 const it = originIt(vitestIt);
@@ -272,5 +274,40 @@ describe.skipIf(DATABASE_URL === undefined)('T-969 sending an application inside
     expect(await run(r, id)).toMatchObject({ kind: 'sent' });
     expect(s.objects.size).toBe(2);
     expect((await s.open(id)).row.draftVersion).toBe(2);
+  });
+
+  it('T-969 AC 3: an employer stage reaches the tracker once, through transition(), with its notice', async () => {
+    const { r, id } = await ready();
+    await run(r, id);
+    const [copy] = await r.q<{ id: string }>(
+      'SELECT copy_id AS id FROM application_receipts WHERE application_id = $1',
+      [id],
+    );
+    const set = (stage: 'interview' | 'reviewing') =>
+      r.org.as((tx) =>
+        employerSetStage(tx, { copyId: copy?.id ?? '', stage, traceId: trace.traceId }),
+      );
+    const drain = () =>
+      drainOutboxOnce(r.data, { 'employer_stage.changed': employerStageHandler(r.data) }, 50, {
+        error: () => undefined,
+      });
+    expect(await set('interview')).toBe('changed');
+    await drain();
+    expect(await r.head(id)).toMatchObject({ state: 'interview_requested' });
+    expect(await set('reviewing')).toBe('changed');
+    await drain();
+    await drain();
+    expect(await r.head(id)).toMatchObject({ state: 'interview_requested' });
+    const rows = await r.q<{ topic: string; status: string }>(
+      `SELECT topic, status FROM outbox WHERE user_id = $1 AND (topic = 'employer_stage.changed'
+          OR (topic = 'notify.status_change' AND payload ->> 'toState' = 'interview_requested'))
+        ORDER BY created_at, id`,
+      [r.user],
+    );
+    expect(rows).toEqual([
+      { topic: 'employer_stage.changed', status: 'delivered' },
+      { topic: 'notify.status_change', status: 'pending' },
+      { topic: 'employer_stage.changed', status: 'delivered' },
+    ]);
   });
 });

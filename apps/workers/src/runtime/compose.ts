@@ -93,6 +93,7 @@ import type { WorkflowDefinition } from '../workflows/define.js';
 import { runFilesSweep } from '../files/sweep.js';
 import { runGuestSweep } from '../privacy/guest-sweep.js';
 import {
+  employerStageHandler,
   inAppDeliveryHandler,
   runSharedCopySweep,
   type InAppDeliveryInput,
@@ -307,6 +308,7 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
       : {}),
     'send_approval.withdrawn': sendApprovalWithdrawnHandler(w.data),
     'send_route.closed': sendRouteClosedHandler(w.data),
+    'employer_stage.changed': employerStageHandler(w.data),
     ...(wf.billingSync ? { 'billing.sync': billingSyncHandler(wf.billingSync) } : {}),
     ...(wf.dataExport && wf.exportDownloadCleanup
       ? privacyExportHandlers({
@@ -362,6 +364,7 @@ export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' 
     'billing.sync': 'alarm_only',
     'send_approval.withdrawn': 'alarm_only',
     'send_route.closed': 'alarm_only',
+    'employer_stage.changed': 'alarm_only',
   });
 
 /** The dead hooks for the topics whose policy is `raise_needs_you` and whose handler is wired. */

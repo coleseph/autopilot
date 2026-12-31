@@ -269,6 +269,11 @@ export const PREP_STAGES = [
 export const PrepStageSchema = z.enum(PREP_STAGES);
 export type PrepStage = z.infer<typeof PrepStageSchema>;
 
+/** The hiring stages an employer can give an application it received in the app (T-969 section 6). */
+export const EMPLOYER_STAGES = ['reviewing', 'interview', 'offer', 'rejected'] as const;
+export const EmployerStageSchema = z.enum(EMPLOYER_STAGES);
+export type EmployerStage = z.infer<typeof EmployerStageSchema>;
+
 export const OUTBOX_PAYLOADS = {
   'workflow.draft': z
     .object({ applicationId: UUID, userId: UUID, trace: TraceCarrierPayloadSchema.optional() })
@@ -504,6 +509,18 @@ export const OUTBOX_PAYLOADS = {
       userId: UUID,
       applicationId: UUID,
       count: z.int().min(1).max(10_000),
+      trace: TraceCarrierPayloadSchema.optional(),
+    })
+    .strict(),
+  /**
+   * T-969 part 3d: an employer gave an application it received in the app a hiring stage. Queued by
+   * `employer_set_stage` with the copy id and the stage only; the worker finds the application in the
+   * row owner's own receipts and moves it through `transition()`.
+   */
+  'employer_stage.changed': z
+    .object({
+      copyId: UUID,
+      stage: EmployerStageSchema,
       trace: TraceCarrierPayloadSchema.optional(),
     })
     .strict(),

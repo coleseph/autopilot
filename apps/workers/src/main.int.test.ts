@@ -83,7 +83,7 @@ describe.skipIf(DATABASE_URL === undefined)('bundled worker entry (T-701 AC 1)',
     GMAIL_PUSH_TOPIC: 'projects/autopilot-test/topics/gmail',
   };
   it.each([
-    ['general', 23, {}], // + notify.employer_unverified (T-969), + send_route.closed and notify.send_route_paused (T-959), + send_approval.withdrawn (T-955), + workflow.resume_import_purge (T-203), + workflow.draft (T-704), + application.approved and notify.ready_on_computer (T-732), + notify.new_sign_in and its summary (T-510), + notify.new_phone (T-901)
+    ['general', 24, {}], // + employer_stage.changed and notify.employer_unverified (T-969), + send_route.closed and notify.send_route_paused (T-959), + send_approval.withdrawn (T-955), + workflow.resume_import_purge (T-203), + workflow.draft (T-704), + application.approved and notify.ready_on_computer (T-732), + notify.new_sign_in and its summary (T-510), + notify.new_phone (T-901)
     ['privacy', 3, {}],
     ['gmail', 3, GMAIL], // gmail.sync, gmail.undo, gmail.disconnect (CO-18)
   ] as const)(

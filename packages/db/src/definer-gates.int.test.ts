@@ -60,6 +60,9 @@ export const DEFINER_GATES = [
   'app.org_unverified',
   // T-827: opens users' rows that name a job to app_jobs_in_use, which answers with job ids only.
   'app.job_archive',
+  // T-969 part 3d: opens the receipt of an organisation's own copy, and one outbox topic, to
+  // employer_set_stage.
+  'app.employer_stage',
 ] as const;
 
 /**
@@ -279,6 +282,7 @@ describe.skipIf(DATABASE_URL === undefined)('SECURITY DEFINER gate pins', () => 
       'employer_record_audit(text,text,text,text)',
       'employer_reopen_job(uuid,timestamp with time zone,text)',
       'employer_self_id_counts(uuid,text)',
+      'employer_set_stage(uuid,text,text)',
       'employer_sign_in(text,text,text,text)',
     ]);
     const missing = employer.flatMap((r) =>

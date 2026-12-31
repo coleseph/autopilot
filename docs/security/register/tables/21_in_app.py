@@ -6,7 +6,11 @@ table("shared_applications", "Applying", "system", "T-969", "until the candidate
     ("enc_payload", "S2", "EN", "SharedApplicationPayload under the copy's own data key"), ("payload_digest", "S1", "", "SHA-256 of the plain payload, for retries"),
     ("wrapped_key", "S2", "", "the copy's data key, wrapped by KMS; never in a response"), ("file_keys", "S1", "", "object keys of this copy"),
     ("created_at", "S1"), ("updated_at", "S1")],
-    rls=True, note="No role holds a grant; it holds no user id and no application id. Written by app_deliver_in_app and app_withdraw_shared; read by the employer only through employer_list_applications and employer_read_application, which audit.")
+    rls=True, note="No role holds a grant; it holds no user id and no application id. Written by app_deliver_in_app, app_withdraw_shared and app_shred_shared_copies; read by the employer only through employer_list_applications and employer_read_application, which audit.")
+table("employer_application_stages", "Applying", "system", "T-969", "kept with the copy's name, job and dates", [
+    ("copy_id", "S1"), ("org_id", "S1"), ("stage", "S1", "", "reviewing | interview | offer | rejected"),
+    ("changes", "S1", "", "how often it changed; at most 50"), ("changed_by", "S1", "", "an employer user"), ("created_at", "S1"), ("updated_at", "S1")],
+    rls=True, note="The employer's own. Written only by employer_set_stage; it names no candidate user and no application.")
 table("application_receipts", "Applying", "user", "T-969", KEEP, U(
     ("application_id", "S1"), ("copy_id", "S1"), ("org_name", "S1"), ("job_title", "S1"), ("sent_at", "S1"), ("withdrawn_at", "S1"),
     ("payload_digest", "S1"), ("shared_fields", "S1", "UF", "field labels and file names, never a value"),

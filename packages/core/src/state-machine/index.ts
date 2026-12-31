@@ -12,6 +12,8 @@ export {
   DRAFT_START,
   EMAIL_OUTCOME_ACTOR,
   EMAIL_OUTCOME_EVENTS,
+  EMPLOYER_STAGE_ACTOR,
+  EMPLOYER_STAGE_EVENTS,
   InvalidTransitionError,
   isSystemActor,
   startsDraft,

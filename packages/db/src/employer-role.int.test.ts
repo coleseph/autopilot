@@ -86,6 +86,8 @@ const TABLE_ALLOWLIST: Record<string, Record<string, readonly string[] | 'table'
     UPDATE: ['draft', 'updated_by'],
   },
   employer_form_versions: { SELECT: 'table' },
+  // T-969: written only by employer_set_stage.
+  employer_application_stages: { SELECT: 'table' },
   // T-966: the non-secret columns of its own organisation's claims; never token_hash.
   employer_domain_claims: {
     SELECT: [
@@ -131,6 +133,7 @@ const FUNCTION_ALLOWLIST = [
   'employer_record_audit(text,text,text,text)',
   'employer_reopen_job(uuid,timestamp with time zone,text)',
   'employer_self_id_counts(uuid,text)',
+  'employer_set_stage(uuid,text,text)',
   'employer_sign_in(text,text,text,text)',
 ];
 

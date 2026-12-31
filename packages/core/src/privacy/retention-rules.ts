@@ -839,6 +839,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     },
   },
   {
+    table: 'employer_application_stages',
+    register: "kept with the copy's name, job and dates",
+    rule: { kind: 'keep', reason: 'belongs to the organisation; it holds no user id' },
+  },
+  {
     table: 'shared_candidate_cards',
     register: 'until withdrawal or expiry (60 days), then deleted',
     rule: {

@@ -23,6 +23,7 @@ import { describe, expect, it } from 'vitest';
 import { TRANSITIONS } from './table.js';
 import {
   EMAIL_OUTCOME_ACTOR,
+  EMPLOYER_STAGE_ACTOR,
   InvalidTransitionError,
   transition,
   type TransitionInput,
@@ -36,6 +37,7 @@ const ACTORS: readonly Actor[] = [
   `user:${USER}`,
   'worker:drafts',
   EMAIL_OUTCOME_ACTOR,
+  EMPLOYER_STAGE_ACTOR,
   'agent:outreach',
   'system',
 ];

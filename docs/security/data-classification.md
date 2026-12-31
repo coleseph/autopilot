@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-154 tables, 1678 columns: 5 S3, 95 S2, 906 S1, 672 S0.
+155 tables, 1685 columns: 5 S3, 95 S2, 913 S1, 672 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -172,6 +172,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 | [`shared_applications`](#shared_applications) | Applying | system | yes | S2 | T-969 | until the candidate withdraws it and one year after it was received; then only the name, job and dates |
+| [`employer_application_stages`](#employer_application_stages) | Applying | system | yes | S1 | T-969 | kept with the copy's name, job and dates |
 | [`application_receipts`](#application_receipts) | Applying | user | yes | S1 | T-969 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`deploy_environment`](#deploy_environment) | Platform | system | yes | S0 | T-969 | kept |
 | [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
@@ -3060,7 +3061,7 @@ Counts only; holds no card and no user id.
 
 Owner **system** · RLS **yes** · item T-969 · retention: until the candidate withdraws it and one year after it was received; then only the name, job and dates
 
-No role holds a grant; it holds no user id and no application id. Written by app_deliver_in_app and app_withdraw_shared; read by the employer only through employer_list_applications and employer_read_application, which audit.
+No role holds a grant; it holds no user id and no application id. Written by app_deliver_in_app, app_withdraw_shared and app_shred_shared_copies; read by the employer only through employer_list_applications and employer_read_application, which audit.
 
 | Column | Class | Flags | Note |
 |---|---|---|---|
@@ -3077,6 +3078,22 @@ No role holds a grant; it holds no user id and no application id. Written by app
 | `payload_digest` | S1 |  | SHA-256 of the plain payload, for retries |
 | `wrapped_key` | S2 |  | the copy's data key, wrapped by KMS; never in a response |
 | `file_keys` | S1 |  | object keys of this copy |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### employer_application_stages
+
+Owner **system** · RLS **yes** · item T-969 · retention: kept with the copy's name, job and dates
+
+The employer's own. Written only by employer_set_stage; it names no candidate user and no application.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `copy_id` | S1 |  |  |
+| `org_id` | S1 |  |  |
+| `stage` | S1 |  | reviewing \| interview \| offer \| rejected |
+| `changes` | S1 |  | how often it changed; at most 50 |
+| `changed_by` | S1 |  | an employer user |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

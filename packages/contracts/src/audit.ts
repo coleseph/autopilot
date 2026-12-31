@@ -117,6 +117,9 @@ export const AUDIT_ACTIONS = [
   'application.skip',
   /** T-728 email outcomes (E5): an employer email moved the application. Target is the email event. */
   'application.email_outcome',
+  /** T-969: an employer's hiring stage moved the application, or could not. Target is the application. */
+  'application.employer_stage',
+  'employer_stage.ignored',
   /** T-924: the user's answer to the AI disclosure. Target is the disclosure version, the reason names the client. */
   'ai_consent.grant',
   'ai_consent.decline',
@@ -228,6 +231,8 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'application.approve': 'T-708',
   'application.skip': 'T-708',
   'application.email_outcome': 'T-728',
+  'application.employer_stage': 'T-969',
+  'employer_stage.ignored': 'T-969',
   'ai_consent.grant': 'T-924',
   'ai_consent.decline': 'T-924',
   'ai_consent.withdraw': 'T-924',

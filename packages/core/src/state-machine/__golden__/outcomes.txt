@@ -173,6 +173,9 @@ match from discovered by worker:drafts:
 match from discovered by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+match from discovered by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 match from discovered by agent:outreach:
     none -> matched reason=null []
     user_action -> matched reason=user_action []
@@ -267,6 +270,9 @@ skip from discovered by worker:drafts:
 skip from discovered by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+skip from discovered by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 skip from discovered by agent:outreach:
     none -> skipped reason=null []
     user_action -> skipped reason=user_action []
@@ -356,6 +362,9 @@ queue from discovered by worker:drafts:
 queue from discovered by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+queue from discovered by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 queue from discovered by agent:outreach:
     none -> queued reason=null [workflow.draft]
     user_action -> queued reason=user_action [workflow.draft]
@@ -441,6 +450,9 @@ start_draft from queued by worker:drafts:
     send_approval_withdrawn -> drafting reason=send_approval_withdrawn []
     send_route_closed -> drafting reason=send_route_closed []
 start_draft from queued by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+start_draft from queued by worker:employer_stage:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 start_draft from queued by agent:outreach:
@@ -530,6 +542,9 @@ draft_ready from drafting by worker:drafts:
 draft_ready from drafting by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+draft_ready from drafting by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 draft_ready from drafting by agent:outreach:
     none -> drafted reason=null []
     user_action -> drafted reason=user_action []
@@ -617,6 +632,9 @@ route_to_lane from drafted by worker:drafts:
 route_to_lane from drafted by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+route_to_lane from drafted by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 route_to_lane from drafted by agent:outreach:
     none -> awaiting_review reason=null []
     user_action -> awaiting_review reason=user_action []
@@ -666,6 +684,8 @@ approve from awaiting_review by worker:drafts:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x actor_not_allowed
 approve from awaiting_review by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x actor_not_allowed
+approve from awaiting_review by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x actor_not_allowed
 approve from awaiting_review by agent:outreach:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x actor_not_allowed
 approve from awaiting_review by system:
@@ -681,6 +701,10 @@ revise from approved by worker:drafts:
     draft_edited -> awaiting_review reason=draft_edited []
     answers_changed -> awaiting_review reason=answers_changed []
 revise from approved by worker:email_outcome:
+    none x reason_required
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x reason_not_allowed
+    draft_edited answers_changed x actor_not_allowed
+revise from approved by worker:employer_stage:
     none x reason_required
     user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x reason_not_allowed
     draft_edited answers_changed x actor_not_allowed
@@ -731,6 +755,9 @@ start_submit from approved by worker:drafts:
     send_approval_withdrawn -> submitting reason=send_approval_withdrawn []
     send_route_closed -> submitting reason=send_route_closed []
 start_submit from approved by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+start_submit from approved by worker:employer_stage:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 start_submit from approved by agent:outreach:
@@ -820,6 +847,9 @@ submit_succeeded from submitting by worker:drafts:
 submit_succeeded from submitting by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+submit_succeeded from submitting by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 submit_succeeded from submitting by agent:outreach:
     none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
@@ -905,6 +935,9 @@ submit_failed_retryable from submitting by worker:drafts:
     send_approval_withdrawn -> failed_retryable reason=send_approval_withdrawn []
     send_route_closed -> failed_retryable reason=send_route_closed []
 submit_failed_retryable from submitting by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+submit_failed_retryable from submitting by worker:employer_stage:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 submit_failed_retryable from submitting by agent:outreach:
@@ -994,6 +1027,9 @@ submit_failed_final from submitting by worker:drafts:
 submit_failed_final from submitting by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+submit_failed_final from submitting by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 submit_failed_final from submitting by agent:outreach:
     none -> failed_final reason=null []
     user_action -> failed_final reason=user_action []
@@ -1079,6 +1115,9 @@ retry_submit from failed_retryable by worker:drafts:
     send_approval_withdrawn -> submitting reason=send_approval_withdrawn []
     send_route_closed -> submitting reason=send_route_closed []
 retry_submit from failed_retryable by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+retry_submit from failed_retryable by worker:employer_stage:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 retry_submit from failed_retryable by agent:outreach:
@@ -1168,6 +1207,9 @@ give_up from failed_retryable by worker:drafts:
 give_up from failed_retryable by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+give_up from failed_retryable by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 give_up from failed_retryable by agent:outreach:
     none -> failed_final reason=null []
     user_action -> failed_final reason=user_action []
@@ -1255,6 +1297,9 @@ mark_submitted_manually from awaiting_review by worker:drafts:
 mark_submitted_manually from awaiting_review by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+mark_submitted_manually from awaiting_review by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 mark_submitted_manually from awaiting_review by agent:outreach:
     none -> submitted reason=null [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
     user_action -> submitted reason=user_action [workflow.ghost_timer(days=30) notify.status_change(toState=submitted)]
@@ -1322,6 +1367,8 @@ undo_observed_submit from submitted by worker:drafts:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x undo_not_allowed
 undo_observed_submit from submitted by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x undo_not_allowed
+undo_observed_submit from submitted by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x undo_not_allowed
 undo_observed_submit from submitted by agent:outreach:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x undo_not_allowed
 undo_observed_submit from submitted by system:
@@ -1350,6 +1397,8 @@ undo_email_outcome from acknowledged by user:
 undo_email_outcome from acknowledged by worker:drafts:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x revert_not_allowed
 undo_email_outcome from acknowledged by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x revert_not_allowed
+undo_email_outcome from acknowledged by worker:employer_stage:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x revert_not_allowed
 undo_email_outcome from acknowledged by agent:outreach:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x revert_not_allowed
@@ -1400,6 +1449,10 @@ raise_needs_you from discovered by worker:drafts:
     answers_needed -> needs_you reason=answers_needed [notify.needs_you(reason=answers_needed)]
     send_route_closed -> needs_you reason=send_route_closed [notify.needs_you(reason=send_route_closed)]
 raise_needs_you from discovered by worker:email_outcome:
+    none x reason_required
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn answers_needed send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit x reason_not_allowed
+raise_needs_you from discovered by worker:employer_stage:
     none x reason_required
     user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn answers_needed send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit x reason_not_allowed
@@ -1493,6 +1546,10 @@ demote_lane from auto_ready by worker:email_outcome:
     none x reason_required
     user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+demote_lane from auto_ready by worker:employer_stage:
+    none x reason_required
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 demote_lane from auto_ready by agent:outreach:
     none x reason_required
     user_action -> awaiting_review reason=user_action []
@@ -1578,6 +1635,10 @@ submit_interrupted from submitting by worker:drafts:
     send_approval_withdrawn -> needs_you reason=send_approval_withdrawn [notify.needs_you(reason=send_approval_withdrawn)]
     send_route_closed -> needs_you reason=send_route_closed [notify.needs_you(reason=send_route_closed)]
 submit_interrupted from submitting by worker:email_outcome:
+    none x reason_required
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+submit_interrupted from submitting by worker:employer_stage:
     none x reason_required
     user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
@@ -1668,6 +1729,9 @@ resolve_needs_you from needs_you by worker:drafts:
 resolve_needs_you from needs_you by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+resolve_needs_you from needs_you by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 resolve_needs_you from needs_you by agent:outreach:
     none -> drafting reason=null [workflow.draft]
     user_action -> drafting reason=user_action [workflow.draft]
@@ -1722,6 +1786,10 @@ defer_send from drafted by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn answers_needed send_route_closed x reason_required
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag x reason_not_allowed
     daily_limit x actor_not_allowed
+defer_send from drafted by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn answers_needed send_route_closed x reason_required
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag x reason_not_allowed
+    daily_limit x actor_not_allowed
 defer_send from drafted by agent:outreach:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn answers_needed send_route_closed x reason_required
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag x reason_not_allowed
@@ -1736,6 +1804,8 @@ undo_system_skip from skipped by user:
 undo_system_skip from skipped by worker:drafts:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x undo_not_allowed
 undo_system_skip from skipped by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x undo_not_allowed
+undo_system_skip from skipped by worker:employer_stage:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x undo_not_allowed
 undo_system_skip from skipped by agent:outreach:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x undo_not_allowed
@@ -1784,6 +1854,9 @@ withdraw from discovered by worker:drafts:
     send_approval_withdrawn -> withdrawn reason=send_approval_withdrawn []
     send_route_closed -> withdrawn reason=send_route_closed []
 withdraw from discovered by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+withdraw from discovered by worker:employer_stage:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 withdraw from discovered by agent:outreach:
@@ -1874,6 +1947,9 @@ acknowledge from submitted by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x reason_required
     email_signal -> acknowledged reason=email_signal [notify.status_change(emailEventId=0190a0b0-0000-7000-8000-000000000003,toState=acknowledged)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+acknowledge from submitted by worker:employer_stage:
+    none -> acknowledged reason=null []
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x reason_not_allowed
 acknowledge from submitted by agent:outreach:
     none -> acknowledged reason=null []
     user_action -> acknowledged reason=user_action []
@@ -1961,6 +2037,9 @@ assessment_received from submitted by worker:drafts:
 assessment_received from submitted by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x reason_required
     email_signal -> assessment reason=email_signal [notify.status_change(emailEventId=0190a0b0-0000-7000-8000-000000000003,toState=assessment)]
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+assessment_received from submitted by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 assessment_received from submitted by agent:outreach:
     none -> assessment reason=null []
@@ -2050,6 +2129,9 @@ interview_requested from submitted by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x reason_required
     email_signal -> interview_requested reason=email_signal [notify.status_change(emailEventId=0190a0b0-0000-7000-8000-000000000003,toState=interview_requested)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+interview_requested from submitted by worker:employer_stage:
+    none -> interview_requested reason=null [notify.status_change(toState=interview_requested)]
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x reason_not_allowed
 interview_requested from submitted by agent:outreach:
     none -> interview_requested reason=null [notify.status_change(toState=interview_requested)]
     user_action -> interview_requested reason=user_action [notify.status_change(toState=interview_requested)]
@@ -2135,6 +2217,9 @@ interview_scheduled from interview_requested by worker:drafts:
     send_approval_withdrawn -> interviewing reason=send_approval_withdrawn []
     send_route_closed -> interviewing reason=send_route_closed []
 interview_scheduled from interview_requested by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+interview_scheduled from interview_requested by worker:employer_stage:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 interview_scheduled from interview_requested by agent:outreach:
@@ -2225,6 +2310,9 @@ rejected from submitted by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x reason_required
     email_signal -> rejected reason=email_signal [notify.status_change(emailEventId=0190a0b0-0000-7000-8000-000000000003,toState=rejected)]
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+rejected from submitted by worker:employer_stage:
+    none -> rejected reason=null [notify.status_change(toState=rejected)]
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x reason_not_allowed
 rejected from submitted by agent:outreach:
     none -> rejected reason=null [notify.status_change(toState=rejected)]
     user_action -> rejected reason=user_action [notify.status_change(toState=rejected)]
@@ -2312,6 +2400,9 @@ offer_received from submitted by worker:drafts:
 offer_received from submitted by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+offer_received from submitted by worker:employer_stage:
+    none -> offer reason=null [notify.status_change(toState=offer)]
+    user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed send_route_closed x reason_not_allowed
 offer_received from submitted by agent:outreach:
     none -> offer reason=null [notify.status_change(toState=offer)]
     user_action -> offer reason=user_action [notify.status_change(toState=offer)]
@@ -2397,6 +2488,9 @@ ghost_timeout from submitted by worker:drafts:
     send_approval_withdrawn -> ghosted reason=send_approval_withdrawn []
     send_route_closed -> ghosted reason=send_route_closed []
 ghost_timeout from submitted by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
+ghost_timeout from submitted by worker:employer_stage:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn send_route_closed x actor_not_allowed
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag daily_limit answers_needed x reason_not_allowed
 ghost_timeout from submitted by agent:outreach:
@@ -2506,6 +2600,9 @@ skip from drafted by worker:drafts:
 skip from drafted by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn daily_limit answers_needed send_route_closed x reason_required
     job_closed weak_match company_excluded duplicate_applied scam_flag x actor_not_allowed
+skip from drafted by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn daily_limit answers_needed send_route_closed x reason_required
+    job_closed weak_match company_excluded duplicate_applied scam_flag x actor_not_allowed
 skip from drafted by agent:outreach:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn daily_limit answers_needed send_route_closed x reason_required
     job_closed weak_match company_excluded duplicate_applied scam_flag x actor_not_allowed
@@ -2527,6 +2624,9 @@ skip from auto_ready by worker:drafts:
     duplicate_applied -> skipped reason=duplicate_applied []
     scam_flag -> skipped reason=scam_flag []
 skip from auto_ready by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn daily_limit answers_needed send_route_closed x reason_required
+    job_closed weak_match company_excluded duplicate_applied scam_flag x actor_not_allowed
+skip from auto_ready by worker:employer_stage:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout extension_observed outcome_unknown submit_interrupted skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed draft_failed send_approval_withdrawn daily_limit answers_needed send_route_closed x reason_required
     job_closed weak_match company_excluded duplicate_applied scam_flag x actor_not_allowed
 skip from auto_ready by agent:outreach:
@@ -2551,6 +2651,10 @@ defer_send from drafted by worker:email_outcome:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn answers_needed send_route_closed x reason_required
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag x reason_not_allowed
     daily_limit x actor_not_allowed
+defer_send from drafted by worker:employer_stage:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn answers_needed send_route_closed x reason_required
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag x reason_not_allowed
+    daily_limit x actor_not_allowed
 defer_send from drafted by agent:outreach:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn answers_needed send_route_closed x reason_required
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag x reason_not_allowed
@@ -2568,6 +2672,10 @@ defer_send from auto_ready by worker:drafts:
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag x reason_not_allowed
     daily_limit -> auto_ready reason=daily_limit []
 defer_send from auto_ready by worker:email_outcome:
+    none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn answers_needed send_route_closed x reason_required
+    skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag x reason_not_allowed
+    daily_limit x actor_not_allowed
+defer_send from auto_ready by worker:employer_stage:
     none user_action lane_policy captcha_or_login_wall unmapped_required_field missing_answer knockout_question ats_error network_error retries_exhausted email_signal no_response_timeout job_closed extension_observed outcome_unknown submit_interrupted draft_failed send_approval_withdrawn answers_needed send_route_closed x reason_required
     skip_not_a_fit skip_location skip_compensation skip_company skip_already_applied skip_other draft_edited answers_changed weak_match company_excluded duplicate_applied scam_flag x reason_not_allowed
     daily_limit x actor_not_allowed

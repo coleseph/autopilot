@@ -12,6 +12,7 @@ import {
   type Actor,
   type ApplicationEvent,
   type ApplicationState,
+  type EmployerStage,
   type Lane,
   type OutboxPayload,
   type OutboxTopic,
@@ -64,6 +65,21 @@ export const EMAIL_OUTCOME_EVENTS: ReadonlySet<ApplicationEvent> = new Set<Appli
   'interview_requested',
   'rejected',
 ]);
+
+/**
+ * T-969 condition 3: the only actor that moves an application on an employer's hiring stage, and the
+ * one event each stage fires. It gives no reason, and the edges of the table keep it from moving an
+ * application backwards or out of `withdrawn`.
+ */
+export const EMPLOYER_STAGE_ACTOR = 'worker:employer_stage';
+export const EMPLOYER_STAGE_EVENTS: Readonly<Record<EmployerStage, ApplicationEvent>> =
+  Object.freeze({
+    reviewing: 'acknowledge',
+    interview: 'interview_requested',
+    offer: 'offer_received',
+    rejected: 'rejected',
+  });
+const STAGE_EVENTS: ReadonlySet<ApplicationEvent> = new Set(Object.values(EMPLOYER_STAGE_EVENTS));
 
 export type Effect = {
   [T in OutboxTopic]: { readonly topic: T; readonly payload: Omit<OutboxPayload<T>, 'trace'> };
@@ -333,6 +349,18 @@ function checkDeferAndUndo(
     throw new InvalidTransitionError('reason_not_allowed', from, input.event);
 }
 
+/** T-969: the stage actor fires only the event of a stage, and gives no reason. */
+function checkStageActor(
+  from: ApplicationState,
+  input: TransitionInput,
+  reason: TransitionReason | null,
+): void {
+  if (input.actor !== EMPLOYER_STAGE_ACTOR) return;
+  if (!STAGE_EVENTS.has(input.event))
+    throw new InvalidTransitionError('actor_not_allowed', from, input.event);
+  if (reason !== null) throw new InvalidTransitionError('reason_not_allowed', from, input.event);
+}
+
 /** Validate one state change and list its side effects. Throws InvalidTransitionError. */
 export function transition(app: ApplicationRef, input: TransitionInput): TransitionResult {
   const to = resolveTarget(app, input);
@@ -347,6 +375,7 @@ export function transition(app: ApplicationRef, input: TransitionInput): Transit
   }
   checkReviewEvent(app.state, input, reason);
   checkDeferAndUndo(app.state, input, reason);
+  checkStageActor(app.state, input, reason);
   // T-728 email outcomes: the email actor fires only its four events, always as `email_signal`.
   if (input.actor === EMAIL_OUTCOME_ACTOR) {
     if (!EMAIL_OUTCOME_EVENTS.has(input.event))
