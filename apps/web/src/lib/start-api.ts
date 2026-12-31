@@ -6,14 +6,7 @@
  */
 import type { StartAnswer } from '@autopilot/contracts';
 import { changeFacts, clearStart, loadStart, sendMessage } from '@autopilot/app-client/start';
-import {
-  fail,
-  ok,
-  reasonOf,
-  type Call,
-  type FailureReason,
-  type Outcome,
-} from '@autopilot/app-client';
+import { fail, ok, reasonOf, type Call, type Outcome } from '@autopilot/app-client';
 import type { StartFactsInput, StartMessageInput } from '@autopilot/contracts';
 import { cookieValue } from './web-transport.js';
 
@@ -70,8 +63,6 @@ export const putFacts = (deps: StartDeps, body: StartFactsInput) =>
 export const postMessage = (deps: StartDeps, body: StartMessageInput) =>
   guestCall(deps, (c) => sendMessage(c, body));
 export const deleteStart = (deps: StartDeps) => guestCall(deps, (c) => clearStart(c));
-
-export type { FailureReason };
 
 /** One `Set-Cookie` line as the `cookies().set` arguments of Next. Only what the API sets is read. */
 export interface ParsedCookie {

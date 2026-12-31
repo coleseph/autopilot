@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { serverDeps } from '../../../lib/server-api.js';
 import {
   deleteStart,
+  START_COOKIE,
   parseSetCookie,
   postMessage,
   putFacts,
@@ -16,7 +17,7 @@ async function relay(lines: readonly string[]): Promise<void> {
   const jar = await cookies();
   for (const line of lines) {
     const c = parseSetCookie(line);
-    if (c === null || c.name !== '__Host-ap_start') continue;
+    if (c === null || c.name !== START_COOKIE) continue;
     const gone = c.value === '' || c.maxAge === 0;
     jar.set(c.name, c.value, {
       httpOnly: true,

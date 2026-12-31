@@ -5,7 +5,7 @@ import { useActionState } from 'react';
 import type { ChatState } from '../lib/start-chat.js';
 
 /** Words the page shows that are not sentences of the chat. Passed in, so this file imports no client library. */
-export interface StartCopyProps {
+interface StartCopyProps {
   readonly heading: string;
   readonly hint: string;
   readonly examples: readonly string[];
