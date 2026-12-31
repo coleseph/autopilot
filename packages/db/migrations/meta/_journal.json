@@ -1006,8 +1006,15 @@
     {
       "idx": 143,
       "version": "7",
-      "when": 1798728414106,
-      "tag": "0147_t847_organizer",
+      "when": 1798731805944,
+      "tag": "0147_t894_verifier_confirmed",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1798738612248,
+      "tag": "0148_t847_organizer",
       "breakpoints": true
     }
   ]

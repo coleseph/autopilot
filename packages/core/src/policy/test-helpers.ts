@@ -31,6 +31,7 @@ export const SENDABLE: LanePolicyInputV2 = {
   duplicateApplied: false,
   scam: false,
   companyExcluded: false,
+  companyConfirmed: true,
   fit: { score: 82, minimum: 70 },
 };
 
