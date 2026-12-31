@@ -3,6 +3,7 @@ export * from './format.js';
 export * from './guest-key.js';
 export * from './ids.js';
 export * from './import-key.js';
+export * from './note-key.js';
 export * from './keyring.js';
 export * from './kms.js';
 export * from './objects.js';

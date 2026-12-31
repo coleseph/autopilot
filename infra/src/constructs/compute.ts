@@ -171,6 +171,18 @@ const importKeyContext = {
 };
 
 /**
+ * Experience note keys (T-741 D4, ADR-0026 amendment): the same CMK, a purpose of their own, and
+ * exactly three context keys, so a statement for notes can never mint or open an import key.
+ */
+const noteKeyContext = {
+  StringEquals: { 'kms:EncryptionContext:purpose': 'experience_note' },
+  Null: { 'kms:EncryptionContext:user_id': 'false', 'kms:EncryptionContext:note_id': 'false' },
+  'ForAllValues:StringEquals': {
+    'kms:EncryptionContextKeys': ['purpose', 'user_id', 'note_id'],
+  },
+};
+
+/**
  * The context every push-secret call must carry (T-717 §13): the fixed purpose, plus the user and
  * subscription ids, so a ciphertext cannot be replayed onto another subscription.
  */
@@ -430,6 +442,17 @@ export class Compute extends Construct {
       }),
     );
 
+    // Experience notes (T-741 D4): the API receives the words, so it makes the note's key and opens
+    // it to show the draft back. Only purpose experience_note; it still cannot make an import key.
+    api.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'NoteKeyMintAndOpen',
+        actions: ['kms:GenerateDataKey', 'kms:Decrypt'],
+        resources: [keys.importKey.keyArn],
+        conditions: noteKeyContext,
+      }),
+    );
+
     // Push subscription secrets (T-717): the API seals at subscribe and can never open one.
     api.addToPolicy(
       new iam.PolicyStatement({
@@ -521,6 +544,16 @@ export class Compute extends Construct {
         actions: ['kms:GenerateDataKey', 'kms:Decrypt'],
         resources: [keys.importKey.keyArn],
         conditions: importKeyContext,
+      }),
+    );
+
+    // Experience notes (T-741 D4): the worker only opens a note's key, to write what it read.
+    workers.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'NoteKeyOpen',
+        actions: ['kms:Decrypt'],
+        resources: [keys.importKey.keyArn],
+        conditions: noteKeyContext,
       }),
     );
 
