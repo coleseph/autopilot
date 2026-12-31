@@ -104,7 +104,9 @@ describe('T-998: current employer on the phone', () => {
     await show(r.wrap(<EmployerScreen />));
     expect(await screen.findByText('We will hold jobs at Acme too.')).toBeTruthy();
   });
+});
 
+describe('T-998: current employer answers on the phone', () => {
   it('saying there is no employer now is an answer', async () => {
     const r = rig({ answered: false, none: false, employers: [] });
     await show(r.wrap(<EmployerScreen />));
