@@ -20,7 +20,8 @@
       "inbox",
       "intents",
       "kv",
-      "observability"
+      "observability",
+      "sources"
     ]
   },
   "apps/employer": {
