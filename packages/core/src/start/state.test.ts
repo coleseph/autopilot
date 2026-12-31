@@ -78,7 +78,7 @@ describe('T-864 widenings: the title limit', () => {
 describe('T-864 widenings', () => {
   const base = setFact(setFact(EMPTY_START_STATE, 'titles', { ...said, value: [A] }), 'where', {
     ...said,
-    value: { modes: ['remote'], places: [{ placeId: P, radiusKm: 50 }] },
+    value: { modes: ['remote'], places: [{ placeId: P, radiusKm: 50 }], states: [] },
   });
   const withPay = setFact(base, 'lowestPay', {
     ...said,
@@ -91,14 +91,34 @@ describe('T-864 widenings', () => {
       'add_onsite',
       'wider_radius',
     ]);
-    const noPlace = setFact(base, 'where', { ...said, value: { modes: ['remote'], places: [] } });
+    const noPlace = setFact(base, 'where', {
+      ...said,
+      value: { modes: ['remote'], places: [], states: [] },
+    });
     expect(possibleWidenings(noPlace.facts)).toEqual([]);
     const anywhere = setFact(base, 'where', {
       ...said,
-      value: { modes: ['remote', 'hybrid', 'onsite'], places: [{ placeId: P, radiusKm: 160 }] },
+      value: {
+        modes: ['remote', 'hybrid', 'onsite'],
+        places: [{ placeId: P, radiusKm: 160 }],
+        states: [],
+      },
     });
     expect(possibleWidenings(anywhere.facts)).toEqual([]);
     expect(possibleWidenings(EMPTY_START_STATE.facts)).toEqual([]);
+  });
+
+  it('a state alone is a place: hybrid and on-site are offered, a wider radius is not (T-866 section 3)', () => {
+    const texas = setFact(base, 'where', {
+      ...said,
+      value: { modes: ['remote'], places: [], states: ['US-TX'] },
+    });
+    expect(possibleWidenings(texas.facts).map((w) => w.kind)).toEqual(['add_hybrid', 'add_onsite']);
+    const both = setFact(base, 'where', {
+      ...said,
+      value: { modes: ['remote', 'hybrid', 'onsite'], places: [], states: ['US-TX'] },
+    });
+    expect(possibleWidenings(both.facts)).toEqual([]);
   });
 
   it('lowers pay by 10% rounded down, hourly to the dollar; offers similar titles not already held', () => {
@@ -124,7 +144,7 @@ describe('T-864 widenings', () => {
     expect(r.facts.where).toEqual({
       origin: 'tapped',
       confirmed: true,
-      value: { modes: ['remote', 'hybrid'], places: [{ placeId: P, radiusKm: 50 }] },
+      value: { modes: ['remote', 'hybrid'], places: [{ placeId: P, radiusKm: 50 }], states: [] },
     });
     expect(
       applyWidening(base, { kind: 'wider_radius', radiusKm: 100 }).facts.where?.value.places,
