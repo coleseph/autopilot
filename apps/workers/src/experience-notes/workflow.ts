@@ -56,11 +56,8 @@ export type NoteReadInput = z.infer<typeof NoteReadInput>;
 export type NoteReadOutcome =
   { status: 'question' | 'ready' } | { status: 'failed'; error: NoteError } | { status: 'gone' };
 
-class ReadFailure extends Error {
-  constructor(readonly code: NoteError | 'consent') {
-    super(code);
-  }
-}
+/** What a read step returns. A planned refusal is a value, never a throw, so it is not retried. */
+type ReadStepResult = NoteReadOutcome | { status: 'refused'; code: NoteError | 'consent' };
 
 /** What the page shows and the confirm step reads: only values that passed `validateNote`. */
 interface StoredReading {
@@ -111,7 +108,7 @@ function decryptWords(key: NoteKey, input: NoteReadInput, enc: Uint8Array): stri
 }
 
 /** Returns a code only. The model's proposal and the words never leave this function. */
-async function readOnce(deps: NoteReadDeps, input: NoteReadInput): Promise<NoteReadOutcome> {
+async function readOnce(deps: NoteReadDeps, input: NoteReadInput): Promise<ReadStepResult> {
   const loaded = await deps.data.withSystemTx(
     {
       scope: 'workflow_step',
@@ -128,16 +125,20 @@ async function readOnce(deps: NoteReadDeps, input: NoteReadInput): Promise<NoteR
     input,
     loaded.encText,
   );
-  const out = await deps.gateway
-    .run(readExperienceNote, { userId: input.userId }, { words })
-    .catch((err: unknown) => {
-      if (isLlmError(err) && err.code === 'consent_required') throw new ReadFailure('consent');
-      throw new ReadFailure(
-        isLlmError(err) && err.code === 'over_budget' ? 'over_budget' : 'read_failed',
-      );
-    });
+  let out;
+  try {
+    out = await deps.gateway.run(readExperienceNote, { userId: input.userId }, { words });
+  } catch (err) {
+    if (isLlmError(err) && err.code === 'consent_required')
+      return { status: 'refused', code: 'consent' };
+    if (isLlmError(err) && err.code === 'over_budget')
+      return { status: 'refused', code: 'over_budget' };
+    // Unexpected: throw so the step retries; when the tries are used up the workflow fails the note.
+    throw new Error('read_failed', { cause: err });
+  }
   const valid = validateNote(out.output, words);
-  if (valid.facts.length === 0 && input.round === 2) throw new ReadFailure('nothing_found');
+  if (valid.facts.length === 0 && input.round === 2)
+    return { status: 'refused', code: 'nothing_found' };
   const ask = nextQuestion(valid, input.round);
   // The reading is written under the same key the words are under: open it again for the write.
   const key = await deps.noteKeys.open(loaded.userId, loaded.id, loaded.wrappedKey);
@@ -174,20 +175,22 @@ export function registerExperienceNoteRead(deps: NoteReadDeps, variant?: string)
     variant === undefined ? 'experience.note_read' : `experience.note_read.${variant}`,
     NoteReadInput,
     async (input): Promise<NoteReadOutcome> => {
+      let result: ReadStepResult;
       try {
-        return await step('read', () => readOnce(deps, input), { retry: { maxAttempts: 2 } });
-      } catch (err) {
-        if (err instanceof ReadFailure && err.code === 'consent') {
-          // The consent went away between the press and the read: nothing stays (D2).
-          await withdraw(input);
-          return { status: 'gone' };
-        }
+        result = await step('read', () => readOnce(deps, input), { retry: { maxAttempts: 2 } });
+      } catch {
         // Retries are used up on an unexpected error: the note must not stay in `reading`.
-        const code: NoteError =
-          err instanceof ReadFailure && err.code !== 'consent' ? err.code : 'read_failed';
-        await fail(input, code);
-        return { status: 'failed', error: code };
+        await fail(input, 'read_failed');
+        return { status: 'failed', error: 'read_failed' };
       }
+      if (result.status !== 'refused') return result;
+      if (result.code === 'consent') {
+        // The consent went away between the press and the read: nothing stays (D2).
+        await withdraw(input);
+        return { status: 'gone' };
+      }
+      await fail(input, result.code);
+      return { status: 'failed', error: result.code };
     },
   );
 }
