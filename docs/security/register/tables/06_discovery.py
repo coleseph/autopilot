@@ -9,6 +9,7 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("listing_held_at", "S0", "", "set when a listing would have closed over half the board's jobs"),
     ("listed_at", "S0", "", "the last complete listing; the last-seen time of every open job on it (T-826)"),
     ("refresh_interval_s", "S0", "", "adaptive cadence, 1 h to 24 h (T-714)"), ("due_at", "S0"),
+    ("claim_previous_interval_s", "S0", "", "the cadence before the first live employer claim on the board; restored when the last claim ends (T-967)"),
     ("listing_hash", "S0", "", "hash of the last listing (T-714)"), ("last_changed_at", "S0"),
     ("last_modified", "S0", "", "HTTP Last-Modified for If-Modified-Since"),
     ("detail_refreshed_at", "S0"), ("detail_sweep_seq", "S0"),
@@ -21,7 +22,10 @@ table("company_boards", "Discovery", "global", "T-304", "kept; retired flag", G(
     ("pause_count", "S0", "", "consecutive pauses; doubles the next pause, zero after a clean review"),
     ("confirmed_via", "S0", "", "import, domain_link or staff; null means not confirmed (T-894)"),
     ("confirm_checked_at", "S0", "", "the weekly domain check"),
-    ("confirm_blocked_at", "S0", "", "set by a staff withdrawal; import and domain_link may not confirm while set")))
+    ("confirm_blocked_at", "S0", "", "set by a staff withdrawal; import and domain_link may not confirm while set"),
+    ("gone_count", "S0", "", "reads in a row that found the board gone (404 or 410); a clean read clears it (T-829)"),
+    ("gone_first_at", "S0", "", "when the first of those reads happened"),
+    ("retired_reason", "S0", "", "gone or errors; null for a board retired before T-829")))
 table("crawl_host_holds", "Discovery", "global", "T-950", "overwritten; an expired row is ignored", [
     ("host_key", "S0", "", "the host claims must skip"), ("until", "S0"),
     ("reason", "S0", "", "budget_paused, hourly_cap, robots_disallowed or bot_check"),
@@ -43,6 +47,7 @@ table("jobs", "Discovery", "global", "T-306", "closed jobs kept 2 years for anal
     ("pay_max", "S0", "", "replaces comp_max"),
     ("comp_currency", "S0"), ("description_text", "S0", "U", "prompt-injection carrier"),
     ("posted_at", "S0"), ("first_seen_at", "S0"), ("last_seen_at", "S0"), ("closed_at", "S0"),
+    ("closed_reason", "S0", "", "board_gone when the board was retired; null when its listing closed it (T-829)"),
     ("missing_count", "S0", "", "consecutive complete listings without the job"), ("first_missing_at", "S0"),
     ("content_hash", "S0"), ("version", "S0"), ("terms_flags", "S0"), ("ghost_score", "S0"),
     ("dedupe_fingerprint", "S0"), ("form_schema_id", "S0"),
@@ -81,7 +86,9 @@ table("job_knockouts", "Discovery", "global", "T-306", "with the job", G(
     ("text", "S0", "U"), ("confidence", "S0"), ("quote_start", "S0"), ("quote_end", "S0"),
     ("detail", "S0", "U"), ("content_hash", "S0")))
 table("job_embeddings", "Discovery", "global", "T-308", "with the job", G(
-    ("job_id", "S0"), ("model", "S0"), ("vector", "S0"), ("content_hash", "S0")))
+    ("job_id", "S0"), ("model", "S0"), ("vector", "S0"),
+    ("half", "S0", "", "the vector at half precision, filled by the database (T-886)"),
+    ("content_hash", "S0")))
 table("saved_links", "Discovery", "user", "T-408", KEEP, U(
     ("url", "S1", "UF", "saved from any site; resolved without fetching LinkedIn (D-11)"),
     ("title", "S1", "UF"), ("resolved_job_id", "S0"), ("resolution_status", "S1")))

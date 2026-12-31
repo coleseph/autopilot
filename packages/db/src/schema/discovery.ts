@@ -16,6 +16,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  halfvec,
   vector,
 } from 'drizzle-orm/pg-core';
 import { EMBEDDING_DIMENSIONS, TZ, pk, timestamps } from './columns.js';
@@ -88,6 +89,8 @@ export const companyBoards = pgTable(
     // T-714 §3, §4: adaptive cadence, conditional requests, detail sweep.
     refreshIntervalS: integer('refresh_interval_s').default(3600).notNull(), // S0
     dueAt: timestamp('due_at', TZ), // S0
+    /** T-967 D8: the cadence before the first live claim on the board; NULL while it is not pinned. */
+    claimPreviousIntervalS: integer('claim_previous_interval_s'), // S0
     listingHash: text('listing_hash'), // S0
     lastChangedAt: timestamp('last_changed_at', TZ), // S0
     lastModified: text('last_modified'), // S0
@@ -108,9 +111,17 @@ export const companyBoards = pgTable(
     confirmedVia: text('confirmed_via'), // S0
     confirmCheckedAt: timestamp('confirm_checked_at', TZ), // S0
     confirmBlockedAt: timestamp('confirm_blocked_at', TZ), // S0
+    // T-829: reads in a row that found the board gone (404, 410), and when the first did.
+    goneCount: integer('gone_count').default(0).notNull(), // S0
+    goneFirstAt: timestamp('gone_first_at', TZ), // S0
+    retiredReason: text('retired_reason'), // S0
     ...timestamps(),
   },
   (t) => [
+    check(
+      'company_boards_retired_reason_ck',
+      sql`${t.retiredReason} IS NULL OR ${t.retiredReason} IN ('gone', 'errors')`,
+    ),
     check(
       'company_boards_confirmed_via_ck',
       sql`${t.confirmedVia} IS NULL OR ${t.confirmedVia} IN ('import', 'domain_link', 'staff')`,
@@ -170,6 +181,7 @@ export const jobs = pgTable(
     firstSeenAt: timestamp('first_seen_at', TZ), // S0
     lastSeenAt: timestamp('last_seen_at', TZ), // S0
     closedAt: timestamp('closed_at', TZ), // S0
+    closedReason: text('closed_reason'), // S0
     missingCount: smallint('missing_count').default(0).notNull(), // S0
     firstMissingAt: timestamp('first_missing_at', TZ), // S0
     contentHash: text('content_hash'), // S0
@@ -392,6 +404,12 @@ export const jobEmbeddings = pgTable(
     jobId: uuid('job_id').references(() => jobs.id), // S0
     model: text('model').notNull(), // S0
     vector: vector('vector', { dimensions: EMBEDDING_DIMENSIONS }), // S0
+    // T-886: the same vector at half precision, kept in the row itself (STORAGE PLAIN, set in the
+    // migration). The exact search over one area's jobs reads it; the full vector lives out of line
+    // and costs several page reads a job. The database fills it, no writer sets it.
+    half: halfvec('half', { dimensions: EMBEDDING_DIMENSIONS }).generatedAlwaysAs(
+      sql`("vector")::halfvec(1024)`,
+    ), // S0
     contentHash: text('content_hash'), // S0
     ...timestamps(),
   },

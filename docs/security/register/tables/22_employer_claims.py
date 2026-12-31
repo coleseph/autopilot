@@ -5,7 +5,6 @@ table("employer_permissions", "Employer", "system", "T-967", "kept as proof afte
     ("granted_by", "S1"), ("text_version", "S0"),
     ("consent_text", "S0", "", "the exact public text shown at the tap"),
     ("shows_description", "S0", "", "whether the shown text included the full description"),
-    ("previous_interval_s", "S0", "", "the board cadence before the first claim, restored on withdrawal"),
     ("granted_at", "S1"), ("withdrawn_at", "S1"), ("withdrawn_by", "S1"),
     ("created_at", "S1"), ("updated_at", "S1")],
     rls=True, note="RLS: the current organisation reads; written only by the employer definers (T-967 D5).")

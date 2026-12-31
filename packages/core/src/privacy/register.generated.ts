@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = 'fc0755b4267a3d02098d0fae0afcac82082c6531f0406a483e7c370b56c5631e';
+export const REGISTER_HASH = '5c983eb3f4904e90acc97477aef726f7dcd7efa3d4fe7b98f97eadab8cf1a855';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -1911,6 +1911,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'claim_previous_interval_s',
+        cls: 'S0',
+        flags: '',
+      },
+      {
         name: 'listing_hash',
         cls: 'S0',
         flags: '',
@@ -1987,6 +1992,21 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'confirm_blocked_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'gone_count',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'gone_first_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'retired_reason',
         cls: 'S0',
         flags: '',
       },
@@ -2241,6 +2261,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'closed_at',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'closed_reason',
         cls: 'S0',
         flags: '',
       },
@@ -2795,6 +2820,11 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'vector',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'half',
         cls: 'S0',
         flags: '',
       },
@@ -5712,6 +5742,11 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
+        name: 'background_micros',
+        cls: 'S1',
+        flags: '',
+      },
+      {
         name: 'created_at',
         cls: 'S0',
         flags: '',
@@ -5770,6 +5805,16 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'batch',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'share',
+        cls: 'S0',
+        flags: '',
+      },
+      {
+        name: 'pot',
         cls: 'S0',
         flags: '',
       },
@@ -8846,6 +8891,58 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
+    name: 'employer_answers',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'answer',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'employer_name',
+        cls: 'S2',
+        flags: 'FN',
+      },
+      {
+        name: 'name_key',
+        cls: 'S2',
+        flags: 'N',
+      },
+      {
+        name: 'company_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
+        flags: '',
+      },
+    ],
+  },
+  {
     name: 'guest_starts',
     owner: 'system',
     retention: '24 hours after the last action',
@@ -9288,11 +9385,6 @@ export const REGISTER: readonly RegisterTable[] = [
       },
       {
         name: 'shows_description',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'previous_interval_s',
         cls: 'S0',
         flags: '',
       },

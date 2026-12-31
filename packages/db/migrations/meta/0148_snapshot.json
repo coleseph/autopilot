@@ -1,5 +1,5 @@
 {
-  "id": "a7ad217c-a76d-44e9-923b-8f519f5e3e3e",
+  "id": "0c5e160f-dcab-4062-8c30-ddaa17a5cb22",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4741,6 +4741,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "claim_previous_interval_s": {
+          "name": "claim_previous_interval_s",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "listing_hash": {
           "name": "listing_hash",
           "type": "text",
@@ -4837,6 +4843,25 @@
         "confirm_blocked_at": {
           "name": "confirm_blocked_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gone_count": {
+          "name": "gone_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "gone_first_at": {
+          "name": "gone_first_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "retired_reason": {
+          "name": "retired_reason",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -4971,6 +4996,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "company_boards_retired_reason_ck": {
+          "name": "company_boards_retired_reason_ck",
+          "value": "\"company_boards\".\"retired_reason\" IS NULL OR \"company_boards\".\"retired_reason\" IN ('gone', 'errors')"
+        },
         "company_boards_confirmed_via_ck": {
           "name": "company_boards_confirmed_via_ck",
           "value": "\"company_boards\".\"confirmed_via\" IS NULL OR \"company_boards\".\"confirmed_via\" IN ('import', 'domain_link', 'staff')"
@@ -5022,6 +5051,16 @@
           "type": "vector(1024)",
           "primaryKey": false,
           "notNull": false
+        },
+        "half": {
+          "name": "half",
+          "type": "halfvec(1024)",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "(\"vector\")::halfvec(1024)",
+            "type": "stored"
+          }
         },
         "content_hash": {
           "name": "content_hash",
@@ -5976,6 +6015,12 @@
         "closed_at": {
           "name": "closed_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_reason": {
+          "name": "closed_reason",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -15966,6 +16011,19 @@
           "notNull": true,
           "default": false
         },
+        "share": {
+          "name": "share",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'people'"
+        },
+        "pot": {
+          "name": "pot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -16064,6 +16122,14 @@
         "llm_reservations_state_ck": {
           "name": "llm_reservations_state_ck",
           "value": "\"llm_reservations\".\"state\" IN ('open', 'settled', 'released')"
+        },
+        "llm_reservations_share_ck": {
+          "name": "llm_reservations_share_ck",
+          "value": "\"llm_reservations\".\"share\" IN ('people', 'background')"
+        },
+        "llm_reservations_pot_ck": {
+          "name": "llm_reservations_pot_ck",
+          "value": "\"llm_reservations\".\"pot\" IS NULL OR \"llm_reservations\".\"pot\" IN ('people', 'background')"
         },
         "llm_reservations_micros_ck": {
           "name": "llm_reservations_micros_ck",
@@ -16187,6 +16253,13 @@
           "notNull": true,
           "default": 0
         },
+        "background_micros": {
+          "name": "background_micros",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -16289,6 +16362,10 @@
         "llm_spend_days_spent_ck": {
           "name": "llm_spend_days_spent_ck",
           "value": "\"llm_spend_days\".\"spent_micros\" >= 0"
+        },
+        "llm_spend_days_background_ck": {
+          "name": "llm_spend_days_background_ck",
+          "value": "\"llm_spend_days\".\"background_micros\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -20809,12 +20886,6 @@
           "notNull": true,
           "default": false
         },
-        "previous_interval_s": {
-          "name": "previous_interval_s",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "granted_at": {
           "name": "granted_at",
           "type": "timestamp with time zone",
@@ -21458,6 +21529,185 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.employer_answers": {
+      "name": "employer_answers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "answer": {
+          "name": "answer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "employer_name": {
+          "name": "employer_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name_key": {
+          "name": "name_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "employer_answers_user_name_key": {
+          "name": "employer_answers_user_name_key",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "name_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "kind = 'employer'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "employer_answers_user_none_key": {
+          "name": "employer_answers_user_none_key",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "kind = 'none'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "employer_answers_user_idx": {
+          "name": "employer_answers_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "employer_answers_company_idx": {
+          "name": "employer_answers_company_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "employer_answers_user_id_users_id_fk": {
+          "name": "employer_answers_user_id_users_id_fk",
+          "tableFrom": "employer_answers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "employer_answers_company_id_companies_id_fk": {
+          "name": "employer_answers_company_id_companies_id_fk",
+          "tableFrom": "employer_answers",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "employer_answers_kind_ck": {
+          "name": "employer_answers_kind_ck",
+          "value": "\"employer_answers\".\"kind\" in ('employer', 'none')"
+        },
+        "employer_answers_answer_ck": {
+          "name": "employer_answers_answer_ck",
+          "value": "\"employer_answers\".\"answer\" in ('never', 'usual', 'left')"
+        },
+        "employer_answers_shape_ck": {
+          "name": "employer_answers_shape_ck",
+          "value": "(\"employer_answers\".\"kind\" = 'employer' and \"employer_answers\".\"answer\" is not null and \"employer_answers\".\"employer_name\" is not null and \"employer_answers\".\"name_key\" is not null)\n        or (\"employer_answers\".\"kind\" = 'none' and \"employer_answers\".\"answer\" is null and \"employer_answers\".\"employer_name\" is null and \"employer_answers\".\"name_key\" is null and \"employer_answers\".\"company_id\" is null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.guest_starts": {
