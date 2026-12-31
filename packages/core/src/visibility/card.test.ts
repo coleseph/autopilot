@@ -4,6 +4,7 @@ import {
   buildCard,
   CARD_K,
   CARD_MAX_SKILLS,
+  isSkillKey,
   LEVEL_BANDS,
   regionCodes,
   regionCovers,
@@ -323,5 +324,27 @@ describe('T-975 test 6: card uniqueness on a seeded population', () => {
       expect(all.filter((o) => matches(o, c)).length).toBeGreaterThanOrEqual(CARD_K);
       expect(c.skillKeys.length).toBeLessThanOrEqual(CARD_MAX_SKILLS);
     }
+  });
+});
+
+describe('T-975 skill keys (watchdog condition 2 on #820)', () => {
+  it('accepts plain skill names', () => {
+    for (const k of ['python', 'c++', 'c#', 'react native', 'ci/cd', 'sql 2019', 'k8s'])
+      expect(isSkillKey(k), k).toBe(true);
+  });
+  it('refuses keys with no letter, more than four digits, or the shape of a domain or URL', () => {
+    for (const k of [
+      '12345',
+      '+1 555 0100 12',
+      'acme.com',
+      'jobs.acme.co.uk',
+      'acme.com/team',
+      'a.io',
+      'x y.com',
+      '',
+      'UPPER',
+      'a'.repeat(41),
+    ])
+      expect(isSkillKey(k), k).toBe(false);
   });
 });

@@ -4,9 +4,20 @@ const state = {
   stored: { answered: false, none: false, employers: [] as { name: string; answer: string }[] },
   audits: [] as { action: string; target: { id: string }; reason: string }[],
   replaced: [] as unknown[],
+  order: [] as string[],
+  companies: new Map<string, string>(),
 };
 vi.mock('@autopilot/db', () => ({
-  readEmployerAnswers: () => Promise.resolve(state.stored),
+  lockEmployerAnswers: () => {
+    state.order.push('lock');
+    return Promise.resolve();
+  },
+  findCompanyByKey: (_tx: unknown, key: string) =>
+    Promise.resolve(state.companies.get(key) ?? null),
+  readEmployerAnswers: () => {
+    state.order.push('read');
+    return Promise.resolve(state.stored);
+  },
   replaceEmployerAnswers: (_tx: unknown, _u: string, next: unknown) => {
     state.replaced.push(next);
     return Promise.resolve();
@@ -95,5 +106,33 @@ describe('current employer service (T-998)', () => {
   it('shows what is stored', async () => {
     state.stored = { answered: true, none: true, employers: [] };
     expect(await svc.view({}, 'u')).toEqual({ answered: true, none: true, employers: [] });
+  });
+
+  it("T-998: takes the person's lock before it reads the stored answers, so a PATCH and a PUT cannot race", async () => {
+    state.order.length = 0;
+    state.stored = { answered: false, none: false, employers: [] };
+    await svc.save({}, 'u', body([['Acme', 'never']]), false);
+    expect(state.order.slice(0, 2)).toEqual(['lock', 'read']);
+  });
+
+  it('T-998: matches the company record when exactly one has the folded name, and a legal suffix does not matter', async () => {
+    state.stored = { answered: false, none: false, employers: [] };
+    state.replaced.length = 0;
+    state.companies = new Map([['acme', 'company-1']]);
+    await svc.save(
+      {},
+      'u',
+      body([
+        ['Acme, Inc.', 'never'],
+        ['Globex', 'usual'],
+      ]),
+      false,
+    );
+    expect(state.replaced.at(-1)).toMatchObject({
+      rows: [
+        { nameKey: 'acme', companyId: 'company-1' },
+        { nameKey: 'globex', companyId: null },
+      ],
+    });
   });
 });

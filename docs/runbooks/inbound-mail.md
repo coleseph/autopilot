@@ -15,6 +15,13 @@ Two kinds of address, on two hosts, so that SES keeps them apart before any code
 - **The notice about held mail** (T-1015 in the app, T-1016 by email). The clean-up deletes only what a person was told of, so until then held mail stays and pages after 8 days.
 - **Forwarding** (T-1016), which also sends the one bounce for a closed address. The mail service cannot send anything.
 
+Before step 4 in production these must be there too (Security, on #995), and T-1014 part 5 brings them:
+
+- time for the gate's first message after a quiet hour, which has to join the network, read the key and log in;
+- pages for a changed receipt rule, subscription, bucket policy or record of the zone, the MX above all;
+- an alarm for an event the gate cannot read;
+- a mail domain that cannot sign mail.
+
 ## 1. The domain
 
 It is permanent. Employers keep an address for years, and whoever holds a lapsed domain reads every later reply. cole picks it once the product has its final name (their answer of 2026-12-31, T-1013 section 11). It must not be the product's domain or the one our notifications come from; the synth refuses that.
@@ -22,7 +29,7 @@ It is permanent. Employers keep an address for years, and whoever holds a lapsed
 1. Register it in Route 53 for 10 years, with automatic renewal and transfer lock. The registrant's contact address must be at a domain we do not host ourselves.
 2. The registrar makes a hosted zone of its own. Delete that one after step 2 below, so that only ours is left.
 3. Write here who owns the renewal and which card pays for it: **nobody yet**.
-4. Apply `infra/org/job-mail-domain.scp.json` from the management account, as in infra.md, "Organization SCP". It denies giving up the domain, its zone or its DNSSEC to everyone but the role `autopilot-domain-owner`. Make that role only on the day it is needed, and delete it after.
+4. Leave the organization policy for section 2: it would deny step 2 and the change of name servers.
 
 Dev and staging use a subdomain of a test domain. Add the output `NameServers` as NS records in the parent zone.
 
@@ -33,9 +40,13 @@ cd infra
 pnpm exec cdk deploy Autopilot-dev-job-mail -c devJobMailDomain=<domain>
 ```
 
+First check the account's Lambda quota (Service Quotas, "Concurrent executions"). The gate reserves 10, the resume sandbox and break-glass reserve 17, and AWS keeps 100 unreserved. A new account may have less, and then the deploy fails.
+
 It depends on the platform stack and never the reverse. The pipeline does not deploy it, but the services stack imports from it: it runs the mail service. So deploy this stack first, and again before a release that changes it. After it is up, set the repository variable `AWS_<ENV>_JOB_MAIL_DOMAIN` (deploy.md, Configuration). Then set the output `NameServers` at the registrar and wait until SES shows the identity as verified.
 
 DNSSEC: when the zone answers from the new name servers, take the DS record from the Route 53 console (hosted zone, "DNSSEC signing", "Establish chain of trust") and add it at the registrar. A wrong DS record makes the domain unreachable, so check with `dig +dnssec MX <domain> @8.8.8.8` within the hour.
+
+**Last, in production, once that answer is right:** attach `infra/org/job-mail-domain.scp.json` from the management account, as in infra.md, "Organization SCP". It denies everyone giving up the domain, its zone, its DNSSEC or its contact, and changing the key of section 3. No role is spared, because an administrator could make one with that name. On the rare day a change is needed, detach the policy in the management account, make the change, and attach it again the same day.
 
 ## 3. The key of the addresses
 

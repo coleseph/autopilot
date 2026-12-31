@@ -11,15 +11,27 @@
         "route53domains:TransferDomain",
         "route53domains:TransferDomainToAnotherAwsAccount",
         "route53domains:UpdateDomainNameservers",
+        "route53domains:UpdateDomainContact",
+        "route53domains:RetrieveDomainAuthCode",
+        "route53domains:DisassociateDelegationSignerFromDomain",
         "route53:DeleteHostedZone",
-        "route53:DisableHostedZoneDNSSEC"
+        "route53:DisableHostedZoneDNSSEC",
+        "route53:DeactivateKeySigningKey",
+        "route53:DeleteKeySigningKey"
       ],
-      "Resource": "*",
-      "Condition": {
-        "ArnNotLike": {
-          "aws:PrincipalArn": ["arn:aws:iam::*:role/autopilot-domain-owner"]
-        }
-      }
+      "Resource": "*"
+    },
+    {
+      "Sid": "DenyChangingTheAddressKey",
+      "Effect": "Deny",
+      "Action": [
+        "secretsmanager:DeleteSecret",
+        "secretsmanager:PutSecretValue",
+        "secretsmanager:UpdateSecret",
+        "secretsmanager:UpdateSecretVersionStage",
+        "secretsmanager:RotateSecret"
+      ],
+      "Resource": ["arn:aws:secretsmanager:*:*:secret:autopilot/prod/job-mail-address-key-*"]
     }
   ]
 }

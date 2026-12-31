@@ -147,6 +147,9 @@ describe('Send approval (T-955)', () => {
           }
           approval = { ...approval, status: 'withdrawn', withdrawnAt: '2026-12-26T11:00:00.000Z' };
           send(200, { withdrawnAt: '2026-12-26T11:00:00.000Z', alreadySending: 0 });
+        } else if (url === '/v1/current-employer' && req.method === 'GET') {
+          // T-998: sending is only turned on after the person has said who they work for.
+          send(200, { answered: true, none: true, employers: [] });
         } else if (url === '/v1/profiles') {
           send(200, { items: [profile(P1, 'Staff engineer'), profile(P2, 'Engineering manager')] });
         } else if (url === '/v1/onboarding') {

@@ -96,16 +96,35 @@ describe('T-1014: the domain (section 9)', () => {
     });
   });
 
-  it('the organization policy file is the one in code, and spares only the domain owner', () => {
+  it('the organization policy file is the one in code, and spares no role that someone could make', () => {
     const file = readFileSync(new URL('../org/job-mail-domain.scp.json', import.meta.url), 'utf8');
     expect(JSON.parse(file)).toEqual(JSON.parse(jobMailDomainScpJson()));
-    const [deny] = jobMailDomainScp().Statement;
-    expect(deny?.Action).toEqual(
-      expect.arrayContaining(['route53domains:DeleteDomain', 'route53:DeleteHostedZone']),
+    const [domain, key] = jobMailDomainScp().Statement;
+    expect(domain?.Action).toEqual(
+      expect.arrayContaining([
+        'route53domains:DeleteDomain',
+        'route53domains:UpdateDomainContact',
+        'route53domains:RetrieveDomainAuthCode',
+        'route53domains:DisassociateDelegationSignerFromDomain',
+        'route53:DeleteHostedZone',
+        'route53:DeactivateKeySigningKey',
+      ]),
     );
-    expect(deny?.Condition).toEqual({
-      ArnNotLike: { 'aws:PrincipalArn': ['arn:aws:iam::*:role/autopilot-domain-owner'] },
-    });
+    expect(key?.Action).toContain('secretsmanager:PutSecretValue');
+    for (const s of jobMailDomainScp().Statement) expect(s.Condition).toBeUndefined();
+  });
+
+  it('the policy names the address key by the name it is deployed with, and its recipe stays', () => {
+    const [name] = Object.values(
+      prod.findResources('AWS::SecretsManager::Secret', {
+        // CloudFormation makes a new value when this block changes, and every address would break.
+        Properties: { GenerateSecretString: { ExcludePunctuation: true, PasswordLength: 64 } },
+      }),
+    ).map((r) => (r as { Properties: { Name: string } }).Properties.Name);
+    expect(name).toBe('autopilot/prod/job-mail-address-key');
+    expect(jobMailDomainScp().Statement[1]?.Resource).toEqual([
+      `arn:aws:secretsmanager:*:*:secret:${name ?? ''}-*`,
+    ]);
   });
 });
 
@@ -222,6 +241,17 @@ describe('T-1014 AC 3: the store lets go of everything', () => {
     });
   });
 
+  it('nobody but our queue may subscribe, since SNS would open each subject for them', () => {
+    const denies = statementsOf('AWS::SNS::TopicPolicy', 'PolicyDocument').filter((s) =>
+      JSON.stringify(s).includes('sns:Subscribe'),
+    ) as { Effect: string; Condition: { StringNotEquals: Record<string, unknown> } }[];
+    expect(denies.map((d) => d.Effect)).toEqual(['Deny', 'Deny']);
+    expect(denies[0]?.Condition.StringNotEquals).toEqual({ 'sns:Protocol': 'sqs' });
+    expect(JSON.stringify(denies[1]?.Condition.StringNotEquals['sns:Endpoint'])).toMatch(
+      /StoreQueue/u,
+    );
+  });
+
   it('the announcement carries a subject: the same key for the topic and both queues, 7 days', () => {
     const queues = Object.values(prod.findResources('AWS::SQS::Queue')).map(
       (r) => (r as { Properties: Record<string, unknown> }).Properties,
@@ -276,6 +306,13 @@ describe('T-1014 AC 8: what pages', () => {
       'autopilot-prod-job-mail-unknown',
     ]);
     for (const a of alarms) expect(a['AlarmActions']).toHaveLength(1);
+  });
+
+  it('one message of either way judged without the database is enough to page', () => {
+    const blind = alarms.find((a) => a['AlarmName'] === 'autopilot-prod-job-mail-gate-blind');
+    const metrics = JSON.stringify(blind?.['Metrics']);
+    for (const reason of ['no_record_kept', 'no_record_stopped']) expect(metrics).toContain(reason);
+    expect(blind).toMatchObject({ Threshold: 0, EvaluationPeriods: 1 });
   });
 
   it('any role but the two mail services that uses the key, and no AWS service that must', () => {
