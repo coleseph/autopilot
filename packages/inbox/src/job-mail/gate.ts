@@ -19,8 +19,8 @@ export interface GateMail {
 export interface AddressRecord {
   readonly way: Way;
   readonly state: 'active' | 'paused' | 'forward_only' | 'closed';
-  /** Way 2: the hash of the +jobs address a forwarded copy must be addressed to. */
-  readonly jobsHash: string | null;
+  /** Way 2: the hashes of the +jobs addresses a forwarded copy may be addressed to: one for each tag in use. */
+  readonly jobsHashes: readonly string[];
   /** Way 2: the hash of the person's own mailbox, without a tag. */
   readonly mailboxHash: string | null;
 }
@@ -110,7 +110,7 @@ export function judge(
   if (unreadable(mail)) return stop('headers_unreadable');
   const addressed = [...valuesOf(mail, 'to'), ...valuesOf(mail, 'cc')]
     .flatMap(addressesIn)
-    .some((a) => record.jobsHash !== null && jobMailHash(key, 'mailbox', a) === record.jobsHash);
+    .some((a) => record.jobsHashes.includes(jobMailHash(key, 'mailbox', a)));
   if (addressed) return pass('active');
   const ownMailbox =
     mail.spfPass &&

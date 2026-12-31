@@ -10,14 +10,14 @@ import { awsIamToken } from './pool-auth.js';
 const AddressRow = z.object({
   way: z.enum(['application', 'forwarding']),
   state: z.enum(['active', 'paused', 'forward_only', 'closed']),
-  jobs_hash: z.string().nullable(),
+  jobs_hashes: z.array(z.string()),
   mailbox_hash: z.string().nullable(),
 });
 
 interface MailGateRecord {
   readonly way: 'application' | 'forwarding';
   readonly state: 'active' | 'paused' | 'forward_only' | 'closed';
-  readonly jobsHash: string | null;
+  readonly jobsHashes: readonly string[];
   readonly mailboxHash: string | null;
 }
 
@@ -35,7 +35,7 @@ export function mailGateStore(db: {
   return {
     async find(addressHash) {
       const { rows } = await db.query(
-        'SELECT way, state, jobs_hash, mailbox_hash FROM app_mail_gate($1)',
+        'SELECT way, state, jobs_hashes, mailbox_hash FROM app_mail_gate($1)',
         [addressHash],
       );
       if (rows.length === 0) return null;
@@ -43,7 +43,7 @@ export function mailGateStore(db: {
       return {
         way: row.way,
         state: row.state,
-        jobsHash: row.jobs_hash,
+        jobsHashes: row.jobs_hashes,
         mailboxHash: row.mailbox_hash,
       };
     },

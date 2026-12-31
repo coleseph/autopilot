@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { mailGateStore } from './mail-gate.js';
 
 const db = (rows: unknown[]) => ({ query: vi.fn(() => Promise.resolve({ rows })) });
-const ROW = { way: 'forwarding', state: 'active', jobs_hash: 'a', mailbox_hash: 'b' };
+const ROW = { way: 'forwarding', state: 'active', jobs_hashes: ['a'], mailbox_hash: 'b' };
 
 describe('T-1014: what the mail gate asks the database', () => {
   it('finds an address by its hash alone', async () => {
@@ -10,7 +10,7 @@ describe('T-1014: what the mail gate asks the database', () => {
     expect(await mailGateStore(one).find('hash')).toEqual({
       way: 'forwarding',
       state: 'active',
-      jobsHash: 'a',
+      jobsHashes: ['a'],
       mailboxHash: 'b',
     });
     expect(one.query).toHaveBeenCalledWith(expect.stringContaining('app_mail_gate($1)'), ['hash']);

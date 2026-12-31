@@ -17,13 +17,13 @@ const records: Record<string, AddressRecord> = {
   [jobMailHash(KEY, 'address', ANN)]: {
     way: 'application',
     state: 'active',
-    jobsHash: null,
+    jobsHashes: [],
     mailboxHash: null,
   },
   [jobMailHash(KEY, 'address', FWD)]: {
     way: 'forwarding',
     state: 'active',
-    jobsHash: jobMailHash(KEY, 'mailbox', JOBS),
+    jobsHashes: [jobMailHash(KEY, 'mailbox', JOBS)],
     mailboxHash: jobMailHash(KEY, 'mailbox', 'jane.planted@gmail.example'),
   },
 };

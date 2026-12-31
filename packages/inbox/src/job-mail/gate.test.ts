@@ -16,13 +16,13 @@ const mailbox = (a: string) => jobMailHash(KEY, 'mailbox', a);
 const forwarding: AddressRecord = {
   way: 'forwarding',
   state: 'active',
-  jobsHash: mailbox(JOBS),
+  jobsHashes: [mailbox(JOBS)],
   mailboxHash: mailbox('jane.doe@gmail.example'),
 };
 const application: AddressRecord = {
   way: 'application',
   state: 'active',
-  jobsHash: null,
+  jobsHashes: [],
   mailboxHash: null,
 };
 const mail = (headers: [string, string][] = [], over: Partial<GateMail> = {}): GateMail => ({
