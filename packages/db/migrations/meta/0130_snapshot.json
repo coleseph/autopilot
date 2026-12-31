@@ -1,5 +1,5 @@
 {
-  "id": "461bbab6-f07c-47a7-904f-3c7d2ca38143",
+  "id": "5767f136-ac03-45b1-bcaa-2c5d2746309a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2884,7 +2884,7 @@
       "checkConstraints": {
         "experience_items_kind_ck": {
           "name": "experience_items_kind_ck",
-          "value": "\"experience_items\".\"kind\" in ('role', 'education', 'volunteer')"
+          "value": "\"experience_items\".\"kind\" in ('role', 'education', 'volunteer', 'project')"
         },
         "experience_items_origin_ck": {
           "name": "experience_items_origin_ck",
