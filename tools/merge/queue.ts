@@ -268,11 +268,19 @@ function queued(dryRun: boolean, coming: readonly train.Car[]): Queued[] {
   return queue.map((p) => {
     const riding = coming.some((c) => c.number === p.number);
     const d = decide(factsOf(p, mainResult, riding));
-    log(`#${p.number} ${d.do === 'merge' ? 'ready' : `${d.do}: ${d.why}`}`);
-    if (!dryRun && !(riding && d.do !== 'rerun') && !(coming.length > 0 && d.do === 'prep'))
-      act(p, d);
+    // Main moves with every landing, so a branch prepared now would conflict again with the next one.
+    const held = coming.length > 0 && d.do === 'prep';
+    log(`#${p.number} ${sayOf(d, held && !riding)}`);
+    if (!dryRun && !(riding && d.do !== 'rerun') && !held) act(p, d);
     return { pull: p, decision: d };
   });
+}
+
+/** The log's words for a decision; `held` when the train that is landing comes first. */
+export function sayOf(d: Decision, held: boolean): string {
+  if (d.do === 'merge') return 'ready';
+  if (held) return `wait: ${d.why}, and main is taken in once the train has landed`;
+  return `${d.do}: ${d.why}`;
 }
 
 function act(p: github.Pull, d: Decision): void {
