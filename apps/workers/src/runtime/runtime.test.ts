@@ -94,6 +94,7 @@ const full: WorkerWiring = {
   dedupe: true,
   matchFanout: { data, userLimitMicros: 1 },
   opsSnapshot: { data },
+  crawlMeasures: { data },
   routeHealth: { data, log: {} as NonNullable<WorkerWiring['routeHealth']>['log'] },
   auditExport: {
     data,

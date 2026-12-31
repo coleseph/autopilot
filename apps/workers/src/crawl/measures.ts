@@ -7,6 +7,7 @@
 import { CRAWL_SHAPE_VENDORS } from '@autopilot/observability/alert-rules';
 import { currentOrigin, defineGauge } from '@autopilot/observability';
 import {
+  closeRetiredBoardJobs,
   crawlRatios,
   readCoverageDayAgo,
   staleHosts,
@@ -122,4 +123,21 @@ export async function runCrawlMeasures(deps: CrawlMeasuresDeps): Promise<Publish
     else GAUGES[p.metric]?.set(p.value, { vendor: p.vendor });
   }
   return published;
+}
+
+/**
+ * T-828 D7 step 2: closes what an operator-retired board still owns, a batch at a time, in the same
+ * scheduled job as the measures. Returns the number closed.
+ */
+export async function runRetiredBoardClose(deps: CrawlMeasuresDeps): Promise<number> {
+  let total = 0;
+  for (let round = 0; round < 20; round += 1) {
+    const { closed } = await deps.data.withSystemTx(
+      { scope: 'discovery', reason: 'close jobs of retired boards', trace: currentOrigin() },
+      (tx) => closeRetiredBoardJobs(tx),
+    );
+    total += closed;
+    if (closed === 0) break;
+  }
+  return total;
 }

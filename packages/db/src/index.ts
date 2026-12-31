@@ -300,6 +300,7 @@ export {
   type CrawlMeasureRow,
   type CrawlRatios,
 } from './crawl-measures.js';
+export { closeRetiredBoardJobs } from './board-retire-close.js';
 export {
   commitDetailBatch,
   type DetailColumns,
