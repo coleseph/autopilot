@@ -25,6 +25,10 @@ export type UserBoardResult =
         | 'unsupported';
     };
 
+/** With an authorizer the result may also be a refusal of the board's owner (T-967 D3). */
+export type AuthorizedBoardResult =
+  UserBoardResult | { readonly status: 'rejected'; readonly reason: 'not_your_domain' };
+
 /** One listing call to a board that is not yet in the registry (T-951 AC 4). */
 export type BoardJobCheck = (board: {
   readonly ats: string;
@@ -32,10 +36,28 @@ export type BoardJobCheck = (board: {
   readonly url: string;
 }) => Promise<'jobs' | 'none' | 'unreachable' | 'unsupported'>;
 
+/**
+ * T-967 D3: decides whether the caller may add this board at all. It runs after the board is read
+ * and before the registry store is touched, so a refused link leaves no company_boards row.
+ */
+export type BoardAuthorizer = (board: {
+  readonly ats: string;
+  readonly slug: string;
+  readonly url: string;
+}) => Promise<boolean>;
+
+type Deps = DiscoverDeps & { readonly store: RegistryStore; readonly hasJobs?: BoardJobCheck };
+type Input = { readonly userId: string; readonly url: string };
+
+export function addUserBoard(deps: Deps, input: Input): Promise<UserBoardResult>;
+export function addUserBoard(
+  deps: Deps & { readonly authorize: BoardAuthorizer },
+  input: Input,
+): Promise<AuthorizedBoardResult>;
 export async function addUserBoard(
-  deps: DiscoverDeps & { readonly store: RegistryStore; readonly hasJobs?: BoardJobCheck },
-  input: { readonly userId: string; readonly url: string },
-): Promise<UserBoardResult> {
+  deps: Deps & { readonly authorize?: BoardAuthorizer },
+  input: Input,
+): Promise<AuthorizedBoardResult> {
   if ((await deps.store.countAddedBy(input.userId)) >= MAX_USER_COMPANIES) {
     return { status: 'rejected', reason: 'limit' };
   }
@@ -68,6 +90,9 @@ export async function addUserBoard(
     } else {
       return { status: 'rejected', reason: 'not_a_board' };
     }
+  }
+  if (deps.authorize !== undefined && !(await deps.authorize({ ats, slug, url }))) {
+    return { status: 'rejected', reason: 'not_your_domain' };
   }
   // A board joins the crawl only after a reader for it lists at least one job.
   if (deps.hasJobs !== undefined) {
