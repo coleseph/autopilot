@@ -15,8 +15,8 @@ const MAX_INPUT = 64_000;
 const MAX_LINES = 600;
 const MAX_INTERVIEWERS = 5;
 
-export type InvitationMethod = 'request' | 'cancel' | 'reply' | 'other';
-export type InterviewFormat = 'video' | 'phone' | 'onsite';
+type InvitationMethod = 'request' | 'cancel' | 'reply' | 'other';
+type InterviewFormat = 'video' | 'phone' | 'onsite';
 
 export interface Invitation {
   readonly method: InvitationMethod;
