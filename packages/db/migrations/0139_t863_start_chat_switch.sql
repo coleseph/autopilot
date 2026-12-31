@@ -34,6 +34,7 @@ CREATE OR REPLACE FUNCTION public.app_set_global_flag(p_key text, p_value jsonb,
  SET "app.send_health" TO ''
  SET "app.crawl_demand" TO ''
  SET "app.detail_request" TO ''
+ SET "app.invite_redeem" TO ''
 AS $$
 DECLARE
   v_shown text;
