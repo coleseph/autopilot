@@ -64,6 +64,9 @@ export const STAFF_AUDIT_ACTIONS = [
   'terms.withdraw',
   'terms.grant',
   'terms.close',
+  // T-991: the invite page. A code and its hash are never in the detail.
+  'invite.create',
+  'invite.cancel',
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 
