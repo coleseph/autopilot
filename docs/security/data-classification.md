@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-152 tables, 1653 columns: 5 S3, 94 S2, 880 S1, 674 S0.
+155 tables, 1675 columns: 5 S3, 99 S2, 897 S1, 674 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -173,6 +173,9 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`shared_candidate_cards`](#shared_candidate_cards) | Visibility | system | yes | S1 | T-975 | until withdrawal or expiry (60 days), then deleted |
 | [`shared_candidate_card_stats`](#shared_candidate_card_stats) | Visibility | system | yes | S0 | T-975 | overwritten every 15 minutes |
 | [`start_roles`](#start_roles) | Discovery | global | no | S0 | T-865 | with its search row; deleted when the role closes |
+| [`mail_addresses`](#mail_addresses) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`mail_rule_targets`](#mail_rule_targets) | Inbox | user | yes | S2 | T-1014 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`mail_address_hashes`](#mail_address_hashes) | Inbox | system | yes | S2 | T-1014 | for good: an address is never given twice |
 
 ## 3. Columns by table
 
@@ -219,6 +222,7 @@ Owner **user** · RLS **yes** · item T-101 · retention: until the user deletes
 | `notification_prefs` | S1 |  | jsonb |
 | `quiet_hours` | S1 |  |  |
 | `default_autonomy` | S1 |  | manual \| one_tap \| auto; auto needs step-up MFA |
+| `reply_address` | S1 |  | application \| forwarding: the address forms get for employers' replies (T-1014); null is the plain one |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -3096,4 +3100,54 @@ One narrow row for each role that may be counted for a visitor of the start page
 | `states` | S0 |  |  |
 | `first_listed_at` | S0 |  |  |
 | `hidden` | S0 |  |  |
+
+### Inbox
+
+#### mail_addresses
+
+Owner **user** · RLS **yes** · item T-1014 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-1014: way 1 and way 2 of T-1013. Leaves with the account; only the hash in mail_address_hashes stays.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `way` | S1 |  | application (employers write to it) \| forwarding (the person's own rule sends copies to it) |
+| `domain` | S1 |  | the mail domain it is on; a second one stands in reserve |
+| `enc_address` | S2 | EN | the address, sealed with the person's key |
+| `address_hash` | S2 | H | keyed hash the gate finds it by |
+| `mailbox_hash` | S2 | H | forwarding only: keyed hash of the person's own mailbox, without a tag |
+| `state` | S1 |  | active \| paused \| closed |
+| `replaced_at` | S1 |  | a newer one exists; an application address still accepts mail |
+| `closed_at` | S1 |  |  |
+| `drop_day` | S1 |  | the UTC day the two counts are for |
+| `drops_own` | S1 |  | copies dropped that day which the person's own mailbox provably sent |
+| `drops_other` | S1 |  | every other copy dropped that day; never counts toward a pause |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### mail_rule_targets
+
+Owner **user** · RLS **yes** · item T-1014 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-1014: a forwarded copy is stored only when it is addressed to one of these. Old tags stay, because employers answer to the tag they were given.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `jobs_hash` | S2 | H | keyed hash of a +jobs address that was put on a form |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### mail_address_hashes
+
+Owner **system** · RLS **yes** · item T-1014 · retention: for good: an address is never given twice
+
+Written only by app_mail_address_claim. No application role reads it.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `address_hash` | S2 | H | keyed hash of an address we gave out; no person, no time |
 

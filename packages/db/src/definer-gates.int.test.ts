@@ -51,6 +51,8 @@ export const DEFINER_GATES = [
   'app.invite_redeem',
   // T-827: opens users' rows that name a job to app_jobs_in_use, which answers with job ids only.
   'app.job_archive',
+  // T-1014: opens the reply addresses to the gate's two functions and to the claim of a new one.
+  'app.mail_gate',
 ] as const;
 
 /**

@@ -52,6 +52,14 @@ describe('export plan', () => {
     expect(users.find((c) => c.name === 'wrapped_dek')?.treatment).toBe('omit');
   });
 
+  it('T-1014 AC 10: the addresses for replies are in the export, opened, without their hashes', () => {
+    const columns = plan.find((p) => p.table === 'mail_addresses')?.columns ?? [];
+    expect(columns.find((c) => c.name === 'enc_address')?.treatment).toBe('decrypt');
+    for (const hash of ['address_hash', 'mailbox_hash'])
+      expect(columns.find((c) => c.name === hash)?.treatment).toBe('omit');
+    expect(plan.map((p) => p.table)).not.toContain('mail_address_hashes');
+  });
+
   it('every S3 value column is either decrypted, a pointer, or omitted: never exported as plain ciphertext', () => {
     for (const t of REGISTER.filter((r) => r.owner === 'user'))
       for (const col of t.columns.filter((c) => c.cls === 'S3' && c.flags.includes('E')))

@@ -1,5 +1,5 @@
 {
-  "id": "ca6a90b0-22b3-4fa1-a093-db85cad33e26",
+  "id": "a4564f60-b807-40d5-b99e-79ebf1e4d2e5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -646,6 +646,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "reply_address": {
+          "name": "reply_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -700,6 +706,10 @@
         "user_settings_default_autonomy_ck": {
           "name": "user_settings_default_autonomy_ck",
           "value": "\"user_settings\".\"default_autonomy\" in ('manual', 'one_tap', 'auto')"
+        },
+        "user_settings_reply_address_ck": {
+          "name": "user_settings_reply_address_ck",
+          "value": "\"user_settings\".\"reply_address\" in ('application', 'forwarding')"
         }
       },
       "isRLSEnabled": false
@@ -21943,6 +21953,337 @@
         "start_roles_mode_ck": {
           "name": "start_roles_mode_ck",
           "value": "\"start_roles\".\"mode\" is null or \"start_roles\".\"mode\" in ('remote', 'hybrid', 'onsite')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.mail_address_hashes": {
+      "name": "mail_address_hashes",
+      "schema": "",
+      "columns": {
+        "address_hash": {
+          "name": "address_hash",
+          "type": "bytea",
+          "primaryKey": true,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "mail_address_hashes_hash_ck": {
+          "name": "mail_address_hashes_hash_ck",
+          "value": "octet_length(\"mail_address_hashes\".\"address_hash\") = 32"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.mail_addresses": {
+      "name": "mail_addresses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "way": {
+          "name": "way",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enc_address": {
+          "name": "enc_address",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address_hash": {
+          "name": "address_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mailbox_hash": {
+          "name": "mailbox_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "replaced_at": {
+          "name": "replaced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "drop_day": {
+          "name": "drop_day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "drops_own": {
+          "name": "drops_own",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "drops_other": {
+          "name": "drops_other",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "mail_addresses_hash_key": {
+          "name": "mail_addresses_hash_key",
+          "columns": [
+            {
+              "expression": "address_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mail_addresses_current_key": {
+          "name": "mail_addresses_current_key",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "way",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "replaced_at IS NULL AND state <> 'closed'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mail_addresses_user_idx": {
+          "name": "mail_addresses_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "mail_addresses_user_id_users_id_fk": {
+          "name": "mail_addresses_user_id_users_id_fk",
+          "tableFrom": "mail_addresses",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "mail_addresses_address_hash_mail_address_hashes_address_hash_fk": {
+          "name": "mail_addresses_address_hash_mail_address_hashes_address_hash_fk",
+          "tableFrom": "mail_addresses",
+          "tableTo": "mail_address_hashes",
+          "columnsFrom": [
+            "address_hash"
+          ],
+          "columnsTo": [
+            "address_hash"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "mail_addresses_way_ck": {
+          "name": "mail_addresses_way_ck",
+          "value": "\"mail_addresses\".\"way\" in ('application', 'forwarding')"
+        },
+        "mail_addresses_state_ck": {
+          "name": "mail_addresses_state_ck",
+          "value": "\"mail_addresses\".\"state\" in ('active', 'paused', 'closed')"
+        },
+        "mail_addresses_closed_ck": {
+          "name": "mail_addresses_closed_ck",
+          "value": "(\"mail_addresses\".\"state\" = 'closed') = (\"mail_addresses\".\"closed_at\" is not null)"
+        },
+        "mail_addresses_forwarding_ck": {
+          "name": "mail_addresses_forwarding_ck",
+          "value": "(\"mail_addresses\".\"way\" = 'forwarding') = (\"mail_addresses\".\"mailbox_hash\" is not null) and (\"mail_addresses\".\"way\" = 'application' or \"mail_addresses\".\"replaced_at\" is null or \"mail_addresses\".\"state\" = 'closed')"
+        },
+        "mail_addresses_hash_ck": {
+          "name": "mail_addresses_hash_ck",
+          "value": "octet_length(\"mail_addresses\".\"address_hash\") = 32 and octet_length(\"mail_addresses\".\"mailbox_hash\") = 32"
+        },
+        "mail_addresses_drops_ck": {
+          "name": "mail_addresses_drops_ck",
+          "value": "\"mail_addresses\".\"drops_own\" >= 0 and \"mail_addresses\".\"drops_other\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.mail_rule_targets": {
+      "name": "mail_rule_targets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "jobs_hash": {
+          "name": "jobs_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "mail_rule_targets_user_hash_key": {
+          "name": "mail_rule_targets_user_hash_key",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "jobs_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "mail_rule_targets_user_id_users_id_fk": {
+          "name": "mail_rule_targets_user_id_users_id_fk",
+          "tableFrom": "mail_rule_targets",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "mail_rule_targets_hash_ck": {
+          "name": "mail_rule_targets_hash_ck",
+          "value": "octet_length(\"mail_rule_targets\".\"jobs_hash\") = 32"
         }
       },
       "isRLSEnabled": false

@@ -1,0 +1,21 @@
+# Addresses for employers' replies (T-1014, docs/design/T-1013.md section 4 and 5)
+table("mail_addresses", "Inbox", "user", "T-1014", KEEP, U(
+    ("way", "S1", "", "application (employers write to it) | forwarding (the person's own rule sends copies to it)"),
+    ("domain", "S1", "", "the mail domain it is on; a second one stands in reserve"),
+    ("enc_address", "S2", "EN", "the address, sealed with the person's key"),
+    ("address_hash", "S2", "H", "keyed hash the gate finds it by"),
+    ("mailbox_hash", "S2", "H", "forwarding only: keyed hash of the person's own mailbox, without a tag"),
+    ("state", "S1", "", "active | paused | closed"),
+    ("replaced_at", "S1", "", "a newer one exists; an application address still accepts mail"), ("closed_at", "S1"),
+    ("drop_day", "S1", "", "the UTC day the two counts are for"),
+    ("drops_own", "S1", "", "copies dropped that day which the person's own mailbox provably sent"),
+    ("drops_other", "S1", "", "every other copy dropped that day; never counts toward a pause")),
+    analytics=False,
+    note="T-1014: way 1 and way 2 of T-1013. Leaves with the account; only the hash in mail_address_hashes stays.")
+table("mail_rule_targets", "Inbox", "user", "T-1014", KEEP, U(
+    ("jobs_hash", "S2", "H", "keyed hash of a +jobs address that was put on a form")),
+    analytics=False,
+    note="T-1014: a forwarded copy is stored only when it is addressed to one of these. Old tags stay, because employers answer to the tag they were given.")
+table("mail_address_hashes", "Inbox", "system", "T-1014", "for good: an address is never given twice", [
+    ("address_hash", "S2", "H", "keyed hash of an address we gave out; no person, no time")], rls=True,
+    note="Written only by app_mail_address_claim. No application role reads it.")

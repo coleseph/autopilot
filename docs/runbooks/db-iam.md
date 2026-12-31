@@ -3,18 +3,20 @@
 Every service connects to RDS as its own login role with a 15-minute IAM token instead of a password.
 Design: docs/design/T-702.md section 6.
 
-| Service           | Login role                 | Group role it inherits                                                     |
-| ----------------- | -------------------------- | -------------------------------------------------------------------------- |
-| api               | `autopilot_app_login`      | `autopilot_app`                                                            |
-| workers (general) | `autopilot_worker_login`   | `autopilot_worker`                                                         |
-| workers (privacy) | `autopilot_privacy_login`  | `autopilot_worker`                                                         |
-| workers (gmail)   | `autopilot_gmail_login`    | `autopilot_gmail` (and `autopilot_worker` until the CO-28 contract step)   |
-| workers (crawl)   | `autopilot_crawl_login`    | `autopilot_worker` (a narrow group is a follow-up, docs/runbooks/crawl.md) |
-| admin             | `autopilot_support_login`  | `autopilot_support`                                                        |
-| migrate task      | `autopilot_migrator_login` | `autopilot_migrator`                                                       |
+| Service           | Login role                  | Group role it inherits                                                     |
+| ----------------- | --------------------------- | -------------------------------------------------------------------------- |
+| api               | `autopilot_app_login`       | `autopilot_app`                                                            |
+| workers (general) | `autopilot_worker_login`    | `autopilot_worker`                                                         |
+| workers (privacy) | `autopilot_privacy_login`   | `autopilot_worker`                                                         |
+| workers (gmail)   | `autopilot_gmail_login`     | `autopilot_gmail` (and `autopilot_worker` until the CO-28 contract step)   |
+| workers (crawl)   | `autopilot_crawl_login`     | `autopilot_worker` (a narrow group is a follow-up, docs/runbooks/crawl.md) |
+| job mail gate     | `autopilot_mail_gate_login` | `autopilot_mail_gate` (two functions, no table; T-1014)                    |
+| admin             | `autopilot_support_login`   | `autopilot_support`                                                        |
+| migrate task      | `autopilot_migrator_login`  | `autopilot_migrator`                                                       |
 
 The api, general, privacy and admin logins are created by migration 0057, and the gmail login by the
-CO-18 migration (`co18_gmail_login`) and the crawl login by migration 0113 (T-950); each is given `rds_iam` where that role exists. The migrator
+CO-18 migration (`co18_gmail_login`) and the crawl login by migration 0113 (T-950), and the login of the
+job mail gate by `t1014_mail_addresses`; each is given `rds_iam` where that role exists. The migrator
 login is created once by hand.
 
 ## The Gmail group role (CO-28)

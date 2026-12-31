@@ -72,6 +72,8 @@ export const userSettings = pgTable(
     notificationPrefs: jsonb('notification_prefs'), // S1
     quietHours: jsonb('quiet_hours'), // S1
     defaultAutonomy: text('default_autonomy'), // S1
+    /** Which address forms get for employers' replies (T-1014); null is the plain one. */
+    replyAddress: text('reply_address').$type<'application' | 'forwarding'>(), // S1
     ...timestamps(),
   },
   (t) => [
@@ -79,6 +81,10 @@ export const userSettings = pgTable(
     check(
       'user_settings_default_autonomy_ck',
       sql`${t.defaultAutonomy} in ('manual', 'one_tap', 'auto')`,
+    ),
+    check(
+      'user_settings_reply_address_ck',
+      sql`${t.replyAddress} in ('application', 'forwarding')`,
     ),
   ],
 );

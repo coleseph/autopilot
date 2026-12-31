@@ -183,6 +183,12 @@ export const TABLE_OWNERS: Readonly<
   llm_reservations: { side: 'system', why: 'Platform: platform-internal (T-712)' },
   llm_response_cache: { side: 'system', why: 'Platform: platform-internal (T-712)' },
   llm_spend_days: { side: 'system', why: 'Platform: platform-internal (T-712)' },
+  mail_address_hashes: {
+    side: 'system',
+    why: 'Inbox: hashes of every address ever given; no role reads it (T-1014)',
+  },
+  mail_addresses: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1014)' },
+  mail_rule_targets: { side: 'candidate', why: 'Inbox: the candidate’s own rows (T-1014)' },
   matches: { side: 'candidate', why: 'Matching: the candidate’s own rows (T-309)' },
   needs_you_items: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-410)' },
   notification_unsubscribe_tokens: { side: 'system', why: 'Platform: platform-internal (T-717)' },
