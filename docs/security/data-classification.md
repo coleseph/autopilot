@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-149 tables, 1605 columns: 5 S3, 88 S2, 861 S1, 651 S0.
+150 tables, 1619 columns: 5 S3, 92 S2, 871 S1, 651 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -85,6 +85,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`outcome_facts`](#outcome_facts) | Insights | user | yes | S1 | T-507 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`recommendations`](#recommendations) | Insights | user | yes | S1 | T-507 | 1 year |
 | [`interview_items`](#interview_items) | Coach/agents | user | yes | S2 | T-506 | until the user deletes it or the account (crypto-shred, D-16) |
+| [`interview_invitations`](#interview_invitations) | Coach/agents | user | yes | S2 | T-847 | 18 months |
 | [`prep_packs`](#prep_packs) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`story_bank`](#story_bank) | Coach/agents | user | yes | S1 | T-601 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`practice_sessions`](#practice_sessions) | Coach/agents | user | yes | S2 | T-602 | audio 24 h; rest until deleted |
@@ -1460,6 +1461,29 @@ Owner **user** · RLS **yes** · item T-506 · retention: until the user deletes
 | `thank_you_sent_at` | S1 |  |  |
 | `provider` | S0 |  |  |
 | `sender_verified` | S1 |  |  |
+| `cancelled_at` | S1 |  | the organizer cancelled the invitation (T-847) |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
+#### interview_invitations
+
+Owner **user** · RLS **yes** · item T-847 · retention: 18 months
+
+Invitation content follows the email data's retention (T-847 AC 5).
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `user_id` | S1 |  | RLS key |
+| `interview_item_id` | S1 |  |  |
+| `ical_uid` | S2 |  | the calendar's id for the event; a later invitation for it replaces this row |
+| `sequence` | S1 |  |  |
+| `ends_at` | S1 |  |  |
+| `time_zone` | S1 |  | IANA zone the invitation was written in |
+| `location` | S2 |  | place from the invitation; dropped when the sender was not authenticated and it held a link |
+| `meeting_url` | S2 | U | https link on a known video host; opened by the person, never fetched by us |
+| `format` | S1 |  |  |
+| `interviewers` | S2 |  | names only, at most five, never addresses |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 

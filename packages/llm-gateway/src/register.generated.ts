@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '3e122a0b513b395b2c47292ffec424e4798ff80004c7ae96134e804d947da62d';
+export const REGISTER_HASH = '85d9c2c77f09bbb371f897f9811eab67b0dc7e5fe778bb399408cf0a0d403587';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -661,7 +661,21 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'intent_lexicon.updated_at': { cls: 'S0', flags: '' },
   'intent_lexicon.version': { cls: 'S0', flags: '' },
   'intent_lexicon.weight': { cls: 'S0', flags: '' },
+  'interview_invitations.created_at': { cls: 'S1', flags: '' },
+  'interview_invitations.ends_at': { cls: 'S1', flags: '' },
+  'interview_invitations.format': { cls: 'S1', flags: '' },
+  'interview_invitations.ical_uid': { cls: 'S2', flags: '' },
+  'interview_invitations.id': { cls: 'S1', flags: '' },
+  'interview_invitations.interview_item_id': { cls: 'S1', flags: '' },
+  'interview_invitations.interviewers': { cls: 'S2', flags: '' },
+  'interview_invitations.location': { cls: 'S2', flags: '' },
+  'interview_invitations.meeting_url': { cls: 'S2', flags: 'U' },
+  'interview_invitations.sequence': { cls: 'S1', flags: '' },
+  'interview_invitations.time_zone': { cls: 'S1', flags: '' },
+  'interview_invitations.updated_at': { cls: 'S1', flags: '' },
+  'interview_invitations.user_id': { cls: 'S1', flags: '' },
   'interview_items.application_id': { cls: 'S1', flags: '' },
+  'interview_items.cancelled_at': { cls: 'S1', flags: '' },
   'interview_items.created_at': { cls: 'S1', flags: '' },
   'interview_items.deadline_at': { cls: 'S1', flags: '' },
   'interview_items.email_event_id': { cls: 'S1', flags: '' },

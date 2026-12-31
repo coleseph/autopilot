@@ -239,16 +239,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview items', () => {
     });
     const count = async (table: string): Promise<number> =>
       Number(
-        (await tdb.pool.query(`SELECT count(*) FROM ${table} WHERE user_id = $1`, [a])).rows[0]
-          .count,
+        (
+          await tdb.pool.query<{ count: string }>(
+            `SELECT count(*) FROM ${table} WHERE user_id = $1`,
+            [a],
+          )
+        ).rows[0]?.count,
       );
-    const itemRow = async (id: string) =>
-      (
-        await tdb.pool.query(
-          'SELECT status, scheduled_at, cancelled_at FROM interview_items WHERE id = $1',
-          [id],
-        )
-      ).rows[0];
+    const itemRow = async (
+      id: string,
+    ): Promise<{ status: string; scheduled_at: Date | null; cancelled_at: Date | null }> => {
+      const r = await tdb.pool.query<{
+        status: string;
+        scheduled_at: Date | null;
+        cancelled_at: Date | null;
+      }>('SELECT status, scheduled_at, cancelled_at FROM interview_items WHERE id = $1', [id]);
+      return r.rows[0] ?? { status: '', scheduled_at: null, cancelled_at: null };
+    };
     const newItem = async (n: number): Promise<string> => {
       const ev = (
         await tdb.pool.query<{ id: string }>(
