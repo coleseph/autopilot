@@ -43,7 +43,13 @@ export const APPS = {
     assets: [],
   },
   workers: {
-    entries: { main: 'apps/workers/src/main.ts' },
+    // `mail.js` is the mail service (T-1014), its own process and login; `mail-parse.js` the child that
+    // reads one hostile message for it.
+    entries: {
+      main: 'apps/workers/src/main.ts',
+      mail: 'apps/workers/src/mail-main.ts',
+      'mail-parse': 'apps/workers/src/inbound/parse-child.ts',
+    },
     assets: [
       { pkg: 'packages/intents', dir: 'interview-packs' },
       { pkg: 'packages/intents', dir: 'packs' },

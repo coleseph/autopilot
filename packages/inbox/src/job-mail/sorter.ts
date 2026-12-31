@@ -162,7 +162,10 @@ async function classify(deps: JobMailSorterDeps, s: Seen, domain: string | null,
       text: s.mail.text,
       authenticationResults: authenticationResults(s.a, domain),
     },
-    { model: model === null ? null : screenedModel(model, deps.screen), authservId: SES_AUTHSERV_ID },
+    {
+      model: model === null ? null : screenedModel(model, deps.screen),
+      authservId: SES_AUTHSERV_ID,
+    },
   );
 }
 

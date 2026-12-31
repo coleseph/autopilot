@@ -93,6 +93,10 @@ describe('dependency-cruiser boundary rules', () => {
     expect(cruise('bad').out).toContain('gmail-role-imports-no-hostile-web-parsers');
   });
 
+  it('fails when the mail service reaches crawler code, even through another module (T-1014)', () => {
+    expect(cruise('bad').out).toContain('mail-service-imports-no-other-work');
+  });
+
   it('fails when production code imports the consent test doubles, and lets tests do it (T-924)', () => {
     expect(cruise('bad').out).toContain('ai-consent-test-double-only-in-tests');
     expect(cruise('good').status).toBe(0);

@@ -71,6 +71,22 @@ export interface WorkerCtx {
   readonly closers: (() => Promise<void>)[];
 }
 
+/** What the model gateway needs of a process: the mail service (mail-main.ts) has no WorkerCtx. */
+export interface GatewayCtx {
+  readonly cfg: Pick<
+    WorkerBootConfig,
+    | 'ENV'
+    | 'LLM_MODE'
+    | 'LLM_ALLOW_LIVE'
+    | 'CI'
+    | 'ANTHROPIC_API_KEY'
+    | 'LLM_REPLAY_DIR'
+    | 'ENRICH_BATCH'
+  >;
+  readonly data: DataAccessHandle;
+  readonly fallbacks: string[];
+}
+
 export function workerContext(
   cfg: WorkerBootConfig,
   role: WorkerRole,
@@ -117,7 +133,11 @@ export function workerContext(
 }
 
 /** Records a dev/test stand-in, or refuses it outside dev and test. */
-export function localOnly(ctx: WorkerCtx, what: string, tag: string): void {
+export function localOnly(
+  ctx: { readonly cfg: Pick<WorkerBootConfig, 'ENV'>; readonly fallbacks: string[] },
+  what: string,
+  tag: string,
+): void {
   if (!isLocalEnv(ctx.cfg.ENV))
     throw new WorkerCompositionError(`${what} is for dev and test only`);
   if (!ctx.fallbacks.includes(tag)) ctx.fallbacks.push(tag);
@@ -182,16 +202,16 @@ export function buildModels(ctx: WorkerCtx): {
  * answer per call, with no cache, so a withdrawal stops the next call. There is no allow-all here;
  * the test double lives in the gateway's testing export and a boundaries rule keeps it out of this file.
  */
-export function buildConsent(ctx: WorkerCtx): ConsentPort {
+export function buildConsent(ctx: Pick<WorkerCtx, 'data'>): ConsentPort {
   return createDbConsent(ctx.data, { version: AI_CONSENT_VERSION });
 }
 
 /**
- * The model gateway alone, for a role that calls models but embeds nothing (the gmail role, CO-18):
+ * The model gateway alone, for a role that calls models but embeds nothing (the gmail role, CO-18, and the mail service):
  * it is never handed the embedding key.
  */
 export function buildGateway(
-  ctx: WorkerCtx,
+  ctx: GatewayCtx,
   ledger = createDbLedger(ctx.data),
 ): Gateway & BatchGateway {
   const { cfg } = ctx;

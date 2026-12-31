@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./job-mail": "./src/job-mail/index.ts"
+    "./job-mail": "./src/job-mail/index.ts",
+    "./raw-mail": "./src/job-mail/raw-mail.ts",
+    "./testing": "./src/job-mail/__tests__/mail-world.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
