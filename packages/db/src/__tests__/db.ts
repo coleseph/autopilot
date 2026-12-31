@@ -284,3 +284,4 @@ export {
   transactionTimes,
   type RealClockCall,
 } from './database-clock.js';
+export { clearPostingFlagForTest } from './posting-clear.js';
