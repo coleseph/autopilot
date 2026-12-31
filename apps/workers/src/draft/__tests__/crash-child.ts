@@ -1,7 +1,8 @@
 /**
  * Child process for the draft workflow crash test (workflow.crash.int.test.ts). With CRASH_AT set,
  * it stops forever right after that step's transaction commits (before DBOS checkpoints the step),
- * and the parent SIGKILLs it: `draft` after the draft save, `draft_ready` after that transition.
+ * and the parent SIGKILLs it: `draft` after the draft save, `draft_ready` after that transition,
+ * `prepare` between the prepared answers and the placement (T-956).
  * A second run without CRASH_AT recovers the workflow on launch.
  */
 import { writeFileSync } from 'node:fs';
@@ -20,7 +21,7 @@ const env = z
     WORKFLOW_ID: z.string(),
     SIGNAL_FILE: z.string(),
     START: z.enum(['0', '1']),
-    CRASH_AT: z.enum(['', 'draft', 'draft_ready']),
+    CRASH_AT: z.enum(['', 'draft', 'draft_ready', 'prepare']),
   })
   .parse(process.env);
 
@@ -44,6 +45,9 @@ const data: DataAccess = {
   withSystemTxIfAny: (req, fn, count) => inner.withSystemTxIfAny(req, fn, count),
   withGlobalReadTx: (fn) => inner.withGlobalReadTx(fn),
   withSystemTx: async (req, fn) => {
+    // T-956 (W3 on #905): the answers are prepared and the placement has not begun. The
+    // application is `drafted` with nothing queued for it; only the recovered run places it.
+    if (env.CRASH_AT === 'prepare' && req.reason === 'draft place') await hang();
     const out = await inner.withSystemTx(req, fn);
     if (env.CRASH_AT === 'draft_ready' && req.reason.endsWith(' draft_ready')) await hang();
     return out;
@@ -72,6 +76,8 @@ configureEngine({ systemDatabaseUrl: env.DATABASE_URL, logLevel: 'error' });
 const workflow = registerDraftWorkflow({
   data,
   gateway: {} as never,
+  matcher: { match: () => Promise.resolve({ kind: 'unknown' }) },
+  routeOpen: () => Promise.resolve(false),
   tailor: () =>
     Promise.resolve({
       kind: 'ok',

@@ -9,8 +9,9 @@ import { RefreshControl } from 'react-native';
 import type { Call } from '@autopilot/app-client';
 import {
   HANDOFF_PHONE,
+  PLACEMENT_REASONS_HEADING,
+  FIRST_COVER_NOTE,
   REVIEW_DONE_TEXT,
-  approveCoverTemplate,
   approveReview,
   buildReviewView,
   loadReview,
@@ -23,7 +24,7 @@ import { keyOf, useQuery } from '../data';
 import { OldDataBanner } from '../shell/notes';
 import { StateView, stateKindFor } from '../shell/state-view';
 import { Button, Card, Page, PageHeader, Section, Stack, Text } from '../ui';
-import { APPROVED_NOTE, FIRST_COVER_NOTE } from './copy';
+import { APPROVED_NOTE } from './copy';
 import { useDecision } from './decision';
 import { Bullet } from './edit';
 import { Answers, DecisionStatus, Requirements, SourceFacts } from './parts';
@@ -87,10 +88,19 @@ function Resume({
   );
 }
 
-const sendCover = (call: Call, id: string) => approveCoverTemplate(call, id);
+/** Why the application is with the person and was not sent for them (T-956). */
+function PlacementReasons({ view }: { view: ReviewView }) {
+  if (view.placementReasons.length === 0) return null;
+  return (
+    <Section title={PLACEMENT_REASONS_HEADING}>
+      {view.placementReasons.map((line) => (
+        <Text key={line}>{line}</Text>
+      ))}
+    </Section>
+  );
+}
 
-function CoverLetter({ view, reload }: { readonly view: ReviewView; readonly reload: () => void }) {
-  const cover = useDecision(sendCover, REVIEW_DONE_TEXT.approveCover, reload);
+function CoverLetter({ view }: { readonly view: ReviewView }) {
   const letter = view.coverLetter;
   if (letter === null) return null;
   return (
@@ -98,27 +108,21 @@ function CoverLetter({ view, reload }: { readonly view: ReviewView; readonly rel
       <Text>{letter.text}</Text>
       <SourceFacts sources={letter.sources} />
       {letter.firstApprovalPending ? (
-        <Stack gap="2">
-          <Text>{FIRST_COVER_NOTE}</Text>
-          <Button
-            variant="secondary"
-            pending={cover.state.status === 'pending'}
-            onPress={() => void cover.run(view.applicationId)}
-          >
-            Approve this cover letter
-          </Button>
-        </Stack>
+        <Text>{FIRST_COVER_NOTE}</Text>
       ) : (
         <Text accessibilityLiveRegion="polite">{REVIEW_DONE_TEXT.approveCover}</Text>
       )}
-      <DecisionStatus state={cover.state} note={cover.note} />
     </Section>
   );
 }
 
-type ApproveArgs = { readonly id: string; readonly draftVersion: number };
+type ApproveArgs = {
+  readonly id: string;
+  readonly draftVersion: number;
+  readonly withCover: boolean;
+};
 const sendApprove = (call: Call, a: ApproveArgs, key: string) =>
-  approveReview(call, a.id, a.draftVersion, key);
+  approveReview(call, a.id, a.draftVersion, key, a.withCover);
 const sendSkip = (call: Call, id: string, key: string) => skipReview(call, id, 'skip_other', key);
 
 function Decide({ view, reload }: { readonly view: ReviewView; readonly reload: () => void }) {
@@ -138,7 +142,11 @@ function Decide({ view, reload }: { readonly view: ReviewView; readonly reload: 
             disabled={!view.canApprove}
             pending={approve.state.status === 'pending'}
             onPress={() =>
-              void approve.run({ id: view.applicationId, draftVersion: view.draftVersion })
+              void approve.run({
+                id: view.applicationId,
+                draftVersion: view.draftVersion,
+                withCover: view.coverLetter?.firstApprovalPending === true,
+              })
             }
           >
             Approve
@@ -187,9 +195,10 @@ function Review({
     <Page refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={q.refresh} />}>
       {s.old ? <OldDataBanner fetchedAt={s.fetchedAt} now={now()} onRetry={q.refresh} /> : null}
       <PageHeader title={view.heading} onBack={onBack} backLabel={BACK} />
+      <PlacementReasons view={view} />
       <Requirements view={view} />
       <Resume view={view} data={s.data} reload={q.refresh} />
-      <CoverLetter view={view} reload={q.refresh} />
+      <CoverLetter view={view} />
       <Answers view={view} />
       <Decide view={view} reload={q.refresh} />
     </Page>

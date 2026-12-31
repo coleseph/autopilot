@@ -33,6 +33,8 @@ export const AUDIT_ACTIONS = [
   'application.submit.auto',
   /** T-704: an Auto application whose first cover letter is unapproved goes to the user's review. */
   'application.lane_demoted',
+  /** T-956 part 4: the draft step wrote the lane the rules gave a drafted application. */
+  'application.lane_placed',
   /** T-704 part 2: a resume file was rendered and sealed (ids and hash only). */
   'artifact.rendered',
   /** T-704 part 2: the owner downloaded a rendered resume. */
@@ -159,6 +161,7 @@ export const AUDIT_EMITTERS: Readonly<Record<AuditAction, string>> = {
   'lane_policy.change': 'T-310',
   'application.submit.auto': 'T-409',
   'application.lane_demoted': 'T-704',
+  'application.lane_placed': 'T-956',
   'artifact.rendered': 'T-704',
   'artifact.downloaded': 'T-704',
   'posting.reported': 'T-301',

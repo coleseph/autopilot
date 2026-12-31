@@ -1,5 +1,5 @@
 {
-  "id": "42d6f1ee-1939-4ce8-be6a-59447cc9011d",
+  "id": "f9086380-86bb-4069-b78b-7b4108dcad9d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5066,8 +5066,8 @@
           "method": "btree",
           "with": {}
         },
-        "job_embeddings_vector_idx": {
-          "name": "job_embeddings_vector_idx",
+        "job_embeddings_vector_ef200_idx": {
+          "name": "job_embeddings_vector_ef200_idx",
           "columns": [
             {
               "expression": "vector",
@@ -5080,7 +5080,10 @@
           "isUnique": false,
           "concurrently": false,
           "method": "hnsw",
-          "with": {}
+          "with": {
+            "m": 16,
+            "ef_construction": 200
+          }
         }
       },
       "foreignKeys": {
@@ -5448,6 +5451,49 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "job_locations_region_city_idx": {
+          "name": "job_locations_region_city_idx",
+          "columns": [
+            {
+              "expression": "region",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "city",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "job_locations_lat_lon_idx": {
+          "name": "job_locations_lat_lon_idx",
+          "columns": [
+            {
+              "expression": "lat",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lon",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"job_locations\".\"lat\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -6248,6 +6294,28 @@
           ],
           "isUnique": false,
           "where": "dedupe_fingerprint IS NULL AND normalized_title IS NOT NULL AND description_text IS NOT NULL AND NOT (enrich_status = 'pending' AND content_hash IS NOT NULL AND enriched_hash IS DISTINCT FROM content_hash)",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "jobs_archive_due_idx": {
+          "name": "jobs_archive_due_idx",
+          "columns": [
+            {
+              "expression": "closed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "closed_at IS NOT NULL AND content_hash IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -9239,6 +9307,12 @@
         "send_after": {
           "name": "send_after",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "placement_reasons": {
+          "name": "placement_reasons",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": false
         },
@@ -12311,6 +12385,12 @@
           "notNull": true,
           "default": false
         },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -13779,6 +13859,174 @@
         "system_checks_detail_ck": {
           "name": "system_checks_detail_ck",
           "value": "\"system_checks\".\"detail_code\" IS NULL OR \"system_checks\".\"detail_code\" ~ '^[a-z][a-z0-9_]{0,63}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.interview_invitations": {
+      "name": "interview_invitations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interview_item_id": {
+          "name": "interview_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ical_uid": {
+          "name": "ical_uid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meeting_url": {
+          "name": "meeting_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "interviewers": {
+          "name": "interviewers",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "interview_invitations_item_idx": {
+          "name": "interview_invitations_item_idx",
+          "columns": [
+            {
+              "expression": "interview_item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "interview_invitations_user_uid_key": {
+          "name": "interview_invitations_user_uid_key",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ical_uid",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "interview_invitations_user_id_users_id_fk": {
+          "name": "interview_invitations_user_id_users_id_fk",
+          "tableFrom": "interview_invitations",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "interview_invitations_interview_item_id_interview_items_id_fk": {
+          "name": "interview_invitations_interview_item_id_interview_items_id_fk",
+          "tableFrom": "interview_invitations",
+          "tableTo": "interview_items",
+          "columnsFrom": [
+            "interview_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "interview_invitations_format_ck": {
+          "name": "interview_invitations_format_ck",
+          "value": "\"interview_invitations\".\"format\" is null or \"interview_invitations\".\"format\" in ('video', 'phone', 'onsite')"
+        },
+        "interview_invitations_interviewers_ck": {
+          "name": "interview_invitations_interviewers_ck",
+          "value": "\"interview_invitations\".\"interviewers\" is null or cardinality(\"interview_invitations\".\"interviewers\") <= 5"
         }
       },
       "isRLSEnabled": false
@@ -21344,6 +21592,156 @@
         "shared_candidate_cards_skills_ck": {
           "name": "shared_candidate_cards_skills_ck",
           "value": "cardinality(\"shared_candidate_cards\".\"skill_keys\") <= 5"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.start_roles": {
+      "name": "start_roles",
+      "schema": "",
+      "columns": {
+        "role_id": {
+          "name": "role_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "title_id": {
+          "name": "title_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level": {
+          "name": "level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "work_type": {
+          "name": "work_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refuses_sponsor": {
+          "name": "refuses_sponsor",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "needs_us_person": {
+          "name": "needs_us_person",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "needs_clearance": {
+          "name": "needs_clearance",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pay_top_usd": {
+          "name": "pay_top_usd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remote_us": {
+          "name": "remote_us",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "in_us": {
+          "name": "in_us",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "place_ids": {
+          "name": "place_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "states": {
+          "name": "states",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "first_listed_at": {
+          "name": "first_listed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "start_roles_title_idx": {
+          "name": "start_roles_title_idx",
+          "columns": [
+            {
+              "expression": "title_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "not \"start_roles\".\"hidden\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "start_roles_role_id_job_search_role_id_fk": {
+          "name": "start_roles_role_id_job_search_role_id_fk",
+          "tableFrom": "start_roles",
+          "tableTo": "job_search",
+          "columnsFrom": [
+            "role_id"
+          ],
+          "columnsTo": [
+            "role_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "start_roles_level_ck": {
+          "name": "start_roles_level_ck",
+          "value": "\"start_roles\".\"level\" is null or \"start_roles\".\"level\" in ('intern', 'junior', 'mid', 'senior', 'staff', 'principal', 'distinguished', 'manager', 'senior_manager', 'director', 'senior_director', 'vp', 'c_level')"
+        },
+        "start_roles_work_type_ck": {
+          "name": "start_roles_work_type_ck",
+          "value": "\"start_roles\".\"work_type\" is null or \"start_roles\".\"work_type\" in ('permanent', 'contract', 'temporary', 'internship')"
+        },
+        "start_roles_mode_ck": {
+          "name": "start_roles_mode_ck",
+          "value": "\"start_roles\".\"mode\" is null or \"start_roles\".\"mode\" in ('remote', 'hybrid', 'onsite')"
         }
       },
       "isRLSEnabled": false

@@ -98,6 +98,7 @@ export * from './submit-facts.js';
 export * from './breakglass-use.js';
 export * from './scopes.js';
 export * from './vector.js';
+export * from './match-recall.js';
 export { chunks, WRITE_CHUNK } from './batch.js';
 export * from './schema/index.js';
 export * from './seed/titles/index.js';
@@ -290,6 +291,7 @@ export * from './job-search.js';
 export * from './job-search-query.js';
 export * from './job-search-view.js';
 export * from './job-closure.js';
+export * from './job-archive.js';
 export { clearBoardListed } from './last-seen.js';
 export * from './pay.js';
 export {

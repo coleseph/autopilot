@@ -17,6 +17,7 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   pollEventsOnce: 'notify.ses_events',
   runOptOutCheck: 'privacy.ai_optout_check',
   runClosedJobSweep: 'discovery.closed_job_sweep',
+  runJobArchive: 'discovery.archive_jobs',
   runIntentSeed: 'intents.seed_catalog',
   runTitleSeed: 'titles.seed_catalog',
   runTermsWatch: 'terms.watch',

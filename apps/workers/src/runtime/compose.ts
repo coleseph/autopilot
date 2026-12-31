@@ -68,7 +68,7 @@ import {
   type DataExportInput,
   type ExportDownloadCleanupInput,
 } from '../privacy/index.js';
-import { runClosedJobSweep } from '../discovery/index.js';
+import { runClosedJobSweep, runJobArchive } from '../discovery/index.js';
 import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
 import { runTitleSeed } from '../titles/seed.js';
@@ -167,6 +167,8 @@ export interface WorkerWiring {
   readonly closedJobSweep?: boolean;
   /** T-975: the 15-minute recount of shared candidate cards. General service only. */
   readonly cardStats?: boolean;
+  /** Turns on the daily archive of closed jobs (T-827). */
+  readonly jobArchive?: boolean;
   /** T-728: seeds the Question Intent Library (general role). */
   readonly intentSeed?: boolean;
   /** T-989: loads the curated job title list (general role). */
@@ -308,8 +310,10 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
  * T-810: what a dead row of each topic does beyond the `outbox.dead` log and its alarm. Every topic
  * chooses, and a test pins the map, so a new topic cannot stay silent by default.
  * - `raise_needs_you`: the application waits on that row, so a dead row tells the user (dead hook).
- * - `alarm_only`: ops sees the alarm and requeues through the admin console; nothing waits for
- *   the user to act.
+ * - `alarm_only`: ops sees the alarm and requeues through the admin console. For most topics
+ *   nothing waits on the row. `workflow.prepare_answers` is the exception since T-956: a `drafted`
+ *   application (after the person's answer, or on the day after a daily-limit wait) waits on it,
+ *   so a dead row there must be requeued by ops; the alarm is the only signal.
  */
 export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' | 'alarm_only'>> =
   Object.freeze({
@@ -379,6 +383,15 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
                 data: w.data,
                 ...(w.onClosedJobSkipped ? { onSkipped: w.onClosedJobSkipped } : {}),
               });
+            },
+          },
+        }
+      : {}),
+    ...(w.jobArchive === true
+      ? {
+          'discovery.archive_jobs': {
+            run: async () => {
+              await runJobArchive({ data: w.data });
             },
           },
         }

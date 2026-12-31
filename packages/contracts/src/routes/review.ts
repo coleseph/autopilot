@@ -48,6 +48,11 @@ export const ApplicationReview = z.object({
   state: ApplicationStateSchema,
   /** The draft version an edit or an approval names (T-708): it covers exactly what the user saw. */
   draftVersion: z.number().int().positive(),
+  /**
+   * Why the lane policy placed the application where it is (T-956 D1): its reason codes, for the
+   * screen to say in plain words. Empty when nothing was stored; defaults for older servers.
+   */
+  placementReasons: z.array(z.string().max(64)).max(32).default([]),
   posting: z.object({
     title: z.string(),
     company: z.string(),
@@ -166,7 +171,15 @@ export const applicationsReviewApprove = defineContract({
   method: 'POST',
   path: '/v1/applications/:applicationId/review/approve',
   params: strict({ applicationId: Id }),
-  body: strict({ clientKey: ClientKey, draftVersion: z.number().int().positive() }),
+  body: strict({
+    clientKey: ClientKey,
+    draftVersion: z.number().int().positive(),
+    /**
+     * T-745: the one press. True also approves the letter as this profile's template, in the same
+     * transaction, when that approval is still open. It never touches automatic sending (T-955).
+     */
+    approveCoverTemplate: z.boolean().optional(),
+  }),
   response: z.object({ state: z.literal('approved'), approvedAt: z.iso.datetime() }),
   auth: withMobile(applicationOwner),
 });

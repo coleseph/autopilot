@@ -9,6 +9,7 @@ Ordering merges, renumbering migrations and rebuilding generated files are done 
    - gives the branch's own migrations the next free numbers and a journal `when` later than main's, and renames their tags in the files the branch changed;
    - rebuilds the drizzle snapshot and the lockfile when they moved (the traceability matrix is never committed), the files built from the data registers, and, when main and the branch both changed them, the API files, the S3 field rules and the infra snapshots (`BUILDS` in `tools/merge/prep.ts`);
    - keeps both sides' new rows where both added whole rows at the same place of a known list (`tools/merge/rows.ts`: the register tables, table owners, retention rules, the db and core index files), and prints their names;
+   - merges `docs/plan/trace-reasons.json` by criterion, so only two different changes to the same entry stop it;
    - commits, pushes, and adds the `merge-queue` label.
 2. Leave it. The `merge-queue` workflow runs from main after each finished `ci` run and every ten minutes, and lands what is ready, lowest number first. To start it at once: `gh api -X POST repos/coleseph/autopilot/actions/workflows/merge-queue.yml/dispatches -f ref=main`.
 3. Run step 1 again only when it comments on the pull request that the branch needs it. Main moving on is not a reason to: the merge train below tests the branch with the new main.
@@ -17,7 +18,7 @@ Keep a pull request a draft until it is finished. The queue labels an open pull 
 
 ## Conflicts with main
 
-The queue starts the `merge-prep` workflow for an approved pull request that conflicts with main. That runs `merge:prep` on the branch and pushes the result, so no session is needed. An unreviewed one waits, because every push costs a full `ci` run. When a file conflicts that needs a decision, the workflow comments with its name, and the branch waits for a push.
+The queue starts the `merge-prep` workflow for an approved pull request that conflicts with main. That runs `merge:prep` on the branch and pushes the result, so no session is needed. An unreviewed one waits, because a push before the tests passed costs a full `ci` run. When a file conflicts that needs a decision, the workflow comments with its name, and the branch waits for a push.
 
 The first job of the workflow runs the branch's code and has a read-only token. The second has the merge App's token, runs main's code, and pushes only commits that add to the branch. Without the App (below) the queue asks for step 1 in a comment instead.
 
@@ -33,14 +34,27 @@ A labelled pull request from this repository lands when:
 
 - `ci-ok`, the `CodeQL` job and the code-scanning result (also named `CodeQL`) passed on its head commit;
 - it merges into main without a conflict;
-- the watchdog approved the change as it now stands, when it touches an invariant carrier (doc 09 section 3) or the test lock holds something. Taking main, renumbering a migration or rebuilding a generated file (the journal, the snapshot, and the files built from the data registers, listed in `REGISTER_OUTPUTS` and `BUILDS` in `tools/merge/prep.ts`; CI compares each with its generator) keeps the approval (`tools/merge/carry.ts`, logged in the queue run with both commits); any other edit voids it, also one in `pnpm-lock.yaml`, in a migration's SQL or in the journal's own entries;
+- the watchdog approved the change as it now stands, when it touches an invariant carrier (doc 09 section 3) or the test lock holds something. Taking main, renumbering a migration or rebuilding a generated file (the journal, the snapshot, and the files built from the data registers, listed in `REGISTER_OUTPUTS` and `BUILDS` in `tools/merge/prep.ts`; `pnpm ci:generated` in the `security-docs` job rebuilds each one and compares it in full, and the two infra files are compared by their own tests) keeps the approval (`tools/merge/carry.ts`, logged in the queue run with both commits); any other edit voids it, also one in `pnpm-lock.yaml`, in a migration's SQL or in the journal's own entries;
 - the second reviewer approved it, when its number is odd, with a comment that starts `Second Opus review: APPROVED at <sha>`. The same rule voids it;
 - neither reviewer's last verdict asks for changes. One reviewer's approval does not lift the other's request;
 - the last finished `ci` run on main passed. The pull request that repairs main carries `fixes-main`, which also puts it first.
 
+## Short runs of `ci`
+
+`ci` keeps only `install`, `typecheck`, `lint`, `test-lock`, `gitleaks` and `security-docs`, and leaves the other jobs out, in two cases (T-887). The job `tested` decides (`tools/ci/light.sh`), and on any doubt everything runs:
+
+- **Design documents only.** Every changed file is `docs/design/*.md`. No code reads those, and the one check that does is in `security-docs`. Other documents run everything, because tests read them. Main is let off the same way when such a document lands on files that passed.
+- **The branch only took main.** `ci-ok` passed on an earlier head with the same change, by the rule that also carries a review (`tools/merge/took-main.ts`). The merge train then runs every test on the files that land. The queue lands such a branch on the train and nowhere else, also when its own run was a full one.
+
+On a pull request main's copy of the rule decides, with main's packages. The queue does not repeat the decision: it reads from the run whether the tests ran (`coverage` passed), and whatever had a short run lands on the train, design documents aside.
+
+To see a whole run on a branch: `gh api -X POST repos/coleseph/autopilot/actions/workflows/ci.yml/dispatches -f ref=<branch>`.
+
+A test that starts to read `docs/design` has to run in one of the kept jobs, or the first case has to go.
+
 ## Slow tests
 
-The browser tests, the full-system test and the Android build (`slow.yml`) do not run on every push. When a pull request is approved and its other checks passed, the queue starts them on the branch, and it lands only when they pass. When they fail, the queue runs the failed jobs once more before it asks for a fix, because the cause is often a download that failed. Image builds start with them and are only shown. A documentation-only change needs none.
+The browser tests, the full-system test and the Android build (`slow.yml`) do not run on every push. When a pull request is approved and its other checks passed, the queue starts them on the branch, and it lands only when they pass. When they fail, the queue runs the failed jobs once more before it asks for a fix, because the cause is often a download that failed. Image builds and the phone's emulator and iOS builds (`mobile.yml`, `mobile-ios.yml`) start with them and are only shown. A documentation-only change needs none, and a branch that only took main since they passed does not run them again: the train does.
 
 To run them earlier, before asking for a review of something that touches those journeys: `gh api -X POST repos/coleseph/autopilot/actions/workflows/slow.yml/dispatches -f ref=<branch>`. The queue uses that result.
 
@@ -48,14 +62,23 @@ The merge train and main always run everything. A branch from before `slow.yml` 
 
 ## The merge train
 
-A ready pull request lands at once when nothing that landed since it last took main can affect it: no common file, no common workspace, no workspace that one side builds on, and no build or CI file on one side with code on the other.
+A ready pull request lands at once when nothing that landed since it last took main can affect it: no common file, no common workspace, no workspace that one side builds on, and no build or CI file on one side with code on the other. One that took main without changing its own work always rides the train (see the short runs above).
 
 The others are tested together. The queue merges up to ten of them, in order, onto main in the branch `merge-train`, and runs `ci` and `CodeQL` on it once.
 
 - Both pass: it lands them all, one squash commit each, and checks that main now holds exactly the files the train tested. The `ci` run on main then sees that too (`tested`, tools/ci/already-tested.sh) and passes without running them again.
 - One fails: its failed jobs run once more. If they fail again, it tries the first half, and so on. A pull request that fails alone on top of main gets a comment and waits for a push; the rest carry on.
 - Main moves, or a pull request on the train is pushed to, unlabelled or loses its approval: it drops the train and builds a new one.
-- One that conflicts with another ahead of it stays off until that one landed. Then it gets the comment about the conflict.
+- One whose own lines conflict with another ahead of it stays off until that one landed. Then it gets the comment about the conflict.
+
+**Several migrations on one train (T-887).** Two pull requests that each add a migration always conflict, on the journal and the snapshot, and so do two that move another generated file. The queue then starts the `merge-train` workflow (`tools/merge/stack.ts`), which builds the train:
+
+1. `build` has a read-only token, because it runs the branches' code. In order, it runs `merge:prep` for each pull request, for main as it will be once the ones ahead of it have landed. So the train has the numbers they land with.
+2. `publish` has the App's token and runs main's code. It reads the train as data and refuses it unless every change is the one its pull request makes, by the rule that also carries a review (`sameWork` in `tools/merge/carry.ts`). The queue checks this again before it lands anything.
+
+When the train passes, the first one lands. The next one does not merge into the new main by itself, so the queue pushes main to its branch, with exactly the files the train tested as the result (`tools/merge/follow.ts`). That commit needs its own `ci-ok` (a short run) and `CodeQL` like any other, and then lands without a new train. So each further one takes minutes. Meanwhile nothing else lands, and no other branch is prepared.
+
+If one of them is pushed to, loses its approval or fails a check, the rest of the train is dropped and `ci` runs on main, which then holds a part of what was tested. Without the App the train takes one migration at a time, as before. The queue stacks at most twice for one state of main; after that it also goes on with what fits. To see what it did, read the newest run of `merge-train`.
 
 Never push to `merge-train`; the queue deletes and rebuilds it.
 
