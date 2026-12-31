@@ -194,7 +194,7 @@ export interface ListingEmbedding {
   readonly traceId: string;
 }
 
-/** The model ledger's row for it (migration 0143): the only thing this role can add to that table. */
+/** The model ledger's row for it: the only thing this role can add to that table. */
 export async function listingRecordEmbedding(tx: Tx, row: ListingEmbedding): Promise<void> {
   await tx.execute(sql`SELECT listing_record_embedding(${row.model}, ${row.tokens}, ${row.costUsdMicros},
     ${row.outcome}, ${row.transport}, ${row.traceId})`);
