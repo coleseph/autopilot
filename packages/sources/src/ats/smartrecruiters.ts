@@ -5,7 +5,8 @@
  *   detail: GET .../postings/{id}   (descriptions need this second call)
  *
  * Quirks: pages hold at most 100 postings, so the list walks pages (bounded at
- * MAX_PAGES); an unknown company answers 200 with zero results, which is an empty
+ * MAX_PAGES, 20,000 postings; a longer board is returned with `complete: false`, never as a whole
+ * one, so it closes no job); an unknown company answers 200 with zero results, which is an empty
  * board, not an error. Whole-list ETags don't apply to a paged list, so none is kept.
  */
 import { z } from 'zod';
@@ -33,7 +34,7 @@ import { htmlToText } from './html.js';
 export const SMARTRECRUITERS_SOURCE = 'smartrecruiters_api';
 const HOST = 'https://api.smartrecruiters.com';
 const PAGE = 100;
-export const SMARTRECRUITERS_MAX_PAGES = 50;
+export const SMARTRECRUITERS_MAX_PAGES = 200;
 
 const Location = z
   .looseObject({

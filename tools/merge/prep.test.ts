@@ -187,6 +187,38 @@ describe('merge:prep', { timeout: 60_000 }, () => {
     expect(sh('status', '--porcelain')).toBe('');
   });
 
+  it('merges trace reasons by criterion, and stops on two reasons for one (T-887)', () => {
+    const reasons = 'docs/plan/trace-reasons.json';
+    const file = (e: Record<string, string>): string =>
+      `${JSON.stringify(
+        Object.fromEntries(Object.entries(e).map(([k, reason]) => [k, { reason }])),
+        null,
+        2,
+      )}\n`;
+    put(reasons, file({ 'T-1 AC 1': 'a', 'T-2 AC 1': 'b' }));
+    save();
+    sh('checkout', '-q', 'main');
+    sh('merge', '-q', 'pr');
+    put(reasons, file({ 'T-1 AC 1': 'a', 'T-3 AC 1': 'main' }));
+    save();
+    sh('checkout', '-q', 'pr');
+    put(reasons, file({ 'T-1 AC 1': 'a', 'T-2 AC 1': 'b', 'T-4 AC 1': 'mine' }));
+    save();
+    expect(prep()).toMatchObject({ status: 0 });
+    expect(readFileSync(join(dir, reasons), 'utf8')).toBe(
+      file({ 'T-1 AC 1': 'a', 'T-3 AC 1': 'main', 'T-4 AC 1': 'mine' }),
+    );
+
+    sh('checkout', '-q', 'main');
+    put(reasons, file({ 'T-1 AC 1': 'one way' }));
+    save();
+    sh('checkout', '-q', 'pr');
+    put(reasons, file({ 'T-1 AC 1': 'another' }));
+    save();
+    expect(prep()).toMatchObject({ status: 1 });
+    expect(sh('status', '--porcelain')).toBe('');
+  });
+
   it('rebuilds the infra snapshot when both sides changed it, and only then', () => {
     const snap = 'infra/test/__snapshots__/snapshot.test.ts.snap';
     put('infra/test/snapshot.test.ts', '// test\n');
