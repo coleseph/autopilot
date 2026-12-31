@@ -226,6 +226,25 @@ function invitationOf(deps: JobMailSorterDeps, s: Seen, cls: EmailClassification
   });
 }
 
+const overLimit = (counts: MailCounts): boolean =>
+  counts.day >= JOB_MAIL_LIMITS.day || counts.sender >= JOB_MAIL_LIMITS.sender;
+
+/** What the database knows before the message is sorted. */
+function knownBefore(
+  deps: JobMailSorterDeps,
+  s: Seen,
+  m: { source: InboundSource; key: string; domain: string | null; authenticated: boolean },
+) {
+  const { userId } = s.to;
+  return asUser(deps, userId, 'job mail before', async (tx) => ({
+    copy: await earlierCopy(tx, userId, m.source, m.key),
+    zone: await userTimeZone(tx, userId),
+    employer:
+      m.authenticated && m.domain !== null && (await isEmployerDomain(tx, userId, m.domain)),
+    counts: await mailCounts(tx, userId, senderKey(deps, s, m.authenticated, false), false),
+  }));
+}
+
 async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
   const { userId, addressId, way } = s.to;
   const source: InboundSource = way === 'application' ? 'address' : 'forwarded';
@@ -233,12 +252,7 @@ async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
   const domain = s.mail === null ? null : senderDomainOf(fromLine(s.mail));
   const authenticated = authenticationResults(s.a, domain).length > 0;
   const key = messageKey(deps, s, authenticated ? domain : null);
-  const known = await asUser(deps, userId, 'job mail before', async (tx) => ({
-    copy: await earlierCopy(tx, userId, source, key),
-    zone: await userTimeZone(tx, userId),
-    employer: authenticated && domain !== null && (await isEmployerDomain(tx, userId, domain)),
-    counts: await mailCounts(tx, userId, senderKey(deps, s, authenticated, false), false),
-  }));
+  const known = await knownBefore(deps, s, { source, key, domain, authenticated });
   // The queue may bring the same message twice. A way 1 object that a row points at stays.
   if (known.copy !== null) return known.copy.objectKey === objectKey ? 'waiting' : 'copy';
 
@@ -246,10 +260,7 @@ async function sortFor(deps: JobMailSorterDeps, s: Seen): Promise<SortResult> {
   const hiringSystem = authenticated && domain !== null && isAtsDomain(domain);
   const clean = virusVerdict.status !== 'FAIL' && (spamVerdict.status !== 'FAIL' || hiringSystem);
   // Mail that SES warns about, and a flood from strangers, are read by the fixed rules alone.
-  const flood =
-    !hiringSystem &&
-    !known.employer &&
-    (known.counts.day >= JOB_MAIL_LIMITS.day || known.counts.sender >= JOB_MAIL_LIMITS.sender);
+  const flood = !hiringSystem && !known.employer && overLimit(known.counts);
   const cls = await classify(deps, s, domain, clean && !flood);
   const receivedAt = new Date(s.a.receipt.timestamp);
   const moves = clean && s.mail !== null && mayMove(s);
