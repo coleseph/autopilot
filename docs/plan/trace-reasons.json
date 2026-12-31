@@ -110,11 +110,6 @@
     "kind": "design-only",
     "reason": "Section 11 gives the build parts of T-976 and T-836 to T-843, and section 12 says nothing is left open; the reviewers check it"
   },
-  "T-991 AC 5": {
-    "kind": "later-part",
-    "reason": "T-991 builds in three parts; the last part (the operator page, for the one staff account named in the deploy configuration) names this criterion in a test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-894 AC 3": {
     "kind": "later-part",
     "reason": "T-894 lands in two parts (part 1 is the data, the name from the board and the import order); part 2 (the visibility filters of D3, the copy key of D4, the lane and send of D5) proves this criterion by naming it in a test title and replaces this entry",
@@ -143,11 +138,6 @@
   "T-975 AC 4": {
     "kind": "later-part",
     "reason": "T-975 lands in parts (part 1 is the data and the card); part 2 (the search function applies the block list and domains) proves this criterion by naming it in a test title and replaces this entry",
-    "until": "2027-01-06"
-  },
-  "T-991 AC 7": {
-    "kind": "later-part",
-    "reason": "T-991 builds in three parts; the last part (the operator page) lists every caller of the code creator, names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
   },
   "T-968 AC 6": {
