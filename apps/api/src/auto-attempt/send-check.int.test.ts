@@ -314,6 +314,21 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the last check before a send'
     for (const m of [closed, unsafe, excluded]) expect((await head(m.appId)).state).toBe('skipped');
   });
 
+  it('T-894 AC 2: an excluded company also holds back a posting of a same-name company on a page somebody added', async () => {
+    const typed = await one<{ id: string }>(
+      "INSERT INTO companies (name, normalized_name) VALUES ('Acme', 'acme') RETURNING id",
+    );
+    const m = await make({ profile: secondProfile });
+    await q('UPDATE jobs SET company_id = $2 WHERE id = $1', [m.jobId, typed.id]);
+    await q(
+      'INSERT INTO profile_preferences (user_id, profile_id, excluded_company_ids) VALUES ($1, $2, ARRAY[$3]::uuid[])',
+      [A, secondProfile, company],
+    );
+    await click(m);
+    await q('DELETE FROM profile_preferences WHERE profile_id = $1', [secondProfile]);
+    expect(await lastEvent(m.appId)).toMatchObject({ event: 'skip', reason: 'company_excluded' });
+  });
+
   it('T-956 condition 6: a weak fit skips what the placer reserved and never what the person reserved', async () => {
     const placed = await make({ reserver: 'placer', score: 40 });
     await click(placed);

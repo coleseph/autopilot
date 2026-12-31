@@ -227,6 +227,7 @@ export {
 export * from './retention.js';
 export * from './board-confirmation.js';
 export * from './board-backfill.js';
+export * from './company-exclusions.js';
 export {
   boardHealthCounts,
   claimBoardsForHealthProbe,
