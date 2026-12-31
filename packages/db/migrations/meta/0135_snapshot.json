@@ -1,5 +1,5 @@
 {
-  "id": "88ba8dee-f486-4876-9f93-7cc7cd5f1abe",
+  "id": "8ca761ab-d919-4ad5-a6da-d425894d8d5d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4537,6 +4537,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "listed_at": {
+          "name": "listed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "discovered_via": {
           "name": "discovered_via",
           "type": "text",
@@ -6205,21 +6211,6 @@
           "method": "btree",
           "with": {}
         },
-        "jobs_enrich_batch_id_idx": {
-          "name": "jobs_enrich_batch_id_idx",
-          "columns": [
-            {
-              "expression": "enrich_batch_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "jobs_source_external_key": {
           "name": "jobs_source_external_key",
           "columns": [
@@ -6369,21 +6360,6 @@
           "method": "btree",
           "with": {}
         },
-        "jobs_dedupe_idx": {
-          "name": "jobs_dedupe_idx",
-          "columns": [
-            {
-              "expression": "dedupe_fingerprint",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "jobs_fingerprint_block_idx": {
           "name": "jobs_fingerprint_block_idx",
           "columns": [
@@ -6442,34 +6418,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "jobs_title_recall_idx": {
-          "name": "jobs_title_recall_idx",
-          "columns": [
-            {
-              "expression": "title_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "last_seen_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "closed_at is null and enrich_status = 'done'",
           "concurrently": false,
           "method": "btree",
           "with": {}

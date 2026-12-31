@@ -27,7 +27,7 @@ export const UNINDEXED_FK_ALLOWLIST: Readonly<Record<string, string>> = {
 };
 
 /** Foreign keys whose child column is served by a partial index (`col IS NOT NULL`), which the planner can use for them. */
-const PARTIAL_COVERED = new Set(['jobs.duplicate_of']);
+const PARTIAL_COVERED = new Set(['jobs.duplicate_of', 'jobs.enrich_batch_id']);
 
 describe.skipIf(DATABASE_URL === undefined)('T-806 database catalog checks', () => {
   let tdb: TestDatabase;
@@ -80,12 +80,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-806 database catalog checks', () 
   });
 
   it('the partial-index exemption holds: its predicate is exactly "column is not null"', async () => {
-    const r = await tdb.pool.query<{ def: string }>(
-      `SELECT pg_get_expr(i.indpred, i.indrelid) AS def FROM pg_index i
-        WHERE i.indrelid = 'jobs'::regclass AND i.indpred IS NOT NULL
-          AND (i.indkey::int2[])[0] = (SELECT attnum FROM pg_attribute WHERE attrelid = 'jobs'::regclass AND attname = 'duplicate_of')`,
-    );
-    expect(r.rows.map((x) => x.def)).toContain('(duplicate_of IS NOT NULL)');
+    for (const fk of PARTIAL_COVERED) {
+      const column = fk.slice('jobs.'.length);
+      const r = await tdb.pool.query<{ def: string }>(
+        `SELECT pg_get_expr(i.indpred, i.indrelid) AS def FROM pg_index i
+          WHERE i.indrelid = 'jobs'::regclass AND i.indpred IS NOT NULL
+            AND (i.indkey::int2[])[0] = (SELECT attnum FROM pg_attribute WHERE attrelid = 'jobs'::regclass AND attname = $1)`,
+        [column],
+      );
+      expect(r.rows.map((x) => x.def)).toContain(`(${column} IS NOT NULL)`);
+    }
   });
 
   it('the worker and privacy logins have a statement timeout, the app login keeps its own', async () => {

@@ -4,11 +4,11 @@ import { strict } from '../common';
 import { defineContract, type AuthPolicy } from '../route';
 
 /**
- * Consent to AI data use (T-924, docs/design/T-924.md section 4). Web session only for now; the app
- * audience joins with T-925 and uses the same shapes. Granting is the user's own choice and
+ * Consent to AI data use (T-924, docs/design/T-924.md section 4). Web session and the phone (the
+ * phone's Privacy and AI screen, T-924; its first-run step is T-925), with the same shapes. Granting is the user's own choice and
  * withdrawing must never be harder than granting, so neither needs step-up.
  */
-const AUTH_WEB: AuthPolicy = { kind: 'authenticated', audiences: ['web'] };
+const AUTH_PEOPLE: AuthPolicy = { kind: 'authenticated', audiences: ['web', 'mobile'] };
 
 export const AiConsentView = z.object({
   /** The current disclosure version. */
@@ -25,7 +25,7 @@ export const aiConsentGet = defineContract({
   method: 'GET',
   path: '/v1/ai-consent',
   response: AiConsentView,
-  auth: AUTH_WEB,
+  auth: AUTH_PEOPLE,
 });
 
 /** Records the answer. A `version` other than the current one is a 409 (`stale_disclosure`). */
@@ -39,7 +39,7 @@ export const aiConsentPut = defineContract({
     client: AiConsentClient,
   }),
   response: AiConsentView,
-  auth: AUTH_WEB,
+  auth: AUTH_PEOPLE,
 });
 
 export const AiConsentWithdrawn = AiConsentView.extend({
@@ -55,5 +55,5 @@ export const aiConsentWithdraw = defineContract({
   path: '/v1/ai-consent',
   query: strict({ client: AiConsentClient.optional() }),
   response: AiConsentWithdrawn,
-  auth: AUTH_WEB,
+  auth: AUTH_PEOPLE,
 });
