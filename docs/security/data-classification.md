@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-151 tables, 1636 columns: 5 S3, 92 S2, 872 S1, 667 S0.
+151 tables, 1638 columns: 5 S3, 92 S2, 874 S1, 667 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -417,6 +417,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 | `start_precision` | S1 |  | year \| month |
 | `end_precision` | S1 |  |  |
 | `is_current` | S1 |  |  |
+| `about_work_hash` | S1 |  | hash of the title and employer the person confirmed to be about their work after the screen was unsure (T-741 D11); never the text |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
 
@@ -443,6 +444,7 @@ Owner **user** · RLS **yes** · item T-203 · retention: until the user deletes
 | `span_start` | S1 |  | offsets into the import's normalized text |
 | `span_end` | S1 |  |  |
 | `text_hash` | S1 |  | sha256 of the normalized fact text, for dedupe |
+| `about_work_hash` | S1 |  | hash of the text the person confirmed to be about their work after the screen was unsure (T-741 D11); an edit clears it |
 | `user_edited_at` | S1 |  | merges never overwrite an edited fact |
 | `created_at` | S1 |  |  |
 | `updated_at` | S1 |  |  |
