@@ -209,7 +209,10 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
         transport: scriptedRerank(modelRequests),
         ledger: createMemoryLedger(),
       });
-      reranking = registerMatchProfile({ data, embedder, gateway, now: () => NOW }, 'rerank');
+      reranking = registerMatchProfile(
+        { data, embedder, gateway, consent: allowAllConsent(), now: () => NOW },
+        'rerank',
+      );
       const consent = {
         isGranted: () =>
           answer.current === 'unreadable'
@@ -220,6 +223,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
         {
           data,
           now: () => NOW,
+          consent,
           embedder: createEmbedder({
             consent,
             transport: createReplayEmbeddingTransport(),
@@ -400,7 +404,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     answer.current = 'unreadable';
     await expect(run(A, profileA, consented)).rejects.toThrow(/could not read the AI consent/u);
     answer.current = 'granted';
-    expect(await run(A, profileA, consented)).toMatchObject({ vectorRecall: true, reranked: 2 });
+    // T-979: the earlier test left a kept answer for one job; only the other is asked again.
+    expect(await run(A, profileA, consented)).toMatchObject({ vectorRecall: true, reranked: 1 });
   });
 
   it('is idempotent, and marks a match filtered when the preferences change', async () => {

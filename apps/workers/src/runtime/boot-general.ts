@@ -439,7 +439,7 @@ export function buildGeneral(ctx: WorkerCtx): WorkerWiring {
     workflows: {
       resumeImport: buildResumeImport(ctx, gateway),
       resumeImportPurge: registerResumeImportPurge({ data }),
-      matchProfile: registerMatchProfile({ data, embedder, gateway }),
+      matchProfile: registerMatchProfile({ data, embedder, gateway, consent: buildConsent(ctx) }),
       draft: registerDraftWorkflow({
         data,
         gateway,

@@ -16,13 +16,12 @@
  *   profile's `last_matched_at`, and `saveMatches` drops the profile's matches on closed jobs.
  */
 import {
-  applyRerank,
   classifyLane,
   matchStageLaneInput,
   recallFilterFor,
-  rerankRef,
   scoreFit,
   selectForRerank,
+  type Component,
   type FitResult,
   type JobFacts,
   type JobLaneContext,
@@ -33,6 +32,7 @@ import {
   loadJobTitles,
   loadLaneContext,
   loadSeekerFacts,
+  loadStoredReranks,
   markMatched,
   matchRunStartMs,
   onePerRole,
@@ -46,7 +46,7 @@ import {
 import {
   EMBEDDING_MODEL,
   isLlmError,
-  rerankMatches,
+  type ConsentPort,
   type Embedder,
   type Gateway,
 } from '@autopilot/llm-gateway';
@@ -56,6 +56,8 @@ import { upgradeForProfile } from '../enrich/upgrade.js';
 import { upgradeRecalled } from './recall-upgrade.js';
 import { defineWorkflow } from '../workflows/define.js';
 import { step } from '../workflows/steps.js';
+import { matchRerankJobs } from '../runtime/metrics.js';
+import { consentGranted, rerankKeyOf, rerankSeekerText, runRerank } from './rerank.js';
 
 import { currentOrigin } from '@autopilot/observability';
 /** Recall sizes (design section 1): title hits plus the nearest vectors. */
@@ -67,8 +69,6 @@ export const VECTOR_RECALL = 200;
  * (T-924: titles and keywords only). An answer that could not be read fails the step, which retries.
  */
 const WITHOUT_MODEL = ['over_budget', 'budget_unavailable', 'consent_required'] as const;
-/** The model gave nothing usable: the jobs stay as they were scored. */
-const NO_ANSWER = ['refused', 'schema_invalid', 'truncated'] as const;
 
 /** Lane policy settings for this deployment (T-310). */
 export interface LaneSettings {
@@ -124,6 +124,11 @@ export interface MatchDeps {
   readonly embedder: Embedder;
   /** Absent: matches stay "not reranked" (tests, or a deployment without model access). */
   readonly gateway?: Gateway;
+  /**
+   * T-979 D8: the person's consent. A stored model answer is applied and reused only while it is
+   * granted; absent, none is, and every top job is asked again.
+   */
+  readonly consent?: ConsentPort;
   readonly now?: () => Date;
 }
 
@@ -145,37 +150,6 @@ export type MatchProfileOutcome =
 /** What the profile's query vector is built from: catalog titles, then skill names. S1 only. */
 export function profileQueryText(titles: readonly string[], skills: readonly string[]): string {
   return `${titles.join('; ')}\nSkills: ${skills.slice(0, 60).join(', ')}`;
-}
-
-/** One line of posting text for the prompt: no line breaks, no field separators. */
-function oneLine(text: string, max: number): string {
-  const flat = text.replace(/[\r\n\t|]+/g, ' ').trim();
-  return flat.length > max ? flat.slice(0, max) : flat;
-}
-
-/** The `seeker` field: target titles and skill names only (S1). */
-export function rerankSeekerText(titles: readonly string[], skills: readonly string[]): string {
-  return `Titles: ${titles.map((t) => oneLine(t, 120)).join('; ')}\nSkills: ${skills
-    .slice(0, 80)
-    .map((s) => oneLine(s, 60))
-    .join(', ')}`;
-}
-
-/** The `jobs` field: `ref | title | requirements`, one job per line in `jobIds` order. */
-export function rerankJobsText(
-  jobIds: readonly string[],
-  facts: ReadonlyMap<string, JobFacts>,
-  titles: ReadonlyMap<string, string>,
-): string {
-  return jobIds
-    .map((id, i) => {
-      const reqs = (facts.get(id)?.requirements ?? [])
-        .slice(0, 25)
-        .map((r) => oneLine(r.text, 160))
-        .join('; ');
-      return `${rerankRef(i)} | ${oneLine(titles.get(id) ?? '', 200)} | ${reqs}`;
-    })
-    .join('\n');
 }
 
 /** `variant` only lets tests register several copies with different deps in one process. */
@@ -279,21 +253,45 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
       }
     });
 
-  /** Step 2. Score every candidate and save in one transaction; returns counts. */
+  /**
+   * Step 2. Score every candidate and save in one transaction; returns counts. A stored model
+   * answer whose key still fits is kept in the score (T-979 D3). The top 20 are chosen on the
+   * rule-based scores alone, so an answer never decides who gets an answer.
+   */
   const scoreSave = (input: MatchProfileInput, jobIds: readonly string[], startedAtMs: number) =>
-    step('score_save', () =>
-      sys(input, 'score_save', async (tx) => {
+    step('score_save', async () => {
+      // Read before the transaction opens: the port may open its own.
+      const mayKeep = await consentGranted(deps.consent, input.userId);
+      return sys(input, 'score_save', async (tx) => {
         const seeker = await loadSeekerFacts(tx, input.userId, input.profileId, now());
         if (seeker === null) return null;
         const jobs = await loadJobFacts(tx, jobIds);
         const at = now();
+        const stored = mayKeep
+          ? await loadStoredReranks(tx, input.userId, input.profileId)
+          : new Map<string, never>();
+        const titles = stored.size > 0 ? await loadJobTitles(tx, [...stored.keys()]) : new Map();
+        const seekerText = rerankSeekerText(seeker.titleNames, seeker.facts.skills);
         const scored: { jobId: string; result: ScoredResult }[] = [];
+        const ranked: { jobId: string; result: ScoredResult }[] = [];
         const filtered: { jobId: string; reason: string; weightsVersion: string }[] = [];
         for (const job of jobs) {
-          const r: FitResult = scoreFit(job, seeker.facts, { now: at });
-          if (r.status === 'filtered')
-            filtered.push({ jobId: job.jobId, reason: r.reason, weightsVersion: r.weightsVersion });
-          else scored.push({ jobId: job.jobId, result: r });
+          const r0: FitResult = scoreFit(job, seeker.facts, { now: at });
+          if (r0.status === 'filtered') {
+            filtered.push({
+              jobId: job.jobId,
+              reason: r0.reason,
+              weightsVersion: r0.weightsVersion,
+            });
+            continue;
+          }
+          ranked.push({ jobId: job.jobId, result: r0 });
+          const row = stored.get(job.jobId);
+          let keep: Component | null = null;
+          if (row?.answer && row.key === rerankKeyOf(seekerText, job, titles.get(job.jobId)))
+            keep = row.answer;
+          const r1 = keep === null ? r0 : scoreFit(job, seeker.facts, { now: at, rerank: keep });
+          scored.push({ jobId: job.jobId, result: r1 as ScoredResult });
         }
         await saveMatches(
           tx,
@@ -304,71 +302,37 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
         );
         await markMatched(tx, input.userId, input.profileId, startedAtMs);
         return {
-          top: selectForRerank(scored),
+          top: selectForRerank(ranked),
           scored: scored.filter((s) => s.result.status === 'scored').length,
           knockedOut: scored.filter((s) => s.result.status === 'knocked_out').length,
           filtered: filtered.length,
         };
-      }),
-    );
-
-  /**
-   * Step 3. Rerank the top jobs and re-save them with the rerank component. Returns a count. The
-   * model's answer never leaves this step, so the checkpoint holds no user data.
-   */
-  const rerank = (input: MatchProfileInput, top: readonly string[]) =>
-    step('rerank', async () => {
-      const gateway = deps.gateway;
-      if (gateway === undefined || top.length === 0) return 0;
-      const prompt = await sys(input, 'rerank.load', async (tx) => {
-        const seeker = await loadSeekerFacts(tx, input.userId, input.profileId, now());
-        if (seeker === null) return null;
-        if (seeker.titleNames.length === 0 && seeker.facts.skills.length === 0) return null;
-        const facts = new Map((await loadJobFacts(tx, top)).map((j) => [j.jobId, j] as const));
-        const titles = await loadJobTitles(tx, top);
-        const ids = top.filter((id) => facts.has(id) && titles.has(id));
-        if (ids.length === 0) return null;
-        return {
-          ids,
-          seeker: rerankSeekerText(seeker.titleNames, seeker.facts.skills),
-          jobs: rerankJobsText(ids, facts, titles),
-        };
-      });
-      if (prompt === null) return 0;
-      let results;
-      try {
-        const r = await gateway.run(
-          rerankMatches,
-          { userId: input.userId },
-          { seeker: prompt.seeker, jobs: prompt.jobs },
-        );
-        results = r.output.results;
-      } catch (err) {
-        if ([...WITHOUT_MODEL, ...NO_ANSWER].some((code) => isLlmError(err, code))) return 0;
-        throw err;
-      }
-      const byJob = applyRerank(prompt.ids, results);
-      if (byJob.size === 0) return 0;
-      return sys(input, 'rerank.save', async (tx) => {
-        const seeker = await loadSeekerFacts(tx, input.userId, input.profileId, now());
-        if (seeker === null) return 0;
-        const at = now();
-        const scored: { jobId: string; result: ScoredResult }[] = [];
-        for (const job of await loadJobFacts(tx, [...byJob.keys()])) {
-          const r = scoreFit(job, seeker.facts, { now: at, rerank: byJob.get(job.jobId) ?? null });
-          // Only jobs that are still scored take the rerank; anything else was saved by step 2.
-          if (r.status === 'scored') scored.push({ jobId: job.jobId, result: r });
-        }
-        await saveMatches(
-          tx,
-          input.userId,
-          input.profileId,
-          await decideLanes(tx, input, scored, laneSettings, at),
-          [],
-        );
-        return scored.length;
       });
     });
+
+  /**
+   * Step 3 (T-979). Sends only the top jobs that have no answer for what the model reads now and
+   * stores each group's answers. Returns a count; the answers never leave `runRerank`.
+   */
+  const rerank = (input: MatchProfileInput, top: readonly string[]) =>
+    step('rerank', () =>
+      runRerank(
+        {
+          data: deps.data,
+          gateway: deps.gateway,
+          consent: deps.consent,
+          now,
+          sys,
+          decideLanes: (tx, inp, jobs, at) =>
+            decideLanes(tx, inp as MatchProfileInput, jobs, laneSettings, at),
+          count: (outcome, n) => {
+            if (n > 0) matchRerankJobs.add(n, { outcome });
+          },
+        },
+        input,
+        top,
+      ),
+    );
 
   return defineWorkflow(
     `match.profile${variant ? `.${variant}` : ''}`,
