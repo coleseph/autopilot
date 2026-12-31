@@ -11102,9 +11102,10 @@
                                         "required": ["id", "name", "radiusKm"],
                                         "additionalProperties": false
                                       }
-                                    }
+                                    },
+                                    "states": { "type": "array", "items": { "type": "string" } }
                                   },
-                                  "required": ["modes", "places"],
+                                  "required": ["modes", "places", "states"],
                                   "additionalProperties": false
                                 },
                                 { "type": "null" }
@@ -11383,9 +11384,10 @@
                                         "required": ["id", "name", "radiusKm"],
                                         "additionalProperties": false
                                       }
-                                    }
+                                    },
+                                    "states": { "type": "array", "items": { "type": "string" } }
                                   },
-                                  "required": ["modes", "places"],
+                                  "required": ["modes", "places", "states"],
                                   "additionalProperties": false
                                 },
                                 { "type": "null" }

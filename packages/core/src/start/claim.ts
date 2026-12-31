@@ -6,7 +6,7 @@ import {
   type StartFacts,
   type StartLevel,
 } from '@autopilot/contracts';
-import type { PreferredLocation } from '../preferences/location.js';
+import { stateLocation, type PreferredLocation } from '../preferences/location.js';
 
 /** Where each fact goes. A new fact does not compile until it has a home here. */
 export const CLAIM_HOME = {
@@ -79,6 +79,16 @@ function location(place: ClaimPlace, radiusKm: number): PreferredLocation {
   };
 }
 
+/** What the preferences form stores for a place given without a distance. A state has no use for one. */
+const FORM_RADIUS_MILES = 25;
+
+/** Whole states ("jobs in Texas"), as the preferences form stores them. */
+export const claimStates = (states: readonly string[]): PreferredLocation[] =>
+  states.flatMap((s) => {
+    const state = stateLocation(s.replace(/^US-/, ''));
+    return state === null ? [] : [{ ...state, radiusMiles: FORM_RADIUS_MILES }];
+  });
+
 type Confirmed = ClaimInput['eligibility'];
 
 /** False when a confirmed value is not what the visitor's facts say: the person saw something else. */
@@ -106,12 +116,15 @@ function answersOf(yes: Confirmed): Answer[] {
 }
 
 function preferencesOf(facts: StartFacts, names: ClaimNames): ClaimPlan['preferences'] {
-  const { modes, places } = facts.where?.value ?? { modes: [], places: [] };
+  const { modes, places, states } = facts.where?.value ?? { modes: [], places: [], states: [] };
   return {
-    locations: places.flatMap((p) => {
-      const place = names.places.get(p.placeId);
-      return place ? [location(place, p.radiusKm)] : [];
-    }),
+    locations: [
+      ...places.flatMap((p) => {
+        const place = names.places.get(p.placeId);
+        return place ? [location(place, p.radiusKm)] : [];
+      }),
+      ...claimStates(states),
+    ],
     workModes: modes,
     workTypes: facts.workType?.value ?? [],
     compFloor: facts.lowestPay ? yearlyPay(facts.lowestPay.value) : null,

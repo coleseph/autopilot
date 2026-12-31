@@ -30,7 +30,7 @@ describe('T-869 what a claim writes', () => {
       (radiusKm) =>
         plan({
           titles: said([T[0]]),
-          where: said({ modes: ['onsite'], places: [{ placeId: P, radiusKm }] }),
+          where: said({ modes: ['onsite'], places: [{ placeId: P, radiusKm }], states: [] }),
         })?.preferences.locations[0]?.radiusMiles,
     );
     expect(miles).toEqual([16, 31, 62, 99]);
@@ -40,9 +40,12 @@ describe('T-869 what a claim writes', () => {
     const where = said({
       modes: ['onsite' as const],
       places: [{ placeId: P, radiusKm: 50 as const }],
+      states: ['US-TX' as const, 'US-DC' as const],
     });
     expect(plan({ titles: said([T[0]]), where })?.preferences.locations).toEqual([
       { ...parseLocation('Austin, TX'), radiusMiles: 31 },
+      { ...parseLocation('Texas'), radiusMiles: 25 },
+      { ...parseLocation('District of Columbia'), radiusMiles: 25 },
     ]);
   });
 
@@ -50,7 +53,7 @@ describe('T-869 what a claim writes', () => {
     const gone = '018f0000-0000-7000-8000-00000000000f';
     const some = plan({
       titles: said([gone, T[1]]),
-      where: said({ modes: ['remote'], places: [{ placeId: gone, radiusKm: 25 }] }),
+      where: said({ modes: ['remote'], places: [{ placeId: gone, radiusKm: 25 }], states: [] }),
     });
     expect(some).toMatchObject({ profileName: 'Midwife', titleIds: [T[1]] });
     expect(some?.preferences.locations).toEqual([]);

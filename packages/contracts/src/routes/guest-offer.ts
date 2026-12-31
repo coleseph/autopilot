@@ -31,6 +31,8 @@ export const GuestOffer = z.object({
           radiusKm: z.union(RADII_KM.map((r) => z.literal(r))),
         }),
       ),
+      /** Names of whole states, such as "Texas". */
+      states: z.array(z.string()),
     })
     .nullable(),
   lowestPay: StartPay.nullable(),

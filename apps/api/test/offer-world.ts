@@ -92,7 +92,11 @@ async function seed({ q, id }: Asks) {
   );
   const facts: Record<string, unknown> = {
     titles: [nurse, midwife],
-    where: { modes: ['onsite', 'hybrid'], places: [{ placeId: place, radiusKm: 50 }] },
+    where: {
+      modes: ['onsite', 'hybrid'],
+      places: [{ placeId: place, radiusKm: 50 }],
+      states: ['US-VT'],
+    },
     level: 'senior',
     lowestPay: { amount: 45, period: 'hour', currency: 'USD' },
     workType: ['permanent', 'contract'],
