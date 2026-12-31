@@ -73,6 +73,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'needsYou.resolve': { params: { itemId: R1 }, body: { action: 'done' } },
   'start.get': {},
   'start.facts': { body: { noticeVersion: START_NOTICE.version, set: { level: 'senior' } } },
+  'start.messages': { body: { noticeVersion: START_NOTICE.version, text: 'nurse' } },
   'start.clear': {},
   'companyPages.list': {},
   'companyPages.create': { body: { company: 'Acme', url: 'https://acme.example/careers' } },

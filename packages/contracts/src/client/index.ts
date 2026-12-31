@@ -395,6 +395,8 @@ export function createClient(opts: ClientOptions) {
       clear: (...a: ArgsTuple<R['start.clear']>) => callRoute(routes['start.clear'], a[0], opts),
       facts: (...a: ArgsTuple<R['start.facts']>) => callRoute(routes['start.facts'], a[0], opts),
       get: (...a: ArgsTuple<R['start.get']>) => callRoute(routes['start.get'], a[0], opts),
+      messages: (...a: ArgsTuple<R['start.messages']>) =>
+        callRoute(routes['start.messages'], a[0], opts),
     },
     stories: {
       edit: (...a: ArgsTuple<R['stories.edit']>) => callRoute(routes['stories.edit'], a[0], opts),

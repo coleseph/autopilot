@@ -170,6 +170,11 @@ export default defineConfig(
         },
         // T-965: this block replaced the base rule, so the API had lost the tenant-setting ban.
         TENANT_GUC,
+        // T-866 D5: the words a model may be sent for a visitor are picked in one file.
+        {
+          selector: "CallExpression[callee.name='selectGuestWords']",
+          message: 'selectGuestWords is called in apps/api/src/start/read.ts only (T-866 D5).',
+        },
       ],
     },
   },

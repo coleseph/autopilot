@@ -214,11 +214,13 @@ const NO_START: StartAnswer = {
   count: { is: 'not_counted' },
   jobs: { is: 'not_counted' },
   rulesOnly: true,
+  choice: null,
 };
 /** Static start service (T-863); the real one is exercised in start.int.test.ts. */
 export const fakeStart: StartService = {
   get: () => Promise.resolve(NO_START),
   change: () => Promise.resolve(NO_START),
+  message: () => Promise.resolve(NO_START),
   clear: () => Promise.resolve(NO_START),
 };
 

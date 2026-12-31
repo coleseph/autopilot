@@ -17,6 +17,7 @@ import { buildApp } from '../src/app';
 import type { AppDeps } from '../src/deps';
 import { buildStart } from '../src/start/build';
 import { StartLimits } from '../src/start/meter';
+import type { StartModel } from '../src/start/read';
 import type { StartSearch, StartSearchResult } from '../src/start/search';
 import { createTestAuth } from './auth-helpers';
 import { testConfig, testDeps } from './helpers';
@@ -101,7 +102,11 @@ export class Browser {
     private readonly headers: Record<string, string> = {},
   ) {}
 
-  async send(method: 'GET' | 'PUT' | 'DELETE', path: string, body?: object): Promise<Reply> {
+  async send(
+    method: 'GET' | 'PUT' | 'POST' | 'DELETE',
+    path: string,
+    body?: object,
+  ): Promise<Reply> {
     const cookie = this.token === null ? {} : { cookie: `${COOKIE_NAME}=${this.token}` };
     const signed = this.ip === null ? {} : signedAddress(this.ip, method, path);
     const res = await this.app.inject({
@@ -127,6 +132,12 @@ export class Browser {
   put = (body: object = {}) =>
     this.send('PUT', '/v1/start/facts', { noticeVersion: START_NOTICE.version, ...body });
   set = (set: object) => this.put({ set });
+  say = (text: string, extra: object = {}) =>
+    this.send('POST', '/v1/start/messages', {
+      noticeVersion: START_NOTICE.version,
+      text,
+      ...extra,
+    });
   clear = () => this.send('DELETE', '/v1/start');
 }
 
@@ -138,6 +149,7 @@ export async function startRig(
   opts: {
     limits?: Partial<StartLimits>;
     search?: StartSearch | null;
+    model?: StartModel;
     deps?: Partial<AppDeps>;
   } = {},
 ) {
@@ -156,6 +168,7 @@ export async function startRig(
       limits: StartLimits.parse(opts.limits ?? {}),
       logger: opts.deps?.logger ?? deps.logger,
       ...(opts.search === null ? {} : { search: opts.search ?? search }),
+      ...(opts.model === undefined ? {} : { model: opts.model }),
     }),
     ...opts.deps,
   });

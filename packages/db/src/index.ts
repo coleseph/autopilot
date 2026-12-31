@@ -384,3 +384,4 @@ export type { TraceOrigin } from '@autopilot/contracts';
 export * from './visibility.js';
 export * from './match-rerank.js';
 export * from './employer-search.js';
+export * from './start-lexicon.js';

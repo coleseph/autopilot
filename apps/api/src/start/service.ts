@@ -19,6 +19,9 @@ import type { Logger } from '../deps';
 import type { StartMeter } from './meter';
 import type { StartSearch } from './search';
 import { createCounter, NOT_COUNTED, type Tail } from './counter';
+import type { StartWordsHolder } from './lexicon-load';
+import type { MessageReader } from './read';
+import { typedMessage } from './message';
 import { startConflict, type Guest, type GuestSessions } from './session';
 import type { StartCookie, StartService } from './types';
 
@@ -29,6 +32,11 @@ export interface StartDeps {
   readonly meter: StartMeter;
   /** Null until T-865 is wired: every count then answers `unavailable`, and nothing is charged. */
   readonly search: StartSearch | null;
+  /** The word lists of the reader. Without them a typed message answers 503; the form still works. */
+  readonly words: StartWordsHolder;
+  readonly reader: MessageReader;
+  /** True when a model may read a visitor's words. Until it is wired every answer says rules only. */
+  readonly modelOn: boolean;
   readonly auditCleared: () => Promise<void>;
   readonly logger: Logger;
 }
@@ -49,16 +57,26 @@ function tapped(state: StartState, key: FactKey, set: StartFactValues): StartSta
   return fact === undefined ? state : setFact(state, key, fact);
 }
 
-// `rulesOnly` is true for everybody until T-866 gives a visitor's message to a model.
-const answer = (state: StartState, tail: Tail): StartAnswer => ({
-  state,
-  ...tail,
-  rulesOnly: true,
-});
+const answer = (
+  state: StartState,
+  tail: Tail,
+  more: Pick<StartAnswer, 'choice' | 'rulesOnly'>,
+): StartAnswer => ({ state, ...tail, ...more });
 
 const changesNothing = (input: StartFactsInput): boolean =>
   input.remove.length + input.skip.length + input.decline.length === 0 &&
   Object.values(input.set).every((v) => v === undefined);
+
+/** The visitor's state, moving their 24 hours; the cookie moves with it. */
+async function readState(
+  sessions: GuestSessions,
+  guest: Guest,
+  cookie: StartCookie,
+): Promise<StartState> {
+  const { state, renew } = await sessions.read(guest);
+  if (renew) cookie.send(guest.token);
+  return state;
+}
 
 export function createStartService(deps: StartDeps): StartService {
   const { sessions, logger } = deps;
@@ -69,6 +87,9 @@ export function createStartService(deps: StartDeps): StartService {
       'start step failed',
     );
   };
+
+  const plain = (state: StartState, tail: Tail): StartAnswer =>
+    answer(state, tail, { choice: null, rulesOnly: !deps.modelOn });
 
   const recount = createCounter({ meter: deps.meter, search: deps.search, failed });
 
@@ -84,17 +105,13 @@ export function createStartService(deps: StartDeps): StartService {
     }
   };
 
-  const read = async (guest: Guest, cookie: StartCookie): Promise<StartState> => {
-    const { state, renew } = await sessions.read(guest);
-    if (renew) cookie.send(guest.token);
-    return state;
-  };
+  const read = (guest: Guest, cookie: StartCookie) => readState(sessions, guest, cookie);
 
   return {
     get: (caller, cookie) =>
       guarded(async () => {
         const guest = await sessions.find(caller.token);
-        return answer(guest ? await read(guest, cookie) : EMPTY_START_STATE, NOT_COUNTED);
+        return plain(guest ? await read(guest, cookie) : EMPTY_START_STATE, NOT_COUNTED);
       }),
 
     change: (caller, cookie, input) =>
@@ -102,16 +119,19 @@ export function createStartService(deps: StartDeps): StartService {
         if (input.noticeVersion !== START_NOTICE.version) throw startConflict('notice_outdated');
         const from = await sessions.find(caller.token);
         if (changesNothing(input)) {
-          if (!from) return answer(EMPTY_START_STATE, NOT_COUNTED);
+          if (!from) return plain(EMPTY_START_STATE, NOT_COUNTED);
           const state = await read(from, cookie);
-          return answer(state, await recount({ id: from.id, address: caller.address }, state));
+          return plain(state, await recount({ id: from.id, address: caller.address }, state));
         }
         const { guest, state } = await sessions.write(from, input.noticeVersion, (s) =>
           applyChanges(s, input),
         );
         cookie.send(guest.token);
-        return answer(state, await recount({ id: guest.id, address: caller.address }, state));
+        return plain(state, await recount({ id: guest.id, address: caller.address }, state));
       }),
+
+    message: (caller, cookie, input) =>
+      guarded(() => typedMessage({ ...deps, recount, read }, caller, cookie, input)),
 
     clear: (caller, cookie) =>
       guarded(async () => {
@@ -123,7 +143,7 @@ export function createStartService(deps: StartDeps): StartService {
           });
         }
         cookie.clear();
-        return answer(EMPTY_START_STATE, NOT_COUNTED);
+        return plain(EMPTY_START_STATE, NOT_COUNTED);
       }),
   };
 }

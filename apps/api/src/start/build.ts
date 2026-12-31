@@ -1,9 +1,16 @@
 import { START_NOTICE } from '@autopilot/contracts';
-import { anySwitchOn, auditEvents, type DataAccessHandle } from '@autopilot/db';
+import {
+  anySwitchOn,
+  auditEvents,
+  loadStartLexiconRows,
+  type DataAccessHandle,
+} from '@autopilot/db';
 import { createGuestNotice, type KvStore } from '@autopilot/kv';
-import { currentOrigin } from '@autopilot/observability';
+import { currentOrigin, errorClassOf } from '@autopilot/observability';
 import type { Logger } from '../deps';
+import { createWordsHolder } from './lexicon-load';
 import { createStartMeter, type StartLimits } from './meter';
+import { createMessageReader, type StartModel } from './read';
 import type { StartSearch } from './search';
 import { createStartService } from './service';
 import { createGuestSessions } from './session';
@@ -36,8 +43,14 @@ export function buildStart(deps: {
   readonly logger: Logger;
   /** T-865 wires it. */
   readonly search?: StartSearch;
+  /** The model that reads a visitor's words (T-866). Without it every message is read by rules. */
+  readonly model?: StartModel;
 }): StartService {
-  const { data, kv, limits, logger, search = null } = deps;
+  const { data, kv, limits, logger, search = null, model = null } = deps;
+  const meter = createStartMeter(kv, limits);
+  const failed = (event: string, err: unknown) => {
+    logger.warn({ event, error: errorClassOf(err) }, 'start reader step failed');
+  };
   return createStartService({
     isOpen: createOpenSwitch(() => data.withGlobalReadTx((tx) => anySwitchOn(tx, ['start_chat']))),
     sessions: createGuestSessions({
@@ -45,7 +58,21 @@ export function buildStart(deps: {
       data,
       notice: createGuestNotice({ kv, version: START_NOTICE.version }),
     }),
-    meter: createStartMeter(kv, limits),
+    meter,
+    words: createWordsHolder({
+      load: () => data.withGlobalReadTx((tx) => loadStartLexiconRows(tx)),
+      failed: (err) => {
+        failed('start.lexicon_failed', err);
+      },
+    }),
+    reader: createMessageReader({
+      model,
+      meter,
+      failed: (err) => {
+        failed('start.model_failed', err);
+      },
+    }),
+    modelOn: model !== null,
     search,
     // Says that it happened. Who, from where and what they had said is in no row.
     auditCleared: () => {

@@ -159,7 +159,7 @@ import { preferencesGet, preferencesPut } from './preferences';
 import { currentEmployerGet, currentEmployerPatch, currentEmployerPut } from './current-employer';
 import { aiConsentGet, aiConsentPut, aiConsentWithdraw } from './ai-consent';
 import { companyPagesCreate, companyPagesList } from './company-pages';
-import { startClear, startFacts, startGet } from './start';
+import { startClear, startFacts, startGet, startMessages } from './start';
 import {
   sendApprovalGet,
   sendApprovalGrant,
@@ -292,6 +292,7 @@ export const routes = {
   'companyPages.create': companyPagesCreate,
   'start.get': startGet,
   'start.facts': startFacts,
+  'start.messages': startMessages,
   'start.clear': startClear,
   'aiConsent.get': aiConsentGet,
   'aiConsent.put': aiConsentPut,

@@ -136,6 +136,7 @@ WEB_ONLY_ROUTES = {
     "outreach.optOut": "public recipient page",
     "start.get": "the website for a visitor without an account (T-863); the chat in the app is T-873",
     "start.facts": "the website for a visitor without an account (T-863); the chat in the app is T-873",
+    "start.messages": "the website for a visitor without an account (T-866); the chat in the app is T-873",
     "start.clear": "the website for a visitor without an account (T-863); the chat in the app is T-873",
     "companyPages.list": "adding a company page stays on web for now; the phone can open it from More later (T-951)",
     "companyPages.create": "adding a company page stays on web for now (T-951)",

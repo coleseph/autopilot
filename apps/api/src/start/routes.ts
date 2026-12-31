@@ -1,4 +1,4 @@
-import { startClear, startFacts, startGet } from '@autopilot/contracts';
+import { startClear, startFacts, startGet, startMessages } from '@autopilot/contracts';
 import { GUEST_IDLE_SECONDS } from '@autopilot/kv';
 import type { FastifyInstance } from 'fastify';
 import { COOKIE, type CookieOptions } from '../auth/cookies';
@@ -24,5 +24,8 @@ export function registerStartRoutes(app: FastifyInstance): void {
   const svc = app.autopilot.start;
   defineRoute(app, startGet, { handler: (c) => svc.get(c.guest, cookieOf(c)) });
   defineRoute(app, startFacts, { handler: (c) => svc.change(c.guest, cookieOf(c), c.body) });
+  defineRoute(app, startMessages, {
+    handler: (c) => svc.message(c.guest, cookieOf(c), c.body),
+  });
   defineRoute(app, startClear, { handler: (c) => svc.clear(c.guest, cookieOf(c)) });
 }
