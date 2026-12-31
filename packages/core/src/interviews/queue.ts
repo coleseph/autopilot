@@ -36,7 +36,10 @@ const HOUR = 3_600_000;
 
 /** The single most urgent reminder for an item at `now`, or null. */
 export function reminderFor(i: QueueItemFacts, now: Date): Reminder | null {
-  if (i.cancelled === true) return null;
+  return i.cancelled === true ? null : dueReminder(i, now);
+}
+
+function dueReminder(i: QueueItemFacts, now: Date): Reminder | null {
   const b = bucketOf(i);
   if (b === 'ready_to_schedule' && i.replyBy !== null) {
     const end = endOfDayInZone(i.replyBy, i.timeZone).getTime();

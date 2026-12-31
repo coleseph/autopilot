@@ -2,8 +2,8 @@
  * Wording and pure helpers for the interview queue (T-506) and the prep pack (T-601 design §9).
  * Moved from web (T-905); web re-exports what its pages use.
  */
-import type { QueueItemFacts, Reminder } from '@autopilot/core';
-import { dayInZone, type InterviewItem, type PrepPack } from '@autopilot/contracts';
+import type { QueueItemFacts, Reminder, StageFacts } from '@autopilot/core';
+import { dayInZone, isTimeZone, type InterviewItem, type PrepPack } from '@autopilot/contracts';
 
 /** A `datetime-local` value plus the browser's `getTimezoneOffset()` (minutes) as a UTC ISO time. */
 export function toIso(local: string, offsetMinutes: string): string | null {
@@ -37,6 +37,41 @@ export function factsOf(i: InterviewItem, now: Date): QueueItemFacts {
   };
 }
 
+/** The stage rules' view of an API item (T-847 AC 4). */
+export function stageFactsOf(i: InterviewItem, now: Date): StageFacts {
+  return {
+    linked: i.applicationId !== null,
+    cancelled: i.cancelledAt != null,
+    scheduledAt: i.scheduledAt,
+    interviewEnded: i.scheduledAt !== null && Date.parse(i.scheduledAt) < now.getTime(),
+    thankYouSent: i.thankYouSentAt !== null,
+  };
+}
+
+/**
+ * A time as the person reads it, in their zone: "Wed, Dec 30, 9:00 AM PST". An unknown or missing
+ * zone reads in UTC and says so, so a wrong zone is never shown as a local time.
+ */
+export function whenInZone(iso: string, zone: string | null): string {
+  const tz = isTimeZone(zone) ? zone : 'UTC';
+  const text = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(new Date(iso));
+  return text;
+}
+
+export const FORMAT_LABEL: Readonly<Record<'video' | 'phone' | 'onsite', string>> = {
+  video: 'Video call',
+  phone: 'Phone call',
+  onsite: 'In person',
+};
+
 export function reminderText(r: Reminder): string {
   switch (r.kind) {
     case 'reply_overdue':
@@ -53,6 +88,7 @@ export function reminderText(r: Reminder): string {
 export const INTERVIEW_NOTICE: Readonly<Record<string, string>> = {
   schedule: 'Saved. The interview is in your upcoming list.',
   thank_you: 'Marked as done.',
+  link: 'Linked. Your prep pack starts building now.',
   dismiss: 'Removed from your queue.',
 };
 export const INTERVIEW_ERROR: Readonly<Record<string, string>> = {

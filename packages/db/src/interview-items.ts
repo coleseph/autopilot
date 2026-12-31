@@ -338,19 +338,33 @@ export async function recordInvitation(
   itemId: string,
   inv: InvitationFacts,
 ): Promise<InvitationOutcome> {
-  const existing = await tx
-    .select({ hash: interviewInvitations.organizerHash })
-    .from(interviewInvitations)
-    .where(and(eq(interviewInvitations.userId, userId), eq(interviewInvitations.icalUid, inv.uid)))
-    .limit(1);
-  const prior = existing[0];
-  // An invitation may move or cancel an existing item only when its sender is authenticated and
-  // its ORGANIZER is the one the first invitation named (a keyed hash match). Anything else is
-  // dropped whole: a forged cancel changes neither the item nor the stored sequence.
-  if (prior !== undefined && !(inv.authenticated && organizerMatches(prior.hash, inv.organizer)))
-    return 'rejected';
-  const organizerHash =
-    prior !== undefined ? prior.hash : inv.authenticated ? organizerHashOf(inv.organizer) : null;
+  const gate = await organizerGate(tx, userId, inv);
+  if (gate === null) return 'rejected';
+  const stored = await storeInvitation(tx, userId, itemId, inv, gate.hash);
+  if (stored === null) return 'stale';
+  const open = sql`${interviewItems.status} in ('to_schedule','scheduled')`;
+  if (inv.cancelled) {
+    await tx
+      .update(interviewItems)
+      .set({ cancelledAt: sql`coalesce(${interviewItems.cancelledAt}, now())` })
+      .where(and(eq(interviewItems.userId, userId), eq(interviewItems.id, stored)));
+    return 'cancelled';
+  }
+  if (inv.startsAt !== null)
+    await tx
+      .update(interviewItems)
+      .set({ scheduledAt: inv.startsAt, status: 'scheduled', cancelledAt: null })
+      .where(and(eq(interviewItems.userId, userId), eq(interviewItems.id, stored), open));
+  return 'recorded';
+}
+
+async function storeInvitation(
+  tx: Tx,
+  userId: string,
+  itemId: string,
+  inv: InvitationFacts,
+  organizerHash: string | null,
+): Promise<string | null> {
   const values = {
     userId,
     interviewItemId: itemId,
@@ -381,29 +395,31 @@ export async function recordInvitation(
       setWhere: sql`${interviewInvitations.sequence} <= ${inv.sequence}`,
     })
     .returning({ itemId: interviewInvitations.interviewItemId });
-  if (stored.length === 0) return 'stale';
-  const open = sql`${interviewItems.status} in ('to_schedule','scheduled')`;
-  if (inv.cancelled) {
-    await tx
-      .update(interviewItems)
-      .set({ cancelledAt: sql`coalesce(${interviewItems.cancelledAt}, now())` })
-      .where(
-        and(eq(interviewItems.userId, userId), eq(interviewItems.id, stored[0]?.itemId ?? itemId)),
-      );
-    return 'cancelled';
-  }
-  if (inv.startsAt !== null)
-    await tx
-      .update(interviewItems)
-      .set({ scheduledAt: inv.startsAt, status: 'scheduled', cancelledAt: null })
-      .where(
-        and(
-          eq(interviewItems.userId, userId),
-          eq(interviewItems.id, stored[0]?.itemId ?? itemId),
-          open,
-        ),
-      );
-  return 'recorded';
+  return stored[0]?.itemId ?? null;
+}
+
+/**
+ * An invitation may move or cancel an existing item only when its sender is authenticated and its
+ * ORGANIZER is the one the first invitation named (a keyed hash match). Anything else is dropped
+ * whole: a forged cancel changes neither the item nor the stored sequence. Returns the hash to
+ * keep (the stored one, or a new one for a first authenticated invitation), or null to reject.
+ */
+async function organizerGate(
+  tx: Tx,
+  userId: string,
+  inv: InvitationFacts,
+): Promise<{ readonly hash: string | null } | null> {
+  const existing = await tx
+    .select({ hash: interviewInvitations.organizerHash })
+    .from(interviewInvitations)
+    .where(and(eq(interviewInvitations.userId, userId), eq(interviewInvitations.icalUid, inv.uid)))
+    .limit(1);
+  const prior = existing[0];
+  if (prior === undefined)
+    return { hash: inv.authenticated ? organizerHashOf(inv.organizer) : null };
+  return inv.authenticated && organizerMatches(prior.hash, inv.organizer)
+    ? { hash: prior.hash }
+    : null;
 }
 
 /** `salt$hmac`: the HMAC-SHA256 of the address under a random per-row key, hex. Never the address. */
