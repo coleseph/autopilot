@@ -180,6 +180,7 @@ describe('an answer that never ends', () => {
       transport,
       resolve: tableResolver(),
       hostPolicy: { maxConcurrent: 2, minIntervalMs: 0 },
+      limits: { streamedMaxBytes: 16 * MiB },
     });
     const outcomes: BoardOutcome[] = [];
     const store: BoardStore = {
@@ -199,7 +200,7 @@ describe('an answer that never ends', () => {
     expect(summary).toMatchObject({ boards: 1, failed: 1 });
     expect(outcomes).toEqual([{ status: 'failed', error: 'FetchPolicyError:response_too_large' }]);
     expect(sunk).toHaveLength(0);
-    expect(STREAMED_LIST_MAX_BYTES).toBe(128 * MiB);
+    expect(STREAMED_LIST_MAX_BYTES).toBe(128 * MiB); // the limit the real fetcher runs with
   }, 120_000);
 });
 
@@ -227,5 +228,32 @@ describe('a listing cut off at its page cap', () => {
     expect(pages).toBe(SMARTRECRUITERS_MAX_PAGES);
     expect(listed.postings).toHaveLength(SMARTRECRUITERS_MAX_PAGES);
     expect(listed.complete).toBe(false);
+  });
+});
+
+describe('a client that does not stream', () => {
+  const plain = (body: string) => ({
+    fetch: () =>
+      Promise.resolve({
+        status: 200,
+        url: 'https://boards-api.greenhouse.io/',
+        notModified: false,
+        headers: { 'content-type': 'application/json' },
+        body: Buffer.from(body),
+        redirects: [],
+      }),
+  });
+
+  it('T-825 AC 1: a whole body it hands back is read, never taken for an empty board', async () => {
+    const shape = SHAPES[0] as Shape;
+    const body = `${shape.head}${JSON.stringify(shape.item(1))},${JSON.stringify(shape.item(2))}${shape.tail}`;
+    const listed = await shape.connector.list(board('greenhouse'), plain(body));
+    expect(listed.postings).toHaveLength(2);
+  });
+
+  it('T-825 AC 2: a body with no list is an error, not an empty board', async () => {
+    await expect(
+      greenhouseConnector.list(board('greenhouse'), plain('{"other":[]}')),
+    ).rejects.toThrow(/no list/);
   });
 });

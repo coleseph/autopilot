@@ -28,6 +28,8 @@ export interface FetchLimits {
   readonly maxBytes: number;
   /** Max bytes on the wire (before decompression). */
   readonly maxWireBytes: number;
+  /** T-825: the decoded limit of a streamed list; STREAMED_LIST_MAX_BYTES when not given. */
+  readonly streamedMaxBytes?: number | undefined;
   /** Deadline for the whole fetch, redirects included. */
   readonly timeoutMs: number;
   readonly maxRedirects: number;
@@ -284,7 +286,7 @@ function sizesFor(
     limits: { ...limits, maxBytes },
     streamed: {
       ...limits,
-      maxBytes: Math.max(limits.maxBytes, STREAMED_LIST_MAX_BYTES),
+      maxBytes: Math.max(limits.maxBytes, limits.streamedMaxBytes ?? STREAMED_LIST_MAX_BYTES),
       maxWireBytes: Math.max(limits.maxWireBytes, STREAMED_LIST_WIRE_BYTES),
     },
     large: req.onLarge === undefined ? undefined : { over: limits.maxBytes, on: req.onLarge },

@@ -66,6 +66,32 @@ export interface ListValidators {
   readonly lastModified?: string | null | undefined;
 }
 
+/** The postings of one streamed list, parsed as they arrive, and the two ends that feed them. */
+function itemCollector(what: string, key: string | null) {
+  const items: unknown[] = [];
+  const splitter = new JsonItemSplitter(key, (json) => {
+    try {
+      items.push(JSON.parse(json.toString('utf8')));
+    } catch {
+      throw new ConnectorError('bad_json', `${what} returned invalid JSON`);
+    }
+  });
+  const guard = (message: string, run: () => void): void => {
+    try {
+      run();
+    } catch (err) {
+      if (!(err instanceof JsonListError)) throw err;
+      throw new ConnectorError('bad_json', message);
+    }
+  };
+  return {
+    items,
+    feed: (chunk: Buffer): void =>
+      guard(`${what} returned a posting that never ends`, () => splitter.push(chunk)),
+    finish: (): void => guard(`${what} returned no list`, () => splitter.finish()),
+  };
+}
+
 /**
  * A list read as a stream (T-825): the postings under `key` of the answer (the whole answer when
  * `key` is null), each parsed as it arrives, so a 40 MB board is never held as one body. An answer
@@ -83,15 +109,8 @@ export async function getJsonItems(
   | { notModified: true }
   | { notModified: false; items: unknown[]; etag?: string; lastModified?: string }
 > {
-  const items: unknown[] = [];
   const seen = { streamed: false };
-  const splitter = new JsonItemSplitter(key, (json) => {
-    try {
-      items.push(JSON.parse(json.toString('utf8')));
-    } catch {
-      throw new ConnectorError('bad_json', `${what} returned invalid JSON`);
-    }
-  });
+  const { items, feed, finish } = itemCollector(what, key);
   const ifModifiedSince = safeLastModified(cond.lastModified ?? undefined);
   const res = await client.fetch(
     {
@@ -101,21 +120,9 @@ export async function getJsonItems(
       stream: {
         write(chunk) {
           seen.streamed = true;
-          try {
-            splitter.push(chunk);
-          } catch (err) {
-            if (!(err instanceof JsonListError)) throw err;
-            throw new ConnectorError('bad_json', `${what} returned a posting that never ends`);
-          }
+          feed(chunk);
         },
-        end() {
-          try {
-            splitter.finish();
-          } catch (err) {
-            if (!(err instanceof JsonListError)) throw err;
-            throw new ConnectorError('bad_json', `${what} returned no list`);
-          }
-        },
+        end: finish,
       },
       ...(cond.etag === null ? {} : { etag: cond.etag }),
       ...(ifModifiedSince === undefined ? {} : { lastModified: ifModifiedSince }),
@@ -123,7 +130,13 @@ export async function getJsonItems(
     signal,
   );
   if (res.notModified) return { notModified: true };
-  if (!seen.streamed) jsonBody(res, what); // an error status or a page that is not JSON throws here
+  if (!seen.streamed) {
+    // A client that did not stream: an error status or a page that is not JSON throws here, and a
+    // good body goes through the same splitter, never to be read as a whole but empty board.
+    jsonBody(res, what);
+    feed(res.body);
+    finish();
+  }
   return { notModified: false, items, ...validators(res) };
 }
 
