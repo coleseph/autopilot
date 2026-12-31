@@ -361,10 +361,16 @@ export function createAutoAttemptService(opts: AutoAttemptOptions): AutoAttemptS
         routeOpen: available,
         form: laneFormFacts(app.schema, ctx, plan),
         readyAdapters: new Set(opts.adapters.map((a) => a.ats)),
+        allowFixtureHosts: opts.allowFixtureHosts === true,
       });
       const move = sendStageMove(placement);
       if (move.kind !== 'send') {
-        await applySendMove(tx, applicationId, move);
+        await applySendMove(
+          tx,
+          applicationId,
+          move,
+          placement.reasons.map((r) => r.code),
+        );
         return refusal(cover.covered ? 'lane_not_auto' : 'approval_not_covered');
       }
       // A plan that no longer passes the preflight is for the person to look at. `send` is never

@@ -1,5 +1,5 @@
 import { POSTING_REPORT_REASONS, QUEUE_SKIP_REASONS, type QueueItem } from '@autopilot/contracts';
-import { LANE_REASON_CODES } from '@autopilot/core';
+import { LANE_REASON_CODES, PLACEMENT_REASON_CODES } from '@autopilot/core';
 import { describe, expect, it } from 'vitest';
 import {
   GHOST_REASON_TEXT,
@@ -53,6 +53,13 @@ describe('jobs feed view (T-312)', () => {
       expect(reasonText(code), code).not.toMatch(/_/);
     }
     expect(reasonText('brand_new_code')).toBe('Needs a closer look.');
+  });
+
+  it('T-956: has a plain sentence for every reason code of lane policy v2', () => {
+    for (const code of PLACEMENT_REASON_CODES) {
+      expect(reasonText(code), code).not.toBe('Needs a closer look.');
+      expect(reasonText(code), code).not.toMatch(/_/);
+    }
   });
 
   it('shows the lane and its reasons on every card (AC 2)', () => {

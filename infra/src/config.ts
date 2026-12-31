@@ -90,6 +90,8 @@ export interface ServicesInputs {
   readonly staffEmailDomain: string | undefined;
   /** Comma list of reviewed FIDO2 security-key AAGUIDs; empty means nobody can enrol. */
   readonly hardwareKeyAaguids: string;
+  /** T-991: the one staff account that may make sign-up codes. Absent: nobody can. */
+  readonly inviteStaffEmail: string | undefined;
   /** `live` once `privacy.breakglass_review` has run green here (CO-15): lets admin invoke the broker. */
   readonly breakglassReview: 'live' | undefined;
   /** Extension redirect URIs the pairing page accepts (comma list). */
@@ -169,6 +171,7 @@ export function loadConfig(name: EnvName, lookup: Lookup): EnvConfig {
       workosStaffOrgId: lookup(`${name}WorkosStaffOrgId`),
       staffEmailDomain: lookup(`${name}StaffEmailDomain`),
       hardwareKeyAaguids: lookup(`${name}HardwareKeyAaguids`) ?? '',
+      inviteStaffEmail: lookup(`${name}InviteStaffEmail`),
       breakglassReview:
         lookup(`${name}BreakglassReview`) === 'live' ? ('live' as const) : undefined,
       extensionRedirectUris: lookup(`${name}ExtensionRedirectUris`),

@@ -100,6 +100,7 @@ export * from './submit-facts.js';
 export * from './breakglass-use.js';
 export * from './scopes.js';
 export * from './vector.js';
+export * from './match-recall.js';
 export { chunks, WRITE_CHUNK } from './batch.js';
 export * from './schema/index.js';
 export * from './seed/titles/index.js';

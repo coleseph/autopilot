@@ -112,9 +112,13 @@ export async function startSignIn(request: Request, deps: AuthFlowDeps): Promise
  */
 export async function enterInvite(request: Request, deps: AuthFlowDeps): Promise<Response> {
   if (deps.apiOrigin === undefined) return seeOther('/login?reason=unavailable');
-  const code = (await request.formData()).get('code');
-  if (typeof code !== 'string' || code.trim() === '' || code.length > 64)
-    return seeOther('/login?reason=invite');
+  const form = await request.formData();
+  const code = form.get('code');
+  // T-902: a phone hand-off stays one through this step. A closed value, never the typed text.
+  const flow = form.get('flow') === 'mobile' ? '&flow=mobile' : '';
+  const back = (reason: string, cookies: readonly string[] = []) =>
+    seeOther(`/login?reason=${reason}${flow}`, cookies);
+  if (typeof code !== 'string' || code.trim() === '' || code.length > 64) return back('invite');
   const doFetch = deps.fetch ?? fetch;
   try {
     const res = await doFetch(`${deps.apiOrigin}${authInvite.path}`, {
@@ -126,10 +130,10 @@ export async function enterInvite(request: Request, deps: AuthFlowDeps): Promise
       },
       body: JSON.stringify({ code }),
     });
-    if (!res.ok) return seeOther('/login?reason=unavailable');
-    return seeOther('/login?reason=invite_ready', res.headers.getSetCookie());
+    if (!res.ok) return back('unavailable');
+    return back('invite_ready', res.headers.getSetCookie());
   } catch {
-    return seeOther('/login?reason=unavailable');
+    return back('unavailable');
   }
 }
 
@@ -167,10 +171,15 @@ export async function completeSignIn(request: Request, deps: AuthFlowDeps): Prom
     if (!res.ok) return failed(request, 'failed', cookies);
     const parsed = authCallback.response.safeParse(await res.json());
     if (!parsed.success) return failed(request, 'failed', cookies);
-    // Back to the hand-off page, unless the account link must be confirmed first or there is no
-    // account (T-991).
-    const stays = ['link_pending', 'invite_required'].includes(parsed.data.status);
-    if (handoff !== null && !stays) return redirect(resumeLocation(handoff), request, cookies);
+    // T-991: no account yet, so the hand-off waits for the next try, with a code.
+    if (handoff !== null && parsed.data.status === 'invite_required')
+      return redirect(`${DESTINATIONS.invite_required}&flow=mobile`, request, [
+        ...res.headers.getSetCookie(),
+        pendingCookie(handoff),
+      ]);
+    // Back to the hand-off page, unless the account link must be confirmed first.
+    if (handoff !== null && parsed.data.status !== 'link_pending')
+      return redirect(resumeLocation(handoff), request, cookies);
     return redirect(DESTINATIONS[parsed.data.status], request, cookies);
   } catch {
     return failed(request, 'unavailable');

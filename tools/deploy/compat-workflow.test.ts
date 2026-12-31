@@ -11,9 +11,10 @@ describe('the compatibility workflow (T-815)', () => {
   it('T-815 AC 3: the rehearsal runs nightly and on PRs that touch migrations', () => {
     expect(compat).toMatch(/\n {2}schedule:\n {4}- cron: '/u);
     expect(compat).toMatch(/\n {2}workflow_call:/u);
-    // Like the other heavy jobs it waits for `tested` and skips when the queue already tested the tree.
+    // Like the other heavy jobs it waits for `tested` and skips when the queue already tested the tree
+    // or the run is a short one (T-887).
     expect(ci).toMatch(
-      /\n {2}compat:\n {4}needs: tested\n {4}if: \$\{\{ !cancelled\(\) && needs\.tested\.outputs\.done != 'true' \}\}\n {4}uses: \.\/\.github\/workflows\/compat\.yml/u,
+      /\n {2}compat:\n {4}needs: tested\n {4}if: \$\{\{ !cancelled\(\) && needs\.tested\.outputs\.done != 'true' && needs\.tested\.outputs\.light != 'true' \}\}\n {4}uses: \.\/\.github\/workflows\/compat\.yml/u,
     );
     const rehearsal = compat.slice(
       compat.indexOf('\n  rollback-rehearsal:\n'),

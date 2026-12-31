@@ -71,9 +71,10 @@ export function traceGaps(found: TraceFindings): string[] {
     gaps.push('audit_events has no `application.approve` row with the approve trace id');
   if (!found.approveOutbox.some((r) => r.topic === 'application.approved'))
     gaps.push('outbox has no `application.approved` row with the approve trace id');
-  for (const topic of ['workflow.draft', 'workflow.prepare_answers'])
-    if (!found.acceptOutbox.some((r) => r.topic === topic))
-      gaps.push(`outbox has no \`${topic}\` row with the accept trace id`);
+  // T-956 part 4: the answers are prepared inside the draft workflow, before the application is
+  // placed, so an accept leaves no `workflow.prepare_answers` row; the draft row carries the trace.
+  if (!found.acceptOutbox.some((r) => r.topic === 'workflow.draft'))
+    gaps.push('outbox has no `workflow.draft` row with the accept trace id');
   const draft = found.acceptOutbox.find((r) => r.topic === 'workflow.draft');
   if (draft && !found.workflows.includes(draft.key))
     gaps.push('no dbos.workflow_status row for the `workflow.draft` outbox key');

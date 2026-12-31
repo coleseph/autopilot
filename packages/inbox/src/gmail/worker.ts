@@ -16,7 +16,10 @@ import {
   gmailDueSyncs,
   hasEmailEvent,
   insertEmailEvent,
+  findInvitationItem,
   insertInterviewItem,
+  recordInvitation,
+  userTimeZone,
   insertUndoEntry,
   listOutcomeCandidates,
   markUndone,
@@ -30,10 +33,11 @@ import { currentOrigin, withSpan, type Logger } from '@autopilot/observability';
 import { classifyMessage, type EmailModel } from '../classifier/classify.js';
 import { displayNameOf, matchOutcome } from '../outcomes/match.js';
 import { interviewFacts } from '../scheduling/facts.js';
+import { parseInvitation } from '../scheduling/ics.js';
 import { refreshTokenRef } from './connect.js';
 import { GoogleHttpError } from './google-http.js';
 import { applyChange, CATEGORY_LABELS, NO_CHANGE, planLabelChange, undoChange } from './labels.js';
-import { toEmailMessage } from './mime.js';
+import { calendarText, toEmailMessage } from './mime.js';
 import {
   GrantRevokedError,
   HistoryGoneError,
@@ -133,6 +137,8 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
   async function triage(c: GmailConnectionRow, token: string, ids: readonly string[]) {
     const labels = await labelIds(token);
     const model = deps.model?.(c.userId) ?? null;
+    // T-847: a reply-by day ends at its last second in the person's zone.
+    const zone = await asUser(c.userId, 'gmail zone', (tx) => userTimeZone(tx, c.userId));
     let processed = 0;
     for (const id of ids) {
       if (await asUser(c.userId, 'gmail dedupe', (tx) => hasEmailEvent(tx, c.userId, id))) continue;
@@ -144,9 +150,15 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
       // Link and reply-by date are read here, while the text is in memory; only they are stored.
       const interview =
         cls.category === 'interview_scheduling'
-          ? interviewFacts(email.text, cls.authenticated, now())
+          ? interviewFacts(email.text, cls.authenticated, now(), zone)
           : null;
       // T-728 email outcomes: the display name and subject are read in memory only, never stored.
+      // T-847: the calendar part of an invitation, read here and dropped; only its fields are stored.
+      const calendar = calendarText(msg);
+      const invitation =
+        calendar === null
+          ? null
+          : parseInvitation(calendar, { selfEmails: [c.email], trustLinks: cls.authenticated });
       const outcomeHeaders = { fromName: displayNameOf(email.from), subject: email.subject };
       const labelName = CATEGORY_LABELS[cls.category];
       const live = c.mode === 'active';
@@ -188,14 +200,22 @@ export function createGmailWorker(deps: GmailWorkerDeps) {
           });
           deps.logger?.info('gmail email outcome', { userId: c.userId, outcome });
         }
-        if (eventId !== null && interview !== null)
-          await insertInterviewItem(tx, {
+        // T-847 AC 3: an invitation for a calendar event the person already has updates that item;
+        // it never adds a second one. Only then is a new item made, from the interview request.
+        let itemId =
+          invitation === null
+            ? null
+            : ((await findInvitationItem(tx, c.userId, invitation.uid))?.itemId ?? null);
+        if (eventId !== null && interview !== null && itemId === null)
+          itemId = await insertInterviewItem(tx, {
             userId: c.userId,
             emailEventId: eventId,
             applicationId: match?.kind === 'transition' ? match.applicationId : null,
             ...interview,
             trace: currentOrigin(),
           });
+        if (invitation !== null && itemId !== null)
+          await recordInvitation(tx, c.userId, itemId, invitation);
         if (eventId !== null && live && change.action !== 'none')
           await insertUndoEntry(tx, {
             userId: c.userId,

@@ -114,6 +114,8 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
     'stripe-secret-key',
     'stripe-webhook-secret',
     'kv-key-secret',
+    // T-991: hashes sign-up codes; shared with the admin console only.
+    'invite-code-key',
     // T-717: derive the unsubscribe token and suppression hashes (K_notify).
     'notify-hmac-key',
     // T-702: the AUTH_* keys, the cookie password and the contact keys the API cannot boot without.
@@ -148,7 +150,7 @@ export const SECRETS_BY_SERVICE: Record<ServiceName, readonly AppSecretName[]> =
   // the API (T-802): the only secret it reads, and one only the API shares.
   web: ['client-assertion-key'],
   // Staff sign-in through the WorkOS staff organization, and the session cookie seal (T-512).
-  admin: ['workos-api-key', 'admin-session-secret'],
+  admin: ['workos-api-key', 'admin-session-secret', 'invite-code-key'],
   // ClamAV needs nothing and is never handed a credential.
   scanner: [],
   // T-965 part 5: the employer's own secrets only. No candidate key, auth secret or HMAC.

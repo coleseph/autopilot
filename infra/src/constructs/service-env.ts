@@ -283,6 +283,8 @@ export function plainEnvironment(service: AppService, i: EnvInputs): Record<stri
         WORKOS_STAFF_ORG_ID: services.workosStaffOrgId ?? '',
         WORKOS_CLIENT_ID: services.workosClientId ?? '',
         HARDWARE_KEY_AAGUIDS: services.hardwareKeyAaguids,
+        // T-991: the one staff account that may make sign-up codes; empty means nobody.
+        INVITE_STAFF_EMAIL: services.inviteStaffEmail ?? '',
         BREAKGLASS_BROKER_FUNCTION: i.breakerFunction,
       };
     case 'web':
@@ -401,6 +403,7 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
     field('client-assertion-key', 'CLIENT_ASSERTION_KEYS'),
     // T-810: the shared KV store's key HMAC (API only; the workers' crawl budget has its own).
     field('kv-key-secret', 'KV_KEY_SECRET'),
+    field('invite-code-key', 'INVITE_CODE_KEY'),
     field('stripe-secret-key', 'STRIPE_SECRET_KEY'),
     field('stripe-webhook-secret', 'STRIPE_WEBHOOK_SECRETS'),
   ],
@@ -426,6 +429,8 @@ export const SECRET_ENV: Record<AppService, readonly SecretField[]> = {
   admin: [
     field('workos-api-key', 'WORKOS_API_KEY'),
     field('admin-session-secret', 'SESSION_SECRET'),
+    // T-991: the console hashes a new sign-up code with the key the API checks it with.
+    field('invite-code-key', 'INVITE_CODE_KEY'),
   ],
   web: [field('client-assertion-key', 'CLIENT_ASSERTION_KEYS')],
   // T-965 part 5: the employer's own keys only. Each field is the variable it provides, so the
