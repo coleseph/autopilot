@@ -7,6 +7,7 @@ import {
   type AiConsentView,
 } from '@autopilot/contracts';
 import {
+  clearReranks,
   readAiConsent,
   requestMatchRefresh,
   withdrawAiConsent,
@@ -41,6 +42,15 @@ function viewOf(record: AiConsentRecord): AiConsentView {
  * caller's one transaction. The audit row carries the version (target `v<n>`), the client (reason)
  * and the trace id (taken from the active span by writeAudit), and never the disclosure text.
  */
+/**
+ * T-979 D8: a model's words about a person do not outlive their consent. Stored rerank answers go,
+ * and the next match run writes the plain score again.
+ */
+async function dropModelAnswers(tx: UserTx, userId: string): Promise<void> {
+  await clearReranks(db(tx), userId);
+  await requestMatchRefresh(db(tx), userId, 'all');
+}
+
 export function createAiConsentService(): AiConsentService {
   const audit = (
     tx: UserTx,
@@ -85,6 +95,7 @@ export function createAiConsentService(): AiConsentService {
       }
       // Matches made without the model get their vector recall and rerank on the next run.
       if (input.answer === 'granted') await requestMatchRefresh(db(tx), userId, 'all');
+      else await dropModelAnswers(tx, userId);
       await audit(
         tx,
         userId,
@@ -98,6 +109,7 @@ export function createAiConsentService(): AiConsentService {
       const at = new Date();
       const out = await withdrawAiConsent(db(tx), userId, AI_CONSENT_VERSION, at);
       if (!out.written) throw new AppError('not_found', 'Not found');
+      await dropModelAnswers(tx, userId);
       await audit(tx, userId, 'ai_consent.withdraw', client);
       return {
         ...viewOf({ answer: 'declined', version: AI_CONSENT_VERSION, at }),
