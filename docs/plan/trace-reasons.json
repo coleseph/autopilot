@@ -77,11 +77,6 @@
     "kind": "manual",
     "reason": "Web e2e passes unchanged: proved by the existing web e2e suite in CI (the e2e job), which this change leaves as it was; no web e2e file is edited"
   },
-  "T-928 AC 4": {
-    "kind": "later-part",
-    "reason": "T-928 is built in three parts (part 1 is the pure recorder machine); the part that builds the typed fallback on the practice screen names this criterion in a test title and removes this entry. Extended on 12-30: that part has not merged yet",
-    "until": "2027-01-06"
-  },
   "T-968 AC 2": {
     "kind": "later-part",
     "reason": "T-968 lands in parts (part 1 is the form compiler, library and register); parts 3 and 4 (the publish route refuses a blocked question, and the listing worker's embedding pass catches rewordings; part 1 only adds the register and its save-path test) names it in a test title and replaces this entry",

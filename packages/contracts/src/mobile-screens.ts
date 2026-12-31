@@ -13,6 +13,9 @@ export const MOBILE_SCREENS = [
   '(tabs)/applications/index',
   '(tabs)/interviews/index',
   'interviews/[itemId]/prep',
+  // T-928
+  'interviews/practice/index',
+  'interviews/practice/[sessionId]',
   '(tabs)/more/index',
   '(tabs)/more/agents/index',
   '(tabs)/more/agents/contacts',
