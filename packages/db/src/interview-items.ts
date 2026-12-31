@@ -5,6 +5,7 @@
  * and name the user, so a guessed id from another account matches nothing.
  */
 import type { TraceOrigin } from '@autopilot/contracts';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { enqueuePrepPack } from './prep-packs.js';
 import { interviewItems } from './schema/coach.js';
@@ -245,6 +246,10 @@ export interface InvitationFacts {
   readonly meetingUrl: string | null;
   readonly format: 'video' | 'phone' | 'onsite' | null;
   readonly interviewers: readonly string[];
+  /** ORGANIZER address, in memory only: stored as a keyed hash, never as text. */
+  readonly organizer: string | null;
+  /** True only when the sender passed authentication (same rule as scheduling links). */
+  readonly authenticated: boolean;
 }
 
 /** The item an earlier invitation for the same calendar event created, if the person has one. */
@@ -264,7 +269,7 @@ export async function findInvitationItem(
   return rows[0] ?? null;
 }
 
-export type InvitationOutcome = 'recorded' | 'cancelled' | 'stale';
+export type InvitationOutcome = 'recorded' | 'cancelled' | 'stale' | 'rejected';
 
 /**
  * T-847 AC 3: one calendar event is one item. A first invitation stores its details for `itemId`; a
@@ -278,6 +283,19 @@ export async function recordInvitation(
   itemId: string,
   inv: InvitationFacts,
 ): Promise<InvitationOutcome> {
+  const existing = await tx
+    .select({ hash: interviewInvitations.organizerHash })
+    .from(interviewInvitations)
+    .where(and(eq(interviewInvitations.userId, userId), eq(interviewInvitations.icalUid, inv.uid)))
+    .limit(1);
+  const prior = existing[0];
+  // An invitation may move or cancel an existing item only when its sender is authenticated and
+  // its ORGANIZER is the one the first invitation named (a keyed hash match). Anything else is
+  // dropped whole: a forged cancel changes neither the item nor the stored sequence.
+  if (prior !== undefined && !(inv.authenticated && organizerMatches(prior.hash, inv.organizer)))
+    return 'rejected';
+  const organizerHash =
+    prior !== undefined ? prior.hash : inv.authenticated ? organizerHashOf(inv.organizer) : null;
   const values = {
     userId,
     interviewItemId: itemId,
@@ -289,6 +307,7 @@ export async function recordInvitation(
     meetingUrl: inv.meetingUrl,
     format: inv.format,
     interviewers: [...inv.interviewers],
+    organizerHash,
   };
   const stored = await tx
     .insert(interviewInvitations)
@@ -330,4 +349,19 @@ export async function recordInvitation(
         ),
       );
   return 'recorded';
+}
+
+/** `salt$hmac`: the HMAC-SHA256 of the address under a random per-row key, hex. Never the address. */
+function organizerHashOf(address: string | null): string | null {
+  if (address === null) return null;
+  const salt = randomBytes(16).toString('hex');
+  return `${salt}$${createHmac('sha256', salt).update(address).digest('hex')}`;
+}
+
+function organizerMatches(stored: string | null, address: string | null): boolean {
+  if (stored === null || address === null) return false;
+  const [salt = '', mac = ''] = stored.split('$');
+  const want = Buffer.from(mac, 'hex');
+  const got = createHmac('sha256', salt).update(address).digest();
+  return want.length === got.length && timingSafeEqual(want, got);
 }
