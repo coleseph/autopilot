@@ -22,6 +22,8 @@ export async function storeListedJobs(
     readonly sourceId: SourceId;
     readonly jobs: readonly JobRecord[];
     readonly toDiscovered: (j: JobRecord) => DiscoveredJob;
+    /** The listing was cut short (T-826): every posting on it is marked on its own. */
+    readonly touch: boolean;
   },
 ): Promise<void> {
   // One upsert per source and mode: a connector either has a detail call or it has not.
@@ -38,6 +40,7 @@ export async function storeListedJobs(
       boardId: input.boardId,
       jobs: list.map(input.toDiscovered),
       detailAdds: first.detailAdds,
+      touch: input.touch,
     });
   }
 }

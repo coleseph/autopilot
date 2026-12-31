@@ -73,3 +73,16 @@ export const NOTIFICATIONS_COPY = {
   save: 'Save',
   saved: 'Saved. The website shows the same choices.',
 } as const;
+
+/** Settings > Privacy and AI on the phone (T-924). The disclosure and the answers come from the API and app-client. */
+export const AI_CONSENT_COPY = {
+  title: 'Privacy and AI',
+  intro: 'Whether AI may use your profile text, and exactly what that covers.',
+  allowLabel: 'Allow AI',
+  declineLabel: 'Not now',
+  turnOffLabel: 'Turn AI off',
+  notAnswered: 'You have not answered yet. Until you do, AI features stay off.',
+  turnOffNote:
+    'Turning AI off also deletes your profile embeddings. Drafts already made stay until you delete them.',
+  loadFailed: 'Could not load your AI choice',
+} as const;

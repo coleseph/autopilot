@@ -121,7 +121,9 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 board leases (real Postgres)'
   const refresh = (lease: BoardLease, ids: readonly number[], now: Date) =>
     withBoardLease(data, lease, request('refresh'), async (tx) => {
       await upsertDiscoveredJobs(tx, { sourceId, boardId, jobs: ids.map(job) });
-      await reconcileBoardListing(tx, boardId);
+      await reconcileBoardListing(tx, boardId, [
+        { sourceId, externalIds: ids.map((n) => job(n).externalId) },
+      ]);
       await recordLeasedBoardCheck(
         tx,
         lease,
@@ -181,6 +183,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 board leases (real Postgres)'
     await lost((tx) =>
       markPostingsSeen(tx, {
         sourceId,
+        boardId,
         seen: [{ externalId: 'job-1', listingHash: 'x' }],
       }),
     );
@@ -193,7 +196,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-950 board leases (real Postgres)'
         schema: { ats: 'greenhouse', fields: [] },
       }),
     );
-    await lost((tx) => reconcileBoardListing(tx, boardId));
+    await lost((tx) => reconcileBoardListing(tx, boardId, []));
     await lost((tx) => recordLeasedBoardCheck(tx, stale, { status: 'failed' }));
     // The unfenced forms of the lease statements themselves match no row either.
     await sys(async (tx) => {

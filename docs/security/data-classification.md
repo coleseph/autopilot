@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-149 tables, 1606 columns: 5 S3, 88 S2, 862 S1, 651 S0.
+149 tables, 1607 columns: 5 S3, 88 S2, 862 S1, 652 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -743,6 +743,7 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `retired_at` | S0 |  |  |
 | `discovered_via` | S0 |  |  |
 | `listing_held_at` | S0 |  | set when a listing would have closed over half the board's jobs |
+| `listed_at` | S0 |  | the last complete listing; the last-seen time of every open job on it (T-826) |
 | `refresh_interval_s` | S0 |  | adaptive cadence, 1 h to 24 h (T-714) |
 | `due_at` | S0 |  |  |
 | `listing_hash` | S0 |  | hash of the last listing (T-714) |
