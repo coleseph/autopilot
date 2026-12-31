@@ -16,6 +16,7 @@ import {
   lockForRoles,
   lockRoots,
   placeJobsInRoles,
+  releaseCopies,
   repointDuplicates,
   tryCompanyLocks,
   type BlockPeer,
@@ -109,9 +110,14 @@ function linkPeers(
   const olderPeer = canonicalPeer && (canonicalPeer.firstSeenAt?.getTime() ?? 0) <= born;
   const duplicateOf =
     canonicalPeer && olderPeer ? (canonicalPeer.duplicateOf ?? canonicalPeer.id) : null;
+  if (duplicateOf !== null || open.length === 0)
+    return { duplicateOf, repointedIds: [], repostCount };
+  // An original that becomes a copy brings its own copies along: a link always names the root.
+  const moving = new Set(open.map((p) => p.id));
+  const along = block.filter((p) => p.id !== job.id && moving.has(p.duplicateOf ?? ''));
   return {
     duplicateOf,
-    repointedIds: !duplicateOf && open.length > 0 ? open.map((p) => p.id) : [],
+    repointedIds: [...new Set([...moving, ...along.map((p) => p.id)])],
     repostCount,
   };
 }
@@ -200,8 +206,14 @@ async function dedupeUnit(tx: Tx, unit: Unit, now: Date): Promise<readonly Dedup
   const ids = unit.filter((w) => free.has(companyKey(w.company))).flatMap((w) => w.jobIds);
   if (ids.length === 0) return [];
   await lockRoots(tx, ids);
-  const jobs = await lockForRoles(tx, ids);
-  if (jobs.length === 0) return [];
+  const listed = await lockForRoles(tx, ids);
+  if (listed.length === 0) return [];
+  // The copies come after every original, so an original that did not move keeps its role.
+  const copies = await releaseCopies(
+    tx,
+    listed.map((j) => j.id),
+  );
+  const jobs = [...listed, ...(copies.length === 0 ? [] : await lockForRoles(tx, copies))];
   const read: { job: FingerprintCandidate; fp: Fingerprint }[] = [];
   for (const [i, job] of jobs.entries()) {
     if (i % 25 === 24) await breathe();
@@ -227,7 +239,8 @@ async function dedupeUnit(tx: Tx, unit: Unit, now: Date): Promise<readonly Dedup
     reason: 'dedupe',
     traceId: currentOrigin().traceId,
   });
-  return results;
+  const waited = new Set(listed.map((j) => j.id));
+  return results.filter((r) => waited.has(r.id));
 }
 
 /** Whole companies together, up to `size` jobs; a company larger than that takes several units. */

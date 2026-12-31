@@ -5,7 +5,7 @@
  */
 import { createSession } from '../../session/session';
 import { createStepUp } from '../../session/step-up/controller';
-import { createFakeAuthApi } from '../../session/testing/fake-api';
+import { createFakeAuthApi, type FakeAuthApi } from '../../session/testing/fake-api';
 import {
   memoryFirstRun,
   memoryVault,
@@ -21,6 +21,8 @@ export interface SourceRig {
   readonly source: SessionSource;
   /** Every non-auth request, as "METHOD /path" plus " bearer" when it carried one. */
   readonly seen: string[];
+  /** The fake auth API, for a test that disconnects or expires the phone. */
+  readonly api: FakeAuthApi;
   /** Engages or releases the app lock. */
   setLocked(locked: boolean): void;
 }
@@ -87,6 +89,7 @@ export async function sessionSource(input: {
   return {
     source: { kind: 'session', session, stepUp, lock: lock.signal },
     seen,
+    api,
     setLocked: lock.set,
   };
 }

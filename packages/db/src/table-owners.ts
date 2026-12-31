@@ -135,6 +135,10 @@ export const TABLE_OWNERS: Readonly<
     side: 'system',
     why: 'Start chat: a visitor without an account, sealed; only autopilot_guest reads it (T-863)',
   },
+  invites: {
+    side: 'candidate',
+    why: 'Identity: sign-up invitations, the inviter’s own rows (T-991)',
+  },
   job_embeddings: {
     side: 'candidate',
     why: 'Discovery: reference data the candidate product reads (T-308)',

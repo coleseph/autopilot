@@ -44,6 +44,7 @@ describe.skipIf(DATABASE_URL === undefined)('deletion revokes access (T-803)', (
         DATABASE_URL: new URL(`/${tdb.name}`, DATABASE_URL).href,
         API_ORIGIN: 'http://localhost:8080',
         AUTH_PROVIDER: 'fake',
+        PUBLIC_SIGNUP: 'true',
         AUTH_GRANT_KEY: k('grant'),
         AUTH_CSRF_KEY: k('csrf'),
         AUTH_CONTEXT_KEY: k('context'),

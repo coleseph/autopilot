@@ -41,4 +41,4 @@ The tick is not scheduled anywhere yet. It needs a worker role of its own, becau
 - an ECS service and task role for it, with `autopilot_verifier_login` through IAM database authentication (docs/runbooks/db-iam.md) and egress to the RDAP hosts and to claimed domains;
 - the DNS resolver for TXT lookups shared with the fetcher (`dns.promises.Resolver`).
 
-Part 3 adds the claim routes, `requireVerifiedOrg`, the dispute definer and the candidate notice on lapse.
+Part 3 added the router's verified-organisation check (`requiresVerifiedOrg`, 403 `org_unverified`, refused at registration when an organisation route does not state it). Part 3b adds the claim routes and the "Verify your company" page (criterion T-966 AC 5). The dispute definer is part 3b or 4, and the candidate notice on lapse is T-969 AC 7 (it needs the candidate-to-job link).

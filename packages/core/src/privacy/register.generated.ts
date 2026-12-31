@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '03b6d5e0b03e00523bd807faa6225ad0eb189393fc7dcbbd7cafa9f549c0bc20';
+export const REGISTER_HASH = '8acaf3229f3ee48f22583b922fe2ff94275b8e6ef97ce3d0c0f5f092f6741f0d';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -8757,9 +8757,9 @@ export const REGISTER: readonly RegisterTable[] = [
     ],
   },
   {
-    name: 'guest_starts',
+    name: 'invites',
     owner: 'system',
-    retention: '24 hours after the last action',
+    retention: 'kept; deleting either account unlinks the pair',
     columns: [
       {
         name: 'id',
@@ -8767,38 +8767,43 @@ export const REGISTER: readonly RegisterTable[] = [
         flags: '',
       },
       {
-        name: 'enc_state',
+        name: 'code_hash',
         cls: 'S2',
-        flags: 'E',
+        flags: 'H',
       },
       {
-        name: 'notice_version',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'resume_notice_version',
-        cls: 'S0',
-        flags: '',
-      },
-      {
-        name: 'file_id',
+        name: 'created_by',
         cls: 'S1',
-        flags: 'P',
+        flags: '',
       },
       {
-        name: 'last_seen_at',
-        cls: 'S0',
+        name: 'staff_id',
+        cls: 'S1',
         flags: '',
       },
       {
         name: 'created_at',
-        cls: 'S0',
+        cls: 'S1',
         flags: '',
       },
       {
-        name: 'updated_at',
-        cls: 'S0',
+        name: 'expires_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'used_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'used_by',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'cancelled_at',
+        cls: 'S1',
         flags: '',
       },
     ],

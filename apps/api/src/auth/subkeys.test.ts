@@ -42,6 +42,7 @@ describe('T-510 CO-25 counter subkeys', () => {
       device: 'autopilot/device/v1',
       lockout: 'autopilot/lockout/v1',
       auditIp: 'autopilot/audit-ip/v1',
+      invite: 'autopilot/invite/v1',
     });
     expect(deriveSubkey(RAW, 'autopilot/device/v1').equals(deriveCounterSubkeys(RAW).device)).toBe(
       true,

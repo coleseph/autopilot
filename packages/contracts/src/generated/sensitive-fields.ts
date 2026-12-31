@@ -3,6 +3,7 @@
 export const SENSITIVE_FIELD_NAMES: readonly string[] = [
   'address_hash',
   'canon_hmac',
+  'code_hash',
   'contact_email_override',
   'device_token_hash',
   'display_name',

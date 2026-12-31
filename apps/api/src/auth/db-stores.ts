@@ -10,6 +10,7 @@ import {
   findRefreshRef,
   recordSignInDevice,
   insertUser,
+  redeemInvite,
   isPairingActive,
   keyedHash,
   listDevices,
@@ -32,6 +33,7 @@ import type { DeviceStore } from './devices.js';
 import { REFRESH_LIMITS_MS } from './limits.js';
 import type { AuditSink, AuthEvent, Clock } from './types.js';
 import type { IdentityStore, PairingStore } from './services.js';
+import { InviteRequired } from './services.js';
 import { createFloorGate, type FloorGate } from './not-before.js';
 import { createExtensionVersionGate, type ExtensionVersionGate } from './extension-version.js';
 import { createMobileVersionGate, type MobileVersionGate } from './mobile-version.js';
@@ -57,7 +59,11 @@ export function lockConflictIsTransient(err: unknown): never {
   throw err;
 }
 
-export function createDbIdentityStore(access: DataAccess): IdentityStore {
+export function createDbIdentityStore(
+  access: DataAccess,
+  { PUBLIC_SIGNUP }: { PUBLIC_SIGNUP?: string | undefined },
+): IdentityStore {
+  const publicSignup = PUBLIC_SIGNUP === 'true';
   return {
     findUserId: (providerUserId) =>
       access.withSystemTx(
@@ -68,11 +74,14 @@ export function createDbIdentityStore(access: DataAccess): IdentityStore {
         },
         (tx) => findUserIdByWorkosId(tx, providerUserId),
       ),
-    async createUser({ providerUserId, email }) {
+    async createUser({ providerUserId, email, inviteHash }) {
       const id = uuidv7();
-      await access.withUserTx(id, (tx) =>
-        insertUser(tx, { id, workosUserId: providerUserId, email, verifiedAt: new Date() }),
-      );
+      await access.withUserTx(id, async (tx) => {
+        await insertUser(tx, { id, workosUserId: providerUserId, email, verifiedAt: new Date() });
+        // Thrown inside the transaction: the row above is rolled back.
+        if (!publicSignup && !(inviteHash && (await redeemInvite(tx, inviteHash))))
+          throw new InviteRequired();
+      });
       return id;
     },
     setLinkPending: (userId, pending) =>
