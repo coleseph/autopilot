@@ -42,6 +42,8 @@ const it = originIt(vitestIt);
 const A = randomUUID();
 const B = randomUUID();
 const NOW = new Date('2026-12-19T12:00:00Z');
+/** Every attempt of a failing step, without the waits between them. */
+const QUICK = { intervalSeconds: 0.01, maxIntervalSeconds: 0.01 };
 const SKILL_MARKER = 'Zyxwvutsk';
 const REASON_MARKER = 'Qmodelreasonq';
 
@@ -75,7 +77,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
   let consented: ReturnType<typeof registerMatchProfile>;
   const answer: { current: 'granted' | 'declined' | 'unreadable' } = { current: 'granted' };
   let crashing: ReturnType<typeof registerMatchProfile>;
-  /** The `now()` call, counted from 1, at which the `crashing` copy throws; 0 is never. */
+  /** From this `now()` call on, counted from 1, the `crashing` copy throws; 0 is never. */
   let crashAt = 0;
   const modelRequests: TransportRequest[] = [];
   const embedder = createEmbedder({
@@ -225,6 +227,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
       consented = registerMatchProfile(
         {
           data,
+          retry: QUICK,
           now: () => NOW,
           embedder: createEmbedder({
             consent,
@@ -251,13 +254,15 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
         },
         'lanes',
       );
-      // T-956 part 5: a run that dies once inside its scoring transaction, before it saves.
+      // T-956 part 5: a run whose every attempt dies inside its scoring transaction, before it saves.
       crashing = registerMatchProfile(
         {
           data,
+          retry: QUICK,
           embedder,
           now: () => {
-            if (crashAt > 0 && (crashAt -= 1) === 0) throw new Error('injected crash');
+            if (crashAt === 1) throw new Error('injected crash');
+            if (crashAt > 1) crashAt -= 1;
             return NOW;
           },
         },
@@ -435,6 +440,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-309 match workflow', () => {
     // The third reading of the clock is inside `score_save`, after the facts are loaded.
     crashAt = 3;
     await expect(run(A, profileA, crashing)).rejects.toThrow('injected crash');
+    crashAt = 0;
     expect((await stale()).rows[0]?.n).toBeGreaterThan(0);
     expect(await run(A, profileA, crashing)).toMatchObject({ status: 'done', placed: 0 });
     expect((await stale()).rows[0]?.n).toBe(0);
