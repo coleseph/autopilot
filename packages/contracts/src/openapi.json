@@ -8279,6 +8279,7 @@
                               { "type": "null" }
                             ]
                           },
+                          "companyConfirmed": { "type": "boolean" },
                           "fit": { "type": "number" },
                           "strength": {
                             "type": "object",
@@ -8360,6 +8361,7 @@
                           "reason",
                           "gap",
                           "savedAt",
+                          "companyConfirmed",
                           "fit",
                           "strength",
                           "lane",
@@ -8659,6 +8661,7 @@
                               { "type": "null" }
                             ]
                           },
+                          "companyConfirmed": { "type": "boolean" },
                           "fit": { "type": ["number", "null"] },
                           "ageDays": {
                             "anyOf": [
@@ -8690,6 +8693,7 @@
                           "reason",
                           "gap",
                           "savedAt",
+                          "companyConfirmed",
                           "fit",
                           "ageDays",
                           "skippedAt"
