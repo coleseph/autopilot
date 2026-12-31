@@ -33,10 +33,6 @@ export const SCHEDULED_FUNCTIONS: Readonly<Record<string, ScheduledJobName>> = O
   runMatchFanout: 'match.fanout',
   runOpsSnapshot: 'ops.metrics_snapshot',
   runCrawlMeasures: 'crawl.measures',
-  runRetiredBoardClose: {
-    reason: 'a step of the crawl.measures job, run after the measures pass',
-    owner: 'T-828',
-  },
   runRouteHealth: 'send.route_health',
   runAuditExport: 'audit.export',
   runAuditExportReconcile: 'audit.export_reconcile',
@@ -68,6 +64,10 @@ export const UNSCHEDULED_FUNCTIONS: Readonly<Record<string, Unscheduled>> = Obje
     reason:
       'the employer verification tick connects as its own database login (autopilot_verifier_login), so it needs a verifier worker role and service before any schedule can run it (T-966 part 2b)',
     owner: 'T-966',
+  },
+  runRetiredBoardClose: {
+    reason: 'a step of the crawl.measures job, run after the measures pass',
+    owner: 'T-828',
   },
   runRoleBackfill: {
     reason: 'runs in the discovery.dedupe task, after the pass and under its per-root locks',
