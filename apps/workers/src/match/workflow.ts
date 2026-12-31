@@ -56,7 +56,7 @@ import { upgradeRecalled } from './recall-upgrade.js';
 import { defineWorkflow } from '../workflows/define.js';
 import { step } from '../workflows/steps.js';
 import { matchRerankJobs } from '../runtime/metrics.js';
-import { consentGranted, rerankKeyOf, rerankSeekerText, runRerank } from './rerank.js';
+import { consentGranted, rerankKeyOf, rerankSeekerText, askForRerank } from './rerank.js';
 
 import { currentOrigin } from '@autopilot/observability';
 /** Recall sizes (design section 1): title hits plus the nearest vectors. */
@@ -312,11 +312,11 @@ export function registerMatchProfile(deps: MatchDeps, variant?: string) {
 
   /**
    * Step 3 (T-979). Sends only the top jobs that have no answer for what the model reads now and
-   * stores each group's answers. Returns a count; the answers never leave `runRerank`.
+   * stores each group's answers. Returns a count; the answers never leave `askForRerank`.
    */
   const rerank = (input: MatchProfileInput, top: readonly string[]) =>
     step('rerank', () =>
-      runRerank(
+      askForRerank(
         {
           data: deps.data,
           gateway: deps.gateway,

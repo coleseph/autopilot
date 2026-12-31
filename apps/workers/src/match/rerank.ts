@@ -4,7 +4,7 @@
  *
  * Pure text builders live here, with the one line each job gets in the prompt: the same function
  * builds the line for the prompt and for the key, so the key cannot miss a field that somebody adds
- * to the prompt later (D2). The model step itself is `runRerank`.
+ * to the prompt later (D2). The model step itself is `askForRerank`.
  */
 import {
   applyRerank,
@@ -208,7 +208,7 @@ async function saveGroup(
  * group's answers in its own transaction. Returns how many jobs got an answer. The answers never
  * leave this function, so the step's checkpoint holds a count only.
  */
-export async function runRerank(
+export async function askForRerank(
   deps: RerankStepDeps,
   input: { userId: string; profileId: string },
   top: readonly string[],
