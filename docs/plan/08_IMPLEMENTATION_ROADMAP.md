@@ -20,9 +20,9 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
 | W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
 | W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 9 / 13 |
-| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 75 | 15 | 13 | 47 | 11 / 43 / 21 / 0 | 7 / 44 |
+| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 76 | 16 | 13 | 47 | 12 / 43 / 21 / 0 | 7 / 45 |
 | W12 — Landing page chat: matches before an account | 14 | 3 | 6 | 5 | 1 / 8 / 5 / 0 | 5 / 6 |
-| **Total** | **246** | **56** | **63** | **127** | 30 / 143 / 70 / 3 | 60 / 119 |
+| **Total** | **247** | **57** | **63** | **127** | 31 / 143 / 70 / 3 | 60 / 120 |
 
 ## Wave gates
 
@@ -743,7 +743,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Playwright with unpacked extension against fixtures
 - **Files likely affected:** `apps/extension/**`
 - **Why this model:** Opus designs the trust model; Sonnet builds.
-- **Unblocks:** T-510
+- **Unblocks:** T-510, T-889
 
 ### T-409 — Auto lane cloud runner (off by default)
 
@@ -1801,7 +1801,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Classifier table tests over DOM snapshots | Fixture e2e for each vendor | SubmitGate truth table | Semgrep fixtures
 - **Files likely affected:** `packages/ats-core/src/dom/challenges.ts`, `packages/ats-core/src/guard/submit-gate.ts`, `packages/ats-core/src/run/*`, `fixtures/ats/**`, `.semgrep/*`, `docs/security/register/*`
 - **Why this model:** This is the line between open submission and evasion; a wrong class breaks a hard rule.
-- **Unblocks:** T-956, T-958
+- **Unblocks:** T-956, T-958, T-889
 
 ### T-955 — One approval at setup that covers later sends
 
@@ -2264,6 +2264,18 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Recall benchmark with the two narrow kinds | The existing filter and reference-rule tests, unchanged
 - **Files likely affected:** `packages/db/src/match-recall.ts`, `packages/db/src/match-recall.bench.int.test.ts`, `packages/db/src/schema/discovery.ts`, `packages/db/migrations/*`, `.github/workflows/nightly-load.yml`, `docs/runbooks/match-recall.md`
 - **Why this model:** Index design on the largest table, decided by measurement.
+
+### T-889 — The extension fills forms with an invisible bot check, and the person presses Submit
+
+- **Model:** Opus 5.5 · **Size:** S · **Priority:** HIGH · **Lane:** A (Apply engine)
+- **Depends on:** T-408, T-954
+- **Blocked by decisions:** D-26
+- **Hot files / collision group:** `apps/extension`
+- **Delivers:** cole approved this on 2026-12-31 ('Yes, fill and leave the check alone'); the amendment to ADR-0034 records it. Today the extension stops before the first field on any bot check, visible or not: `executeFillPlan` takes `passiveChecksOpen`, closed by default, and `startContent` (apps/extension/src/content/run.ts) never passes it. Pass it as open there, so a form whose only checks are passive in T-954's sense is filled. Nothing else opens: an interactive or unclassified check, an emailed code or a login wall stops the fill as today, also when it appears while filling. The extension never touches, reads, waits on or influences the check, and it never presses Submit; the person does. `detectOutcome` in the same file reports any check on the page as a challenge after the person submits, so with passive checks filled it must count only the ones that stop. Sending without a press (T-957, T-959) and the cloud runner keep their own switches and do not change. The build also updates `CLAUDE.md`, doc 05 and the threat register to say that filling is allowed and what still stops it.
+- **Acceptance criteria:** (1) Fixture forms with a passive check on Greenhouse, Lever and Ashby are filled, and a person's press is what submits them (2) A visible check, an unknown vendor, an emailed code and a login wall still stop the fill before the next field, also when a passive check turns visible while filling (3) After the person submits, a page that still shows only a passive check is not reported as a challenge; validation errors and a visible check are reported as before (4) No code reads, writes or waits on a check's field or frame, and the guards `extension-never-submits`, `extension-no-submit` and `challenge-token` are unchanged and pass (5) `SubmitGate` and the T-959 switch are unchanged: the runner still refuses a page with a passive check while the switch is off (test)
+- **Tests:** Extension e2e on fixtures: passive, visible, and passive that turns visible | Unit tests of `detectOutcome` for both classes | The existing guard self-tests, unchanged
+- **Files likely affected:** `apps/extension/src/content/run.ts`, `apps/extension/e2e/*`, `packages/ats-core/README.md`, `CLAUDE.md`, `docs/plan/05_SECURITY_MODEL.md`, `docs/security/register/threats.py`
+- **Why this model:** A small change at a hard safety line, so Opus builds it and a reviewer checks the line.
 
 ### T-832 — A crawl rehearsal at full size, every night
 
