@@ -279,29 +279,22 @@ export class Compute extends Construct {
         StringEquals: { 'aws:SourceAccount': account },
       },
     });
+    const role = (id: string, service: ServiceName) =>
+      this.createExecutionRole(id, service, ecsTasks, props);
     this.executionRoles = {
-      api: this.createExecutionRole('Api', 'api', ecsTasks, props),
-      workers: this.createExecutionRole('Workers', 'workers', ecsTasks, props),
-      privacyWorkers: this.createExecutionRole('PrivacyWorkers', 'privacyWorkers', ecsTasks, props),
-      ...(gmail
-        ? {
-            gmailWorkers: this.createExecutionRole('GmailWorkers', 'gmailWorkers', ecsTasks, props),
-          }
-        : {}),
-      crawlWorkers: this.createExecutionRole('CrawlWorkers', 'crawlWorkers', ecsTasks, props),
-      web: this.createExecutionRole('Web', 'web', ecsTasks, props),
-      admin: this.createExecutionRole('Admin', 'admin', ecsTasks, props),
-      scanner: this.createExecutionRole('Scanner', 'scanner', ecsTasks, props),
+      api: role('Api', 'api'),
+      workers: role('Workers', 'workers'),
+      privacyWorkers: role('PrivacyWorkers', 'privacyWorkers'),
+      ...(gmail ? { gmailWorkers: role('GmailWorkers', 'gmailWorkers') } : {}),
+      crawlWorkers: role('CrawlWorkers', 'crawlWorkers'),
+      web: role('Web', 'web'),
+      admin: role('Admin', 'admin'),
+      scanner: role('Scanner', 'scanner'),
       ...(employer
         ? {
-            employerApi: this.createExecutionRole('EmployerApi', 'employerApi', ecsTasks, props),
-            employerWeb: this.createExecutionRole('EmployerWeb', 'employerWeb', ecsTasks, props),
-            employerWorker: this.createExecutionRole(
-              'EmployerWorker',
-              'employerWorker',
-              ecsTasks,
-              props,
-            ),
+            employerApi: role('EmployerApi', 'employerApi'),
+            employerWeb: role('EmployerWeb', 'employerWeb'),
+            employerWorker: role('EmployerWorker', 'employerWorker'),
           }
         : {}),
     };
