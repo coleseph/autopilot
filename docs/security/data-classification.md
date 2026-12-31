@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-154 tables, 1670 columns: 5 S3, 92 S2, 898 S1, 675 S0.
+155 tables, 1679 columns: 5 S3, 94 S2, 905 S1, 675 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -164,6 +164,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, its board is removed, or 90 days after it was last listed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
+| [`employer_answers`](#employer_answers) | Apply engine | user | yes | S2 | T-998 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`guest_starts`](#guest_starts) | Start chat | system | yes | S2 | T-863 | 24 hours after the last action |
 | [`invites`](#invites) | Identity | system | yes | S2 | T-991 | kept; deleting either account unlinks the pair |
 | [`user_boards`](#user_boards) | Discovery | user | yes | S1 | T-894 | with the account |
@@ -751,6 +752,7 @@ Owner **global** · RLS **no** · item T-304 · retention: kept; retired flag
 | `listed_at` | S0 |  | the last complete listing; the last-seen time of every open job on it (T-826) |
 | `refresh_interval_s` | S0 |  | adaptive cadence, 1 h to 24 h (T-714) |
 | `due_at` | S0 |  |  |
+| `claim_previous_interval_s` | S0 |  | the cadence before the first live employer claim on the board; restored when the last claim ends (T-967) |
 | `listing_hash` | S0 |  | hash of the last listing (T-714) |
 | `last_changed_at` | S0 |  |  |
 | `last_modified` | S0 |  | HTTP Last-Modified for If-Modified-Since |
@@ -2919,6 +2921,26 @@ Crawl state: which postings still need their form, pay or text read. Holds no us
 | `leased_by` | S0 |  | worker id |
 | `lease_until` | S0 |  |  |
 
+### Apply engine
+
+#### employer_answers
+
+Owner **user** · RLS **yes** · item T-998 · retention: until the user deletes it or the account (crypto-shred, D-16)
+
+T-998: no row means not asked yet, and an unanswered question is never read as no. A list: two jobs are two rows. Leaves with the account.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  | uuid v7 |
+| `user_id` | S1 |  | RLS key |
+| `kind` | S1 |  | employer \| none: a named employer, or the one stored state for no employer now |
+| `answer` | S1 |  | never \| usual \| left for an employer row; null for none |
+| `employer_name` | S2 | FN | as the person typed or confirmed it; never in a log, event or model call |
+| `name_key` | S2 | N | the name folded for matching (normalizeCompanyName); never in a log, event or model call |
+| `company_id` | S1 |  | the company once known; null for an employer with no company record yet |
+| `created_at` | S1 |  |  |
+| `updated_at` | S1 |  |  |
+
 ### Start chat
 
 #### guest_starts
@@ -3088,7 +3110,6 @@ RLS: the current organisation reads; written only by the employer definers (T-96
 | `text_version` | S0 |  |  |
 | `consent_text` | S0 |  | the exact public text shown at the tap |
 | `shows_description` | S0 |  | whether the shown text included the full description |
-| `previous_interval_s` | S0 |  | the board cadence before the first claim, restored on withdrawal |
 | `granted_at` | S1 |  |  |
 | `withdrawn_at` | S1 |  |  |
 | `withdrawn_by` | S1 |  |  |

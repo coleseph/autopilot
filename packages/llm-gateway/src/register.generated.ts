@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '4a1ce9f274ab2d2b04204967445f94b68bbf2fe942693febd3e50cc216eadfdc';
+export const REGISTER_HASH = '887e0eb6fb036cc75c804e1060e51c60f8c6b7dff2e6051ef8ee22ab3dc184dd';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -221,6 +221,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'companies.size_band': { cls: 'S0', flags: '' },
   'companies.updated_at': { cls: 'S0', flags: '' },
   'company_boards.ats': { cls: 'S0', flags: '' },
+  'company_boards.claim_previous_interval_s': { cls: 'S0', flags: '' },
   'company_boards.company_id': { cls: 'S0', flags: '' },
   'company_boards.confirm_blocked_at': { cls: 'S0', flags: '' },
   'company_boards.confirm_checked_at': { cls: 'S0', flags: '' },
@@ -374,6 +375,15 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'email_suppressions.reason': { cls: 'S0', flags: '' },
   'email_suppressions.source_message_id_hash': { cls: 'S1', flags: 'H' },
   'email_suppressions.updated_at': { cls: 'S0', flags: '' },
+  'employer_answers.answer': { cls: 'S1', flags: '' },
+  'employer_answers.company_id': { cls: 'S1', flags: '' },
+  'employer_answers.created_at': { cls: 'S1', flags: '' },
+  'employer_answers.employer_name': { cls: 'S2', flags: 'FN' },
+  'employer_answers.id': { cls: 'S1', flags: '' },
+  'employer_answers.kind': { cls: 'S1', flags: '' },
+  'employer_answers.name_key': { cls: 'S2', flags: 'N' },
+  'employer_answers.updated_at': { cls: 'S1', flags: '' },
+  'employer_answers.user_id': { cls: 'S1', flags: '' },
   'employer_audit_events.action': { cls: 'S1', flags: '' },
   'employer_audit_events.created_at': { cls: 'S1', flags: '' },
   'employer_audit_events.employer_user_id': { cls: 'S1', flags: '' },
@@ -488,7 +498,6 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'employer_permissions.granted_by': { cls: 'S1', flags: '' },
   'employer_permissions.id': { cls: 'S1', flags: '' },
   'employer_permissions.org_id': { cls: 'S1', flags: '' },
-  'employer_permissions.previous_interval_s': { cls: 'S0', flags: '' },
   'employer_permissions.shows_description': { cls: 'S0', flags: '' },
   'employer_permissions.text_version': { cls: 'S0', flags: '' },
   'employer_permissions.updated_at': { cls: 'S1', flags: '' },
