@@ -101,9 +101,17 @@ export const companyBoards = pgTable(
     pausedUntil: timestamp('paused_until', TZ), // S0
     pausedReason: text('paused_reason'), // S0
     pauseCount: integer('pause_count').default(0).notNull(), // S0
+    // T-894 D2: how a board came to count as its company's own; null means not confirmed.
+    confirmedVia: text('confirmed_via'), // S0
+    confirmCheckedAt: timestamp('confirm_checked_at', TZ), // S0
+    confirmBlockedAt: timestamp('confirm_blocked_at', TZ), // S0
     ...timestamps(),
   },
   (t) => [
+    check(
+      'company_boards_confirmed_via_ck',
+      sql`${t.confirmedVia} IS NULL OR ${t.confirmedVia} IN ('import', 'domain_link', 'staff')`,
+    ),
     check(
       'company_boards_refresh_interval_range',
       sql`${t.refreshIntervalS} BETWEEN 3600 AND 86400`,
@@ -416,25 +424,5 @@ export const jobEmbeddings = pgTable(
   (t) => [
     uniqueIndex('job_embeddings_job_model_key').on(t.jobId, t.model),
     index('job_embeddings_vector_idx').using('hnsw', t.vector.op('vector_cosine_ops')),
-  ],
-);
-
-/** saved_links (user, T-408). Retention: until the user deletes it or the account (crypto-shred, D-16). */
-export const savedLinks = pgTable(
-  'saved_links',
-  {
-    id: pk(),
-    userId: uuid('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }), // S1
-    url: text('url'), // S1 UF
-    title: text('title'), // S1 UF
-    resolvedJobId: uuid('resolved_job_id').references(() => jobs.id), // S0
-    resolutionStatus: text('resolution_status'), // S1
-    ...timestamps(),
-  },
-  (t) => [
-    index('saved_links_resolved_job_id_idx').on(t.resolvedJobId),
-    index('saved_links_user_idx').on(t.userId),
   ],
 );
