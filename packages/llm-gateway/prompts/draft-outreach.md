@@ -21,6 +21,9 @@ Write `subject` and `body`:
   rely on must have its `id` listed in `factIds`. List only ids you used. Never invent or change a
   number, date, employer, tool, title or outcome. Do not claim to know the recipient, praise them or
   mention anything personal about them. You may name `company` and the job `title`.
+- A fact with a `kind` (`project`, `education` or `volunteer`) did not happen in a job. Say it was a
+  project, a course or volunteering when that matters, and never write it as employment, a job title
+  or years of experience.
 - First person, plain and polite, no hype, no flattery, no emoji, no exclamation marks.
 - Never use any phrase from `bannedPhrases`.
 - `subject`: at most 12 words, specific to the role, no clickbait and no `{{ }}`.

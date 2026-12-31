@@ -9,6 +9,7 @@
 import * as z from 'zod/v4';
 import { loadPrompt } from '../prompts.js';
 import { defineLlmRoute } from '../route.js';
+import { evidenceKind } from './evidence-kind.js';
 
 export const COVER_LIMITS = { facts: 12, factChars: 400, terms: 30, maxWords: 400 } as const;
 
@@ -47,7 +48,11 @@ export const coverLetter = defineLlmRoute({
     facts: {
       schema: z
         .array(
-          z.strictObject({ id: z.uuid(), text: z.string().min(1).max(COVER_LIMITS.factChars) }),
+          z.strictObject({
+            id: z.uuid(),
+            text: z.string().min(1).max(COVER_LIMITS.factChars),
+            kind: evidenceKind(),
+          }),
         )
         .min(1)
         .max(COVER_LIMITS.facts),

@@ -12,6 +12,7 @@ import {
   buildVoiceContext,
   postingTermsFrom,
   renderCoverLetter,
+  kindLabel,
   selectFacts,
   COVER_LIMIT,
   type CoverLetter,
@@ -122,7 +123,7 @@ function promptParts(
   };
   const base = {
     posting: { ...posting, summary: null },
-    facts: facts.map((f) => ({ id: f.id, text: f.text.slice(0, 400) })),
+    facts: facts.map((f) => ({ id: f.id, text: f.text.slice(0, 400), ...kindLabel(f) })),
     voice: {
       styleHints: voice.styleHints.slice(0, 8),
       bannedPhrases: voice.bannedPhrases.slice(0, 120),

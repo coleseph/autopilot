@@ -9,6 +9,8 @@
  * point the request at another domain.
  */
 import { z } from 'zod';
+import { LIST_MAX_BYTES } from '../core/fetcher.js';
+import { readLargeList } from '../core/large-lists.js';
 import type {
   BoardRef,
   DiscoveryClient,
@@ -81,28 +83,37 @@ export const recruiteeConnector: SourceConnector = {
   },
 
   async list(board: BoardRef, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
-    const host = `${assertHostLabel(board.slug)}.recruitee.com`;
-    let res;
-    try {
-      res = await getJson(client, `https://${host}/api/offers/`, 'recruitee list', board, signal);
-    } catch (err) {
-      if (err instanceof FetchPolicyError && err.code === 'dns_no_answer') {
-        throw new ConnectorError('unknown_company', 'recruitee company does not exist');
+    return readLargeList(client, signal, async (onLarge) => {
+      const host = `${assertHostLabel(board.slug)}.recruitee.com`;
+      let res;
+      try {
+        res = await getJson(
+          client,
+          `https://${host}/api/offers/`,
+          'recruitee list',
+          board,
+          signal,
+          { maxBytes: LIST_MAX_BYTES, onLarge },
+        );
+      } catch (err) {
+        if (err instanceof FetchPolicyError && err.code === 'dns_no_answer') {
+          throw new ConnectorError('unknown_company', 'recruitee company does not exist');
+        }
+        throw err;
       }
-      throw err;
-    }
-    if (res.notModified) return { notModified: true, postings: [] };
-    const { read, rejected } = readEntries(Body.parse(res.json).offers, Offer, 'id');
-    return {
-      notModified: false,
-      ...rejectedPart(rejected),
-      postings: read.map((o) => ({
-        externalId: o.id,
-        url: o.careers_url,
-        payload: o,
-      })),
-      ...validators(res),
-    };
+      if (res.notModified) return { notModified: true, postings: [] };
+      const { read, rejected } = readEntries(Body.parse(res.json).offers, Offer, 'id');
+      return {
+        notModified: false,
+        ...rejectedPart(rejected),
+        postings: read.map((o) => ({
+          externalId: o.id,
+          url: o.careers_url,
+          payload: o,
+        })),
+        ...validators(res),
+      };
+    });
   },
 
   normalize(posting): NormalizedJob {
