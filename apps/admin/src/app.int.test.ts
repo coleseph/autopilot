@@ -630,6 +630,10 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('support console app 
       body: { response: { id: await keyId() } },
       csrf: csrf0,
     });
+    const overview = await call('GET', '/crawl');
+    expect(overview.statusCode).toBe(200);
+    expect(overview.body).toContain('The four measures');
+    expect(overview.body).toContain('Worst boards');
     const found = await call('GET', '/crawl/board?ats=greenhouse&slug=admin-crawl-board');
     expect(found.statusCode).toBe(200);
     expect(found.body).toContain(id);

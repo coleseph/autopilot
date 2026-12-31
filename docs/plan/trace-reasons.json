@@ -261,10 +261,5 @@
     "kind": "later-part",
     "reason": "No text before the account and consent, and the delete scan, are part 1 (the draft table and routes); part 1 names this criterion in a test title and removes this entry",
     "until": "2027-01-06"
-  },
-  "T-828 AC 2": {
-    "kind": "later-part",
-    "reason": "T-828 lands in three parts; the page's totals and the seeded comparison are part 3 (the crawler page), and part 3 replaces this entry by naming it in a test title",
-    "until": "2027-01-06"
   }
 }

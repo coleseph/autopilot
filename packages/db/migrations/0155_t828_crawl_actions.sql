@@ -382,5 +382,184 @@ ALTER FUNCTION support_crawl_board(text, text) OWNER TO autopilot_migrator;--> s
 REVOKE ALL ON FUNCTION support_crawl_board(text, text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION support_crawl_board(text, text) TO autopilot_support;
 --> statement-breakpoint
+-- The crawler page (T-828 D6): four read-only functions, admin only, no audit row (boards and counts hold no
+-- user data). support_crawl_measures(days) gives the latest hour and the last hour of each day as the row
+-- of counts; the page divides. support_crawl_reasons() counts failing boards by system and reason.
+-- support_crawl_worst(limit) lists boards by the open jobs they affect. support_crawl_backlogs() counts due
+-- boards by lane and the details waiting.
+GRANT SELECT ON "crawl_measures" TO autopilot_migrator;--> statement-breakpoint
+GRANT SELECT ("fail_reason", "listed_count", "listing_complete", "refresh_interval_s", "crawl_lane", "due_at", "read_ok_at", "paused_until", "retired_at", "last_checked_at") ON "company_boards" TO autopilot_migrator;--> statement-breakpoint
+GRANT SELECT ON "posting_detail_queue" TO autopilot_migrator;--> statement-breakpoint
+CREATE FUNCTION support_crawl_measures(p_days integer)
+  RETURNS TABLE ("hour" timestamptz, "ats" text, "counts" jsonb)
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
+  SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
+  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_staff uuid := nullif(current_setting('app.staff_id', true), '')::uuid;
+  v_ok boolean;
+BEGIN
+  IF v_staff IS NULL THEN
+    RAISE EXCEPTION 'support identity required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM set_config('app.support_check', 'on', true);
+  SELECT true INTO v_ok FROM "staff_users" s
+   WHERE s."id" = v_staff AND s."disabled_at" IS NULL AND s."role" = 'admin';
+  PERFORM set_config('app.support_check', '', true);
+  IF v_ok IS NOT TRUE THEN
+    RAISE EXCEPTION 'an active administrator is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY
+    WITH last_hours AS (
+      SELECT max(m."hour") AS h FROM "crawl_measures" m
+       WHERE m."hour" >= now() - make_interval(days => least(greatest(p_days, 1), 60))
+       GROUP BY date_trunc('day', m."hour")
+    )
+    SELECT m."hour", m."ats", to_jsonb(m) - 'hour' - 'ats'
+      FROM "crawl_measures" m
+     WHERE m."hour" IN (SELECT h FROM last_hours) OR m."hour" = (SELECT max(x."hour") FROM "crawl_measures" x)
+     ORDER BY m."hour" DESC, m."ats";
+END $$;--> statement-breakpoint
+ALTER FUNCTION support_crawl_measures(integer) OWNER TO autopilot_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION support_crawl_measures(integer) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION support_crawl_measures(integer) TO autopilot_support;--> statement-breakpoint
+CREATE FUNCTION support_crawl_reasons()
+  RETURNS TABLE ("ats" text, "reason" text, "boards" integer, "since" timestamptz)
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
+  SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
+  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_staff uuid := nullif(current_setting('app.staff_id', true), '')::uuid;
+  v_ok boolean;
+BEGIN
+  IF v_staff IS NULL THEN
+    RAISE EXCEPTION 'support identity required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM set_config('app.support_check', 'on', true);
+  SELECT true INTO v_ok FROM "staff_users" s
+   WHERE s."id" = v_staff AND s."disabled_at" IS NULL AND s."role" = 'admin';
+  PERFORM set_config('app.support_check', '', true);
+  IF v_ok IS NOT TRUE THEN
+    RAISE EXCEPTION 'an active administrator is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY
+    SELECT b."ats", b."fail_reason", count(*)::integer, min(b."failing_since")
+      FROM "company_boards" b
+     WHERE b."retired_at" IS NULL AND b."fail_reason" IS NOT NULL
+     GROUP BY b."ats", b."fail_reason" ORDER BY count(*) DESC, b."ats";
+END $$;--> statement-breakpoint
+ALTER FUNCTION support_crawl_reasons() OWNER TO autopilot_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION support_crawl_reasons() FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION support_crawl_reasons() TO autopilot_support;--> statement-breakpoint
+CREATE FUNCTION support_crawl_worst(p_limit integer)
+  RETURNS TABLE ("board_id" uuid, "ats" text, "slug" text, "state" text, "affected" integer)
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
+  SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
+  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_staff uuid := nullif(current_setting('app.staff_id', true), '')::uuid;
+  v_ok boolean;
+BEGIN
+  IF v_staff IS NULL THEN
+    RAISE EXCEPTION 'support identity required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM set_config('app.support_check', 'on', true);
+  SELECT true INTO v_ok FROM "staff_users" s
+   WHERE s."id" = v_staff AND s."disabled_at" IS NULL AND s."role" = 'admin';
+  PERFORM set_config('app.support_check', '', true);
+  IF v_ok IS NOT TRUE THEN
+    RAISE EXCEPTION 'an active administrator is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY
+    WITH o AS (SELECT j."board_id" AS bid, count(*)::integer AS n FROM "jobs" j
+                WHERE j."closed_at" IS NULL GROUP BY j."board_id"),
+    x AS (
+      SELECT b."id", b."ats", b."slug",
+             CASE WHEN b."fail_reason" IS NOT NULL THEN 'failing'
+                  WHEN b."read_ok_at" IS NULL OR b."read_ok_at" < now() - make_interval(secs => 2 * b."refresh_interval_s") THEN 'not_fresh'
+                  ELSE 'below_coverage' END AS state,
+             CASE WHEN b."fail_reason" IS NOT NULL
+                    OR b."read_ok_at" IS NULL OR b."read_ok_at" < now() - make_interval(secs => 2 * b."refresh_interval_s")
+                  THEN coalesce(o.n, 0)
+                  ELSE greatest(coalesce(b."listed_count", 0) - coalesce(o.n, 0), 0) END AS affected
+        FROM "company_boards" b LEFT JOIN o ON o.bid = b."id"
+       WHERE b."retired_at" IS NULL AND (b."paused_until" IS NULL OR b."paused_until" <= now())
+         AND (b."fail_reason" IS NOT NULL
+              OR b."read_ok_at" IS NULL OR b."read_ok_at" < now() - make_interval(secs => 2 * b."refresh_interval_s")
+              OR (b."listing_complete" AND coalesce(b."listed_count", 0) > coalesce(o.n, 0)))
+    )
+    SELECT x."id", x."ats", x."slug", x.state, x.affected FROM x WHERE x.affected > 0
+     ORDER BY x.affected DESC, x."id" LIMIT least(greatest(p_limit, 1), 200);
+END $$;--> statement-breakpoint
+ALTER FUNCTION support_crawl_worst(integer) OWNER TO autopilot_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION support_crawl_worst(integer) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION support_crawl_worst(integer) TO autopilot_support;--> statement-breakpoint
+CREATE FUNCTION support_crawl_backlogs()
+  RETURNS TABLE ("what" text, "n" integer)
+  LANGUAGE plpgsql SECURITY DEFINER VOLATILE PARALLEL UNSAFE
+  SET search_path = pg_catalog, public
+  SET app.billing_lookup = '' SET app.gmail_lookup = '' SET app.auth_lookup = ''
+  SET app.audio_sweep = '' SET app.job_closure = '' SET app.llm_budget = '' SET app.notify_lookup = ''
+  SET app.files_sweep = '' SET app.outbox_admin = '' SET app.enrich_demand = ''
+  SET app.match_fanout = '' SET app.ops_metrics = '' SET app.audit_export = ''
+  SET app.email_fingerprint = '' SET app.account_flags = '' SET app.posting_clear = ''
+  SET app.push_token_claim = '' SET app.send_pilot = ''
+  SET app.employer_user_id = '' SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_health = ''
+  SET app.crawl_demand = '' SET app.detail_request = '' SET app.job_archive = '' SET app.invite_redeem = ''
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_staff uuid := nullif(current_setting('app.staff_id', true), '')::uuid;
+  v_ok boolean;
+BEGIN
+  IF v_staff IS NULL THEN
+    RAISE EXCEPTION 'support identity required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM set_config('app.support_check', 'on', true);
+  SELECT true INTO v_ok FROM "staff_users" s
+   WHERE s."id" = v_staff AND s."disabled_at" IS NULL AND s."role" = 'admin';
+  PERFORM set_config('app.support_check', '', true);
+  IF v_ok IS NOT TRUE THEN
+    RAISE EXCEPTION 'an active administrator is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY
+    SELECT 'due:' || coalesce(b."crawl_lane", 'none'), count(*)::integer FROM "company_boards" b
+     WHERE b."retired_at" IS NULL AND (b."paused_until" IS NULL OR b."paused_until" <= now())
+       AND coalesce(b."due_at", b."last_checked_at", '-infinity') <= now()
+     GROUP BY coalesce(b."crawl_lane", 'none')
+    UNION ALL
+    SELECT 'details_waiting', count(*)::integer FROM "posting_detail_queue";
+END $$;--> statement-breakpoint
+ALTER FUNCTION support_crawl_backlogs() OWNER TO autopilot_migrator;--> statement-breakpoint
+REVOKE ALL ON FUNCTION support_crawl_backlogs() FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION support_crawl_backlogs() TO autopilot_support;
+--> statement-breakpoint
 -- @contract policy audit_events.audit_events_support_posting_insert released-in 9d044da2866061c52da5545183d9de9e33058ef1
 -- @contract policy audit_events.audit_events_support_crawl_select released-in 9d044da2866061c52da5545183d9de9e33058ef1
