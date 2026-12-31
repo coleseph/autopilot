@@ -11,10 +11,19 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 
-export type BudgetDenial = 'user' | 'route' | 'batches';
+export type BudgetDenial = 'user' | 'route' | 'batches' | 'pot';
+
+/** Whose share of the day a hold counts against (T-980): someone waits for it, or it runs by itself. */
+export type BudgetShare = 'people' | 'background';
 
 export type BudgetReserveResult =
-  | { readonly ok: true; readonly reservationId: string }
+  | {
+      readonly ok: true;
+      readonly reservationId: string;
+      /** How full the route and the pot are with this hold counted, in permille (v2 holds only). */
+      readonly routePermille?: number;
+      readonly potPermille?: number | null;
+    }
   | { readonly ok: false; readonly denied: BudgetDenial };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -24,18 +33,40 @@ function micros(n: number, what: string): number {
   return n;
 }
 
-function reserveResult(row: { reservation_id: string | null; denied: string | null } | undefined) {
+function reserveResult(row: ReserveRow | undefined): BudgetReserveResult {
   if (row === undefined) throw new Error('llm_budget_reserve returned no row');
-  if (row.reservation_id !== null && UUID_RE.test(row.reservation_id))
-    return { ok: true, reservationId: row.reservation_id } as const;
-  if (row.denied === 'user' || row.denied === 'route' || row.denied === 'batches')
-    return { ok: false, denied: row.denied } as const;
+  if (row.reservation_id !== null && UUID_RE.test(row.reservation_id)) {
+    if (row.route_permille === undefined) return { ok: true, reservationId: row.reservation_id };
+    return {
+      ok: true,
+      reservationId: row.reservation_id,
+      routePermille: Number(row.route_permille),
+      potPermille: row.pot_permille === null ? null : Number(row.pot_permille),
+    };
+  }
+  if (
+    row.denied === 'user' ||
+    row.denied === 'route' ||
+    row.denied === 'batches' ||
+    row.denied === 'pot'
+  )
+    return { ok: false, denied: row.denied };
   throw new Error('llm_budget_reserve returned an unexpected row');
 }
 
 interface ReserveRow extends Record<string, unknown> {
   reservation_id: string | null;
   denied: string | null;
+  /** Only the v2 functions return these. */
+  route_permille?: number | null;
+  pot_permille?: number | null;
+}
+
+/** A hold's share and pot (T-980). Absent: the v1 functions, which count as `people` with no pot. */
+export interface BudgetShareOptions {
+  readonly share: BudgetShare;
+  /** The pot's limit for today; null means no pot (part 1 of T-980). */
+  readonly potLimitMicros: number | null;
 }
 
 /** Holds `worstMicros` for the transaction's user on `route` if both daily limits allow it. */
@@ -46,8 +77,19 @@ export async function reserveUserBudget(
     readonly worstMicros: number;
     readonly userLimitMicros: number;
     readonly routeLimitMicros: number;
+    readonly shareOptions?: BudgetShareOptions;
   },
 ): Promise<BudgetReserveResult> {
+  if (req.shareOptions !== undefined) {
+    const res = await tx.execute<ReserveRow>(sql`
+      SELECT reservation_id, denied, route_permille, pot_permille FROM llm_budget_reserve_v2(
+        ${req.route}, ${micros(req.worstMicros, 'worst')}::bigint,
+        ${micros(req.userLimitMicros, 'user limit')}::bigint,
+        ${micros(req.routeLimitMicros, 'route limit')}::bigint,
+        ${req.shareOptions.share}::text,
+        ${req.shareOptions.potLimitMicros === null ? null : micros(req.shareOptions.potLimitMicros, 'pot limit')}::bigint)`);
+    return reserveResult(res.rows[0]);
+  }
   const res = await tx.execute<ReserveRow>(sql`
     SELECT reservation_id, denied FROM llm_budget_reserve(
       ${req.route}, ${micros(req.worstMicros, 'worst')}::bigint,
@@ -69,8 +111,22 @@ export async function reserveSharedBudget(
      * 15-minute hold for one call.
      */
     readonly batchHoldSeconds?: number;
+    /**
+     * T-980: the pot's limit (null: no pot yet). Present: the v2 function, which counts the hold as
+     * background spend; absent: the v1 functions.
+     */
+    readonly potLimitMicros?: number | null;
   },
 ): Promise<BudgetReserveResult> {
+  if (req.potLimitMicros !== undefined) {
+    const res = await tx.execute<ReserveRow>(sql`
+      SELECT reservation_id, denied, route_permille, pot_permille FROM llm_budget_reserve_shared_v2(
+        ${req.route}, ${micros(req.worstMicros, 'worst')}::bigint,
+        ${micros(req.routeLimitMicros, 'route limit')}::bigint,
+        ${req.potLimitMicros === null ? null : micros(req.potLimitMicros, 'pot limit')}::bigint,
+        ${req.batchHoldSeconds === undefined ? null : micros(req.batchHoldSeconds, 'hold seconds')}::integer)`);
+    return reserveResult(res.rows[0]);
+  }
   if (req.batchHoldSeconds !== undefined) {
     const res = await tx.execute<ReserveRow>(sql`
       SELECT reservation_id, denied FROM llm_budget_reserve_shared(

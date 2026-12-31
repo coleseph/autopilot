@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = 'e8b6d8418d80945f9d2375037eb8c07fd61a4ad3b5ffc2b79bee019cf0d56e44';
+export const REGISTER_HASH = '7bf873c5eba2fbaff82982c6d05a0ae3ea7977f6415d72a49211d2b29f029924';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -907,7 +907,9 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'llm_reservations.day': { cls: 'S0', flags: '' },
   'llm_reservations.expires_at': { cls: 'S0', flags: '' },
   'llm_reservations.id': { cls: 'S0', flags: '' },
+  'llm_reservations.pot': { cls: 'S0', flags: '' },
   'llm_reservations.route': { cls: 'S0', flags: '' },
+  'llm_reservations.share': { cls: 'S0', flags: '' },
   'llm_reservations.state': { cls: 'S0', flags: '' },
   'llm_reservations.updated_at': { cls: 'S0', flags: '' },
   'llm_reservations.user_id': { cls: 'S1', flags: '' },
@@ -919,6 +921,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'llm_response_cache.route': { cls: 'S0', flags: '' },
   'llm_response_cache.updated_at': { cls: 'S0', flags: '' },
   'llm_response_cache.value': { cls: 'S1', flags: '' },
+  'llm_spend_days.background_micros': { cls: 'S1', flags: '' },
   'llm_spend_days.created_at': { cls: 'S0', flags: '' },
   'llm_spend_days.day': { cls: 'S0', flags: '' },
   'llm_spend_days.id': { cls: 'S0', flags: '' },

@@ -235,7 +235,7 @@ describe.skipIf(DATABASE_URL === undefined)('match fan-out (T-705 section 5)', (
     const archived = await seed({ requested: 'now()' });
     await q('UPDATE profiles SET archived_at = now() WHERE id = $1', [archived.profile]);
     await q(
-      `INSERT INTO llm_spend_days (user_id, day, spent_micros)
+      `INSERT INTO llm_spend_days (user_id, day, background_micros)
        VALUES ($1, (now() AT TIME ZONE 'UTC')::date, $2)`,
       [over.user, LIMIT],
     );
