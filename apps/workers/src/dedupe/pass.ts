@@ -103,7 +103,9 @@ function linkPeers(
   const earlierClosed = peers.filter((p) => p.closedAt !== null && p.closedAt.getTime() <= born);
   const repostCount =
     earlierClosed.length === 0 ? 0 : Math.max(...earlierClosed.map((p) => p.repostCount)) + 1;
-  const canonicalPeer = open.find((p) => p.duplicateOf === null) ?? open[0];
+  // The job's own copies already point at it: following one back would make it a copy of itself.
+  const others = open.filter((p) => p.duplicateOf !== job.id);
+  const canonicalPeer = others.find((p) => p.duplicateOf === null) ?? others[0];
   const olderPeer = canonicalPeer && (canonicalPeer.firstSeenAt?.getTime() ?? 0) <= born;
   const duplicateOf =
     canonicalPeer && olderPeer ? (canonicalPeer.duplicateOf ?? canonicalPeer.id) : null;
