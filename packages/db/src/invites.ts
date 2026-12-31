@@ -6,11 +6,14 @@ import { createHmac, hkdfSync, randomInt } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { Tx } from './tx.js';
 
-/** The label of the `AUTH_COUNTER_KEY` subkey that hashes codes; the API's subkey list has it too. */
+/**
+ * The label of the key that hashes codes. It is derived from `INVITE_CODE_KEY`; in development only,
+ * with that unset, the API derives it from `AUTH_COUNTER_KEY` instead.
+ */
 export const INVITE_KEY_INFO = 'autopilot/invite/v1';
 
-export const deriveInviteKey = (counterKey: string): Buffer =>
-  Buffer.from(hkdfSync('sha256', counterKey, Buffer.alloc(0), INVITE_KEY_INFO, 32));
+export const deriveInviteKey = (secret: string): Buffer =>
+  Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), INVITE_KEY_INFO, 32));
 
 /** A code as typed: case, spaces and dashes do not matter. */
 export const inviteHash = (key: Uint8Array, code: string): Buffer =>
