@@ -226,10 +226,8 @@ function answerView(a: ReviewData['answers'][number]): AnswerView {
 }
 
 /** Why Approve is off, in the order the person should fix things; null when it is on. */
-function approveBlockerFor(blocking: number, needsYou: number, data: ReviewData): string | null {
+function approveBlockerFor(blocking: number, needsYou: number): string | null {
   if (blocking > 0) return 'Fix the lines marked below before you approve.';
-  if (data.coverLetter?.firstApprovalPending === true)
-    return 'Approve your first cover letter for this profile before you approve.';
   if (needsYou > 0) return 'Answer the questions marked "Needs you" first.';
   return null;
 }
@@ -266,7 +264,7 @@ export function buildReviewView(data: ReviewData): ReviewView {
   const answers = data.answers.map(answerView);
   const blockingCount = report.issues.filter((i) => i.severity === 'block').length;
   const needsYouCount = answers.filter((a) => a.needsYou).length;
-  const approveBlocker = approveBlockerFor(blockingCount, needsYouCount, data);
+  const approveBlocker = approveBlockerFor(blockingCount, needsYouCount);
   return {
     applicationId: data.applicationId,
     heading: `${data.posting.title} at ${data.posting.company}`,

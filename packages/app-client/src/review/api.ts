@@ -174,11 +174,20 @@ export function approveReview(
   applicationId: string,
   draftVersion: number,
   clientKey: string,
+  /** T-745: the one press also approves the first letter of the profile as its template. */
+  withCoverTemplate = false,
 ): Promise<Outcome<ReviewOutcome>> {
   return decide(call, (opts) =>
     callRoute(
       applicationsReviewApprove,
-      { params: { applicationId }, body: { clientKey, draftVersion } },
+      {
+        params: { applicationId },
+        body: {
+          clientKey,
+          draftVersion,
+          ...(withCoverTemplate ? { approveCoverTemplate: true } : {}),
+        },
+      },
       opts,
     ),
   );
