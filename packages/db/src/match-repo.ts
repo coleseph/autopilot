@@ -6,8 +6,7 @@
  * `user_id`. Job data is global S0. Nothing here calls a model.
  */
 import type { FitResult, JobFacts, JobPlace, JobRequirement, KnockoutKind } from '@autopilot/core';
-import type { TraceOrigin } from '@autopilot/contracts';
-import type { LaneDecision } from '@autopilot/core';
+import type { Lane, TraceOrigin } from '@autopilot/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { PAY_MAX, PAY_MIN } from './pay.js';
 import { InvalidReferenceError } from './experience.js';
@@ -246,7 +245,16 @@ async function removeClosedMatches(tx: Tx, userId: string, profileId: string): P
   return own.rows[0].removed;
 }
 
-type Scored = { jobId: string; result: ScoredResult; lane: LaneDecision };
+/**
+ * What is stored of a lane decision: v1 `classifyLane` and v2 `placeApplication` (T-956) both fit.
+ */
+export interface StoredLane {
+  readonly lane: Lane;
+  readonly reasons: readonly { readonly code: string }[];
+  readonly policyVersion: string;
+}
+
+type Scored = { jobId: string; result: ScoredResult; lane: StoredLane };
 
 /** One row per job for the bulk upsert; a job scored twice keeps its last result. */
 function matchRows(scored: readonly Scored[]) {
@@ -277,7 +285,7 @@ export async function saveMatches(
   tx: Tx,
   userId: string,
   profileId: string,
-  scored: readonly { jobId: string; result: ScoredResult; lane: LaneDecision }[],
+  scored: readonly Scored[],
   filtered: readonly { jobId: string; reason: string; weightsVersion: string }[],
 ): Promise<{ upserted: number; filteredExisting: number; removedClosed: number }> {
   const removedClosed = await removeClosedMatches(tx, userId, profileId);

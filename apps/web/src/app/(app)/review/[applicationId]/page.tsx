@@ -2,6 +2,7 @@ import {
   HANDOFF_DESKTOP,
   HANDOFF_PHONE,
   PLACEMENT_REASONS_HEADING,
+  FIRST_COVER_NOTE,
 } from '@autopilot/app-client/review';
 import { ActionForm, Badge, Card, ErrorState, PageHeader, Textarea } from '@autopilot/ui';
 import type { Metadata } from 'next';
@@ -15,13 +16,7 @@ import {
   type BulletView,
   type ReviewView,
 } from '../../../../review/view.js';
-import {
-  approveAction,
-  approveCoverAction,
-  downloadResumeAction,
-  editBulletAction,
-  skipAction,
-} from './actions.js';
+import { approveAction, downloadResumeAction, editBulletAction, skipAction } from './actions.js';
 
 export const metadata: Metadata = { title: 'Review application' };
 export const dynamic = 'force-dynamic';
@@ -168,17 +163,7 @@ function ReviewBody({ view }: { view: ReviewView }) {
             </ul>
           </details>
           {view.coverLetter.firstApprovalPending ? (
-            <ActionForm
-              action={approveCoverAction}
-              submitLabel="Approve this cover letter"
-              variant="secondary"
-            >
-              <p>
-                This is the first cover letter for this profile. Read it and approve it before
-                anything is sent.
-              </p>
-              <input type="hidden" name="applicationId" value={view.applicationId} />
-            </ActionForm>
+            <p>{FIRST_COVER_NOTE}</p>
           ) : (
             <p role="status">
               Cover letter approved. Later letters for this profile will not ask again.

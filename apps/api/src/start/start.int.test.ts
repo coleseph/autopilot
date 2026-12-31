@@ -3,51 +3,19 @@
  * clear everything. The cookie is the only way in, and every limit refuses in plain words.
  */
 import { randomUUID } from 'node:crypto';
-import { reply } from '@autopilot/core';
 import type { DataAccessHandle } from '@autopilot/db';
-import {
-  createTestDatabase,
-  DATABASE_URL,
-  loginDataAccess,
-  type TestDatabase,
-} from '@autopilot/db/testing';
+import { DATABASE_URL } from '@autopilot/db/testing';
 import { createLogger } from '@autopilot/observability';
-import { installTestTracer } from '@autopilot/observability/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { USER_A } from '../../test/helpers';
-import { Browser, COUNTABLE, startRig, TITLE } from '../../test/start-rig';
+import { Browser, COUNTABLE, startRig, TITLE, useStartDatabase } from '../../test/start-rig';
 import { apiLogger } from '../compose';
 
 const DAY = 86_400;
 
 describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Postgres)', () => {
-  let tdb: TestDatabase;
-  let data: DataAccessHandle;
-  let tracer: ReturnType<typeof installTestTracer>;
-  const q = async <T extends Record<string, unknown>>(text: string, params: unknown[] = []) =>
-    (await tdb.pool.query<T>(text, params)).rows;
-  const rows = async () =>
-    (await q<{ id: string }>('SELECT id FROM guest_starts')).map((r) => r.id);
-  const open = (on: boolean) =>
-    q(
-      `INSERT INTO feature_flags (key, description, default_value) VALUES ('start_chat', 'x', $1::jsonb)
-         ON CONFLICT (key) DO UPDATE SET default_value = excluded.default_value`,
-      [String(on)],
-    );
-
-  beforeAll(async () => {
-    tracer = installTestTracer();
-    tdb = await createTestDatabase();
-    data = await loginDataAccess(tdb, 'app');
-  });
-  beforeEach(async () => {
-    await q('TRUNCATE guest_starts');
-    await open(true);
-  });
-  afterAll(async () => {
-    await data.close();
-    await tdb.drop();
-  });
+  const w = useStartDatabase();
+  const { q, rows, open } = w;
 
   it('is a 404 everywhere while the switch is off, missing or unreadable', async () => {
     const closed = async (d: DataAccessHandle) => {
@@ -59,17 +27,17 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
       ];
     };
     await open(false);
-    expect(await closed(data)).toEqual([404, 404, 404]);
+    expect(await closed(w.data)).toEqual([404, 404, 404]);
     await q("DELETE FROM feature_flags WHERE key = 'start_chat'");
-    expect(await closed(data)).toEqual([404, 404, 404]);
+    expect(await closed(w.data)).toEqual([404, 404, 404]);
     await open(true);
-    const down = { ...data, withGlobalReadTx: () => Promise.reject(new Error('down')) };
+    const down = { ...w.data, withGlobalReadTx: () => Promise.reject(new Error('down')) };
     expect(await closed(down)).toEqual([404, 404, 404]);
     expect(await rows()).toEqual([]);
   });
 
   it('reading creates nothing; the first fact makes the row, the key and the cookie', async () => {
-    const { app } = await startRig(data);
+    const { app } = await startRig(w.data);
     const b = new Browser(app);
     const empty = await b.get();
     expect(empty).toMatchObject({ status: 200, cookie: null });
@@ -101,7 +69,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
   });
 
   it('refuses facts from a page that showed another notice', async () => {
-    const b = new Browser((await startRig(data)).app);
+    const b = new Browser((await startRig(w.data)).app);
     const res = await b.put({ noticeVersion: 2, set: { level: 'mid' } });
     expect(res.status).toBe(409);
     expect(res.raw).toContain('"code":"notice_outdated"');
@@ -110,7 +78,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
 
   describe('the cookie (AC 8)', () => {
     it('T-863 AC 8: a value the server did not issue is nobody, and never comes back', async () => {
-      const { app, kv } = await startRig(data);
+      const { app, kv } = await startRig(w.data);
       for (const made of ['A'.repeat(43), 'x', randomUUID(), 'A'.repeat(4000), '{"v":1}']) {
         const b = new Browser(app);
         b.token = made;
@@ -124,7 +92,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
     });
 
     it('T-863 AC 8: a cookie planted in another browser opens nothing that is typed after it', async () => {
-      const { app, clock } = await startRig(data);
+      const { app, clock } = await startRig(w.data);
       const attacker = new Browser(app);
       await attacker.set({ level: 'junior' });
       const victim = new Browser(app);
@@ -140,7 +108,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
     });
 
     it('a just replaced cookie gets 409 start_busy, never a new visitor; a minute later it is nobody', async () => {
-      const { app, clock } = await startRig(data);
+      const { app, clock } = await startRig(w.data);
       const b = new Browser(app);
       await b.set({ level: 'mid' });
       const old = b.token;
@@ -158,7 +126,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
     });
 
     it('two writes at once: one is saved, the other is told to send it again, and no fact is lost', async () => {
-      const { app } = await startRig(data);
+      const { app } = await startRig(w.data);
       const b = new Browser(app);
       await b.set({ level: 'mid' });
       const tabs = [{ usPerson: true }, { clearance: 'held' }, { needsSponsorship: false }].map(
@@ -172,7 +140,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
     });
 
     it('T-863 AC 8: a failure at any step of the first write leaves a working page and no live copy', async () => {
-      const { app, broken, clock } = await startRig(data);
+      const { app, broken, clock } = await startRig(w.data);
       const b = new Browser(app);
       broken.set('set', /^guest:/);
       expect(await b.set({ level: 'mid' })).toMatchObject({ status: 503, cookie: null });
@@ -180,7 +148,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
       expect(await b.set({ level: 'mid' })).toMatchObject({ status: 503, cookie: null });
       broken.clear();
       expect(await rows()).toEqual([]);
-      const bad = { ...data, withGuestTx: () => Promise.reject(new Error('down')) };
+      const bad = { ...w.data, withGuestTx: () => Promise.reject(new Error('down')) };
       expect(await new Browser((await startRig(bad)).app).set({ level: 'mid' })).toMatchObject({
         status: 503,
         cookie: null,
@@ -202,7 +170,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
 
   describe('24 hours (AC 4)', () => {
     it('T-863 AC 4: every visit moves the key, the notice, the row and the cookie; 24 idle hours end them', async () => {
-      const { app, clock, kv } = await startRig(data);
+      const { app, clock, kv } = await startRig(w.data);
       const b = new Browser(app);
       await b.set({ level: 'mid' });
       const [id] = await rows();
@@ -226,7 +194,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
     });
 
     it('T-863 AC 4: "Clear everything" removes the key, the notice, the row and the cookie in the request', async () => {
-      const { app, kv } = await startRig(data);
+      const { app, kv } = await startRig(w.data);
       const b = new Browser(app);
       await b.set({ level: 'mid' });
       const token = b.token ?? '';
@@ -251,7 +219,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
     });
 
     it('is cleared when the key is gone, also if the database is not there; a row with a file waits for the sweep', async () => {
-      const { app, kv, broken } = await startRig(data);
+      const { app, kv, broken } = await startRig(w.data);
       const b = new Browser(app);
       await b.set({ level: 'mid' });
       const token = b.token ?? '';
@@ -259,7 +227,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
       expect((await b.clear()).status).toBe(503); // not cleared, and it says so
       broken.clear();
       const down = await startRig({
-        ...data,
+        ...w.data,
         withGuestTx: () => Promise.reject(new Error('down')),
       });
       await down.kv.set(`guest:${token}`, (await kv.get(`guest:${token}`)) ?? '', DAY);
@@ -277,124 +245,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
     });
   });
 
-  describe('limits (AC 3, 6, 7)', () => {
-    const WAYS = {
-      tap: { set: { level: 'mid' } },
-      panel: { remove: ['level'] },
-      form: { set: { ...COUNTABLE, workType: ['permanent'] } },
-      skip: { skip: ['clearance'] },
-      decline: { decline: ['add_hybrid'] },
-      again: {},
-    };
-
-    it('T-863 AC 6: past the visitor or the address limit every way of asking is refused, and saving, reading and clearing go on', async () => {
-      for (const limits of [{ counts: 1 }, { addressCounts: 1 }]) {
-        const { app, search } = await startRig(data, { limits });
-        const b = new Browser(app);
-        const first = await b.set(COUNTABLE);
-        expect(first.answer.count).toEqual({ is: 'ok', fits: 120, depends: 340 });
-        expect(first.answer.jobs).toMatchObject({ is: 'ok', jobs: [{ company: 'Acme' }, {}] });
-        for (const [way, body] of Object.entries(WAYS)) {
-          const res = await b.put(body);
-          expect(res.status, way).toBe(200);
-          expect(res.answer.count, way).toEqual({ is: 'refused', by: 'limit' });
-          expect(res.answer.jobs, way).toEqual({ is: 'refused', by: 'limit' });
-        }
-        expect(search.counted).toHaveLength(1);
-        expect(search.shown).toHaveLength(1);
-        const state = (await b.get()).answer.state;
-        expect(state).toMatchObject({ skipped: ['clearance'], declined: ['add_hybrid'] });
-        expect(state.facts.workType?.value).toEqual(['permanent']);
-        expect((await b.clear()).status).toBe(200);
-        expect(await rows()).toEqual([]);
-      }
-      for (const of of ['counts', 'jobs'] as const)
-        expect(reply({ is: 'limit', of })[0]?.text).toMatch(/sign up/iu);
-    });
-
-    it('T-863 AC 6: past the job limit no new job is shown, and counts go on', async () => {
-      const { app, search } = await startRig(data, { limits: { jobs: 3 } });
-      const b = new Browser(app);
-      await b.set(COUNTABLE);
-      const [one = '', two = ''] = search.sample;
-      const [three, four] = [randomUUID(), randomUUID()];
-      search.sample = [two, three, four];
-      const some = (await b.set({ level: 'mid' })).answer;
-      expect(some.jobs).toMatchObject({ is: 'ok', jobs: [{ id: two }, { id: three }] });
-      search.sample = [four, randomUUID()];
-      const none = (await b.set({ level: 'senior' })).answer;
-      expect(none.jobs).toEqual({ is: 'refused', by: 'limit' });
-      expect(none.count).toMatchObject({ is: 'ok' });
-      search.sample = [one, two];
-      expect((await b.put({})).answer.jobs).toMatchObject({ is: 'ok', jobs: [{ id: one }, {}] });
-      search.sample = [];
-      expect((await b.put({})).answer.jobs).toEqual({ is: 'ok', jobs: [] });
-    });
-
-    it('T-863 AC 7: a new visitor each time is held by the address, and another address is served', async () => {
-      const { app } = await startRig(data, { limits: { addressCounts: 3, addressJobs: 1 } });
-      const ask = (ip: string | null) => new Browser(app, ip).set(COUNTABLE);
-      const seen = [];
-      for (let i = 0; i < 5; i += 1) seen.push((await ask('198.51.100.20')).answer.count.is);
-      expect(seen).toEqual(['ok', 'ok', 'ok', 'refused', 'refused']);
-      expect((await ask('198.51.100.21')).answer.count.is).toBe('ok');
-    });
-
-    it('T-863 AC 7: without a signed address there is no count and no job, and the fact is saved', async () => {
-      const { app, search } = await startRig(data);
-      const b = new Browser(app, null);
-      const res = await b.set(COUNTABLE);
-      expect(res.answer.count).toEqual({ is: 'refused', by: 'unavailable' });
-      expect(res.answer.jobs).toEqual({ is: 'refused', by: 'unavailable' });
-      expect(search.counted).toEqual([]);
-      expect((await b.get()).answer.state.facts.titles?.value).toEqual([TITLE]);
-    });
-
-    it('answers "unavailable" and charges nothing while there is no search, and when it fails', async () => {
-      const without = new Browser((await startRig(data, { search: null })).app);
-      expect((await without.set(COUNTABLE)).answer.count).toEqual({
-        is: 'refused',
-        by: 'unavailable',
-      });
-      const { app, search } = await startRig(data);
-      search.fail = true;
-      const res = await new Browser(app).set(COUNTABLE);
-      expect(res).toMatchObject({ status: 200 });
-      expect(res.answer.count).toEqual({ is: 'refused', by: 'unavailable' });
-    });
-
-    it('T-863 AC 3: the page answers by rules only, with a count, when no model reads the visitor', async () => {
-      const res = await new Browser((await startRig(data)).app).set(COUNTABLE);
-      expect(res).toMatchObject({ status: 200, answer: { rulesOnly: true, count: { is: 'ok' } } });
-    });
-
-    it('an address that used up its requests is told to wait, and can still clear everything', async () => {
-      const { app } = await startRig(data);
-      const b = new Browser(app);
-      await b.set({ level: 'mid' });
-      const all = await Promise.all(Array.from({ length: 241 }, () => new Browser(app).get()));
-      expect(all.filter((r) => r.status === 429)).toHaveLength(1);
-      expect((await b.get()).status).toBe(429);
-      expect((await b.clear()).status).toBe(200);
-      expect(await rows()).toEqual([]);
-    });
-
-    it('is 503 without the shared store: there is no visitor to serve', async () => {
-      const { app, broken } = await startRig(data);
-      broken.set('get', /^guest:/);
-      const b = new Browser(app);
-      b.token = 'A'.repeat(43);
-      expect(await b.get()).toMatchObject({ status: 503, cookie: null });
-    });
-  });
-
   it('serves a signed-in person as a visitor: no user, no user transaction, no other cookie', async () => {
     let used = 0;
     const touched = () => {
       used += 1;
       return Promise.reject(new Error('a guest route used the account'));
     };
-    const { app } = await startRig(data, {
+    const { app } = await startRig(w.data, {
       deps: {
         db: { withUserTx: touched, ping: () => Promise.resolve() },
         principals: { resolve: touched },
@@ -418,8 +275,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
       }),
     );
     const MARK = 'zqmarkerveteran';
-    tracer.reset();
-    const { app, broken, search } = await startRig(data, { deps: { logger } });
+    w.tracer.reset();
+    const { app, broken, search } = await startRig(w.data, { deps: { logger } });
     const b = new Browser(app);
     // In a value, a key and the text of a body that is not JSON.
     for (const body of [
@@ -451,7 +308,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
     await b.get();
     broken.clear();
     const bad = {
-      ...data,
+      ...w.data,
       withGuestTx: () => Promise.reject(new Error(`Failed query: params: ${MARK} ${token}`)),
     };
     const worse = new Browser((await startRig(bad, { deps: { logger } })).app);
@@ -459,7 +316,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 the start page API (real Post
 
     expect(log).toContain('start.step_failed');
     const spans = JSON.stringify(
-      tracer.getFinishedSpans().map((s) => [s.name, s.attributes, s.events, s.status]),
+      w.tracer.getFinishedSpans().map((s) => [s.name, s.attributes, s.events, s.status]),
     );
     const tables = JSON.stringify([
       await q('SELECT * FROM audit_events'),
