@@ -10,7 +10,7 @@ export interface RegisterTable {
   retention: string;
   columns: RegisterColumn[];
 }
-export const REGISTER_HASH = '81c683133b6f693984b3c408b3409c364d58b9250702c73e87a602121c54e94a';
+export const REGISTER_HASH = '82652de44d6c2da5f60fb1f4c1f1409fbc2ea123fc3be89dab60a1a1ba84d101';
 export const REGISTER: readonly RegisterTable[] = [
   {
     name: 'users',
@@ -8846,6 +8846,58 @@ export const REGISTER: readonly RegisterTable[] = [
       {
         name: 'lease_until',
         cls: 'S0',
+        flags: '',
+      },
+    ],
+  },
+  {
+    name: 'employer_answers',
+    owner: 'user',
+    retention: 'until the user deletes it or the account (crypto-shred, D-16)',
+    columns: [
+      {
+        name: 'id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'user_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'kind',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'answer',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'employer_name',
+        cls: 'S2',
+        flags: 'FN',
+      },
+      {
+        name: 'name_key',
+        cls: 'S2',
+        flags: 'N',
+      },
+      {
+        name: 'company_id',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'created_at',
+        cls: 'S1',
+        flags: '',
+      },
+      {
+        name: 'updated_at',
+        cls: 'S1',
         flags: '',
       },
     ],
