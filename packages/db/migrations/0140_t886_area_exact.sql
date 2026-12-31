@@ -14,4 +14,6 @@
 -- (docs/runbooks/migrations.md).
 --
 -- Expand only: the release before this one never names the column, and its writes still fill it.
-ALTER TABLE "job_embeddings" ADD COLUMN "half" halfvec(1024) STORAGE PLAIN GENERATED ALWAYS AS (("vector")::halfvec(1024)) STORED;
+ALTER TABLE "job_embeddings" ADD COLUMN "half" halfvec(1024) STORAGE PLAIN GENERATED ALWAYS AS (("vector")::halfvec(1024)) STORED;--> statement-breakpoint
+COMMENT ON COLUMN "job_embeddings"."half" IS 'class=S0 flags=';--> statement-breakpoint
+GRANT SELECT ("half") ON "job_embeddings" TO autopilot_analytics;
