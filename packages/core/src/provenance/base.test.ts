@@ -117,7 +117,7 @@ describe('T-741 AC 2 (D9): the first resume is put together by code', () => {
     expect(r.report.ok).toBe(true);
   });
 
-  it('property: every line has exactly one id of a confirmed fact, the report is ok, and a non-job never prints as a job', () => {
+  it('property: every line has exactly one id of a confirmed fact, the report is ok, and a non-job never prints as a job', async () => {
     const kinds = fc.constantFrom<EvidenceKind>('role', 'project', 'education', 'volunteer');
     const words = fc
       .array(
@@ -139,7 +139,7 @@ describe('T-741 AC 2 (D9): the first resume is put together by code', () => {
         },
       )
       .map((w) => `${w.join(' ')}.`);
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(fc.tuple(kinds, fc.array(words, { maxLength: 4 })), { maxLength: 5 }),
         (entries) => {

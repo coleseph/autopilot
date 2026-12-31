@@ -137,8 +137,15 @@ export function createDocumentsService(deps: DocumentsDeps): DocumentsService {
     deps.db.withUserTx(userId, async (tx) =>
       composeBaseResume(await loadBaseResumeInputs(db(tx), userId)),
     );
-  const firstResume: DocumentsService['firstResume'] = async (userId) =>
-    toFirstResume(await loadFirst(userId));
+  const firstResume: DocumentsService['firstResume'] = async (userId) => {
+    const first = await loadFirst(userId);
+    // D9: the document is given out only when its report is ok, the preview included.
+    if (!first.report.ok)
+      throw new AppError('conflict', 'The first resume could not be made', [
+        { path: 'resume', code: 'invalid' },
+      ]);
+    return toFirstResume(first);
+  };
   const firstResumeFile: DocumentsService['firstResumeFile'] = (userId, format) =>
     bounded(async () => {
       const { first, header } = await deps.db.withUserTx(userId, async (tx) => ({
