@@ -4,17 +4,22 @@
  * checked once more and listed is tested with the worker (apps/workers employer-listing).
  */
 import { randomUUID } from 'node:crypto';
-import { createTestDatabase, type TestDatabase } from '@autopilot/db/testing';
+import {
+  createTestDatabase,
+  seedStaffForTest,
+  staffAuditsForTest,
+  type TestDatabase,
+} from '@autopilot/db/testing';
 import { compileNativeForm } from '@autopilot/intents/employer';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createConsoleRig } from './console-rig.fixture.js';
+import { createConsoleRig } from './__tests__/console-rig.js';
 
 const QUESTION = 'How big was the cheque you took home before this?';
 const ASK = 'Please send your salary history with your application.';
 
 describe.skipIf(process.env['DATABASE_URL'] === undefined)('held employer jobs (T-968 4b)', () => {
   type Who = 'alice' | 'bob';
-  let rig: Awaited<ReturnType<typeof createConsoleRig<Who, TestDatabase>>>;
+  let rig: Awaited<ReturnType<typeof createConsoleRig<Who, TestDatabase['pool']>>>;
   const org = randomUUID();
   const owner = randomUUID();
 
@@ -77,7 +82,11 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)('held employer jobs (
   };
 
   beforeAll(async () => {
-    rig = await createConsoleRig(await createTestDatabase(), { alice: 'support', bob: 'admin' });
+    rig = await createConsoleRig(
+      await createTestDatabase(),
+      { seedStaffForTest, staffAuditsForTest },
+      { alice: 'support', bob: 'admin' },
+    );
     const { pool } = rig.db;
     await pool.query('INSERT INTO employer_users (id, provider_sub, email) VALUES ($1, $2, $3)', [
       owner,

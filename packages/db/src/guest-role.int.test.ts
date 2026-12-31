@@ -160,6 +160,18 @@ describe.skipIf(DATABASE_URL === undefined)('T-863 visitors in the database', ()
     expect(holders).toEqual([
       { grantee: 'autopilot_worker', verb: 'SELECT', col: 'file_id,id,last_seen_at' },
     ]);
+    // DELETE and TRUNCATE have no column form, and row security does not cover TRUNCATE.
+    const whole = await q<{ grantee: string; verb: string }>(
+      `SELECT grantee::text, privilege_type::text AS verb FROM information_schema.role_table_grants
+        WHERE table_schema = 'public' AND table_name = 'guest_starts'
+          AND privilege_type IN ('DELETE', 'TRUNCATE', 'TRIGGER', 'REFERENCES')
+          AND grantee <> (SELECT tableowner FROM pg_tables WHERE tablename = 'guest_starts')
+        ORDER BY 1, 2`,
+    );
+    expect(whole).toEqual([
+      { grantee: 'autopilot_guest', verb: 'DELETE' },
+      { grantee: 'autopilot_worker', verb: 'DELETE' },
+    ]);
     const policies = await q(
       `SELECT policyname, roles::text[] AS roles, cmd FROM pg_policies
         WHERE tablename = 'guest_starts' ORDER BY policyname`,

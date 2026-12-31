@@ -68,7 +68,7 @@ import {
   type DataExportInput,
   type ExportDownloadCleanupInput,
 } from '../privacy/index.js';
-import { runClosedJobSweep } from '../discovery/index.js';
+import { runClosedJobSweep, runJobArchive } from '../discovery/index.js';
 import type { Logger } from '@autopilot/observability';
 import { runIntentSeed } from '../intents/seed.js';
 import { runTitleSeed } from '../titles/seed.js';
@@ -167,6 +167,8 @@ export interface WorkerWiring {
   readonly closedJobSweep?: boolean;
   /** T-975: the 15-minute recount of shared candidate cards. General service only. */
   readonly cardStats?: boolean;
+  /** Turns on the daily archive of closed jobs (T-827). */
+  readonly jobArchive?: boolean;
   /** T-728: seeds the Question Intent Library (general role). */
   readonly intentSeed?: boolean;
   /** T-989: loads the curated job title list (general role). */
@@ -382,6 +384,15 @@ export function workerScheduledJobs(w: WorkerWiring): ScheduledJobs {
                 data: w.data,
                 ...(w.onClosedJobSkipped ? { onSkipped: w.onClosedJobSkipped } : {}),
               });
+            },
+          },
+        }
+      : {}),
+    ...(w.jobArchive === true
+      ? {
+          'discovery.archive_jobs': {
+            run: async () => {
+              await runJobArchive({ data: w.data });
             },
           },
         }

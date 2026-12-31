@@ -216,6 +216,7 @@ export const API_SYSTEM_SCOPES = [
   'contact_optout',
   'gmail_mailbox_lookup',
   'gmail_sync',
+  'llm_guest',
   'notification_unsubscribe',
 ] as const satisfies readonly SystemScope[];
 
