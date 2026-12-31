@@ -106,7 +106,9 @@ describe('prep view wording, every case', () => {
   });
   it('words the gaps with and without a known question or story', () => {
     const none = () => undefined;
-    expect(gapText({ kind: 'requirement_unmet', term: 'Go' }, none, none)).toContain('asks for Go');
+    expect(
+      gapText({ kind: 'requirement_unmet', requirementId: 'r1', term: 'Go' }, none, none),
+    ).toContain('asks for Go');
     expect(gapText({ kind: 'question_unanswered', questionId: 'q' }, none, none)).toContain(
       'a likely question',
     );
