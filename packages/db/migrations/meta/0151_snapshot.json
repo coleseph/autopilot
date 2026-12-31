@@ -1,5 +1,5 @@
 {
-  "id": "30413853-c3c3-4770-bf57-b29e189e55f1",
+  "id": "a0d7ae14-c85d-4fca-9e8d-0ac5a0758f80",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2613,6 +2613,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "about_work_hash": {
+          "name": "about_work_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "user_edited_at": {
           "name": "user_edited_at",
           "type": "timestamp with time zone",
@@ -2895,6 +2901,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "about_work_hash": {
+          "name": "about_work_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

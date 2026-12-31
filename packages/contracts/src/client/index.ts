@@ -183,6 +183,8 @@ export function createClient(opts: ClientOptions) {
         callRoute(routes['experience.resumeFile'], a[0], opts),
       resumeGet: (...a: ArgsTuple<R['experience.resumeGet']>) =>
         callRoute(routes['experience.resumeGet'], a[0], opts),
+      screen: (...a: ArgsTuple<R['experience.screen']>) =>
+        callRoute(routes['experience.screen'], a[0], opts),
     },
     extension: {
       fill_session: (...a: ArgsTuple<R['extension.fill_session']>) =>

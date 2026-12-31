@@ -49,7 +49,7 @@ row("Profile targets and preferences", ["profiles/[profileId]/preferences"], [],
 row("Profile answer overrides", ["profiles/[profileId]/answers"], [], "profiles.putOverride profiles.deleteOverride profiles.resolved", "T-921")
 row("Experience bank", ["experience"],
     a("experience", "addItemAction saveItemAction deleteItemAction addFactAction saveFactAction setFactFlagAction deleteFactAction"),
-    "experience.get experience.itemCreate experience.itemUpdate experience.itemDelete experience.factCreate experience.factUpdate experience.factDelete experience.factSource",
+    "experience.get experience.itemCreate experience.itemUpdate experience.itemDelete experience.factCreate experience.factUpdate experience.factDelete experience.factSource experience.screen",
     "T-922")
 row("Resume import", [], a("experience", "importResumeAction"),
     "files.createUpload files.complete files.get experience.importsCreate experience.importsGet", "T-922", "System document picker")
