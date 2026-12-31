@@ -23,6 +23,7 @@ ALTER TABLE "board_proposals" ADD CONSTRAINT "board_proposals_company_id_compani
 CREATE UNIQUE INDEX "board_proposals_board_ats_slug_key" ON "board_proposals" USING btree ("retired_board_id", "ats", "slug");--> statement-breakpoint
 CREATE INDEX "board_proposals_company_idx" ON "board_proposals" USING btree ("company_id");--> statement-breakpoint
 GRANT SELECT, INSERT ON "board_proposals" TO autopilot_worker;--> statement-breakpoint
+GRANT UPDATE ("status", "updated_at") ON "board_proposals" TO autopilot_worker;--> statement-breakpoint
 GRANT SELECT ("move_checked_at") ON "company_boards" TO autopilot_analytics;--> statement-breakpoint
 GRANT SELECT ("id", "retired_board_id", "company_id", "ats", "slug", "evidence", "detail", "status", "created_at", "updated_at") ON "board_proposals" TO autopilot_analytics;--> statement-breakpoint
 COMMENT ON COLUMN "company_boards"."move_checked_at" IS 'class=S0 flags=';--> statement-breakpoint
