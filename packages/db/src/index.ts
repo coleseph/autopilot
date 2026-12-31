@@ -138,8 +138,7 @@ export {
   employerSignIn,
   type EmployerSignInInput,
 } from './tx.js';
-export * from './employer.js';
-export * from './employer-verifier.js';
+export * from './employer-product.js';
 export {
   applyTransition,
   ApplicationNotFoundError,
@@ -227,24 +226,7 @@ export {
 } from './crawl-lease.js';
 export * from './retention.js';
 export * from './board-confirmation.js';
-export * from './employer-claims.js';
 export * from './board-unconfirm.js';
-export * from './employer-job-reads.js';
-export {
-  EMPLOYER_MAX_DRAFTS,
-  employerFormSave,
-  employerJobAudit,
-  employerJobClose,
-  employerJobCreate,
-  employerJobGet,
-  employerJobList,
-  employerJobPublish,
-  employerJobReopen,
-  employerJobUpdate,
-  type EmployerJobEdit,
-  type EmployerJobRow,
-  type EmployerJobSummaryRow,
-} from './employer-jobs.js';
 export * from './board-backfill.js';
 export * from './company-exclusions.js';
 export {
@@ -399,4 +381,3 @@ export * from './email-outcomes.js';
 export type { TraceOrigin } from '@autopilot/contracts';
 export * from './visibility.js';
 export * from './match-rerank.js';
-export * from './employer-search.js';
