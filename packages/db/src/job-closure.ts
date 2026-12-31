@@ -14,6 +14,7 @@
  *   indistinguishable from an outage).
  * A job that reappears is reopened by `upsertDiscoveredJobs`.
  */
+import { countClosed } from './crawl-latency.js';
 import { sql } from 'drizzle-orm';
 import { holdMissingDetails } from './crawl-detail.js';
 import { jsonRows } from './json-rows.js';
@@ -89,6 +90,7 @@ export async function reconcileBoardListing(
     massCloseConfirmed = true;
   }
   const closed = await closeMissing(tx, due);
+  await countClosed(tx, closed);
   const marked = await markMissing(
     tx,
     rows.filter((r) => !r.listed && !r.counting).map((r) => r.id),
