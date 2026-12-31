@@ -25,16 +25,16 @@ describe.skipIf(DATABASE_URL === undefined)('T-828 support acts on a crawl board
   const as = <T>(who: string, fn: Parameters<typeof withSupportTx<T>>[2]) =>
     withSupportTx(createDatabase(tdb.pool), { staffId: who, traceId: trace }, fn);
 
-  async function board(slug: string, extra = ''): Promise<string> {
+  async function board(slug: string): Promise<string> {
     const c = await q<{ id: string }>(
       `INSERT INTO companies (name, normalized_name) VALUES ($1, $1) RETURNING id`,
       [`co-${slug}`],
     );
     const r = await q<{ id: string }>(
       `INSERT INTO company_boards (company_id, ats, slug, etag, listing_hash, last_modified, lease_seq,
-                                   leased_by, lease_until ${extra === '' ? '' : ', ' + extra.split('=')[0]})
-       VALUES ($1, 'greenhouse', $2, 'e', 'h', 'm', 5, 'worker-1', now() + interval '5 minutes'
-               ${extra === '' ? '' : ', ' + extra.split('=')[1]}) RETURNING id`,
+                                   leased_by, lease_until)
+       VALUES ($1, 'greenhouse', $2, 'e', 'h', 'm', 5, 'worker-1', now() + interval '5 minutes')
+       RETURNING id`,
       [c[0]?.id, slug],
     );
     return r[0]?.id ?? '';
@@ -105,9 +105,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-828 support acts on a crawl board
     );
     expect(until[0]?.d).toBe(30);
     // The refresh that began before the pause commits nothing, so the pause is not cleared by an ok.
-    await expect(
-      as(admin, async () => undefined).then(() => recordLeasedBoardCheckAsWorker(id, 5)),
-    ).rejects.toBeInstanceOf(LeaseLost);
+    await expect(recordLeasedBoardCheckAsWorker(id, 5)).rejects.toBeInstanceOf(LeaseLost);
     expect((await row(id))?.paused).toBe(true);
     expect(await as(admin, (tx) => tx.pauseCrawlBoard(id, 7, 'SUP-2'))).toBe('paused');
     await expect(
@@ -149,7 +147,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-828 support acts on a crawl board
   it('T-828 AC 4: restore undoes only an operator retirement, and the next listing is read in full', async () => {
     const mine = await board('rs-a');
     await as(admin, (tx) => tx.retireCrawlBoard(mine, 'rs-a', 'SUP-4'));
-    const theirs = await board('rs-b', 'retired_at=now()');
+    const theirs = await board('rs-b');
+    await q('UPDATE company_boards SET retired_at = now() WHERE id = $1', [theirs]);
     expect(await as(admin, (tx) => tx.restoreCrawlBoard(theirs, 'SUP-4'))).toBe('not_operator');
     expect(await as(admin, (tx) => tx.restoreCrawlBoard(mine, 'SUP-4'))).toBe('done');
     expect(await row(mine)).toMatchObject({
