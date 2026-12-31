@@ -6,6 +6,7 @@
  *
  * A refusal is a code, never an error: the API turns it into its response, the placer counts it.
  */
+import { onUnconfirmedBoard } from './board-visibility.js';
 import {
   capAllowance,
   capDecision,
@@ -191,7 +192,8 @@ export async function reserveFromMatch(
  * Matches the automatic placer may reserve for one profile (T-956 design section 6): scored,
  * provisionally Auto under lane-v2, at or above `minFit`, on an open job, with no application yet,
  * best first. The company exclusions of the approval are applied here; everything else is checked
- * again by `reserveFromMatch`.
+ * again by `reserveFromMatch`. A job on a board nobody has confirmed (T-894) is never taken, not
+ * even for the person who added the board: they may add it to their queue themselves.
  */
 export async function loadPlacerCandidates(
   tx: Tx,
@@ -213,6 +215,7 @@ export async function loadPlacerCandidates(
        AND m.score >= ${opts.minFit}
        AND j.closed_at IS NULL
        AND (j.company_id IS NULL OR NOT (j.company_id = ANY (${excluded}::uuid[])))
+       AND NOT ${onUnconfirmedBoard('j')}
        AND NOT EXISTS (SELECT 1 FROM applications a
                         WHERE a.user_id = m.user_id AND a.match_id = m.id)
      ORDER BY m.score DESC, m.id

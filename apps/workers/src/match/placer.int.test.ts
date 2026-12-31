@@ -63,7 +63,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
   /** A job at its own company and board, with a form that was read, and this person's match. */
   const match = async (
     who: { user: string; profile: string },
-    over: { score?: number; lane?: string; company?: string; form?: boolean } = {},
+    over: { score?: number; lane?: string; company?: string; form?: boolean; via?: null } = {},
   ) => {
     n += 1;
     const company =
@@ -72,8 +72,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
         `co${String(n)}`,
       ]));
     const board = await one(
-      "INSERT INTO company_boards (company_id, ats, slug) VALUES ($1, 'greenhouse', $2) RETURNING id",
-      [company, `b${String(n)}`],
+      "INSERT INTO company_boards (company_id, ats, slug, confirmed_via) VALUES ($1, 'greenhouse', $2, $3) RETURNING id",
+      [company, `b${String(n)}`, over.via === null ? null : 'import'],
     );
     const job = await one(
       "INSERT INTO jobs (title, company_id, board_id, external_id, terms_flags) VALUES ('Engineer', $1, $2, $3, $4::jsonb) RETURNING id",
@@ -228,6 +228,12 @@ describe.skipIf(DATABASE_URL === undefined)('T-956 the placer', () => {
     await match(who, { score: 96, form: false });
     const second = await match(who, { score: 95 });
     await match(who, { score: 94 });
+    // T-894: a board nobody confirmed, although this person added it, is never taken for them.
+    const own = await match(who, { score: 100, via: null });
+    await q(
+      'INSERT INTO user_boards (user_id, board_id) SELECT $1, board_id FROM jobs WHERE id = $2',
+      [who.user, own.job],
+    );
     await approve(who, { dailyLimit: 2, excludedCompanyIds: [excluded.company] });
     expect(await place(who)).toEqual({ status: 'placed', reserved: 2, refused: 2 });
     expect((await reserved(who.user)).map((r) => r.match_id)).toEqual([first.id, second.id]);
