@@ -214,6 +214,14 @@ export const SYSTEM_SCOPES = {
     description: 'End employer claims whose domain, board or job no longer supports them',
   },
   /**
+   * The worker that reads the links employers paste (T-967 part 2): calls only app_link_claim,
+   * app_link_authorize and app_link_decide (SECURITY DEFINER).
+   */
+  employer_link: {
+    subject: 'none',
+    description: 'Read a link an employer pasted and decide whether the organisation owns the board',
+  },
+  /**
    * The 15-minute refresh of shared_candidate_card_stats (T-975): calls only
    * app_visibility_refresh_stats (SECURITY DEFINER). It reads no candidate row and no card.
    */

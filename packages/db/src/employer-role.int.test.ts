@@ -124,6 +124,7 @@ const FUNCTION_ALLOWLIST = [
   'employer_claim_withdraw(uuid,text)',
   'employer_create_org(text,text)',
   'employer_grant_permission(uuid,text,text,boolean,text)',
+  'employer_link_request_create(text,text)',
   'employer_membership_role(uuid)',
   'employer_orgs_of()',
   'employer_publish_job(uuid,jsonb,text,text,boolean,text)',
