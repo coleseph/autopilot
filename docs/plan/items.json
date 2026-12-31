@@ -4637,12 +4637,15 @@
   "dec": [],
   "hot": "apps/web/applications",
   "title": "Show what was sent, what is waiting and why",
-  "delivers": "With no click there is no moment when the user sees an application go, so the app must show it. On Today and Applications: sent automatically (when, from where, what was sent, with the snapshot), waiting for your browser to open, waiting for tomorrow's limit, needs one click and the exact reason, asked once, and check this one. A daily summary notification, a pause button on every page that lists sends, and an undo window before a send that the user can set to zero.",
+  "delivers": "With no click there is no moment when the user sees an application go, so the app must show it. On Today and Applications: sent automatically (when, from where, what was sent, with the snapshot), waiting for your browser to open, waiting for tomorrow's limit, needs one click and the exact reason, asked once, and check this one. A daily summary notification, a pause button on every page that lists sends, and an undo window before a send that the user can set to zero. When jobs wait for the person's press, Today puts them first, the one that closes soonest on top, with 'Go through them one by one' (page 2 of the mock-ups, https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ). When a limit stops sending, the page says which one was reached: the daily limit for automatic sending or the plan's own. A waiting job that closes before the limit starts again says so, with the link to apply on the employer's site. The daily summary and Today say how many jobs were found, skipped, sent and waiting; on a day with nothing sent they name the most common reason and link to the setting behind it (from user feedback on competitors, 2026-12-31). While sending is paused, the waiting list can be read and emptied in one step, after a confirmation that shows the count; the jobs go to the Skipped tab, where they can be brought back for 30 days.",
   "acc": [
    "Every automatic send can be opened to the exact answers and files that were sent",
    "Each waiting or one-click item states its reason in one sentence with the next step",
    "Pause stops new sends within 30 seconds from web, extension and phone web",
-   "Each new page and action has a parity row"
+   "Each new page and action has a parity row",
+   "A reached limit is named as the automatic daily limit or the plan's limit, whichever stopped the send (test)",
+   "A day with nothing sent shows found, skipped and waiting counts that match the stored reasons (test)",
+   "Emptying the waiting list never touches an application that is being sent or was sent (test)"
   ],
   "tests": [
    "Browser tests with axe",
@@ -5654,17 +5657,19 @@
   "size": "M",
   "pri": "MEDIUM",
   "deps": [
-   "T-822"
+   "T-822",
+   "T-831"
   ],
   "dec": [],
   "hot": "packages/sources/ats",
   "title": "Keep every location, hourly pay and work type",
-  "delivers": "Closes F-57. Lever keeps only the first location and Ashby drops secondary ones, so people miss jobs in their city. Only yearly pay is kept, so most internships and hourly jobs show none. Lever's EU host is not read. Store all locations, the pay period with the original figures (plus a yearly value for sorting, marked as computed), and the employment type (full-time, part-time, contract, internship, temporary) where the hiring system gives it, falling back to the title rules. Add Lever EU as its own host with its own budget.",
+  "delivers": "Closes F-57. Lever keeps only the first location and Ashby drops secondary ones, so people miss jobs in their city. Only yearly pay is kept, so most internships and hourly jobs show none. Lever's EU host is not read. Store all locations, the pay period with the original figures (plus a yearly value for sorting, marked as computed), and the employment type (full-time, part-time, contract, internship, temporary) where the hiring system gives it, falling back to the title rules. Add Lever EU as its own host with its own budget. Then, as the last part and once T-869 is on main, use the employment type in matching: T-869 stores the types a person wants on each profile (`profile_preferences.work_types`), so the search filter of T-831 (`RecallFilter` and `eligible`) leaves out types the person did not choose, by the rule of docs/design/T-864.md. If the phone's profile screen cannot edit that setting yet, add it. On the profile page 'Open to relocating' gets one line below it: 'We look anywhere in the countries of the places you list, and at remote jobs. To look in another country, add a place there.' That is how matching works since T-831.",
   "acc": [
    "A three-city posting is found by a search in each city and shown once",
    "An hourly job shows its hourly pay, and a yearly salary floor filter treats it by the documented conversion",
    "Employment type is set on every posting whose source has the field",
-   "Lever EU boards load and are budgeted apart from the US host"
+   "Lever EU boards load and are budgeted apart from the US host",
+   "A person who chose contract gets no job stated as permanent or an internship in the queue, a job that states no type stays, and an empty setting changes no match (tests)"
   ],
   "tests": [
    "Connector fixtures",
@@ -5674,10 +5679,14 @@
    "packages/sources/src/ats/*",
    "packages/db/src/schema/discovery.ts",
    "packages/db/migrations/*",
-   "packages/core/src/jobs/*"
+   "packages/core/src/jobs/*",
+   "packages/core/src/scoring/recall-filter.ts",
+   "packages/db/src/match-recall.ts",
+   "apps/web/src/app/(app)/profiles/**",
+   "apps/mobile/src/profiles/*"
   ],
   "why": "Many small mapping rules over six connectors with a schema change.",
-  "round": 2
+  "round": 3
  },
  {
   "id": "T-831",
@@ -5711,6 +5720,42 @@
   ],
   "why": "Index and query design that needs measuring, not guessing.",
   "round": 2
+ },
+ {
+  "id": "T-886",
+  "wave": 11,
+  "lane": "D",
+  "model": "O",
+  "review": true,
+  "size": "M",
+  "pri": "HIGH",
+  "deps": [
+   "T-831"
+  ],
+  "dec": [],
+  "hot": "packages/db/matching",
+  "title": "Matching finds as many jobs in one big city as anywhere",
+  "delivers": "A technical gap that T-831 measured and wrote down (docs/runbooks/match-recall.md, 'The known limit'). When a person's filters leave more than 1,000 jobs but under about 2% of all open jobs, the vector search returns 64% of the exact answer at 500,000 jobs, because there are too many to rank exactly and too few for the index. Title recall still works, so what goes missing is good jobs under a neighbouring title; until this lands, a person in the gap still gets up to 300 jobs found by title. The recorded case is on site or hybrid only in three states. Product expects the same for on site or hybrid only around one large city, such as New York or San Francisco, which is common among the first people we serve. Measure that case first, then close the gap. The runbook names two ways, a place key stored beside the vector or an index per state; choose by measurement, and count what each costs in index size, write speed during a crawl and build time. The filter's meaning (`recallAdmits` in packages/core/src/scoring/recall-filter.ts) does not change, and searches that are good today keep their recall and time.",
+  "acc": [
+   "At 500,000 jobs with 15% enriched, recall at 200 against exact search with the same filters is at least 0.95 for on site or hybrid only within 25 miles of one large city, and for three states without relocation, at a p95 of 200 ms or less",
+   "The five kinds of profile recorded for T-831 keep a recall of at least 0.95 and a p95 of 50 ms or less",
+   "The two narrow kinds join the nightly benchmark, and the runbook's known limit is replaced by the new figures",
+   "The runbook records index size, build time and the cost of a crawl's writes before and after"
+  ],
+  "tests": [
+   "Recall benchmark with the two narrow kinds",
+   "The existing filter and reference-rule tests, unchanged"
+  ],
+  "files": [
+   "packages/db/src/match-recall.ts",
+   "packages/db/src/match-recall.bench.int.test.ts",
+   "packages/db/src/schema/discovery.ts",
+   "packages/db/migrations/*",
+   ".github/workflows/nightly-load.yml",
+   "docs/runbooks/match-recall.md"
+  ],
+  "why": "Index design on the largest table, decided by measurement.",
+  "round": 3
  },
  {
   "id": "T-832",
@@ -6200,7 +6245,7 @@
   "dec": [],
   "hot": "apps/web/applications",
   "title": "One approval for the resume, the letter and the answers",
-  "delivers": "Closes F-175. Today the first cover letter of a profile has its own Approve button, and `approve` refuses with `cover_template_pending` until it is pressed (apps/api/src/applications/review-actions.ts), so one application takes two approvals. Make it one page that shows everything that will be sent, with one button. Pressing it approves the letter's template and the application in one transaction, and both must be the versions the person saw. Because that template is reused for later applications of the same profile, the page says so in one line beside the letter. Editing any part afterwards asks for the approval again, as T-708 does now. The one-time approval for automatic sending (T-955) stays a separate decision. Screens: pages 1 and 2 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), notes in design/p1-first-run and design/p2-control-room.",
+  "delivers": "Closes F-175. Today the first cover letter of a profile has its own Approve button, and `approve` refuses with `cover_template_pending` until it is pressed (apps/api/src/applications/review-actions.ts), so one application takes two approvals. Make it one page that shows everything that will be sent, with one button. Pressing it approves the letter's template and the application in one transaction, and both must be the versions the person saw. Because that template is reused for later applications of the same profile, the page says so in one line beside the letter. Editing any part afterwards asks for the approval again, as T-708 does now. Leaving the page with an edit that is not saved warns first, on web and phone. The one-time approval for automatic sending (T-955) stays a separate decision. Screens: pages 1 and 2 of the mock-ups (https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ), notes in design/p1-first-run and design/p2-control-room.",
   "acc": [
    "A first application with a letter is approved with one press on web and phone, and both approvals are stored and audited",
    "If the letter, the resume or an answer changed after the page was loaded, nothing is approved and the page shows what changed",
@@ -6353,7 +6398,7 @@
    "docs/plan/mobile/tools/parity.py"
   ],
   "why": "Fixed rules over data we have; Opus reviews the questions for unfair steering.",
-  "round": 4
+  "round": 5
  },
  {
   "id": "T-753",
@@ -7303,11 +7348,12 @@
   "dec": [],
   "hot": "apps/web/offers",
   "title": "Compare offers and prepare to negotiate",
-  "delivers": "Closes F-77. The journey stops at 'offer'. Let people enter an offer (base, bonus, equity, benefits, place, start, answer-by date), compare up to four side by side with the assumptions visible, set them against pay ranges from the postings we hold for that role and place (with the sample size, and nothing when it is small), and practise the conversation from a script built on their real reasons. General information, with a plain note that it is not legal, tax or financial advice. Offer figures are private and never used in anyone else's comparison.",
+  "delivers": "Closes F-77. The journey stops at 'offer'. Let people enter an offer (base, bonus, equity, benefits, place, start, answer-by date), compare up to four side by side with the assumptions visible, set them against pay ranges from the postings we hold for that role and place (with the sample size, and nothing when it is small), and practise the conversation from a script built on their real reasons. General information, with a plain note that it is not legal, tax or financial advice. Offer figures are private and never used in anyone else's comparison. With a sales title, commission at target is its own line, marked 'not promised' and counted at the share the person picks; where the offer states none, nothing is counted. Four questions to ask before saying yes stand below. It uses the base and total ranges of T-753, never mixed (page 6 of the mock-ups, https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ).",
   "acc": [
    "Every range shows its sample size and date, and under 10 postings no range is shown",
    "Changing an assumption updates the comparison at once and says what changed",
-   "The script never claims a competing offer that is not entered"
+   "The script never claims a competing offer that is not entered",
+   "Commission never enters a total without the share the person picked, and the view says which offer is ahead at that share"
   ],
   "tests": [
    "Calculation tests",
@@ -7454,7 +7500,7 @@
    "packages/db/migrations/*"
   ],
   "why": "Known patterns across several screens; Opus reviews the data-sensitivity line.",
-  "round": 3
+  "round": 4
  },
  {
   "id": "T-855",
@@ -7534,7 +7580,7 @@
   "dec": [],
   "hot": "apps/web/public",
   "title": "A front door for each kind of visitor",
-  "delivers": "Closes F-84. A signed-out visitor gets a sign-in page and nothing else: no explanation of what Autopilot does, what it will never do, what it costs, or where an employer or school should go. Build public pages for job seekers, students, employers and schools, plus how it works, privacy in plain words, pricing from the billing config, help and contact, and accessibility. Claims match what is live (a page says 'coming' for what is not). Static, fast, no trackers, with the job pages of T-964 linked in. T-867 owns `/` for signed-out visitors; the split is in doc 21 section 9.",
+  "delivers": "Closes F-84. A signed-out visitor gets a sign-in page and nothing else: no explanation of what Autopilot does, what it will never do, what it costs, or where an employer or school should go. Build public pages for job seekers, students, employers and schools, plus how it works, privacy in plain words, pricing from the billing config, help and contact, and accessibility. An application that failed, or whose sending is unclear, links to help with its reference number filled in, and with no answers, resume or employer name in the link. Beside the price, and on Settings, Billing before the upgrade button, say in plain words when a person is charged, how to cancel, and that their applications and files stay readable and can be exported after cancelling; the billing page button says that it is also where to cancel. Claims match what is live (a page says 'coming' for what is not). Static, fast, no trackers, with the job pages of T-964 linked in. T-867 owns `/` for signed-out visitors; the split is in doc 21 section 9.",
   "acc": [
    "From the first page each of the four visitors reaches the right sign-up in two clicks",
    "Every factual claim on the pages is listed in a claims file with the feature or test that backs it (lint)",
@@ -7549,6 +7595,7 @@
   "files": [
    "apps/web/src/app/(public)/**",
    "apps/web/src/proxy.ts",
+   "apps/web/src/app/(app)/settings/billing/page.tsx",
    "docs/plan/mobile/tools/parity.py"
   ],
   "why": "Copy must stay true to the product; the rest is known patterns.",
@@ -7900,14 +7947,15 @@
   "dec": [],
   "hot": "apps/workers/match",
   "title": "Score a match with the model once, and again only when it changes",
-  "delivers": "Closes F-140. The match workflow runs for a profile up to once an hour, and each run sends its top 20 jobs to the model again (`rerankMatches`, the rerank step in apps/workers/src/match/workflow.ts), also when nothing changed. The route declares a per-user cache, but the worker's gateway gets no cache unless `ENRICH_BATCH=1`, and then only the shared one (apps/workers/src/runtime/boot-context.ts, packages/llm-gateway/src/db-budget.ts). Measured: a simulation of the real `scoreFit`, `selectForRerank` and `rerankJobsText`, hourly for 30 days, made 380 to 670 model runs a month for one profile with 20 to 60 new postings a day, and only 1% to 4% of the jobs sent had never been scored; the gateway built with production's options made 72 model calls for 72 identical inputs and refused the 73rd on the user's daily budget. This is the largest model cost per user, an estimated $10 of $14 a month. Deliver: store the model's part of a score per profile and job together with what it was scored against (posting content hash, the profile fields the prompt uses, prompt version), send only jobs with no stored score for the current values, and keep the stored part when the rule-based part is written again. The design decides whether a job scored alone gets the same band as in a group of 20, and if not, which fixed reference group goes with it. What the user sees does not change.",
+  "delivers": "Closes F-140. The match workflow runs for a profile up to once an hour, and each run sends its top 20 jobs to the model again (`rerankMatches`, the rerank step in apps/workers/src/match/workflow.ts), also when nothing changed. The route declares a per-user cache, but the worker's gateway gets no cache unless `ENRICH_BATCH=1`, and then only the shared one (apps/workers/src/runtime/boot-context.ts, packages/llm-gateway/src/db-budget.ts). Measured: a simulation of the real `scoreFit`, `selectForRerank` and `rerankJobsText`, hourly for 30 days, made 380 to 670 model runs a month for one profile with 20 to 60 new postings a day, and only 1% to 4% of the jobs sent had never been scored; the gateway built with production's options made 72 model calls for 72 identical inputs and refused the 73rd on the user's daily budget. This is the largest model cost per user, an estimated $10 of $14 a month. Deliver: store the model's part of a score per profile and job together with what it was scored against (posting content hash, the profile fields the prompt uses, prompt version), send only jobs with no stored score for the current values, and keep the stored part when the rule-based part is written again. The design decides whether a job scored alone gets the same band as in a group of 20, and if not, which fixed reference group goes with it. What the user sees does not change, except for one small rule that lives in the same scoring code and lands as its own PR: a required spoken language that is not in the person's confirmed facts counts as an unanswered eligibility question (`evaluateKnockouts` in packages/core/src/scoring/fit.ts), so the job is never sent by itself. Today it only lowers the fit score. This rule is on main before any automatic send opens to everyone, and its PR is reviewed as a change to the send rules, because it adds a reason that holds a send back.",
   "acc": [
    "A run whose top 20 all have a current stored score makes no model call",
    "A run with one new job sends only that job",
    "A changed posting, changed titles or skills, or a new prompt version is scored again",
    "Writing the rule-based score again keeps the stored model part instead of blanking it",
    "The 30-day simulation is a test with a ceiling on the number of jobs sent",
-   "The rerank eval shows that a job scored alone gets the same band as in a group of 20, or the build sends the fixed reference group the design names"
+   "The rerank eval shows that a job scored alone gets the same band as in a group of 20, or the build sends the fixed reference group the design names",
+   "A posting that requires German is never sent automatically for a person whose facts do not include it, a preferred language only affects the score, and a programming language never triggers the rule (test)"
   ],
   "tests": [
    "30-day simulation with a counting transport",
@@ -8217,13 +8265,14 @@
   "dec": [],
   "hot": "apps/web/public",
   "title": "The landing page chat",
-  "delivers": "The page at `/` for signed-out visitors, behind the flag `start_chat` (doc 21 sections 1 and 9, and the mock-up linked there). One question, one box, three examples and 'Start with my resume' (shown once T-868 is on main). Then the conversation: one question at a time with tappable answers, free text and Skip; the count; up to five sample jobs; the panel 'What I know so far' with edit, remove and clear; 'Use a form instead'; and the save card. Says it is software, names the AI provider under the box, no typing delay. A signed-in person still gets Today at `/`. **Shared files:** T-857 has the other public pages and the `(public)` layout, footer and claims file (whichever item is first creates the layout); T-852 has the job card view model, reused in a signed-out variant; `apps/web/src/proxy.ts` is touched by both this and T-857.",
+  "delivers": "The page at `/` for signed-out visitors, behind the flag `start_chat` (doc 21 sections 1 and 9, and the mock-up linked there). One question, one box, three examples and 'Start with my resume' (shown once T-868 is on main). Then the conversation: one question at a time with tappable answers, free text and Skip; the count; up to five sample jobs; the panel 'What I know so far' with edit, remove and clear; 'Use a form instead'; and the save card. Says it is software, names the AI provider under the box, no typing delay. A signed-in person still gets Today at `/`. **Shared files:** T-857 has the other public pages and the `(public)` layout, footer and claims file (whichever item is first creates the layout); T-852 has the job card view model, reused in a signed-out variant; `apps/web/src/proxy.ts` is touched by both this and T-857. **Pay for sales:** a figure like '$90k' from someone with a sales title can mean base, or base and commission together, so the chat asks which and shows the answer before anything is saved (page 1 of the mock-ups, https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ).",
   "acc": [
    "A first-time visitor gets a count after one message with no account, email or dialog in between (browser test)",
    "The whole conversation works with a keyboard and a screen reader (each reply announced once), at 390px, with reduced motion, and passes axe",
    "It works without JavaScript as a form that posts and shows the same count",
    "The page meets the web performance budget and loads nothing from a third party",
-   "With the flag off, `/` behaves exactly as today; with it on, a signed-in person sees Today"
+   "With the flag off, `/` behaves exactly as today; with it on, a signed-in person sees Today",
+   "A pay figure from a person with a sales title is never saved as base or total before they say which (test)"
   ],
   "tests": [
    "Browser tests with axe",
@@ -8258,12 +8307,13 @@
   ],
   "hot": "apps/workers/resume",
   "title": "A resume before the account",
-  "delivers": "The visitor adds a PDF or Word file in the chat and the best matches move to the top. The file goes through the same scan and the same sandboxed text extraction as today (T-109, T-203), under the guest's key. A short read, `readStartResume` (Sonnet 5.5, low effort, contact details and S3 lines removed first), returns recent titles, level, years and up to 30 skills, each found in the text; the full resume read runs only after sign-up. The strong-match count uses title, level and skills. Starting with the resume and no message works too. Opus designs the guest path through the file store and the sandbox; Sonnet builds it.",
+  "delivers": "The visitor adds a PDF or Word file in the chat and the best matches move to the top. The file goes through the same scan and the same sandboxed text extraction as today (T-109, T-203), under the guest's key. A short read, `readStartResume` (Sonnet 5.5, low effort, contact details and S3 lines removed first), returns recent titles, level, years and up to 30 skills, each found in the text; the full resume read runs only after sign-up. The strong-match count uses title, level and skills. Starting with the resume and no message works too. The same extraction has a known fault, found on 2026-12-31: a PDF with two columns is read straight across the page, so a skill in the left column is glued to a job title in the right one (`linesFromItems` in apps/workers/src/resume/sandbox/pdf.ts). Fix it here, failing test first, as its own first PR: read each column on its own, keep full-width headings in place, and change nothing for one-column files. The test files cover the PDF layouts that T-203 planned and that the set lacks: one column, two columns, a table. Opus designs the guest path through the file store and the sandbox; Sonnet builds it.",
   "acc": [
    "A resume alone gives a first count, and the person can correct every fact it filled in",
    "The file, its text and its summary are deleted with the guest, and are moved, not copied, on claim",
    "A second resume read by the same guest, a file over the limit and a file that fails the scan are refused with a plain message",
-   "Every skill and title shown is found in the resume text (test)"
+   "Every skill and title shown is found in the resume text (test)",
+   "A two-column PDF, with the narrow column on the left or on the right, gives each column's lines whole and in order, and every one-column test file gives the same text as before (test)"
   ],
   "tests": [
    "Integration test through the scan and the sandbox",
@@ -8335,14 +8385,15 @@
   "dec": [],
   "hot": "apps/web/onboarding",
   "title": "From saved profile to automatic applying in the same conversation",
-  "delivers": "Doc 21 section 7. After sign-up the conversation goes on, one card at a time and only for what is missing: AI use, the resume facts to check, one job to prepare first, the questions employers may ask while it is prepared (standard questions, then self-ID), that first application read, approved and sent by the person, and only then how to send the rest (order chosen by cole on 2026-12-30; mock-up piece 1). Then the pipeline starts for the rest, and the closing message says from real state how many applications are being prepared, how many can go out by themselves and how many will need a click, and why. Gmail and the extension are offered when they first help. Self-ID cards post straight to the existing encrypted route and never enter the conversation's message stream. **Shared files:** T-853 owns `apps/web/src/app/(app)/onboarding/**` and `packages/core/src/onboarding/steps.ts`; this item reuses its cards and server-ticked steps and adds no second version of a step. Opus designs the order, the resume points and the closing states; Sonnet builds.",
+  "delivers": "Doc 21 section 7. After sign-up the conversation goes on, one card at a time and only for what is missing: AI use, the resume facts to check, one job to prepare first, the questions employers may ask while it is prepared (standard questions, then self-ID), that first application read, approved and sent by the person, and only then how to send the rest (order chosen by cole on 2026-12-30; mock-up piece 1). Then the pipeline starts for the rest, and the closing message says from real state how many applications are being prepared, how many can go out by themselves and how many will need a click, and why. Gmail and the extension are offered when they first help. Self-ID cards post straight to the existing encrypted route and never enter the conversation's message stream. **Shared files:** T-853 owns `apps/web/src/app/(app)/onboarding/**` and `packages/core/src/onboarding/steps.ts`; this item reuses its cards and server-ticked steps and adds no second version of a step. Opus designs the order, the resume points and the closing states; Sonnet builds. The choice about sending says how many of the jobs that fit now we can send ourselves and how many need the person, both counted from the switches of that day (page 1 of the mock-ups, https://claude.ai/artifact/22Wpg4rpBWYPvtwdoKkFYZ).",
   "acc": [
    "A person who leaves at any card comes back to the same card, on any device",
    "The question about automatic sending never shows before the person has sent one application, and is left for the next visit when the first one cannot be finished",
    "No application is prepared before the resume facts are checked, and none is sent without the T-955 approval at its current version or the person's own click",
    "No self-ID value appears in the conversation, a log, a trace or a model call (scan test)",
    "The closing message matches the pipeline's state in every combination of approval, open hiring systems and limits (table test)",
-   "Consent, self-ID and send approval keep their current tests unchanged"
+   "Consent, self-ID and send approval keep their current tests unchanged",
+   "The two numbers on the sending choice match the route decision for each fitting job, and with none that we can send it says so (table test)"
   ],
   "tests": [
    "Browser journey",

@@ -11,10 +11,10 @@ All product and platform decisions were answered on 2026-12-19 (doc 03) and reco
 | Round | Items (parallel) | Opus 5.5 | design→impl | Sonnet 5.5 | Decisions that must be answered first |
 |---|---|---|---|---|---|
 | 1 | T-001, T-002, T-005, T-007, T-701, T-706, T-707, T-709, T-710, T-711, T-712, T-715, T-719, T-726, T-727, T-733, T-801, T-802, T-803, T-804, T-805, T-806, T-807, T-808, T-809, T-811, T-812, T-813, T-814, T-815, T-818, T-819, T-820, T-950, T-951, T-952, T-953, T-954, T-955, T-965, T-822, T-824, T-833, T-989, T-990, T-991, T-998, T-835, T-844, T-845, T-847, T-852, T-857, T-861, T-862, T-890, T-891, T-892, T-893, T-979, T-980, T-981, T-982, T-864 | 16 | 13 | 35 | D-21, D-23, D-24, D-25, D-26, D-27, D-28, D-29 |
-| 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730, T-810, T-816, T-817, T-956, T-958, T-961, T-966, T-975, T-821, T-823, T-830, T-831, T-740, T-741, T-742, T-837, T-846, T-848, T-849, T-850, T-851, T-853, T-855, T-856, T-894, T-863 | 11 | 11 | 24 | D-25, D-26, D-27, D-28, D-31 |
-| 3 | T-102, T-105, T-110, T-111, T-201, T-705, T-708, T-717, T-718, T-957, T-962, T-963, T-964, T-967, T-968, T-971, T-973, T-825, T-826, T-828, T-829, T-832, T-836, T-838, T-840, T-854, T-865, T-866, T-869 | 5 | 11 | 13 | D-25, D-26, D-27, D-29, D-31, D-32 |
-| 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732, T-959, T-960, T-969, T-972, T-827, T-834, T-992, T-745, T-752, T-753, T-842, T-860, T-867, T-868 | 7 | 4 | 12 | D-25, D-26, D-27, D-31 |
-| 5 | T-109, T-113, T-204, T-205, T-209, T-210, T-301, T-501, T-509, T-512, T-607, T-970, T-974, T-743, T-870, T-872 | 3 | 5 | 8 | D-27 |
+| 2 | T-003, T-004, T-006, T-008, T-101, T-108, T-702, T-703, T-704, T-713, T-714, T-716, T-720, T-721, T-722, T-723, T-724, T-725, T-729, T-730, T-810, T-816, T-817, T-956, T-958, T-961, T-966, T-975, T-821, T-823, T-831, T-740, T-741, T-742, T-837, T-846, T-848, T-849, T-850, T-851, T-853, T-855, T-856, T-894, T-863 | 11 | 11 | 23 | D-25, D-26, D-27, D-28, D-31 |
+| 3 | T-102, T-105, T-110, T-111, T-201, T-705, T-708, T-717, T-718, T-957, T-962, T-963, T-964, T-967, T-968, T-971, T-973, T-825, T-826, T-828, T-829, T-830, T-886, T-832, T-836, T-838, T-840, T-865, T-866, T-869 | 6 | 11 | 13 | D-25, D-26, D-27, D-29, D-31, D-32 |
+| 4 | T-103, T-104, T-106, T-107, T-112, T-202, T-728, T-731, T-732, T-959, T-960, T-969, T-972, T-827, T-834, T-992, T-745, T-753, T-842, T-854, T-860, T-867, T-868 | 7 | 4 | 12 | D-25, D-26, D-27, D-31 |
+| 5 | T-109, T-113, T-204, T-205, T-209, T-210, T-301, T-501, T-509, T-512, T-607, T-970, T-974, T-743, T-752, T-870, T-872 | 3 | 5 | 9 | D-27 |
 | 6 | T-203, T-206, T-207, T-302, T-303, T-304, T-305, T-502, T-606, T-976, T-977, T-978, T-858, T-871, T-873, T-874 | 3 | 3 | 10 | D-28 |
 | 7 | T-208, T-306, T-503, T-504, T-605, T-747, T-744, T-839, T-841, T-843 | 1 | 4 | 5 | — |
 | 8 | T-307, T-308, T-401, T-513, T-994, T-859 | 3 | 1 | 2 | — |
@@ -133,7 +133,6 @@ Peak parallelism is round 1 with 64 items. Sizing the runner pool at 6–8 concu
 | T-975 | Candidates choose if employers can find them | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-965 | `packages/core/visibility` | D-28 |
 | T-821 | Store postings from the board's list first, fetch details afterwards | Opus 5.5 | L | T-950, T-822 | `packages/sources/core` | — |
 | T-823 | Fair turns between hiring systems, and waiting is not failing | Opus 5.5 | M | T-950 | `packages/sources/core` | — |
-| T-830 | Keep every location, hourly pay and work type | Sonnet 5.5 | M | T-822 | `packages/sources/ats` | — |
 | T-831 | Matching finds the right jobs among 500,000 | Opus 5.5 | M | T-824 | `packages/db/matching` | — |
 | T-740 | Ask someone you know before we apply | Sonnet 5.5 (Opus review) | L | T-998 | `packages/core/queue` | — |
 | T-741 | Start without a resume, from one thing you have done | Sonnet 5.5 (Opus review) | M | T-844 | `apps/web/experience` | — |
@@ -175,11 +174,12 @@ Peak parallelism is round 1 with 64 items. Sizing the runner pool at 6–8 concu
 | T-826 | Write only what changed | Opus 5.5 | M | T-821 | `packages/db/jobs` | — |
 | T-828 | Show how complete and fresh the job database is | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-821, T-822 | `apps/admin/crawl` | — |
 | T-829 | Keep the list of boards alive | Sonnet 5.5 (Opus review) | M | T-823 | `packages/sources/registry` | — |
+| T-830 | Keep every location, hourly pay and work type | Sonnet 5.5 | M | T-822, T-831 | `packages/sources/ats` | — |
+| T-886 | Matching finds as many jobs in one big city as anywhere | Opus 5.5 | M | T-831 | `packages/db/matching` | — |
 | T-832 | A crawl rehearsal at full size, every night | Opus 5.5 | L | T-821, T-822, T-823, T-824 | `tools/crawl-sim` | — |
 | T-836 | Schools and employers run their own events | Sonnet 5.5 (Opus review) | L | T-835, T-966 | `apps/employer/events` | D-29 |
 | T-838 | Walk into the event prepared | Sonnet 5.5 (Opus review) | M | T-835, T-837, T-846 | `apps/web/events` | — |
 | T-840 | In-person fairs: check in, share and remember | Sonnet 5.5 (Opus review) | M | T-835, T-837 | `apps/web/events` | D-29 |
-| T-854 | A path for students and new graduates | Sonnet 5.5 (Opus review) | M | T-830 | `packages/core/early-career` | — |
 | T-865 | True counts: jobs that fit, and jobs that depend on an answer | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-863, T-864, T-961 | `packages/db/jobs` | D-32 |
 | T-866 | Read what the visitor typed into facts | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-863, T-864 | `packages/llm-gateway/routes` | D-31 |
 | T-869 | Sign-up keeps everything the visitor said | Opus 5.5 | M | T-863, T-864 | `apps/api/auth` | — |
@@ -205,9 +205,9 @@ Peak parallelism is round 1 with 64 items. Sizing the runner pool at 6–8 concu
 | T-834 | From an empty database to a full one with one command | Sonnet 5.5 (Opus review) | M | T-951, T-824, T-828 | `tools/ops` | — |
 | T-992 | Find civilian job titles from a military job | Sonnet 5.5 (Opus review) | S | T-201 | `apps/web/profiles` | — |
 | T-745 | One approval for the resume, the letter and the answers | Sonnet 5.5 (Opus review) | S | T-708 | `apps/web/applications` | — |
-| T-752 | Start without knowing which job to look for | Sonnet 5.5 (Opus review) | L | T-854, T-856, T-961 | `packages/core/start-titles` | — |
 | T-753 | Sales jobs: base pay and total pay shown apart | Sonnet 5.5 (Opus review) | M | T-830, T-852, T-962 | `packages/core/jobs/comp` | — |
 | T-842 | Events on the phone | Sonnet 5.5 | M | T-837, T-838, T-840 | `apps/mobile/events` | — |
+| T-854 | A path for students and new graduates | Sonnet 5.5 (Opus review) | M | T-830 | `packages/core/early-career` | — |
 | T-860 | One work queue for operators | Sonnet 5.5 (Opus review) | M | T-966, T-828 | `apps/admin/queue` | — |
 | T-867 | The landing page chat | Sonnet 5.5 (Opus review) | L | T-863, T-864, T-865, T-866 | `apps/web/public` | — |
 | T-868 | A resume before the account | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | M | T-863, T-866 | `apps/workers/resume` | D-31 |
@@ -230,6 +230,7 @@ Peak parallelism is round 1 with 64 items. Sizing the runner pool at 6–8 concu
 | T-970 | Applicant inbox for employers | Sonnet 5.5 (Opus review) | L | T-969 | `apps/employer/inbox` | D-27 |
 | T-974 | Deliver applications into an employer's own hiring system | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-967, T-969 | `packages/ats-connect` | D-27 |
 | T-743 | Phone: email me the link to finish on a computer | Sonnet 5.5 (Opus review) | S | T-732 | `apps/web/applications` | — |
+| T-752 | Start without knowing which job to look for | Sonnet 5.5 (Opus review) | L | T-854, T-856, T-961 | `packages/core/start-titles` | — |
 | T-870 | From saved profile to automatic applying in the same conversation | Opus 5.5 design → Sonnet 5.5 impl (Opus review) | L | T-853, T-867, T-868, T-869 | `apps/web/onboarding` | — |
 | T-872 | See where visitors stop | Sonnet 5.5 | M | T-867, T-869 | `apps/admin/funnel` | — |
 
@@ -486,7 +487,7 @@ Items that touch the same hot area must not edit it concurrently. Two sessions i
 | `packages/db/jobs` | T-961, T-826, T-827, T-865 |
 | `packages/db/match` | T-952 |
 | `packages/db/match-repo` | T-705 |
-| `packages/db/matching` | T-831 |
+| `packages/db/matching` | T-831, T-886 |
 | `packages/db/migrations` | T-806 |
 | `packages/db/migrations/meta` | T-727 |
 | `packages/db/registry` | T-894 |
