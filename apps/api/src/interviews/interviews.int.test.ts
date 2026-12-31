@@ -108,6 +108,34 @@ describe.skipIf(DATABASE_URL === undefined)('T-506 interview queue (real Postgre
     await tdb.pool.query('DELETE FROM user_settings WHERE user_id = $1', [A]);
   });
 
+  it('T-847 AC 3: the list carries the invitation details and the cancelled mark', async () => {
+    const item = async () =>
+      (
+        await call(A, 'GET', '/v1/interviews').then((r) =>
+          r.json<{ items: { id: string; cancelledAt?: string | null; invitation?: unknown }[] }>(),
+        )
+      ).items.find((i) => i.id === itemId);
+    expect((await item())?.invitation).toBeNull();
+    await tdb.pool.query(
+      `INSERT INTO interview_invitations (user_id, interview_item_id, ical_uid, location, meeting_url, format, interviewers)
+       VALUES ($1, $2, 'api-evt@cal.example', 'Room 4', 'https://meet.google.com/abc-defg-hij', 'video', ARRAY['Dana Recruiter'])`,
+      [A, itemId],
+    );
+    await tdb.pool.query('UPDATE interview_items SET cancelled_at = now() WHERE id = $1', [itemId]);
+    const seen = await item();
+    expect(seen?.invitation).toMatchObject({
+      location: 'Room 4',
+      meetingUrl: 'https://meet.google.com/abc-defg-hij',
+      format: 'video',
+      interviewers: ['Dana Recruiter'],
+    });
+    expect(seen?.cancelledAt).not.toBeNull();
+    // Another person sees none of it.
+    expect((await call(B, 'GET', '/v1/interviews')).json<{ items: unknown[] }>().items).toEqual([]);
+    await tdb.pool.query('DELETE FROM interview_invitations WHERE user_id = $1', [A]);
+    await tdb.pool.query('UPDATE interview_items SET cancelled_at = NULL WHERE id = $1', [itemId]);
+  });
+
   it('lists only the caller own items, with the link and reply-by', async () => {
     const res = await call(A, 'GET', '/v1/interviews');
     expect(res.statusCode, res.body).toBe(200);

@@ -12,6 +12,7 @@ table("interview_invitations", "Coach/agents", "user", "T-847", "18 months", [
     ("location", "S2", "", "place from the invitation; dropped when the sender was not authenticated and it held a link"),
     ("meeting_url", "S2", "U", "https link on a known video host; opened by the person, never fetched by us"),
     ("format", "S1"), ("interviewers", "S2", "", "names only, at most five, never addresses"),
+    ("organizer_hash", "S1", "", "salt and HMAC-SHA256 of the ORGANIZER address; the address is never stored; a later invitation may move or cancel only if it matches"),
     ("created_at", "S1"), ("updated_at", "S1")],
     analytics=False, note="Invitation content follows the email data's retention (T-847 AC 5).")
 table("prep_packs", "Coach/agents", "user", "T-601", KEEP, U(

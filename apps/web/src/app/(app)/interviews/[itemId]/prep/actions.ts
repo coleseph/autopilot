@@ -32,7 +32,7 @@ const failed = (reason: string): ActionResult => ({
 });
 
 const done = (itemId: string, notice: string): ActionResult => {
-  revalidatePath(`/interviews/${itemId}/prep`);
+  revalidatePath(`/interviews/${itemId}`);
   return { ok: true, message: NOTICE[notice] ?? 'Done.' };
 };
 
