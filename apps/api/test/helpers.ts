@@ -414,6 +414,7 @@ export const fakeApplications: ApplicationsService = {
       applicationId,
       state: 'awaiting_review',
       draftVersion: 1,
+      placementReasons: [],
       posting: { title: 'Engineer', company: 'Example', requirements: [] },
       resume: { summary: null, sections: [], skills: [] },
       coverLetter: null,
@@ -525,6 +526,7 @@ export const fakeInterviews: InterviewsService = {
   owns: (_tx, userId, id) => Promise.resolve(OWNERS[id] === userId),
   list: () => Promise.resolve([]),
   schedule: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'scheduled' }),
+  link: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'to_schedule' }),
   thankYou: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'done' }),
   dismiss: (_tx, _u, itemId) => Promise.resolve({ itemId, status: 'dismissed' }),
   prepPack: (_tx, _u, itemId) =>

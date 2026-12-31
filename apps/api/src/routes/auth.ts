@@ -230,7 +230,10 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         });
       } catch (err) {
         if (!(err instanceof InviteRequired)) throw err;
-        await refuseUninvited(svc, ctx, result.session.sid);
+        await refuseUninvited(svc, ctx, {
+          sid: result.session.sid,
+          providerUserId: result.user.id,
+        });
         return { status: 'invite_required' as const };
       }
       if (signUp) ctx.clearCookie(COOKIE.invite);

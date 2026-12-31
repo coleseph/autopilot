@@ -3,16 +3,13 @@ name: mobile-ios
 # runners are scarce (jobs sat unscheduled for 15+ minutes and were cancelled), and Expo SDK 58 needs
 # a newer Xcode than macos-15 carries. It is NOT part of ci-ok. T-907 makes it required again once
 # it has been green for a run of consecutive nightly builds (docs/plan/mobile/04_ROADMAP.md, T-907).
+# T-887: for a change to the app or the packages it is built from, the merge queue starts it once, with
+# the slow tests (slow.yml), not on every push. To run it earlier:
+#   gh api -X POST repos/coleseph/autopilot/actions/workflows/mobile-ios.yml/dispatches -f ref=<branch>
 on:
   pull_request:
     branches: [main]
     paths:
-      - 'apps/mobile/**'
-      - 'packages/contracts/**'
-      - 'packages/core/**'
-      - 'packages/app-client/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
       - '.github/workflows/mobile-ios.yml'
   workflow_dispatch:
   schedule:
@@ -22,7 +19,7 @@ permissions: {}
 
 concurrency:
   group: mobile-ios-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   mobile-ios:

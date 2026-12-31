@@ -41,11 +41,23 @@ describe('gradle-warm.sh', () => {
     for (const c of calls) expect(c).toMatch(/^--no-daemon .*help$/u);
   });
 
-  it('fails after three tries, and never runs a build task', () => {
+  it('waits longer each time, seven minutes in all: a portal miss outlasts a minute', () => {
+    const { dir } = fakeGradle(9);
+    const waits = join(dir, 'waits.log');
+    writeFileSync(join(dir, 'sleep'), `#!/usr/bin/env bash\necho "$1" >> "${waits}"\n`);
+    chmodSync(join(dir, 'sleep'), 0o755);
+    const env = { ...process.env, PATH: `${dir}:${process.env['PATH'] ?? ''}` };
+    delete env['GRADLE_WARM_PAUSE'];
+    expect(spawnSync('bash', [script], { cwd: dir, env }).status).not.toBe(0);
+    const seconds = readFileSync(waits, 'utf8').trim().split('\n').map(Number);
+    expect(seconds).toEqual([20, 60, 120, 220]);
+  });
+
+  it('fails after five tries, and never runs a build task', () => {
     const { dir, log } = fakeGradle(9);
     expect(run(dir).status).not.toBe(0);
     const calls = readFileSync(log, 'utf8').trim().split('\n');
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(5);
     expect(calls.join('\n')).not.toMatch(/assemble|bundle/u);
   });
 });

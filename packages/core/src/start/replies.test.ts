@@ -32,6 +32,7 @@ const PLAIN: Situation[] = [
   { is: 'ask_where' },
   { is: 'which_title' },
   { is: 'unknown_place' },
+  { is: 'which_place', name: 'Springfield' },
   { is: 'question', fact: 'level' },
   { is: 'question', fact: 'lowestPay' },
   { is: 'question', fact: 'workType' },

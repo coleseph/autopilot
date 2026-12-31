@@ -113,6 +113,7 @@ export function createApplicationsService(
         applicationId,
         state: target.state as ApplicationReview['state'],
         draftVersion: draft.version,
+        placementReasons: target.placementReasons,
         posting: {
           title: inputs.posting.title,
           company: inputs.posting.company ?? '',

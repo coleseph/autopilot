@@ -23,6 +23,7 @@ const item = (n: number, over: Partial<InterviewItem> = {}): InterviewItem => ({
   thankYouSentAt: null,
   status: 'to_schedule',
   createdAt: '2026-12-20T09:00:00.000Z',
+  timeZone: null,
   ...over,
 });
 const toSchedule = item(1, { schedulingUrl: 'https://calendly.com/x/y', provider: 'calendly' });

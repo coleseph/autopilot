@@ -144,14 +144,17 @@
       c.id = b64uToBytes(c.id);
     });
     const got = await navigator.credentials.get({ publicKey: options });
-    await post(prefix + '/verify', { ...body, response: cred(got) });
+    return post(prefix + '/verify', { ...body, response: cred(got) });
+  };
+  const termsStep = async (prefix, body) => {
+    await stepUp(prefix, body);
     go('/terms');
   };
   document.querySelectorAll('.terms-confirm').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const box = btn.closest('.terms-form');
       try {
-        await stepUp('/terms/confirm', {
+        await termsStep('/terms/confirm', {
           system: box.dataset.system,
           employer: box.dataset.employer || null,
           entryHash: box.dataset.hash,
@@ -169,9 +172,34 @@
   document.querySelectorAll('.terms-grant').forEach((btn) => {
     btn.addEventListener('click', async () => {
       try {
-        await stepUp('/terms/grant', { target: btn.dataset.target, on: btn.dataset.on === 'true' });
+        await termsStep('/terms/grant', {
+          target: btn.dataset.target,
+          on: btn.dataset.on === 'true',
+        });
       } catch (e) {
         say('That change was refused.', true);
+      }
+    });
+  });
+  // Invitation codes (T-991): a code is shown once, here, and is in no page the server renders.
+  document.querySelector('.invite-create')?.addEventListener('click', async () => {
+    try {
+      const made = await stepUp('/invites/create', {});
+      const out = document.getElementById('invite-code');
+      out.textContent = made.code;
+      out.hidden = false;
+      say('Shown once. It works until ' + made.expiresAt.slice(0, 10) + '. Copy it now.');
+    } catch (e) {
+      say('No code was made.', true);
+    }
+  });
+  document.querySelectorAll('.invite-cancel').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await stepUp('/invites/cancel', { id: btn.dataset.id });
+        go('/invites');
+      } catch (e) {
+        say('That code was not cancelled. It may be used already.', true);
       }
     });
   });

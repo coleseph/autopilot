@@ -13,6 +13,7 @@ const base: InterviewItem = {
   thankYouSentAt: null,
   status: 'to_schedule',
   createdAt: '2026-12-15T09:00:00.000Z',
+  timeZone: null,
 };
 
 describe('toIso', () => {
@@ -47,6 +48,20 @@ describe('factsOf', () => {
       hasSchedulingLink: true,
       thankYouSent: false,
     });
+  });
+  it("names the reply-by day in the person's zone (T-847 AC 2)", () => {
+    const la = 'America/Los_Angeles';
+    // The last second of 18 December in Los Angeles is 07:59:59 UTC on the 19th.
+    expect(
+      factsOf({ ...base, replyBy: '2026-12-19T07:59:59.000Z', timeZone: la }, now),
+    ).toMatchObject({
+      replyBy: '2026-12-18',
+      timeZone: la,
+    });
+    // A row saved before T-847 ends at 23:59:59 UTC and names its day as it always did.
+    expect(
+      factsOf({ ...base, replyBy: '2026-12-22T23:59:59.000Z', timeZone: la }, now).replyBy,
+    ).toBe('2026-12-22');
   });
   it('has text for every reminder', () => {
     expect(reminderText({ kind: 'reply_overdue', days: 1 })).toBe('Reply overdue by 1 day');

@@ -158,7 +158,7 @@ CREATE FUNCTION llm_budget_reserve_guest(p_worst bigint, p_limit bigint)
   SET app.email_fingerprint = '' SET app.audit_export = '' SET app.account_flags = ''
   SET app.posting_clear = '' SET app.push_token_claim = '' SET app.employer_user_id = ''
   SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_pilot = ''
-  SET app.send_health = '' SET app.crawl_demand = '' SET app.detail_request = ''
+  SET app.send_health = '' SET app.crawl_demand = '' SET app.detail_request = '' SET app.invite_redeem = ''
 AS $$
 BEGIN
   IF app_current_user_id() IS NOT NULL OR app_current_system_scope() IS DISTINCT FROM 'llm_guest' THEN
@@ -181,7 +181,7 @@ CREATE FUNCTION llm_budget_settle_guest(p_id uuid, p_actual bigint)
   SET app.email_fingerprint = '' SET app.audit_export = '' SET app.account_flags = ''
   SET app.posting_clear = '' SET app.push_token_claim = '' SET app.employer_user_id = ''
   SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_pilot = ''
-  SET app.send_health = '' SET app.crawl_demand = '' SET app.detail_request = ''
+  SET app.send_health = '' SET app.crawl_demand = '' SET app.detail_request = '' SET app.invite_redeem = ''
 AS $$
 DECLARE v_ok boolean;
 BEGIN
@@ -209,7 +209,7 @@ CREATE FUNCTION llm_budget_release_guest(p_id uuid)
   SET app.email_fingerprint = '' SET app.audit_export = '' SET app.account_flags = ''
   SET app.posting_clear = '' SET app.push_token_claim = '' SET app.employer_user_id = ''
   SET app.employer_org_id = '' SET app.employer_sign_in = '' SET app.send_pilot = ''
-  SET app.send_health = '' SET app.crawl_demand = '' SET app.detail_request = ''
+  SET app.send_health = '' SET app.crawl_demand = '' SET app.detail_request = '' SET app.invite_redeem = ''
 AS $$
 DECLARE v_ok boolean;
 BEGIN

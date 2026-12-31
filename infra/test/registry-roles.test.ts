@@ -137,6 +137,7 @@ describe('secrets by service (T-702 5.1)', () => {
     expect(SECRETS_BY_SERVICE.scanner).toEqual([]);
     expect([...SECRETS_BY_SERVICE.admin].sort()).toEqual([
       'admin-session-secret',
+      'invite-code-key',
       'workos-api-key',
     ]);
     for (const s of ['api', 'workers', 'privacyWorkers'] as const)

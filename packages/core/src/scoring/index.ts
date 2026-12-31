@@ -4,3 +4,4 @@ export * from './rerank.js';
 export * from './strength.js';
 export * from './types.js';
 export * from './weights.js';
+export * from './recall-filter.js';
