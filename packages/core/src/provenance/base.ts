@@ -65,11 +65,9 @@ function skillsFor(own: readonly string[], shown: readonly CitableFact[]): strin
 
 type Group = { readonly role: SourceRole; readonly facts: readonly CitableFact[] };
 
-/** Facts by entry, in print order; entries with no fact print nothing. */
+/** Facts by entry, in print order. An entry with no usable line is dropped below. */
 const groupFacts = (input: BaseResumeInput): Group[] =>
-  input.roles
-    .map((role) => ({ role, facts: input.facts.filter((f) => f.itemId === role.id) }))
-    .filter((g) => g.facts.length > 0);
+  input.roles.map((role) => ({ role, facts: input.facts.filter((f) => f.itemId === role.id) }));
 
 function build(groups: readonly Group[], own: readonly string[]): TailoredResume {
   return {
