@@ -19,7 +19,9 @@ import {
   InvalidTransitionError,
   placeApplication,
   sendsLeftToday,
+  type DraftStageMove,
   type Placement,
+  type PlacementReasonCode,
   type SendCoverage,
 } from '@autopilot/core';
 import {
@@ -41,6 +43,7 @@ import {
   type Tx,
 } from '@autopilot/db';
 import { checkSendCover, sendTermsFor } from '@autopilot/intents';
+import { createLogger, type Logger } from '@autopilot/observability';
 
 const PLACE_ACTOR = 'worker:draft';
 
@@ -140,12 +143,23 @@ async function place(
   );
 }
 
+export interface PlaceRequest {
+  readonly userId: string;
+  readonly applicationId: string;
+  readonly trace: TraceOrigin;
+  /**
+   * The answers could not be prepared (the `prepare` step failed after its retries). The form is
+   * then not checked, whatever rows an earlier attempt wrote: the application goes to the
+   * person's review with that reason and is never placed for sending.
+   */
+  readonly unprepared?: boolean;
+}
+
+/** What an application whose answers could not be prepared is stored with (W2 on #905). */
+const UNPREPARED_REASON: PlacementReasonCode = 'policy_input_invalid';
+
 /** Places one drafted application inside `tx` (a user-scoped transaction). */
-async function placeDraftedIn(
-  tx: Tx,
-  deps: PlaceDeps,
-  req: { readonly userId: string; readonly applicationId: string; readonly trace: TraceOrigin },
-): Promise<PlaceOutcome> {
+async function placeDraftedIn(tx: Tx, deps: PlaceDeps, req: PlaceRequest): Promise<PlaceOutcome> {
   const at = (deps.now ?? (() => new Date()))();
   // D10 lock order: the approval row first, then the application row.
   const cover = await checkSendCover(tx, req.userId, req.applicationId, at);
@@ -153,13 +167,13 @@ async function placeDraftedIn(
   if (facts === null || facts.state !== 'drafted') return { kind: 'moved' };
   const openQuestions = await countOpenQuestions(tx, req.applicationId);
   const placement = await place(tx, deps, req, facts, cover, openQuestions, at);
-  const move = draftStageMove(placement, { openQuestions });
+  const unprepared = req.unprepared === true;
+  const move: DraftStageMove = unprepared
+    ? { kind: 'route', lane: 'one_tap' }
+    : draftStageMove(placement, { openQuestions });
+  const codes = unprepared ? [UNPREPARED_REASON] : placement.reasons.map((r) => r.code);
   // D1: the reasons are stored with the move they cause, so the review screen can say them.
-  await storePlacementReasons(
-    tx,
-    req.applicationId,
-    placement.reasons.map((r) => r.code),
-  );
+  await storePlacementReasons(tx, req.applicationId, codes);
   const apply = (event: 'route_to_lane' | 'skip' | 'defer_send' | 'raise_needs_you') =>
     applyTransition(tx, {
       applicationId: req.applicationId,
@@ -191,12 +205,43 @@ async function placeDraftedIn(
   }
 }
 
-export function placeDrafted(
-  deps: PlaceDeps,
-  req: { readonly userId: string; readonly applicationId: string; readonly trace: TraceOrigin },
-): Promise<PlaceOutcome> {
+export function placeDrafted(deps: PlaceDeps, req: PlaceRequest): Promise<PlaceOutcome> {
   return deps.data.withSystemTx(
     { scope: 'workflow_step', userId: req.userId, reason: 'draft place', trace: req.trace },
     (tx) => placeDraftedIn(tx, deps, req),
   );
+}
+
+let defaultLog: Pick<Logger, 'error'> | undefined;
+
+/** Model errors are outcomes inside the preparation; retries cover the database only. */
+export const PREPARE_RETRY = { retry: { maxAttempts: 3 } } as const;
+
+/** Log event of a preparation that failed for good (alarm it with the other draft events). */
+const PREPARE_FAILED_EVENT = 'draft.prepare_failed';
+
+/**
+ * Runs a workflow's `prepare` step. A preparation that still throws after its retries (the
+ * database, a form that breaks the code, a bug) must not strand the application in `drafted`: it
+ * is logged by id and error name, never by message, and the caller still places, with
+ * `unprepared` set.
+ */
+export async function preparedOrLogged<T>(
+  ids: { readonly applicationId: string },
+  prepare: () => Promise<T>,
+): Promise<{ readonly ok: true; readonly value: T } | { readonly ok: false }> {
+  try {
+    return { ok: true, value: await prepare() };
+  } catch (err) {
+    defaultLog ??= createLogger({
+      service: 'workers',
+      env: process.env['ENV'] ?? 'dev',
+      version: process.env['APP_VERSION'] ?? '0.0.0',
+    });
+    defaultLog.error(PREPARE_FAILED_EVENT, {
+      applicationId: ids.applicationId,
+      outcome: err instanceof Error ? err.name : 'unknown',
+    });
+    return { ok: false };
+  }
 }

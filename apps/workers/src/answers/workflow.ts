@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { defineWorkflow, type WorkflowDefinition } from '../workflows/define.js';
 import { startsWorkflow } from '../workflows/dispatcher.js';
 import { step } from '../workflows/steps.js';
-import { placeDrafted, type PlaceDeps } from '../draft/place.js';
+import { placeDrafted, preparedOrLogged, PREPARE_RETRY, type PlaceDeps } from '../draft/place.js';
 import { prepareApplicationAnswers, type PrepareFlowDeps, type PrepareOutcome } from './flow.js';
 
 export const PrepareAnswersInput = z.object({ applicationId: z.uuid(), userId: z.uuid() });
@@ -25,11 +25,19 @@ export function registerPrepareAnswers(deps: PrepareFlowDeps & PlaceDeps) {
     'application.prepare_answers',
     PrepareAnswersInput,
     async (input): Promise<PrepareOutcome> => {
-      const prepared = await step('prepare', () =>
-        prepareApplicationAnswers(deps, { ...input, trace: currentOrigin() }),
+      // A preparation that fails for good is contained: a drafted application is still placed,
+      // into the person's review (W2 on #905). In any other state `place` writes nothing.
+      const prepared = await preparedOrLogged(input, () =>
+        step(
+          'prepare',
+          () => prepareApplicationAnswers(deps, { ...input, trace: currentOrigin() }),
+          PREPARE_RETRY,
+        ),
       );
-      await step('place', () => placeDrafted(deps, { ...input, trace: currentOrigin() }));
-      return prepared;
+      await step('place', () =>
+        placeDrafted(deps, { ...input, trace: currentOrigin(), unprepared: !prepared.ok }),
+      );
+      return prepared.ok ? prepared.value : { status: 'skipped', reason: 'failed' };
     },
   );
 }

@@ -65,7 +65,9 @@ export type PrepareSkipReason =
   /** T-821 D8: the crawl is still reading this job's form (or its last read ended without one). */
   | 'form_being_read'
   | 'no_schema'
-  | 'schema_invalid';
+  | 'schema_invalid'
+  /** The preparation threw after its retries; the workflow logged it and placed for review. */
+  | 'failed';
 
 export type PrepareOutcome =
   | ({ readonly status: 'prepared' } & PrepSummary)

@@ -26,7 +26,7 @@ import { step, transitionStep } from '../workflows/steps.js';
 import { draftApplication, type DraftDeps, type DraftNeedsYouReason } from './draft.js';
 import { waitForForm } from './form-wait.js';
 import { prepareApplicationAnswers } from '../answers/flow.js';
-import { placeDrafted, type PlaceOutcome } from './place.js';
+import { placeDrafted, preparedOrLogged, PREPARE_RETRY, type PlaceOutcome } from './place.js';
 
 import { currentOrigin } from '@autopilot/observability';
 export const DraftWorkflowInput = z.object({
@@ -114,22 +114,35 @@ export function registerDraftWorkflow(deps: DraftDeps): WorkflowDefinition<Draft
       if (ready.kind === 'not_applicable')
         return { kind: 'ended', at: 'draft_ready', state: ready.state };
 
-      // T-956 part 4: the answers are prepared before the placement, which reads what is still
-      // open for the person. A preparation that could not run (no usable form) is placed as such.
-      await step('prepare', async () => {
-        const out = await prepareApplicationAnswers(deps, {
-          userId,
-          applicationId,
-          trace: currentOrigin(),
-        });
-        return out.status === 'prepared' ? out : { status: out.status, reason: out.reason };
-      });
-      const placement = await step('place', () =>
-        placeDrafted(deps, { userId, applicationId, trace: currentOrigin() }),
-      );
+      const placement = await prepareAndPlace(deps, { userId, applicationId });
       if (placement.kind === 'moved') return { kind: 'ended', at: 'place', state: 'moved' };
       return { kind: 'placed', placement };
     },
+  );
+}
+
+/**
+ * T-956 part 4: the answers are prepared before the placement, which reads what is still open for
+ * the person. A preparation that could not run (no usable form) is placed as such, and one that
+ * fails for good is contained: the application is still placed, into the person's review (W2 on
+ * #905).
+ */
+async function prepareAndPlace(
+  deps: DraftDeps,
+  ids: { readonly userId: string; readonly applicationId: string },
+): Promise<PlaceOutcome> {
+  const prepared = await preparedOrLogged(ids, () =>
+    step(
+      'prepare',
+      async () => {
+        const out = await prepareApplicationAnswers(deps, { ...ids, trace: currentOrigin() });
+        return out.status === 'prepared' ? out : { status: out.status, reason: out.reason };
+      },
+      PREPARE_RETRY,
+    ),
+  );
+  return step('place', () =>
+    placeDrafted(deps, { ...ids, trace: currentOrigin(), unprepared: !prepared.ok }),
   );
 }
 

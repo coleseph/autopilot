@@ -315,6 +315,53 @@ describe.skipIf(DATABASE_URL === undefined)('application.draft workflow (T-704)'
     expect(await topics(auto)).toContain('workflow.submit');
   });
 
+  it('T-956 (W2 on #905): a preparation that fails for good still places the application, into review and never for sending', async () => {
+    script = { tailor: okTailor, cover: okCover };
+    await tdb.pool.query(
+      `CREATE FUNCTION test_no_answers() RETURNS trigger LANGUAGE plpgsql AS
+       $$ BEGIN RAISE EXCEPTION 'answers cannot be written'; END $$`,
+    );
+    await tdb.pool.query(
+      'CREATE TRIGGER test_no_answers BEFORE INSERT ON application_answers FOR EACH ROW EXECUTE FUNCTION test_no_answers()',
+    );
+    try {
+      // The draft run: an Auto profile with everything in place would be sent (see above).
+      const auto = await newApp('auto', approvedProfile);
+      expect(await run(auto)).toEqual(placed('one_tap', 'awaiting_review'));
+      // The preparation run, for a drafted application (the person's answer, the later day).
+      const later = await newApp('auto', approvedProfile);
+      await data.withUserTx(user, async (tx) => {
+        for (const event of ['start_draft', 'draft_ready'] as const)
+          await applyTransition(tx, {
+            applicationId: later,
+            event,
+            actor: 'system',
+            trace: testTraceOrigin(),
+          });
+      });
+      await q(
+        "INSERT INTO application_drafts (user_id, application_id, resume, cited_fact_ids) VALUES ($1, $2, '{}'::jsonb, ARRAY[$3]::uuid[])",
+        [user, later, fact],
+      );
+      expect(
+        await prepare.run(
+          { applicationId: later, userId: user },
+          { workflowId: `prep-${randomUUID()}` },
+        ),
+      ).toEqual({ status: 'skipped', reason: 'failed' });
+      for (const id of [auto, later]) {
+        expect(await head(id)).toEqual({ state: 'awaiting_review', lane: 'one_tap' });
+        expect(
+          await q('SELECT placement_reasons AS r FROM applications WHERE id = $1', [id]),
+        ).toEqual([{ r: ['policy_input_invalid'] }]);
+        expect(await topics(id)).not.toContain('workflow.submit');
+      }
+    } finally {
+      await tdb.pool.query('DROP TRIGGER test_no_answers ON application_answers');
+      await tdb.pool.query('DROP FUNCTION test_no_answers()');
+    }
+  }, 120_000);
+
   it('Auto with an unapproved first cover letter goes to the user as One-tap (condition 3)', async () => {
     script = { tailor: okTailor, cover: okCover };
     const id = await newApp('auto', newProfile);

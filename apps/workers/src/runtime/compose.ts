@@ -304,8 +304,10 @@ export function workerOutboxHandlers(w: WorkerWiring): OutboxHandlers {
  * T-810: what a dead row of each topic does beyond the `outbox.dead` log and its alarm. Every topic
  * chooses, and a test pins the map, so a new topic cannot stay silent by default.
  * - `raise_needs_you`: the application waits on that row, so a dead row tells the user (dead hook).
- * - `alarm_only`: ops sees the alarm and requeues through the admin console; nothing waits for
- *   the user to act.
+ * - `alarm_only`: ops sees the alarm and requeues through the admin console. For most topics
+ *   nothing waits on the row. `workflow.prepare_answers` is the exception since T-956: a `drafted`
+ *   application (after the person's answer, or on the day after a daily-limit wait) waits on it,
+ *   so a dead row there must be requeued by ops; the alarm is the only signal.
  */
 export const OUTBOX_DEAD_POLICY: Readonly<Record<OutboxTopic, 'raise_needs_you' | 'alarm_only'>> =
   Object.freeze({
