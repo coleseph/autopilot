@@ -73,4 +73,10 @@ describe('T-866 AC 3: hand-written eligibility sentences', () => {
     expect(r.rows).toBeGreaterThanOrEqual(30);
     expect(r.wrong).toEqual([]);
   });
+
+  it('gives no pay for sales and money sentences, and keeps the plain ones', () => {
+    const r = runAdversarial('pay');
+    expect(r.rows).toBeGreaterThanOrEqual(25);
+    expect(r.wrong).toEqual([]);
+  });
 });

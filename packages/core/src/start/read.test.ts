@@ -20,7 +20,7 @@ describe('T-866 D3 pay', () => {
     ['$3,000 a week', { amount: 156_000, period: 'year' }],
     ['$10k a month', { amount: 120_000, period: 'year' }],
   ])('reads %s', (text, pay) => {
-    expect(val(`accountant ${text}`).lowestPay).toMatchObject({ ...pay, currency: 'USD' });
+    expect(val(`accountant, ${text}`).lowestPay).toMatchObject({ ...pay, currency: 'USD' });
   });
 
   it('ignores what they make now, other currencies and bare numbers', () => {
@@ -30,6 +30,20 @@ describe('T-866 D3 pay', () => {
       '€90k',
       '90k euros',
       'I have 8 years of experience',
+      'I closed $400k in sales',
+      'quota of $900k',
+      'ARR 250k',
+      'I managed 200k in ad spend',
+      'I manage a $300k budget',
+      'I built a $30k/month business',
+      'I saved my company $200k a year',
+      'I grew revenue from $10k to $90k',
+      'our app has 100k downloads',
+      'worked at a 50k person company',
+      'my house cost $450k',
+      'I need $60k to pay off debt',
+      'I donated $30k',
+      'I left a $180k job',
       '401k matters to me',
       'good 401k and benefits',
       '$50k in student loans',

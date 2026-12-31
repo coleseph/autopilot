@@ -372,11 +372,11 @@ export function runEval(): {
   return { tuned, heldOut, perKind, heldPerKind };
 }
 
-const ELIGIBILITY_ATOM = /^(?:sponsor|usperson|clearance):/u;
+const ELIGIBILITY_ATOM = /^(?:sponsor|usperson|clearance|pay):/u;
 
-/** Hand-written eligibility sentences (not from gen_messages.py): the facts that are wrong. */
-export function runAdversarial(): { rows: number; wrong: string[] } {
-  const file = JSON.parse(readFileSync(`${FIXTURES}eligibility.adversarial.json`, 'utf8')) as {
+/** Hand-written eligibility and pay sentences (not from gen_messages.py): the facts that are wrong. */
+export function runAdversarial(name = 'eligibility'): { rows: number; wrong: string[] } {
+  const file = JSON.parse(readFileSync(`${FIXTURES}${name}.adversarial.json`, 'utf8')) as {
     rows: { text: string; facts: string[] }[];
   };
   const setup = buildSetup([]);

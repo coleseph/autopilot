@@ -21,14 +21,19 @@ const CURRENT =
 const NOW = /^\s?(?:a year |per year |yearly )?(?:now|today|at the moment|right now)\b/u;
 const FOREIGN = /^\s?(?:eur|euros?|gbp|pounds?|cad|inr|rupees?|aud|yen|jpy|cny|mxn|chf)\b/u;
 
-/** What a figure counts: loans, users or races are not pay, whatever the sign. */
-const NOT_PAY_AFTER =
-  /^\s?(?:in\s+(?:\w+\s+)?(?:loans?|debt)|(?:of\s+)?(?:users|customers|people|employees|followers|miles|steps|races?|subscribers|views|members|students|records|rows|requests|visitors|lines)|(?:run|race|marathon|walk)s?)\b/u;
-const NOT_PAY_BEFORE =
-  /(?:owe|owed|debt|loans?|raised|team of|budget of|ran|run|ran a|saved|\bin)\s*$/u;
-/** A bare "90k" with no dollar sign or unit needs a word about money close by. */
+/** A figure is pay by its shape: a pay word in its clause, or nothing else in the clause. */
+const CLAUSE_END = /[,;.!?]|\band\b|\bbut\b/u;
 const PAY_WORD =
-  /\b(?:pay|salary|salaries|make|making|earn\w*|paid|comp|compensation|wage|wages|base|at least|minimum|min|lowest|floor|above|over|rate|income|per|offer|offers)\b/u;
+  /\b(?:pay|paid|paying|salary|salaries|base|comp|compensation|ote|earn\w*|make|making|want|wants|wanting|need|looking for|at least|minimum|min|no less than|over|above|wage|wages|rate|starting|offer|offers|lowest|floor|target|expect\w*)\b/u;
+// Words that may stand next to a figure in a clause that is only a figure; and after a pay figure.
+const FIGURE_ONLY = new Set(
+  'a an please ok okay pls jobs job roles role about around approx'.split(' '),
+);
+const AFTER_PAY = new Set(
+  'a an year yr per hour hr hourly annually yearly annual month monthly week weekly please plus or more minimum min base salary pay ok okay only thanks job jobs role roles position starting at least'.split(
+    ' ',
+  ),
+);
 
 const PER_YEAR: Readonly<Record<string, number>> = {
   year: 1,
@@ -72,24 +77,37 @@ function looksLikePay(m: RegExpMatchArray): boolean {
 
 /** What they have now, or money in another currency: not a lowest pay. */
 function notAWish(lower: string, start: number, end: number): boolean {
-  if (NOT_PAY_AFTER.test(lower.slice(end, end + 30))) return true;
-  if (NOT_PAY_BEFORE.test(lower.slice(Math.max(0, start - 14), start))) return true;
   const before = lower.slice(Math.max(0, start - 14), start);
   const after = lower.slice(end, end + 24);
   return CURRENT.test(before) || /[£€]\s?$/u.test(before) || NOW.test(after) || FOREIGN.test(after);
 }
 
-function bareFigureOk(m: RegExpMatchArray, lower: string, start: number, end: number): boolean {
-  const [, dollar, first = '0', k1, , k2, unit1, unit2] = m;
-  if ([dollar, unit1, unit2].some((x) => x !== undefined)) return true;
-  // A bare "401k" is a retirement plan; "150k" next to a title is pay; a small figure ("10k") is a
-  // race or a user count unless a money word is close.
-  if (first === '401' || first === '403') return false;
-  const thousands = num(first) >= 30 && num(first) < 1_000;
-  if (thousands && [k1, k2].some((x) => x !== undefined)) return true;
-  const near = lower.slice(Math.max(0, start - 40), start) + lower.slice(end, end + 25);
-  return PAY_WORD.test(near);
+const wordsOf = (s: string): string[] => s.split(/[^a-z']+/u).filter((w) => w !== '');
+
+/** The clause that holds a figure, as the words before it and the words after it. */
+function clauseAround(
+  lower: string,
+  start: number,
+  end: number,
+): { before: string; after: string } {
+  return {
+    before: lower.slice(0, start).split(CLAUSE_END).at(-1) ?? '',
+    after: lower.slice(end).split(CLAUSE_END)[0] ?? '',
+  };
 }
+
+function bareFigureOk(lower: string, start: number, end: number): boolean {
+  const { before, after } = clauseAround(lower, start, end);
+  const after$ = after.replace(/^\s*\+/u, '');
+  const outside = [...wordsOf(before), ...wordsOf(after$)];
+  if (outside.every((w) => FIGURE_ONLY.has(w))) return true;
+  return (
+    PAY_WORD.test(`${before} ${after.slice(0, 24)}`) &&
+    wordsOf(after$).every((w) => AFTER_PAY.has(w))
+  );
+}
+
+const first401 = (m: RegExpMatchArray): boolean => m[2] === '401' || m[2] === '403';
 
 function payOf(m: RegExpMatchArray): StartPay | null {
   const [, , first, k1, second, k2, unit1, unit2] = m;
@@ -114,7 +132,7 @@ export function readPay(text: string): PayRead {
   for (const m of hidden.matchAll(PAY)) {
     if (!looksLikePay(m)) continue;
     const end = m.index + m[0].length;
-    if (!bareFigureOk(m, hidden, m.index, end)) continue;
+    if (!bareFigureOk(hidden, m.index, end) || first401(m)) continue;
     ranges.push([m.index, end]);
     if (pay === null && !notAWish(hidden, m.index, end)) pay = payOf(m);
   }
