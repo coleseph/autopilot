@@ -1,9 +1,5 @@
 {
-<<<<<<<< HEAD:packages/db/migrations/meta/0144_snapshot.json
-  "id": "ea3be50d-65f6-4cea-a8e9-d864dbb9ceec",
-========
-  "id": "ca6a90b0-22b3-4fa1-a093-db85cad33e26",
->>>>>>>> origin/main:packages/db/migrations/meta/0147_snapshot.json
+  "id": "163cbf45-6e8e-4d17-9c74-7a2a1fae1430",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
