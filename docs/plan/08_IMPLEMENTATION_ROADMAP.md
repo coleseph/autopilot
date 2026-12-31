@@ -20,9 +20,9 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 | W7 — Audit 1 remediation: make it run, then make it scale | 33 | 8 | 11 | 14 | 4 / 22 / 7 / 0 | 9 / 15 |
 | W8 — Audit 2 remediation: prove it, trace it, keep it fast | 20 | 2 | 3 | 15 | 7 / 12 / 1 / 0 | 2 / 9 |
 | W10 — Job board, zero-click applying and employers | 29 | 7 | 12 | 10 | 1 / 9 / 17 / 2 | 8 / 14 |
-| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 87 | 22 | 15 | 50 | 13 / 47 / 24 / 3 | 9 / 49 |
+| W11 — Audit 3 remediation: a full job database, events, interview preparation and journeys | 93 | 24 | 16 | 53 | 14 / 50 / 26 / 3 | 11 / 53 |
 | W12 — Landing page chat: matches before an account | 14 | 3 | 6 | 5 | 1 / 8 / 5 / 0 | 5 / 6 |
-| **Total** | **258** | **63** | **65** | **130** | 32 / 147 / 73 / 6 | 61 / 125 |
+| **Total** | **264** | **65** | **66** | **133** | 33 / 150 / 75 / 6 | 63 / 129 |
 
 ## Wave gates
 
@@ -825,7 +825,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** Eval gate in CI (replay)
 - **Files likely affected:** `packages/inbox/src/classifier/*`, `fixtures/evals/email/*`
 - **Why this model:** Costly error class (burying an interview); Opus.
-- **Unblocks:** T-503, T-504, T-506, T-507
+- **Unblocks:** T-503, T-504, T-506, T-507, T-1013
 
 ### T-503 — User-owned Apps Script triage (deferred; only if OAuth approval stalls)
 
@@ -859,12 +859,12 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Depends on:** T-504, T-005, T-006
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `docs/security/casa`
-- **Delivers:** Brand and domain verification, privacy policy with Google API Limited Use disclosure, scope justification and demo video, CASA assurance-level evidence pack (DAST/SAST scans, policies, data-flow diagrams), lab engagement and remediation, annual revalidation runbook.
+- **Delivers:** Brand and domain verification, privacy policy with Google API Limited Use disclosure, scope justification and demo video, CASA assurance-level evidence pack (DAST/SAST scans, policies, data-flow diagrams), lab engagement and remediation, annual revalidation runbook. Since 2026-12-31 it gates only the Gmail connection, not the launch (ADR-0043).
 - **Acceptance criteria:** (1) Google approves the restricted scope for production (2) Letter of Validation from an authorized lab on file (3) Revalidation reminder scheduled 11 months out
 - **Tests:** n/a (external process); scan artifacts stored
 - **Files likely affected:** `docs/security/casa/*`, `docs/legal/privacy-policy.md`
 - **Why this model:** External security audit and policy commitments; Opus.
-- **Unblocks:** T-510
+- **Unblocks:** T-510, T-1018
 
 ### T-505 — Applications pipeline dashboard
 
@@ -938,7 +938,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Depends on:** T-408, T-504, T-513, T-508, T-210
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `docs/security`
-- **Delivers:** ASVS L2 verification against T-005's map, external penetration test, privacy policy and ToS through legal review, subprocessor list, incident response runbook, backup restore drill, ATS and aggregator terms review sign-off.
+- **Delivers:** ASVS L2 verification against T-005's map, external penetration test, privacy policy and ToS through legal review, subprocessor list, incident response runbook, backup restore drill, ATS and aggregator terms review sign-off. Google's approval is no longer a condition of the launch (ADR-0043, T-1018).
 - **Acceptance criteria:** (1) All ASVS L2 items pass or have accepted exceptions signed by cole (2) Pen-test highs and criticals fixed (3) Restore drill under RTO
 - **Security acceptance (T-005):** (S1) Verification runs against docs/security/asvs-map.md; provider-evidence rows have the auth provider's and AWS's reports filed (S2) Threat model and abuse cases re-reviewed; any new residual risk rated High has an owner and date
 - **Tests:** n/a (gate)
@@ -2284,7 +2284,7 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Depends on:** T-504
 - **Blocked by decisions:** —
 - **Hot files / collision group:** `apps/workers/gmail`
-- **Delivers:** cole approved this on 2026-12-31 ('Yes, with a reply they send'). Today a recruiter's email gets a label and nothing else. For a person who connected Gmail, each email in T-502's recruiter category becomes one card: the company, the job, how well it fits, and what the email leaves out, such as pay or place. The card says in plain words what we could check: whether the sender's address belongs to the company's own website, and whether the job is open on the company's own career page, from the postings we already hold. What we can't confirm is shown as 'could not confirm', which will be common for outside agencies; no card ever says that an email is safe. It warns about known tricks, such as asking for money or moving the talk to Telegram or WhatsApp. It offers a short reply that asks for what is missing, built from fixed sentences; the person reads it, can change it and sends it. Nothing goes out by itself. We keep the job facts and the results of the checks, never the text of the email. Links in an email are never opened, and text from it is never treated as instructions. Opus writes docs/design/T-983.md first, and Security agrees to it before any build: which facts are kept and for how long, how a sender's domain is proven when a mail server's own checks fail, and what a model may see under T-924's consent. It reaches no one until Google has accepted the Gmail access (T-504). Evidence: https://claude.ai/artifact/YaFgBUczkcGjXHwJLKvTGw.
+- **Delivers:** cole approved this on 2026-12-31 ('Yes, with a reply they send'). Today a recruiter's email gets a label and nothing else. For a person who connected Gmail, each email in T-502's recruiter category becomes one card: the company, the job, how well it fits, and what the email leaves out, such as pay or place. The card says in plain words what we could check: whether the sender's address belongs to the company's own website, and whether the job is open on the company's own career page, from the postings we already hold. What we can't confirm is shown as 'could not confirm', which will be common for outside agencies; no card ever says that an email is safe. It warns about known tricks, such as asking for money or moving the talk to Telegram or WhatsApp. It offers a short reply that asks for what is missing, built from fixed sentences; the person reads it, can change it and sends it. Nothing goes out by itself. We keep the job facts and the results of the checks, never the text of the email. Links in an email are never opened, and text from it is never treated as instructions. Opus writes docs/design/T-983.md first, and Security agrees to it before any build: which facts are kept and for how long, how a sender's domain is proven when a mail server's own checks fail, and what a model may see under T-924's consent. Reading it from Gmail reaches no one until Google has accepted that access (T-504); recruiters' mail that arrives through T-1014 can use it before then. Evidence: https://claude.ai/artifact/YaFgBUczkcGjXHwJLKvTGw.
 - **Acceptance criteria:** (1) Security's agreement to docs/design/T-983.md is recorded before the first build pull request (2) No subject line, body or link of an email is stored, logged or put in a trace (planted-value test) (3) A sender whose domain only looks like the company's, or whose mail fails its own authentication, is never shown as belonging to the company (look-alike set) (4) Each check reads confirmed, could not confirm or warning, and no text on any card says safe or verified for the email as a whole (copy test) (5) A job that is not among the company's open postings reads 'could not confirm', never 'fake' (6) The reply goes out only when the person sends it, and it states no fact about the person that they have not confirmed (7) Text in an email cannot change the card's checks, the reply or its address (injection set) (8) The new table has an RLS policy in the same migration, and its rows leave on disconnect and with the account
 - **Tests:** Fixture set of honest, agency and scam emails, all made up | Look-alike domain and injection sets | Integration with the Gmail mock | Browser test with axe
 - **Files likely affected:** `docs/design/T-983.md`, `packages/inbox/src/*`, `apps/workers/src/gmail/*`, `apps/api/src/inbox/*`, `apps/web/src/app/**`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `docs/security/register/*`, `docs/plan/mobile/tools/parity.py`
@@ -2351,6 +2351,81 @@ Waves W0–W8 and W10–W12 (W9 is the [mobile plan](./mobile/00_README.md)), ea
 - **Tests:** None; a design. The build items carry the tests
 - **Files likely affected:** `docs/design/T-1012.md`, `docs/adr/*`, `docs/security/register/*`
 - **Why this model:** Holding logins for people is the highest risk we could add, so the design comes alone.
+
+### T-1013 — Design: employers' replies without a Gmail connection
+
+- **Model:** Opus 5.5 · **Size:** M · **Priority:** CRITICAL · **Lane:** I (Inbox & insights)
+- **Depends on:** T-502
+- **Blocked by decisions:** D-37
+- **Hot files / collision group:** `docs/design`
+- **Delivers:** cole, 2026-12-31: 'We're gonna have to build both. We cant delay launch waiting for google approval.' docs/design/T-1013.md covers two ways into one pipeline (ADR-0043). **Way 1, our address:** each person gets a private application address on a mail domain of ours; we receive the mail, sort it with T-502, record the outcome and forward it. **Way 2, their own address:** they apply with +jobs as today and set up a rule that forwards a copy of that mail to a private address with us; we sort it and send nothing back. Both ways use one address per person, not one central address (cole approved this on 2026-12-31): a private address says whose mail it is without trusting what the message claims, so a forged message to a shared address cannot move someone's application, and Gmail's confirmation reaches the right person. The design says how long and random the address is, how often wrong addresses may be tried, and how a leaked one is replaced. It also decides whether the forwarding address may be the same as the application address: employers see the second one, so it is no longer private. The design holds Security's conditions: a separate mail domain; random addresses that are never given to anyone else; raw mail encrypted under its own key; only category, sender domain and time kept for good; one isolated worker that reads mail, and no staff; links and attachments never opened; a model may see a shortened excerpt under the AI consent (T-924), never code mail; a code is never extracted, used, shown or logged by us. Our address and the +jobs address go only on forms without an account; Workday, Taleo and iCIMS keep the person's plain address, so no password reset reaches us. It never meets a password store (T-1012). **The design settles, with reasons:** how long a readable message is kept, because Security wants it gone once forwarded and the mail view (T-1015) and a summary of rejections need it a little longer; which address the resume shows, because a resume outlives an account; what a person sees when they leave (12 more months of forwarding or a stop); how one listed domain is kept from stopping everyone's mail; and what a form that refuses '+' or an unknown mail domain gets. Architect's estimates, not measured: about 17 points for way 1, and about $0.15 a person a month at 500 messages. The mail domain is permanent and cole picks it; it can be neutral, for mail only.
+- **Acceptance criteria:** (1) Security and the Architect agree in writing before the first build pull request (2) New threat rows cover a stolen mailbox domain, a guessed address, hostile mail, a wrong forwarding rule and a mail loop (3) The kept data, its place and its time are in one table, with the privacy policy text that matches (4) The question of the mail domain is put to cole with a recommendation
+- **Tests:** None; a design. The build items carry the tests
+- **Files likely affected:** `docs/design/T-1013.md`, `docs/adr/0043-job-mail-without-a-gmail-connection.md`, `docs/security/register/*`, `docs/legal/privacy-policy.md`
+- **Why this model:** We become the way an interview invitation reaches a person, and hold their mail, so the design comes first.
+- **Unblocks:** T-1014
+
+### T-1014 — Receive and sort employers' replies ourselves
+
+- **Model:** Opus 5.5 · **Size:** L · **Priority:** CRITICAL · **Lane:** I (Inbox & insights)
+- **Depends on:** T-1013
+- **Blocked by decisions:** D-37
+- **Hot files / collision group:** `apps/workers/inbound`
+- **Delivers:** The build of T-1013's shared part. First the mail domain and its records in infra, any test domain in dev and staging, the real one once cole has picked it. Then receiving (SES to an encrypted bucket and a queue), one private address per person and purpose, unguessable and replaceable, and an isolated worker with limits on size and depth that drops duplicates, sorts with T-502 and hands the outcome to the existing linker. The person is known by the private address, never by the sender. **For a forwarded copy (way 2):** SPF fails by nature, so the sender check uses the employer's own DKIM signature, and mail without one counts as less trusted, not as spam. Mail not addressed to that person's +jobs address is dropped before its content is stored or logged; when many are dropped, we stop accepting and tell the person. Nothing is ever sent from this path: no forward, no bounce, no reply. An outcome from either way can be undone, never triggers a send and never overrides one the person confirmed.
+- **Acceptance criteria:** (1) A reply sent to a person's address moves the right application, and undo restores it (integration) (2) Verification and password reset mail never reaches a model, a log or an outcome (planted-value test) (3) No subject, body or link stays after the time the design names (test with the clock moved) (4) A forged sender, a look-alike domain and mail to an unknown address change nothing (test set) (5) A forwarded message whose To is not that person's +jobs address leaves no content behind (test) (6) A copy received twice counts once (7) The worker's role can read only the mail bucket and has no Gmail, sending or crawler rights (infra policy test) (8) The age of the oldest waiting message raises an alarm (9) The new tables have an RLS policy in the same migration, are in the export, and their rows leave with the account
+- **Tests:** Integration with stored test messages, all made up | Hostile mail set: nested parts, huge parts, injection | Infra policy and snapshot tests | Retention test
+- **Files likely affected:** `infra/src/**`, `apps/workers/src/inbound/*`, `packages/inbox/src/*`, `packages/db/src/schema/*`, `packages/db/migrations/*`, `docs/security/register/*`, `docs/runbooks/inbound-mail.md`
+- **Why this model:** Parses hostile mail and holds private messages; Opus.
+- **Unblocks:** T-1015, T-1016, T-1017
+
+### T-1015 — See employers' replies in the app
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-1014
+- **Blocked by decisions:** D-37
+- **Hot files / collision group:** `apps/web/inbox`
+- **Delivers:** A list of the mail we received for the person, on web and phone web: what needs them first, then the rest, with rejections together in one quiet section. A message opens as plain text for as long as the design keeps it, with no remote images and no live link inside it. When forwarding is late or failed, the message is here and a notification says so, which is why this comes before forwarding. Mail with a sign-in code is listed as 'sign-in mail, sent on to your inbox' and never opens here. The person can mark a sorted message as wrong.
+- **Acceptance criteria:** (1) A message that could not be forwarded is readable here, and the person is told (integration) (2) Opening a message loads nothing from outside and runs nothing (browser test with a hostile message) (3) No screen shows a code or a reset link (planted-value test) (4) After the kept time the row says what it was, without the text (5) Correcting a category moves the application back or forward with undo (6) Each page and action has a parity row
+- **Tests:** Browser tests with axe | Component tests per state
+- **Files likely affected:** `apps/web/src/app/**`, `packages/app-client/**`, `apps/api/src/inbox/*`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** Screens over data T-1014 already stores.
+- **Unblocks:** T-1016
+
+### T-1016 — Forward employers' replies to the person's inbox
+
+- **Model:** Opus 5.5 design → Sonnet 5.5 impl (Opus review) · **Size:** M · **Priority:** HIGH · **Lane:** I (Inbox & insights)
+- **Depends on:** T-1014, T-1015
+- **Blocked by decisions:** D-37
+- **Hot files / collision group:** `apps/workers/inbound`
+- **Delivers:** Way 1 only. We send a new message from our own mail domain, on a subdomain apart from our notifications, that names the employer and has Reply-To set to them, so the person answers from their own address. We do not send as the employer, and nobody replies through us. Mail that SES marks as spam or as carrying a virus is not forwarded; the person sees that it was held. Code and reset mail goes out at once and is not kept. The person chooses whether rejections are forwarded or go into one summary; forwarding is the start setting until they choose. Bounces and complaints are counted per person and in total, and stop forwarding to an address that refuses it. A failed forward is tried again and then shown in the app. If it is late, launch can go on with T-1015 and a notification.
+- **Acceptance criteria:** (1) A forwarded reply passes SPF, DKIM and DMARC as ours, and Reply-To is the employer (test with a real mailbox of our own, noted in the runbook) (2) A message is forwarded once, also after a worker dies in the middle (3) An interview, an assessment or an unclear message is always forwarded, whatever is chosen for rejections (test) (4) A forward that keeps failing shows in the app and tells the person (5) An automatic reply or a bounce never starts a loop (test) (6) Outside prod, mail goes only to the allow-listed test addresses
+- **Tests:** Integration with the mail mock | Loop, bounce and complaint tests
+- **Files likely affected:** `apps/workers/src/inbound/*`, `apps/workers/src/notify/*`, `infra/src/constructs/mail.ts`, `docs/runbooks/inbound-mail.md`
+- **Why this model:** Opus fixes the retry, loop and reputation rules; Sonnet builds.
+
+### T-1017 — Choose the application address, and set up a rule for your own
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** L · **Priority:** HIGH · **Lane:** U (User-facing UI)
+- **Depends on:** T-1014
+- **Blocked by decisions:** D-37
+- **Hot files / collision group:** `apps/web/settings`
+- **Delivers:** At sign-up and in Settings the person picks: an address from us (nothing to set up) or their own. Each choice says what employers see and what we read. Forms with an account always use the plain address, and the page says so. **Own address:** a guided page for Gmail and one for Outlook.com, on a computer: add the private address as a forwarding address, confirm it, add the rule for +jobs mail only, and send a test message that proves only +jobs mail arrives. Gmail sends its confirmation to us, so during a set-up the person started, and only for an authenticated message from Google that names their address, the page shows it once and it is deleted; the person confirms it, we never open the link. The page warns against 'forward all mail', and says that work Microsoft accounts often block forwarding. **Rejections leave the inbox by the person's own filter:** offer the filter file of T-501, which no page offers today. Its rejection filter must first leave out mail that also asks to talk or meet: on our test set it matches 54 of 72 rejections, and also 9 of 144 interview messages, all of one kind ('we decided not to move forward, but another team would like to talk'). Without a rule the person can still mark replies by hand. The extension takes no part: reading Gmail's page would need access to the whole mailbox (Security's ruling).
+- **Acceptance criteria:** (1) The address on a form is the one chosen, and a form with an account gets the plain address (test per system) (2) A Gmail confirmation is shown only to the person who started the set-up, once, and never for another address (test) (3) The test message ends in 'works' or names the step to fix; a rule that forwards other mail is reported (4) The rejection filter matches no interview or assessment message of the labelled set (test that fails today) (5) The file with the filters was imported once by hand in a real Gmail account, with the date in the guide (6) Changing the address changes new applications only, and says that old ones keep the old address (7) Each page and action has a parity row
+- **Tests:** Browser tests with axe | Filter tests over the labelled set | Contract tests for the choice
+- **Files likely affected:** `apps/web/src/app/**`, `packages/inbox/src/filters/*`, `packages/core/src/profiles/*`, `packages/app-client/**`, `apps/api/src/profiles/*`, `docs/plan/mobile/tools/parity.py`
+- **Why this model:** Screens and a filter change against fixed rules.
+
+### T-1018 — Launch without Google's approval, with Gmail switched off
+
+- **Model:** Sonnet 5.5 (Opus review) · **Size:** S · **Priority:** HIGH · **Lane:** S (Security)
+- **Depends on:** T-513
+- **Blocked by decisions:** D-37
+- **Hot files / collision group:** `docs/security`
+- **Delivers:** cole, 2026-12-31: launch does not wait for Google. Gate G10 (CASA and restricted-scope approval) stops blocking the launch gate and instead blocks one thing: offering the Gmail connection. In prod no page offers it until the approval and its date are in docs/security/casa/status.json **and** the answer to question 39 of the lawyer list is recorded, on whether Google's Workspace AI Tools Addendum (from 2027-02-01) covers our sorting. The code of T-504 stays. Before the connection is offered, its limit counts everyone who ever connected, because Google's 100 is for the whole life of the project, while `app_gmail_connection_count()` counts only those connected now.
+- **Acceptance criteria:** (1) The launch gate passes without a Letter of Validation when Gmail is switched off, and fails when it is on without one (gate self-test) (2) With Gmail off, no web or phone page and no API route starts a Google consent (test) (3) A person who connected and left still counts toward the limit (integration)
+- **Tests:** Launch gate self-test | Integration test of the limit
+- **Files likely affected:** `docs/security/tools/*`, `docs/security/launch-gate.md`, `apps/web/src/app/**`, `apps/api/src/inbox/*`, `packages/db/src/gmail.ts`, `packages/db/migrations/*`
+- **Why this model:** Small changes to existing gates.
 
 ### T-832 — A crawl rehearsal at full size, every night
 
