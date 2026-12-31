@@ -348,6 +348,8 @@ export async function reserveQueuedApplication(
     readonly match: QueueMatch;
     readonly lane: Lane;
     readonly trace: TraceOrigin;
+    /** T-956: the automatic placer reserves under its own name; default is the person. */
+    readonly actor?: 'worker:placer';
   },
 ): Promise<string> {
   const { userId, match } = input;
@@ -361,8 +363,8 @@ export async function reserveQueuedApplication(
   await applyTransition(tx, {
     applicationId: id,
     event: 'queue',
-    actor: `user:${userId}`,
-    reason: 'user_action',
+    actor: input.actor ?? `user:${userId}`,
+    reason: input.actor === undefined ? 'user_action' : 'lane_policy',
     trace: input.trace,
   });
   return id;

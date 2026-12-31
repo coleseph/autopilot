@@ -173,6 +173,18 @@ export class SloAlarms extends Construct {
       },
     );
     alarm(
+      'start-guest-pot-empty',
+      emfMetric('start.model_refused', {
+        dims: { outcome: 'pot' },
+        minutes: OPS_ALARMS.guestPotMinutes,
+      }),
+      {
+        threshold: 1,
+        description:
+          'The daily model budget for visitors without an account is spent: the start chat answers by rules only until midnight UTC',
+      },
+    );
+    alarm(
       'scan-failures',
       emfMetric('files.scans', {
         dims: { outcome: 'error' },

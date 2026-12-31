@@ -5,7 +5,7 @@
  * profile caps, per-board daily limit), then the insert and the `queue` transition. Concurrent
  * accepts therefore cannot exceed a cap (AC 1, AB-01).
  */
-import { AppError, type PostingFormState, type QueueItem } from '@autopilot/contracts';
+import { AppError, type QueueItem } from '@autopilot/contracts';
 
 type KnockoutKind = QueueItem['knockouts'][number]['kind'];
 const KNOCKOUT_KINDS: readonly string[] = [
@@ -16,41 +16,28 @@ const KNOCKOUT_KINDS: readonly string[] = [
   'no_sponsorship',
   'other',
 ];
+import { fitSummary, LIMITS_VERSION, rankQueue } from '@autopilot/core';
 import {
-  capAllowance,
-  capDecision,
-  type Entitlements,
-  type Limits,
-  effectiveThreshold,
-  fitSummary,
-  LIMITS_VERSION,
-  rankQueue,
-} from '@autopilot/core';
-import {
-  applicationForMatch,
-  hasApplicationForRole,
-  loadEntitlements,
   loadProfileSettings,
   loadQueueCandidates,
-  loadQueueMatch,
-  loadReservationUsage,
   loadShelf,
-  lockUserCaps,
   matchExists,
   reportPosting,
   requestPostingDetails,
-  reserveQueuedApplication,
+  reservationsLeft,
+  reserveFromMatch,
   setMatchSaved,
   skipMatch,
   type PostingFacts,
+  type ReserveRefusal,
   type Tx,
   unskipMatch,
   userKnowsJob,
 } from '@autopilot/db';
 import { currentOrigin, writeAudit } from '@autopilot/observability';
-import { assertCompanyCooldown } from '../profiles/usage';
+import { cooldownRefusal } from '../profiles/usage';
 import type { UserTx } from '../deps';
-import type { QueueService, Window } from './types';
+import type { QueueService } from './types';
 
 const db = (tx: UserTx): Tx => tx as Tx;
 
@@ -75,33 +62,35 @@ function cardFacts(facts: PostingFacts, components: unknown, savedAt: Date | nul
 }
 
 /** Plan limits (T-508): read from the worker-written entitlements row, never from the request. */
-const planLimits = (e: Entitlements): Limits => ({
-  hardDaily: e.dailyCap,
-  hardWeekly: e.weeklyCap,
-});
-
-async function remaining(tx: Tx, userId: string, profileId: string, caps: Window, now: Clock) {
-  const limits = planLimits(await loadEntitlements(tx, userId));
-  const usage = await loadReservationUsage(tx, userId, profileId, null, now());
-  const left = capAllowance(
-    { dailyCap: caps.day, weeklyCap: caps.week },
-    usage.profile,
-    usage.user,
-    limits,
-  );
-  return { day: left.day, week: left.week };
-}
-
-/** T-821 AC 4: no application starts on a form the crawl has not read for the stored listing. */
-function refuseUnreadForm(state: PostingFormState): void {
-  if (state === 'reading')
-    throw new AppError('conflict', "We are still reading this job's application form", [
-      { path: 'job', code: 'form_being_read' },
-    ]);
-  if (state === 'gone')
-    throw new AppError('conflict', 'This job may have closed', [
-      { path: 'job', code: 'posting_gone' },
-    ]);
+/** The response for each refusal of a reservation; the words and codes are the API's own. */
+function refusalError(r: ReserveRefusal): AppError {
+  switch (r.code) {
+    case 'not_found':
+      return new AppError('not_found', 'Not found');
+    case 'profile_archived':
+      return new AppError('conflict', 'This profile is archived');
+    case 'not_in_queue':
+      return new AppError('conflict', 'This job is no longer in your queue');
+    case 'below_threshold':
+      return new AppError('conflict', 'This job is below your fit threshold');
+    // T-821 AC 4: no application starts on a form the crawl has not read for the stored listing.
+    case 'form_being_read':
+      return new AppError('conflict', "We are still reading this job's application form", [
+        { path: 'job', code: 'form_being_read' },
+      ]);
+    case 'posting_gone':
+      return new AppError('conflict', 'This job may have closed', [
+        { path: 'job', code: 'posting_gone' },
+      ]);
+    case 'role_exists':
+      return new AppError('conflict', 'You already have an application for this job');
+    case 'company_cooldown':
+      return cooldownRefusal(r.until);
+    default:
+      return new AppError('rate_limited', CAP_MESSAGE[r.code], [
+        { path: 'cap', code: `${r.code}@limits-v${String(LIMITS_VERSION)}` },
+      ]);
+  }
 }
 
 async function listQueue(t: Tx, userId: string, profileId: string, limit: number, now: Clock) {
@@ -141,12 +130,12 @@ async function listQueue(t: Tx, userId: string, profileId: string, limit: number
         formState: row.formState,
       };
     }),
-    remaining: await remaining(
+    remaining: await reservationsLeft(
       t,
       userId,
       profileId,
-      { day: settings.dailyCap, week: settings.weeklyCap },
-      now,
+      { dailyCap: settings.dailyCap, weeklyCap: settings.weeklyCap },
+      now(),
     ),
     held: ranked.held.map((h) => ({ ...h })),
   };
@@ -163,59 +152,22 @@ export function createQueueService(opts: { now?: () => Date } = {}): QueueServic
     list: (tx, userId, profileId, limit) => listQueue(db(tx), userId, profileId, limit, now),
 
     async accept(tx, userId, matchId) {
-      const t = db(tx);
-      await lockUserCaps(t, userId);
-      const match = await loadQueueMatch(t, userId, matchId);
-      if (match === null) throw new AppError('not_found', 'Not found');
-      if (match.profileArchived) throw new AppError('conflict', 'This profile is archived');
-      const loaded = await loadProfileSettings(t, userId, match.profileId);
-      if (loaded === null) throw new AppError('not_found', 'Not found');
-      const { settings } = loaded;
-      const caps = { day: settings.dailyCap, week: settings.weeklyCap };
-
-      const existing = await applicationForMatch(t, userId, matchId);
-      if (existing !== null)
-        return {
-          applicationId: existing.id,
-          lane: existing.lane ?? 'manual',
-          created: false,
-          remaining: await remaining(t, userId, match.profileId, caps, now),
-        };
-
-      if (match.status !== 'scored' || match.fit === null || match.jobClosed)
-        throw new AppError('conflict', 'This job is no longer in your queue');
-      if (match.fit < effectiveThreshold(settings.fitThreshold))
-        throw new AppError('conflict', 'This job is below your fit threshold');
-      refuseUnreadForm(match.formState);
-      // The lane on a match is provisional (T-310 match stage, never Auto); the draft stage
-      // classifies again with the form, and SubmitGate again at submit time.
-      // Never trust a stored Auto here: only the draft stage and SubmitGate may grant it.
-      const lane = match.lane === 'auto' ? 'one_tap' : (match.lane ?? 'manual');
-      // One application per role (every copy of a posting) across profiles; checked under the cap lock.
-      if (await hasApplicationForRole(t, userId, match.jobId))
-        throw new AppError('conflict', 'You already have an application for this job');
-
-      await assertCompanyCooldown(
-        t,
+      // The checks live in @autopilot/db `reserveFromMatch`, shared with the automatic placer
+      // (T-956 part 4). A stored Auto is never trusted here: only the draft step may grant it.
+      const r = await reserveFromMatch(db(tx), {
         userId,
-        { companyId: match.companyId, companyName: match.companyName },
-        now(),
-      );
-      const usage = await loadReservationUsage(t, userId, match.profileId, match.boardId, now());
-      const limits = planLimits(await loadEntitlements(t, userId));
-      const decision = capDecision({ dailyCap: caps.day, weeklyCap: caps.week }, usage, limits);
-      if (!decision.ok)
-        throw new AppError('rate_limited', CAP_MESSAGE[decision.reason], [
-          { path: 'cap', code: `${decision.reason}@limits-v${String(LIMITS_VERSION)}` },
-        ]);
-
-      const applicationId = await reserveQueuedApplication(t, {
-        userId,
-        match,
-        lane,
+        matchId,
+        by: 'user',
+        now: now(),
         trace: currentOrigin(),
       });
-      return { applicationId, lane, created: true, remaining: decision.remaining };
+      if (!r.ok) throw refusalError(r.refusal);
+      return {
+        applicationId: r.applicationId,
+        lane: r.lane,
+        created: r.created,
+        remaining: r.remaining,
+      };
     },
 
     ownsJob: (tx, userId, jobId) => userKnowsJob(db(tx), userId, jobId),
