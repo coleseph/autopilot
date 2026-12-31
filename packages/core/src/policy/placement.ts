@@ -129,6 +129,9 @@ const refused = (i: LanePolicyInputV2, ...codes: CoverRefusal[]) =>
 /** The hiring system's name for the ATS lookups; '' matches no list. */
 const atsName = (i: LanePolicyInputV2): string => i.ats.kind ?? '';
 
+/** The systems v1 allowed, and jobs written in the app, which are delivered in it (T-969 D4). */
+const sendsAutomatically = (ats: string) => AUTO_ATS.has(ats) || ats === 'autopilot';
+
 /** A weak or unscored fit holds back only what the placer chose, never what the person reserved. */
 const placerDecides = (i: LanePolicyInputV2) => i.reservedBy !== 'user';
 
@@ -362,7 +365,7 @@ const RULES: readonly Rule[] = [
         )
       : null,
   (i) =>
-    !i.autoAvailable || !i.systemOpen || !AUTO_ATS.has(atsName(i))
+    !i.autoAvailable || !i.systemOpen || !sendsAutomatically(atsName(i))
       ? reason(
           'system_not_open',
           'click',

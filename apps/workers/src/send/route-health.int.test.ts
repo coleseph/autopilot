@@ -95,6 +95,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-959 send route health job', () =>
       'lever:extension': 'already_closed',
       'ashby:runner': 'already_closed',
       'ashby:extension': 'already_closed',
+      'autopilot:in_app': 'already_closed',
     });
     const routes = await q(
       "SELECT ats, audience, closed_reason FROM send_routes WHERE route = 'runner' ORDER BY ats",
@@ -104,13 +105,13 @@ describe.skipIf(DATABASE_URL === undefined)('T-959 send route health job', () =>
       { ats: 'greenhouse', audience: 'nobody', closed_reason: 'confirmations_dropped' },
       { ats: 'lever', audience: 'owner', closed_reason: null },
     ]);
-    expect((await q('SELECT count(*)::int AS n FROM send_route_health')).rows[0]).toEqual({ n: 6 });
+    expect((await q('SELECT count(*)::int AS n FROM send_route_health')).rows[0]).toEqual({ n: 7 });
     const closed = logs.lines().filter((l) => l['outcome'] === 'close');
     expect(closed.map((l) => l['route'])).toEqual(['greenhouse:runner']);
     expect(logs.raw()).not.toContain(owner);
     // A second run the same day changes nothing.
     expect(Object.values(await runRouteHealth({ data, log }))).toEqual(
-      Array(6).fill('already_recorded'),
+      Array(7).fill('already_recorded'),
     );
   });
 
@@ -123,7 +124,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-959 send route health job', () =>
       destination: logs.stream,
     });
     const stale = new Date(Date.now() - 5 * 86_400_000);
-    await expect(runRouteHealth({ data, log, now: () => stale })).rejects.toThrow(/6 route/);
-    expect(logs.lines().filter((l) => l['level'] === 50 || l['level'] === 'error')).toHaveLength(6);
+    await expect(runRouteHealth({ data, log, now: () => stale })).rejects.toThrow(/7 route/);
+    expect(logs.lines().filter((l) => l['level'] === 50 || l['level'] === 'error')).toHaveLength(7);
   });
 });

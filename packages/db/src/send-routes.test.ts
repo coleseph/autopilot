@@ -17,11 +17,11 @@ const HEALTH_MIGRATION = 'packages/db/migrations/0117_t959_route_health.sql';
 const HOLD_MIGRATION = 'packages/db/migrations/0119_t959_route_hold.sql';
 
 /** By name, so a renumbered migration still matches. */
-const IN_APP_MIGRATION = `packages/db/migrations/${
-  readdirSync(join(ROOT, 'packages/db/migrations')).find((f) =>
-    f.endsWith('_t969_in_app_copies.sql'),
-  ) ?? ''
-}`;
+const migration = (name: string) =>
+  `packages/db/migrations/${readdirSync(join(ROOT, 'packages/db/migrations')).find((f) => f.endsWith(name)) ?? ''}`;
+const IN_APP_MIGRATION = migration('_t969_in_app_copies.sql');
+/** T-969 part 3a: one more route, at nobody, and the close also moves its queued sends. */
+const IN_APP_ROUTE_MIGRATION = migration('_t969_in_app_route.sql');
 
 /** The writers, by their SQL and TypeScript names. */
 const WRITERS =
@@ -50,6 +50,8 @@ const ALLOWED = new Set([
   'apps/workers/src/send/route-closed.int.test.ts',
   // T-969: defines and tests the environment record; it writes no pilot row.
   IN_APP_MIGRATION,
+  IN_APP_ROUTE_MIGRATION,
+  'apps/workers/src/in-app/in-app-rig.ts',
   'packages/db/src/__tests__/in-app-world.ts',
   'packages/db/src/in-app-delivery.int.test.ts',
   'packages/db/src/in-app-recipient.int.test.ts',
@@ -104,6 +106,14 @@ describe('T-959: only a staff session writes the pilot (review condition 2)', ()
     expect(dml).toHaveLength(1);
     expect(dml[0]).toMatch(/^INSERT INTO "send_routes" \("ats", "route"\)/);
     expect(dml[0]).not.toMatch(/owner|everyone|audience|passive/);
+    expect(top).not.toMatch(/SELECT\s+app_(set_send|close_send|record_pilot|set_deployed)/i);
+  });
+
+  it('the in-app migration adds its one route, at nobody', () => {
+    const top = outsideBodies(readFileSync(join(ROOT, IN_APP_ROUTE_MIGRATION), 'utf8'));
+    expect(top.match(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?\w+"?[^;]*;/gi)).toEqual([
+      `INSERT INTO "send_routes" ("ats", "route") VALUES ('autopilot', 'in_app');`,
+    ]);
     expect(top).not.toMatch(/SELECT\s+app_(set_send|close_send|record_pilot|set_deployed)/i);
   });
 

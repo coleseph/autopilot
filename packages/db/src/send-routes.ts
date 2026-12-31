@@ -17,10 +17,17 @@ import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import type { Tx } from './tx.js';
 
-export const SEND_ATS = ['greenhouse', 'lever', 'ashby'] as const;
+/** `autopilot` is a job an employer wrote in the app: it has the one route `in_app` (T-969). */
+export const SEND_ATS = ['greenhouse', 'lever', 'ashby', 'autopilot'] as const;
 export type SendAts = (typeof SEND_ATS)[number];
-export const SEND_ROUTES = ['extension', 'runner'] as const;
+export const SEND_ROUTES = ['extension', 'runner', 'in_app'] as const;
 export type SendRoute = (typeof SEND_ROUTES)[number];
+/** The routes that exist: an outside system never goes in the app, and an in-app job goes no other way. */
+export const routesOf = (ats: SendAts): readonly SendRoute[] =>
+  ats === 'autopilot' ? ['in_app'] : ['extension', 'runner'];
+/** The route a send without a person takes from our side: the runner, or the app itself. */
+export const unattendedRoute = (ats: SendAts): SendRoute =>
+  ats === 'autopilot' ? 'in_app' : 'runner';
 export const SEND_AUDIENCES = ['nobody', 'owner', 'everyone'] as const;
 export type SendAudience = (typeof SEND_AUDIENCES)[number];
 /** The verdicts a watcher, or the send path itself, may record. `ok` is only ever computed. */
@@ -58,7 +65,7 @@ export async function sendRouteAllows(
   route: SendRoute,
 ): Promise<RouteAnswer> {
   oneOf(SEND_ATS, ats, 'hiring system');
-  oneOf(SEND_ROUTES, route, 'route');
+  if (!routesOf(ats).includes(oneOf(SEND_ROUTES, route, 'route'))) throw new Error('unknown route');
   const res = await tx.execute<{ allowed: boolean | null; passive_checks: boolean | null }>(
     sql`SELECT allowed, passive_checks FROM app_send_route_allows(${ats}, ${route})`,
   );

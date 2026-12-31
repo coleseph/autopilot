@@ -5,7 +5,7 @@
  * outbox and the DBOS system tables never hold S2/S3 values.
  */
 import { z } from 'zod';
-import { AtsKindSchema } from './sources.js';
+import { SendSystemSchema } from './sources.js';
 
 export const APPLICATION_STATES = [
   'discovered',
@@ -476,13 +476,13 @@ export const OUTBOX_PAYLOADS = {
    * click through `transition()` and queues the notice. Ids and enums only.
    */
   'send_route.closed': z
-    .object({ userId: UUID, ats: AtsKindSchema, trace: TraceCarrierPayloadSchema.optional() })
+    .object({ userId: UUID, ats: SendSystemSchema, trace: TraceCarrierPayloadSchema.optional() })
     .strict(),
   /** T-959 D9: the notice for `send_route.closed`. A count only, never a job or company. */
   'notify.send_route_paused': z
     .object({
       userId: UUID,
-      ats: AtsKindSchema,
+      ats: SendSystemSchema,
       count: z.int().min(1).max(10_000),
       trace: TraceCarrierPayloadSchema.optional(),
     })

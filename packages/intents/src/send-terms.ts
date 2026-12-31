@@ -6,8 +6,13 @@
  */
 import { isFixtureHost } from '@autopilot/ats-core';
 import type { TermsVerdict } from '@autopilot/contracts';
-import { resolveSubmissionTerms, TERMS_REGISTER, TERMS_REGISTER_VERSION } from '@autopilot/core';
-import { listActiveTermsConfirmations, type Tx } from '@autopilot/db';
+import {
+  inAppTermsMode,
+  resolveSubmissionTerms,
+  TERMS_REGISTER,
+  TERMS_REGISTER_VERSION,
+} from '@autopilot/core';
+import { inAppRecipient, listActiveTermsConfirmations, type Tx } from '@autopilot/db';
 
 /** The register's employer key: a board slug in lower case. Any other slug has no entry. */
 const EMPLOYER_KEY = /^[a-z0-9][a-z0-9-]{0,63}$/u;
@@ -21,6 +26,8 @@ export async function sendTermsFor(
     readonly applyUrl: string | null;
     /** The job's board slug in lower case; null without a board. */
     readonly boardSlug: string | null;
+    /** For a job written in the app, whose terms are the ones its employer accepted (T-969 D4). */
+    readonly applicationId?: string;
   },
   at: Date,
   opts: {
@@ -32,6 +39,11 @@ export async function sendTermsFor(
   } = {},
 ): Promise<TermsVerdict> {
   try {
+    if (target.system === 'autopilot') {
+      const to =
+        target.applicationId === undefined ? null : await inAppRecipient(tx, target.applicationId);
+      return inAppTermsMode(to?.termsVersion ?? null);
+    }
     if (
       opts.allowFixtureHosts === true &&
       target.applyUrl !== null &&
@@ -60,7 +72,12 @@ export async function loadTermsReader(
   tx: Tx,
   at: Date,
 ): Promise<
-  (target: { readonly system: string; readonly boardSlug: string | null }) => TermsVerdict
+  (target: {
+    readonly system: string;
+    readonly boardSlug: string | null;
+    /** For a job written in the app: the terms version its employer accepted. */
+    readonly employerTermsVersion?: number | null;
+  }) => TermsVerdict
 > {
   let confirmations: Awaited<ReturnType<typeof listActiveTermsConfirmations>>;
   try {
@@ -71,6 +88,7 @@ export async function loadTermsReader(
   const today = at.toISOString().slice(0, 10);
   return (target) => {
     try {
+      if (target.system === 'autopilot') return inAppTermsMode(target.employerTermsVersion ?? null);
       const slug = target.boardSlug;
       return resolveSubmissionTerms({
         system: target.system,

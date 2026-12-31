@@ -29,6 +29,21 @@ describe('loadTermsReader (T-956 part 4c)', () => {
     expect(reads).toBe(1);
   });
 
+  it('a job written in the app follows the terms its employer accepted (T-969 condition 15)', async () => {
+    const reader = await loadTermsReader(
+      tx(() => Promise.resolve({ rows: [] })),
+      AT,
+    );
+    const job = { system: 'autopilot', boardSlug: null };
+    const at = (employerTermsVersion: number | null) => reader({ ...job, employerTermsVersion });
+    expect([at(1), at(0), at(null), reader(job)]).toEqual([
+      'auto_allowed',
+      'one_click',
+      'one_click',
+      'one_click',
+    ]);
+  });
+
   it('a read that fails makes every job one click', async () => {
     const reader = await loadTermsReader(
       tx(() => Promise.reject(new Error('database gone'))),

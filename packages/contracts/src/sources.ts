@@ -35,6 +35,9 @@ export type TermsFlags = z.infer<typeof TermsFlagsSchema>;
 export const ATS_KINDS = ['greenhouse', 'lever', 'ashby'] as const;
 export const AtsKindSchema = z.enum(ATS_KINDS);
 export type AtsKind = z.infer<typeof AtsKindSchema>;
+/** Where a send can go without a person: an outside system, or a job written in the app (T-969). */
+export const SendSystemSchema = z.enum([...ATS_KINDS, 'autopilot']);
+export type SendSystem = z.infer<typeof SendSystemSchema>;
 
 /** Sites we never fetch or automate (brief, ADR-0011). */
 export const AGGREGATOR_SITES = ['linkedin', 'indeed', 'glassdoor'] as const;

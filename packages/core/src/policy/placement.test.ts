@@ -101,6 +101,14 @@ describe('placeApplication (T-956)', () => {
     });
   });
 
+  it('a job written in the app is sent like one on an open system, and only with its switch open (T-969)', () => {
+    const native = { ats: { kind: 'autopilot', adapterReady: true } };
+    expect(placeApplication(with_(native)).outcome).toBe('send');
+    expect(placeApplication(with_({ ...native, systemOpen: false })).reasons).toMatchObject([
+      { code: 'system_not_open' },
+    ]);
+  });
+
   it('rule edges: the minimum fit and the confidence bar themselves pass', () => {
     expect(placeApplication(with_({ fit: { score: 70, minimum: 70 } })).outcome).toBe('send');
     const form = SENDABLE.form;

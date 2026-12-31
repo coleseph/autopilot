@@ -43,7 +43,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-959 send routes and the pilot rec
         audience: string;
         passive_checks: boolean;
       }>('SELECT ats, route, audience, passive_checks FROM send_routes ORDER BY ats, route');
-      expect(routes.rows).toHaveLength(6);
+      expect(routes.rows).toHaveLength(7);
       expect(routes.rows.every((r) => r.audience === 'nobody' && !r.passive_checks)).toBe(true);
       for (const t of TABLES.slice(1)) {
         const n = await w.pool().query<{ n: number }>(`SELECT count(*)::int AS n FROM ${t}`);
@@ -125,6 +125,31 @@ describe.skipIf(DATABASE_URL === undefined)('T-959 send routes and the pilot rec
       });
       await open('greenhouse', 'nobody');
       expect(await allows(cole)).toEqual({ allowed: false, passiveChecks: false });
+    });
+  });
+
+  describe('a job written in the app (T-969)', () => {
+    it('has one route of its own, and no system borrows the route of another', async () => {
+      for (const [ats, r] of [
+        ['autopilot', 'runner'],
+        ['autopilot', 'extension'],
+        ['greenhouse', 'in_app'],
+      ] as const) {
+        await expect(allows(cole, ats, r)).rejects.toThrow('unknown route');
+        expect(
+          await code(
+            w.pool().query('INSERT INTO send_routes (ats, route) VALUES ($1, $2)', [ats, r]),
+          ),
+        ).toBe('23514');
+      }
+    });
+
+    it('opens to the owner, never to everyone: no in-app run can be on record yet', async () => {
+      await setOwner(cole);
+      await open('autopilot', 'owner', false, 'in_app');
+      expect((await allows(cole, 'autopilot', 'in_app')).allowed).toBe(true);
+      expect((await allows(other, 'autopilot', 'in_app')).allowed).toBe(false);
+      expect(await code(open('autopilot', 'everyone', false, 'in_app'))).toBe('23514');
     });
   });
 

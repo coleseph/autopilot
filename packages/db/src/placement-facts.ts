@@ -90,6 +90,8 @@ export interface MatchJobFacts {
   readonly companyId: string | null;
   /** The profile's own exclusion list names the job's company. */
   readonly companyExcluded: boolean;
+  /** For a job written in the app: the terms version its employer accepted (T-969). */
+  readonly employerTermsVersion: number | null;
 }
 
 /** Per job, what the lane policy v2 reads at the match stage beyond the lane context. */
@@ -101,19 +103,28 @@ export async function loadMatchJobFacts(
 ): Promise<Map<string, MatchJobFacts>> {
   const out = new Map<string, MatchJobFacts>();
   if (jobIds.length === 0) return out;
+  const ids = `{${jobIds.join(',')}}`;
   const res = await tx.execute<{
     id: string;
     slug: string | null;
     company_id: string | null;
     excluded: boolean;
+    terms: number | null;
   }>(sql`
     SELECT j.id, lower(cb.slug) AS slug, j.company_id,
-           coalesce(j.company_id = ANY (pp.excluded_company_ids), false) AS excluded
+           coalesce(j.company_id = ANY (pp.excluded_company_ids), false) AS excluded,
+           t.terms_version AS terms
       FROM jobs j
       LEFT JOIN company_boards cb ON cb.id = j.board_id
+      LEFT JOIN app_in_app_job_terms(${ids}::uuid[]) t ON t.job_id = j.id
       LEFT JOIN profile_preferences pp ON pp.profile_id = ${profileId} AND pp.user_id = ${userId}
-     WHERE j.id = ANY (${`{${jobIds.join(',')}}`}::uuid[])`);
+     WHERE j.id = ANY (${ids}::uuid[])`);
   for (const r of res.rows)
-    out.set(r.id, { boardSlug: r.slug, companyId: r.company_id, companyExcluded: r.excluded });
+    out.set(r.id, {
+      boardSlug: r.slug,
+      companyId: r.company_id,
+      companyExcluded: r.excluded,
+      employerTermsVersion: r.terms,
+    });
   return out;
 }

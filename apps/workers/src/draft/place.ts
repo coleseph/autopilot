@@ -37,6 +37,7 @@ import {
   storePlacementReasons,
   SEND_ATS,
   sendRouteAllows,
+  unattendedRoute,
   type DataAccess,
   type SendAts,
   type SubmitFacts,
@@ -69,10 +70,10 @@ export type PlaceOutcome =
 
 const DEFAULT_ADAPTERS: ReadonlySet<string> = new Set(['greenhouse']);
 
-/** The T-959 switch for the runner route, read in the placing transaction. */
+/** The T-959 switch for the runner route, or for `in_app` for a job written in the app, read in the placing transaction. */
 export async function sendRouteOpen(tx: Tx, ats: string): Promise<boolean> {
   if (!(SEND_ATS as readonly string[]).includes(ats)) return false;
-  return (await sendRouteAllows(tx, ats as SendAts, 'runner')).allowed;
+  return (await sendRouteAllows(tx, ats as SendAts, unattendedRoute(ats as SendAts))).allowed;
 }
 
 function utcDayStart(now: Date): Date {
@@ -108,6 +109,12 @@ async function place(
     return placeApplication(null);
   const { settings } = lane.profile;
   const routeOpen = job.ats !== null && (await deps.routeOpen(tx, job.ats).catch(() => false));
+  const target = {
+    system: job.ats ?? '',
+    applyUrl: head.url,
+    boardSlug: more.boardSlug,
+    applicationId: req.applicationId,
+  };
   return placeApplication(
     draftStagePlacementInput({
       ats: { kind: job.ats, adapterReady: job.adapterReady },
@@ -121,11 +128,7 @@ async function place(
       knockoutUnknowns: facts.knockoutUnknowns,
       autonomy: settings.autonomy,
       routeOpen,
-      terms: await sendTermsFor(
-        tx,
-        { system: job.ats ?? '', applyUrl: head.url, boardSlug: more.boardSlug },
-        at,
-      ),
+      terms: await sendTermsFor(tx, target, at),
       interactiveCheckDaysAgo: job.daysSinceChallenge,
       cover,
       reservedBy: more.reservedBy,

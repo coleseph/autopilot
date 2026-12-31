@@ -83,7 +83,11 @@ export async function decideLanes(
         terms:
           job.ats === null
             ? 'one_click'
-            : termsFor({ system: job.ats, boardSlug: more?.boardSlug ?? null }),
+            : termsFor({
+                system: job.ats,
+                boardSlug: more?.boardSlug ?? null,
+                employerTermsVersion: more?.employerTermsVersion ?? null,
+              }),
         interactiveCheckDaysAgo: job.daysSinceChallenge,
         cover: matchStageCover(
           approval,

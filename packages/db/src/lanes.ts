@@ -11,6 +11,7 @@ import {
   type ProfileLaneContext,
 } from '@autopilot/core';
 import { sql } from 'drizzle-orm';
+import { JOB_ATS_CB_J } from './job-ats.js';
 import type { Tx } from './tx.js';
 
 const DAY_MS = 86_400_000;
@@ -85,7 +86,7 @@ export async function loadLaneContext(
       sql`, `,
     );
     const rows = await tx.execute<{ id: string; ats: string | null; last: string | null }>(sql`
-      SELECT j.id, cb.ats,
+      SELECT j.id, ${JOB_ATS_CB_J} AS ats,
              (SELECT max(t.started_at)::text
                 FROM attempt_traces t
                 JOIN applications a ON a.id = t.application_id
@@ -103,7 +104,8 @@ export async function loadLaneContext(
           : Math.max(0, Math.floor((opts.now.getTime() - new Date(r.last).getTime()) / DAY_MS));
       jobs.set(r.id, {
         ats: kind,
-        adapterReady: kind !== null && opts.readyAdapters.has(kind),
+        // An in-app job is delivered in the app and needs no adapter (T-969 D3).
+        adapterReady: kind === 'autopilot' || (kind !== null && opts.readyAdapters.has(kind)),
         daysSinceChallenge: days,
       });
     }

@@ -13,7 +13,7 @@ import {
   readRouteWindow,
   recordRouteHealth,
   SEND_ATS,
-  SEND_ROUTES,
+  routesOf,
   type DataAccess,
   type RouteHealthOutcome,
   type SendAts,
@@ -65,7 +65,7 @@ export async function runRouteHealth(deps: RouteHealthDeps): Promise<RouteHealth
   const asOf = (deps.now ?? (() => new Date()))();
   const summary: Record<string, RouteHealthOutcome | 'failed'> = {};
   for (const ats of SEND_ATS)
-    for (const route of SEND_ROUTES) {
+    for (const route of routesOf(ats)) {
       const key = `${ats}:${route}`;
       try {
         const outcome = await oneRoute(deps, ats, route, asOf);

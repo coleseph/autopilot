@@ -34,6 +34,7 @@ import {
   type PostingFacts,
 } from './queue-shelf.js';
 import { boardVisibleTo } from './board-visibility.js';
+import { JOB_ATS_CB_J } from './job-ats.js';
 import { notAutoFlagged } from './posting-auto-flag.js';
 import type { Tx } from './tx.js';
 
@@ -272,7 +273,7 @@ export async function loadQueueMatch(
     } & FormDbRow
   >(sql`
     SELECT m.profile_id, m.job_id, m.status, m.score, m.lane, j.company_id, c.name AS company,
-           j.board_id, cb.ats, j.closed_at IS NOT NULL AS closed, p.archived_at IS NOT NULL AS archived,
+           j.board_id, ${JOB_ATS_CB_J} AS ats, j.closed_at IS NOT NULL AS closed, p.archived_at IS NOT NULL AS archived,
            ${FORM_COLUMNS}
     FROM matches m
     JOIN jobs j ON j.id = m.job_id

@@ -7,13 +7,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import {
-  SEND_ATS,
-  SEND_AUDIENCES,
-  SEND_ROUTES,
-  type SendAts,
-  type SendRoute,
-} from './send-routes.js';
+import { SEND_ATS, SEND_AUDIENCES, routesOf, type SendAts, type SendRoute } from './send-routes.js';
 import type { Tx } from './tx.js';
 
 export const ROUTE_HEALTH_INCIDENTS = [
@@ -65,7 +59,7 @@ export interface FitSpread {
 }
 
 function checkRoute(ats: SendAts, route: SendRoute): void {
-  if (!SEND_ATS.includes(ats) || !SEND_ROUTES.includes(route)) throw new Error('unknown route');
+  if (!SEND_ATS.includes(ats) || !routesOf(ats).includes(route)) throw new Error('unknown route');
 }
 
 /** One window for one route, as of `asOf` (about now). Throws on anything unexpected. */

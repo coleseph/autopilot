@@ -7,7 +7,7 @@
  * naming the company, role or any answer. T-005 S1.
  */
 import {
-  type AtsKind,
+  type SendSystem,
   DEVICE_BROWSER_NAMES,
   DEVICE_OS_NAMES,
   type ApplicationState,
@@ -224,22 +224,24 @@ export function newPhoneContent(): NotificationContent {
   };
 }
 
-const ATS_NAMES: Readonly<Record<AtsKind, string>> = {
-  greenhouse: 'Greenhouse',
-  lever: 'Lever',
-  ashby: 'Ashby',
+/** Where the sends went, as the sentence of the notice says it. */
+const SEND_TARGET: Readonly<Record<SendSystem, string>> = {
+  greenhouse: 'to job sites run on Greenhouse',
+  lever: 'to job sites run on Lever',
+  ashby: 'to job sites run on Ashby',
+  autopilot: 'to companies that hire on Autopilot',
 };
 
 /**
  * T-959 D9: automatic sending on one hiring system was paused, so the user's queued sends there went
  * back to one click. A count and the system's name only: no job, company or answer.
  */
-export function sendRoutePausedContent(ats: AtsKind, count: number): NotificationContent {
+export function sendRoutePausedContent(ats: SendSystem, count: number): NotificationContent {
   const what = count === 1 ? '1 application' : `${String(count)} applications`;
   return {
     kind: 'send_route_paused',
     title: 'Automatic sending is paused',
-    body: `Automatic sending to job sites run on ${ATS_NAMES[ats]} is paused while we check its results. ${what} that were queued to send now need one click from you.`,
+    body: `Automatic sending ${SEND_TARGET[ats]} is paused while we check its results. ${what} that were queued to send now need one click from you.`,
     link: '/applications',
   };
 }

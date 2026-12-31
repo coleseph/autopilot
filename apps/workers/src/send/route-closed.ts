@@ -11,7 +11,13 @@
  * `auto_ready` any more and is left alone.
  */
 import { InvalidTransitionError } from '@autopilot/core';
-import { applyTransition, enqueueOutbox, sendRouteAllows, type DataAccess } from '@autopilot/db';
+import {
+  applyTransition,
+  enqueueOutbox,
+  sendRouteAllows,
+  unattendedRoute,
+  type DataAccess,
+} from '@autopilot/db';
 import { currentOrigin } from '@autopilot/observability';
 import { sql } from 'drizzle-orm';
 import type { OutboxHandler } from '../workflows/dispatcher.js';
@@ -24,7 +30,7 @@ export function sendRouteClosedHandler(data: DataAccess): OutboxHandler<'send_ro
     await data.withSystemTx(
       { scope: 'workflow_step', userId, reason: 'send route closed', trace: currentOrigin() },
       async (tx) => {
-        if ((await sendRouteAllows(tx, ats, 'runner')).allowed) return;
+        if ((await sendRouteAllows(tx, ats, unattendedRoute(ats))).allowed) return;
         const queued = await tx.execute<{ id: string }>(sql`
           SELECT id FROM applications
            WHERE user_id = ${userId} AND ats = ${ats} AND state = 'auto_ready' ORDER BY id`);
