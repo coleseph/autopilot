@@ -116,6 +116,16 @@ function logDetail(ctx: WorkerCtx, e: DetailEvent): void {
     });
 }
 
+function logCompanyPages(ctx: WorkerCtx, e: LaneEvent): void {
+  if (e.kind === 'company_pages') {
+    if (e.failed) ctx.log.warn('company pages check failed');
+    else ctx.log.info('company pages checked', { count: e.checked });
+  } else if (e.kind === 'board_confirmation') {
+    if (e.failed) ctx.log.warn('board confirmation pass failed');
+    else ctx.log.info('board confirmation changed boards', { count: e.changed });
+  }
+}
+
 /** The lane's counters as log lines (`crawl.lane.*`); the alarms and scaling in part 4 read them. */
 function laneLogger(ctx: WorkerCtx): (event: LaneEvent) => void {
   return (e) => {
@@ -145,12 +155,8 @@ function laneLogger(ctx: WorkerCtx): (event: LaneEvent) => void {
         });
         return;
       case 'company_pages':
-        if (e.failed) ctx.log.warn('company pages check failed');
-        else ctx.log.info('company pages checked', { count: e.checked });
-        return;
       case 'board_confirmation':
-        if (e.failed) ctx.log.warn('board confirmation pass failed');
-        else ctx.log.info('board confirmation changed boards', { count: e.changed });
+        logCompanyPages(ctx, e);
         return;
       case 'backlog':
         ctx.log.info('crawl lane backlog', {
