@@ -794,6 +794,7 @@ GRANT EXECUTE ON FUNCTION app_job_delivery_state(uuid) TO autopilot_app, autopil
 GRANT EXECUTE ON FUNCTION app_employer_claim_sweep(text) TO autopilot_worker;
 
 --> statement-breakpoint
+GRANT SELECT, DELETE ON "employer_link_requests" TO autopilot_worker;--> statement-breakpoint
 CREATE POLICY "employer_link_requests_retention_select" ON "employer_link_requests" FOR SELECT TO autopilot_worker USING (app_current_system_scope() = 'retention_purge' AND ("employer_link_requests"."terminal_at" < now() - interval '90 days'));--> statement-breakpoint
 CREATE POLICY "employer_link_requests_retention_delete" ON "employer_link_requests" FOR DELETE TO autopilot_worker USING (app_current_system_scope() = 'retention_purge' AND ("employer_link_requests"."terminal_at" < now() - interval '90 days'));
 --> statement-breakpoint
