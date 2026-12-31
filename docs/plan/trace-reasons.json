@@ -127,6 +127,11 @@
     "reason": "T-759 lands in parts; part 1 is the runner network's range, cap and zones (AC 5 and AC 6), which must be on main before the first production deploy. A later part builds the browser journey from sign-up to the first send without the extension, names this criterion in a test title and removes this entry",
     "until": "2027-01-07"
   },
+  "T-973 AC 2": {
+    "kind": "later-part",
+    "reason": "T-973 lands one pull request a system (part 1 is the note lint and the Workday note, which allows no reader); the first part whose note allows a reader (Personio is read next) runs the shared connector contract tests on recorded responses, names it in a test title and replaces this entry",
+    "until": "2027-01-07"
+  },
   "T-969 AC 1": {
     "kind": "later-part",
     "reason": "T-969 lands in parts (part 1 is the core: the shared copy, the in-app gate, the new coverage refusals and the send route); part 3 (the delivery worker's kill-and-rerun integration test, on the part 2 unique copy and receipt) names it in a test title and replaces this entry",

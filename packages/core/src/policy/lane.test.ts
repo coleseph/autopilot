@@ -409,3 +409,19 @@ describe('exact reasons and messages (T-816 mutants)', () => {
       for (const [bi, b] of lanes.entries()) expect(laneAtLeast(a, b)).toBe(ai >= bi);
   });
 });
+
+describe('Workday stays with the person (T-973)', () => {
+  it('T-973 AC 3: a Workday job is Manual whatever else is true, adapter or not', async () => {
+    await fc.assert(
+      fc.property(arbRandom, fc.boolean(), (input, adapterReady) => {
+        const out = classifyLane({ ...input, ats: { kind: 'workday', adapterReady } });
+        expect(out.lane).toBe('manual');
+        expect(out.reasons.map((r) => r.code)).toContain('ats_manual_only');
+      }),
+    );
+    // Even from the input where every other rule passes.
+    expect(classifyLane({ ...AUTO, ats: { kind: 'workday', adapterReady: true } }).lane).toBe(
+      'manual',
+    );
+  });
+});

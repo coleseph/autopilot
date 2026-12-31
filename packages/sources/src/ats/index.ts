@@ -12,6 +12,7 @@ export * from './form-schema.js';
 export * from './greenhouse.js';
 export { htmlToText } from './html.js';
 export * from './lever.js';
+export * from './reading-notes.js';
 export * from './recruitee.js';
 export * from './smartrecruiters.js';
 export * from './workable.js';
