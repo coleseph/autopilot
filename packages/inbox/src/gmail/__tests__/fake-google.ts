@@ -18,6 +18,8 @@ export interface MailInput {
   subject: string;
   text: string;
   auth?: 'pass' | 'none';
+  /** An inline `text/calendar` part (T-847). */
+  calendar?: string;
 }
 
 interface Mailbox {
@@ -103,7 +105,17 @@ export class FakeGoogle {
       payload: {
         mimeType: 'multipart/alternative',
         headers,
-        parts: [{ mimeType: 'text/plain', body: { data: b64(mail.text), size: mail.text.length } }],
+        parts: [
+          { mimeType: 'text/plain', body: { data: b64(mail.text), size: mail.text.length } },
+          ...(mail.calendar === undefined
+            ? []
+            : [
+                {
+                  mimeType: 'text/calendar',
+                  body: { data: b64(mail.calendar), size: mail.calendar.length },
+                },
+              ]),
+        ],
       },
     });
     box.log.push({ historyId: box.history, messageId: id });

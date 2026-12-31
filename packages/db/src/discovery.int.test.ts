@@ -385,6 +385,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-301 discovery persistence', () =>
       const touched = await sys((tx) =>
         markPostingsSeen(tx, {
           sourceId,
+          boardId,
           seen: [
             { externalId: 'x1', listingHash: 'a1' },
             { externalId: 'x2', listingHash: 'a2' },
@@ -414,7 +415,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-301 discovery persistence', () =>
         version: number;
       }>('SELECT external_id, content_hash, version FROM jobs ORDER BY external_id');
       expect(content.rows).toEqual(before.rows);
-      expect(await sys((tx) => markPostingsSeen(tx, { sourceId, seen: [] }))).toBe(0);
+      expect(await sys((tx) => markPostingsSeen(tx, { sourceId, boardId, seen: [] }))).toBe(0);
       // x3 is still counting an absence, so the board's next claim asks for a full listing.
       await tdb.pool.query('UPDATE company_boards SET last_checked_at = NULL, due_at = NULL');
       const [claimed] = await sys((tx) => claimDueBoards(tx, 10));

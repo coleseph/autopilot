@@ -56,6 +56,10 @@ export const ConfigSchema = z.object({
   /** Comma list of FIDO MDS3 servers whose signed BLOB is the source of key metadata. */
   FIDO_MDS_SERVERS: z.string().default('https://mds3.fidoalliance.org/'),
   DATABASE_URL: z.string().min(1),
+  /** T-991: the one staff account that may make sign-up codes. Empty: nobody can. */
+  INVITE_STAFF_EMAIL: z.string().trim().toLowerCase().default(''),
+  /** T-991: the key sign-up codes are hashed with, the same secret the API has. */
+  INVITE_CODE_KEY: z.string().min(32).optional(),
 });
 export type Config = z.infer<typeof ConfigSchema>;
 

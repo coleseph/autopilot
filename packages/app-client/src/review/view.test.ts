@@ -8,6 +8,7 @@ import {
   formatPeriod,
   loadReview,
   mentions,
+  placementReasonLines,
   type ReviewData,
 } from './index.js';
 
@@ -124,6 +125,29 @@ describe('buildReviewView (T-905 AC 3)', () => {
     expect(pending.approveBlocker).toContain('cover letter');
     expect(pending.coverLetter?.sources.map((s) => s.id)).toEqual(['fact-1']);
     expect(buildReviewView(withCover(data, false)).canApprove).toBe(true);
+  });
+});
+
+describe('why the application is with the person (T-956 D1)', () => {
+  it('says each stored reason once in plain words, and never shows a raw code', async () => {
+    const data = await load();
+    expect(buildReviewView(data).placementReasons).toEqual([]);
+    const view = buildReviewView({
+      ...data,
+      placementReasons: [
+        'terms_bar_automation',
+        'system_not_open',
+        'system_not_open',
+        'not_a_code',
+      ],
+    });
+    expect(view.placementReasons).toEqual([
+      'This site’s terms do not allow automated applications.',
+      'Automatic sending is not open for this site yet.',
+    ]);
+    expect(placementReasonLines(['terms_need_person'])).toEqual([
+      'This site’s terms need you to send it yourself.',
+    ]);
   });
 });
 

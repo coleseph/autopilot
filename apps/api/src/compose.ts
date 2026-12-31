@@ -223,7 +223,7 @@ function buildAuth(ctx: Ctx, keyring: UserKeyring, kv: KvStore, tokens: KmsSigne
       csrfKey: cfg.AUTH_CSRF_KEY,
       contextKey: cfg.AUTH_CONTEXT_KEY,
       refreshPepper: cfg.AUTH_REFRESH_PEPPER,
-      ...authSecretKeys(subkeys),
+      ...authSecretKeys(subkeys, cfg.INVITE_CODE_KEY),
     },
     signer: tokens.signer,
     verifierKeys: tokens.keys,

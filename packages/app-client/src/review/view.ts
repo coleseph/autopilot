@@ -16,6 +16,7 @@ import {
   type TailoredResume,
   type TailoredSection,
 } from '@autopilot/core';
+import { REASON_TEXT } from '../jobs/view.js';
 
 export type AnswerSource = 'bank' | 'pack' | 'derived' | 'composed' | 'needs_you';
 
@@ -56,6 +57,8 @@ export interface ReviewData {
   /** Application state and draft version from the API (T-708); absent in fixtures that predate them. */
   readonly state?: string;
   readonly draftVersion?: number;
+  /** The lane policy's reason codes for where the application was placed (T-956); absent in fixtures. */
+  readonly placementReasons?: readonly string[];
 }
 
 export const MAX_BULLET_CHARS = 400;
@@ -149,6 +152,8 @@ export interface ReviewView {
   readonly canApprove: boolean;
   /** Why approval is off, in plain words; null when it is on. */
   readonly approveBlocker: string | null;
+  /** Why this application is with the person and was not sent for them, one sentence a reason (T-956). */
+  readonly placementReasons: readonly string[];
 }
 
 export const SOURCE_LABEL: Readonly<Record<AnswerSource, string>> = {
@@ -229,6 +234,18 @@ function approveBlockerFor(blocking: number, needsYou: number, data: ReviewData)
   return null;
 }
 
+/** The heading both review screens put over the placement reasons. */
+export const PLACEMENT_REASONS_HEADING = 'Why this is with you';
+
+/**
+ * The stored reason codes as sentences, each once and in the stored order. A code this client has
+ * no words for is left out, never shown raw.
+ */
+export function placementReasonLines(codes: readonly string[]): string[] {
+  const lines = codes.flatMap((c) => (Object.hasOwn(REASON_TEXT, c) ? [REASON_TEXT[c] ?? ''] : []));
+  return [...new Set(lines)].filter((l) => l !== '');
+}
+
 export function buildReviewView(data: ReviewData): ReviewView {
   const report = validateTailoredResume(data.resume, data.context);
   const facts = new Map(data.context.facts.map((f) => [f.id, f.text]));
@@ -279,6 +296,7 @@ export function buildReviewView(data: ReviewData): ReviewView {
     draftVersion: data.draftVersion ?? 0,
     canApprove: approveBlocker === null,
     approveBlocker,
+    placementReasons: placementReasonLines(data.placementReasons ?? []),
   };
 }
 

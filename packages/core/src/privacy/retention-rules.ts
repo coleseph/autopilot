@@ -347,6 +347,11 @@ export const RETENTION_RULES: readonly TableRetention[] = [
     rule: { kind: 'account_lifetime' },
   },
   {
+    table: 'interview_invitations',
+    register: '18 months',
+    rule: { kind: 'age', column: 'created_at', duration: { amount: 18, unit: 'months' } },
+  },
+  {
     table: 'prep_packs',
     register: 'until the user deletes it or the account (crypto-shred, D-16)',
     rule: { kind: 'account_lifetime' },
