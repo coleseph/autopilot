@@ -283,38 +283,10 @@
     },
     {
       "file": "packages/core/src/provenance/claims.ts",
-      "mutator": "MethodExpression",
-      "original": "normalizeLoose(s)\n    .split(/[^\\p{L}\\p{N}-]+/u)\n    .filter((w) => w !== '')",
-      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
-      "replacement": "normalizeLoose(s).split(/[^\\p{L}\\p{N}-]+/u)"
-    },
-    {
-      "file": "packages/core/src/provenance/claims.ts",
-      "mutator": "Regex",
-      "original": "/[^\\p{L}\\p{N}-]+/u",
-      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
-      "replacement": "/[^\\p{L}\\p{N}-]/u"
-    },
-    {
-      "file": "packages/core/src/provenance/claims.ts",
       "mutator": "ConditionalExpression",
       "original": "w !== ''",
       "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
       "replacement": "true"
-    },
-    {
-      "file": "packages/core/src/provenance/claims.ts",
-      "mutator": "EqualityOperator",
-      "original": "i + 1 < words.length",
-      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
-      "replacement": "i + 1 <= words.length"
-    },
-    {
-      "file": "packages/core/src/provenance/claims.ts",
-      "mutator": "ArithmeticOperator",
-      "original": "i + 1",
-      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
-      "replacement": "i - 1"
     },
     {
       "file": "packages/core/src/provenance/claims.ts",
@@ -592,6 +564,13 @@
       "replacement": "r.endDate && ''"
     },
     {
+      "file": "packages/core/src/provenance/select.ts",
+      "mutator": "OptionalChaining",
+      "original": "scored[0]?.s",
+      "reason": "Equivalent: selectFacts ranks only entries with at least one fact, so `scored[0]` is always defined; the `?.` satisfies the index type.",
+      "replacement": "scored[0].s"
+    },
+    {
       "file": "packages/core/src/provenance/terms.ts",
       "mutator": "MethodExpression",
       "original": "s.normalize('NFKC').replace(/\\s+/gu, ' ').trim()",
@@ -730,6 +709,48 @@
       "original": "/^(?:\\p{Lu}[\\p{L}\\p{N}]*|[\\p{L}\\p{N}]+(?:[+#]|[./][\\p{L}\\p{N}]+)+)$/u",
       "reason": "Equivalent regex variant: tokens are already split on whitespace and punctuation, so dropping the end anchor or the digit class in the dotted tail accepts no token the original rejects in practice; kept as a reviewed limit.",
       "replacement": "/^(?:\\p{Lu}[\\p{L}\\p{N}]*|[\\p{L}\\p{N}]+(?:[+#]|[./][\\p{L}\\P{N}]+)+)$/u"
+    },
+    {
+      "file": "packages/core/src/provenance/text.ts",
+      "mutator": "StringLiteral",
+      "original": "''",
+      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
+      "replacement": "\"Stryker was here!\""
+    },
+    {
+      "file": "packages/core/src/provenance/text.ts",
+      "mutator": "MethodExpression",
+      "original": "normalizeLoose(s)\n    .split(/[^\\p{L}\\p{N}-]+/u)\n    .filter((w) => w !== '')",
+      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
+      "replacement": "normalizeLoose(s).split(/[^\\p{L}\\p{N}-]+/u)"
+    },
+    {
+      "file": "packages/core/src/provenance/text.ts",
+      "mutator": "Regex",
+      "original": "/[^\\p{L}\\p{N}-]+/u",
+      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
+      "replacement": "/[^\\p{L}\\p{N}-]/u"
+    },
+    {
+      "file": "packages/core/src/provenance/text.ts",
+      "mutator": "ConditionalExpression",
+      "original": "w !== ''",
+      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
+      "replacement": "true"
+    },
+    {
+      "file": "packages/core/src/provenance/text.ts",
+      "mutator": "EqualityOperator",
+      "original": "i + 1 < words.length",
+      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
+      "replacement": "i + 1 <= words.length"
+    },
+    {
+      "file": "packages/core/src/provenance/text.ts",
+      "mutator": "ArithmeticOperator",
+      "original": "i + 1",
+      "reason": "Equivalent tokenisation: empty tokens and the extra bigram at the end only add strings no claim group lists, so claimGroupsIn returns the same groups (pinned word by word in claims.oracle.test.ts).",
+      "replacement": "i - 1"
     },
     {
       "file": "packages/core/src/provenance/text.ts",

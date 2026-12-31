@@ -3,7 +3,7 @@
  * of single-column blocks. Both renderers draw only these blocks, so the PDF and the DOCX say the
  * same thing and neither can add content (no tables, images, columns or text boxes exist here).
  */
-import type { TailoredResume } from '@autopilot/core';
+import type { EvidenceKind, TailoredResume } from '@autopilot/core';
 
 export interface ResumeHeader {
   readonly name: string;
@@ -54,6 +54,14 @@ export function plain(s: string): string {
   );
 }
 
+/** A project, a course or volunteering is never printed under "Experience" (T-844). */
+const SECTION_HEADING: Readonly<Record<EvidenceKind, string>> = {
+  role: 'Experience',
+  project: 'Projects',
+  education: 'Education',
+  volunteer: 'Volunteering and activities',
+};
+
 export function layoutResume(header: ResumeHeader, doc: TailoredResume): Block[] {
   const out: Block[] = [{ kind: 'name', text: plain(header.name) }];
   const contact = header.contact.map(plain).filter((c) => c !== '');
@@ -62,8 +70,16 @@ export function layoutResume(header: ResumeHeader, doc: TailoredResume): Block[]
     out.push({ kind: 'heading', text: 'Summary' }, { kind: 'text', text: plain(doc.summary.text) });
   }
   const sections = doc.sections.filter((s) => s.bullets.length > 0);
-  if (sections.length > 0) out.push({ kind: 'heading', text: 'Experience' });
-  for (const s of sections) {
+  const kindOf = (s: (typeof sections)[number]): EvidenceKind => s.header.kind ?? 'role';
+  // One heading per kind, in the order the document brings them: jobs first, then the best match.
+  const kinds = [...new Set(sections.map(kindOf))];
+  const ordered = kinds.flatMap((k) => sections.filter((s) => kindOf(s) === k));
+  let heading: EvidenceKind | null = null;
+  for (const s of ordered) {
+    if (kindOf(s) !== heading) {
+      heading = kindOf(s);
+      out.push({ kind: 'heading', text: SECTION_HEADING[heading] });
+    }
     const title = [s.header.title, s.header.employer]
       .filter((x): x is string => x !== null && x !== '')
       .map(plain)

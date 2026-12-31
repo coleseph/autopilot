@@ -18,6 +18,9 @@ const applicationOwner: AuthPolicy = {
 const Ref = z.string().min(1).max(64);
 const Claim = z.object({ text: z.string().max(2000), factIds: z.array(Ref).max(50) });
 
+/** What a section or fact really is (T-844); absent means a job. */
+const EvidenceKind = z.enum(['role', 'project', 'education', 'volunteer']).optional();
+
 const Section = z.object({
   roleId: Ref,
   header: z.object({
@@ -26,6 +29,7 @@ const Section = z.object({
     startDate: z.string().max(10).nullable(),
     endDate: z.string().max(10).nullable(),
     isCurrent: z.boolean(),
+    kind: EvidenceKind,
   }),
   bullets: z.array(Claim).max(30),
 });
@@ -71,6 +75,7 @@ export const ApplicationReview = z.object({
         text: z.string(),
         metricValue: z.number().nullable(),
         tools: z.array(z.string()),
+        kind: EvidenceKind,
       }),
     ),
     roles: z.array(
@@ -81,6 +86,7 @@ export const ApplicationReview = z.object({
         startDate: z.string().nullable(),
         endDate: z.string().nullable(),
         isCurrent: z.boolean(),
+        kind: EvidenceKind,
       }),
     ),
     userSkills: z.array(z.string()),

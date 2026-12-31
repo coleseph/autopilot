@@ -25,6 +25,9 @@ Rules:
   title and employer.
 - Never invent or change a number, date, tool, employer, title, team size, outcome or name. Never
   estimate a number. Do not claim leading, managing, owning or founding unless a cited fact says so.
+- An item whose `role` has a `kind` (`project`, `education` or `volunteer`) is not a job. Call it a
+  project, a course or volunteering, never work the user was employed for, and give the user no job
+  title in it.
 - If no fact states an outcome, leave `result` empty. Do not write a generic result.
 - Every sentence must cite at least one fact. A sentence you cannot support, leave out.
 - Never use a phrase from `voice.bannedPhrases`. Follow `voice.styleHints` where they do not

@@ -14,6 +14,7 @@ import type {
   TailoredResume,
   TailoredSection,
 } from './types.js';
+import type { EvidenceKind } from './types.js';
 import { checkClaim } from './claims.js';
 import { dropFailingBullets, isSkillSupported, validateTailoredResume } from './validate.js';
 
@@ -44,6 +45,8 @@ const headerOf = (r: SourceRole): TailoredSection['header'] => ({
   startDate: r.startDate,
   endDate: r.endDate,
   isCurrent: r.isCurrent,
+  // Left out for a job, so documents of people with only jobs are what they were before T-844.
+  ...kindLabel(r),
 });
 
 /** The role's selected facts in their own words, keeping only those that pass on their own. */
@@ -131,9 +134,25 @@ export interface TailorPosting {
   readonly terms: readonly string[];
 }
 
+/**
+ * The label a model input carries for evidence that is not a job, and nothing for a job: the input
+ * for a person with only jobs stays exactly what it was before T-844.
+ */
+export function kindLabel(x: { readonly kind?: EvidenceKind | undefined }): {
+  kind?: Exclude<EvidenceKind, 'role'>;
+} {
+  return x.kind === undefined || x.kind === 'role' ? {} : { kind: x.kind };
+}
+
 /** Plain input object for the tailorResume route; the gateway validates it against its schema. */
 export interface TailorRouteInput {
-  readonly roles: { id: string; title: string; employer: string | null }[];
+  /** `kind` is given only when the entry is not a job. */
+  readonly roles: {
+    id: string;
+    title: string;
+    employer: string | null;
+    kind?: Exclude<EvidenceKind, 'role'>;
+  }[];
   readonly facts: { id: string; roleId: string; text: string; tools: string[] }[];
   readonly skills: string[];
   readonly posting: { title: string; company: string | null; terms: string[] };
@@ -168,7 +187,12 @@ export function toTailorRouteInput(
   return {
     roles: selection
       .filter((s) => withFacts.has(s.role.id))
-      .map((s) => ({ id: s.role.id, title: s.role.title, employer: s.role.employer })),
+      .map((s) => ({
+        id: s.role.id,
+        title: s.role.title,
+        employer: s.role.employer,
+        ...kindLabel(s.role),
+      })),
     facts,
     skills: [...new Set(userSkills)].slice(0, MAX_ROUTE_SKILLS),
     posting: { title: posting.title, company: posting.company, terms: [...posting.terms] },

@@ -24,6 +24,8 @@ import {
   selectQuestions,
   storyText,
   type CheckedStory,
+  isJob,
+  kindLabel,
   type CitableFact,
   type PrepGap,
   type ProvenanceIssue,
@@ -152,9 +154,11 @@ async function load(deps: PrepPackDeps, req: PrepPackBuild): Promise<Loaded | nu
 
 /** Whole years from the earliest role start to the latest end (or now); null without dates. */
 export function yearsFromRoles(roles: readonly SourceRole[], now: Date): number | null {
-  const starts = roles.flatMap((r) => (r.startDate === null ? [] : [Date.parse(r.startDate)]));
+  // Years of work: a course or a project adds none (T-844).
+  const jobs = roles.filter(isJob);
+  const starts = jobs.flatMap((r) => (r.startDate === null ? [] : [Date.parse(r.startDate)]));
   if (starts.length === 0) return null;
-  const ends = roles.map((r) =>
+  const ends = jobs.map((r) =>
     r.isCurrent || r.endDate === null ? now.getTime() : Date.parse(r.endDate),
   );
   const years = (Math.max(...ends) - Math.min(...starts)) / (365.25 * 86_400_000);
@@ -166,7 +170,11 @@ function storyItems(roles: readonly SourceRole[], facts: readonly CitableFact[])
   return roles
     .map((r) => ({
       itemId: r.id,
-      role: { title: r.title.slice(0, 200), employer: r.employer?.slice(0, 200) ?? null },
+      role: {
+        title: r.title.slice(0, 200),
+        employer: r.employer?.slice(0, 200) ?? null,
+        ...kindLabel(r),
+      },
       facts: facts
         .filter((f) => f.itemId === r.id)
         .slice(0, STAR_LIMITS.factsPerItem)
@@ -192,7 +200,7 @@ async function draftStories(
   const sentFacts = new Set(items.flatMap((i) => i.facts.map((f) => f.id)));
   const ctx = {
     facts: l.facts.filter((f) => sentFacts.has(f.id)),
-    roles: l.roles.map((r) => ({ itemId: r.id, title: r.title, employer: r.employer })),
+    roles: l.roles.map((r) => ({ ...r, itemId: r.id })),
     postingTerms,
     bannedPhrases: l.voice.bannedPhrases,
   };

@@ -18,7 +18,7 @@ import { InvalidReferenceError, STAGED_TEXT_TTL_HOURS } from './experience.js';
 import type { Tx } from './tx.js';
 
 export type Origin = 'resume' | 'user';
-export type ItemKind = 'role' | 'education' | 'volunteer';
+export type ItemKind = 'role' | 'education' | 'volunteer' | 'project';
 export type Precision = 'year' | 'month';
 
 export interface BankViewItem {
