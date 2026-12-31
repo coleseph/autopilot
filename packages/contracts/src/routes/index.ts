@@ -62,6 +62,7 @@ import {
   experienceItemUpdate,
   experienceResumeFile,
   experienceResumeGet,
+  experienceScreen,
 } from './experience';
 import { filesComplete, filesCreateUpload, filesDownload, filesGet } from './files';
 import { healthLive, healthReady } from './health';
@@ -208,6 +209,7 @@ export const routes = {
   'experience.itemDelete': experienceItemDelete,
   'experience.resumeGet': experienceResumeGet,
   'experience.resumeFile': experienceResumeFile,
+  'experience.screen': experienceScreen,
   'files.createUpload': filesCreateUpload,
   'files.complete': filesComplete,
   'files.get': filesGet,

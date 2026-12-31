@@ -165,6 +165,7 @@ export const fixtures: Record<string, RouteFixture> = {
   'experience.factDelete': { params: { factId: R1 } },
   'experience.factCreate': { body: { itemId: null, text: 'Shipped it' } },
   'experience.itemCreate': { body: { title: 'Engineer' } },
+  'experience.screen': { body: { text: 'Ran the chess club.' } },
   'experience.itemUpdate': { params: { itemId: R1 }, body: { title: 'Senior engineer' } },
   'experience.itemDelete': { params: { itemId: R1 } },
   'voice.get': {},
