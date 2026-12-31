@@ -211,10 +211,19 @@ export async function linkInterviewItem(
   );
   if (owned.rows.length === 0) return 'not_found';
   if (current[0].status !== 'to_schedule' && current[0].status !== 'scheduled') return 'closed';
-  await tx
+  // The status is checked again in the UPDATE itself, so a dismiss at the same moment wins.
+  const moved = await tx
     .update(interviewItems)
     .set({ applicationId })
-    .where(and(eq(interviewItems.userId, userId), eq(interviewItems.id, id)));
+    .where(
+      and(
+        eq(interviewItems.userId, userId),
+        eq(interviewItems.id, id),
+        sql`${interviewItems.status} in ('to_schedule','scheduled')`,
+      ),
+    )
+    .returning({ id: interviewItems.id });
+  if (moved.length === 0) return 'closed';
   await enqueuePrepPack(
     tx,
     { userId, applicationId, interviewItemId: id, stage: 'unknown', trace },
