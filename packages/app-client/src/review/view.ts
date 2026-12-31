@@ -59,6 +59,8 @@ export interface ReviewData {
   readonly draftVersion?: number;
   /** The lane policy's reason codes for where the application was placed (T-956); absent in fixtures. */
   readonly placementReasons?: readonly string[];
+  /** T-998 AC 9: the job is at the employer the person excluded; approving by hand needs a confirmation. */
+  readonly atExcludedEmployer?: boolean;
 }
 
 export const MAX_BULLET_CHARS = 400;
@@ -154,6 +156,8 @@ export interface ReviewView {
   readonly approveBlocker: string | null;
   /** Why this application is with the person and was not sent for them, one sentence a reason (T-956). */
   readonly placementReasons: readonly string[];
+  /** T-998 AC 9: the warning that names the employer, or null; approving needs the confirmation then. */
+  readonly employerWarning: string | null;
 }
 
 export const SOURCE_LABEL: Readonly<Record<AnswerSource, string>> = {
@@ -232,6 +236,17 @@ function approveBlockerFor(blocking: number, needsYou: number): string | null {
   return null;
 }
 
+/**
+ * T-998 AC 9: the warning for a job at the employer the person excluded. It names the company from
+ * the job (public), not the name the person typed. Approving by hand is allowed after the confirmation.
+ */
+export function employerWarningText(company: string): string {
+  const name = company.trim() === '' ? 'this company' : company.trim();
+  return `This job is at ${name}, which may be your current employer. You chose not to apply there automatically. You can still approve it yourself, but only after you confirm below.`;
+}
+
+export const EMPLOYER_CONFIRM_LABEL = 'I know. Approve it anyway.';
+
 /** The heading both review screens put over the placement reasons. */
 export const PLACEMENT_REASONS_HEADING = 'Why this is with you';
 
@@ -295,6 +310,8 @@ export function buildReviewView(data: ReviewData): ReviewView {
     canApprove: approveBlocker === null,
     approveBlocker,
     placementReasons: placementReasonLines(data.placementReasons ?? []),
+    employerWarning:
+      data.atExcludedEmployer === true ? employerWarningText(data.posting.company) : null,
   };
 }
 

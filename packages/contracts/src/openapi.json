@@ -1131,6 +1131,7 @@
                       "type": "array",
                       "items": { "type": "string", "maxLength": 64 }
                     },
+                    "atExcludedEmployer": { "default": false, "type": "boolean" },
                     "posting": {
                       "type": "object",
                       "properties": {
@@ -1361,6 +1362,7 @@
                     "state",
                     "draftVersion",
                     "placementReasons",
+                    "atExcludedEmployer",
                     "posting",
                     "resume",
                     "coverLetter",
@@ -1673,7 +1675,8 @@
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
                   },
-                  "approveCoverTemplate": { "type": "boolean" }
+                  "approveCoverTemplate": { "type": "boolean" },
+                  "confirmEmployer": { "type": "boolean" }
                 },
                 "required": ["clientKey", "draftVersion"],
                 "additionalProperties": false
@@ -8062,6 +8065,7 @@
                                 "(tabs)/more/settings/sending",
                                 "(tabs)/more/settings/notifications",
                                 "(tabs)/more/settings/privacy",
+                                "(tabs)/more/settings/employer",
                                 "review/[applicationId]"
                               ]
                             },
@@ -8146,6 +8150,7 @@
                                 "(tabs)/more/settings/sending",
                                 "(tabs)/more/settings/notifications",
                                 "(tabs)/more/settings/privacy",
+                                "(tabs)/more/settings/employer",
                                 "review/[applicationId]"
                               ]
                             },
@@ -10041,7 +10046,8 @@
                         "type": "object",
                         "properties": {
                           "name": { "type": "string" },
-                          "answer": { "type": "string", "enum": ["never", "usual", "left"] }
+                          "answer": { "type": "string", "enum": ["never", "usual", "left"] },
+                          "matchedCompany": { "type": ["string", "null"] }
                         },
                         "required": ["name", "answer"],
                         "additionalProperties": false
@@ -10111,7 +10117,8 @@
                         "type": "object",
                         "properties": {
                           "name": { "type": "string" },
-                          "answer": { "type": "string", "enum": ["never", "usual", "left"] }
+                          "answer": { "type": "string", "enum": ["never", "usual", "left"] },
+                          "matchedCompany": { "type": ["string", "null"] }
                         },
                         "required": ["name", "answer"],
                         "additionalProperties": false
@@ -10181,7 +10188,8 @@
                         "type": "object",
                         "properties": {
                           "name": { "type": "string" },
-                          "answer": { "type": "string", "enum": ["never", "usual", "left"] }
+                          "answer": { "type": "string", "enum": ["never", "usual", "left"] },
+                          "matchedCompany": { "type": ["string", "null"] }
                         },
                         "required": ["name", "answer"],
                         "additionalProperties": false

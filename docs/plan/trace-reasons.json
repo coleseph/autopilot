@@ -162,21 +162,6 @@
     "kind": "manual",
     "reason": "A record, not a behaviour: docs/runbooks/match-recall.md, section 'What T-886 cost', gives the table and index sizes, the build and migration times and the time and log volume of 2,000 vector writes before and after, measured on 2026-12-31 at 500,000 jobs; the alternatives measured beside it are in the same section"
   },
-  "T-998 AC 2": {
-    "kind": "later-part",
-    "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); part 2 and 3 (the API and web, then the phone, each name a way in and its test) name it in a test title and replace this entry",
-    "until": "2027-01-07"
-  },
-  "T-998 AC 7": {
-    "kind": "later-part",
-    "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); parts 2 and 3 (the web question, then the phone question with its parity row) name it in a test title and replace this entry",
-    "until": "2027-01-07"
-  },
-  "T-998 AC 9": {
-    "kind": "later-part",
-    "reason": "T-998 lands in parts (part 1 is the table, the register row and the send gate: docs/design is the item text); part 3 (the hand-approval warning on the web and the phone) names it in a test title and replaces this entry",
-    "until": "2027-01-07"
-  },
   "T-865 AC 1": {
     "kind": "later-part",
     "reason": "T-865 is built in three parts (part 1 is the narrow table start_roles and its writers); part 2 (the count, the query, the role, the benchmark) and part 3 (the sample jobs and the answer) name this criterion in a test title and remove this entry",
