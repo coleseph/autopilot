@@ -8,14 +8,14 @@ import { loadEntitlements, type DataAccess } from '@autopilot/db';
 import type { UserLimits, UserLimitsPort } from './budget.js';
 
 /** The upper end of the estimate for one application (resume, letter, answers): $0.08. */
-export const DRAFT_COST_MICROS = 80_000;
+const DRAFT_COST_MICROS = 80_000;
 /** Retries after an answer that fails the checks: x1.25 (as a fraction, to keep integers). */
-export const DRAFT_RETRY_NUM = 5;
-export const DRAFT_RETRY_DEN = 4;
+const DRAFT_RETRY_NUM = 5;
+const DRAFT_RETRY_DEN = 4;
 /** Other things a person asks for: reading a resume, stories, interview practice: $0.20. */
-export const PEOPLE_EXTRA_MICROS = 200_000;
+const PEOPLE_EXTRA_MICROS = 200_000;
 /** A hold is a call's worst case, so the last resume and letter need room for it: $0.30. */
-export const PEOPLE_HEADROOM_MICROS = 300_000;
+const PEOPLE_HEADROOM_MICROS = 300_000;
 /** The background share is the same for every plan: about 100 emails a day the rules could not sort. */
 export const BACKGROUND_SHARE_MICROS = 500_000;
 /** Inside the $10 bound the SQL function enforces. */
