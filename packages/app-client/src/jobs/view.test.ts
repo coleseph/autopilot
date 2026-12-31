@@ -9,6 +9,7 @@ import {
   ghostDetail,
   ghostLevel,
   knockoutLines,
+  companyLine,
   laneLine,
   parseLane,
   parseReportNote,
@@ -43,6 +44,7 @@ const item = (over: Partial<QueueItem>): QueueItem => ({
   reason: null,
   gap: null,
   savedAt: null,
+  companyConfirmed: true,
   ...over,
 });
 
@@ -83,6 +85,17 @@ describe('jobs feed view (T-312)', () => {
       expect(formLine(item({ formState }))).toBeNull();
       expect(canAdd(item({ formState }))).toBe(true);
     }
+  });
+
+  it('T-894 AC 3: names a page nobody confirmed in one line, and says nothing about the rest', () => {
+    expect(companyLine(item({ companyConfirmed: false }))).toBe(
+      'You added this page. We have not confirmed that it belongs to Acme.',
+    );
+    expect(companyLine(item({ companyConfirmed: false, company: null }))).toBe(
+      'You added this page. We have not confirmed that it belongs to this company.',
+    );
+    expect(companyLine(item({ companyConfirmed: true }))).toBeNull();
+    expect(reasonText('company_unconfirmed')).toContain('not confirmed');
   });
 
   it('groups items into the three tabs and defaults an unknown tab to One-tap', () => {
