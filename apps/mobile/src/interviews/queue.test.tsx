@@ -244,7 +244,9 @@ describe('InterviewsScreen T-847 part 4', () => {
       { key: `POST /v1/interviews/${id(4)}/link`, body: { applicationId: id(9) } },
     ]);
   });
+});
 
+describe('InterviewsScreen T-847 part 4, invitation details', () => {
   it('T-847 AC 3, AC 4: a cancelled interview says so, names one next step and offers no join button', async () => {
     const cancelled = item(5, {
       status: 'scheduled',
