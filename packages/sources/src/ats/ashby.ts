@@ -7,7 +7,6 @@
  * Ashby has no public submit API; applying goes through the posting's page.
  */
 import { z } from 'zod';
-import { LIST_MAX_BYTES } from '../core/fetcher.js';
 import { readLargeList } from '../core/large-lists.js';
 import type {
   BoardRef,
@@ -19,7 +18,7 @@ import type {
 import {
   assertSlug,
   defined,
-  getJson,
+  getJsonItems,
   parseDate,
   publicApiTerms,
   readEntries,
@@ -59,7 +58,6 @@ const Job = z.looseObject({
     .nullish(),
 });
 type AshbyJob = z.infer<typeof Job>;
-const Body = z.looseObject({ jobs: z.array(z.unknown()) });
 
 const WORKPLACE: Readonly<Record<string, NormalizedJob['remoteType']>> = {
   onsite: 'onsite',
@@ -102,16 +100,17 @@ export const ashbyConnector: SourceConnector = {
 
   async list(board: BoardRef, client: DiscoveryClient, signal?: AbortSignal): Promise<ListResult> {
     return readLargeList(client, signal, async (onLarge) => {
-      const res = await getJson(
+      const res = await getJsonItems(
         client,
         `https://api.ashbyhq.com/posting-api/job-board/${assertSlug(board.slug)}?includeCompensation=true`,
         'ashby list',
         board,
+        'jobs',
         signal,
-        { maxBytes: LIST_MAX_BYTES, onLarge },
+        { onLarge },
       );
       if (res.notModified) return { notModified: true, postings: [] };
-      const { read, rejected } = readEntries(Body.parse(res.json).jobs, Job, 'id');
+      const { read, rejected } = readEntries(res.items, Job, 'id');
       return {
         notModified: false,
         ...rejectedPart(rejected),
