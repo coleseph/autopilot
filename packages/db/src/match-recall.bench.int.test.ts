@@ -13,7 +13,7 @@
  * At 500,000 it needs about 8 GB of disk, shared_buffers of 4 GB or more for the timings to mean
  * anything, and about ten minutes on four cores.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { RecallFilterSpec } from '@autopilot/core';
 import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { sql } from 'drizzle-orm';
@@ -303,8 +303,14 @@ describe.skipIf(DATABASE_URL === undefined || N === 0)(
         recall: Math.round((found / 5) * 1000) / 1000,
       };
       console.log(`match recall bench, narrow filter: ${JSON.stringify(narrow)}`);
-      if (OUT !== undefined && existsSync(OUT)) {
-        const recorded = JSON.parse(readFileSync(OUT, 'utf8')) as Record<string, unknown>;
+      if (OUT !== undefined) {
+        // Read without asking first whether the file is there: the first test may not have run.
+        let recorded: Record<string, unknown> = {};
+        try {
+          recorded = JSON.parse(readFileSync(OUT, 'utf8')) as Record<string, unknown>;
+        } catch {
+          recorded = {};
+        }
         writeFileSync(OUT, `${JSON.stringify({ ...recorded, narrow }, null, 2)}\n`);
       }
       expect(times.at(-1) ?? 0).toBeLessThan(NARROW_BUDGET_MS);
