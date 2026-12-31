@@ -466,3 +466,4 @@ export type { Database as SupportDatabase };
 export { deriveInviteKey, inviteHash, newInviteCode };
 export type { InviteRow } from './support-invites.js';
 export { PILOT_RECORD, ROUTE_HOLD_HOURS, type SendRouteView } from './support-send-routes.js';
+export type { CrawlActionResult, CrawlBoardState } from './support-crawl-actions.js';

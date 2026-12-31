@@ -10,7 +10,12 @@ import { testTraceOrigin } from '@autopilot/contracts/testing';
 import { createDatabase } from './client.js';
 import { LeaseLost, recordLeasedBoardCheck } from './crawl-lease.js';
 import { withSupportTx } from './support.js';
-import { createTestDatabase, DATABASE_URL, type TestDatabase } from './__tests__/db.js';
+import {
+  createTestDatabase,
+  DATABASE_URL,
+  TEST_TERMS_FLAGS,
+  type TestDatabase,
+} from './__tests__/db.js';
 
 const pgCode = (err: unknown) => (err as { cause?: { code?: string } }).cause?.code;
 
@@ -87,6 +92,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-828 support acts on a crawl board
       [paused],
     );
     expect(await as(admin, (tx) => tx.recheckCrawlBoard(paused, 'SUP-1'))).toBe('paused');
+  });
+
+  it('T-828 AC 4: the board lookup answers admins only, with the open jobs a retirement would close', async () => {
+    const id = await board('lk-a');
+    const c = (
+      await q<{ c: string }>('SELECT company_id AS c FROM company_boards WHERE id = $1', [id])
+    )[0]?.c;
+    await q(
+      `INSERT INTO jobs (title, company_id, board_id, terms_flags) VALUES ('E', $1, $2, $3::jsonb)`,
+      [c, id, JSON.stringify(TEST_TERMS_FLAGS)],
+    );
+    const found = await as(admin, (tx) => tx.findCrawlBoard('greenhouse', 'lk-a'));
+    expect(found).toMatchObject({ boardId: id, openJobs: 1, siblings: 0, retiredAt: null });
+    expect(await as(admin, (tx) => tx.findCrawlBoard('greenhouse', 'nope'))).toBeNull();
+    await expect(as(support, (tx) => tx.findCrawlBoard('greenhouse', 'lk-a'))).rejects.toSatisfy(
+      (e) => pgCode(e) === '42501',
+    );
   });
 
   it('T-828 AC 4: pause takes the board away from a refresh in flight, for 7, 30 or 90 days, reason operator', async () => {
