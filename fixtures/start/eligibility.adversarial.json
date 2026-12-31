@@ -144,6 +144,42 @@
     {
       "text": "data analyst, I have a green card",
       "facts": ["usperson:true"]
+    },
+    {
+      "text": "data analyst, do I need sponsorship for this",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I need a visa for my trip",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I am a green card lawyer",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I am an American citizen services officer",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I'm a permanent resident in the UK",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I have clearance from my doctor to work",
+      "facts": []
+    },
+    {
+      "text": "data analyst, I am cleared to start in June",
+      "facts": []
+    },
+    {
+      "text": "data analyst, will I need sponsorship?",
+      "facts": []
+    },
+    {
+      "text": "data analyst, can I work here without a clearance?",
+      "facts": []
     }
   ]
 }

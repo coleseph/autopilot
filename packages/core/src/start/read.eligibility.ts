@@ -27,7 +27,14 @@ const HEDGE = /\b(?:if|might|may|maybe|possibly|unless|whether)\b/u;
 // Words that say the clause is about someone else, another time or a plan, not what the person is.
 const SILENT =
   /\b(?:appl(?:y|ying|ied|ication)|wait(?:ing)?|soon|pending|lost|used to|before|previously|formerly|once|hoping|hope|planning|travel\w*|requirements?|husband|wife|spouse|partner|married|friends?|parents?|brother|sister|son|daughter|was|were|had|abroad)\b/u;
-const OTHER_COUNTRY = /^\s*(?:of|in|from)\s+(?!the\b|us\b|u\.s|united|america)\w/u;
+// Only these words may follow a phrase; anything else ("for my trip", "lawyer", "in the UK") says more.
+const AFTER_OK = new Set(
+  'now currently today too also as well and so please right already actually yes holder holders status in the us u.s. united states america here for work to a an visa sponsorship needed required necessary is one active that thanks thank you ok okay though just really still'.split(
+    ' ',
+  ),
+);
+const QUESTION =
+  /^\s*(?:do|does|did|can|could|will|would|should|is|are|am|what|how|why|whether|when|where)\b/u;
 // Only these words may come before a phrase, so that the person is the one it speaks of.
 const SUBJECTS = new Set(['i', "i'm", 'im', "i've", 'ive', 'we', "we're"]);
 const FILLERS = new Set(
@@ -89,10 +96,13 @@ function firstMatch(res: readonly RegExp[], text: string): RegExpExecArray | nul
 
 type Facts = Record<string, boolean | 'none' | 'held'>;
 
-function aboutSpeaker(before: string, after: string, key: Key): boolean {
-  const words = before.split(/\s+/u).filter((w) => w !== '');
-  if (!words.every((w) => FILLERS.has(w) || SUBJECTS.has(w))) return false;
-  return !(key === 'usPerson' && OTHER_COUNTRY.test(after));
+const wordsOf = (s: string): string[] => s.split(/\s+/u).filter((w) => w !== '');
+
+function aboutSpeaker(before: string, after: string): boolean {
+  return (
+    wordsOf(before).every((w) => FILLERS.has(w) || SUBJECTS.has(w)) &&
+    wordsOf(after).every((w) => AFTER_OK.has(w))
+  );
 }
 
 function applyRow(
@@ -107,7 +117,7 @@ function applyRow(
   const hit = no ?? yes;
   if (hit === null) return;
   const end = hit.index + hit[0].length;
-  if (!aboutSpeaker(clause.slice(0, hit.index), clause.slice(end), row.key)) return;
+  if (!aboutSpeaker(clause.slice(0, hit.index), clause.slice(end))) return;
   ranges.push([offset + hit.index, offset + hit.index + hit[0].length]);
   const said = no === null;
   facts[row.key] = row.key === 'clearance' ? (said ? 'held' : 'none') : said;
@@ -134,7 +144,9 @@ export function readEligibility(text: string): EligibilityRead {
     .replace(/\bbut\b/gu, ',  ');
   const facts: Facts = {};
   const ranges: [number, number][] = [];
-  for (const sentence of lower.matchAll(/[^.!?;]+/gu)) {
+  for (const sentence of lower.matchAll(/[^.!?;]+[.!?;]?/gu)) {
+    // A question asks; it says nothing about the person.
+    if (sentence[0].endsWith('?') || QUESTION.test(sentence[0])) continue;
     const kept = facts.clearance;
     let skip = false;
     for (const part of sentence[0].matchAll(/[^,]+/gu)) {

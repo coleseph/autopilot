@@ -21,6 +21,15 @@ const CURRENT =
 const NOW = /^\s?(?:a year |per year |yearly )?(?:now|today|at the moment|right now)\b/u;
 const FOREIGN = /^\s?(?:eur|euros?|gbp|pounds?|cad|inr|rupees?|aud|yen|jpy|cny|mxn|chf)\b/u;
 
+/** What a figure counts: loans, users or races are not pay, whatever the sign. */
+const NOT_PAY_AFTER =
+  /^\s?(?:in\s+(?:\w+\s+)?(?:loans?|debt)|(?:of\s+)?(?:users|customers|people|employees|followers|miles|steps|races?|subscribers|views|members|students|records|rows|requests|visitors|lines)|(?:run|race|marathon|walk)s?)\b/u;
+const NOT_PAY_BEFORE =
+  /(?:owe|owed|debt|loans?|raised|team of|budget of|ran|run|ran a|saved|\bin)\s*$/u;
+/** A bare "90k" with no dollar sign or unit needs a word about money close by. */
+const PAY_WORD =
+  /\b(?:pay|salary|salaries|make|making|earn\w*|paid|comp|compensation|wage|wages|base|at least|minimum|min|lowest|floor|above|over|rate|income|per|offer|offers)\b/u;
+
 const PER_YEAR: Readonly<Record<string, number>> = {
   year: 1,
   yr: 1,
@@ -63,9 +72,23 @@ function looksLikePay(m: RegExpMatchArray): boolean {
 
 /** What they have now, or money in another currency: not a lowest pay. */
 function notAWish(lower: string, start: number, end: number): boolean {
+  if (NOT_PAY_AFTER.test(lower.slice(end, end + 30))) return true;
+  if (NOT_PAY_BEFORE.test(lower.slice(Math.max(0, start - 14), start))) return true;
   const before = lower.slice(Math.max(0, start - 14), start);
   const after = lower.slice(end, end + 24);
   return CURRENT.test(before) || /[£€]\s?$/u.test(before) || NOW.test(after) || FOREIGN.test(after);
+}
+
+function bareFigureOk(m: RegExpMatchArray, lower: string, start: number, end: number): boolean {
+  const [, dollar, first = '0', k1, , k2, unit1, unit2] = m;
+  if ([dollar, unit1, unit2].some((x) => x !== undefined)) return true;
+  // A bare "401k" is a retirement plan; "150k" next to a title is pay; a small figure ("10k") is a
+  // race or a user count unless a money word is close.
+  if (first === '401' || first === '403') return false;
+  const thousands = num(first) >= 30 && num(first) < 1_000;
+  if (thousands && [k1, k2].some((x) => x !== undefined)) return true;
+  const near = lower.slice(Math.max(0, start - 40), start) + lower.slice(end, end + 25);
+  return PAY_WORD.test(near);
 }
 
 function payOf(m: RegExpMatchArray): StartPay | null {
@@ -91,6 +114,7 @@ export function readPay(text: string): PayRead {
   for (const m of hidden.matchAll(PAY)) {
     if (!looksLikePay(m)) continue;
     const end = m.index + m[0].length;
+    if (!bareFigureOk(m, hidden, m.index, end)) continue;
     ranges.push([m.index, end]);
     if (pay === null && !notAWish(hidden, m.index, end)) pay = payOf(m);
   }

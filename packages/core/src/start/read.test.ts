@@ -30,6 +30,12 @@ describe('T-866 D3 pay', () => {
       '€90k',
       '90k euros',
       'I have 8 years of experience',
+      '401k matters to me',
+      'good 401k and benefits',
+      '$50k in student loans',
+      'team of 40k users',
+      'I ran 10k races',
+      'I run a 5k every weekend',
       'room 150',
     ]) {
       expect(val(`accountant ${text}`).lowestPay, text).toBeUndefined();
@@ -91,6 +97,14 @@ describe('T-866 AC 3: eligibility gives nothing about someone else, another time
       'no, I am a US citizen',
       'my dad has a clearance',
       'jobs that need a clearance',
+      'do I need sponsorship for this',
+      'I need a visa for my trip',
+      'I am a green card lawyer',
+      'I am an American citizen services officer',
+      "I'm a permanent resident in the UK",
+      'I have clearance from my doctor to work',
+      'I am cleared to start in June',
+      'will I need sponsorship?',
     ]) {
       const v = val(`nurse, ${text}`);
       expect(v.needsSponsorship, text).toBeUndefined();
