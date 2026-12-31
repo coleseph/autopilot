@@ -164,11 +164,6 @@
     "reason": "the apply refusal, the one outbox event and the notice to candidates with open applications are built in T-969 part 2 (the outbox definer and its FUNCTION_ALLOWLIST change need the candidate-to-job link), which names this criterion in a test title and removes this entry (moved here from T-966 AC 4)",
     "until": "2027-01-06"
   },
-  "T-966 AC 5": {
-    "kind": "later-part",
-    "reason": "T-966 part 3 built the router's verified-organisation check; part 3b builds the claim routes (create, list, re-check, withdraw), their employer definer and the \"Verify your company\" page, names this criterion in an API test title and removes this entry",
-    "until": "2027-01-06"
-  },
   "T-832 AC 1": {
     "kind": "manual",
     "reason": "Proven once by hand, as the criterion says: the rehearsal was run on a checkout of the audit commit fa69299 and came out red (Greenhouse and SmartRecruiters stored nothing, the run did not end). The output is in the build's pull request and the shim that made it run is described in docs/design/T-832.md D8"
