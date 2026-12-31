@@ -221,6 +221,7 @@ export const TABLE_OWNERS: Readonly<
   },
   question_observations: { side: 'candidate', why: 'Answers: the candidate’s own rows (T-205)' },
   recommendations: { side: 'candidate', why: 'Insights: the candidate’s own rows (T-507)' },
+  experience_notes: { side: 'candidate', why: 'Experience: the candidate’s own draft (T-741)' },
   resume_imports: { side: 'candidate', why: 'Experience: the candidate’s own rows (T-203)' },
   saved_links: { side: 'candidate', why: 'Discovery: the candidate’s own rows (T-408)' },
   send_approval_profiles: { side: 'candidate', why: 'Applying: the candidate’s own rows (T-955)' },

@@ -93,6 +93,55 @@ export const resumeImports = pgTable(
   ],
 );
 
+/** Closed enums of the draft in "start without a resume" (docs/design/T-741.md D1). */
+export const EXPERIENCE_NOTE_LABELS = [
+  'class_project',
+  'part_time_job',
+  'club',
+  'volunteering',
+  'other',
+] as const;
+export const EXPERIENCE_NOTE_STATUSES = ['reading', 'question', 'ready', 'failed'] as const;
+export const EXPERIENCE_NOTE_ERRORS = ['nothing_found', 'read_failed', 'over_budget'] as const;
+
+/**
+ * experience_notes (user, T-741). The one open draft of a person who describes their experience in
+ * their own words. The screened words and what was read from them are S2, encrypted under a key of the
+ * note's own (the API makes it, the general worker opens it; ADR-0026 amendment). Nothing here enters
+ * the experience bank: confirming writes the entry and facts and deletes this row in one transaction.
+ * Kept 24 hours at most (workflow.experience_note_purge, and the retention rule as the second net).
+ */
+export const experienceNotes = pgTable(
+  'experience_notes',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }), // S1
+    label: text('label').notNull(), // S1
+    status: text('status').notNull().default('reading'), // S1
+    round: integer('round').notNull().default(1), // S1
+    asked: text('asked'), // S1
+    errorCode: text('error_code'), // S1
+    encText: ciphertext('enc_text').notNull(), // S2 EFU
+    encReading: ciphertext('enc_reading'), // S2 EFU
+    wrappedKey: wrappedKey('wrapped_key').notNull(), // S2 K
+    promptVersion: text('prompt_version'), // S1
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('experience_notes_user_key').on(t.userId),
+    check('experience_notes_label_ck', sql`${t.label} in (${inList(EXPERIENCE_NOTE_LABELS)})`),
+    check('experience_notes_status_ck', sql`${t.status} in (${inList(EXPERIENCE_NOTE_STATUSES)})`),
+    check('experience_notes_round_ck', sql`${t.round} in (1, 2)`),
+    check('experience_notes_asked_ck', sql`${t.asked} is null or ${t.asked} in ('did', 'result')`),
+    check(
+      'experience_notes_error_ck',
+      sql`(${t.status} = 'failed') = (${t.errorCode} is not null) and (${t.errorCode} is null or ${t.errorCode} in (${inList(EXPERIENCE_NOTE_ERRORS)}))`,
+    ),
+  ],
+);
+
 /** experience_items (user, T-203). Retention: until the user deletes it or the account (crypto-shred, D-16). */
 export const experienceItems = pgTable(
   'experience_items',

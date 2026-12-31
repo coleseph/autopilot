@@ -95,6 +95,18 @@ export const WITHHELD = [
     reason: 'staged_import_text',
     note: 'Text from a resume uploaded in the last 24 hours is still pending. The resume file itself is in this archive.',
   },
+  {
+    table: 'experience_notes',
+    column: 'enc_text',
+    reason: 'staged_note_text',
+    note: 'A description of your experience that you have not confirmed yet is kept for 24 hours at most and is not in this archive.',
+  },
+  {
+    table: 'experience_notes',
+    column: 'enc_reading',
+    reason: 'staged_note_text',
+    note: 'What was read from that description is withheld in the same way.',
+  },
 ] as const;
 type Withheld = (typeof WITHHELD)[number];
 export type WithheldReason = Withheld['reason'];
