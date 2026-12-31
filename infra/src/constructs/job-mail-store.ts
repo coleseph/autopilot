@@ -58,9 +58,9 @@ export class JobMailStore extends Construct {
     };
     this.key = this.makeKey(envName, removalPolicy, fromSes);
     this.bucket = this.makeBucket(removalPolicy, fromSes);
-    this.topic = this.makeTopic(envName, fromSes);
     this.deadLetters = this.makeQueue(envName, removalPolicy);
     this.queue = this.makeQueue(envName, removalPolicy, this.deadLetters);
+    this.topic = this.makeTopic(envName, fromSes);
     // The subscription adds the queue policy that lets only this topic send to the queue.
     this.topic.addSubscription(new subs.SqsSubscription(this.queue, { rawMessageDelivery: true }));
     this.pages(envName);
@@ -160,7 +160,22 @@ export class JobMailStore extends Construct {
         conditions: fromSes,
       }),
     );
-
+    // SNS opens each message for a subscriber, and the key's alarm leaves AWS services out: a second
+    // subscriber would read every subject without a sound. Two statements, so that either is enough.
+    for (const [sid, notOurs] of [
+      ['DenyOtherProtocols', { 'sns:Protocol': 'sqs' }],
+      ['DenyOtherSubscribers', { 'sns:Endpoint': this.queue.queueArn }],
+    ] as const)
+      topic.addToResourcePolicy(
+        new iam.PolicyStatement({
+          sid,
+          effect: iam.Effect.DENY,
+          principals: [new iam.AnyPrincipal()],
+          actions: ['sns:Subscribe'],
+          resources: [topic.topicArn],
+          conditions: { StringNotEquals: notOurs },
+        }),
+      );
     return topic;
   }
 
