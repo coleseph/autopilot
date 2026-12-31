@@ -109,6 +109,8 @@ describe.skipIf(DATABASE_URL === undefined)('T-998 current employer answers', ()
     expect(await verdict(['ACME Incorporated'], [id])).toBe('never');
     expect(await verdict(['Acme Cloud'])).toBe('uncertain');
     expect(await verdict(['Globex'])).toBe('clear');
+    // A job that names no company cannot be told apart from the excluded one.
+    expect(await verdict([])).toBe('uncertain');
     // "Left" and "usual" never exclude.
     expect(await verdict(['Old Job'])).toBe('clear');
   });

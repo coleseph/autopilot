@@ -45,7 +45,22 @@ describe('employerVerdict (T-998)', () => {
     );
     // Not a word boundary: "acmeco" is another company.
     expect(employerVerdict([never('acme')], job(['Acmeco']))).toBe('clear');
-    expect(employerVerdict([never('acme')], job([]))).toBe('clear');
+    expect(employerVerdict([usual('acme')], job([]))).toBe('clear');
+  });
+
+  it('T-998 AC 3: a job with no company id and no name holds against a stored never', () => {
+    expect(employerVerdict([never('acme')], job([]))).toBe('uncertain');
+    expect(employerVerdict([never('acme')], job([], ['some-id']))).toBe('clear');
+    expect(employerVerdict([none, left('acme')], job([]))).toBe('clear');
+  });
+
+  it('T-998 AC 3: the words of one name inside the other, in order, hold and ask', () => {
+    expect(employerVerdict([never('disney')], job(['The Walt Disney Company']))).toBe('uncertain');
+    expect(employerVerdict([never('chase')], job(['JPMorgan Chase']))).toBe('uncertain');
+    expect(employerVerdict([never('jpmorgan chase')], job(['Chase']))).toBe('uncertain');
+    expect(employerVerdict([never('walt disney')], job(['Disney Walt']))).toBe('clear');
+    expect(employerVerdict([never('the acme')], job(['Acme Corporation']))).toBe('never');
+    expect(employerVerdict([never('acme')], job(['The Acme Company']))).toBe('never');
   });
 
   it('with two employers named, neither gets an automatic application', () => {
