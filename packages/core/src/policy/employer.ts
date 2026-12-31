@@ -28,11 +28,11 @@ export interface EmployerJob {
 }
 
 /** A folded name without a leading "the", so "the walt disney" and "walt disney" are one name. */
-const bare = (k: string): string => (k.startsWith('the ') && k.length > 4 ? k.slice(4) : k);
+const bare = (k: string): string => (k.startsWith('the ') ? k.slice(4) : k);
 
 /** True when the words of one name appear whole and in order inside the other ("disney" in "the walt disney company"). */
 const partlyMatches = (a: string, b: string): boolean =>
-  a !== '' && b !== '' && a !== b && (` ${a} `.includes(` ${b} `) || ` ${b} `.includes(` ${a} `));
+  ` ${a} `.includes(` ${b} `) || ` ${b} `.includes(` ${a} `);
 
 /**
  * `unanswered`: nothing stored yet, every automatic send waits. `never`: the job is at an employer the
@@ -47,25 +47,23 @@ export function employerVerdict(
   const keys = job.companyNames.map((n) => bare(normalizeCompanyName(n))).filter((k) => k !== '');
   // A job that names no company cannot be told apart from the excluded one: hold and ask.
   const nameless = keys.length === 0 && job.companyIds.length === 0;
-  const found = answers.map((a) => (nameless ? holdsNever(a) : matchNever(a, job, keys)));
+  const found = answers.map((a) => matchNever(a, job, keys, nameless));
   if (found.includes('never')) return 'never';
   return found.includes('uncertain') ? 'uncertain' : 'clear';
 }
-
-/** A job with no company at all holds against any stored `never`. */
-const holdsNever = (a: EmployerAnswerFact): 'uncertain' | null =>
-  a.kind === 'employer' && a.answer === 'never' ? 'uncertain' : null;
 
 /** What one stored answer says about this job: only an employer chosen `never` can match. */
 function matchNever(
   a: EmployerAnswerFact,
   job: EmployerJob,
   keys: readonly string[],
+  nameless: boolean,
 ): 'never' | 'uncertain' | null {
-  if (a.kind !== 'employer' || a.answer !== 'never') return null;
-  if (a.companyId !== null && job.companyIds.includes(a.companyId)) return 'never';
-  const key = a.nameKey === null ? null : bare(a.nameKey);
-  if (key === null) return null;
+  if (a.answer !== 'never') return null;
+  if (nameless) return 'uncertain';
+  if (job.companyIds.includes(a.companyId ?? '')) return 'never';
+  // A `never` answer always carries a name; an empty key matches no whole word.
+  const key = bare(a.nameKey ?? '');
   if (keys.includes(key)) return 'never';
   return keys.some((k) => partlyMatches(k, key)) ? 'uncertain' : null;
 }

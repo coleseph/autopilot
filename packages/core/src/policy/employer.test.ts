@@ -52,6 +52,15 @@ describe('employerVerdict (T-998)', () => {
     expect(employerVerdict([never('acme')], job([]))).toBe('uncertain');
     expect(employerVerdict([never('acme')], job([], ['some-id']))).toBe('clear');
     expect(employerVerdict([none, left('acme')], job([]))).toBe('clear');
+    // A name that folds to nothing is no name at all.
+    expect(employerVerdict([never('acme')], job(['!!!']))).toBe('uncertain');
+    expect(employerVerdict([never('acme')], job(['!!!', 'Globex']))).toBe('clear');
+    // The id alone is enough, and a never answer with no name still matches by its id.
+    expect(employerVerdict([never('', 'c1')], job([], ['c1']))).toBe('never');
+    expect(employerVerdict([never('', 'c1')], job(['Globex'], ['c2']))).toBe('clear');
+    // Only a leading "the" is dropped, and "the" alone stays a name.
+    expect(employerVerdict([never('the')], job(['The']))).toBe('never');
+    expect(employerVerdict([never('acme')], job(['Acme The']))).toBe('uncertain');
   });
 
   it('T-998 AC 3: the words of one name inside the other, in order, hold and ask', () => {

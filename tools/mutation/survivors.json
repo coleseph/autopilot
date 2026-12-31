@@ -238,6 +238,13 @@
   ],
   "policy": [
     {
+      "file": "packages/core/src/policy/employer.ts",
+      "mutator": "StringLiteral",
+      "original": "''",
+      "reason": "Equivalent: the fallback only stands in for a missing id or name, and no company id or folded name equals any other string, so '' and a different literal both match nothing.",
+      "replacement": "\"Stryker was here!\""
+    },
+    {
       "file": "packages/core/src/policy/lane.ts",
       "mutator": "ConditionalExpression",
       "original": "i.ats.kind !== null",
