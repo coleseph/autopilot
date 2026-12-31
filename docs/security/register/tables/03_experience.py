@@ -6,7 +6,7 @@ table("experience_items", "Experience", "user", "T-203", KEEP, U(
     ("source_import_id", "S1"), ("header_start", "S1", "", "span of the role header in the import text"),
     ("header_end", "S1"), ("match_key", "S1", "F", "normalized employer|title, for re-import matching"),
     ("start_precision", "S1", "", "year | month"), ("end_precision", "S1"), ("is_current", "S1"),
-    ("about_work_hash", "S1", "", "hash of the title and employer the person confirmed to be about their work after the screen was unsure (T-741 D11); never the text")))
+    ("about_work_hash", "S2", "", "hash of the title and employer the person confirmed to be about their work after the screen was unsure (T-741 D11); never the text")))
 table("experience_facts", "Experience", "user", "T-203", KEEP, U(
     ("experience_item_id", "S1"), ("text", "S1", "F"), ("metric_value", "S1"), ("metric_unit", "S1"),
     ("tools", "S1", "F"), ("source_span", "S1", "", "unused since T-203 (span_start/span_end); contract later"),
@@ -15,7 +15,7 @@ table("experience_facts", "Experience", "user", "T-203", KEEP, U(
     ("origin", "S1", "", "resume | user; resume facts must carry a span (CHECK)"),
     ("source_import_id", "S1"), ("span_start", "S1", "", "offsets into the import's normalized text"),
     ("span_end", "S1"), ("text_hash", "S1", "", "sha256 of the normalized fact text, for dedupe"),
-    ("about_work_hash", "S1", "", "hash of the text the person confirmed to be about their work after the screen was unsure (T-741 D11); an edit clears it"),
+    ("about_work_hash", "S2", "", "hash of the text the person confirmed to be about their work after the screen was unsure (T-741 D11); an edit clears it"),
     ("user_edited_at", "S1", "", "merges never overwrite an edited fact")))
 table("projects", "Experience", "user", "T-203", KEEP, U(
     ("name", "S1", "F"), ("description", "S1", "F"), ("url", "S1", "F"), ("fact_ids", "S1"), ("is_public", "S1"),

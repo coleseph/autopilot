@@ -8,7 +8,7 @@ export interface ColumnClass {
   readonly flags: string;
 }
 
-export const REGISTER_HASH = '2a038bfd2a3aad53f2d03b4eae237f240887b4a76f1836b0c54017a00ca1535b';
+export const REGISTER_HASH = '4ff98a5f7e07eec3e6cfbed1c7023804324fee0994d97f04f91c2dcd87c71ac3';
 
 export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'account_flags.cleared_at': { cls: 'S1', flags: '' },
@@ -501,7 +501,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'entitlements.user_id': { cls: 'S1', flags: '' },
   'entitlements.voice_minutes_month': { cls: 'S1', flags: '' },
   'entitlements.weekly_cap': { cls: 'S1', flags: '' },
-  'experience_facts.about_work_hash': { cls: 'S1', flags: '' },
+  'experience_facts.about_work_hash': { cls: 'S2', flags: '' },
   'experience_facts.created_at': { cls: 'S1', flags: '' },
   'experience_facts.embedding': { cls: 'S1', flags: 'F' },
   'experience_facts.experience_item_id': { cls: 'S1', flags: '' },
@@ -522,7 +522,7 @@ export const COLUMNS: Readonly<Record<string, ColumnClass>> = {
   'experience_facts.user_edited_at': { cls: 'S1', flags: '' },
   'experience_facts.user_id': { cls: 'S1', flags: '' },
   'experience_facts.user_verified_at': { cls: 'S1', flags: '' },
-  'experience_items.about_work_hash': { cls: 'S1', flags: '' },
+  'experience_items.about_work_hash': { cls: 'S2', flags: '' },
   'experience_items.created_at': { cls: 'S1', flags: '' },
   'experience_items.employer': { cls: 'S1', flags: 'F' },
   'experience_items.employment_type': { cls: 'S1', flags: '' },
