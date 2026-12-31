@@ -119,6 +119,11 @@ export const BootSchema = ConfigSchema.extend({
   MOBILE_REDIRECT_URIS: optional(MobileRedirectUris),
 
   AUTH_PROVIDER: z.enum(['workos', 'fake']).default('workos'),
+  /**
+   * T-991: only the exact text `true` opens sign-up to everyone; a missing or unreadable value
+   * means by invitation. The deploy sets it from docs/security/launch-gate.json.
+   */
+  PUBLIC_SIGNUP: z.string().optional(),
   /** Dev and test only, with AUTH_PROVIDER=fake: sign in as this user with no hosted page (dev:stack). */
   AUTH_DEV_EMAIL: optional(z.email()),
   /** Local only, with AUTH_DEV_EMAIL: a file holding the email to sign in as next (system test, T-810). */

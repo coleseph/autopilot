@@ -17,7 +17,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 
 ## 2. Summary
 
-147 tables, 1589 columns: 5 S3, 86 S2, 851 S1, 647 S0.
+148 tables, 1598 columns: 5 S3, 87 S2, 859 S1, 647 S0.
 
 | Table | Domain | Owner | RLS | Highest class | Owning item | Retention |
 |---|---|---|---|---|---|---|
@@ -163,6 +163,7 @@ Free-text S1 fields can hold anything a user types. They are treated as S1 by de
 | [`posting_quarantine`](#posting_quarantine) | Discovery | global | no | S0 | T-822 | until the posting reads again, leaves the listing, or its board is removed |
 | [`job_search`](#job_search) | Discovery | global | no | S0 | T-961 | rebuilt from jobs; deleted when the role closes |
 | [`posting_detail_queue`](#posting_detail_queue) | Discovery | global | no | S0 | T-821 | until the detail is read, or its job or board is removed |
+| [`invites`](#invites) | Identity | system | yes | S2 | T-991 | kept; deleting either account unlinks the pair |
 | [`user_boards`](#user_boards) | Discovery | user | yes | S1 | T-894 | with the account |
 | [`candidate_visibility`](#candidate_visibility) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
 | [`candidate_visibility_blocks`](#candidate_visibility_blocks) | Visibility | user | yes | S1 | T-975 | until the user deletes it or the account (crypto-shred, D-16) |
@@ -2887,6 +2888,28 @@ Crawl state: which postings still need their form, pay or text read. Holds no us
 | `lease_seq` | S0 |  | from the sequence posting_detail_lease_seq |
 | `leased_by` | S0 |  | worker id |
 | `lease_until` | S0 |  |  |
+
+### Identity
+
+#### invites
+
+Owner **system** · RLS **yes** · item T-991 · retention: kept; deleting either account unlinks the pair
+
+Who invited whom is personal data. The inviter reads their own codes and never who used one.
+
+| Column | Class | Flags | Note |
+|---|---|---|---|
+| `id` | S1 |  |  |
+| `code_hash` | S2 | H | keyed hash of the code; the code itself is never stored |
+| `created_by` | S1 |  | the inviter; set null when that account is deleted |
+| `staff_id` | S1 |  | the operator who made the code, when not a user |
+| `created_at` | S1 |  |  |
+| `expires_at` | S1 |  |  |
+| `used_at` | S1 |  |  |
+| `used_by` | S1 |  | set null when that account is deleted; used_at stays, so the code stays used |
+| `cancelled_at` | S1 |  |  |
+
+### Discovery
 
 #### user_boards
 

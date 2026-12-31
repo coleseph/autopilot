@@ -9,7 +9,7 @@ import { FILE_ID } from '@autopilot/app-client/testing';
 import { signedIn } from './testing/setup';
 
 describe('T-910 test 3: no token anywhere', () => {
-  it('keeps tokens out of logs, console, views, errors and other vault fields', async () => {
+  it('keeps tokens out of logs, console, views, errors and other vault fields (T-910 AC 2)', async () => {
     const consoleOut: string[] = [];
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
       jest.spyOn(console, m).mockImplementation((...args: unknown[]) => {
