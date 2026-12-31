@@ -15,6 +15,7 @@ export const SENSITIVE_FIELD_NAMES: readonly string[] = [
   'enc_device_token',
   'enc_extracted_text',
   'enc_refresh_token',
+  'enc_state',
   'enc_value',
   'file_id',
   'fingerprint_hmac',

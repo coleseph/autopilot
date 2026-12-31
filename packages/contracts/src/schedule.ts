@@ -65,6 +65,16 @@ export const SCHEDULED_JOBS = Object.freeze({
     timeoutMs: 30 * MINUTE_MS,
     item: 'T-716',
   },
+  /**
+   * T-863 (AC 4): removes visitors without an account 24 hours after their last action, file first.
+   * A run that could not delete a file fails, so `scheduler.stale` alarms after two periods.
+   */
+  'privacy.guest_sweep': {
+    role: 'privacy',
+    everyMs: 15 * MINUTE_MS,
+    timeoutMs: 10 * MINUTE_MS,
+    item: 'T-863',
+  },
   /** T-602 (AC 5): records whether the AWS AI services opt-out policy is in effect. */
   'privacy.ai_optout_check': {
     role: 'privacy',

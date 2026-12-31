@@ -19,4 +19,5 @@ export * from './onboarding.js';
 export * from './employer.js';
 export * from './employer-jobs.js';
 export * from './send-routes.js';
+export * from './guest.js';
 export * from './visibility.js';

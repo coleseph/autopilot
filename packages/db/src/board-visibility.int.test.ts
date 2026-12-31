@@ -169,4 +169,23 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 board visibility', () => {
     const forOwner = await mark(owner.user);
     expect(forOwner).toContain(added);
   });
+
+  it('T-894 AC 3: a match on a copy never moves onto an original on a board the person cannot see', async () => {
+    const who = await user();
+    const original = await job(await board(false));
+    const copy = await job(await board(true));
+    await save(who, [copy]);
+    // The posting became a copy afterwards (a later dedupe pass).
+    await q('UPDATE jobs SET duplicate_of = $2 WHERE id = $1', [copy, original]);
+    // The next save runs the clean-up that folds a copy into its original.
+    await save(who, []);
+    expect(await matched(who.profile)).toEqual([copy]);
+    // Where the person may see the original, the same clean-up moves the match.
+    await q(
+      'INSERT INTO user_boards (user_id, board_id) SELECT $1, board_id FROM jobs WHERE id = $2',
+      [who.user, original],
+    );
+    await save(who, []);
+    expect(await matched(who.profile)).toEqual([original]);
+  });
 });

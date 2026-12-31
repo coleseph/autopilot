@@ -51,9 +51,13 @@ export async function lockForRoles(
     closed_at: string | null;
     duplicate_of: string | null;
   }>(sql`
-    SELECT j.id, c.name AS company, c.domain, j.normalized_title, j.location, j.description_text,
+    SELECT j.id,
+           CASE WHEN b.confirmed_via IS NULL AND b.id IS NOT NULL THEN 'board:' || b.id::text
+                ELSE c.name END AS company,
+           c.domain, j.normalized_title, j.location, j.description_text,
            j.canonical_url, j.posted_at, j.first_seen_at, j.closed_at, j.duplicate_of
       FROM jobs j LEFT JOIN companies c ON c.id = j.company_id
+      LEFT JOIN company_boards b ON b.id = j.board_id
      WHERE j.id = ANY(${idArray(ids)}) AND ${waitsForRoles('j')}
      ORDER BY j.first_seen_at, j.id FOR UPDATE OF j SKIP LOCKED`);
   const places = await tx.execute<{

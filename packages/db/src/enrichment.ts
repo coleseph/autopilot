@@ -5,7 +5,7 @@
 import { sql } from 'drizzle-orm';
 import { jsonRows } from './json-rows.js';
 import { PAY_MAX, PAY_MIN } from './pay.js';
-import { boardVisibleTo } from './board-visibility.js';
+import { boardVisibleTo, onUnconfirmedBoard } from './board-visibility.js';
 import { idArray, waitsForModel, waitsForRules } from './processing-stages.js';
 import { textArray } from './sql-arrays.js';
 import type { Tx } from './tx.js';
@@ -25,6 +25,8 @@ export interface PendingJob {
   readonly version: number;
   readonly enrichedHash: string | null;
   readonly attempts: number;
+  /** T-894 D3: the job is on a board nobody confirmed; a regular pass writes it basic. */
+  readonly onUnconfirmedBoard: boolean;
 }
 
 type PendingRow = {
@@ -40,6 +42,7 @@ type PendingRow = {
   version: number;
   enriched_hash: string | null;
   enrich_attempts: number;
+  unconfirmed: boolean;
 };
 
 /** A claimed job is invisible to other workers for this long; a crashed worker's jobs come back. */
@@ -51,7 +54,8 @@ const PENDING_COLUMNS = sql`id, title, location, remote_type,
   CASE WHEN comp_source = 'text' THEN NULL ELSE ${PAY_MIN} END AS comp_min,
   CASE WHEN comp_source = 'text' THEN NULL ELSE ${PAY_MAX} END AS comp_max,
   CASE WHEN comp_source = 'text' THEN NULL ELSE comp_currency END AS comp_currency,
-  description_text, content_hash, version, enriched_hash, enrich_attempts`;
+  description_text, content_hash, version, enriched_hash, enrich_attempts,
+  ${onUnconfirmedBoard('jobs')} AS unconfirmed`;
 
 const toPending = (r: PendingRow): PendingJob => ({
   id: r.id,
@@ -66,6 +70,7 @@ const toPending = (r: PendingRow): PendingJob => ({
   version: r.version,
   enrichedHash: r.enriched_hash,
   attempts: r.enrich_attempts,
+  onUnconfirmedBoard: r.unconfirmed,
 });
 
 /**

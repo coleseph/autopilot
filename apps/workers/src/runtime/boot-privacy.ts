@@ -29,7 +29,11 @@ import {
   workosDeletionHook,
 } from '../privacy/external/hooks.js';
 import type { ExternalDeletionHook } from '../privacy/hooks.js';
-import { createS3ObjectEraser } from '../privacy/object-eraser.js';
+import {
+  createS3GuestFiles,
+  createS3ObjectEraser,
+  type GuestFiles,
+} from '../privacy/object-eraser.js';
 import {
   registerAccountDeletion,
   registerDataExport,
@@ -56,10 +60,17 @@ function memoryExportStore(): ExportStore {
   };
 }
 
+/** Dev and test: visitors have no upload there yet (T-868), so there is nothing to erase. */
+const noGuestFiles: GuestFiles = {
+  erase: () => Promise.resolve(0),
+  eraseAll: () => Promise.resolve(0),
+};
+
 interface Stores {
   readonly exports: ExportStore;
   readonly objects: ObjectEraser;
   readonly ledger: DeletionLedger;
+  readonly guests: GuestFiles;
 }
 
 function buildStores(ctx: WorkerCtx): Stores {
@@ -73,6 +84,7 @@ function buildStores(ctx: WorkerCtx): Stores {
       exports: createDevExportStore(dev),
       objects: createDevObjectEraser(dev),
       ledger: createMemoryDeletionLedger(),
+      guests: noGuestFiles,
     };
   }
   if (!workerGroupEnabled(cfg, 'storage')) {
@@ -82,6 +94,7 @@ function buildStores(ctx: WorkerCtx): Stores {
       // Nothing was ever uploaded to a bucket in this mode, so there is nothing to erase.
       objects: { deleteByPrefix: () => Promise.resolve(0) },
       ledger: createMemoryDeletionLedger(),
+      guests: noGuestFiles,
     };
   }
   const client = s3Client(ctx);
@@ -97,6 +110,13 @@ function buildStores(ctx: WorkerCtx): Stores {
     exports: createS3ExportStore({ client, bucket: cfg.S3_DOCUMENTS_BUCKET ?? '' }),
     objects: createS3ObjectEraser({ client, buckets }),
     ledger,
+    // Not the traces bucket: a visitor has no applications, and the role may not list there for them.
+    guests: createS3GuestFiles({
+      client,
+      buckets: [cfg.S3_DOCUMENTS_BUCKET, cfg.S3_QUARANTINE_BUCKET].filter(
+        (b): b is string => b !== undefined,
+      ),
+    }),
   };
 }
 
@@ -226,6 +246,7 @@ export function buildPrivacy(ctx: WorkerCtx): WorkerWiring {
       }),
     },
     retentionPurge: true,
+    guestFiles: stores.guests,
     ...(audio ? { practiceAudio: audio } : {}),
     ...(sweep ? { filesSweep: sweep } : {}),
     ...(review ? { breakglassReview: review } : {}),
