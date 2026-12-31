@@ -93,15 +93,16 @@ async function applyStaffDecisions(data: DataAccess): Promise<{ applied: number;
         const now = await tx.execute<{
           slug: string;
           company_id: string | null;
+          confirm_company_id: string | null;
           confirmed_via: string | null;
         }>(
-          sql`SELECT slug, company_id, confirmed_via FROM company_boards
+          sql`SELECT slug, company_id, confirm_company_id, confirmed_via FROM company_boards
                WHERE id = ${b.id} AND confirm_pending_at IS NOT NULL FOR UPDATE`,
         );
         const row = now.rows[0];
         if (row === undefined) return false;
         if (row.confirmed_via === 'staff')
-          await setBoardConfirmation(tx, b.id, 'staff', row.company_id);
+          await setBoardConfirmation(tx, b.id, 'staff', row.confirm_company_id ?? row.company_id);
         else await withdraw(tx, b.id, row.slug, true);
         return true;
       });

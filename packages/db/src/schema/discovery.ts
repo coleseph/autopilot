@@ -111,6 +111,7 @@ export const companyBoards = pgTable(
     confirmBlockedAt: timestamp('confirm_blocked_at', TZ), // S0
     // T-894 part 4: a staff decision whose jobs a worker has not moved yet.
     confirmPendingAt: timestamp('confirm_pending_at', TZ), // S0
+    confirmCompanyId: uuid('confirm_company_id'), // S0: the company a staff confirm names, until applied
     // T-829: reads in a row that found the board gone (404, 410), and when the first did.
     goneCount: integer('gone_count').default(0).notNull(), // S0
     goneFirstAt: timestamp('gone_first_at', TZ), // S0

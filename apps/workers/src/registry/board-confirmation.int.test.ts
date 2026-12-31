@@ -170,7 +170,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 the board confirmation pass',
     );
     const target = await registryCompany('Staffed Real', 'staffed-real.example');
     await q(
-      `UPDATE company_boards SET company_id = $2, confirmed_via = 'staff', confirm_pending_at = now()
+      `UPDATE company_boards SET confirm_company_id = $2, confirmed_via = 'staff', confirm_pending_at = now()
         WHERE id = $1`,
       [id, target],
     );
@@ -188,6 +188,29 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 the board confirmation pass',
         )
       )[0]?.p,
     ).toBe(false);
+  });
+
+  it('T-894 AC 4: a staff confirm to another company renames the company the board left, so an exclusion still covers it', async () => {
+    const id = await board('leftco', null);
+    const left = (
+      await q<{ c: string }>('SELECT company_id AS c FROM company_boards WHERE id = $1', [id])
+    )[0]?.c;
+    const real = await registryCompany('Realco', 'realco.example');
+    // Exactly what support_board_confirm writes: the target stays in confirm_company_id.
+    await q(
+      `UPDATE company_boards SET confirmed_via = 'staff', confirm_company_id = $2, confirm_pending_at = now() WHERE id = $1`,
+      [id, real],
+    );
+    await runBoardConfirmation(data, runtime());
+    expect(
+      (await q<{ c: string }>('SELECT company_id AS c FROM company_boards WHERE id = $1', [id]))[0]
+        ?.c,
+    ).toBe(real);
+    expect(
+      (
+        await q<{ n: string }>('SELECT normalized_name AS n FROM companies WHERE id = $1', [left])
+      )[0]?.n,
+    ).toBe('realco');
   });
 
   it('T-894 AC 4: a decision flipped between the read and the apply ends as the last decision says', async () => {

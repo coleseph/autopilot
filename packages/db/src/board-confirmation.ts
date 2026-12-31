@@ -35,7 +35,7 @@ export async function setBoardConfirmation(
   const left = row.company_id;
   await tx.execute(sql`
     UPDATE company_boards SET company_id = ${company}, confirmed_via = ${via},
-           confirm_pending_at = NULL WHERE id = ${boardId}`);
+           confirm_pending_at = NULL, confirm_company_id = NULL WHERE id = ${boardId}`);
   // W2 (T-894): somebody may have excluded the company this board left. It takes the real
   // company's normalized name, so the same-name widening of an exclusion still covers the moved
   // jobs. Only when no other board is on it: a company with other boards keeps its own name.

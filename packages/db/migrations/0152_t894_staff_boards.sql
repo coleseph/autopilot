@@ -16,6 +16,12 @@
 -- company name, how many people added it (a count, never who) and whether staff blocked it.
 -- Each of the first two: 20 a staff member an hour, ticket reference required.
 ALTER TABLE "company_boards" ADD COLUMN "confirm_pending_at" timestamp with time zone;--> statement-breakpoint
+-- The company a staff confirm names stays here until the worker applies it, so setBoardConfirmation still
+-- sees the company the board is leaving (W2 on #985).
+ALTER TABLE "company_boards" ADD COLUMN "confirm_company_id" uuid;--> statement-breakpoint
+GRANT SELECT ("confirm_pending_at", "confirm_company_id") ON "company_boards" TO autopilot_analytics;--> statement-breakpoint
+COMMENT ON COLUMN "company_boards"."confirm_pending_at" IS 'class=S0 flags=';--> statement-breakpoint
+COMMENT ON COLUMN "company_boards"."confirm_company_id" IS 'class=S0 flags=';--> statement-breakpoint
 CREATE INDEX "company_boards_confirm_pending_idx" ON "company_boards" ("confirm_pending_at") WHERE "confirm_pending_at" IS NOT NULL;--> statement-breakpoint
 -- An unconfirmed board that nobody has added any more is retired by the weekly check (D6); adding
 -- it again revives it. The check only widens: every row written before passes it.
@@ -30,8 +36,8 @@ DROP POLICY "audit_events_support_crawl_select" ON "audit_events";--> statement-
 CREATE POLICY "audit_events_support_crawl_select" ON "audit_events" FOR SELECT TO autopilot_migrator
   USING ("user_id" IS NULL AND "action" IN ('crawl.pause_cleared', 'board.confirmed', 'board.unconfirmed')
     AND current_setting('app.posting_clear', true) = 'on');--> statement-breakpoint
-GRANT SELECT ("company_id", "url", "created_at", "confirmed_via", "confirm_blocked_at", "confirm_pending_at"),
-      UPDATE ("company_id", "confirmed_via", "confirm_blocked_at", "confirm_pending_at") ON "company_boards" TO autopilot_migrator;--> statement-breakpoint
+GRANT SELECT ("company_id", "url", "created_at", "confirmed_via", "confirm_blocked_at", "confirm_pending_at", "confirm_company_id"),
+      UPDATE ("confirmed_via", "confirm_blocked_at", "confirm_pending_at", "confirm_company_id") ON "company_boards" TO autopilot_migrator;--> statement-breakpoint
 -- Only the board column: the count of people never reads who they are.
 GRANT SELECT ("board_id") ON "user_boards" TO autopilot_migrator;--> statement-breakpoint
 CREATE POLICY "user_boards_support_count" ON "user_boards" FOR SELECT TO autopilot_migrator
@@ -92,7 +98,7 @@ BEGIN
     v_company := p_company;
   END IF;
   UPDATE "company_boards"
-     SET "company_id" = v_company, "confirmed_via" = 'staff', "confirm_blocked_at" = NULL,
+     SET "confirm_company_id" = v_company, "confirmed_via" = 'staff', "confirm_blocked_at" = NULL,
          "confirm_pending_at" = now()
    WHERE "id" = p_board;
   PERFORM set_config('app.posting_clear', 'on', true);
@@ -153,7 +159,8 @@ BEGIN
   END IF;
   -- Hiding is immediate: the jobs follow when the worker runs the withdrawal.
   UPDATE "company_boards"
-     SET "confirmed_via" = NULL, "confirm_blocked_at" = now(), "confirm_pending_at" = now()
+     SET "confirmed_via" = NULL, "confirm_blocked_at" = now(), "confirm_pending_at" = now(),
+         "confirm_company_id" = NULL
    WHERE "id" = p_board;
   PERFORM set_config('app.posting_clear', 'on', true);
   INSERT INTO "audit_events" ("user_id", "actor", "action", "target_type", "target_id", "reason", "trace_id")

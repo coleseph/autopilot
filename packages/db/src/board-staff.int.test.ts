@@ -148,7 +148,7 @@ describe.skipIf(DATABASE_URL === undefined)('T-894 staff confirm and withdraw a 
     expect(await as(admin, (tx) => tx.confirmBoard(randomUUID(), null, 'SUP-6'))).toBe(false);
     expect(await as(admin, (tx) => tx.confirmBoard(id, real[0]?.id ?? null, 'SUP-6'))).toBe(true);
     expect(
-      (await q<{ c: string }>('SELECT company_id AS c FROM company_boards WHERE id = $1', [id]))[0]
+      (await q<{ c: string }>('SELECT confirm_company_id AS c FROM company_boards WHERE id = $1', [id]))[0]
         ?.c,
     ).toBe(real[0]?.id);
   });
