@@ -51,7 +51,12 @@ export async function loadSubmitFacts(
     profileId: row.profile_id,
     jobId: row.job_id,
     fitScore: row.score,
-    knockoutUnknowns: (row.reasons ?? []).includes('knockout_unanswered') ? 1 : 0,
+    // `knockout_unanswered` on a match placed by lane-v1, `knockout` since lane-v2 (T-956).
+    knockoutUnknowns: (row.reasons ?? []).some(
+      (c) => c === 'knockout_unanswered' || c === 'knockout',
+    )
+      ? 1
+      : 0,
     riskyIntents: risky.rows.map((r) => ({ intent: r.intent, confirmed: r.decision === 'stored' })),
     roleSent: await roleSentElsewhere(tx, applicationId),
   };

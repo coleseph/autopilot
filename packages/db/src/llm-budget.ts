@@ -126,6 +126,35 @@ export async function releaseBudget(
   closed(res.rows[0], 'release');
 }
 
+/**
+ * Visitors without an account (T-863 D7): one pot for all of them. The functions write the route
+ * name themselves and close only holds that carry it. Needs system scope `llm_guest`.
+ */
+export async function reserveGuestBudget(
+  tx: Tx,
+  req: { readonly worstMicros: number; readonly limitMicros: number },
+): Promise<BudgetReserveResult> {
+  const res = await tx.execute<ReserveRow>(sql`
+    SELECT reservation_id, denied FROM llm_budget_reserve_guest(
+      ${micros(req.worstMicros, 'worst')}::bigint, ${micros(req.limitMicros, 'limit')}::bigint)`);
+  return reserveResult(res.rows[0]);
+}
+
+/** Settles a visitor's hold with its real cost, or releases it when `actualMicros` is null. */
+export async function closeGuestBudget(
+  tx: Tx,
+  req: { readonly reservationId: string; readonly actualMicros: number | null },
+): Promise<void> {
+  if (!UUID_RE.test(req.reservationId)) throw new Error('bad reservation id');
+  const id = req.reservationId;
+  const res = await tx.execute<{ ok: boolean | null }>(
+    req.actualMicros === null
+      ? sql`SELECT llm_budget_release_guest(${id}::uuid) AS ok`
+      : sql`SELECT llm_budget_settle_guest(${id}::uuid, ${micros(req.actualMicros, 'actual')}::bigint) AS ok`,
+  );
+  closed(res.rows[0], 'close');
+}
+
 const SHARED_KEY_RE = /^shared:[0-9a-f]{24}$/;
 
 /** Reads a live shared cache entry, or undefined. Only `shared:` keys are ever stored. */

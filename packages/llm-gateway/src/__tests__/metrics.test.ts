@@ -78,6 +78,8 @@ describe('gateway call metrics (T-718 3.3)', () => {
 
   it('llm.calls publishes the dimension sets the alarms read (T-718 §5)', () => {
     expect(metricDimensionSets('llm.calls')).toEqual(EMF_DIMENSION_SETS['llm.calls']);
+    const start = 'start.model_refused';
+    expect(metricDimensionSets(start)).toEqual(EMF_DIMENSION_SETS[start]);
   });
 
   it('maps model ids to their family only', () => {
